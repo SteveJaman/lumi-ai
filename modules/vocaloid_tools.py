@@ -38,15 +38,17 @@ NO_EFFECT_STYLE = ("No Effect", "0c29827a-4289-495d-94d2-e23602d346c6")   # as V
 TOOL_SCHEMAS = [
     {"type": "function", "function": {
         "name": "sing_song",
-        "description": "Write a melody with lyrics as a VOCALOID6 song and open it in the editor to sing.",
+        "description": "Sing a song yourself from lyrics, or make a VOCALOID6/SynthV project from notes.",
         "parameters": {"type": "object", "properties": {
             "title": {"type": "string"},
-            "notes": {"type": "string", "description": "one syllable per note: note:syllable[:beats], r = rest, e.g. C4:twin C4:kle G4:star:2"},
+            "lyrics": {"type": "string", "description": "[verse]/[chorus] lines"},
+            "style": {"type": "string", "description": "genre, mood, voice"},
+            "notes": {"type": "string", "description": "vocaloid/synthv: C4:twin C4:kle G4:star:2"},
             "bpm": {"type": "integer"},
             "lang": {"type": "string", "description": "en or ja"},
-            "voice": {"type": "string", "description": "voice name, blank = default"},
-            "app": {"type": "string", "description": "vocaloid or synthv"}},
-            "required": ["notes"]}}},
+            "voice": {"type": "string"},
+            "app": {"type": "string", "description": "lumi (default), vocaloid, synthv"}},
+            "required": []}}},
 ]
 
 _NOTE = re.compile(r"^([A-Ga-g])([#b]?)(-?\d)$")
@@ -256,8 +258,9 @@ def _safe_title(title: str) -> str:
 # ── the tool ──────────────────────────────────────────────────────────────
 
 def available(ctx) -> bool:
-    from modules import synthv_project as sv
-    return bool(editor_path() and voices()) or bool(sv.editor_path() and sv.voices())
+    from modules import synthv_project as sv, song_generator
+    return (song_generator.available(ctx) or bool(editor_path() and voices())
+            or bool(sv.editor_path() and sv.voices()))
 
 
 def pick_synthv_voice(name: str, installed: List[str]) -> str:
@@ -289,11 +292,17 @@ async def run_tool(name: str, args, ctx) -> str:
     if name != "sing_song":
         return f"Error: unknown singing tool {name}."
     args = args if isinstance(args, dict) else {}
-    app = str(args.get("app") or "vocaloid").strip().lower().replace(" ", "")
+    from modules import song_generator
+    default = "lumi" if song_generator.available(ctx) else "vocaloid"
+    app = str(args.get("app") or default).strip().lower().replace(" ", "")
+    if app in ("lumi", "self", "ace", "acestep", "voice"):
+        if not song_generator.available(ctx):
+            return "Error: Lumi's own singing needs ACE-Step (set ACESTEP_DIR in .env); use app vocaloid or synthv."
+        return await song_generator.sing(args, ctx)
     if app in ("synthv", "synthesizerv", "sv", "sharpv"):
         return _sing_synthv(args)
     if app != "vocaloid":
-        return "Error: app must be vocaloid or synthv."
+        return "Error: app must be lumi, vocaloid or synthv."
     try:
         lang, bpm, notes = _song_input(args)
         voice = pick_voice(str(args.get("voice") or ""), lang, voices())
