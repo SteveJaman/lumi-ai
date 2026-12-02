@@ -41,6 +41,9 @@
         <button class="tab" data-app="pipeline" role="tab" aria-label="Pipeline" title="Pipeline" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="6" height="16" rx="1.5"/><rect x="9" y="4" width="6" height="16" rx="1.5"/><rect x="16" y="4" width="6" height="16" rx="1.5"/></svg><span>Pipeline</span>
         </button>
+        <button class="tab" data-app="claude" role="tab" aria-label="Quick Claude" title="Quick Claude" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span>Claude</span>
+        </button>
       </nav>
       <button id="gear" class="gear" type="button" aria-label="Connection settings" aria-haspopup="dialog" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -231,6 +234,28 @@
         </form>
       </section>
 
+      <!-- Quick Claude: chat with Claude Code on the desktop; /model picks the model -->
+      <section id="app-claude" class="app" aria-label="Quick Claude">
+        <div class="pipe-head">
+          <span class="label">Quick Claude</span>
+          <span class="cl-tools">
+            <select id="cl-model" aria-label="Claude model" title="/model: haiku is cheapest, opus strongest">
+              <option value="auto">auto</option><option value="haiku">haiku</option>
+              <option value="sonnet">sonnet</option><option value="opus">opus</option>
+            </select>
+            <button id="cl-new" type="button" class="cl-btn">New</button>
+            <button id="cl-web" type="button" class="cl-btn" title="Open claude.ai in your browser">claude.ai ↗</button>
+          </span>
+        </div>
+        <div id="cl-msgs" class="msgs" aria-live="polite"><div class="empty-chat">Ask Claude anything. /model, /new, /usage</div></div>
+        <form id="cl-composer" class="composer" autocomplete="off">
+          <textarea id="cl-input" rows="1" maxlength="8000" placeholder="Ask Claude…" aria-label="Ask Claude"></textarea>
+          <button id="cl-send" class="send" type="submit" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 17-3-7z"/></svg>
+          </button>
+        </form>
+      </section>
+
       <!-- Calendar -->
       <section id="app-calendar" class="app" aria-label="Calendar">
         <div class="cal-bar">
@@ -256,6 +281,10 @@
           <span class="label">Agent pipeline</span>
           <span id="pipe-note" class="pipe-note"></span>
         </div>
+        <details id="act-strip" class="act-strip">
+          <summary id="act-sum">Agent idle</summary>
+          <ul id="act-list" class="act-list" aria-live="polite"></ul>
+        </details>
         <div id="pipe" class="pipe-stage" aria-label="Lumi's agents at work"><canvas id="pipeline-canvas"></canvas></div>
         <ul id="pipe-tasks" class="pipe-tasks" aria-live="polite"></ul>
         <div class="legend">
@@ -306,6 +335,7 @@
       <pre id="preview" class="preview"></pre>
       <div class="actions">
         <button id="decline" class="btn btn-decline" type="button">Decline</button>
+        <button id="always" class="btn" type="button" hidden title="Allow this tool without asking until Lumi restarts">Always allow</button>
         <button id="approve" class="btn btn-approve" type="button">Approve</button>
       </div>
       <span id="more" class="more" hidden></span>

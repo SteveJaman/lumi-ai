@@ -33,6 +33,9 @@ what a Claude Code session needs to work on the repo cold. Read it fully before 
 | `data/memories/` | ChromaDB memories, users.db, session state (gitignored) |
 | `data/tasks/`, `data/hooks/`, `data/workflows/` | Harness persistence, hooks, workflow scripts |
 | `LUMI.md` | Lumi's own behavioral rules + the `## Model` config the harness reads |
+| `modules/activity_feed.py`, `modules/activity_wiring.py` | Agent Activity Feed (dashboard + Island) and the boot wiring for the Cove-style extras (`docs/activity-feed.md`) |
+| `modules/event_server.py` | Local Event API on **127.0.0.1:5057** (`POST /notify`, `POST /progress`, `GET /health`); CLI `scripts/lumi-notify.cmd`, `scripts/lumi-progress.cmd` |
+| `modules/claude_chat.py` | Quick Claude (`!claude`, web ✳ button, Island Claude tab); `/model` pins the model for Lumi's Claude Code hand-offs too |
 
 ## Operational rules (mandatory)
 
@@ -185,6 +188,17 @@ by `task_next` and don't keep a run going. "continue" adds nothing: it un-parks 
 ### Change 6 — Workflow scripts (`modules/harness/workflows.py`)
 - `data/workflows/*.json`: ordered subagent steps with `{{inputs.x}}` / `{{steps.id}}`
   bindings and optional `until` / `max_iterations` loops. Tool: `workflow_run(name, inputs)`.
+
+### Activity feed and event server (not the harness)
+- `_run_harness_turn` reports run start, each step, each tool call and the result to
+  `modules/activity_feed.py`; the feed never feeds back into the loop or the model context.
+- The Event API (127.0.0.1:5057) is its own stdlib HTTP server, independent of the SDK
+  websocket (5056). No token: loopback bind, Host must be 127.0.0.1/localhost, requests with
+  `Origin`/`Sec-Fetch-Site` are refused, JSON only, 16 KB cap. Keep those checks.
+- "Always allow" (`hitl_server.can_always_allow`) is session-only and never covers
+  `run_command`, `run_in_terminal`, `write_file`, mail/calendar writes, money, desktop or
+  Claude Code; the phone relay uses the same rule for its Allow/Deny buttons and never sends
+  tool arguments. Don't widen either.
 
 ### Scope constraints
 - Changes 2–4 apply only to agent mode. Chat mode (and the legacy agent loop) keep their

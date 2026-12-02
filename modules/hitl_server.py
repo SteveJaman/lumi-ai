@@ -47,6 +47,26 @@ _ALLOWED_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "::1", "tauri.localhost"}
 _NO_CLIENT = object()
 
 
+# "Always allow" (for this run of Lumi only, never saved) is never offered for these: tools
+# that run commands, write files, send or change mail and calendar, spend money, or drive the
+# desktop / Claude Code always ask. Everything else may be allowed for the session.
+NEVER_ALWAYS_ALLOW = frozenset({
+    "write_file", "run_command", "run_in_terminal",
+    "send_email", "auto_draft_reply", "create_event", "delete_event", "reschedule_event",
+    "add_to_wishlist", "click_button", "ask_claude_code", "restart_crashed_game",
+    "find_local_deals", "capture_screen_context",
+})
+# Plugin / MCP tools are unknown ahead of time: any whose name says it sends, deletes, writes,
+# pays or runs something always asks too.
+_RISKY_WORDS = ("send", "delete", "remove", "write", "pay", "buy", "purchase", "order", "transfer",
+                "exec", "shell", "command", "terminal", "install", "email", "mail", "post")
+
+
+def can_always_allow(tool_name: str) -> bool:
+    name = str(tool_name or "").lower()
+    return bool(name) and name not in NEVER_ALWAYS_ALLOW and not any(w in name for w in _RISKY_WORDS)
+
+
 class HITLServer:
     def __init__(self, host: str = HITL_HOST, port: int = HITL_PORT):
         self.host = host
@@ -67,6 +87,11 @@ class HITLServer:
         # over socket.io): (send(payload), count() -> live viewers). Both
         # are called from this loop and must be thread-safe.
         self._approvers = []
+        # Session-only "Always allow" (tool names) and watchers of every approval event
+        # (the activity feed, the phone relay): observer(payload) for approval_request,
+        # approval_resolved and approval_expired. Called on this loop; must not block.
+        self._always: Set[str] = set()
+        self._observers: list = []
         self.signals = None
 
     @property
@@ -105,6 +130,25 @@ class HITLServer:
             except Exception:
                 pass
         return sent
+
+    def add_observer(self, fn: Callable[[dict], None]) -> None:
+        self._observers.append(fn)
+
+    def _notify_observers(self, payload: dict) -> None:
+        for fn in list(self._observers):
+            try:
+                fn(dict(payload))
+            except Exception:
+                pass
+
+    def always_allowed(self) -> list:
+        return sorted(self._always)
+
+    def forget_always(self, tool_name: Optional[str] = None) -> None:
+        if tool_name:
+            self._always.discard(tool_name)
+        else:
+            self._always.clear()
 
     def pending_payloads(self) -> list:
         return [fut.hitl_payload for fut in list(self._pending.values())
@@ -359,7 +403,14 @@ class HITLServer:
         if fut is None or fut.done():
             return  # unknown, late (already timed out), or answered elsewhere
         decision = data.get("decision")
-        if decision in ("approve", "decline"):
+        if decision == "always":
+            tool = (getattr(fut, "hitl_payload", None) or {}).get("tool")
+            if not can_always_allow(tool):
+                return  # a forged "always" for a tool that must always ask: ignore it
+            self._always.add(tool)
+            print(f"{GRAY}[HITL] '{tool}' allowed for the rest of this session.{RESET}")
+            fut.set_result(True)
+        elif decision in ("approve", "decline"):
             fut.set_result(decision == "approve")
 
     async def _safe_send(self, ws: web.WebSocketResponse, payload: dict) -> bool:
@@ -414,6 +465,11 @@ class HITLServer:
             agent_tracker.update(agent, before["status"], task=before["task"], progress=before["progress"])
 
     async def _ask(self, tool_name: str, preview_text: str, timeout: float, agent: str) -> bool:
+        if tool_name in self._always and can_always_allow(tool_name):
+            print(f"{GRAY}[HITL] '{tool_name}' approved (always allowed this session).{RESET}")
+            self._notify_observers({"type": "approval_resolved", "id": None, "tool": tool_name,
+                                    "decision": "approve", "always": True})
+            return True
         if not self._any_approver():
             return await self._terminal_confirm(tool_name, preview_text)
 
@@ -425,6 +481,7 @@ class HITLServer:
             "tool": tool_name,
             "preview": preview_text,
             "agent": agent,
+            "can_always": can_always_allow(tool_name),
         }
         fut = loop.create_future()
         fut.hitl_payload = payload
@@ -434,6 +491,7 @@ class HITLServer:
             # Broadcast; the first answer from any client wins.
             sent = [await self._safe_send(ws, payload) for ws in list(self._clients)]
             sent.append(self._push_approvers(payload) > 0)
+            self._notify_observers(payload)
             if not any(sent):
                 return await self._terminal_confirm(tool_name, preview_text)
 
@@ -452,7 +510,7 @@ class HITLServer:
                 await self._broadcast({"type": "approval_expired", "id": req_id})
                 return await self._terminal_confirm(tool_name, preview_text)
             # Every other UI drops its copy of the card.
-            await self._broadcast({"type": "approval_resolved", "id": req_id,
+            await self._broadcast({"type": "approval_resolved", "id": req_id, "tool": tool_name,
                                    "decision": "approve" if result else "decline"})
             print(f"{GRAY}[HITL] '{tool_name}' "
                   f"{'approved' if result else 'declined'}.{RESET}")
@@ -463,6 +521,8 @@ class HITLServer:
                 fut.cancel()
 
     async def _broadcast(self, payload: dict) -> None:
+        if payload.get("type") in ("approval_expired", "approval_resolved"):
+            self._notify_observers(payload)
         for ws in list(self._clients):
             await self._safe_send(ws, payload)
         if payload.get("type") in ("approval_expired", "approval_resolved"):
@@ -524,6 +584,18 @@ def broadcast_threadsafe(payload: dict) -> None:
 
 def add_approver(send, count) -> None:
     _server.add_approver(send, count)
+
+
+def add_observer(fn) -> None:
+    _server.add_observer(fn)
+
+
+def always_allowed() -> list:
+    return _server.always_allowed()
+
+
+def forget_always(tool_name: Optional[str] = None) -> None:
+    _server.forget_always(tool_name)
 
 
 def pending_payloads() -> list:

@@ -13,6 +13,7 @@ in this folder. Pick the doc that matches your question.
 | [models.md](models.md) | Ollama, two-path routing, local and cloud routing, retries and rate limits, TTS/STT, embeddings, vision |
 | [discord-voice.md](discord-voice.md) | DAVE receive, VAD, group awareness, diagnostics |
 | [claude-code.md](claude-code.md) | Lumi handing coding tasks to your installed Claude Code: setup, approvals, what it can and can't touch, limits |
+| [activity-feed.md](activity-feed.md) | Agent Activity Feed, Always allow, the local Event API (`lumi-notify`, `lumi-progress`), Screenshot Shelf, calendar badge, ntfy phone pings, Quick Claude and `/model` |
 | [workspace.md](workspace.md) | Google Calendar, Gmail and KSU mail: connecting accounts, the Workspace tab, "Ask Lumi", agent tools and approvals, what is stored, troubleshooting |
 | [remote-access.md](remote-access.md) | Cloudflare Tunnel, remote vs host access tiers, Cloudflare Access sign-in, verify-before-sharing checklist |
 | [security.md](security.md) | Threat model, Phase 9 guards, web client controls, incident response |
@@ -36,6 +37,26 @@ in this folder. Pick the doc that matches your question.
 - **Use Lumi from campus or share her with someone.** [remote-access.md](remote-access.md) covers the tunnel, what remote users can do, and Cloudflare Access.
 - **Write a plugin.** [`../sdk/README.md`](../sdk/README.md) for the protocol, then [`../plugin/README.md`](../plugin/README.md) for the reference plugin.
 - **Let Lumi play Minecraft.** [minecraft.md](minecraft.md) for the whole feature, then [`../sdk/examples/minecraft/README.md`](../sdk/examples/minecraft/README.md) for the bot and [`../plugin/README.md`](../plugin/README.md) for the game agent. Read [security.md](security.md#minecraft-bot-control-api) first.
+
+## Activity feed and quick tools
+
+What Lumi's agent is doing, and how to reach it, from the Dashboard, the Island and your
+scripts. The details are in [activity-feed.md](activity-feed.md).
+
+- **Watch the agent.** Open the Dashboard on the host. It shows the current step and tool,
+  approvals (**Approve / Always allow / Deny**), the result of the last run, and the last 10
+  runs. The Island's Pipeline tab has a compact version.
+- **Post from a script.** `scripts\lumi-notify.cmd "Build finished"` or
+  `scripts\lumi-progress.cmd train 40 "epoch 4/10"` (local API on `127.0.0.1:5057`).
+- **Ask about a screenshot.** Take one (Win+Shift+S, PrtScn). It appears on the Dashboard
+  shelf; click it and Lumi describes it in the chat.
+- **Know what's next.** Set `LUMI_ICS_PATH` to an `.ics` file. The Dashboard shows "Next: …"
+  and Lumi gets a `calendar_next_event` tool.
+- **Get pinged when you're away.** Set `LUMI_PHONE_NOTIFY=1` and subscribe to the printed
+  topic in the ntfy app.
+- **Ask Claude.** Use the **✳ Claude** button (Ctrl+Shift+K), the Island's Claude tab, or
+  `!claude <message>`. `/model haiku|sonnet|opus|auto` picks the model, which also applies to
+  Lumi's Claude Code hand-offs.
 
 ## Conventions
 

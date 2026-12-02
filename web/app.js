@@ -14,6 +14,7 @@ import * as notices from './notices.js';
 import * as splitView from './split-view.js';
 import * as profile from './profile.js';
 import * as spotify from './spotify.js';
+import * as activity from './activity.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -200,6 +201,7 @@ async function checkAuth() {
     splitView.init({ api, state, socket: lumiUi.socket });  // right-hand Browser / Terminal / Files pane (host only)
     notices.init({ socket: lumiUi.socket() });   // Lumi's notices: inner thoughts, curiosity notes, scene changes
     spotify.init({ api, state });        // sidebar mini player while Spotify is connected (host only)
+    activity.initQuickClaude({ api, state });   // floating Quick Claude chat (host only)
 
     // Refresh theme button icon now that the sidebar exists
     const t = document.documentElement.getAttribute('data-theme') || 'light';
@@ -880,6 +882,7 @@ async function toggleAgentMode() {
 /* --------------------------------------------------------------
    View dispatcher
    -------------------------------------------------------------- */
+let _stopActivity = null;      // the dashboard's activity feed listeners
 let _pageTeardown = null;     // set by pages that hold sockets/timers (Pipeline)
 
 function render() {
@@ -2023,6 +2026,7 @@ async function renderDashboard(main) {
         <button class="btn btn-sm" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll">
+        <div id="dash-activity"></div>
         <section class="diag" id="dash-diag"></section>
         <div class="stat-grid" id="dash-stats"></div>
         <div class="event-stream">
@@ -2034,6 +2038,12 @@ async function renderDashboard(main) {
   `;
 
   mountDiagnostics();
+  if (state.isLocal) {                       // Agent Activity Feed, shelf, calendar (host only)
+    if (_stopActivity) _stopActivity();      // the Refresh button re-renders without a teardown
+    _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket });
+    const prevTeardown = _pageTeardown;
+    _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
+  }
   // Events come through the web server so this works from any device.
   // Remote sessions can't read them (they can include window titles
   // and file names from the host), so say so instead of showing an

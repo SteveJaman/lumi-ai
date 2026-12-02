@@ -1,0 +1,48 @@
+"""
+Boot-time wiring for the Cove-style features: the local Event API, the Island's copy of the
+Agent Activity Feed, the Screenshot Shelf watcher, the calendar badge and the phone relay.
+main.py calls install() once; each piece fails soft (Lumi boots without it).
+"""
+
+from __future__ import annotations
+
+from typing import List, Optional
+
+from modules import activity_feed
+
+_watcher = None
+
+
+def _island_push(snap: dict) -> None:
+    from modules import hitl_server
+    hitl_server.broadcast_threadsafe(snap)     # the Island renders "activity_update"
+
+
+def check_screenshots() -> List[str]:
+    """Look for new captures now (the dashboard's Refresh button)."""
+    if _watcher is None:
+        from modules import screenshot_shelf
+        fresh = screenshot_shelf.scan()
+        if fresh:
+            activity_feed.notify("New screenshot", fresh[0], "info", "screenshot")
+        return fresh
+    return _watcher.check_now()
+
+
+def install(signals=None) -> None:
+    global _watcher
+    from modules import event_server, screenshot_shelf, calendar_awareness, phone_relay
+    activity_feed.register(_island_push)
+    activity_feed.add_extra("screenshots", screenshot_shelf.list_recent)
+    activity_feed.add_extra("next_event", calendar_awareness.badge)
+    event_server.start()
+    try:
+        _watcher = screenshot_shelf.Watcher(
+            lambda names: activity_feed.notify("New screenshot", names[0], "info", "screenshot"))
+        _watcher.start()
+    except Exception as e:
+        print(f"[shelf] screenshot watcher not started ({e}).")
+    try:
+        phone_relay.install()
+    except Exception as e:
+        print(f"[phone] relay not started ({type(e).__name__}: {e}).")

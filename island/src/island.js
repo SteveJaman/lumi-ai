@@ -195,6 +195,10 @@
         flushNotes();
         island.dataset.gaming = String(gaming);
         if (app === 'media') mediaOpen();
+        req('get_activity').then(setActivity).catch(() => {});
+        break;
+      case 'activity_update':                      // modules/activity_feed.py
+        setActivity(msg);
         break;
       case 'shortcuts_update':                     // added or removed on another island or the web API
         setShortcuts(msg.shortcuts);
@@ -239,6 +243,7 @@
       case 'approval_request':
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
           queue.push({ id: String(msg.id), tool: String(msg.tool || ''), preview: String(msg.preview || ''),
+                       can_always: !!msg.can_always,
                        agent: ['lead', 'research', 'build', 'operate'].includes(msg.agent) ? msg.agent : 'lead' });
           renderApproval();
         }
@@ -275,6 +280,7 @@
     if (name === 'pipeline') renderPipeline();
     if (name === 'hub') { renderHub(); loadShortcuts(); }
     if (name === 'media') mediaOpen(); else mediaClose();
+    if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
   }
   function openApp(name) { setApp(name); setState(queue.length ? 'approval' : 'open'); }
 
@@ -970,6 +976,7 @@
     const pv = cur.preview || '(no details)';
     $('preview').textContent = pv.trimStart().startsWith('{') ? pv.replace(/\\n/g, '\n') : pv;
     $('preview').scrollTop = 0;
+    $('always').hidden = !cur.can_always;           // never offered for commands, writes, mail, money
     $('more').hidden = queue.length < 2;
     $('more').textContent = `+${queue.length - 1}`;
     renderPipeline();
@@ -983,6 +990,80 @@
     if (cur && ws && ready) ws.send(JSON.stringify({ type: 'approval_response', id: cur.id, decision }));
     renderApproval();
   }
+
+  // ── Agent Activity Feed strip (Pipeline tab, collapsible) ──────
+  const REASON = { task_complete: 'Done', turn_complete: 'Done', task_failed: 'Failed', model_stalled: 'Stalled',
+                   stagnant: 'Stuck', safety_cap: 'Step cap', time_budget: 'Out of time', error: 'Error' };
+  function setActivity(snap) {
+    if (!snap || !snap.type) return;
+    const sum = $('act-sum'), list = $('act-list');
+    const cur = snap.current, res = snap.result;
+    sum.className = '';
+    if (cur) {
+      sum.textContent = `Step ${cur.step || 0} · ${cur.tool ? `running ${cur.tool}` : (cur.task || 'choosing a task')}`;
+    } else if (res && Date.now() / 1000 - res.time < 600) {
+      sum.textContent = `${REASON[res.reason] || res.reason}: ${res.text}`;
+      sum.className = res.ok ? 'ok' : 'bad';
+    } else {
+      sum.textContent = snap.next_event ? snap.next_event.text : 'Agent idle';
+    }
+    list.textContent = '';
+    const row = (title, right) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b'); b.textContent = title;
+      const r = document.createElement('span'); r.textContent = right || '';
+      li.append(b, r); list.append(li);
+    };
+    if (snap.next_event && (cur || res)) row(snap.next_event.text, '');
+    for (const n of (snap.notices || []).slice(0, 5)) {
+      row(n.title, typeof n.progress === 'number' ? `${Math.round(n.progress)}%` : n.kind);
+    }
+    for (const s of (snap.sessions || []).slice(0, 5)) {
+      row((s.goal || s.session_id || '').slice(0, 40), REASON[s.termination_reason] || s.termination_reason);
+    }
+  }
+
+  // ── Quick Claude tab: Claude Code on the desktop (modules/claude_chat.py) ──
+  let claudeBusy = false;
+  function claudeMsg(who, text) {
+    const box = $('cl-msgs');
+    const empty = box.querySelector('.empty-chat');
+    if (empty) empty.remove();
+    const row = document.createElement('div');
+    row.className = `m ${who}`;
+    const b = document.createElement('div'); b.className = 'bub'; b.textContent = text;
+    row.append(b); box.append(row);
+    box.scrollTop = box.scrollHeight;
+    return row;
+  }
+  function claudeStatus() {
+    req('claude_chat', { text: '/model' }, 15000).then((r) => { if (r.pinned) $('cl-model').value = r.pinned; }).catch(() => {});
+  }
+  async function claudeSay(text) {
+    if (!text || claudeBusy) return;
+    claudeBusy = true;
+    if (!text.startsWith('/')) claudeMsg('user', text);
+    const wait = claudeMsg('sys', 'Claude is thinking…');
+    try {
+      const r = await req('claude_chat', { text }, 330000);       // Claude Code may take minutes
+      wait.remove();
+      if (r.ok) claudeMsg(r.command ? 'sys' : 'assistant', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens} tokens`));
+      else claudeMsg('sys', r.error || 'Claude failed.');
+      if (r.pinned) $('cl-model').value = r.pinned;
+    } catch (e) { wait.remove(); claudeMsg('sys', e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`); }
+    claudeBusy = false;
+  }
+  $('cl-composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = $('cl-input').value.trim(); $('cl-input').value = '';
+    claudeSay(t);
+  });
+  $('cl-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('cl-composer').requestSubmit(); }
+  });
+  $('cl-model').addEventListener('change', () => claudeSay(`/model ${$('cl-model').value}`));
+  $('cl-new').addEventListener('click', () => { $('cl-msgs').textContent = ''; claudeSay('/new'); });
+  $('cl-web').addEventListener('click', () => openLink('https://claude.ai/new'));
 
   // ── Pipeline (pixel office: pipeline.js) ───────────────────────
   // The canvas shows each agent walking to its station and animating; an
@@ -1062,6 +1143,7 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hidden) { e.stopPropagation(); closeSettings(); } }, true);
   $('approve').addEventListener('click', () => respond('approve'));
+  $('always').addEventListener('click', () => respond('always'));
   $('decline').addEventListener('click', () => respond('decline'));
 
   // ── Notices ────────────────────────────────────────────────────

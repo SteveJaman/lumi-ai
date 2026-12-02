@@ -3,6 +3,7 @@ import time
 import requests
 import re
 import json
+from modules import activity_feed
 import threading
 import os
 import datetime
@@ -123,6 +124,7 @@ COMMANDS = {
         "!agent": "Toggle agent mode on/off",
         "!agent <task>": "One-shot agent turn for <task>, then return to current mode",
         "!auto <goal>": "Autonomous task: plan, one approval, run unsupervised in sandbox/, verify",
+        "!claude <message>": "Quick Claude: chat with your Claude Code (read-only); !claude /model haiku|sonnet|opus|auto, /new, /usage",
         "!searchbrowser": "Open Lumi's search browser so you can pass a bot check or sign in",
     },
     "Persona": {
@@ -1982,6 +1984,8 @@ class Prompter:
         On success the voice says one line (self._spoken_override), not the answer."""
         loop = asyncio.get_running_loop()
         task = claude_handoff.build_task(text)
+        from modules import claude_chat
+        handoff_model = claude_chat.pinned_model() or claude_handoff.MODEL
         why_api = reason[:1].lower() + reason[1:]
         print(f"{GRAY}[Router] Hard task, Claude API unavailable ({reason}). "
               f"Asking to hand it to Claude Code...{RESET}")
@@ -1998,7 +2002,7 @@ class Prompter:
             else:
                 why = ("Read-only instead? Claude Code can investigate and propose the change, "
                        "without editing anything. Decline and Lumi answers with her local model.")
-            preview = dict(claude_code.preview(task, candidate, claude_handoff.MODEL), why=why)
+            preview = dict(claude_code.preview(task, candidate, handoff_model), why=why)
             _show_handoff(tier, f"asking you ({'edits' if edit else 'read-only'}): {reason}")
             if await self._confirm(claude_code.TOOL_NAME, preview, agent="build"):
                 mode = candidate
@@ -2011,7 +2015,7 @@ class Prompter:
         agent_tracker.update("build", "executing", task=f"Claude Code: {task}", progress=50,
                              model=tier or "opus", model_name="Claude Code")
         try:
-            out = await loop.run_in_executor(None, claude_code.run, task, mode, claude_handoff.MODEL)
+            out = await loop.run_in_executor(None, claude_code.run, task, mode, handoff_model)
         except claude_code.ClaudeCodeError as e:
             agent_tracker.update("build", "error", task=str(e))
             print(f"{GRAY}[Router] Claude Code couldn't take it ({e}); answering locally.{RESET}")
@@ -3045,7 +3049,9 @@ class Prompter:
                         f"{claude_code.MAX_TASK_CHARS}). Split it up.")
             # Always asked, in both modes: it spends the user's Claude plan and can change files.
             tier = getattr(self, "_route_tier", None) or model_router.DEFAULT_TIER
-            cc_model = model_router.claude_code_model(tier)
+            # /model in the Quick Claude chat pins a model (token budget); else route per tier
+            from modules import claude_chat
+            cc_model = claude_chat.pinned_model() or model_router.claude_code_model(tier)
             if not await self._confirm(name, claude_code.preview(task, mode, cc_model), agent="build"):
                 return "The user declined to allow this action."
             print(f"{GRAY}[Claude Code ({cc_model}) is working… this can take a few minutes]{RESET}")
@@ -3385,7 +3391,13 @@ class Prompter:
         chat = self._routed_chat(router, tier, think, options, full_system)
 
         async def dispatch(name, args):
-            result = await self._dispatch_tool_call(name, args)
+            activity_feed.tool_started(name, args)
+            try:
+                result = await self._dispatch_tool_call(name, args)
+            except BaseException:
+                activity_feed.tool_finished(name, False)
+                raise
+            activity_feed.tool_finished(name, not _result_looks_like_failure(str(result)))
             try:
                 sm = getattr(self.signals, "self_model", None)
                 if sm is not None and hasattr(sm, "note_tool_call"):
@@ -3400,6 +3412,7 @@ class Prompter:
             return wrap_tool_result(name, str(result))
 
         def on_step(step, task):
+            activity_feed.step(step, task)
             label = f"#{task['id']} {task['description'][:60]}" if task else "choosing a task"
             print(f"{GRAY}Thinking (harness step {step}: {label})...{RESET}")
             agent_tracker.update("lead", "thinking", task=f"Step {step}: {label}", progress=None,
@@ -3427,10 +3440,15 @@ class Prompter:
             num_ctx=router.num_ctx,              # compaction follows the turn's task tier
         )
         self._harness = harness
+        activity_feed.run_started(latest_user_text)
         try:
             res = await harness.run(latest_user_text, base_messages)
+        except BaseException as e:
+            activity_feed.run_finished("error", f"The run stopped: {e}")
+            raise
         finally:
             self._harness = None
+        activity_feed.run_finished(res.termination_reason, res.final_text, res.steps, res.duration_s)
         print(f"{GRAY}[harness] session {res.session_id} ended: {res.termination_reason} "
               f"after {res.steps} step(s), {res.duration_s:.1f}s{RESET}")
         if res.termination_reason == "error":
@@ -4288,6 +4306,27 @@ class Prompter:
                     # ─────────────────────────────────────────────────
                     # !agent_on / !agent_off / !agent — already history-bound
                     # ─────────────────────────────────────────────────
+                    # ─────────────────────────────────────────────────
+                    # !claude <message | /model | /new | /usage>: Quick Claude (host only)
+                    # ─────────────────────────────────────────────────
+                    if stripped_lower == "!claude" or stripped_lower.startswith("!claude "):
+                        rest = stripped[len("!claude"):].strip() or "/help"
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Quick Claude only takes messages from the host."
+                        else:
+                            from modules import claude_chat
+                            print(f"{GRAY}[Quick Claude is thinking…]{RESET}")
+                            try:
+                                res = await asyncio.get_running_loop().run_in_executor(None, claude_chat.send, rest)
+                                tag = "" if res.get("command") else f" ({res.get('model')})"
+                                reply = f"Claude{tag}: {res['text']}"
+                            except claude_chat.ClaudeChatError as e:
+                                reply = f"Claude: {e}"
+                        print(f"\n{BOLD}{MAGENTA}{reply}{RESET}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "via": "claude"})
+                        self.signals.AI_thinking = False
+                        continue
+
                     if stripped_lower == "!agent_on":
                         self.agent_mode_enabled = True
                         ack = f"{self._agent_mode_banner()} [confident] Agent mode engaged. Tools are live, Anthony. Point me at something."

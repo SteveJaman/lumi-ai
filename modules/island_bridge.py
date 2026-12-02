@@ -418,6 +418,23 @@ def install(signals, server=None, info=None) -> None:
         summary = await asyncio.get_running_loop().run_in_executor(None, summarize_focus, seen)
         await send(ws, {**base, "summary": summary})
 
+    # ── Agent Activity Feed + Quick Claude (Cove-style strip) ──────
+    async def get_activity(ws, data):
+        from modules import activity_feed
+        await send(ws, {**activity_feed.snapshot(), "id": data.get("id")})
+
+    async def claude_chat_send(ws, data):
+        from modules import claude_chat
+        base = {"type": "claude_chat_reply", "id": data.get("id")}
+        loop = asyncio.get_running_loop()
+        try:
+            res = await loop.run_in_executor(None, claude_chat.send, str(data.get("text") or ""))
+        except claude_chat.ClaudeChatError as e:
+            return await send(ws, {**base, "ok": False, "error": str(e), **claude_chat.status()})
+        await send(ws, {**base, "ok": True, **res})
+
+    reg("get_activity", get_activity)
+    reg("claude_chat", claude_chat_send)
     reg("get_home", home)
     reg("get_weather", weather)
     reg("get_calendar", calendar)

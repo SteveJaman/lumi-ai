@@ -296,6 +296,11 @@ def main():
         modules=_build_module_map(modules),
     )
     threading.Thread(target=sio_server.run, daemon=True).start()
+    try:
+        from modules import activity_wiring
+        activity_wiring.install(signals)   # Event API :5057, activity feed, screenshots, calendar, phone
+    except Exception as e:
+        print(f"[activity] not started: {e}")
 
     time.sleep(1.5)
 

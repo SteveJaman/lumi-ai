@@ -624,6 +624,14 @@ class SocketIOServer:
             lambda payload: self._emit_pipeline_threadsafe(payload.get("type", "approval_request"), payload),
             lambda: len(self._pipeline_sids),
         )
+        # Agent Activity Feed (dashboard): host tabs that joined the "activity" room.
+        from modules import activity_feed
+        self._activity_sids = set()
+        activity_feed.register(lambda snap: self._emit_room_threadsafe("activity", "activity_update", snap))
+        hitl_server.add_approver(
+            lambda payload: self._emit_room_threadsafe("activity", payload.get("type", "approval_request"), payload),
+            lambda: len(self._activity_sids),
+        )
 
     def _emit_all_threadsafe(self, event, payload):
         """theme_update, hybrid_mode_update, knowledge_ingest_* to every tab."""
@@ -632,6 +640,16 @@ class SocketIOServer:
             return
         try:
             loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self.sio.emit(event, payload)))
+        except RuntimeError:
+            pass
+
+    def _emit_room_threadsafe(self, room, event, payload):
+        loop = self._loop
+        if loop is None or (room == "activity" and not getattr(self, "_activity_sids", None)):
+            return
+        try:
+            loop.call_soon_threadsafe(
+                lambda: asyncio.ensure_future(self.sio.emit(event, payload, room=room)))
         except RuntimeError:
             pass
 
@@ -696,6 +714,12 @@ class SocketIOServer:
         r.add_get("/api/gaming_mode",   self._handle_gaming_mode_get)
         r.add_post("/api/gaming_mode",  self._handle_gaming_mode_toggle)
         r.add_get("/api/island",        self._handle_island_get)
+        r.add_get("/api/screenshots",               self._handle_screenshots_list)
+        r.add_get("/api/screenshots/file/{name}",   self._handle_screenshot_file)
+        r.add_post("/api/screenshots/refresh",      self._handle_screenshots_refresh)
+        r.add_post("/api/screenshots/ask",          self._handle_screenshot_ask)
+        r.add_get("/api/claude_chat",               self._handle_claude_chat_status)
+        r.add_post("/api/claude_chat",              self._handle_claude_chat_send)
         r.add_post("/api/island",       self._handle_island_set)
         from modules import workspace_routes
         workspace_routes.register(r, self)      # /api/workspace/* (host-only)
@@ -1547,6 +1571,95 @@ class SocketIOServer:
         data = await loop.run_in_executor(
             None, gaming_mode.set_enabled, enabled, self.signals)
         return web.json_response(data)
+
+    # ── Screenshot Shelf (host only: not in _REMOTE_API_ALLOW) ──────────
+
+    async def _handle_screenshots_list(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import screenshot_shelf
+        return web.json_response({"items": screenshot_shelf.list_recent()})
+
+    async def _handle_screenshot_file(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import screenshot_shelf
+        path = screenshot_shelf.path_for(request.match_info.get("name", ""))
+        if not path:
+            return _json_error(404, "No such screenshot.")
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600",
+                                               "X-Content-Type-Options": "nosniff"})
+
+    async def _screenshot_post_body(self, request):
+        if not self._origin_ok(request):
+            return None, _json_error(403, "Bad origin.")
+        if not self._current_user(request):
+            return None, _json_error(401, "Not logged in.")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return None, _json_error(403, err)
+        return body, None
+
+    async def _handle_screenshots_refresh(self, request):
+        body, err = await self._screenshot_post_body(request)
+        if err:
+            return err
+        from modules import activity_wiring, screenshot_shelf
+        fresh = await asyncio.get_running_loop().run_in_executor(None, activity_wiring.check_screenshots)
+        return web.json_response({"ok": True, "new": len(fresh), "items": screenshot_shelf.list_recent()})
+
+    async def _handle_screenshot_ask(self, request):
+        """POST /api/screenshots/ask {"name", "question"?}: Lumi looks at a shelf screenshot
+        (the same image analysis as a chat upload) and answers in the chat."""
+        body, err = await self._screenshot_post_body(request)
+        if err:
+            return err
+        from modules import screenshot_shelf
+        path = screenshot_shelf.path_for(body.get("name"))
+        if not path:
+            return _json_error(404, "No such screenshot.")
+        from modules.agent_tools import read_image_vlm
+        text, vlm_err = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: read_image_vlm(path, signals=self.signals))
+        if not text:
+            return _json_error(502, f"Couldn't analyze it: {vlm_err or 'no result'}")
+        name = os.path.basename(path)
+        prompt = screenshot_shelf.ask_prompt(body.get("question"))
+        att = {"name": name, "stored_path": os.path.relpath(path, WORKSPACE_ROOT).replace("\\", "/"),
+               "kind": "image", "text": text[:_MAX_INJECT_CHARS]}
+        self.signals.history.append({"role": "user", "content": prompt, "attachments": [att],
+                                     "from_host": True})
+        self.signals.new_message = True
+        self.signals.last_message_time = time.time()
+        if hasattr(self.signals, "save_history"):
+            self.signals.save_history()
+        await self.sio.emit("web_message", {"role": "user", "content": prompt, "ts": time.time(),
+                                            "attachments": [{"name": name, "kind": "image"}]})
+        return web.json_response({"ok": True})
+
+    # ── Quick Claude (host only): chat with Claude Code, /model to pick the model ──
+
+    async def _handle_claude_chat_status(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import claude_chat
+        return web.json_response(claude_chat.status())
+
+    async def _handle_claude_chat_send(self, request):
+        body, err = await self._screenshot_post_body(request)     # origin + login + CSRF
+        if err:
+            return err
+        from modules import claude_chat
+        try:
+            res = await asyncio.get_running_loop().run_in_executor(None, claude_chat.send, str(body.get("text") or ""))
+        except claude_chat.ClaudeChatError as e:
+            return web.json_response({"ok": False, "error": str(e), **claude_chat.status()})
+        return web.json_response({"ok": True, **res})
 
     async def _handle_island_get(self, request):
         if not self._current_user(request):
@@ -3388,6 +3501,41 @@ class SocketIOServer:
                 await sio.emit("approval_request", payload, to=sid)
 
         @sio.event
+        async def activity_join(sid, data=None):
+            """Dashboard's Agent Activity Feed, the screenshot shelf and the calendar badge (host only)."""
+            sess = await sio.get_session(sid)
+            if not sess or not sess.get("user") or not sess.get("is_local"):
+                return
+            from modules import activity_feed, hitl_server
+            r = sio.enter_room(sid, "activity")
+            if asyncio.iscoroutine(r):
+                await r
+            self._activity_sids.add(sid)
+            await sio.emit("activity_update", activity_feed.snapshot(), to=sid)
+            for payload in hitl_server.pending_payloads():
+                await sio.emit("approval_request", payload, to=sid)
+
+        @sio.event
+        async def activity_leave(sid, data=None):
+            if sid in self._activity_sids:
+                self._activity_sids.discard(sid)
+                r = sio.leave_room(sid, "activity")
+                if asyncio.iscoroutine(r):
+                    await r
+                from modules import hitl_server
+                hitl_server.approvers_changed_threadsafe()
+
+        @sio.event
+        async def activity_approval(sid, data):
+            """Approve / Always allow / Deny from the dashboard's feed (host tabs in the room)."""
+            if sid not in self._activity_sids or not isinstance(data, dict):
+                return
+            decision = data.get("decision")
+            if decision in ("approve", "decline", "always") and data.get("id"):
+                from modules import hitl_server
+                hitl_server.resolve_threadsafe(str(data["id"]), decision)
+
+        @sio.event
         async def pipeline_leave(sid, data=None):
             if sid in self._pipeline_sids:
                 self._pipeline_sids.discard(sid)
@@ -3402,13 +3550,17 @@ class SocketIOServer:
             if sid not in self._pipeline_sids or not isinstance(data, dict):
                 return
             decision = data.get("decision")
-            if decision in ("approve", "decline") and data.get("id"):
+            if decision in ("approve", "decline", "always") and data.get("id"):
                 from modules import hitl_server
                 hitl_server.resolve_threadsafe(str(data["id"]), decision)
 
         @sio.event
         def disconnect(sid):
             self._tts_clients.discard(sid)
+            if sid in self._activity_sids:
+                self._activity_sids.discard(sid)
+                from modules import hitl_server
+                hitl_server.approvers_changed_threadsafe()
             from modules import workspace as _workspace_pane
             _workspace_pane.forget_sid(sid)
             if sid in self._pipeline_sids:
