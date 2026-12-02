@@ -779,6 +779,9 @@ html:not([data-lumi-theme="cyberpunk"]) :is(button, [role="tab"]):focus-visible 
 .act-list li { display: flex; justify-content: space-between; gap: 8px; color: var(--mute); font: 11px var(--mono); }
 .act-list li b { color: var(--text); font-weight: 500; }
 .cl-tools { display: flex; gap: 6px; align-items: center; }
+.cl-seg { display: inline-flex; border: 1px solid var(--line-hi); border-radius: 4px; overflow: hidden; }
+.cl-seg button { border: 0; background: transparent; color: var(--text-dim, var(--text)); font: 11px var(--mono); padding: 2px 8px; cursor: pointer; }
+.cl-seg button.on { background: var(--accent, #2bb3a3); color: #fff; }
 .cl-tools select, .cl-btn { background: transparent; color: var(--text); border: 1px solid var(--line-hi); border-radius: 4px; font: 11px var(--mono); padding: 2px 6px; }
 #app-claude.on { display: flex; flex-direction: column; min-height: 0; }
 .m.sys { align-self: center; color: var(--mute); font-size: 11px; }

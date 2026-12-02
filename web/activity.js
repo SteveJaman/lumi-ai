@@ -9,6 +9,8 @@
  * set with textContent, never innerHTML.
  */
 
+import { injectClaudeStyles, backendToggle } from './claude_ui.js';
+
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
 .act-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
@@ -32,26 +34,10 @@ const STYLE = `
 .act-shelf button { padding:0; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:none;
   cursor:pointer; flex:0 0 auto; }
 .act-shelf img { display:block; width:128px; height:80px; object-fit:cover; }
-.qc-toggle { position:fixed; right:18px; bottom:18px; z-index:900; border-radius:999px; padding:9px 14px;
-  border:1px solid var(--border-hi); background:var(--accent); color:#fff; font-weight:600; cursor:pointer;
-  box-shadow:0 4px 16px rgba(0,0,0,.2); }
-.qc-panel { position:fixed; right:18px; bottom:66px; z-index:900; width:min(420px, calc(100vw - 36px));
-  height:min(560px, calc(100vh - 120px)); display:none; flex-direction:column; border-radius:14px;
-  border:1px solid var(--border-hi); background:var(--bg); box-shadow:0 10px 40px rgba(0,0,0,.3); }
-.qc-panel.open { display:flex; }
-.qc-head { display:flex; gap:8px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--border); }
-.qc-head .qc-title { font-weight:700; flex:1; }
-.qc-log { flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; font-size:14px; }
-.qc-msg { padding:8px 10px; border-radius:10px; white-space:pre-wrap; word-break:break-word; max-width:92%; }
-.qc-msg.me { align-self:flex-end; background:var(--accent-bg); }
-.qc-msg.claude { align-self:flex-start; border:1px solid var(--border); }
-.qc-msg.sys { align-self:center; color:var(--text-dim); font-size:12px; }
-.qc-form { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--border); }
-.qc-form textarea { flex:1; resize:none; height:42px; border-radius:8px; border:1px solid var(--border); padding:8px;
-  background:transparent; color:var(--text); font:inherit; }
 `;
 
 function injectStyle() {
+  injectClaudeStyles();
   if (document.getElementById('act-style')) return;
   const s = document.createElement('style');
   s.id = 'act-style';
@@ -285,11 +271,12 @@ export function initQuickClaude({ api, state }) {
   open.rel = 'noopener noreferrer';
   const fresh = el('button', 'btn btn-sm', 'New');
   const close = el('button', 'btn btn-sm', '✕');
-  head.append(model, fresh, open, close);
+  const seg = backendToggle((b) => say(`/backend ${b}`));
+  head.append(seg.el, model, fresh, open, close);
   const log = el('div', 'qc-log');
   const form = el('form', 'qc-form');
   const input = el('textarea');
-  input.placeholder = 'Ask Claude… (/model, /new, /usage)';
+  input.placeholder = 'Ask Claude… (/backend, /model, /new, /usage)';
   const send = el('button', 'btn btn-primary', 'Send');
   send.type = 'submit';
   form.append(input, send);
@@ -314,6 +301,7 @@ export function initQuickClaude({ api, state }) {
       if (r.ok) add(r.command ? 'sys' : 'claude', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens.toLocaleString()} tokens`));
       else add('sys', r.error);
       if (r.pinned) model.value = r.pinned;
+      if (r.backend) seg.set(r.backend);
     } catch (e) { wait.remove(); add('sys', `Error: ${e.message}`); }
     busy = false;
     send.disabled = false;
@@ -329,6 +317,7 @@ export function initQuickClaude({ api, state }) {
       input.focus();
       api('/api/claude_chat').then((s) => {
         model.value = s.pinned || 'auto';
+        seg.set(s.backend);
         if (!s.available) add('sys', 'Claude Code isn\'t installed on this PC (npm install -g @anthropic-ai/claude-code).');
       }).catch(() => {});
     }

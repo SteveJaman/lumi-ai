@@ -152,6 +152,10 @@ The **claude.ai ↗** button opens the full Claude site in your browser.
 | `/model` | Shows the model and the choices |
 | `/model haiku` / `sonnet` / `opus` | Pins a model, from fewest tokens to strongest |
 | `/model auto` | Back to routing: Lumi picks per task, and the chat uses sonnet |
+| `/backend code` / `chat` | **Code** (default) can read the project folder; **Chat** is the same Claude CLI with every tool off, plain conversation. Both use your Claude plan, never the API. Each keeps its own conversation; `/new` resets the one you're on |
+
+The web (floating panel and the **Claude** page) and the Island tab show this as a **Code | Chat**
+switch. The floating panel is hidden on the Claude page, which has its own chat.
 | `/new` | Starts a fresh conversation |
 | `/usage` | Shows tokens and cost so far in this conversation |
 

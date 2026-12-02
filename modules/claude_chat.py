@@ -6,6 +6,7 @@ Quick Claude: chat with your installed Claude Code from Lumi's web app, the Isla
     /model haiku|sonnet|opus pin a model (cheap -> strong); also used by Lumi's own Claude Code
                              hand-offs (ask_claude_code, hard-task hand-off) instead of routing
     /model auto              back to routing (Lumi picks per task; the chat uses sonnet)
+    /backend code|chat       Claude Code (reads files) or Claude chat (no tools); both use the CLI on your plan
     /new                     start a fresh conversation (forgets the session)
     /usage                   tokens and cost of this conversation so far
 
@@ -19,6 +20,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import re
 import subprocess
 import threading
 from typing import Any, Dict, List, Optional
@@ -68,11 +71,95 @@ def pinned_model(path: str = STATE) -> Optional[str]:
     return m if m in MODELS else None
 
 
+CONTEXT_WINDOW = 200_000        # tokens; the share shown in the web and Island panels
+
+BACKENDS = ("code", "chat")      # both run the `claude` CLI on your plan; chat has every tool switched off
+_CHAT_NOTE = ("You are chatting with the user through Lumi, their local AI companion's dashboard. "
+              "Answer conversationally and concisely. You have no tools here: no files, shell or web.")
+
+
+def backend(path: str = STATE) -> str:
+    b = _load(path).get("backend")
+    return b if b in BACKENDS else "code"
+
+
+def _sid_key(b: str) -> str:
+    return "session_id" if b == "code" else "chat_session_id"      # each backend keeps its own conversation
+
+
+def set_backend(choice: str, path: str = STATE) -> str:
+    choice = (choice or "").strip().lower()
+    if choice not in BACKENDS:
+        return f"Unknown backend '{choice}'. Choose code or chat."
+    with _lock:
+        st = _load(path)
+        st["backend"] = choice
+        _save(st, path)
+    if choice == "chat":
+        return "Backend: Claude chat (the Claude CLI with no tools, so plain conversation; can't read your files)."
+    return "Backend: Claude Code (the Claude CLI with read-only file tools in the project folder)."
+
+
+def backend_text(path: str = STATE) -> str:
+    return (f"Backend: {backend(path)}\n  /backend code: Claude Code, can read project files\n"
+            "  /backend chat: Claude chat, no tools, plain conversation\n(both use your Claude plan, not the API)")
+
+
 def status(path: str = STATE) -> Dict[str, Any]:
     st = _load(path)
+    last_in = int(st.get("last_input_tokens") or 0)
+    b = backend(path)
     return {"pinned": pinned_model(path) or "auto", "chat_model": pinned_model(path) or CHAT_DEFAULT,
-            "session": bool(st.get("session_id")), "usage": st.get("usage") or {},
-            "available": claude_code.find_cli() is not None}
+            "session": bool(st.get(_sid_key(b))), "usage": st.get("usage") or {},
+            "context_pct": min(100, round(100 * last_in / CONTEXT_WINDOW)) if last_in else 0,
+            "available": claude_code.find_cli() is not None,
+            "backend": b}
+
+
+def _git_branch(root: str) -> str:
+    try:
+        out = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=root, capture_output=True,
+                             text=True, timeout=5, **({"creationflags": subprocess.CREATE_NO_WINDOW}
+                                                      if os.name == "nt" else {}))
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def memory_dir(root: str = WORKSPACE_ROOT) -> str:
+    """Where Claude Code keeps this project's auto-memory: ~/.claude/projects/<cwd with non-alphanumerics as dashes>/memory."""
+    mangled = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(root))
+    return os.path.join(os.path.expanduser("~"), ".claude", "projects", mangled, "memory")
+
+
+def environment(root: str = WORKSPACE_ROOT, mem_dir: Optional[str] = None,
+                path: str = STATE) -> Dict[str, Any]:
+    """What the Claude panels show: where Claude runs, the project's instructions and memory (read only)."""
+    instructions = ""
+    try:
+        with open(os.path.join(root, "CLAUDE.md"), "r", encoding="utf-8", errors="replace") as f:
+            instructions = f.read(6000)
+    except OSError:
+        pass
+    mem_dir = mem_dir or memory_dir(root)
+    memory: List[Dict[str, str]] = []
+    try:
+        for name in sorted(os.listdir(mem_dir)):
+            if name.endswith(".md") and name != "MEMORY.md":
+                memory.append({"name": name})
+        index = os.path.join(mem_dir, "MEMORY.md")
+        if os.path.isfile(index):
+            with open(index, "r", encoding="utf-8", errors="replace") as f:
+                index_lines = [l.strip() for l in f.read(4000).splitlines() if l.strip().startswith("- [")]
+            for item in memory:
+                hit = next((l for l in index_lines if f"({item['name']})" in l), "")
+                item["title"] = hit.split("]", 1)[0].lstrip("- [") if hit else item["name"]
+                item["hook"] = hit.split(") — ", 1)[1] if ") — " in hit else ""
+    except OSError:
+        pass
+    return {"computer": platform.node() or "this computer", "folder": root,
+            "folder_name": os.path.basename(root.rstrip("/\\")), "branch": _git_branch(root),
+            "instructions": instructions, "memory": memory, **status(path)}
 
 
 def model_text(path: str = STATE) -> str:
@@ -100,7 +187,7 @@ def set_model(choice: str, path: str = STATE) -> str:
 def new_session(path: str = STATE) -> str:
     with _lock:
         st = _load(path)
-        st.pop("session_id", None)
+        st.pop(_sid_key(backend(path)), None)
         st.pop("usage", None)
         _save(st, path)
     return "Started a new Claude conversation."
@@ -114,7 +201,11 @@ def usage_text(path: str = STATE) -> str:
             f"{u.get('output_tokens', 0):,} output tokens, ${u.get('cost_usd', 0):.4f} (plan-equivalent).")
 
 
-def build_command(exe: str, model: str, session_id: Optional[str]) -> List[str]:
+def build_command(exe: str, model: str, session_id: Optional[str], chat: bool = False) -> List[str]:
+    if chat:
+        cmd = [exe, "-p", "--output-format", "json", "--tools", "", "--max-turns", "1",
+               "--append-system-prompt", _CHAT_NOTE, "--model", model]
+        return cmd + (["--resume", session_id] if session_id else [])
     deny = claude_code._deny_lists()["read"]
     cmd = [exe, "-p", "--output-format", "json", "--tools", ",".join(claude_code.READ_TOOLS),
            "--disallowedTools", *deny, "--max-turns", str(MAX_TURNS),
@@ -170,6 +261,9 @@ def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
     if not text:
         raise ClaudeChatError("Say something to Claude.")
     low = text.lower()
+    if low == "/backend" or low.startswith("/backend "):
+        arg = text[8:].strip()
+        return {"text": set_backend(arg, path) if arg else backend_text(path), "command": True, **status(path)}
     if low == "/model" or low.startswith("/model "):
         arg = text[6:].strip()
         return {"text": set_model(arg, path) if arg else model_text(path), "command": True, **status(path)}
@@ -181,6 +275,8 @@ def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
         return {"text": __doc__.split("\n\n")[1], "command": True, **status(path)}
     if len(text) > MAX_MESSAGE_CHARS:
         raise ClaudeChatError(f"That's too long ({len(text)} characters; the limit is {MAX_MESSAGE_CHARS}).")
+    chat = backend(path) == "chat"
+    key = _sid_key("chat" if chat else "code")
     exe = claude_code.find_cli()
     if exe is None:
         raise ClaudeChatError("Claude Code isn't installed (npm install -g @anthropic-ai/claude-code, then sign in once).")
@@ -190,22 +286,23 @@ def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
         st = _load(path)
         model = pinned_model(path) or CHAT_DEFAULT
         try:
-            res = runner(build_command(exe, model, st.get("session_id")), text)
+            res = runner(build_command(exe, model, st.get(key), chat), text)
         except ClaudeChatError as e:
-            if st.get("session_id") and "session" in str(e).lower():     # an expired session: start over once
-                st.pop("session_id", None)
-                res = runner(build_command(exe, model, None), text)
+            if st.get(key) and "session" in str(e).lower():     # an expired session: start over once
+                st.pop(key, None)
+                res = runner(build_command(exe, model, None, chat), text)
             else:
                 raise
         with _lock:
             st = _load(path)
             if res.get("session_id"):
-                st["session_id"] = res["session_id"]
+                st[key] = res["session_id"]
             u = st.get("usage") or {}
             st["usage"] = {"turns": u.get("turns", 0) + 1,
                            "input_tokens": u.get("input_tokens", 0) + res["input_tokens"],
                            "output_tokens": u.get("output_tokens", 0) + res["output_tokens"],
                            "cost_usd": round(u.get("cost_usd", 0.0) + res["cost_usd"], 6)}
+            st["last_input_tokens"] = res["input_tokens"]
             _save(st, path)
         return {"text": res["text"], "model": model, "tokens": res["input_tokens"] + res["output_tokens"],
                 **status(path)}

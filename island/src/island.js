@@ -1036,8 +1036,19 @@
     box.scrollTop = box.scrollHeight;
     return row;
   }
+  function claudeBackend(b) {
+    const cur = b === 'chat' ? 'chat' : 'code';
+    for (const id of ['code', 'chat']) {
+      const btn = $('cl-' + id);
+      btn.classList.toggle('on', id === cur);
+      btn.setAttribute('aria-pressed', String(id === cur));
+    }
+  }
   function claudeStatus() {
-    req('claude_chat', { text: '/model' }, 15000).then((r) => { if (r.pinned) $('cl-model').value = r.pinned; }).catch(() => {});
+    req('claude_chat', { text: '/model' }, 15000).then((r) => {
+      if (r.pinned) $('cl-model').value = r.pinned;
+      if (r.backend) claudeBackend(r.backend);
+    }).catch(() => {});
   }
   async function claudeSay(text) {
     if (!text || claudeBusy) return;
@@ -1050,6 +1061,7 @@
       if (r.ok) claudeMsg(r.command ? 'sys' : 'assistant', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens} tokens`));
       else claudeMsg('sys', r.error || 'Claude failed.');
       if (r.pinned) $('cl-model').value = r.pinned;
+      if (r.backend) claudeBackend(r.backend);
     } catch (e) { wait.remove(); claudeMsg('sys', e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`); }
     claudeBusy = false;
   }
@@ -1062,6 +1074,8 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('cl-composer').requestSubmit(); }
   });
   $('cl-model').addEventListener('change', () => claudeSay(`/model ${$('cl-model').value}`));
+  $('cl-code').addEventListener('click', () => claudeSay('/backend code'));
+  $('cl-chat').addEventListener('click', () => claudeSay('/backend chat'));
   $('cl-new').addEventListener('click', () => { $('cl-msgs').textContent = ''; claudeSay('/new'); });
   $('cl-web').addEventListener('click', () => openLink('https://claude.ai/new'));
 

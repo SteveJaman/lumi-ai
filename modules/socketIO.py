@@ -719,6 +719,7 @@ class SocketIOServer:
         r.add_post("/api/screenshots/refresh",      self._handle_screenshots_refresh)
         r.add_post("/api/screenshots/ask",          self._handle_screenshot_ask)
         r.add_get("/api/claude_chat",               self._handle_claude_chat_status)
+        r.add_get("/api/claude_chat/environment",   self._handle_claude_environment)
         r.add_post("/api/claude_chat",              self._handle_claude_chat_send)
         r.add_post("/api/island",       self._handle_island_set)
         from modules import workspace_routes
@@ -1649,6 +1650,13 @@ class SocketIOServer:
             return _json_error(401, "Not logged in.")
         from modules import claude_chat
         return web.json_response(claude_chat.status())
+
+    async def _handle_claude_environment(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import claude_chat
+        loop = asyncio.get_running_loop()
+        return web.json_response(await loop.run_in_executor(None, claude_chat.environment))
 
     async def _handle_claude_chat_send(self, request):
         body, err = await self._screenshot_post_body(request)     # origin + login + CSRF

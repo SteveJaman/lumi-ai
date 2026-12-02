@@ -239,6 +239,10 @@
         <div class="pipe-head">
           <span class="label">Quick Claude</span>
           <span class="cl-tools">
+            <span class="cl-seg" role="group" aria-label="Claude backend">
+              <button id="cl-code" type="button" class="on" aria-pressed="true" title="Claude Code: can read project files (your Claude plan)">Code</button>
+              <button id="cl-chat" type="button" aria-pressed="false" title="Claude chat: plain conversation, no tools (your Claude plan)">Chat</button>
+            </span>
             <select id="cl-model" aria-label="Claude model" title="/model: haiku is cheapest, opus strongest">
               <option value="auto">auto</option><option value="haiku">haiku</option>
               <option value="sonnet">sonnet</option><option value="opus">opus</option>

@@ -1,5 +1,6 @@
 """Quick Claude (modules/claude_chat.py): /model, /new, /usage, session resume. The CLI is faked."""
 import json
+import os
 
 import pytest
 
@@ -110,3 +111,80 @@ def test_parse():
         claude_chat.parse(1, json.dumps({"is_error": True, "result": "Please run /login"}), "")
     with pytest.raises(claude_chat.ClaudeChatError, match="usable"):
         claude_chat.parse(1, "garbage", "boom")
+
+
+# ── environment panel (computer, folder, branch, CLAUDE.md, memory, context) ──
+
+def test_environment_reads_instructions_memory_and_context(tmp_path, state):
+    root = tmp_path / "Lumi-master"
+    root.mkdir()
+    (root / "CLAUDE.md").write_text("# Rules\nBe kind.", encoding="utf-8")
+    mem = tmp_path / "memory"
+    mem.mkdir()
+    (mem / "MEMORY.md").write_text("- [Hardware](hw.md) — RTX 2080 Ti\n- [Setup](setup.md) — conda env lumi\n", encoding="utf-8")
+    (mem / "hw.md").write_text("x", encoding="utf-8")
+    (mem / "setup.md").write_text("y", encoding="utf-8")
+    env = claude_chat.environment(root=str(root), mem_dir=str(mem), path=state)
+    assert env["folder_name"] == "Lumi-master" and env["computer"]
+    assert "Be kind." in env["instructions"]
+    titles = {m["name"]: m for m in env["memory"]}
+    assert titles["hw.md"]["title"] == "Hardware" and titles["hw.md"]["hook"] == "RTX 2080 Ti"
+    assert env["context_pct"] == 0
+
+
+def test_environment_without_files(tmp_path, state):
+    env = claude_chat.environment(root=str(tmp_path), mem_dir=str(tmp_path / "nope"), path=state)
+    assert env["instructions"] == "" and env["memory"] == [] and env["branch"] == ""
+
+
+def test_context_share_follows_last_input(state):
+    run = fake_runner([reply(i=50_000, o=10)])
+    claude_chat.send("hi", path=state, runner=run)
+    assert claude_chat.status(state)["context_pct"] == 25
+
+
+def test_memory_dir_mangles_like_claude_code():
+    d = claude_chat.memory_dir(r"c:\Users\anguy\OneDrive - Kennesaw State University\Documents\Lumi-master")
+    assert d.endswith(os.path.join("c--Users-anguy-OneDrive---Kennesaw-State-University-Documents-Lumi-master", "memory"))
+
+
+# ── Code | Chat backend (both are the CLI on your plan; chat has no tools) ──
+
+def test_backend_defaults_to_code_and_switches(state):
+    assert claude_chat.status(state)["backend"] == "code"
+    assert "chat" in claude_chat.send("/backend", path=state)["text"]
+    out = claude_chat.send("/backend chat", path=state)
+    assert out["command"] and out["backend"] == "chat"
+    assert claude_chat.send("/backend nope", path=state)["backend"] == "chat"      # unknown: unchanged
+    assert claude_chat.send("/backend code", path=state)["backend"] == "code"
+
+
+def test_chat_backend_runs_cli_without_tools(state):
+    run = fake_runner([reply("hi", "chat-1"), reply("again", "chat-1")])
+    claude_chat.send("/backend chat", path=state)
+    claude_chat.send("hello", path=state, runner=run)
+    cmd = run.calls[0][0]
+    assert cmd[cmd.index("--tools") + 1] == "" and "--disallowedTools" not in cmd
+    claude_chat.send("more", path=state, runner=run)
+    assert run.calls[1][0][run.calls[1][0].index("--resume") + 1] == "chat-1"
+
+
+def test_each_backend_keeps_its_own_conversation(state):
+    run = fake_runner([reply(sid="code-1"), reply(sid="chat-1"), reply(sid="code-1")])
+    claude_chat.send("a", path=state, runner=run)
+    claude_chat.send("/backend chat", path=state)
+    claude_chat.send("b", path=state, runner=run)
+    assert "--resume" not in run.calls[1][0]                       # chat does not resume the code session
+    claude_chat.send("/backend code", path=state)
+    claude_chat.send("c", path=state, runner=run)
+    assert run.calls[2][0][run.calls[2][0].index("--resume") + 1] == "code-1"
+
+
+def test_new_only_forgets_current_backend(state):
+    run = fake_runner([reply(sid="code-1"), reply(sid="chat-1")])
+    claude_chat.send("a", path=state, runner=run)
+    claude_chat.send("/backend chat", path=state)
+    claude_chat.send("b", path=state, runner=run)
+    claude_chat.send("/new", path=state)
+    st = json.load(open(state))
+    assert "chat_session_id" not in st and st["session_id"] == "code-1"
