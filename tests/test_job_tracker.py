@@ -427,3 +427,27 @@ def test_bulk_and_kit_routes(base, monkeypatch):
             assert (await c.get(f"/api/jobs/kit/{a['id']}/resume.txt")).status == 404
             assert (await c.get(f"/api/jobs/kit/{a['id']}/cover_letter.docx")).status == 404     # not made
     asyncio.run(go())
+
+
+# ── the Claude artifact dashboard ──
+
+def test_artifact_export_has_no_contact_details_and_link_must_be_claude(base, tmp_path):
+    import json
+    d, _ = base
+    job_tracker.set_profile({"applicant": {"email": "jane@example.com", "phone": "404-555-0123"}}, d)
+    job_tracker._store_matches([
+        {"id": "gh:1", "source": "greenhouse", "title": "Software Engineer", "company": "OneTrust",
+         "location": "Atlanta, Georgia", "url": "https://x.test/1", "score": 72},
+        {"id": "gh:2", "source": "greenhouse", "title": "Backend Engineer", "company": "Stripe",
+         "location": "US Remote", "url": "https://x.test/2", "score": 40, "remote": True}], d)
+    job_tracker.add_app("OneTrust", title="Software Engineer", url="https://x.test/1", base=d)
+    res = job_tracker.export_artifact(str(tmp_path / "out"), d)
+    assert res["counts"] == {"matches": 2, "applications": 1}
+    rows = json.load(open(res["paths"]["matches"], encoding="utf-8"))
+    assert [r["in_georgia"] for r in rows] == ["yes", "no"] and rows[1]["remote"] == "yes"
+    text = open(res["paths"]["matches"], encoding="utf-8").read() + open(res["paths"]["applications"], encoding="utf-8").read()
+    assert "jane@example.com" not in text and "404-555" not in text
+    with pytest.raises(job_tracker.JobError):
+        job_tracker.set_artifact("https://evil.test/claude.ai/", d)
+    job_tracker.set_artifact("https://claude.ai/artifact/abc", d)
+    assert job_tracker.overview(d)["artifact"]["url"] == "https://claude.ai/artifact/abc"

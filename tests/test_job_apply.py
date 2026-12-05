@@ -159,6 +159,46 @@ def test_fill_page_fills_marks_and_never_submits(tmp_path):
         pw.stop()
 
 
+def test_pane_scripts_fill_like_a_person_and_never_submit(tmp_path, monkeypatch):
+    """The Claude browser-pane path: collect script -> plan in Python -> fill script, no Playwright calls."""
+    sync = pytest.importorskip("playwright.sync_api")
+    d = str(tmp_path)
+    monkeypatch.setattr(job_tracker, "_listeners", [])
+    job_tracker.set_profile({"applicant": {"first_name": "Jane", "last_name": "Doe", "email": "jane@example.com",
+                                           "linkedin": "linkedin.com/in/jane", "work_authorized": "yes"}}, d)
+    with pytest.raises(job_apply.FillError, match="linkedin.com"):
+        job_apply.pane_fill_script([], base=d, page_url="https://www.linkedin.com/jobs/view/1")
+    try:
+        pw = sync.sync_playwright().start()
+        browser = pw.chromium.launch(headless=True)
+    except Exception as e:
+        pytest.skip(f"Chromium not available: {e}")
+    try:
+        page = browser.new_page()
+        page.set_content(FORM)
+        import json
+        fields = json.loads(page.evaluate(job_apply.pane_collect_script()))
+        script, plan = job_apply.pane_fill_script(fields, base=d, page_url="https://boards.greenhouse.io/x/jobs/1")
+        assert all(a["kind"] != "file" for a in plan["actions"])
+        assert any("attach the file yourself" in t for t in plan["todo"])
+        page.evaluate("window.EVENTS = 0; document.getElementById('fn').addEventListener('input', () => window.EVENTS++)")
+        res = page.evaluate(script)
+        v = lambda sel: page.eval_on_selector(sel, "e => e.value")
+        assert (v("#fn"), v("#ln"), v("#em")) == ("Jane", "Doe", "jane@example.com")
+        assert v("[name='urls[LinkedIn]']") == "https://linkedin.com/in/jane"
+        assert page.eval_on_selector("input[name=auth][value='1']", "e => e.checked")
+        assert page.evaluate("window.EVENTS") == 1                         # frameworks see the input
+        assert v("#ph") == "111-222-3333" and v("#g") == "" and v("#pw") == ""
+        assert page.eval_on_selector("#cv", "e => e.files.length") == 0
+        assert v("#nl") == ""
+        assert res["filled"] == len(plan["actions"]) and res["submit_buttons"] == 1
+        assert page.query_selector("#lumi-fill-banner")
+        assert page.evaluate("window.SUBMITTED") is None
+    finally:
+        browser.close()
+        pw.stop()
+
+
 def test_fill_application_end_to_end_reuses_the_tab(tmp_path, monkeypatch):
     pytest.importorskip("playwright.sync_api")
     import http.server

@@ -238,9 +238,11 @@ MARK_JS = r"""
 """
 
 
-def fill_frame(frame, vals: Dict[str, str], files: Dict[str, str]) -> Dict[str, Any]:
-    """Fill one frame. Never clicks a button, never presses a key, never submits."""
-    fields = frame.evaluate(COLLECT_JS)
+def plan_fill(fields: List[Dict[str, Any]], vals: Dict[str, str], files: Dict[str, str],
+              with_files: bool = True) -> Dict[str, Any]:
+    """What to put where, from fields COLLECT_JS found: {"actions": [...], "todo": [labels], "todo_idx": [...],
+    "fields": n}. An action is {"idx", "kind", "label"} plus "value" (text / file path / option value) or
+    "option_idx" (radio). Without with_files, file inputs are left to you (marked orange)."""
     keys = {f["idx"]: classify(f) for f in fields}
     groups: Dict[Any, set] = {}
     for f in fields:
@@ -248,46 +250,137 @@ def fill_frame(frame, vals: Dict[str, str], files: Dict[str, str]) -> Dict[str, 
     # only forms that look like a job application: a newsletter box asking for an email isn't one
     apply_forms = {g for g, ks in groups.items() if is_application(ks)}
     fields = [f for f in fields if f.get("form", -1) in apply_forms]
-    filled, todo, done_idx, todo_idx = [], [], [], []
+    actions, todo, todo_idx = [], [], []
+
+    def later(f, label):
+        todo.append(label)
+        todo_idx.append(f["idx"])
+
     for f in fields:
         key = keys[f["idx"]]
         label = (f.get("label") or f.get("name") or f.get("placeholder") or "a field")[:80]
         empty = not f.get("value")
         if key in (None, "sensitive"):
             if f.get("required") and empty:
-                todo.append(label)
-                todo_idx.append(f["idx"])
+                later(f, label)
             continue
         if not empty:
             continue                                        # never overwrite what's there
+        if f["kind"] == "file" and not with_files:
+            later(f, f"{label} (attach the file yourself)")
+            continue
         want = files.get(key) if f["kind"] == "file" else vals.get(key, "")
         if not want:
             if f.get("required"):
-                todo.append(label)
-                todo_idx.append(f["idx"])
+                later(f, label)
             continue
-        loc = frame.locator(f'[data-lumi-idx="{f["idx"]}"]')
-        try:
-            if f["kind"] == "file":
-                loc.set_input_files(want, timeout=5000)
-            elif f["kind"] == "select":
-                o = pick_option(f.get("options") or [], want)
-                if not o:
-                    raise ValueError("no matching option")
-                loc.select_option(value=o["value"], timeout=5000)
-            elif f["kind"] == "radio":
-                o = pick_option(f.get("options") or [], want)
-                if not o:
-                    raise ValueError("no matching option")
-                frame.locator(f'[data-lumi-idx="{o["idx"]}"]').check(force=True, timeout=5000)
+        act = {"idx": f["idx"], "kind": f["kind"], "label": label}
+        if f["kind"] in ("select", "radio"):
+            o = pick_option(f.get("options") or [], want)
+            if not o:
+                later(f, label)
+                continue
+            if f["kind"] == "select":
+                act["value"] = o["value"]
             else:
-                loc.fill(want, timeout=5000)
-            filled.append(label)
-            done_idx.append(f["idx"])
+                act["option_idx"] = o["idx"]
+        else:
+            act["value"] = want
+        actions.append(act)
+    return {"actions": actions, "todo": todo, "todo_idx": todo_idx, "fields": len(fields)}
+
+
+def fill_frame(frame, vals: Dict[str, str], files: Dict[str, str]) -> Dict[str, Any]:
+    """Fill one frame. Never clicks a button, never presses a key, never submits."""
+    plan = plan_fill(frame.evaluate(COLLECT_JS), vals, files)
+    filled, done_idx = [], []
+    todo, todo_idx = list(plan["todo"]), list(plan["todo_idx"])
+    for a in plan["actions"]:
+        loc = frame.locator(f'[data-lumi-idx="{a["idx"]}"]')
+        try:
+            if a["kind"] == "file":
+                loc.set_input_files(a["value"], timeout=5000)
+            elif a["kind"] == "select":
+                loc.select_option(value=a["value"], timeout=5000)
+            elif a["kind"] == "radio":
+                frame.locator(f'[data-lumi-idx="{a["option_idx"]}"]').check(force=True, timeout=5000)
+            else:
+                loc.fill(a["value"], timeout=5000)
+            filled.append(a["label"])
+            done_idx.append(a["idx"])
         except Exception:
-            todo.append(label)
-            todo_idx.append(f["idx"])
-    return {"filled": filled, "todo": todo, "filled_idx": done_idx, "todo_idx": todo_idx, "fields": len(fields)}
+            todo.append(a["label"])
+            todo_idx.append(a["idx"])
+    return {"filled": filled, "todo": todo, "filled_idx": done_idx, "todo_idx": todo_idx, "fields": plan["fields"]}
+
+
+# ── the Claude desktop browser pane: Claude Code drives it with two page scripts ──
+# 1. run pane_collect_script() in the pane -> the fields (JSON)
+# 2. run pane_fill_script(fields, app_id) in the pane -> fills, marks the page, returns what it did
+# Values are set the way a person's typing would set them (React-friendly events); nothing is clicked,
+# no key is pressed, nothing is submitted. File inputs are left for you to attach.
+
+APPLY_JS = r"""
+([actions, todoIdx, banner]) => {
+  const q = (i) => document.querySelector(`[data-lumi-idx="${i}"]`);
+  const setVal = (el, v) => {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const d = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (d && d.set) d.set.call(el, v); else el.value = v;
+  };
+  const fire = (el) => { for (const t of ['input', 'change', 'blur']) el.dispatchEvent(new Event(t, { bubbles: true })); };
+  const filled = [], failed = [], todo = [...todoIdx];
+  for (const a of actions) {
+    try {
+      if (a.kind === 'radio') {
+        const r = q(a.option_idx);
+        if (!r) throw new Error('gone');
+        const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked');
+        d.set.call(r, true); fire(r);
+      } else {
+        const el = q(a.idx);
+        if (!el || (el.value && a.kind !== 'select')) throw new Error('gone or not empty');
+        el.focus && el.focus({ preventScroll: true });
+        setVal(el, a.value); fire(el);
+        if (a.kind === 'select' && el.value !== a.value) throw new Error('option not taken');
+      }
+      filled.push(a.idx);
+    } catch (e) { failed.push(a.label); todo.push(a.idx); }
+  }
+  const mark = MARK_FN;
+  const submits = mark([filled, todo, banner.replace('{n}', String(filled.length))]);
+  return { filled: filled.length, failed, todo: todo.length, submit_buttons: submits };
+}
+"""
+
+
+def pane_collect_script() -> str:
+    """The expression that returns the page's fields, for the browser pane's javascript tool."""
+    return f"JSON.stringify(({COLLECT_JS.strip()})())"
+
+
+def pane_fill_script(fields: List[Dict[str, Any]], app_id: Optional[str] = None, base: str = None,
+                     page_url: str = "") -> Tuple[str, Dict[str, Any]]:
+    """(page script, plan) that fills the browser pane's page with Applicant info. Refuses job sites
+    whose rules forbid automation."""
+    site = blocked_site(page_url)
+    if site:
+        raise FillError(f"{site} doesn't allow automated filling; open the company's own application page.")
+    app = None
+    if app_id:
+        app = next((a for a in job_tracker.list_apps(base) if a["id"] == app_id), None)
+        if not app:
+            raise FillError("That application is gone.")
+    vals, files = values_for(app or {"id": ""}, base)
+    if not (vals["email"] or vals["first_name"]):
+        raise FillError("Fill in Applicant info on the Jobs page first (at least your name and email).")
+    plan = plan_fill(fields, vals, files, with_files=False)
+    banner = ("Lumi (through Claude) filled {n} field(s) (green). Check every answer, fill the orange ones and "
+              "attach your files, then press Submit yourself. Lumi never submits.")
+    import json as _json
+    js = APPLY_JS.strip().replace("MARK_FN", MARK_JS.strip())
+    script = f"({js})({_json.dumps([plan['actions'], plan['todo_idx'], banner], ensure_ascii=False)})"
+    return script, plan
 
 
 def fill_page(page, vals: Dict[str, str], files: Dict[str, str]) -> Dict[str, Any]:
@@ -453,3 +546,36 @@ def summary(res: Dict[str, Any]) -> str:
         parts.append(f"{len(res['todo'])} need you: " + ", ".join(res["todo"][:8]) + ("…" if len(res["todo"]) > 8 else ""))
     parts.append("Check everything in the browser window and press Submit yourself; I don't submit.")
     return ". ".join(parts)
+
+
+if __name__ == "__main__":       # Claude Code's side of the browser-pane fill (.claude/skills/fill-job-in-pane)
+    import json
+    import sys
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "pane-collect":
+        print(pane_collect_script())
+    elif cmd == "pane-fill" and len(sys.argv) >= 3:
+        with open(sys.argv[2], "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        flds = json.loads(raw) if isinstance(raw, str) else raw
+        app_arg = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else None
+        url_arg = sys.argv[4] if len(sys.argv) > 4 else ""
+        try:
+            js_text, plan = pane_fill_script(flds, app_arg, page_url=url_arg)
+        except FillError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            sys.exit(2)
+        out = sys.argv[5] if len(sys.argv) > 5 else ""
+        if out:
+            with open(out, "w", encoding="utf-8") as fh:
+                fh.write(js_text)
+        else:
+            print(js_text)
+        print(json.dumps({"fill": [a["label"] for a in plan["actions"]], "todo": plan["todo"],
+                          "fields": plan["fields"]}, ensure_ascii=False), file=sys.stderr)
+    elif cmd == "app-url" and len(sys.argv) >= 3:
+        a = next((x for x in job_tracker.list_apps() if x["id"] == sys.argv[2]), None)
+        print(application_url(a.get("apply_url") or a["url"]) if a else "")
+    else:
+        print("usage: python -m modules.job_apply pane-collect | pane-fill <fields.json> [app_id|-] [page_url] [out.js]"
+              " | app-url <app_id>")

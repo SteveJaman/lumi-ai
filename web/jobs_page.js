@@ -370,6 +370,14 @@ export async function renderJobsPage(main, { api, state }) {
     wrap.appendChild(el('div', 'jb-muted', data.searched_at
       ? `Searched ${ago(data.searched_at)} · ${data.scanned} openings scanned${errs.length ? ` · ${errs.length} source(s) failed` : ''}`
       : 'Not searched yet. Add your resume, then press Search jobs.'));
+    const art = data.artifact || {};
+    if (typeof art.url === 'string' && art.url.startsWith('https://claude.ai/')) {
+      const line = el('div', 'jb-muted');
+      const a = el('a', '', 'Open the dashboard on Claude ↗');
+      a.href = art.url; a.target = '_blank'; a.rel = 'noopener';
+      line.append(a, document.createTextNode(art.published_at ? ` · published ${ago(art.published_at)}` : ''));
+      wrap.appendChild(line);
+    }
     for (const [k, v] of errs.slice(0, 4)) wrap.appendChild(el('div', 'jb-err', `${k}: ${v}`));
 
     // ── filters: pick a group, then "select all" selects that group ──

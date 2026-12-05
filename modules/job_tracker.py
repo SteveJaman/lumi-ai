@@ -620,7 +620,64 @@ def overview(base: str = None) -> Dict[str, Any]:
             "kits": _read("kits.json", {}, base),
             "searched_at": matches.get("at"), "scanned": matches.get("scanned", 0),
             "mail_checked_at": _state(base).get("mail_checked_at"), "statuses": list(STATUSES), "labels": LABELS,
-            "adzuna": bool(os.environ.get("ADZUNA_APP_ID") and os.environ.get("ADZUNA_APP_KEY"))}
+            "adzuna": bool(os.environ.get("ADZUNA_APP_ID") and os.environ.get("ADZUNA_APP_KEY")),
+            "artifact": _read("artifact.json", {}, base)}
+
+
+# ── the Claude artifact dashboard (a private claude.ai page Claude Code publishes) ──
+
+_IN_GEORGIA = re.compile(r"\b(GA|Georgia|Atlanta|Alpharetta|Marietta|Kennesaw|Duluth|Norcross|Sandy Springs|"
+                         r"Stone Mountain|Decatur|Savannah|Augusta|Athens|Columbus|Macon)\b", re.I)
+ARTIFACT_HOST = "https://claude.ai/"
+
+
+def artifact_rows(base: str = None) -> Dict[str, List[dict]]:
+    """The rows the dashboard shows: matches and tracked applications, without your contact details."""
+    o = overview(base)
+    labels = o["labels"]
+    matches = [{"title": m["title"], "company": m["company"], "location": m.get("location") or "",
+                "score": m["score"], "in_georgia": "yes" if _IN_GEORGIA.search(m.get("location") or "") else "no",
+                "remote": "yes" if m.get("remote") else "no", "source": m["source"],
+                "url": m.get("apply_url") or m["url"]} for m in o["matches"]]
+    matches.sort(key=lambda r: -r["score"])
+    apps = [{"id": a["id"], "company": a["company"], "title": a["title"],
+             "status": labels.get(a["status"], a["status"]),
+             "saved_on": time.strftime("%Y-%m-%d", time.gmtime(a["created"])) if a.get("created") else None,
+             "url": a.get("url") or ""} for a in o["apps"]]
+    return {"matches": matches, "applications": apps}
+
+
+def export_artifact(out_dir: str, base: str = None) -> Dict[str, Any]:
+    """Write matches.json and applications.json for the dashboard into out_dir."""
+    os.makedirs(out_dir, exist_ok=True)
+    rows = artifact_rows(base)
+    paths = {}
+    for name, data in rows.items():
+        paths[name] = os.path.join(out_dir, f"{name}.json")
+        with open(paths[name], "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+    return {"paths": paths, "counts": {k: len(v) for k, v in rows.items()},
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def set_artifact(url: str, base: str = None) -> Dict[str, Any]:
+    """Remember the dashboard's link so the Jobs page can show it. Only claude.ai links."""
+    url = (url or "").strip()
+    if not url.startswith(ARTIFACT_HOST):
+        raise JobError("The dashboard link must be a claude.ai link.")
+    rec = {"url": url[:300], "published_at": time.time()}
+    _write("artifact.json", rec, base)
+    return rec
+
+
+if __name__ == "__main__":                              # used by Claude Code to refresh the dashboard
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "export-artifact":
+        print(json.dumps(export_artifact(sys.argv[2])))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "set-artifact":
+        print(json.dumps(set_artifact(sys.argv[2])))
+    else:
+        print("usage: python -m modules.job_tracker export-artifact <dir> | set-artifact <claude.ai url>")
 
 
 # ── notifications (Island popup + activity feed) ─────────────────────────

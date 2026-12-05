@@ -106,6 +106,23 @@ stay between uses. Greenhouse matches open Greenhouse's own form page, because t
 goes to a careers page with no form. Asking Lumi ("fill out the Acme application") uses the tool
 `fill_job_application`, which asks for your approval every time.
 
+### In the Claude desktop app's browser pane
+
+Claude Code can do the same fill in the desktop app's browser pane, so you watch it there (skill
+`.claude/skills/fill-job-in-pane`, local to this machine). It uses the same field rules through two page
+scripts: `python -m modules.job_apply pane-collect` (reads the form's fields) and
+`python -m modules.job_apply pane-fill <fields.json> [app_id] [page_url] [out.js]` (plans the fill in
+Python, then sets values the way typing does). Same limits: nothing is clicked or submitted, job sites
+are refused, sensitive questions stay empty, and file inputs are left for you to attach. Autocomplete
+fields (Greenhouse's location, React dropdowns) may still need you to pick from their list.
+
+## Dashboard on Claude
+
+The matches and tracked applications can be published as a private Claude artifact (a Data dashboard:
+matches by company, Georgia vs elsewhere, every match best first). `python -m modules.job_tracker
+export-artifact <dir>` writes its two files (no contact details); `set-artifact <claude.ai url>` saves
+the link, which the Matches tab then shows. The dashboard is a snapshot: ask Claude to refresh it.
+
 ## Live status
 
 Every 30 minutes (and on **Check mail now**) Lumi reads your recent mail through the Gmail / KSU
