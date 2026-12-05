@@ -43,6 +43,11 @@ def install(signals=None) -> None:
     except Exception as e:
         print(f"[shelf] screenshot watcher not started ({e}).")
     try:
+        from modules import job_tracker
+        job_tracker.install(signals)          # resume matches + application status popups
+    except Exception as e:
+        print(f"[jobs] tracker not started ({type(e).__name__}: {e}).")
+    try:
         phone_relay.install()
     except Exception as e:
         print(f"[phone] relay not started ({type(e).__name__}: {e}).")

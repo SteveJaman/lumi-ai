@@ -35,6 +35,7 @@ what a Claude Code session needs to work on the repo cold. Read it fully before 
 | `LUMI.md` | Lumi's own behavioral rules + the `## Model` config the harness reads |
 | `modules/activity_feed.py`, `modules/activity_wiring.py` | Agent Activity Feed (dashboard + Island) and the boot wiring for the Cove-style extras (`docs/activity-feed.md`) |
 | `modules/event_server.py` | Local Event API on **127.0.0.1:5057** (`POST /notify`, `POST /progress`, `GET /health`); CLI `scripts/lumi-notify.cmd`, `scripts/lumi-progress.cmd` |
+| `modules/job_tracker.py`, `modules/job_search.py`, `modules/job_kits.py`, `modules/job_apply.py` | Job tracker: resume -> matches from public boards and LinkedIn/Handshake/Indeed job-alert emails (never logins or scraping) -> applications whose status follows the user's mail; bulk actions; Claude-CLI resume + cover letter kits; a form filler that never clicks, presses Enter or submits, and skips sensitive questions; web Jobs page, Island `job_update`/`job_kit` popups (`docs/job-tracker.md`) |
 | `modules/claude_chat.py` | Quick Claude (`!claude`, web ✳ button, Island Claude tab); `/model` pins the model for Lumi's Claude Code hand-offs too |
 
 ## Operational rules (mandatory)

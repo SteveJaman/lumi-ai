@@ -200,6 +200,16 @@
       case 'activity_update':                      // modules/activity_feed.py
         setActivity(msg);
         break;
+      case 'job_update': {                         // modules/job_tracker.py: an application changed status
+        const icon = { accepted: '🎉', interviewing: '📅', rejected: '✕', ghosted: '👻' }[msg.status] || '💼';
+        const kind = { accepted: 'ok', interviewing: 'ok', rejected: 'error', ghosted: 'warn' }[msg.status] || 'ok';
+        notice(`${icon} ${msg.company}: ${msg.label}${msg.title ? ` · ${msg.title}` : ''}`, kind);
+        break;
+      }
+      case 'job_kit':                              // modules/job_kits.py: Claude finished (or failed) a resume + cover letter
+        notice(msg.state === 'done' ? `✳ Kit ready: ${msg.company} (Jobs page)` : `Kit failed: ${msg.company}`,
+          msg.state === 'done' ? 'ok' : 'error');
+        break;
       case 'shortcuts_update':                     // added or removed on another island or the web API
         setShortcuts(msg.shortcuts);
         break;

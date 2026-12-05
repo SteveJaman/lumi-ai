@@ -383,10 +383,11 @@ from modules import song_composer  # noqa: E402
 from modules import song_analyzer  # noqa: E402
 from modules import song_generator  # noqa: E402
 from modules import calendar_awareness  # noqa: E402
+from modules import job_tracker  # noqa: E402
 
 EVERYDAY_MODULES = (email_agent, finance_agent, meeting_agent, windows_agent, watchdog_agent,
                     deal_finder, spotify, screen_tool, fl_studio_tools, vocaloid_tools,
-                    song_composer, song_analyzer, song_generator, calendar_awareness)
+                    song_composer, song_analyzer, song_generator, calendar_awareness, job_tracker)
 EVERYDAY_TOOL_MODULE = {
     s["function"]["name"]: m for m in EVERYDAY_MODULES for s in m.TOOL_SCHEMAS
 }

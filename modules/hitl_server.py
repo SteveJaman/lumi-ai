@@ -54,7 +54,7 @@ NEVER_ALWAYS_ALLOW = frozenset({
     "write_file", "run_command", "run_in_terminal",
     "send_email", "auto_draft_reply", "create_event", "delete_event", "reschedule_event",
     "add_to_wishlist", "click_button", "ask_claude_code", "restart_crashed_game",
-    "find_local_deals", "capture_screen_context",
+    "find_local_deals", "capture_screen_context", "fill_job_application",
 })
 # Plugin / MCP tools are unknown ahead of time: any whose name says it sends, deletes, writes,
 # pays or runs something always asks too.

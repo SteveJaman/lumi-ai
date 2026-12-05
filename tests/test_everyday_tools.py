@@ -54,7 +54,9 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
                      "media_control", "media_library", "capture_screen_context",
                      "music_set_tempo", "music_create_pattern", "music_add_chord", "music_add_melody",
                      "sing_song", "music_compose", "music_analyze", "music_generate",
-                     "calendar_next_event"}
+                     "calendar_next_event",
+                     "find_jobs", "job_applications", "track_job_application", "update_job_application",
+                     "make_application_kit", "fill_job_application"}
     agents = agent_tools.EVERYDAY_TOOL_AGENT
     assert {n for n, a in agents.items() if a == "research"} == {
         "summarize_meeting", "extract_action_items", "draft_follow_up_email", "find_local_deals"}
@@ -62,7 +64,7 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
         "summarize_meeting", "extract_action_items", "draft_follow_up_email", "find_local_deals"}
     assert all(a in agent_tracker.AGENTS for a in agents.values())
     gated = {"auto_draft_reply", "reschedule_event", "add_to_wishlist", "click_button", "restart_crashed_game",
-             "find_local_deals", "capture_screen_context"}
+             "find_local_deals", "capture_screen_context", "fill_job_application"}
     assert agent_tools.EVERYDAY_CONFIRM_TOOLS == gated
     assert gated <= agent_tools.CONFIRM_REQUIRED_TOOLS
 

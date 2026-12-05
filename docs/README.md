@@ -13,6 +13,7 @@ in this folder. Pick the doc that matches your question.
 | [models.md](models.md) | Ollama, two-path routing, local and cloud routing, retries and rate limits, TTS/STT, embeddings, vision |
 | [discord-voice.md](discord-voice.md) | DAVE receive, VAD, group awareness, diagnostics |
 | [claude-code.md](claude-code.md) | Lumi handing coding tasks to your installed Claude Code: setup, approvals, what it can and can't touch, limits |
+| [job-tracker.md](job-tracker.md) | Resume-matched job search, the application tracker that follows your mail, Island popups for rejected / ghosted / interviewing / accepted |
 | [activity-feed.md](activity-feed.md) | Agent Activity Feed, Always allow, the local Event API (`lumi-notify`, `lumi-progress`), Screenshot Shelf, calendar badge, ntfy phone pings, Quick Claude and `/model` |
 | [workspace.md](workspace.md) | Google Calendar, Gmail and KSU mail: connecting accounts, the Workspace tab, "Ask Lumi", agent tools and approvals, what is stored, troubleshooting |
 | [remote-access.md](remote-access.md) | Cloudflare Tunnel, remote vs host access tiers, Cloudflare Access sign-in, verify-before-sharing checklist |
