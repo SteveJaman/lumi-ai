@@ -7,7 +7,7 @@
  * Everything from files is written with textContent, never innerHTML.
  */
 
-import { injectClaudeStyles, el, backendToggle } from './claude_ui.js';
+import { injectClaudeStyles, el, backendToggle, sessionPicker, showHistory, editToggle } from './claude_ui.js';
 
 export async function renderClaudePage(main, { api }) {
   injectClaudeStyles();
@@ -37,16 +37,18 @@ export async function renderClaudePage(main, { api }) {
   model.title = '/model: haiku is cheapest, opus strongest.';
   const fresh = el('button', 'btn btn-sm', 'New');
   const usage = el('button', 'btn btn-sm', 'Usage');
-  const seg = backendToggle((b) => say(`/backend ${b}`));
-  bar.append(el('span', 'qc-title', 'Conversation'), seg.el, model, fresh, usage);
+  const seg = backendToggle(async (b) => { await say(`/backend ${b}`); say('/history'); });
+  const picker = sessionPicker((id) => say(`/switch ${id}`));
+  const ed = editToggle((on) => say(`/edit ${on ? 'on' : 'off'}`));
+  bar.append(el('span', 'qc-title', 'Conversation'), seg.el, ed.el, model, fresh, usage);
   const log = el('div', 'qc-log');
   const form = el('form', 'qc-form');
   const input = el('textarea');
-  input.placeholder = 'Ask Claude… (/backend, /model, /new, /usage)';
+  input.placeholder = 'Ask Claude… (/new, /sessions, /backend, /model)';
   const send = el('button', 'btn btn-primary', 'Send');
   send.type = 'submit';
   form.append(input, send);
-  chat.append(bar, log, form);
+  chat.append(bar, picker.el, log, form);
   layout.appendChild(chat);
 
   // ── environment column ──
@@ -116,7 +118,8 @@ export async function renderClaudePage(main, { api }) {
     try {
       env = await api('/api/claude_chat/environment');
       if (env.pinned) model.value = env.pinned;
-      seg.set(env.backend);
+      seg.set(env.backend); ed.set(env.edit, env.backend);
+      picker.set(env.sessions, env.active);
       drawSide();
     } catch (err) {
       add('sys', `Couldn't load the environment: ${err.message}`);
@@ -134,10 +137,11 @@ export async function renderClaudePage(main, { api }) {
     try {
       const r = await api('/api/claude_chat', { method: 'POST', csrf: true, body: { text } });
       wait.remove();
-      if (r.ok) add(r.command ? 'sys' : 'claude', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens.toLocaleString()} tokens`));
+      if (Array.isArray(r.history)) showHistory(log, r.history);
+      if (r.ok && r.text) add(r.command ? 'sys' : 'claude', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens.toLocaleString()} tokens`));
       else add('sys', r.error);
       if (r.pinned) model.value = r.pinned;
-      if (r.backend) seg.set(r.backend);
+      if (r.backend) { seg.set(r.backend); ed.set(r.edit, r.backend); }
     } catch (err) {
       wait.remove();
       add('sys', `Error: ${err.message}`);
@@ -162,4 +166,5 @@ export async function renderClaudePage(main, { api }) {
 
   drawSide();
   await refresh();
+  say('/history');
 }

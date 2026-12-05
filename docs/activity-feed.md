@@ -152,12 +152,23 @@ The **claude.ai ↗** button opens the full Claude site in your browser.
 | `/model` | Shows the model and the choices |
 | `/model haiku` / `sonnet` / `opus` | Pins a model, from fewest tokens to strongest |
 | `/model auto` | Back to routing: Lumi picks per task, and the chat uses sonnet |
-| `/backend code` / `chat` | **Code** (default) can read the project folder; **Chat** is the same Claude CLI with every tool off, plain conversation. Both use your Claude plan, never the API. Each keeps its own conversation; `/new` resets the one you're on |
+| `/backend code` / `chat` | **Code** (default) can read the project folder; **Chat** is the same Claude CLI with every tool off, plain conversation. Both use your Claude plan, never the API. Switching goes to your latest session of that kind |
+| `/edit on` / `off` | In Code mode Claude can **create and change files** in the project folder (default on; the **✎ Edit** button does the same). Secrets, memories and Lumi's protected files stay off limits, there is no shell or web, and Chat mode never edits |
+| `/new [title]` | Starts another session; the old ones stay in the list |
+| `/sessions`, `/switch <n>` | List your sessions and go to one (the web and Island have a picker) |
+| `/rename <title>`, `/delete [n]` | Rename a session, or remove it from Lumi's list (its transcript stays in Claude Code) |
+| `/resume` | Prints `claude --resume <id>` for the active session |
+| `/usage` | Shows tokens and cost so far in this session |
 
-The web (floating panel and the **Claude** page) and the Island tab show this as a **Code | Chat**
-switch. The floating panel is hidden on the Claude page, which has its own chat.
-| `/new` | Starts a fresh conversation |
-| `/usage` | Shows tokens and cost so far in this conversation |
+The web (floating panel and the **Claude** page) and the Island tab show the backend as a
+**Code | Chat** switch and the sessions as a picker; opening a session shows its saved chat. The
+floating panel is hidden on the Claude page, which has its own chat.
+
+**Sessions are real Claude Code sessions.** Each one is started with a fixed id and the name
+`Lumi: <first words>` (`--session-id`, `-n`), so its transcript sits in
+`~/.claude/projects/<this project>/` next to your other sessions and `claude --resume <id>`
+continues it. Whether the Claude desktop app's sidebar lists sessions started outside it depends
+on the app, not on Lumi.
 
 The pinned model also applies to **Lumi's own Claude Code hand-offs** (the `ask_claude_code`
 tool and the hard-task hand-off). Use it to trade quality for tokens: `/model haiku` for
@@ -165,5 +176,5 @@ cheap questions, `/model opus` for hard ones.
 
 Quick Claude can read the project, but it has no shell, no web access and no edit tools. The
 same deny rules as `ask_claude_code` apply: `.env`, credentials, cached mail and memories are
-unreadable. The conversation continues between messages until `/new`. The pinned model,
-session id and usage are kept in `data/tasks/claude_chat.json`.
+unreadable. The conversation continues between messages until you start a new session. The
+pinned model and each session's id, title and usage are kept in `data/tasks/claude_chat.json`.

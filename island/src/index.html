@@ -202,7 +202,7 @@
               </div>
               <div class="mx-row2">
                 <button class="mx-like" id="mx-like" type="button" aria-label="Save to Liked Songs" aria-pressed="false">+</button>
-                <div class="mx-volbar" title="Scroll anywhere on the island to change the volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg><span class="mx-volbar-track"><i id="mx-volfill"></i></span><span id="mx-volnum">—</span></div>
+                <div class="mx-volbar" title="Drag, or scroll over the island"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg><input id="mx-volrange" class="mx-volrange" type="range" min="0" max="100" step="1" value="0" aria-label="Volume" disabled><span id="mx-volnum">—</span></div>
               </div>
               <p class="mx-msg" id="mx-msg" role="status" aria-live="polite"></p>
             </div>
@@ -243,6 +243,7 @@
               <button id="cl-code" type="button" class="on" aria-pressed="true" title="Claude Code: can read project files (your Claude plan)">Code</button>
               <button id="cl-chat" type="button" aria-pressed="false" title="Claude chat: plain conversation, no tools (your Claude plan)">Chat</button>
             </span>
+            <button id="cl-edit" type="button" class="cl-btn on" aria-pressed="true" title="Edits on: Claude can create and change files (not secrets or protected files)">✎ Edit</button>
             <select id="cl-model" aria-label="Claude model" title="/model: haiku is cheapest, opus strongest">
               <option value="auto">auto</option><option value="haiku">haiku</option>
               <option value="sonnet">sonnet</option><option value="opus">opus</option>
@@ -251,6 +252,7 @@
             <button id="cl-web" type="button" class="cl-btn" title="Open claude.ai in your browser">claude.ai ↗</button>
           </span>
         </div>
+        <div class="cl-sessions"><select id="cl-sess" aria-label="Claude session" title="Your Claude sessions (named Lumi: ... in Claude Code)"><option value="">No sessions yet</option></select></div>
         <div id="cl-msgs" class="msgs" aria-live="polite"><div class="empty-chat">Ask Claude anything. /model, /new, /usage</div></div>
         <form id="cl-composer" class="composer" autocomplete="off">
           <textarea id="cl-input" rows="1" maxlength="8000" placeholder="Ask Claude…" aria-label="Ask Claude"></textarea>

@@ -1046,6 +1046,14 @@
     box.scrollTop = box.scrollHeight;
     return row;
   }
+  let claudeEdit = true;
+  function claudeEditState(edit, b) {
+    claudeEdit = edit !== false;
+    const btn = $('cl-edit');
+    btn.classList.toggle('on', claudeEdit);
+    btn.setAttribute('aria-pressed', String(claudeEdit));
+    btn.hidden = b === 'chat';
+  }
   function claudeBackend(b) {
     const cur = b === 'chat' ? 'chat' : 'code';
     for (const id of ['code', 'chat']) {
@@ -1054,11 +1062,27 @@
       btn.setAttribute('aria-pressed', String(id === cur));
     }
   }
+  function claudeSessions(list, active) {
+    const sel = $('cl-sess');
+    sel.textContent = '';
+    for (const x of list || []) {
+      const o = document.createElement('option');
+      o.value = x.id;
+      o.textContent = `${x.title} · ${x.backend}${x.turns ? ` · ${x.turns}` : ''}`;
+      sel.append(o);
+    }
+    if (!sel.options.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'No sessions yet'; sel.append(o); }
+    if (active) sel.value = active;
+  }
+  function claudeHistory(items) {
+    $('cl-msgs').textContent = '';
+    for (const m of items || []) claudeMsg(m.role === 'me' ? 'user' : 'assistant', m.text);
+  }
+  let claudeLoaded = false;
   function claudeStatus() {
-    req('claude_chat', { text: '/model' }, 15000).then((r) => {
-      if (r.pinned) $('cl-model').value = r.pinned;
-      if (r.backend) claudeBackend(r.backend);
-    }).catch(() => {});
+    if (claudeLoaded) return;
+    claudeLoaded = true;
+    claudeSay('/history');                     // the saved chat of the active session, plus the status
   }
   async function claudeSay(text) {
     if (!text || claudeBusy) return;
@@ -1068,10 +1092,12 @@
     try {
       const r = await req('claude_chat', { text }, 330000);       // Claude Code may take minutes
       wait.remove();
-      if (r.ok) claudeMsg(r.command ? 'sys' : 'assistant', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens} tokens`));
-      else claudeMsg('sys', r.error || 'Claude failed.');
+      if (Array.isArray(r.history)) claudeHistory(r.history);
+      if (r.ok && r.text) claudeMsg(r.command ? 'sys' : 'assistant', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens} tokens`));
+      else if (!r.ok) claudeMsg('sys', r.error || 'Claude failed.');
       if (r.pinned) $('cl-model').value = r.pinned;
-      if (r.backend) claudeBackend(r.backend);
+      if (r.backend) { claudeBackend(r.backend); claudeEditState(r.edit, r.backend); }
+      if (r.sessions) claudeSessions(r.sessions, r.active);
     } catch (e) { wait.remove(); claudeMsg('sys', e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`); }
     claudeBusy = false;
   }
@@ -1084,8 +1110,10 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('cl-composer').requestSubmit(); }
   });
   $('cl-model').addEventListener('change', () => claudeSay(`/model ${$('cl-model').value}`));
-  $('cl-code').addEventListener('click', () => claudeSay('/backend code'));
-  $('cl-chat').addEventListener('click', () => claudeSay('/backend chat'));
+  $('cl-edit').addEventListener('click', () => claudeSay(`/edit ${claudeEdit ? 'off' : 'on'}`));
+  $('cl-code').addEventListener('click', async () => { await claudeSay('/backend code'); claudeSay('/history'); });
+  $('cl-chat').addEventListener('click', async () => { await claudeSay('/backend chat'); claudeSay('/history'); });
+  $('cl-sess').addEventListener('change', () => { if ($('cl-sess').value) claudeSay(`/switch ${$('cl-sess').value}`); });
   $('cl-new').addEventListener('click', () => { $('cl-msgs').textContent = ''; claudeSay('/new'); });
   $('cl-web').addEventListener('click', () => openLink('https://claude.ai/new'));
 
@@ -1813,7 +1841,9 @@
     $('mx-like').title = st && st.liked ? 'In your Liked Songs' : 'Save to Liked Songs';
     const vol = st && st.volume;
     $('mx-volnum').textContent = vol == null ? '—' : `${vol}%`;
-    $('mx-volfill').style.width = vol == null ? '0' : `${vol}%`;
+    const vr = $('mx-volrange');
+    vr.disabled = vol == null;
+    if (vol != null && !mx.volDrag) { vr.value = vol; vr.style.setProperty('--p', `${vol}%`); }
     island.classList.toggle('mx-playing', !!playing && st.source === 'spotify');   // the record spins for music, not a video thumbnail
     drawProgress();
     if (sp.needs_reconnect && !mxMsg.shownReconnect) {
@@ -1958,13 +1988,20 @@
     mx.volPending += e.deltaY < 0 ? 5 : -5;
     const target = Math.max(0, Math.min(100, st.volume + mx.volPending));
     showVolBubble(target);
-    $('mx-volfill').style.width = `${target}%`; $('mx-volnum').textContent = `${target}%`;
+    const vr = $('mx-volrange'); vr.value = target; vr.style.setProperty('--p', `${target}%`); $('mx-volnum').textContent = `${target}%`;
     clearTimeout(mx.volTimer);
     mx.volTimer = setTimeout(async () => {
       mx.volPending = 0;
       await mediaCmd('volume', String(target));
     }, 180);
   }, { passive: false });
+  $('mx-volrange').addEventListener('input', (e) => {
+    const vr = e.target, v = +vr.value;
+    mx.volDrag = true;
+    vr.style.setProperty('--p', `${v}%`); $('mx-volnum').textContent = `${v}%`;
+    clearTimeout(mx.volTimer);
+    mx.volTimer = setTimeout(async () => { await mediaCmd('volume', String(v)); mx.volDrag = false; }, 180);
+  });
 
   // sideways scroll / swipe between panes
   let swipeX = null, swipeLock = 0;

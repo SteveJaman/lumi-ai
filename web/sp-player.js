@@ -235,15 +235,23 @@ function buildBar() {
   B.device = el('select', 'spx-device');
   B.device.setAttribute('aria-label', 'Playback device');
   B.device.addEventListener('change', () => { if (B.device.value) act('transfer', B.device.value); });
+  B.volIcon = btn('spd-icon', 'Mute', ICON.vol, () => {
+    const v = now && now.volume;
+    if (v == null) return;
+    if (v > 0) { B.lastVol = v; setBarVolume(0); } else setBarVolume(B.lastVol || 50);
+  });
   B.vol = el('input', 'spd-range spx-bar-vol');
   Object.assign(B.vol, { type: 'range', min: 0, max: 100, step: 1, value: 50 });
   B.vol.setAttribute('aria-label', 'Spotify volume');
+  B.volNum = el('span', 'spx-volnum', '—');
   B.vol.addEventListener('input', () => {
-    fill(B.vol); clearTimeout(volTimer);
+    fill(B.vol); B.volNum.textContent = `${B.vol.value}%`; clearTimeout(volTimer);
     volTimer = setTimeout(() => { volBusyUntil = Date.now() + 1500; act('volume', Math.round(+B.vol.value)); }, 200);
   });
+  B.volRow = el('div', 'spx-volrow');
+  B.volRow.append(B.volIcon, B.vol, B.volNum);
   const right = el('div', 'spx-bar-right');
-  right.append(B.device, B.vol);
+  right.append(B.device, B.volRow);
 
   bar.append(np, mid, right);
   B.bar = bar;
@@ -276,8 +284,9 @@ function paintBar() {
   B.seek.max = Math.max(1000, (now && now.duration_ms) || 0);
   B.dur.textContent = fmt(now && now.duration_ms);
   const volOk = !!can.volume && !!now && now.volume != null;
-  B.vol.hidden = !volOk;
-  if (volOk && Date.now() > volBusyUntil) { B.vol.value = now.volume; fill(B.vol); }
+  B.volRow.hidden = !volOk;
+  if (volOk && Date.now() > volBusyUntil) { B.vol.value = now.volume; fill(B.vol); B.volNum.textContent = `${now.volume}%`; }
+  B.volIcon.innerHTML = volOk && now.volume === 0 ? ICON.mute : ICON.vol;
   B.device.disabled = !(can.control || can.volume);
 }
 
@@ -303,6 +312,12 @@ async function setVolume(v) {
   volBusyUntil = Date.now() + 1500;                   // don't let a poll snap the knob back mid-drag
   D.vol.value = v; fill(D.vol);
   await act('volume', Math.round(v));
+}
+
+function setBarVolume(v) {
+  volBusyUntil = Date.now() + 1500;
+  B.vol.value = v; fill(B.vol); B.volNum.textContent = `${v}%`;
+  return act('volume', Math.round(v));
 }
 
 function fill(range) {

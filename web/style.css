@@ -4311,7 +4311,15 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); font: inherit; font-size: 12px;
 }
 .spx-device:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.spx-bar-vol { width: 100%; }
+.spx-bar-right { gap: 8px; }
+.spx-volrow { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-inset) 80%, transparent); border: 1px solid var(--border); }
+.spx-volrow[hidden] { display: none; }
+.spx-bar-vol { flex: 1; width: auto; height: 5px; }
+.spx-bar-vol::-webkit-slider-thumb { opacity: 1; }
+.spx-bar-vol::-moz-range-thumb { opacity: 1; }
+.spx-bar-vol { background: linear-gradient(to right, var(--sp) var(--p), color-mix(in srgb, var(--text-mute) 35%, transparent) var(--p)); }
+.spx-volnum { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
 .spx-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--bg-elev); padding: 12px 8px 8px; }
 .spx-shelves { display: flex; gap: 6px; padding: 0 6px 10px; }
 .spx-shelf {
