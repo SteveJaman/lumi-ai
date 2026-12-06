@@ -569,8 +569,9 @@ export async function renderJobsPage(main, { api, state }) {
       + 'job alerts there so new listings reach your mail. Lumi never signs in for you.'));
     const sl = el('ul', 'jb-muted');
     sl.style.cssText = 'margin:6px 0 0;padding-left:18px';
-    for (const [name, url, note] of [
-      ['Handshake', 'https://app.joinhandshake.com/register', 'students and new grads; sign in with your school (KSU)'],
+    for (const [name, url, note, home] of [
+      ['Handshake', 'https://app.joinhandshake.com/register', 'students and new grads; sign in with your school (KSU)',
+        'https://app.joinhandshake.com/home'],
       ['LinkedIn', 'https://www.linkedin.com/signup', 'jobs, recruiters, Easy Apply'],
       ['Indeed', 'https://secure.indeed.com/auth', 'the biggest general job board'],
       ['Glassdoor', 'https://www.glassdoor.com/', 'jobs plus company reviews and salaries'],
@@ -583,6 +584,7 @@ export async function renderJobsPage(main, { api, state }) {
       ['USAJOBS', 'https://www.usajobs.gov/', 'US federal jobs']]) {
       const li = el('li');
       li.appendChild(link(url, name));
+      if (home) { li.appendChild(el('span', '', ' · ')); li.appendChild(link(home, 'your home page')); }
       li.appendChild(el('span', '', ` (${note})`));
       sl.appendChild(li);
     }
