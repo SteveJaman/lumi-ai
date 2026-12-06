@@ -203,3 +203,7 @@ data/tasks/shelf/
 # Lumi watchdog (scripts/lumi_service.py); service.log is covered by data/tasks/*.log
 data/tasks/service.stop
 data/tasks/service.pid
+# Self-updater state and the installer's virtual environment (modules/updater.py, site/install.ps1)
+data/tasks/update_state.json
+data/tasks/update_state.json.tmp
+.venv/

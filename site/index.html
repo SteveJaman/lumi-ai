@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumi: your AI companion</title>
+<meta name="description" content="Install Lumi, a local AI companion with voice, an avatar and tools. She updates herself.">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --bg:#F4F9F9; --card:#fff; --ink:#15303a; --dim:#5b7680; --accent:#2fa8a0; --line:#dbe8ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:860px; margin:0 auto; padding:48px 20px 64px; }
+  header { display:flex; gap:20px; align-items:center; }
+  header img { width:96px; height:96px; border-radius:24px; box-shadow:0 6px 24px rgba(47,168,160,.25); }
+  h1 { margin:0; font-size:40px; letter-spacing:-.02em; }
+  .tag { color:var(--dim); margin:4px 0 0; }
+  .ver { display:inline-block; margin-top:8px; padding:2px 10px; border-radius:999px; background:#e3f3f1; color:#1d7d77; font-size:13px; }
+  h2 { font-size:20px; margin:0 0 8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; margin-top:32px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .card.mine { border-color:var(--accent); box-shadow:0 0 0 3px rgba(47,168,160,.15); }
+  .soon { opacity:.65; }
+  code, pre { font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  pre { background:#0f2a33; color:#d7f5f2; padding:12px 14px; border-radius:10px; overflow-x:auto; margin:10px 0; white-space:pre-wrap; word-break:break-all; }
+  button { font:inherit; border:0; border-radius:10px; padding:8px 14px; background:var(--accent); color:#fff; cursor:pointer; }
+  ol { padding-left:20px; margin:8px 0 0; } li { margin:4px 0; }
+  .muted { color:var(--dim); font-size:14px; }
+  section.wide { margin-top:16px; }
+  a { color:#1d7d77; }
+  footer { margin-top:40px; color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon-512.png" alt="Lumi">
+    <div>
+      <h1>Lumi</h1>
+      <p class="tag">An AI companion that lives on your own computer: voice, an avatar, memory and tools.</p>
+      <span class="ver" id="ver">Latest release: checking…</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card" id="win">
+      <h2>Windows</h2>
+      <p class="muted">Windows 10/11. Open PowerShell and paste:</p>
+      <pre id="cmd">irm https://stevejaman.github.io/lumi-ai/install.ps1 | iex</pre>
+      <button id="copy">Copy</button>
+      <p class="muted">It installs into your user folder, asks before adding Git, Python 3.11 or Ollama,
+        starts Lumi at sign-in and opens her setup page. <a href="install.ps1">Read the script first</a>.</p>
+    </div>
+    <div class="card" id="ios">
+      <h2>iPhone</h2>
+      <ol>
+        <li>Install <b>Tailscale</b> from the App Store; sign in with the same account as your PC.</li>
+        <li>Open your Lumi's <code>https://&lt;your-pc&gt;.ts.net</code> address in Safari and log in.</li>
+        <li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
+      </ol>
+      <p class="muted">The phone app talks to the Lumi on your PC, so it's always her newest version.</p>
+    </div>
+    <div class="card soon" id="mac">
+      <h2>macOS and Linux</h2>
+      <p class="muted">Coming next. Until then, developers can run Lumi from source:</p>
+      <pre>git clone https://github.com/SteveJaman/lumi-ai
+python3.11 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt</pre>
+    </div>
+  </div>
+
+  <section class="card wide">
+    <h2>She updates herself</h2>
+    <p>Installed Lumis check for new releases every few hours. When one comes out, she waits until
+      you're not talking or running a task, installs it, restarts, and tells you what changed.
+      If anything goes wrong she stays on the version she had.</p>
+  </section>
+
+  <footer>Lumi is a personal project. <a href="https://github.com/SteveJaman/lumi-ai">Source on GitHub</a>.</footer>
+</main>
+<script>
+  const ua = navigator.userAgent;
+  const id = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Mac|Linux|X11|Android/.test(ua) ? 'mac' : 'win';
+  document.getElementById(id).classList.add('mine');
+  document.getElementById('copy').onclick = async (e) => {
+    try { await navigator.clipboard.writeText(document.getElementById('cmd').textContent); e.target.textContent = 'Copied'; }
+    catch (_) { e.target.textContent = 'Select and copy it'; }
+  };
+  fetch('https://api.github.com/repos/SteveJaman/lumi-ai/tags?per_page=100')
+    .then((r) => r.json())
+    .then((tags) => {
+      const v = (tags || []).map((t) => t.name).filter((n) => /^v\d+\.\d+\.\d+$/.test(n))
+        .sort((a, b) => b.slice(1).split('.').map(Number).reduce((d, x, i) => d || x - a.slice(1).split('.').map(Number)[i], 0))[0];
+      document.getElementById('ver').textContent = v ? `Latest release: ${v}` : 'First release coming soon';
+    })
+    .catch(() => { document.getElementById('ver').textContent = 'Latest release on GitHub'; });
+</script>
+</body>
+</html>
