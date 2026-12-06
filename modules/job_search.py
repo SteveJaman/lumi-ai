@@ -12,6 +12,7 @@ Sources (all public, no sign-in, read only; only search words and company names 
     Lever           the same for Lever companies   (api.lever.co/v0/postings/<name>)
     Ashby           the same for Ashby companies   (api.ashbyhq.com/posting-api/job-board/<name>)
     Adzuna          any US job, when ADZUNA_APP_ID and ADZUNA_APP_KEY are set (free keys at developer.adzuna.com)
+    SimplifyJobs    open new-grad roles from github.com/SimplifyJobs/New-Grad-Positions (entry level only)
 
 Scoring is local and explainable: how close the title is to one of your target titles, how many of
 your skills the posting mentions, and whether it fits your location and level.
@@ -230,6 +231,26 @@ def fetch_ashby(http, org: str) -> List[dict]:
             for j in data.get("jobs") or [] if j.get("isListed", True)]
 
 
+SIMPLIFY_NEW_GRAD = "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json"
+
+
+def fetch_simplify(http) -> List[dict]:
+    """Open new-grad roles from the SimplifyJobs list on GitHub (community-curated, links to company pages)."""
+    r = http(SIMPLIFY_NEW_GRAD, headers=UA, timeout=60)        # one ~12 MB file
+    r.raise_for_status()
+    out = []
+    for j in r.json() or []:
+        if not (j.get("active") and j.get("is_visible", True)):
+            continue
+        url = str(j.get("url") or "")
+        if not url.startswith("https://"):
+            continue
+        where = "; ".join(str(x) for x in j.get("locations") or [])
+        out.append(_job("simplify", j.get("id"), j.get("title"), j.get("company_name"), where, url, "",
+                        j.get("date_posted"), bool(re.search(r"\bremote\b", where, re.I)) or None))
+    return out
+
+
 def fetch_adzuna(http, query: str, where: str, app_id: str, app_key: str) -> List[dict]:
     params = {"app_id": app_id, "app_key": app_key, "what": query, "results_per_page": 50,
               "content-type": "application/json"}
@@ -424,6 +445,8 @@ def search(profile: dict, http: Optional[Callable] = None, env: Optional[dict] =
     jobs_q: List[Tuple[str, Callable[[], List[dict]]]] = []
     for t in titles:
         jobs_q.append((f"remotive:{t}", lambda t=t: fetch_remotive(http, t)))
+    if (profile.get("level") or "entry").lower() in ("entry", "intern") and profile.get("simplify", True) is not False:
+        jobs_q.append(("simplify:new-grad", lambda: fetch_simplify(http)))
     for b in _clean_names(watch.get("greenhouse")):
         jobs_q.append((f"greenhouse:{b}", lambda b=b: fetch_greenhouse(http, b)))
     for b in _clean_names(watch.get("lever")):

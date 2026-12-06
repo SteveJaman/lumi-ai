@@ -78,6 +78,14 @@ def test_search_merges_sources_filters_location_and_reports_failures():
                  "location": {"name": "Atlanta, GA"}, "content": "&lt;p&gt;Python, React&lt;/p&gt;"},
                 {"id": 10, "title": "Software Engineer", "company_name": "Acme", "absolute_url": "https://g/10",
                  "location": {"name": "Seattle, WA"}, "content": "Python"}]})
+        if "SimplifyJobs" in url:
+            return R([
+                {"id": "s1", "title": "Software Engineer I", "company_name": "Peach", "active": True,
+                 "is_visible": True, "url": "https://peach.test/1", "locations": ["Alpharetta, GA"]},
+                {"id": "s2", "title": "Software Engineer", "company_name": "Gone", "active": False,
+                 "is_visible": True, "url": "https://gone.test/2", "locations": ["Atlanta, GA"]},
+                {"id": "s3", "title": "Software Engineer", "company_name": "Odd", "active": True,
+                 "is_visible": True, "url": "javascript:alert(1)", "locations": ["Atlanta, GA"]}])
         return R({}, 404)
 
     prof = {"skills": ["python", "sql", "react"], "titles": ["software engineer"], "level": "entry",
@@ -85,7 +93,8 @@ def test_search_merges_sources_filters_location_and_reports_failures():
             "watchlist": {"greenhouse": ["acme", "nope", "../etc"], "lever": [], "ashby": []}}
     res = job_search.search(prof, http=http, env={})
     ids = [m["id"] for m in res["matches"]]
-    assert set(ids) == {"remotive:1", "greenhouse:9"}               # Germany-only and Seattle are filtered
+    # Germany-only and Seattle are filtered; closed and non-https Simplify listings are dropped
+    assert set(ids) == {"remotive:1", "greenhouse:9", "simplify:s1"}
     assert "greenhouse:nope" in res["errors"] and not any("etc" in k for k in res["counts"])
     assert all("text" not in m for m in res["matches"])
 
