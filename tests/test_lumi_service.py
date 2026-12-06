@@ -161,3 +161,64 @@ def test_phone_app_files():
         html = open(os.path.join(ROOT, "web", page), encoding="utf-8").read()
         assert '<link rel="manifest" href="/web/manifest.json">' in html
         assert 'rel="apple-touch-icon"' in html and 'apple-mobile-web-app-capable' in html
+
+
+# ── macOS / Linux start at login, and the launcher ─────────────────────
+
+def test_macos_launch_agent(tmp_path, capsys):
+    assert inst.main([], platform="darwin", home=str(tmp_path)) == 0
+    plist = tmp_path / "Library" / "LaunchAgents" / "ai.lumi.service.plist"
+    text = plist.read_text(encoding="utf-8")
+    assert "<key>RunAtLoad</key><true/>" in text and "lumi_service.py" in text
+    inst.main(["--status"], platform="darwin", home=str(tmp_path))
+    assert "Starts at login: yes" in capsys.readouterr().out
+    assert inst.main(["--remove"], platform="darwin", home=str(tmp_path)) == 0 and not plist.exists()
+
+
+def test_linux_systemd_unit_or_autostart(tmp_path):
+    calls = []
+    inst.main([], platform="linux", home=str(tmp_path), runner=lambda c, **k: calls.append(c), have=lambda n: "/bin/" + n)
+    unit = tmp_path / ".config" / "systemd" / "user" / "lumi.service"
+    assert "ExecStart=" in unit.read_text(encoding="utf-8") and "WantedBy=default.target" in unit.read_text(encoding="utf-8")
+    assert ["systemctl", "--user", "enable", "lumi.service"] in calls
+    inst.main(["--remove"], platform="linux", home=str(tmp_path), runner=lambda c, **k: calls.append(c), have=lambda n: "/bin/" + n)
+    assert not unit.exists() and ["systemctl", "--user", "disable", "lumi.service"] in calls
+
+    home2 = tmp_path / "nosystemd"
+    inst.main([], platform="linux", home=str(home2), runner=lambda c, **k: None, have=lambda n: None)
+    assert "Exec=" in (home2 / ".config" / "autostart" / "lumi.desktop").read_text(encoding="utf-8")
+
+
+import lumi_open  # noqa: E402
+
+
+def test_launcher_starts_lumi_only_when_needed():
+    opened, started = [], []
+    state = {"up": False}
+
+    def up():
+        return state["up"]
+
+    def start():
+        started.append(1)
+        state["up"] = True
+
+    assert lumi_open.main([], up=up, running=lambda: False, start=start, open_url=opened.append, sleep=lambda s: None) == 0
+    assert started == [1] and opened == [lumi_open.URL]
+
+    started.clear()
+    lumi_open.main(["--no-browser"], up=lambda: True, running=lambda: False, start=start, open_url=opened.append, sleep=lambda s: None)
+    assert started == [] and len(opened) == 1                     # already up: no second Lumi, no browser
+
+    lumi_open.main([], up=lambda: False, running=lambda: True, start=start, open_url=opened.append,
+                   sleep=lambda s: None, wait_s=4)
+    assert started == []                                           # a watchdog is already starting her
+
+
+def test_launcher_reads_a_stale_pid_file(tmp_path):
+    p = tmp_path / "service.pid"
+    assert not lumi_open.watchdog_running(str(p))
+    p.write_text(str(os.getpid()))
+    assert lumi_open.watchdog_running(str(p))
+    p.write_text("999999")
+    assert not lumi_open.watchdog_running(str(p))

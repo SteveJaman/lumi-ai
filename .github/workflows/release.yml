@@ -1,0 +1,67 @@
+name: Release
+
+# A release tag (scripts/release.py X.Y.Z -m "notes" --push) builds LumiSetup.exe and publishes a
+# GitHub release with it, install.ps1 and install.sh. Installed copies see the new tag and update
+# themselves (modules/updater.py); new users get it from the website's Download button
+# (https://github.com/SteveJaman/lumi-ai/releases/latest/download/LumiSetup.exe).
+#
+# A push that changes the installer only builds LumiSetup.exe as a workflow artifact, to check it.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+    branches: [main]
+    paths: ["installer/**", "site/install.ps1", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  setup-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $v = $env:GITHUB_REF_NAME.TrimStart("v") }
+          else { $v = (Select-String -Path constants.py -Pattern '^LUMI_VERSION = "([^"]+)"').Matches[0].Groups[1].Value + "-dev" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Build LumiSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc /Qp "/DAppVersion=${{ steps.v.outputs.version }}" installer\windows\LumiSetup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item installer\windows\Output\LumiSetup.exe | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LumiSetup-${{ steps.v.outputs.version }}
+          path: installer/windows/Output/LumiSetup.exe
+      - name: Release notes from the tag
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $notes = git tag -l --format='%(contents)' $env:GITHUB_REF_NAME
+          if (-not $notes) { $notes = "Lumi $env:GITHUB_REF_NAME" }
+          @"
+          $notes
+
+          **Install:** download **LumiSetup.exe** below (Windows), or on macOS / Linux run
+          ``curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash``.
+          Installed copies update themselves.
+          "@ | Set-Content -Encoding utf8 notes.md
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md
+          files: |
+            installer/windows/Output/LumiSetup.exe
+            site/install.ps1
+            site/install.sh

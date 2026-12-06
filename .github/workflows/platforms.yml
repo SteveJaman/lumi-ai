@@ -1,0 +1,84 @@
+name: Install check (macOS, Linux, Windows)
+
+# Installs this commit the way a new user would (install.sh / install.ps1, no questions, no
+# Ollama, no start at sign-in), then starts Lumi and checks her web app answers. Runs for
+# release tags, for changes to the installers or requirements, and by hand.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+    branches: [main]
+    paths: ["requirements.txt", "site/install.sh", "site/install.ps1", "scripts/lumi_open.py",
+            "scripts/lumi_service.py", "scripts/install_lumi_service.py", ".github/workflows/platforms.yml"]
+  workflow_dispatch:
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      LUMI_YES: "1"
+      LUMI_OLLAMA: "0"
+      LUMI_STARTUP: "0"
+      LUMI_OPEN: "0"
+      LUMI_REF: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install with install.sh
+        run: LUMI_HOME="$GITHUB_WORKSPACE" bash site/install.sh
+      - name: Lumi answers on port 5000
+        run: |
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:5000/setup && { echo "Lumi is up"; exit 0; }; sleep 5; done
+          echo "Lumi didn't come up; last log lines:"; tail -n 80 data/tasks/service.log; exit 1
+      - name: Service log
+        if: always()
+        run: tail -n 200 data/tasks/service.log || true
+      - name: Stop
+        if: always()
+        run: .venv/bin/python scripts/lumi_service.py --stop || true
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      LUMI_YES: "1"
+      LUMI_OLLAMA: "0"
+      LUMI_STARTUP: "0"
+      LUMI_OPEN: "0"
+      LUMI_REF: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install with install.ps1
+        shell: pwsh
+        run: |
+          $env:LUMI_HOME = $env:GITHUB_WORKSPACE
+          & ./site/install.ps1
+      - name: Lumi answers on port 5000
+        shell: pwsh
+        run: |
+          foreach ($i in 1..60) {
+            try { Invoke-WebRequest http://127.0.0.1:5000/setup -UseBasicParsing -TimeoutSec 5 | Out-Null; "Lumi is up"; exit 0 } catch { Start-Sleep 5 }
+          }
+          "Lumi didn't come up; last log lines:"; Get-Content data/tasks/service.log -Tail 80; exit 1
+      - name: Service log
+        if: always()
+        shell: pwsh
+        run: Get-Content data/tasks/service.log -Tail 200 -ErrorAction SilentlyContinue
+      - name: Stop
+        if: always()
+        shell: pwsh
+        run: .venv/Scripts/python.exe scripts/lumi_service.py --stop
