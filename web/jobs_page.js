@@ -562,6 +562,33 @@ export async function renderJobsPage(main, { api, state }) {
     if (!data.adzuna) lc.appendChild(el('div', 'jb-muted', 'Tip: for local (non-remote) jobs anywhere in the US, add free ADZUNA_APP_ID and ADZUNA_APP_KEY keys to .env.'));
     side.appendChild(lc);
 
+    // ── sign-up links for the common job sites (you make the accounts; Lumi never logs in) ──
+    const sc = el('div', 'jb-card');
+    sc.appendChild(el('h3', '', 'Sign up on job sites'));
+    sc.appendChild(el('div', 'jb-muted', 'Make a free account on the sites you use (with the email on your resume), then turn on '
+      + 'job alerts there so new listings reach your mail. Lumi never signs in for you.'));
+    const sl = el('ul', 'jb-muted');
+    sl.style.cssText = 'margin:6px 0 0;padding-left:18px';
+    for (const [name, url, note] of [
+      ['Handshake', 'https://app.joinhandshake.com/register', 'students and new grads; sign in with your school (KSU)'],
+      ['LinkedIn', 'https://www.linkedin.com/signup', 'jobs, recruiters, Easy Apply'],
+      ['Indeed', 'https://secure.indeed.com/auth', 'the biggest general job board'],
+      ['Glassdoor', 'https://www.glassdoor.com/', 'jobs plus company reviews and salaries'],
+      ['ZipRecruiter', 'https://www.ziprecruiter.com/', 'general job board'],
+      ['Simplify', 'https://simplify.jobs/', 'new-grad and intern tech roles'],
+      ['Wellfound', 'https://wellfound.com/jobs', 'startup jobs'],
+      ['Dice', 'https://www.dice.com/', 'tech jobs'],
+      ['Built In', 'https://builtin.com/jobs', 'tech jobs by city'],
+      ['EmployGeorgia', 'https://employgeorgia.com/', 'Georgia\'s state job bank'],
+      ['USAJOBS', 'https://www.usajobs.gov/', 'US federal jobs']]) {
+      const li = el('li');
+      li.appendChild(link(url, name));
+      li.appendChild(el('span', '', ` (${note})`));
+      sl.appendChild(li);
+    }
+    sc.appendChild(sl);
+    side.appendChild(sc);
+
     // ── LinkedIn, Handshake, Indeed… through their job-alert emails ──
     const ac = el('div', 'jb-card');
     ac.appendChild(el('h3', '', 'LinkedIn, Handshake, Indeed'));

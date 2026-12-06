@@ -116,6 +116,13 @@ Python, then sets values the way typing does). Same limits: nothing is clicked o
 are refused, sensitive questions stay empty, and file inputs are left for you to attach. Autocomplete
 fields (Greenhouse's location, React dropdowns) may still need you to pick from their list.
 
+## Sign up on job sites
+
+The Jobs page's **Sign up on job sites** card links to the sign-up or home page of the common real job
+sites: Handshake (school sign-in), LinkedIn, Indeed, Glassdoor, ZipRecruiter, Simplify, Wellfound, Dice,
+Built In, EmployGeorgia (Georgia's state job bank) and USAJOBS. You make the accounts yourself; Lumi
+never signs in. Turn on job alerts on the ones you use so their listings reach your mail.
+
 ## Dashboard on Claude
 
 The matches and tracked applications can be published as a private Claude artifact (a Data dashboard:
