@@ -1,6 +1,6 @@
 name: Install website
 
-# Publishes site/ (the install page and install.ps1) to GitHub Pages:
+# Publishes site/ (the Project Lumi website, the Try Lumi demo and install.ps1) to GitHub Pages:
 # https://stevejaman.github.io/lumi-ai/
 # One-time setup: repo Settings > Pages > Source: "GitHub Actions".
 

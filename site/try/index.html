@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Lumi in your browser</title>
+<meta name="description" content="Chat with Lumi in your browser. Pick her brain: a model on your GPU, your own Ollama, or your own API key.">
+<meta name="theme-color" content="#060913">
+<link rel="icon" href="../icon-192.png">
+<meta property="og:title" content="Try Lumi">
+<meta property="og:description" content="Chat with Lumi in your browser. No account, no install.">
+<meta property="og:image" content="lumi.png">
+<link rel="stylesheet" href="try.css">
+</head>
+<body>
+<video class="room" autoplay loop muted playsinline preload="metadata" aria-hidden="true" tabindex="-1">
+  <source src="lumi_room_loop.mp4" type="video/mp4">
+</video>
+<div class="veil" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="../"><img src="../icon-192.png" alt=""><span>Lumi</span><small>demo</small></a>
+  <button class="chip" id="brain-chip" type="button" aria-haspopup="dialog">
+    <span class="dot" id="brain-dot"></span><span id="brain-label">Choose her brain</span>
+  </button>
+  <div class="tools">
+    <button class="icon" id="voice-btn" type="button" aria-pressed="false" title="Read replies aloud" aria-label="Read replies aloud">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button class="icon" id="new-btn" type="button" title="New chat" aria-label="New chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <a class="install" href="../#install">Get the full Lumi</a>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="avatar" aria-label="Lumi">
+    <div class="halo" id="halo"></div>
+    <img class="portrait" id="portrait" src="lumi.png" alt="Lumi" width="800" height="800">
+    <div class="mood" id="mood" aria-live="polite"><span id="mood-emoji">🌙</span><span id="mood-name">calm</span></div>
+    <div class="speaking" id="speaking" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="caption">Lumi Voidwright · an ancient something, now living in a computer</p>
+  </section>
+
+  <section class="chat" aria-label="Chat">
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="chips" id="starters">
+      <button type="button">who are you, really?</button>
+      <button type="button">what's it like living in a computer?</button>
+      <button type="button">tell me something strange you've seen</button>
+      <button type="button">i had a rough day</button>
+    </div>
+    <form class="composer" id="form">
+      <button class="icon mic" id="mic-btn" type="button" title="Talk (uses your browser's speech service)" aria-label="Talk" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <label class="sr" for="input">Message</label>
+      <textarea id="input" rows="1" maxlength="600" placeholder="Say something to Lumi…" autocomplete="off"></textarea>
+      <button class="send" id="send" type="submit">Send</button>
+    </form>
+    <p class="note" id="note">A small taste of Lumi: her personality, moods and voice. No memory, avatar rig or tools here.</p>
+  </section>
+</main>
+
+<!-- Brain picker -->
+<dialog class="brain" id="brain" aria-labelledby="brain-title">
+  <form method="dialog" class="brain-inner" id="brain-form">
+    <h2 id="brain-title">How should Lumi think?</h2>
+    <p class="sub">Pick one. You can change it any time from the button at the top.</p>
+
+    <div class="opts" role="radiogroup" aria-label="Brain">
+      <label class="opt"><input type="radio" name="kind" value="webgpu" checked>
+        <span><b>In this browser</b><small>A model downloads once and runs on your GPU. Private, free, needs Chrome or Edge.</small></span></label>
+      <label class="opt"><input type="radio" name="kind" value="ollama">
+        <span><b>My Ollama</b><small>Use Ollama running on this computer.</small></span></label>
+      <label class="opt"><input type="radio" name="kind" value="api">
+        <span><b>My API key</b><small>Any OpenAI-compatible service: OpenAI, OpenRouter, Groq…</small></span></label>
+    </div>
+
+    <div class="pane" data-for="webgpu">
+      <label>Model <select id="wg-model"></select></label>
+      <p class="hint" id="wg-hint">Checking what your browser supports…</p>
+    </div>
+
+    <div class="pane" data-for="ollama" hidden>
+      <label>Address <input id="ol-url" value="http://localhost:11434" spellcheck="false"></label>
+      <label>Model <span class="row"><select id="ol-model"><option value="">Press Check</option></select><button class="ghost" type="button" id="ol-check">Check</button></span></label>
+      <p class="hint">Ollama has to allow this site. Quit Ollama, then in PowerShell run
+        <code>setx OLLAMA_ORIGINS "https://stevejaman.github.io"</code> and start Ollama again.</p>
+    </div>
+
+    <div class="pane" data-for="api" hidden>
+      <label>Service <select id="api-preset">
+        <option value="https://api.openai.com/v1">OpenAI</option>
+        <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+        <option value="https://api.groq.com/openai/v1">Groq</option>
+        <option value="custom">Other (OpenAI-compatible)</option>
+      </select></label>
+      <label>Base URL <input id="api-url" value="https://api.openai.com/v1" spellcheck="false"></label>
+      <label>Model <input id="api-model" placeholder="for example gpt-4o-mini" spellcheck="false"></label>
+      <label>API key <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="paste your key"></label>
+      <label class="check"><input type="checkbox" id="api-remember"> Remember on this device</label>
+      <p class="hint">Your key is sent only to the service above, straight from your browser. Without "Remember" it is forgotten when you close the tab.</p>
+    </div>
+
+    <p class="err" id="brain-err" role="alert"></p>
+    <div class="actions">
+      <button class="ghost" value="cancel" type="submit" formnovalidate>Cancel</button>
+      <button class="primary" id="brain-go" type="button">Start</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Download progress for the in-browser model -->
+<div class="loading" id="loading" hidden role="status" aria-live="polite">
+  <div class="bloom"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="loading-text">waking up…</p>
+  <div class="bar"><span id="loading-bar"></span></div>
+</div>
+
+<script type="module" src="try.js"></script>
+</body>
+</html>

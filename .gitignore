@@ -207,3 +207,6 @@ data/tasks/service.pid
 data/tasks/update_state.json
 data/tasks/update_state.json.tmp
 .venv/
+
+# Copied in by .github/workflows/pages.yml at deploy time
+site/icon-*.png
