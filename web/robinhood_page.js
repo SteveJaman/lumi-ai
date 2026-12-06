@@ -18,6 +18,16 @@ const CSS = `
 .rh-tool .n { font-weight:600; font-size:13px; }
 .rh-tool input { font:inherit; font-size:12px; color:var(--text); background:var(--bg); border:1px solid var(--border);
   border-radius:6px; padding:3px 6px; margin:4px 4px 0 0; width:130px; }
+.rh-tool select { font:inherit; font-size:12px; color:var(--text); background:var(--bg); border:1px solid var(--border);
+  border-radius:6px; padding:3px 6px; margin:4px 4px 0 0; }
+.rh-tw { overflow:auto; max-height:460px; }
+.rh-t { border-collapse:collapse; font-size:12px; width:100%; }
+.rh-t th { text-align:left; font-weight:600; color:var(--text-dim); text-transform:capitalize; padding:4px 8px;
+  border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--bg-elev); white-space:nowrap; }
+.rh-t td { padding:4px 8px; border-bottom:1px solid var(--border); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.rh-kv { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:3px 14px; font-size:13px; }
+.rh-kv .k { color:var(--text-dim); text-transform:capitalize; }
+.rh-sub { margin:10px 0 4px; font-size:12px; font-weight:700; color:var(--text-dim); text-transform:capitalize; }
 @media (max-width: 980px) { .rh { grid-template-columns:1fr; } }
 `;
 
@@ -36,8 +46,80 @@ function el(tag, cls, text) {
   return n;
 }
 
-function pretty(text) {
-  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+// ── turning Robinhood's JSON answers into tables ──
+const HIDE = new Set(['guide', '_meta', 'instructions']);
+const label = (k) => String(k).replace(/^get_/, '').replace(/_/g, ' ');
+const MONEY = /(value|cash|price|power|funds|balance|deposits|amount|cost|equity|pnl)$/;
+const isPrim = (v) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+
+function mask(v) {
+  const s = String(v ?? '');
+  return s.length > 4 ? `••••${s.slice(-4)}` : s;
+}
+
+function fmt(key, v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (/account_number$/.test(key)) return mask(v);
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  const n = Number(v);
+  if (MONEY.test(key) && v !== '' && Number.isFinite(n)) {
+    return n.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+  }
+  if (typeof v === 'string' && /^-?\d+\.\d{5,}$/.test(v)) return String(+n.toFixed(6));   // 1.000000 -> 1
+  return String(v);
+}
+
+function table(rows) {
+  const cols = [];
+  for (const r of rows.slice(0, 20)) {
+    for (const [k, v] of Object.entries(r)) if (!HIDE.has(k) && isPrim(v) && !cols.includes(k)) cols.push(k);
+  }
+  const shown = cols.slice(0, 9);
+  const wrap = el('div', 'rh-tw');
+  const t = el('table', 'rh-t');
+  const hr = el('tr');
+  for (const c of shown) hr.appendChild(el('th', '', label(c)));
+  t.appendChild(hr);
+  for (const r of rows.slice(0, 200)) {
+    const tr = el('tr');
+    for (const c of shown) tr.appendChild(el('td', '', fmt(c, r[c])));
+    t.appendChild(tr);
+  }
+  wrap.appendChild(t);
+  if (rows.length > 200) wrap.appendChild(el('div', 'rh-muted', `${rows.length - 200} more not shown.`));
+  if (cols.length > shown.length) wrap.appendChild(el('div', 'rh-muted', `Also: ${cols.slice(9).map(label).join(', ')}.`));
+  return wrap;
+}
+
+function view(v, depth = 0) {
+  if (isPrim(v)) return el('div', '', fmt('', v));
+  if (Array.isArray(v)) {
+    if (!v.length) return el('div', 'rh-muted', 'None.');
+    if (v.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return table(v);
+    return el('div', '', v.map((x) => (isPrim(x) ? fmt('', x) : JSON.stringify(x))).join(', '));
+  }
+  const keys = Object.keys(v).filter((k) => !HIDE.has(k));
+  if (keys.length === 1 && !isPrim(v[keys[0]])) return view(v[keys[0]], depth);
+  const box = el('div');
+  const grid = el('div', 'rh-kv');
+  for (const k of keys) {
+    if (!isPrim(v[k])) continue;
+    grid.append(el('div', 'k', label(k)), el('div', '', fmt(k, v[k])));
+  }
+  if (grid.children.length) box.appendChild(grid);
+  for (const k of keys) {
+    if (isPrim(v[k])) continue;
+    if (depth >= 3) { box.appendChild(el('div', 'rh-muted', `${label(k)}: (more detail not shown)`)); continue; }
+    box.append(el('div', 'rh-sub', label(k)), view(v[k], depth + 1));
+  }
+  return box;
+}
+
+function render(text, ok) {
+  if (!ok) return el('div', 'rh-err', text);
+  let j;
+  try { j = JSON.parse(text); } catch { return el('pre', '', text); }
+  return view(j && typeof j === 'object' && 'data' in j ? j.data : j);
 }
 
 export async function renderRobinhoodPage(main, { api }) {
@@ -109,12 +191,23 @@ export async function renderRobinhoodPage(main, { api }) {
     const list = el('div', 'rh-tools');
     for (const t of (data && data.tools) || []) {
       const row = el('div', 'rh-tool');
-      row.appendChild(el('div', 'n', t.title));
+      row.appendChild(el('div', 'n', String(t.title).replace(/^get /, '')));
       if (t.description) row.appendChild(el('div', 'rh-muted', t.description));
       const inputs = {};
+      const accounts = (data && data.accounts) || [];
       for (const p of t.params || []) {
-        const i = el('input');
-        i.placeholder = p + ((t.required || []).includes(p) ? ' *' : '');
+        let i;
+        if (/account_number$/.test(p) && accounts.length) {
+          i = el('select');                          // your accounts, shown masked
+          for (const a of accounts) {
+            const o = el('option', '', a.label);
+            o.value = (p === 'rhs_account_number' ? a.rhs_account_number : a.account_number) || a.account_number;
+            i.appendChild(o);
+          }
+        } else {
+          i = el('input');
+          i.placeholder = label(p) + ((t.required || []).includes(p) ? ' *' : '');
+        }
         inputs[p] = i;
         row.appendChild(i);
       }
@@ -125,9 +218,15 @@ export async function renderRobinhoodPage(main, { api }) {
         go.disabled = true;
         const args = {};
         for (const [k, i] of Object.entries(inputs)) if (i.value.trim()) args[k] = i.value.trim();
+        for (const [k, type] of Object.entries(t.types || {})) {     // list inputs: "AAPL, MSFT"
+          if (typeof args[k] !== 'string') continue;
+          if (type === 'array') args[k] = args[k].split(',').map((s) => s.trim()).filter(Boolean);
+          else if (type === 'integer' || type === 'number') args[k] = Number(args[k]);
+          else if (type === 'boolean') args[k] = /^(true|yes|1)$/i.test(args[k]);
+        }
         try {
           const r = await api('/api/robinhood/call', { method: 'POST', csrf: true, body: { tool: t.name, arguments: args } });
-          out.replaceChildren(el(r.ok ? 'pre' : 'div', r.ok ? '' : 'rh-err', r.ok ? pretty(r.text) : r.text));
+          out.replaceChildren(render(r.text, r.ok));
         } catch (e) { out.replaceChildren(el('div', 'rh-err', e.message)); }
         go.disabled = false;
       };
@@ -154,8 +253,8 @@ export async function renderRobinhoodPage(main, { api }) {
     mainCol.appendChild(el('div', 'rh-muted', `Read ${new Date(data.at * 1000).toLocaleTimeString()}.`));
     for (const s of data.sections || []) {
       const c = el('div', 'rh-card');
-      c.appendChild(el('h3', '', s.tool.replace(/_/g, ' ')));
-      c.appendChild(el(s.ok ? 'pre' : 'div', s.ok ? '' : 'rh-err', s.ok ? pretty(s.text) : s.text));
+      c.appendChild(el('h3', '', (s.label || label(s.tool)).replace(/^get /, '')));
+      c.appendChild(render(s.text, s.ok));
       mainCol.appendChild(c);
     }
     if (!(data.sections || []).length) mainCol.appendChild(el('div', 'rh-muted', 'Nothing to show yet; try the list on the right.'));

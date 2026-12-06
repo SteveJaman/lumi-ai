@@ -1,4 +1,5 @@
 """Robinhood, read only (modules/robinhood.py). No network: Robinhood's endpoints are faked."""
+import json
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -107,17 +108,48 @@ def test_expired_token_is_refreshed(monkeypatch):
         rh.access_token("nobody")
 
 
-def test_overview_reads_only_no_input_account_tools(monkeypatch):
-    seen = {}
+def test_mark_alerts_read_is_not_a_read():
+    assert not rh.is_read_tool("mark_alerts_read")
+    assert not rh.is_read_tool("dismiss_alert_get")
 
-    def fake_run(user, calls):
-        ts = [{"name": "get_positions", "inputSchema": {}},
-              {"name": "get_quote", "inputSchema": {"required": ["symbol"], "properties": {"symbol": {}}}},
-              {"name": "list_accounts"}]
-        seen["calls"] = calls(ts)
-        return ts, [{"tool": n, "ok": True, "text": "{}"} for n, _ in seen["calls"]]
+
+ACCOUNTS = json.dumps({"data": {"accounts": [
+    {"account_number": "111122223333", "rhs_account_number": "111122223333", "brokerage_account_type": "individual",
+     "is_default": False, "agentic_allowed": True, "nickname": "MCP", "state": "active"},
+    {"account_number": "999988887777", "rhs_account_number": "999988887777", "brokerage_account_type": "individual",
+     "is_default": True, "state": "active"},
+    {"account_number": "555500001111", "deactivated": True, "state": "deactivated"}]}})
+
+
+def test_overview_reads_accounts_then_each_accounts_positions(monkeypatch):
+    import asyncio
+    calls = []
+
+    def fake_run(user, plan):
+        ts = [{"name": "get_accounts", "inputSchema": {}},
+              {"name": "get_portfolio", "inputSchema": {"required": ["account_number"]}},
+              {"name": "get_crypto_positions", "inputSchema": {"required": ["rhs_account_number"]}},
+              {"name": "get_bank_accounts", "inputSchema": {}},
+              {"name": "get_popular_watchlists", "inputSchema": {}},
+              {"name": "get_quote", "inputSchema": {"required": ["symbol"], "properties": {"symbol": {}}}}]
+        out = []
+
+        async def do(name, args=None, label=None):
+            calls.append((name, args))
+            row = {"tool": name, "label": label or name, "ok": True, "text": ACCOUNTS if name == "get_accounts" else "{}"}
+            out.append(row)
+            return row
+
+        asyncio.run(plan(ts, do))
+        return ts, out
 
     monkeypatch.setattr(rh, "_run", fake_run)
     data = rh.overview("u1")
-    assert [n for n, _ in seen["calls"]] == ["get_positions", "list_accounts"]
-    assert [t["name"] for t in data["tools"]] == ["get_positions", "get_quote", "list_accounts"]
+    assert calls == [("get_accounts", {}),
+                     ("get_portfolio", {"account_number": "999988887777"}),
+                     ("get_crypto_positions", {"rhs_account_number": "999988887777"}),
+                     ("get_portfolio", {"account_number": "111122223333"}),
+                     ("get_crypto_positions", {"rhs_account_number": "111122223333"}),
+                     ("get_bank_accounts", {})]
+    assert [a["label"] for a in data["accounts"]] == ["individual ••••7777", "MCP ••••3333"]
+    assert data["sections"][1]["label"] == "Portfolio · individual ••••7777"

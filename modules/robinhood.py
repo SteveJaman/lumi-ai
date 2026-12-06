@@ -54,10 +54,12 @@ OVERVIEW_TTL_S = 60
 MAX_OVERVIEW_CALLS = 6
 OVERVIEW_WORDS = ("account", "portfolio", "position", "holding", "balance", "buying", "watchlist")
 
-# On top of mcp_client.WRITE_WORDS: anything that trades or moves money is never read-only here.
+# On top of mcp_client.WRITE_WORDS: anything that trades, moves money or changes state on Robinhood
+# (marking alerts read, dismissing, acknowledging) is never read-only here.
 MONEY_WORDS = frozenset("""
 trade trades trading sell buy order place cancel replace transfer transfers withdraw withdrawal deposit
 pay payment send move swap exchange convert stake unstake borrow lend margin enable disable link unlink
+mark dismiss acknowledge ack accept decline confirm subscribe unsubscribe enroll toggle archive snooze
 """.split())
 
 _lock = threading.RLock()
@@ -300,8 +302,9 @@ class _Session(mcp_client.HttpServer):
 
 
 def _run(user: Any, calls) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Connect, list the read tools, run the calls in order. `calls` is a list of (tool, args) or a
-    function of the read tools that returns one. (tools, [{tool, ok, text}])."""
+    """Connect, list the read tools, then run the calls. `calls` is a list of (tool, args), or an async
+    plan(tools, do) where `await do(tool, args, label)` runs one call and returns its row.
+    (tools, [{tool, label, ok, text}])."""
     token = access_token(user)
 
     async def go():
@@ -309,13 +312,23 @@ def _run(user: Any, calls) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         try:
             await s.connect(30)
             out = []
-            for name, args in (calls(s.tools) if callable(calls) else calls):
+
+            async def do(name, args=None, label=None):
                 try:
                     res = await s.call_tool(name, args or {})
                     text = mcp_client.format_result(res)
-                    out.append({"tool": name, "ok": not text.startswith("Error"), "text": text})
+                    row = {"tool": name, "ok": not text.startswith("Error"), "text": text}
                 except mcp_client.MCPError as e:
-                    out.append({"tool": name, "ok": False, "text": str(e)})
+                    row = {"tool": name, "ok": False, "text": str(e)}
+                row["label"] = label or name.replace("_", " ")
+                out.append(row)
+                return row
+
+            if callable(calls):
+                await calls(list(s.tools), do)
+            else:
+                for name, args in calls:
+                    await do(name, args)
             return list(s.tools), out
         finally:
             await s.close()
@@ -330,10 +343,12 @@ def _run(user: Any, calls) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
 
 def _tool_row(t: Dict[str, Any]) -> Dict[str, Any]:
     schema = t.get("inputSchema") or {}
+    props = schema.get("properties") or {}
+    params = list(props.keys())[:12]
     return {"name": t["name"], "title": t.get("title") or t["name"].replace("_", " "),
             "description": str(t.get("description") or "")[:400],
-            "params": list((schema.get("properties") or {}).keys())[:12],
-            "required": list(schema.get("required") or [])}
+            "params": params, "required": list(schema.get("required") or []),
+            "types": {p: (props[p].get("type") if isinstance(props[p], dict) else None) for p in params}}
 
 
 def tools(user: Any) -> List[Dict[str, Any]]:
@@ -349,25 +364,75 @@ def call(user: Any, name: str, arguments: Optional[dict] = None) -> Dict[str, An
     return out[0]
 
 
+OVERVIEW_SKIP = ("popular", "onboarding")                  # noise on an overview
+PER_ACCOUNT = (("get_portfolio", "account_number", "Portfolio"),
+               ("get_equity_positions", "account_number", "Stock positions"),
+               ("get_option_positions", "account_number", "Option positions"),
+               ("get_crypto_positions", "rhs_account_number", "Crypto positions"))
+MAX_ACCOUNTS = 3
+
+
 def _overview_tools(found: List[Dict[str, Any]]) -> List[str]:
+    """Read tools that need no input and whose names say account / portfolio / position / balance..."""
     picks = []
     for t in found:
         schema = t.get("inputSchema") or {}
-        if schema.get("required"):
+        name = t["name"].lower()
+        if schema.get("required") or name == "get_accounts" or any(w in name for w in OVERVIEW_SKIP):
             continue
-        if any(w in t["name"].lower() for w in OVERVIEW_WORDS):
+        if any(w in name for w in OVERVIEW_WORDS):
             picks.append(t["name"])
     return picks[:MAX_OVERVIEW_CALLS]
 
 
+def mask(number: Any) -> str:
+    s = str(number or "")
+    return f"••••{s[-4:]}" if len(s) > 4 else s
+
+
+def accounts_from(text: str) -> List[Dict[str, Any]]:
+    """The active accounts in a get_accounts answer, default first, then agent-accessible ones."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    rows = ((data.get("data") or data).get("accounts") or []) if isinstance(data, dict) else []
+    rows = [a for a in rows if isinstance(a, dict) and a.get("account_number")
+            and not a.get("deactivated") and a.get("state", "active") == "active"]
+    rows.sort(key=lambda a: (not a.get("is_default"), not a.get("agentic_allowed")))
+    return rows[:MAX_ACCOUNTS]
+
+
+def _account_label(a: Dict[str, Any]) -> str:
+    name = a.get("nickname") or str(a.get("brokerage_account_type") or "account").replace("_", " ")
+    return f"{name} {mask(a.get('account_number'))}"
+
+
+async def _overview_plan(found: List[Dict[str, Any]], do) -> None:
+    names = {t["name"] for t in found}
+    if "get_accounts" in names:
+        acc = await do("get_accounts", {}, "Accounts")
+        for a in accounts_from(acc["text"]) if acc["ok"] else []:
+            for tool, field, title in PER_ACCOUNT:
+                if tool in names and a.get(field):
+                    await do(tool, {field: a[field]}, f"{title} · {_account_label(a)}")
+    for n in _overview_tools(found):
+        await do(n, {})
+
+
 def overview(user: Any, refresh: bool = False, announce: bool = False) -> Dict[str, Any]:
-    """Accounts, positions and balances: every read tool with no required input whose name says so."""
+    """Accounts, then each account's portfolio and positions, then the other no-input account reads."""
     key = user_key(user)
     hit = _overview_cache.get(key)
     if hit and not refresh and time.time() - hit[0] < OVERVIEW_TTL_S:
         return hit[1]
-    found, out = _run(user, lambda ts: [(n, {}) for n in _overview_tools(ts)])
-    data = {"at": time.time(), "tools": [_tool_row(t) for t in found], "sections": out}
+    found, out = _run(user, _overview_plan)
+    accounts = []
+    for row in out:
+        if row["tool"] == "get_accounts" and row["ok"]:
+            accounts = [{"account_number": a["account_number"], "rhs_account_number": a.get("rhs_account_number"),
+                         "label": _account_label(a)} for a in accounts_from(row["text"])]
+    data = {"at": time.time(), "tools": [_tool_row(t) for t in found], "sections": out, "accounts": accounts}
     _overview_cache[key] = (time.time(), data)
     if announce:
         _announce(data)
@@ -378,8 +443,10 @@ def _announce(data: Dict[str, Any]) -> None:
     try:
         from modules import activity_feed
         ok = [s for s in data["sections"] if s["ok"]]
-        first = ok[0]["text"].splitlines()[0] if ok and ok[0]["text"] else ""
-        activity_feed.notify("Robinhood (read only)", first or f"{len(ok)} section(s) read", "info", "robinhood")
+        n = len(data.get("accounts") or [])
+        activity_feed.notify("Robinhood (read only)",
+                             f"{n} account(s), {len(ok)} section(s) read. Open Robinhood in Lumi to see them.",
+                             "info", "robinhood")
     except Exception:
         pass
 
