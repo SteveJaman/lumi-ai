@@ -6835,6 +6835,32 @@ function renderAboutTab(panel, data) {
   }
   panel.appendChild(modGrid);
 
+  // The developer, with links to their own pages.
+  const dev = document.createElement('div');
+  dev.className = 'settings-credits';
+  const devTitle = document.createElement('div');
+  devTitle.className = 'settings-card-title';
+  devTitle.style.marginTop = '24px';
+  devTitle.textContent = 'Developer';
+  dev.appendChild(devTitle);
+  const devLine = document.createElement('p');
+  const devName = document.createElement('strong');
+  devName.textContent = 'Anthony Nguyen';
+  devLine.appendChild(devName);
+  for (const [label, url] of [
+    ['Website', 'https://stevejaman.github.io'],
+    ['GitHub', 'https://github.com/SteveJaman'],
+    ['LinkedIn', 'https://www.linkedin.com/in/anthony-nguyen-ce'],
+  ]) {
+    devLine.appendChild(document.createTextNode(' · '));
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = label;
+    devLine.appendChild(a);
+  }
+  dev.appendChild(devLine);
+  panel.appendChild(dev);
+
   const credits = document.createElement('div');
   credits.className = 'settings-credits';
   credits.innerHTML = `
