@@ -32,10 +32,29 @@ def check_screenshots() -> List[str]:
 def install(signals=None) -> None:
     global _watcher
     from modules import event_server, screenshot_shelf, calendar_awareness, phone_relay
+    from modules import claude_hooks, quick_timer, sports, system_status
+    from modules import github_ci, notification_mirror, file_shelf, holodex
     activity_feed.register(_island_push)
     activity_feed.add_extra("screenshots", screenshot_shelf.list_recent)
     activity_feed.add_extra("next_event", calendar_awareness.badge)
+    activity_feed.add_extra("due_soon", calendar_awareness.due_badge)
+    activity_feed.add_extra("claude", claude_hooks.snapshot_extra)
+    activity_feed.add_extra("timers", quick_timer.snapshot_extra)
+    activity_feed.add_extra("sports", sports.snapshot_extra)
+    activity_feed.add_extra("system", system_status.snapshot_extra)
+    activity_feed.add_extra("ci", github_ci.snapshot_extra)
+    activity_feed.add_extra("os_notifications", notification_mirror.snapshot_extra)
+    activity_feed.add_extra("shelf", file_shelf.snapshot_extra)
+    activity_feed.add_extra("holodex", holodex.snapshot_extra)
     event_server.start()
+    for name, start in (("calendar links", calendar_awareness.install), ("sports", sports.install),
+                        ("camera/mic and battery", system_status.install), ("GitHub CI", github_ci.install),
+                        ("notification mirror", notification_mirror.install), ("clipboard shelf", file_shelf.install),
+                        ("Holodex", holodex.install)):
+        try:
+            start()
+        except Exception as e:
+            print(f"[activity] {name} monitor not started ({type(e).__name__}: {e}).")
     try:
         _watcher = screenshot_shelf.Watcher(
             lambda names: activity_feed.notify("New screenshot", names[0], "info", "screenshot"))

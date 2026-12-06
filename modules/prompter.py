@@ -1499,6 +1499,8 @@ class MoodManager:
         return f"Behavioral Override Matrix — Current Persona: [{profile['label']}]\nDirective: {profile['modifier']}"
 
 
+_TALK_TO_CLAUDE = re.compile(r"^\s*(?:hey|hi|ok|okay|ask)\s+claude\b[\s,:!.]*(.{2,})$", re.I | re.S)
+
 class Prompter:
     def __init__(self, signals, modules=None):
         self.signals = signals
@@ -4323,6 +4325,12 @@ class Prompter:
                     # ─────────────────────────────────────────────────
                     # !claude <message | /model | /new | /usage>: Quick Claude (host only)
                     # ─────────────────────────────────────────────────
+                    # Talk to Claude (after Cove): "Hey Claude, ..." / "Ask Claude ..." said or typed
+                    # by the host goes to Quick Claude, like !claude.
+                    _talk = _TALK_TO_CLAUDE.match(stripped)
+                    if _talk and self.signals.history[-1].get("from_host"):
+                        stripped = "!claude " + _talk.group(1)
+                        stripped_lower = stripped.lower()
                     if stripped_lower == "!claude" or stripped_lower.startswith("!claude "):
                         rest = stripped[len("!claude"):].strip() or "/help"
                         if not self.signals.history[-1].get("from_host"):

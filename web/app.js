@@ -2053,7 +2053,7 @@ async function renderDashboard(main) {
   mountDiagnostics();
   if (state.isLocal) {                       // Agent Activity Feed, shelf, calendar (host only)
     if (_stopActivity) _stopActivity();      // the Refresh button re-renders without a teardown
-    _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket });
+    _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket, csrf: () => state.csrf });
     const prevTeardown = _pageTeardown;
     _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
   }

@@ -3,6 +3,10 @@ Local Event API: scripts on this PC tell Lumi what they're doing.
 
     POST http://127.0.0.1:5057/notify    {"title", "body", "kind": info|running|done|error, "id"?}
     POST http://127.0.0.1:5057/progress  {"task_id", "progress": 0-100, "label"}
+    POST http://127.0.0.1:5057/event     Cove's format: kind adds attention / clear, progress 0-1, sticky
+    POST http://127.0.0.1:5057/hook/claude             Claude Code hook events (modules/claude_hooks.py)
+    POST http://127.0.0.1:5057/hook/claude/permission  a permission prompt, held open until answered
+    POST http://127.0.0.1:5057/hook/codex              Codex's notify JSON
     GET  http://127.0.0.1:5057/health
 
 The notices show in the Agent Activity Feed (web dashboard and Island). CLI wrappers:
@@ -15,11 +19,17 @@ web app. No token, but only this machine can use it:
   * a request with an Origin or Sec-Fetch-Site header (a web page) is refused, and the body
     must be Content-Type: application/json, which a page can't send cross-site without one;
   * bodies are capped at 16 KB.
+One narrow exception: POST /browser from Lumi's own browser extension (extension/), which has a
+chrome-extension:// or moz-extension:// Origin. It must carry the pairing token from the
+dashboard (data/tasks/extension_token.txt) in X-Lumi-Token; web pages are still refused.
 """
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
+import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional, Tuple
@@ -61,7 +71,91 @@ def handle_progress(body: dict) -> dict:
     return activity_feed.progress(task_id, value, str(body.get("label") or "")[:120])
 
 
-ROUTES = {"/notify": handle_notify, "/progress": handle_progress}
+def handle_event(body: dict) -> dict:
+    """Cove's /event format: {"title", "body"?, "kind": info|running|done|error|attention|clear,
+    "id"?, "progress"? 0-1, "sticky"?}. kind "clear" removes the notice with that id."""
+    kind = str(body.get("kind") or "info")
+    nid = str(body.get("id"))[:64] if body.get("id") not in (None, "") else None
+    if kind == "clear":
+        if not nid:
+            raise BadRequest("clear needs an id")
+        return {"id": nid, "cleared": activity_feed.clear_notice(nid)}
+    if kind not in activity_feed.KINDS:
+        raise BadRequest(f"kind must be one of {', '.join(activity_feed.KINDS + ('clear',))}")
+    title = str(body.get("title") or "").strip()
+    if not title:
+        raise BadRequest("title is required")
+    prog = body.get("progress")
+    if prog is not None:
+        try:
+            prog = float(prog)
+        except (TypeError, ValueError):
+            raise BadRequest("progress must be a number from 0 to 1")
+        if not 0 <= prog <= 1:
+            raise BadRequest("progress must be a number from 0 to 1")
+        prog *= 100
+    return activity_feed.notify(title, str(body.get("body") or ""), kind, nid,
+                                sticky=bool(body.get("sticky")), progress=prog)
+
+
+def handle_claude_hook(body: dict) -> dict:
+    from modules import claude_hooks
+    return claude_hooks.handle_hook(body)
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOKEN_PATH = os.path.join(ROOT, "data", "tasks", "extension_token.txt")
+SITES = {"chatgpt": "ChatGPT", "claude": "Claude", "gemini": "Gemini", "deepseek": "DeepSeek",
+         "perplexity": "Perplexity", "copilot": "Copilot", "test": "Lumi extension"}
+
+
+def extension_token() -> str:
+    """The browser extension's pairing token (made on first use)."""
+    try:
+        with open(TOKEN_PATH, "r", encoding="utf-8") as f:
+            tok = f.read().strip()
+        if len(tok) >= 20:
+            return tok
+    except OSError:
+        pass
+    tok = secrets.token_urlsafe(24)
+    os.makedirs(os.path.dirname(TOKEN_PATH), exist_ok=True)
+    with open(TOKEN_PATH, "w", encoding="utf-8") as f:
+        f.write(tok)
+    return tok
+
+
+def handle_browser(body: dict) -> dict:
+    """An AI chat tab: {"site", "state": running|done|attention, "title"?, "tab"?}."""
+    site = str(body.get("site") or "").lower()
+    if site not in SITES:
+        raise BadRequest(f"site must be one of {', '.join(SITES)}")
+    state = str(body.get("state") or "")
+    if state not in ("running", "done", "attention"):
+        raise BadRequest("state must be running, done or attention")
+    name = SITES[site]
+    title = " ".join(str(body.get("title") or "").split())[:100]
+    tab = str(body.get("tab") or "")[:16]
+    text = {"running": f"{name} is answering", "done": f"{name} finished",
+            "attention": f"{name} needs you"}[state]
+    return activity_feed.notify(text, title, state, f"chat-{site}-{tab}")
+
+
+def handle_codex(body: dict) -> dict:
+    from modules import claude_hooks
+    return claude_hooks.handle_codex(body)
+
+
+def handle_claude_permission(body: dict) -> dict:
+    from modules import claude_hooks
+    return claude_hooks.handle_permission(body)
+
+
+ROUTES = {"/notify": handle_notify, "/progress": handle_progress, "/event": handle_event,
+          "/hook/claude": handle_claude_hook, "/hook/claude/permission": handle_claude_permission,
+          "/hook/codex": handle_codex, "/browser": handle_browser}
+# Routes whose answer is the raw result (a Claude Code hook prints it), not {"ok", "item"}.
+RAW_ROUTES = {"/hook/claude/permission"}
 
 
 def check_request(method: str, path: str, headers) -> Optional[Tuple[int, str]]:
@@ -69,8 +163,14 @@ def check_request(method: str, path: str, headers) -> Optional[Tuple[int, str]]:
     host = (headers.get("Host") or "").lower()
     if host.rsplit(":", 1)[0] not in ALLOWED_HOSTS:
         return 403, "only local requests"
-    if headers.get("Origin") or headers.get("Sec-Fetch-Site"):
-        return 403, "requests from web pages are refused"
+    origin = (headers.get("Origin") or "").lower()
+    if origin or headers.get("Sec-Fetch-Site"):
+        if not (method == "POST" and path == "/browser" and origin.startswith(("chrome-extension://", "moz-extension://"))):
+            return 403, "requests from web pages are refused"
+    if path == "/browser" and method == "POST":
+        sent = headers.get("X-Lumi-Token") or ""
+        if not hmac.compare_digest(sent.encode(), extension_token().encode()):
+            return 403, "pair the extension first (token from Lumi's dashboard)"
     if method == "POST":
         if path not in ROUTES:
             return 404, "not found"
@@ -120,7 +220,7 @@ class _Handler(BaseHTTPRequestHandler):
             item = ROUTES[path](body)
         except (ValueError, UnicodeDecodeError) as e:      # BadRequest and JSON errors
             return self._reply(400, {"ok": False, "error": str(e)[:200]})
-        self._reply(200, {"ok": True, "item": item})
+        self._reply(200, item if path in RAW_ROUTES else {"ok": True, "item": item})
 
     def do_PUT(self):
         self._reply(405, {"ok": False, "error": "method not allowed"})
