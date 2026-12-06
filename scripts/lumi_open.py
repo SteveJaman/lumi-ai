@@ -11,10 +11,12 @@ account exists). Works on Windows, macOS and Linux; never starts a second watchd
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 
@@ -23,12 +25,20 @@ PID_PATH = os.path.join(ROOT, "data", "tasks", "service.pid")
 URL = os.environ.get("LUMI_OPEN_URL", "http://127.0.0.1:5000/")
 
 
-def web_up(url: str = URL, timeout: float = 2.0) -> bool:
+def is_lumi_health(body: bytes) -> bool:
+    """True when a /healthz body is Lumi's ({"ok": true, "version": ...})."""
     try:
-        with urllib.request.urlopen(url, timeout=timeout):
-            return True
-    except urllib.error.HTTPError:
-        return True                      # answered (a redirect to /login or /setup counts)
+        data = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return isinstance(data, dict) and data.get("ok") is True and "version" in data
+
+
+def web_up(url: str = URL, timeout: float = 2.0) -> bool:
+    """True only when Lumi herself answers, not just any app on the port (AirPlay uses 5000 on macOS)."""
+    try:
+        with urllib.request.urlopen(urllib.parse.urljoin(url, "/healthz"), timeout=timeout) as r:
+            return is_lumi_health(r.read(4096))
     except Exception:
         return False
 
@@ -38,13 +48,21 @@ def pid_alive(pid: int) -> bool:
         return False
     if os.name == "nt":
         import ctypes
-        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE                       # a pointer-sized handle, not c_int
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k32.OpenProcess(0x1000, False, pid)                          # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
             return False
-        code = ctypes.c_ulong()
-        ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
-        ctypes.windll.kernel32.CloseHandle(h)
-        return code.value == 259                                        # STILL_ACTIVE
+        code = wintypes.DWORD()
+        try:
+            ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
+        finally:
+            k32.CloseHandle(h)
+        return bool(ok) and code.value == 259                           # STILL_ACTIVE
     try:
         os.kill(pid, 0)
         return True

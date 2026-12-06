@@ -47,7 +47,7 @@ jobs:
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          $notes = git tag -l --format='%(contents)' $env:GITHUB_REF_NAME
+          $notes = (git tag -l --format='%(contents)' $env:GITHUB_REF_NAME) -join "`n"
           if (-not $notes) { $notes = "Lumi $env:GITHUB_REF_NAME" }
           @"
           $notes

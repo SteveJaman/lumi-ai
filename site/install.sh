@@ -84,7 +84,11 @@ say "Installing Lumi's packages (this takes a while the first time)"
 "$VPY" -m pip install -r "$DIR/requirements.txt" -q || die "Installing packages failed; see the messages above."
 
 touch "$DIR/.env"
-if ! off LUMI_AUTO_UPDATE && ! grep -q '^LUMI_AUTO_UPDATE=' "$DIR/.env"; then
+if off LUMI_AUTO_UPDATE; then
+  # Chosen off (also on a re-run): drop the line an earlier install added.
+  grep -v -e '^LUMI_AUTO_UPDATE=' -e '^# Installed from the website: take releases' "$DIR/.env" > "$DIR/.env.tmp" || true
+  mv "$DIR/.env.tmp" "$DIR/.env"
+elif ! grep -q '^LUMI_AUTO_UPDATE=' "$DIR/.env"; then
   printf '\n# Installed from the website: take releases automatically when idle\nLUMI_AUTO_UPDATE=1\n' >> "$DIR/.env"
 fi
 

@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -220,5 +221,15 @@ def test_launcher_reads_a_stale_pid_file(tmp_path):
     assert not lumi_open.watchdog_running(str(p))
     p.write_text(str(os.getpid()))
     assert lumi_open.watchdog_running(str(p))
-    p.write_text("999999")
+    # A pid that is certainly gone: a child that has already exited.
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait()
+    p.write_text(str(child.pid))
     assert not lumi_open.watchdog_running(str(p))
+
+
+def test_launcher_only_counts_lumi_as_up():
+    assert lumi_open.is_lumi_health(b'{"ok": true, "version": "0.11.0"}')
+    assert not lumi_open.is_lumi_health(b'<html>403 Forbidden</html>')   # e.g. AirPlay on :5000
+    assert not lumi_open.is_lumi_health(b'{"ok": true}')
+    assert not lumi_open.web_up("http://127.0.0.1:9/", timeout=0.5)        # nothing listening

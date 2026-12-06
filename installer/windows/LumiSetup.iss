@@ -62,9 +62,11 @@ Name: "desktopicon"; Description: "Add a desktop shortcut"; Flags: unchecked
 Source: "..\..\site\install.ps1"; DestDir: "{localappdata}\Lumi Setup"; Flags: ignoreversion
 Source: "lumi.ico";                DestDir: "{localappdata}\Lumi Setup"; Flags: ignoreversion
 
-[Icons]
-Name: "{userprograms}\Lumi"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\scripts\lumi_open.py"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\Lumi Setup\lumi.ico"; Comment: "Open Lumi"
-Name: "{userdesktop}\Lumi";  Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\scripts\lumi_open.py"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\Lumi Setup\lumi.ico"; Comment: "Open Lumi"; Tasks: desktopicon
+; The Start menu and desktop shortcuts are made in [Code] once install.ps1 has succeeded, so a
+; failed install never leaves a shortcut to a Python that isn't there.
+[UninstallDelete]
+Type: files; Name: "{userprograms}\Lumi.lnk"
+Type: files; Name: "{userdesktop}\Lumi.lnk"
 
 [Run]
 Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\scripts\lumi_open.py"""; WorkingDir: "{app}"; Description: "Open Lumi and finish setting her up"; Flags: postinstall nowait skipifsilent; Check: Installed
@@ -78,11 +80,24 @@ var
   InstallOk: Boolean;
 
 function NeedOllama: Boolean;
-var
-  Path: String;
 begin
-  Path := ExpandConstant('{localappdata}\Programs\Ollama\ollama.exe');
-  Result := not FileExists(Path);
+  { Per-user (the usual), machine-wide, or anywhere on PATH. }
+  Result := not (FileExists(ExpandConstant('{localappdata}\Programs\Ollama\ollama.exe'))
+              or FileExists(ExpandConstant('{commonpf64}\Ollama\ollama.exe'))
+              or FileExists(ExpandConstant('{commonpf}\Ollama\ollama.exe'))
+              or (FileSearch('ollama.exe', GetEnv('PATH')) <> ''));
+end;
+
+function IsLumiFolder(Dir: String): Boolean;
+begin
+  Result := DirExists(Dir + '\.git') and FileExists(Dir + '\main.py') and FileExists(Dir + '\scripts\lumi_service.py');
+end;
+
+procedure MakeShortcut(Path: String);
+begin
+  CreateShellLink(Path, 'Open Lumi', ExpandConstant('{app}\.venv\Scripts\pythonw.exe'),
+                  '"' + ExpandConstant('{app}\scripts\lumi_open.py') + '"', ExpandConstant('{app}'),
+                  ExpandConstant('{localappdata}\Lumi Setup\lumi.ico'), 0, SW_SHOWNORMAL);
 end;
 
 function Installed: Boolean;
@@ -123,7 +138,10 @@ begin
   InstallOk := Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "' + Cmd + '"',
                     '', SW_SHOW, ewWaitUntilTerminated, Code) and (Code = 0);
   WizardForm.ProgressGauge.Style := npbstNormal;
-  if not InstallOk then
+  if InstallOk then begin
+    MakeShortcut(ExpandConstant('{userprograms}\Lumi.lnk'));
+    if WizardIsTaskSelected('desktopicon') then MakeShortcut(ExpandConstant('{userdesktop}\Lumi.lnk'));
+  end else
     MsgBox('Lumi didn''t finish installing. The console window showed why.' + #13#10#13#10
          + 'Run LumiSetup again to retry: it picks up where it stopped.', mbError, MB_OK);
 end;
@@ -139,7 +157,8 @@ var
 begin
   if CurUninstallStep = usPostUninstall then begin
     Dir := ExpandConstant('{app}');
-    if DirExists(Dir) and (MsgBox('Also delete Lumi''s folder, with her memories, chats and settings?' + #13#10#13#10
+    { Only ever offer to delete a folder that is a Lumi checkout, never whatever folder was picked. }
+    if IsLumiFolder(Dir) and (MsgBox('Also delete Lumi''s folder, with her memories, chats and settings?' + #13#10#13#10
         + Dir + #13#10#13#10 + 'Choose No to keep them for a later install.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then begin
       Sleep(3000);   { give the watchdog a moment to stop Lumi }
       DelTree(Dir, True, True, True);

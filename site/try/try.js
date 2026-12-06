@@ -245,7 +245,15 @@ async function streamWebgpu(messages, onText) {
 /* ── send ──────────────────────────────────────────────────── */
 async function ask(text) {
   if (busy) return;
-  if (!brain || (brain.kind === 'webgpu' && !engine)) { openBrain(); return; }
+  if (!brain) { openBrain(); return; }
+  if (brain.kind === 'webgpu' && !engine) {
+    // A saved in-browser brain loads now, on the first message of the visit.
+    busy = true; send.disabled = true;
+    setChip('busy', 'Starting…');
+    try { await startWebgpu(brain.model); setChip('ok', describe(brain)); }
+    catch (e) { brain = null; setChip('', 'Choose her brain'); bubble('sys err', e.message); return; }
+    finally { busy = false; send.disabled = false; }
+  }
   busy = true; send.disabled = true;
   $('starters').hidden = true;
   bubble('you', text);
@@ -291,13 +299,19 @@ const kindNow = () => kindInputs.find((i) => i.checked).value;
 function showPane() {
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.for !== kindNow();
   $('brain-err').textContent = '';
+  if (kindNow() === 'webgpu') fillWebgpuModels();   // web-llm is fetched only for the in-browser brain
 }
 kindInputs.forEach((i) => i.addEventListener('change', showPane));
 
+let webgpuListChecked = false;
 async function fillWebgpuModels() {
   const sel = $('wg-model'), hint = $('wg-hint');
+  if (webgpuListChecked) return;
+  webgpuListChecked = true;
+  const keep = sel.value;
   sel.textContent = '';
   for (const [id, label] of WEBGPU_MODELS) sel.add(new Option(label, id));
+  if (keep) sel.value = keep;
   if (!navigator.gpu) { hint.textContent = 'This browser has no WebGPU (Chrome or Edge on a computer works best).'; return; }
   hint.textContent = 'The first start downloads the model; later visits load it from your browser cache.';
   try {
@@ -328,8 +342,8 @@ function openBrain() {
     if (brain.kind === 'ollama') { $('ol-url').value = brain.url; $('ol-model').textContent = ''; $('ol-model').add(new Option(brain.model, brain.model)); }
     if (brain.kind === 'api') { $('api-url').value = brain.url; $('api-model').value = brain.model; $('api-key').value = brain.key || ''; }
   }
+  if (brain?.kind === 'webgpu') { fillWebgpuModels(); $('wg-model').value = brain.model; }
   showPane();
-  fillWebgpuModels();
   dialog.showModal();
 }
 $('brain-chip').onclick = openBrain;
@@ -373,11 +387,8 @@ document.addEventListener('visibilitychange', () => { const v = document.querySe
     const key = store.get(KEY.apiKey) || store.get(KEY.apiKey, sessionStorage);
     if (saved.kind === 'api' && !key) { brain = null; setChip('', 'Choose her brain'); return; }
     brain = { ...saved, key: key || undefined };
-    if (saved.kind === 'webgpu') {
-      setChip('busy', 'Starting…');
-      try { await startWebgpu(saved.model); setChip('ok', describe(brain)); }
-      catch (e) { brain = null; setChip('', 'Choose her brain'); bubble('sys err', e.message); }
-    } else setChip('ok', describe(brain));
+    // A saved in-browser model loads on the first message, not on every visit.
+    setChip('ok', describe(brain));
   } else {
     setTimeout(openBrain, 600);
   }

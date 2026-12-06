@@ -71,7 +71,11 @@ if ($LASTEXITCODE -ne 0) { throw "Installing packages failed; see the messages a
 
 $envFile = Join-Path $Dir ".env"
 if (-not (Test-Path $envFile)) { New-Item -ItemType File $envFile | Out-Null }
-if ((-not (Off "LUMI_AUTO_UPDATE")) -and -not (Select-String -Path $envFile -Pattern '^LUMI_AUTO_UPDATE=' -Quiet)) {
+if (Off "LUMI_AUTO_UPDATE") {
+    # Chosen off (also on a re-run): drop the line an earlier install added.
+    $kept = @(Get-Content $envFile | Where-Object { $_ -notmatch '^LUMI_AUTO_UPDATE=' -and $_ -notmatch '^# Installed from the website: take releases' })
+    Set-Content -Path $envFile -Value $kept -Encoding utf8
+} elseif (-not (Select-String -Path $envFile -Pattern '^LUMI_AUTO_UPDATE=' -Quiet)) {
     Add-Content -Path $envFile -Value "`n# Installed from the website: take releases automatically when idle`nLUMI_AUTO_UPDATE=1" -Encoding utf8
 }
 
