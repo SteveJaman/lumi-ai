@@ -190,3 +190,13 @@ web/vendor/live2dcubismcore.min.js
 # Mood, curiosity notes (Phase 4-5).
 data/mood_state.json
 data/curiosity.db
+
+# Browser extension pairing token (a secret; made on first use)
+data/tasks/extension_token.txt
+# Cove-style dashboard data (personal: calendar links are secrets, recaps hold prompts)
+data/tasks/calendar_feeds.json
+data/tasks/ics_cache/
+data/tasks/claude_recap.json
+data/tasks/github.json
+data/tasks/holodex.json
+data/tasks/shelf/

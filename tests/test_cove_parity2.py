@@ -225,30 +225,36 @@ def test_holodex_uses_favorites_first(holo):
 
     def http(path, params):
         calls.append((path, params))
-        if path == "/users/favorites":
-            return [{"id": fav, "name": "名前", "english_name": "Suisei", "photo": "p"}]
+        if path == "/favorites.ics":
+            return ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:abc123def45@holodex.net\r\nLOCATION:Suisei\r\n"
+                    "END:VEVENT\r\nBEGIN:VEVENT\r\nUID:5yM0sRU5Oz-@holodex.net\r\nEND:VEVENT\r\n"
+                    "BEGIN:VEVENT\r\nUID:not a video@holodex.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        if path == "/videos":
+            assert params["id"] == "abc123def45,5yM0sRU5Oz-"
+            return [{"id": "abc123def45", "channel": {"id": fav, "name": "名前", "english_name": "Suisei", "photo": "p"}}]
         return [_video("abc123def45", "live", fav, viewers=900),
                 _video("zzz123def45", "upcoming", fav, start="2099-01-01T00:00:00Z")]
     out = holodex.fetch(http)
     assert out["source"] == "favorites" and out["favorites"] == 1
     assert out["live"][0]["channel"] == "Suisei" and out["live"][0]["url"].endswith("abc123def45")
     assert out["upcoming"] == []                 # past the 24 h window
-    assert calls[1] == ("/users/live", {"channels": fav})
+    assert calls[-1] == ("/users/live", {"channels": fav})
+    assert calls[0][1]["key"] == "k"
 
 
 def test_holodex_falls_back_to_channels_then_orgs(holo):
     def no_favs(path, params):
-        if path == "/users/favorites":
+        if path == "/favorites.ics":
             raise holodex.HolodexError("404")
         return [_video("abc123def45", "live")]
     assert holodex.fetch(no_favs)["source"] == "orgs"
     holodex.add_channel("https://www.youtube.com/channel/UC" + "b" * 22)
     seen = []
-    holodex.fetch(lambda p, q: seen.append((p, q)) or ([] if p != "/users/favorites" else None))
+    holodex.fetch(lambda p, q: seen.append((p, q)) or ("" if p == "/favorites.ics" else []))
     assert seen[-1] == ("/users/live", {"channels": "UC" + "b" * 22})
     orgs = []
     holodex.remove_channel("UC" + "b" * 22)
-    holodex.fetch(lambda p, q: orgs.append(q.get("org")) or ([] if p == "/live" else None))
+    holodex.fetch(lambda p, q: orgs.append(q.get("org")) or ("" if p == "/favorites.ics" else []))
     assert [o for o in orgs if o] == ["Hololive", "Phase Connect"]
 
 

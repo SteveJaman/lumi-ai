@@ -5,7 +5,8 @@ Holodex (https://holodex.net) needs an API key: sign in there, open the account 
 Account Settings, copy the key into .env as HOLODEX_API_KEY. Lumi never signs in for you.
 
 Which channels:
-  1. your Holodex favorites (GET /users/favorites with the key), when Holodex allows it;
+  1. your Holodex favorites, read from the key's favorites calendar (holodex.net/favorites.ics),
+     whose stream ids give the channels (the API key can't read the favorites list directly);
   2. plus any channel ids saved on the card (data/tasks/holodex.json "channels");
   3. with neither, the orgs saved on the card (default Hololive and Phase Connect).
 Read only: Lumi lists streams and links to them; it never changes your Holodex account.
@@ -114,22 +115,55 @@ def _get(path: str, params: Optional[dict] = None, http=None) -> Any:
 
 
 _fav_cache: Dict[str, Any] = {"at": 0.0, "rows": None}
+_VIDEO_ID = re.compile(r"[0-9A-Za-z_-]{11}")
+
+
+def parse_ics_video_ids(text: str, limit: int = 300) -> List[str]:
+    """Video ids from Holodex's favorites calendar (each event's UID is "<video id>@holodex.net")."""
+    text = re.sub(r"\r?\n[ \t]", "", str(text or ""))
+    ids = []
+    for uid in re.findall(r"^UID:([^@\r\n]+)@holodex\.net", text, re.M):
+        if _VIDEO_ID.fullmatch(uid) and uid not in ids:
+            ids.append(uid)
+    return ids[-limit:]
+
+
+def _favorites_ics(http=None) -> str:
+    """Your favorites calendar. Its link carries the API key, so it is built here and never stored
+    or shown."""
+    params = {"key": api_key(), "preferEnglishName": 1}
+    if http is not None:
+        return http("/favorites.ics", params)
+    import requests
+    try:
+        r = requests.get("https://holodex.net/favorites.ics", params=params, timeout=20)
+    except requests.RequestException as e:
+        raise HolodexError(f"Holodex unreachable ({type(e).__name__}).")
+    if r.status_code >= 400 or "BEGIN:VCALENDAR" not in r.text[:200]:
+        raise HolodexError(f"Holodex didn't send the favorites calendar ({r.status_code}).")
+    return r.content.decode("utf-8", "replace")
 
 
 def favorites(http=None) -> Optional[List[dict]]:
-    """Your Holodex favorites [{id, name, photo, org}], or None when Holodex won't give them."""
+    """Your Holodex favorites [{id, name, photo, org}], or None when Holodex won't give them.
+    The API key can't read the favorites list itself, but the key's favorites calendar lists your
+    favorites' streams; their videos tell Lumi the channels."""
     if _fav_cache["rows"] is not None and time.time() - _fav_cache["at"] < FAV_TTL_S and http is None:
         return _fav_cache["rows"]
     try:
-        data = _get("/users/favorites", http=http)
+        ids = parse_ics_video_ids(_favorites_ics(http))
+        chans: Dict[str, dict] = {}
+        for i in range(0, len(ids), 50):
+            data = _get("/videos", {"id": ",".join(ids[i:i + 50]), "limit": 50}, http=http)
+            for v in data if isinstance(data, list) else []:
+                c = v.get("channel") if isinstance(v, dict) else None
+                if isinstance(c, dict) and isinstance(c.get("id"), str) and _CHANNEL.fullmatch(c["id"]):
+                    chans.setdefault(c["id"], {"id": c["id"], "name": c.get("english_name") or c.get("name") or c["id"],
+                                               "photo": c.get("photo") or "", "org": c.get("org") or ""})
     except HolodexError:
-        return None
-    if not isinstance(data, list):
-        return None
-    rows = [{"id": c.get("id"), "name": c.get("english_name") or c.get("name") or c.get("id"),
-             "photo": c.get("photo") or "", "org": c.get("org") or ""}
-            for c in data if isinstance(c, dict) and isinstance(c.get("id"), str)]
-    if http is None:
+        return _fav_cache["rows"] if http is None else None      # keep the last good list
+    rows = list(chans.values()) or None
+    if http is None and rows:
         _fav_cache.update(at=time.time(), rows=rows)
     return rows
 

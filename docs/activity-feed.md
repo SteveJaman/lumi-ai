@@ -265,7 +265,10 @@ Holodex needs an API key, and you set it up once. Lumi never signs in to your Go
 4. Restart Lumi.
 
 Which channels the card shows:
-1. Your Holodex favorites, if Holodex lets the API key read them.
+1. Your Holodex favorites. The API key can't read the favorites list itself, so Lumi reads your
+   favorites calendar (`holodex.net/favorites.ics`, opened with the same key) once an hour. Then
+   Holodex looks up the channel behind each stream in it. Favorite someone on Holodex and they show
+   up within the hour. The calendar link contains your key, so Lumi never stores or shows it.
 2. Plus any channels you add under **Channels and orgs**: a `UC…` id or a youtube.com/channel link.
 3. If there are neither, the orgs listed there (Hololive and Phase Connect by default).
 
