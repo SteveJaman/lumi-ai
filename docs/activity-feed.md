@@ -13,6 +13,12 @@ everything stays on this PC unless you turn on phone pings.
 | Calendar badge + tool | Dashboard, Island strip, `calendar_next_event` | `modules/calendar_awareness.py` |
 | Phone pings (opt-in) | ntfy app | `modules/phone_relay.py` |
 | Quick Claude | Floating **✳ Claude** button (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
+| Claude Code live + approvals | Dashboard **Claude Code** card, approval cards | `modules/claude_hooks.py`, `scripts/install_claude_hooks.py` |
+| `lumi-run`, Cove's `/event` | `scripts/lumi-run.cmd`, `lumi-notify --kind attention / clear / --progress / --sticky` | `scripts/lumi_run.py`, `modules/event_server.py` |
+| Quick timers | Dashboard **Timers**, `timer_start` / `timer_list` / `timer_cancel` | `modules/quick_timer.py` |
+| Classes: links, time left, Join, due soon | Dashboard badge and **Classes** card | `modules/calendar_awareness.py` |
+| Sports | Dashboard **Sports**, `sports_scores` / `sports_pin` | `modules/sports.py` |
+| Camera / mic dot, battery | Dashboard top row | `modules/system_status.py` |
 
 `modules/activity_wiring.py` starts all of them at boot. Each one fails soft: if port 5057 is
 taken, for example, Lumi still starts and says so in the terminal.
@@ -178,3 +184,171 @@ Quick Claude can read the project, but it has no shell, no web access and no edi
 same deny rules as `ask_claude_code` apply: `.env`, credentials, cached mail and memories are
 unreadable. The conversation continues between messages until you start a new session. The
 pinned model and each session's id, title and usage are kept in `data/tasks/claude_chat.json`.
+
+## More from Cove
+
+### Claude Code, live
+
+Connect it once (Claude Code sessions started afterwards report to Lumi):
+
+```powershell
+C:/Users/anguy/anaconda3/envs/lumi/python.exe scripts/install_claude_hooks.py
+```
+
+It adds Lumi's hooks to `~/.claude/settings.json` and saves a backup next to it first. Your other
+hooks and settings are left alone. `--remove` takes Lumi's hooks out again, and `--dry-run` prints
+the result without changing anything.
+
+- The **Claude Code** card shows each running session and what it is doing ("Editing eval.py",
+  "$ pytest"), with "Needs you" when Claude is waiting for input.
+- When a session finishes, a notice shows Claude's last message, and the run is added to today's
+  recap (`data/tasks/claude_recap.json`, today only).
+- Claude Code's permission prompts show up as Lumi approval cards: the command, or a red and
+  green diff, with **Approve** and **Deny**. **Always allow** is never offered for them.
+  If no Lumi window is open, or nobody answers within 100 s, Lumi steps aside and Claude Code asks
+  in its own window as usual. Lumi never denies on your behalf.
+- The hook script never slows Claude Code down. If Lumi is off, it does nothing, and long tool
+  inputs are trimmed to fit the Event API's 16 KB limit.
+
+### Event API: Cove's format and `lumi-run`
+
+```powershell
+scripts\lumi-run.cmd python train.py --epochs 50
+```
+
+```powershell
+scripts\lumi-run.cmd --name "Nightly backup" -- robocopy C:\data D:\backup /MIR
+```
+
+`lumi-run` shows a live timer while the command runs, then a done or error notice with the exit
+code. The command's output stays in your terminal; Lumi only sees the name, the time and the
+exit code.
+
+`POST /event` takes Cove's body: `{"title", "body", "kind", "id", "progress": 0-1, "sticky"}`.
+`kind` can also be `attention` (highlighted) or `clear` (removes the notice with that `id`). A
+sticky notice stays at the top until it's cleared. `lumi-notify` has matching options:
+`--kind attention|clear`, `--progress 0.4` and `--sticky`.
+
+### Quick timers
+
+Start one with the **5 / 10 / 25 min** buttons, your own length and label, or by asking Lumi
+("set a 10 minute timer for the pasta"). It counts down on the dashboard, and an attention notice
+pops up when it ends (also on your phone, if phone pings are on). Timers are kept in memory, so
+restarting Lumi clears them.
+
+### Classes
+
+Paste a calendar link into **Classes and due dates**: a D2L or Canvas calendar feed, or a Google
+Calendar "secret address in iCal format". `webcal://` works too. Lumi downloads each link every
+30 minutes into `data/tasks/ics_cache/`. A calendar link works like a password, so the dashboard
+only shows its site, and errors never include the link. `LUMI_ICS_URLS` (comma-separated) and
+`LUMI_ICS_PATH` still work alongside links added on the dashboard.
+
+- **During a class:** "Now: CPE 3000 Lecture, 50 min left".
+- **Joining:** the badge has a **Join** button when the event includes a Zoom, Teams, Meet or
+  Collaborate link (from 15 minutes before it starts).
+- **Heads-up:** a notice 10 minutes before each class.
+- **Due soon:** what's due in the next 7 days. That covers to-dos with a due date, zero-length
+  events (the way Canvas and D2L export assignments), and all-day items whose title says due,
+  assignment, quiz or exam. A timed "Exam 1, 9:00–10:15" counts as a class, not a due date.
+
+### Holodex (replaces the Sports card)
+
+The **Holodex** card shows who you follow on Holodex: who is live now, with viewer counts, and
+who goes live in the next 24 hours, each with a **Watch** link. When someone you follow goes live,
+a notice pops up. Lumi checks every 3 minutes.
+
+Holodex needs an API key, and you set it up once. Lumi never signs in to your Google account.
+1. Sign in at holodex.net.
+2. Open the account icon, then **Account Settings**, and copy your API key.
+3. Add it to `.env`: `HOLODEX_API_KEY=...`
+4. Restart Lumi.
+
+Which channels the card shows:
+1. Your Holodex favorites, if Holodex lets the API key read them.
+2. Plus any channels you add under **Channels and orgs**: a `UC…` id or a youtube.com/channel link.
+3. If there are neither, the orgs listed there (Hololive and Phase Connect by default).
+
+These are saved in `data/tasks/holodex.json`. The card only reads; it never changes your Holodex
+account. The ESPN sports tools (`sports_scores`, `sports_pin`) still work in chat, and a pinned
+game still shows its score in the top row.
+
+### Sports (chat)
+
+"How are the Rockets doing?" uses `sports_scores`, and "pin the Rockets game" uses `sports_pin`.
+The pinned score stays in the top row, and a notice gives the final score. Scores come from
+ESPN's public scoreboard, with no account.
+
+### Camera / mic dot and battery
+
+The top row shows a green dot when an app is using the camera and an orange one for the mic,
+with the app's name. This comes from the records Windows keeps for Settings > Privacy, and only
+apps that are actually running count. On a laptop it also shows the battery level, with a
+"Charging" notice when you plug in. Lumi checks every 5 s.
+
+### Bluetooth battery
+
+Headphones and other Bluetooth devices that report a battery level show in the top row
+("🎧 Buds 80%"). Lumi checks every 5 minutes.
+
+### GitHub Actions and Claude cloud PRs
+
+Add a token to `.env` as `GITHUB_TOKEN=...`. Use a fine-grained token with Actions read and write,
+plus Contents and Pull requests read, for your repos. The card lists the latest workflow runs:
+- A failed run has **Re-run** (failed jobs only).
+- A passing run has **Deploy**, which asks first and then runs the repo's active workflow with
+  "deploy" in its name.
+
+Open pull requests from Claude cloud sessions (`claude/…` branches) are linked underneath. The
+repos default to this checkout's `origin`; others go in `data/tasks/github.json`
+(`{"repos": ["owner/name"]}`). Only the buttons change anything. Lumi herself only has the
+read-only `github_ci_status` tool. Lumi checks every 60 s.
+
+### Windows notifications (opt-in)
+
+With `LUMI_MIRROR_NOTIFICATIONS=1`, toasts from other apps (Discord, Outlook…) also appear under
+**Notifications**. Lumi reads a copy of Windows' notification database every 10 s. It keeps the
+last 20 in memory only, and starts with what arrives after Lumi starts.
+
+### File shelf, finder and converter
+
+- **Add files:** drop them on the **File shelf** card or click it (50 MB each, 40 files). They
+  live in `data/tasks/shelf/`.
+- **Convert:** tick files, then press PDF, PNG, JPG or WEBP. "PDF → images" needs PyMuPDF
+  (`pip install pymupdf`).
+- **Find:** searches your Desktop, Documents, Downloads, Pictures, Videos and Music (OneDrive
+  included) by name. **Shelf** copies a result to the shelf, and **Open** opens it in its usual
+  app, on this PC only. Programs and scripts are never opened.
+
+### Clipboard history (opt-in)
+
+With `LUMI_CLIPBOARD_SHELF=1`, the last 20 things you copied are listed with a **Copy** button.
+They are kept in memory only, and anything that looks like a password, key or token is skipped.
+
+### Reply to Claude Code, hey Claude, Codex
+
+- **Reply:** each item in today's Claude Code recap has a **Reply** button. Lumi resumes that
+  session in its folder (`claude -p --resume`), and a notice shows the answer.
+- **Hey Claude:** saying or typing "hey Claude, …" (or "ask Claude …") to Lumi works like
+  `!claude …`.
+- **Codex:** add `notify = ["python", "<repo>/scripts/lumi_codex_notify.py"]` to
+  `~/.codex/config.toml`. Codex turns then show in the recap and as notices.
+
+### Approve from the keyboard
+
+With approval cards waiting, **Ctrl+Alt+Y** approves the first one and **Ctrl+Alt+N** denies it.
+
+### Browser extension for AI chat tabs
+
+`extension/` is a small Chrome/Edge/Firefox extension. It tells Lumi when ChatGPT, Claude,
+Gemini, DeepSeek, Perplexity or Copilot starts answering, finishes, or needs you.
+1. Load `extension/` unpacked at `chrome://extensions` (Developer mode).
+2. Copy the pairing token from the dashboard's **Connections** card into the extension's popup.
+
+The Event API accepts `POST /browser` only from an extension origin, and only with that token.
+Web pages are still refused. The **Connections** card also shows what else is set up.
+
+### Not ported
+
+- The notch, AirDrop, the fn-key shortcut, Nori and the updater are macOS-only or already covered
+  by Lumi (her avatar, voice and the Island).

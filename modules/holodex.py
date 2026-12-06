@@ -1,0 +1,255 @@
+"""
+Holodex on the dashboard: who you follow is live or about to go live (replaces the Sports card).
+
+Holodex (https://holodex.net) needs an API key: sign in there, open the account icon ->
+Account Settings, copy the key into .env as HOLODEX_API_KEY. Lumi never signs in for you.
+
+Which channels:
+  1. your Holodex favorites (GET /users/favorites with the key), when Holodex allows it;
+  2. plus any channel ids saved on the card (data/tasks/holodex.json "channels");
+  3. with neither, the orgs saved on the card (default Hololive and Phase Connect).
+Read only: Lumi lists streams and links to them; it never changes your Holodex account.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from modules import activity_feed
+
+API = "https://holodex.net/api/v2"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG_PATH = os.path.join(ROOT, "data", "tasks", "holodex.json")
+DEFAULT_ORGS = ["Hololive", "Phase Connect"]
+POLL_S = 180
+FAV_TTL_S = 3600
+_CHANNEL = re.compile(r"(UC[0-9A-Za-z_-]{22})")
+
+
+class HolodexError(Exception):
+    pass
+
+
+def api_key() -> str:
+    return (os.environ.get("HOLODEX_API_KEY") or "").strip()
+
+
+def load_config() -> Dict[str, List[str]]:
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    chans = [c for c in data.get("channels", []) if isinstance(c, str) and _CHANNEL.fullmatch(c)]
+    orgs = data.get("orgs")
+    orgs = [str(o)[:40] for o in orgs if str(o).strip()] if isinstance(orgs, list) else list(DEFAULT_ORGS)
+    return {"channels": chans[:100], "orgs": orgs[:6]}
+
+
+def save_config(cfg: Dict[str, List[str]]) -> None:
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+    tmp = CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"channels": cfg.get("channels", []), "orgs": cfg.get("orgs", [])}, f, indent=2)
+    os.replace(tmp, CONFIG_PATH)
+
+
+def channel_id(text: str) -> str:
+    """A YouTube channel id from an id or a youtube.com/channel/... or holodex.net/channel/... link."""
+    m = _CHANNEL.search(str(text or ""))
+    if not m:
+        raise ValueError("Paste a channel id (starts with UC) or a youtube.com/channel/UC... link.")
+    return m.group(1)
+
+
+def add_channel(text: str) -> List[str]:
+    cid = channel_id(text)
+    cfg = load_config()
+    if cid not in cfg["channels"]:
+        cfg["channels"].append(cid)
+    save_config(cfg)
+    return cfg["channels"]
+
+
+def remove_channel(cid: str) -> List[str]:
+    cfg = load_config()
+    cfg["channels"] = [c for c in cfg["channels"] if c != cid]
+    save_config(cfg)
+    return cfg["channels"]
+
+
+def set_orgs(orgs: List[str]) -> List[str]:
+    cfg = load_config()
+    cfg["orgs"] = [str(o).strip()[:40] for o in orgs if str(o).strip()][:6]
+    save_config(cfg)
+    return cfg["orgs"]
+
+
+def _get(path: str, params: Optional[dict] = None, http=None) -> Any:
+    key = api_key()
+    if not key:
+        raise HolodexError("Add HOLODEX_API_KEY to .env (holodex.net -> account icon -> Account Settings).")
+    if http is not None:
+        return http(path, params or {})
+    import requests
+    try:
+        r = requests.get(API + path, params=params or {}, headers={"X-APIKEY": key}, timeout=15)
+    except requests.RequestException as e:
+        raise HolodexError(f"Holodex unreachable ({type(e).__name__}).")
+    if r.status_code in (401, 403):
+        raise HolodexError("Holodex refused the API key.")
+    if r.status_code >= 400:
+        raise HolodexError(f"Holodex said {r.status_code} for {path}.")
+    try:
+        return r.json()
+    except ValueError:
+        raise HolodexError("Holodex sent something that isn't JSON.")
+
+
+_fav_cache: Dict[str, Any] = {"at": 0.0, "rows": None}
+
+
+def favorites(http=None) -> Optional[List[dict]]:
+    """Your Holodex favorites [{id, name, photo, org}], or None when Holodex won't give them."""
+    if _fav_cache["rows"] is not None and time.time() - _fav_cache["at"] < FAV_TTL_S and http is None:
+        return _fav_cache["rows"]
+    try:
+        data = _get("/users/favorites", http=http)
+    except HolodexError:
+        return None
+    if not isinstance(data, list):
+        return None
+    rows = [{"id": c.get("id"), "name": c.get("english_name") or c.get("name") or c.get("id"),
+             "photo": c.get("photo") or "", "org": c.get("org") or ""}
+            for c in data if isinstance(c, dict) and isinstance(c.get("id"), str)]
+    if http is None:
+        _fav_cache.update(at=time.time(), rows=rows)
+    return rows
+
+
+def _when(iso: str) -> Optional[float]:
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_video(v: dict, names: Optional[Dict[str, dict]] = None) -> Optional[dict]:
+    if not isinstance(v, dict) or not isinstance(v.get("id"), str) or v.get("type", "stream") != "stream":
+        return None
+    ch = v.get("channel") if isinstance(v.get("channel"), dict) else {}
+    cid = ch.get("id") or v.get("channel_id") or ""
+    known = (names or {}).get(cid, {})
+    vid = v["id"] if re.fullmatch(r"[0-9A-Za-z_-]{6,20}", v["id"]) else None
+    if not vid:
+        return None
+    return {"id": vid, "title": str(v.get("title") or "")[:140], "status": v.get("status") or "",
+            "channel": ch.get("english_name") or ch.get("name") or known.get("name") or cid,
+            "channel_id": cid, "photo": ch.get("photo") or known.get("photo") or "",
+            "start": _when(v.get("start_actual") or v.get("start_scheduled") or v.get("available_at")),
+            "viewers": v.get("live_viewers") or 0, "topic": v.get("topic_id") or "",
+            "url": f"https://www.youtube.com/watch?v={vid}", "holodex": f"https://holodex.net/watch/{vid}"}
+
+
+def fetch(http=None, hours: int = 24) -> Dict[str, Any]:
+    cfg = load_config()
+    favs = favorites(http)
+    names = {c["id"]: c for c in favs or []}
+    chans = list(dict.fromkeys([c["id"] for c in favs or []] + cfg["channels"]))
+    vids: List[dict] = []
+    if chans:
+        source = "favorites" if favs else "channels"
+        for i in range(0, len(chans), 50):
+            data = _get("/users/live", {"channels": ",".join(chans[i:i + 50])}, http=http)
+            vids += data if isinstance(data, list) else []
+    else:
+        source = "orgs"
+        for org in cfg["orgs"]:
+            data = _get("/live", {"org": org, "status": "live,upcoming", "type": "stream",
+                                  "max_upcoming_hours": hours, "limit": 50}, http=http)
+            vids += data if isinstance(data, list) else []
+    seen, live, upcoming = set(), [], []
+    horizon = time.time() + hours * 3600
+    for v in vids:
+        row = parse_video(v, names)
+        if not row or row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        if row["status"] == "live":
+            live.append(row)
+        elif row["status"] == "upcoming" and (row["start"] or 0) <= horizon:
+            upcoming.append(row)
+    live.sort(key=lambda r: -(r["viewers"] or 0))
+    upcoming.sort(key=lambda r: r["start"] or 0)
+    return {"live": live, "upcoming": upcoming, "source": source, "favorites": len(favs or []),
+            "channels": cfg["channels"], "orgs": cfg["orgs"]}
+
+
+_lock = threading.Lock()
+_state: Dict[str, Any] = {"live": [], "upcoming": [], "source": "", "error": None, "checked": None}
+_announced: set = set()
+
+
+def refresh(http=None) -> None:
+    try:
+        data, err = fetch(http), None
+    except HolodexError as e:
+        data, err = None, str(e)
+    first = _state["checked"] is None
+    with _lock:
+        if data:
+            _state.update(live=data["live"], upcoming=data["upcoming"][:12], source=data["source"],
+                          favorites=data["favorites"])
+        _state.update(error=err, checked=time.time())
+    if data and data["source"] != "orgs":          # go-live notices only for people you follow
+        for r in data["live"]:
+            if r["id"] not in _announced:
+                _announced.add(r["id"])
+                if not first:
+                    activity_feed.notify(f"{r['channel']} is live", r["title"], "info", f"holo-{r['id']}")
+    activity_feed.touch()
+
+
+def snapshot_extra() -> Optional[dict]:
+    if not api_key():
+        return None
+    with _lock:
+        return {k: (list(v) if isinstance(v, list) else v) for k, v in _state.items()}
+
+
+class Monitor(threading.Thread):
+    def __init__(self):
+        super().__init__(name="holodex", daemon=True)
+        self._wake = threading.Event()
+
+    def run(self):
+        while True:
+            if api_key():
+                try:
+                    refresh()
+                except Exception as e:      # never kill the thread
+                    print(f"[holodex] {type(e).__name__}: {e}")
+            self._wake.wait(POLL_S)
+            self._wake.clear()
+
+
+_monitor: Optional[Monitor] = None
+
+
+def poke() -> None:
+    if _monitor is not None:
+        _monitor._wake.set()
+
+
+def install() -> None:
+    global _monitor
+    if _monitor is None:
+        _monitor = Monitor()
+        _monitor.start()

@@ -46,7 +46,8 @@ def test_play_liked_shuffles_then_plays_the_whole_list(monkeypatch):
     f = Ops(monkeypatch, liked=[_track(1, "A"), _track(2, "B")])
     _run("media_play_liked", {})
     assert f.ops[0] == ("shuffle", {"state": "true"})
-    assert f.plays[-1][1]["uris"] == ["spotify:track:t001", "spotify:track:t002"]
+    # Lumi shuffles the list herself, so any order counts as long as every song is queued.
+    assert sorted(f.plays[-1][1]["uris"]) == ["spotify:track:t001", "spotify:track:t002"]
 
 
 def test_play_liked_with_a_filter_plays_that_song(monkeypatch):

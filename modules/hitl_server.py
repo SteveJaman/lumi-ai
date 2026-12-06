@@ -64,6 +64,8 @@ _RISKY_WORDS = ("send", "delete", "remove", "write", "pay", "buy", "purchase", "
 
 def can_always_allow(tool_name: str) -> bool:
     name = str(tool_name or "").lower()
+    if name.startswith("claude:"):       # Claude Code's own prompts (modules/claude_hooks.py) always ask
+        return False
     return bool(name) and name not in NEVER_ALWAYS_ALLOW and not any(w in name for w in _RISKY_WORDS)
 
 
@@ -520,6 +522,42 @@ class HITLServer:
             if not fut.done():
                 fut.cancel()
 
+    async def ask_or_defer(self, tool_name: str, preview_text: str, timeout: float) -> Optional[str]:
+        """"approve" / "decline" from an open approval UI, or None: no UI open, timed out, or the
+        last UI left. Never falls back to the terminal (for an outside program's prompt, e.g.
+        Claude Code, which then asks in its own window)."""
+        if not self._any_approver():
+            return None
+        loop = asyncio.get_running_loop()
+        req_id = str(uuid.uuid4())
+        payload = {"type": "approval_request", "id": req_id, "tool": tool_name, "preview": preview_text,
+                   "agent": "build", "can_always": False}
+        fut = loop.create_future()
+        fut.hitl_payload = payload
+        self._pending[req_id] = fut
+        try:
+            sent = [await self._safe_send(ws, payload) for ws in list(self._clients)]
+            sent.append(self._push_approvers(payload) > 0)
+            self._notify_observers(payload)
+            if not any(sent):
+                return None
+            try:
+                result = await asyncio.wait_for(asyncio.shield(fut), timeout)
+            except asyncio.TimeoutError:
+                await self._broadcast({"type": "approval_expired", "id": req_id})
+                return None
+            if result is _NO_CLIENT:
+                await self._broadcast({"type": "approval_expired", "id": req_id})
+                return None
+            decision = "approve" if result else "decline"
+            await self._broadcast({"type": "approval_resolved", "id": req_id, "tool": tool_name,
+                                   "decision": decision})
+            return decision
+        finally:
+            self._pending.pop(req_id, None)
+            if not fut.done():
+                fut.cancel()
+
     async def _broadcast(self, payload: dict) -> None:
         if payload.get("type") in ("approval_expired", "approval_resolved"):
             self._notify_observers(payload)
@@ -564,6 +602,24 @@ async def stop() -> None:
 async def request_approval(tool_name: str, preview_text: str,
                            timeout: float = 120, agent: str = "lead") -> bool:
     return await _server.request_approval(tool_name, preview_text, timeout, agent)
+
+
+def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float) -> Optional[str]:
+    """ask_or_defer from another thread (the Event API's worker); blocks until answered.
+    None when the approval server isn't running."""
+    import concurrent.futures
+    loop = _server._loop
+    if loop is None or not _server.running:
+        return None
+    try:
+        fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout), loop)
+    except RuntimeError:
+        return None
+    try:
+        return fut.result(timeout + 10)
+    except (concurrent.futures.TimeoutError, concurrent.futures.CancelledError):
+        fut.cancel()
+        return None
 
 
 # ── Helpers for the Lumi Island bridge (modules/island_bridge.py) ────

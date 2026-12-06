@@ -385,11 +385,12 @@ from modules import song_generator  # noqa: E402
 from modules import calendar_awareness  # noqa: E402
 from modules import job_tracker  # noqa: E402
 from modules import trading_scanner  # noqa: E402  (run_trade_scanner: preview only, read-only Robinhood)
+from modules import quick_timer, sports, github_ci  # noqa: E402  (timers, scores, CI status: after Cove)
 
 EVERYDAY_MODULES = (email_agent, finance_agent, meeting_agent, windows_agent, watchdog_agent,
                     deal_finder, spotify, screen_tool, fl_studio_tools, vocaloid_tools,
                     song_composer, song_analyzer, song_generator, calendar_awareness, job_tracker,
-                    trading_scanner)
+                    trading_scanner, quick_timer, sports, github_ci)
 EVERYDAY_TOOL_MODULE = {
     s["function"]["name"]: m for m in EVERYDAY_MODULES for s in m.TOOL_SCHEMAS
 }

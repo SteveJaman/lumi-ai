@@ -23,7 +23,7 @@ from typing import Callable, Dict, List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SESSIONS_LOG = os.path.join(ROOT, "data", "tasks", "sessions.log")
-KINDS = ("info", "running", "done", "error")
+KINDS = ("info", "running", "done", "error", "attention")
 MAX_NOTICES = 20
 
 _lock = threading.Lock()
@@ -80,8 +80,9 @@ def recent_sessions(n: int = 10, path: Optional[str] = None) -> List[dict]:
 
 def snapshot() -> dict:
     with _lock:
+        notices = sorted(_notices, key=lambda n: not n.get("sticky"))      # stable: sticky first
         snap = {"type": "activity_update", "current": dict(_current) or None,
-                "result": dict(_result) if _result else None, "notices": list(_notices)}
+                "result": dict(_result) if _result else None, "notices": notices}
     snap["sessions"] = recent_sessions(10)
     for name, fn in list(_extras.items()):
         try:
@@ -158,15 +159,27 @@ def run_finished(reason: str, text: str, steps: int = 0, duration_s: float = 0.0
 
 # ── the Event API ────────────────────────────────────────────────────
 
-def notify(title: str, body: str = "", kind: str = "info", nid: Optional[str] = None) -> dict:
-    """A notice; one with the same id replaces the older one (a live activity)."""
+def touch() -> None:
+    """Push a fresh snapshot (an extra, e.g. the Claude Code sessions, changed)."""
+    _push()
+
+
+def notify(title: str, body: str = "", kind: str = "info", nid: Optional[str] = None,
+           sticky: bool = False, progress: Optional[float] = None) -> dict:
+    """A notice; one with the same id replaces the older one (a live activity). sticky notices
+    stay pinned at the top of the list until cleared."""
     kind = kind if kind in KINDS else "info"
     item = {"id": nid or f"n{int(time.time() * 1000)}", "title": _short(title, 120),
             "body": _short(body or "", 400), "kind": kind, "time": time.time()}
+    if sticky:
+        item["sticky"] = True
+    if progress is not None:
+        item["progress"] = max(0.0, min(100.0, float(progress)))
     with _lock:
         for old in list(_notices):
             if old["id"] == item["id"]:
-                item.setdefault("progress", old.get("progress"))
+                if "progress" not in item and old.get("progress") is not None and kind == "running":
+                    item["progress"] = old["progress"]
                 _notices.remove(old)
         _notices.appendleft(item)
     _push()

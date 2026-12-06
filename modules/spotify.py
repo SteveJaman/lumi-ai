@@ -32,6 +32,7 @@ import base64
 import hashlib
 import json
 import os
+import random
 import re
 import secrets
 import threading
@@ -398,7 +399,7 @@ def play_uri(uri: str) -> str:
         raise ValueError("That isn't a Spotify item.")
     kind = uri.split(":")[1] if uri.count(":") >= 2 else ""
     body = {"uris": [uri]} if kind in ("track", "episode") else {"context_uri": uri}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body))
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
     return "Playing."
 
 
@@ -407,7 +408,7 @@ def play_uris(uris: List[str]) -> str:
     if not uris:
         raise ValueError("Nothing to play.")
     _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None,
-                                  body={"uris": uris}))
+                                  body={"uris": uris}), wake_on_restriction=True)
     return "Playing."
 
 
@@ -660,19 +661,25 @@ def play_in_context(context_uri: str = "", track_uri: str = "", uris: Optional[L
             start = allu.index(track_uri) if track_uri in allu else 0
             lst = (allu[start:] + allu[:start])[:PAGE_MAX]
             body = {"uris": lst, "offset": {"position": 0}}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body))
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
     return "Playing."
 
 
-def _with_device(fn):
-    """Run a player command; if no device is active, wake the first available one."""
+def _with_device(fn, wake_on_restriction: bool = False):
+    """Run a player command; if no device is active, wake the first available one.
+    wake_on_restriction: starting playback on an open but idle Spotify app can be refused
+    with 403 "Restriction violated" instead of NO_ACTIVE_DEVICE; retry on the device then too."""
     try:
         return fn(None)
     except SpotifyError as e:
-        if str(e) != "NO_ACTIVE_DEVICE":
+        idle = wake_on_restriction and isinstance(e, ApiError) and e.status == 403 and "restriction" in str(e).lower()
+        if str(e) != "NO_ACTIVE_DEVICE" and not idle:
             raise
+        first = e
     devs = _devices()
     if not devs:
+        if str(first) != "NO_ACTIVE_DEVICE":
+            raise first
         raise SpotifyError("No Spotify device is open. Open Spotify on your PC or phone first.")
     dev = next((d for d in devs if d.get("type") == "Computer"), devs[0])
     return fn(dev.get("id"))
@@ -779,13 +786,16 @@ def _named_list(tokens: List[str], liked_only: bool = False):
     return _find_list(" ".join(tokens)), []
 
 
-def _play_playlist_row(found: Dict[str, Any], want_tokens: List[str]) -> str:
-    """Start one of the user's playlists; if the request names a song in it, start at that song."""
+def _play_playlist_row(found: Dict[str, Any], want_tokens: List[str], shuffle: bool = False) -> str:
+    """Start one of the user's playlists; if the request names a song in it, start at that song.
+    Liked Songs has no playable context, so with shuffle its song list is shuffled here."""
     if found["kind"] == "liked":
         pool = _liked_pool(PAGE_MAX * 2)
         if not pool:
             raise SpotifyError("Your Liked Songs are empty.")
         uris = [r["uri"] for r in pool if r.get("uri", "").startswith("spotify:track:")]
+        if shuffle and not want_tokens:
+            random.shuffle(uris)
         track = ""
         if want_tokens:
             best = max(pool, key=lambda r: _match(want_tokens, r["title"], r["artist"]))
@@ -850,7 +860,7 @@ def play_search(query: str, kind: str = "track") -> str:
     else:
         top = max(items, key=lambda i: _match(tokens, i.get("name", "")))
     body = {"uris": [top["uri"]]} if kind == "track" else {"context_uri": top["uri"]}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body))
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
     who = ", ".join(a.get("name", "") for a in top.get("artists") or []) if kind in ("track", "album") else ""
     return f"Playing {kind} {top.get('name', '')!r}" + (f" by {who}" if who else "") + " from Spotify search."
 
@@ -1069,19 +1079,30 @@ def media_play_liked(shuffle: bool = True, query_filter: str = "") -> str:
         best = max(((r, _match(tokens, r["title"], r["artist"])) for r in pool), key=lambda x: x[1], default=None)
         if not best or best[1] < 1:
             raise SpotifyError(f"None of your liked songs match {query_filter!r}.")
-        set_shuffle(bool(shuffle))
         uris = [r["uri"] for r in pool if r["uri"].startswith("spotify:track:")]
         play_in_context(uris=uris, track_uri=best[0]["uri"])
+        _shuffle_after_start(shuffle)
         return f"Playing {best[0]['title']!r} from your Liked Songs."
-    set_shuffle(bool(shuffle))
-    return _play_playlist_row({"kind": "liked", "id": "", "title": "Liked Songs"}, [])
+    out = _play_playlist_row({"kind": "liked", "id": "", "title": "Liked Songs"}, [], shuffle=bool(shuffle))
+    _shuffle_after_start(shuffle)
+    return out
 
 
 def media_play_playlist(playlist_name: str, shuffle: bool = False) -> str:
     tokens = _tokens(playlist_name)
     found, rest = _named_list(tokens or _tokens(str(playlist_name or "")) or [str(playlist_name or "")])
-    set_shuffle(bool(shuffle))
-    return _play_playlist_row(found, rest)
+    out = _play_playlist_row(found, rest)
+    _shuffle_after_start(shuffle)
+    return out
+
+
+def _shuffle_after_start(on: bool) -> None:
+    """Set shuffle once playback has started. Spotify refuses shuffle (403 "Restriction violated")
+    on an idle player, so it can't go first; a refusal here never undoes the playback."""
+    try:
+        set_shuffle(bool(on))
+    except SpotifyError:
+        pass
 
 
 def media_control(action: str, value: Any = "") -> str:

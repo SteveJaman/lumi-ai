@@ -118,8 +118,45 @@ def test_a_missing_playlist_is_an_error_when_the_user_asked_for_a_playlist(monke
 def test_play_in_context_puts_the_chosen_song_first_and_keeps_the_rest(monkeypatch):
     uris = [f"spotify:track:t{i:03d}" for i in range(80)]
     seen = {}
-    monkeypatch.setattr(sp, "_with_device", lambda fn: seen.setdefault("body", fn(None)))
+    monkeypatch.setattr(sp, "_with_device", lambda fn, **kw: seen.setdefault("body", fn(None)))
     monkeypatch.setattr(sp, "_api", lambda method, path, params=None, body=None, _retry=True: seen.update(body=body))
     sp.play_in_context(uris=uris, track_uri=uris[70])
     assert seen["body"]["uris"][0] == uris[70]
     assert len(seen["body"]["uris"]) == 50 and seen["body"]["offset"] == {"position": 0}
+
+
+class IdlePlayer(Fake):
+    """An open but idle Spotify app: shuffle is refused with 403 "Restriction violated"
+    until something plays, and so is play without a device id."""
+
+    def __init__(self, monkeypatch, **kw):
+        super().__init__(monkeypatch, **kw)
+        self.playing, self.calls = False, []
+        monkeypatch.setattr(sp, "_devices", lambda: [{"id": "pc", "type": "Computer"}])
+
+    def api(self, method, path, params=None, body=None, _retry=True):
+        self.calls.append(path)
+        if path == "/me/player/shuffle":
+            if not self.playing:
+                raise sp.ApiError("Spotify said 403: Player command failed: Restriction violated.", 403)
+            return None
+        if path == "/me/player/play":
+            if not (params or {}).get("device_id"):
+                raise sp.ApiError("Spotify said 403: Player command failed: Restriction violated.", 403)
+            self.playing = True
+        return super().api(method, path, params, body, _retry)
+
+
+def test_liked_songs_play_on_an_idle_player_and_shuffle_after(monkeypatch):
+    f = IdlePlayer(monkeypatch, liked=[_track(i, f"Song {i}") for i in range(60)])
+    assert sp.media_play_liked() == "Playing your Liked Songs."
+    params, body = f.plays[-1]
+    assert params == {"device_id": "pc"} and len(body["uris"]) == sp.PAGE_MAX
+    assert f.calls.index("/me/player/play") < len(f.calls) - 1 and f.calls[-1] == "/me/player/shuffle"
+
+
+def test_a_refused_shuffle_never_undoes_playback(monkeypatch):
+    f = IdlePlayer(monkeypatch, liked=[_track(1, "Only")])
+    monkeypatch.setattr(sp, "set_shuffle", lambda on: (_ for _ in ()).throw(sp.ApiError("403", 403)))
+    assert sp.media_play_liked(shuffle=False) == "Playing your Liked Songs."
+    assert f.plays
