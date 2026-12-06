@@ -1,6 +1,9 @@
 /* Agent Activity Feed (dashboard) and Quick Claude (a chat panel on every page).
  *
- * mountActivity(el, {api, socket}) -> teardown   the dashboard section (host tabs only)
+ * mountActivity(el, {api, socket, kind}) -> teardown
+ *     kind 'dashboard' (default): agent activity, Claude Code, notifications, runs, timers,
+ *                                 classes, Holodex
+ *     kind 'quick': the Quick access drawer: screenshot shelf, file shelf, clipboard, connections
  * initQuickClaude({api, state})                  the floating "Claude" toggle (host tabs only)
  *
  * Feed data: socket.io "activity_update" (modules/activity_feed.py) after "activity_join";
@@ -77,8 +80,11 @@ const REASON = {
   stagnant: 'Stuck', safety_cap: 'Step cap', time_budget: 'Out of time', error: 'Error',
 };
 
-export function mountActivity(root, { api, socket, csrf }) {
+let _joined = 0;                 // dashboard and Quick access can both be open: leave only when both close
+
+export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   injectStyle();
+  const quick = kind === 'quick';
   const sock = socket && socket();
   root.innerHTML = '';
   const wrap = el('section', 'act');
@@ -442,16 +448,19 @@ export function mountActivity(root, { api, socket, csrf }) {
     nList.appendChild(li);
   }
   nRe.onclick = drawConnections;
-  drawConnections();
+  if (quick) drawConnections();
 
-  const tRow = el('div', 'act-row');
-  tRow.style.alignItems = 'stretch';
-  for (const c of [tCard, cCard, sCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
-  const fRow = el('div', 'act-row');
-  fRow.style.alignItems = 'stretch';
-  for (const c of [fCard, kCard, nCard]) { c.style.flex = '1 1 300px'; fRow.appendChild(c); }
-  tools.append(rCard, tRow, fRow);
-  function drawTools() { drawTimers(); drawDue(); drawSports(); drawShelf(); drawClips(); }
+  if (quick) {
+    tools.append(fCard, kCard, nCard);
+  } else {
+    const tRow = el('div', 'act-row');
+    tRow.style.alignItems = 'stretch';
+    for (const c of [tCard, cCard, sCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
+    tools.append(rCard, tRow);
+  }
+  function drawTools() {
+    if (quick) { drawShelf(); drawClips(); } else { drawTimers(); drawDue(); drawSports(); }
+  }
   drawTools();
 
   async function ask(name) {
@@ -472,6 +481,11 @@ export function mountActivity(root, { api, socket, csrf }) {
 
   function draw() {
     wrap.innerHTML = '';
+    if (quick) {
+      if (flashMsg) wrap.appendChild(el('div', 'act-muted', flashMsg));
+      wrap.appendChild(screenshotCard());
+      return;
+    }
     const top = el('div', 'act-row');
     const ne = snap && snap.next_event;
     if (ne) {
@@ -566,10 +580,8 @@ export function mountActivity(root, { api, socket, csrf }) {
       }
       cl.appendChild(rl);
     }
-    if (!(cc.live || []).length && !(cc.recap || []).length) {
-      cl.appendChild(el('div', 'act-muted', 'Connect it once: python scripts\\install_claude_hooks.py'));
-    }
-    wrap.appendChild(cl);
+    // Only while there is something to show; how to connect it is under Quick access > Connections.
+    if ((cc.live || []).length || (cc.recap || []).length) wrap.appendChild(cl);
 
     // approvals
     if (approvals.length) {
@@ -682,7 +694,7 @@ export function mountActivity(root, { api, socket, csrf }) {
     ses.style.flex = '1 1 260px';
     ses.appendChild(el('h4', '', 'Recent agent runs'));
     const sl = el('ul', 'act-list');
-    for (const s of (snap && snap.sessions) || []) {
+    for (const s of ((snap && snap.sessions) || []).slice(0, 5)) {
       const li = el('li');
       li.appendChild(el('span', '', (s.goal || s.session_id || '').slice(0, 60)));
       li.appendChild(el('span', s.termination_reason === 'task_complete' ? 'act-k-done' : 'act-muted',
@@ -693,8 +705,9 @@ export function mountActivity(root, { api, socket, csrf }) {
     ses.appendChild(sl);
     grid.appendChild(ses);
     wrap.appendChild(grid);
+  }
 
-    // screenshot shelf
+  function screenshotCard() {
     const sh = el('div', 'act-card');
     const hd = el('div', 'act-row');
     hd.appendChild(el('h4', '', 'Screenshot shelf'));
@@ -717,7 +730,7 @@ export function mountActivity(root, { api, socket, csrf }) {
     }
     if (!shelf.childNodes.length) shelf.appendChild(el('span', 'act-muted', 'No screenshots yet (Win+Shift+S, then save, or PrtScn).'));
     sh.appendChild(shelf);
-    wrap.appendChild(sh);
+    return sh;
   }
 
   if (!sock) { draw(); return () => {}; }
@@ -730,6 +743,7 @@ export function mountActivity(root, { api, socket, csrf }) {
   };
   const drop = (p) => { approvals = approvals.filter((a) => a.id !== (p && p.id)); draw(); };
   const onConnect = () => { sock.emit('activity_join'); draw(); };
+  _joined += 1;
   const handlers = [['activity_update', onSnap], ['approval_request', onReq], ['approval_resolved', drop],
                     ['approval_expired', drop], ['connect', onConnect], ['disconnect', draw]];
   for (const [ev, fn] of handlers) sock.on(ev, fn);
@@ -752,7 +766,8 @@ export function mountActivity(root, { api, socket, csrf }) {
     clearInterval(tick);
     clearInterval(tickTimers);
     document.removeEventListener('keydown', onKey);
-    try { sock.emit('activity_leave'); } catch (_) {}
+    _joined = Math.max(0, _joined - 1);
+    if (!_joined) { try { sock.emit('activity_leave'); } catch (_) {} }
     for (const [ev, fn] of handlers) sock.off(ev, fn);
   };
 }

@@ -15,6 +15,7 @@ import * as splitView from './split-view.js';
 import * as profile from './profile.js';
 import * as spotify from './spotify.js';
 import * as activity from './activity.js';
+import * as quickAccess from './quick_access.js';
 import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
@@ -208,6 +209,7 @@ async function checkAuth() {
     notices.init({ socket: lumiUi.socket() });   // Lumi's notices: inner thoughts, curiosity notes, scene changes
     spotify.init({ api, state });        // sidebar mini player while Spotify is connected (host only)
     activity.initQuickClaude({ api, state });   // floating Quick Claude chat (host only)
+    if (state.isLocal) quickAccess.init({ api, socket: lumiUi.socket, csrf: () => state.csrf });
 
     // Refresh theme button icon now that the sidebar exists
     const t = document.documentElement.getAttribute('data-theme') || 'light';
@@ -294,6 +296,21 @@ function showShell() {
     el.title = item.label;
     el.innerHTML = `${ICONS[item.icon]}<span>${item.label}</span>`;
     nav.appendChild(el);
+  }
+
+  if (state.isLocal) {
+    const qa = document.createElement('button');
+    qa.type = 'button';
+    qa.className = 'nav-item nav-quick';
+    qa.id = 'nav-quick';
+    qa.title = 'Quick access: screenshots, files, clipboard, connections (Ctrl+Shift+O)';
+    qa.setAttribute('aria-controls', 'quick-access');
+    qa.setAttribute('aria-expanded', 'false');
+    qa.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Quick access</span>`;
+    qa.addEventListener('click', () => quickAccess.toggle());
+    const dash = nav.querySelector('.nav-item[data-view="dashboard"]');
+    if (dash) dash.after(qa); else nav.appendChild(qa);
   }
 
   navigate(state.view, true);
@@ -2025,7 +2042,7 @@ function mountDiagnostics() {
   });
   load(false);
   timer = setInterval(() => {
-    if (state.view !== 'dashboard') { clearInterval(timer); return; }
+    if (!document.body.contains(host)) { clearInterval(timer); return; }   // its tab was closed
     if (!document.hidden) load(false);
   }, 10000);
   const prev = _pageTeardown;
@@ -2041,29 +2058,40 @@ async function renderDashboard(main) {
       <div class="page-header">
         <div>
           <div class="page-title">Dashboard</div>
-          <div class="page-sub">Live diagnostics from every module.</div>
+          <div class="page-sub">What Lumi is doing, what's coming up, and who's live.</div>
         </div>
         <button class="btn btn-sm" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll">
         <div id="dash-activity"></div>
-        <section class="diag" id="dash-diag"></section>
-        <div class="stat-grid" id="dash-stats"></div>
-        <div class="event-stream">
-          <div class="event-stream-header" id="dash-filters"></div>
-          <div class="event-list" id="dash-events"></div>
-        </div>
       </div>
     </div>
   `;
+  $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
 
-  mountDiagnostics();
+  if (!state.isLocal) {
+    $('#dash-activity').innerHTML = '<div class="empty" style="padding:24px">The live dashboard is on the PC running Lumi.</div>';
+    return;
+  }
   if (state.isLocal) {                       // Agent Activity Feed, shelf, calendar (host only)
     if (_stopActivity) _stopActivity();      // the Refresh button re-renders without a teardown
     _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket, csrf: () => state.csrf });
     const prevTeardown = _pageTeardown;
     _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
   }
+}
+
+/* Settings > Advanced > Debug: diagnostics, a few live numbers and the event log (they used to
+   crowd the dashboard). Host only; the container is rebuilt each time the tab opens. */
+async function mountDebug(container) {
+  container.innerHTML = `
+    <section class="diag" id="dash-diag"></section>
+    <div class="stat-grid" id="dash-stats"></div>
+    <div class="event-stream">
+      <div class="event-stream-header" id="dash-filters"></div>
+      <div class="event-list" id="dash-events"></div>
+    </div>`;
+  mountDiagnostics();
   // Events come through the web server so this works from any device.
   // Remote sessions can't read them (they can include window titles
   // and file names from the host), so say so instead of showing an
@@ -2096,8 +2124,6 @@ async function renderDashboard(main) {
   } else {
     renderEvents(events);
   }
-
-  $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
 }
 
 /* ==============================================================
@@ -6143,7 +6169,7 @@ const SETTINGS_TABS = [
   { id: 'security', group: 'System', label: 'Security', icon: _SI('<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>'),
     desc: 'Signed-in sessions and your password.' },
   { id: 'advanced', label: 'Advanced', icon: _SI('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
-    desc: 'Reset parts of Lumi’s data.' },
+    desc: 'Debug tools, and resetting parts of Lumi’s data.' },
   { id: 'about', label: 'About', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'),
     desc: 'Version and system details.' },
 ];
@@ -6723,6 +6749,23 @@ function renderAdvancedTab(panel) {
   h.className = 'settings-section-title';
   h.textContent = 'Advanced';
   panel.appendChild(h);
+
+  if (state.isLocal) {
+    const dh = document.createElement('h3');
+    dh.className = 'settings-subhead';
+    dh.textContent = 'Debug';
+    const dp = document.createElement('p');
+    dp.className = 'settings-field-help';
+    dp.textContent = 'Health checks, errors Lumi caught, and her live event log.';
+    const debug = document.createElement('div');
+    debug.className = 'settings-debug';
+    panel.append(dh, dp, debug);
+    mountDebug(debug);
+    const zh = document.createElement('h3');
+    zh.className = 'settings-subhead';
+    zh.textContent = 'Reset data';
+    panel.appendChild(zh);
+  }
 
   const warn = document.createElement('div');
   warn.className = 'settings-danger-note';

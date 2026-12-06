@@ -9,7 +9,7 @@ everything stays on this PC unless you turn on phone pings.
 | Agent Activity Feed | Dashboard (host tabs), Island Pipeline tab | `modules/activity_feed.py` |
 | Always allow | Dashboard and Island approval cards | `modules/hitl_server.py` |
 | Local Event API + CLI | `http://127.0.0.1:5057`, `scripts/lumi-notify.cmd`, `scripts/lumi-progress.cmd` | `modules/event_server.py`, `scripts/lumi_events.py` |
-| Screenshot Shelf | Dashboard | `modules/screenshot_shelf.py` |
+| Screenshot Shelf | **Quick access** drawer (sidebar, Ctrl+Shift+O) | `modules/screenshot_shelf.py` |
 | Calendar badge + tool | Dashboard, Island strip, `calendar_next_event` | `modules/calendar_awareness.py` |
 | Phone pings (opt-in) | ntfy app | `modules/phone_relay.py` |
 | Quick Claude | Floating **✳ Claude** button (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
@@ -23,6 +23,13 @@ everything stays on this PC unless you turn on phone pings.
 `modules/activity_wiring.py` starts all of them at boot. Each one fails soft: if port 5057 is
 taken, for example, Lumi still starts and says so in the terminal.
 
+**Where things are.** The Dashboard keeps what changes during the day: agent activity and
+approvals, Claude Code (only while a session is running or finished today), notifications, the
+last 5 agent runs, timers, classes and Holodex. The desk tools open from **Quick access** in the
+sidebar (Ctrl+Shift+O): the screenshot shelf, the file shelf, clipboard history and the
+**Connections** checklist. Diagnostics, the live numbers and the event log are in
+**Settings > Advanced > Debug**.
+
 ## Agent Activity Feed
 
 While agent mode (`!agent_on`) is working, the feed shows:
@@ -31,7 +38,7 @@ While agent mode (`!agent_on`) is working, the feed shows:
 - tools waiting for approval, with **Approve**, **Always allow** and **Deny**;
 - a result banner when the run ends: Done, Failed, Stalled or Error, plus Lumi's reply;
 - notices and progress bars from the Event API;
-- the last 10 runs from `data/tasks/sessions.log`;
+- the last 5 runs from `data/tasks/sessions.log`;
 - the next calendar event within 24 hours.
 
 The Island shows a compact, collapsible version at the top of its **Pipeline** tab.
@@ -346,7 +353,7 @@ With approval cards waiting, **Ctrl+Alt+Y** approves the first one and **Ctrl+Al
 `extension/` is a small Chrome/Edge/Firefox extension. It tells Lumi when ChatGPT, Claude,
 Gemini, DeepSeek, Perplexity or Copilot starts answering, finishes, or needs you.
 1. Load `extension/` unpacked at `chrome://extensions` (Developer mode).
-2. Copy the pairing token from the dashboard's **Connections** card into the extension's popup.
+2. Copy the pairing token from the **Connections** card in Quick access into the extension's popup.
 
 The Event API accepts `POST /browser` only from an extension origin, and only with that token.
 Web pages are still refused. The **Connections** card also shows what else is set up.
