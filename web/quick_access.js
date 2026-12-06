@@ -22,6 +22,7 @@ const STYLE = `
 .qa-body .act-card { min-width:0; }
 .qa-body .act { margin-bottom:12px; }
 .qa-body .act-shelf img { width:112px; height:70px; }
+.qa-body .qa-flash { box-shadow:0 0 0 2px var(--accent); transition:box-shadow .3s ease; }
 .qa-scrim { position:fixed; inset:0; z-index:899; background:rgba(0,0,0,.18); }
 .qa-scrim[hidden] { display:none; }
 @media (prefers-reduced-motion: reduce) { .qa-drawer { transition:none; } }
@@ -78,9 +79,11 @@ function build() {
 
 export function isOpen() { return !!drawer && !drawer.hidden; }
 
-export function open() {
+/* open(section?): 'screenshots' | 'files' | 'clipboard' | 'connections' scrolls to that card. */
+export function open(section) {
   if (!ctx) return;
   if (!drawer) build();
+  if (section) reveal(section);
   if (isOpen()) return;
   opener = document.activeElement;
   drawer.hidden = false;
@@ -104,7 +107,16 @@ export function close() {
 
 export function toggle() { if (isOpen()) close(); else open(); }
 
+function reveal(section, tries = 0) {
+  const card = body && body.querySelector(`[data-qa="${section}"]`);
+  if (!card) { if (tries < 20) setTimeout(() => reveal(section, tries + 1), 100); return; }
+  card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  card.classList.add('qa-flash');
+  setTimeout(() => card.classList.remove('qa-flash'), 1200);
+}
+
 function syncButton(on) {
+  document.body.classList.toggle('qa-open', on);
   const b = document.getElementById('nav-quick');
   if (b) { b.classList.toggle('active', on); b.setAttribute('aria-expanded', String(on)); }
 }

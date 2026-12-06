@@ -721,6 +721,10 @@ class SocketIOServer:
         r.add_get("/api/claude_chat",               self._handle_claude_chat_status)
         r.add_get("/api/claude_chat/environment",   self._handle_claude_environment)
         r.add_post("/api/claude_chat",              self._handle_claude_chat_send)
+        # Claude desktop's Code sessions (host only: none of these are in _REMOTE_API_ALLOW)
+        r.add_get("/api/claude_chat/desktop",         self._handle_claude_desktop_list)
+        r.add_get("/api/claude_chat/desktop/history", self._handle_claude_desktop_history)
+        r.add_post("/api/claude_chat/desktop/continue", self._handle_claude_desktop_continue)
         r.add_post("/api/island",       self._handle_island_set)
         from modules import workspace_routes
         workspace_routes.register(r, self)      # /api/workspace/* (host-only)
@@ -1665,6 +1669,35 @@ class SocketIOServer:
         from modules import claude_chat
         loop = asyncio.get_running_loop()
         return web.json_response(await loop.run_in_executor(None, claude_chat.environment))
+
+    async def _handle_claude_desktop_list(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import claude_chat
+        rows = await asyncio.get_running_loop().run_in_executor(None, claude_chat.desktop_sessions)
+        return web.json_response({"sessions": rows})
+
+    async def _handle_claude_desktop_history(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import claude_chat
+        try:
+            msgs = await asyncio.get_running_loop().run_in_executor(
+                None, claude_chat.desktop_history, request.query.get("project", ""), request.query.get("sid", ""))
+        except claude_chat.ClaudeChatError as e:
+            return _json_error(404, str(e))
+        return web.json_response({"history": msgs})
+
+    async def _handle_claude_desktop_continue(self, request):
+        body, err = await self._screenshot_post_body(request)     # origin + login + CSRF
+        if err:
+            return err
+        from modules import claude_chat
+        try:
+            res = claude_chat.continue_desktop(str(body.get("sid") or ""), str(body.get("title") or ""))
+        except claude_chat.ClaudeChatError as e:
+            return _json_error(400, str(e))
+        return web.json_response({"ok": True, **res, **claude_chat.status()})
 
     async def _handle_claude_chat_send(self, request):
         body, err = await self._screenshot_post_body(request)     # origin + login + CSRF

@@ -9,6 +9,8 @@ Which channels:
      whose stream ids give the channels (the API key can't read the favorites list directly);
   2. plus any channel ids saved on the card (data/tasks/holodex.json "channels");
   3. with neither, the orgs saved on the card (default Hololive and Phase Connect).
+Groups: like Holodex's org switcher, the card can show one whole group instead (Hololive, Phase
+Connect, ...). The groups offered are the orgs of your favorites plus the saved orgs.
 Read only: Lumi lists streams and links to them; it never changes your Holodex account.
 """
 
@@ -189,6 +191,7 @@ def parse_video(v: dict, names: Optional[Dict[str, dict]] = None) -> Optional[di
             "channel_id": cid, "photo": ch.get("photo") or known.get("photo") or "",
             "start": _when(v.get("start_actual") or v.get("start_scheduled") or v.get("available_at")),
             "viewers": v.get("live_viewers") or 0, "topic": v.get("topic_id") or "",
+            "org": str(ch.get("org") or known.get("org") or "")[:40],
             "url": f"https://www.youtube.com/watch?v={vid}", "holodex": f"https://holodex.net/watch/{vid}"}
 
 
@@ -223,7 +226,51 @@ def fetch(http=None, hours: int = 24) -> Dict[str, Any]:
     live.sort(key=lambda r: -(r["viewers"] or 0))
     upcoming.sort(key=lambda r: r["start"] or 0)
     return {"live": live, "upcoming": upcoming, "source": source, "favorites": len(favs or []),
-            "channels": cfg["channels"], "orgs": cfg["orgs"]}
+            "channels": cfg["channels"], "orgs": cfg["orgs"], "groups": groups(favs, cfg["orgs"])}
+
+
+def groups(favs: Optional[List[dict]], orgs: List[str]) -> List[dict]:
+    """The groups the card can switch to: your favorites' orgs (most favorites first), then the
+    saved orgs. [{"name", "favorites"}]; independents and empty orgs are left out."""
+    count: Dict[str, int] = {}
+    for c in favs or []:
+        org = str(c.get("org") or "").strip()
+        if org and "independent" not in org.lower():
+            count[org] = count.get(org, 0) + 1
+    names = sorted(count, key=lambda o: (-count[o], o.lower()))
+    for o in orgs:
+        if o not in count:
+            names.append(o)
+    return [{"name": n, "favorites": count.get(n, 0)} for n in names[:12]]
+
+
+_org_cache: Dict[str, Any] = {}
+ORG_TTL_S = 120
+
+
+def org_streams(org: str, http=None, hours: int = 24) -> Dict[str, Any]:
+    """Everyone live or starting within `hours` in one group, like Holodex's org view."""
+    org = str(org or "").strip()[:40]
+    if not org:
+        raise ValueError("Pick a group.")
+    hit = _org_cache.get(org)
+    if hit and http is None and time.time() - hit["at"] < ORG_TTL_S:
+        return hit["data"]
+    data = _get("/live", {"org": org, "status": "live,upcoming", "type": "stream",
+                          "max_upcoming_hours": hours, "limit": 100}, http=http)
+    live, upcoming, seen = [], [], set()
+    for v in data if isinstance(data, list) else []:
+        row = parse_video(v)
+        if not row or row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        (live if row["status"] == "live" else upcoming).append(row)
+    live.sort(key=lambda r: -(r["viewers"] or 0))
+    upcoming.sort(key=lambda r: r["start"] or 0)
+    out = {"org": org, "live": live, "upcoming": upcoming[:24], "checked": time.time()}
+    if http is None:
+        _org_cache[org] = {"at": time.time(), "data": out}
+    return out
 
 
 _lock = threading.Lock()
@@ -240,7 +287,7 @@ def refresh(http=None) -> None:
     with _lock:
         if data:
             _state.update(live=data["live"], upcoming=data["upcoming"][:12], source=data["source"],
-                          favorites=data["favorites"])
+                          favorites=data["favorites"], groups=data["groups"])
         _state.update(error=err, checked=time.time())
     if data and data["source"] != "orgs":          # go-live notices only for people you follow
         for r in data["live"]:

@@ -10,16 +10,46 @@ const CSS = `
 html[data-theme="light"] { --qc-base: #ffffff; --qc-ink: #14232b; --qc-fill: var(--accent-hi, #2B7268); --qc-on: #ffffff; }
 
 /* floating panel: fully solid (a flat base colour under the theme tint, so nothing shows through) */
-.qc-toggle { position:fixed; right:18px; bottom:18px; z-index:900; border-radius:999px; padding:9px 14px;
-  border:1px solid var(--border-hi); background:var(--qc-fill); color:var(--qc-on); font-weight:700; cursor:pointer;
-  box-shadow:0 4px 16px rgba(0,0,0,.25); }
-.qc-panel { position:fixed; right:18px; bottom:66px; z-index:900; width:min(420px, calc(100vw - 36px));
+/* quick dock (Opera GX style): chamfered dark tiles, neon accent edge and glow */
+.gx-dock { position:fixed; right:18px; bottom:18px; z-index:901; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.gx-main, .gx-item { position:relative; display:grid; place-items:center; width:46px; height:46px; padding:0; cursor:pointer;
+  border:none; color:var(--accent); background:#0d0f14;
+  clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow:inset 0 0 0 1.5px var(--accent); transition:transform .14s ease, background .14s ease, color .14s ease; }
+.gx-main svg, .gx-item svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.gx-main svg { fill:currentColor; stroke:none; transition:transform .2s ease; }
+.gx-main { width:52px; height:52px; filter:drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.gx-main:hover, .gx-dock.open .gx-main { background:var(--accent); color:#0d0f14; }
+.gx-dock.open .gx-main svg { transform:rotate(45deg); }
+.gx-rail { display:flex; flex-direction:column; gap:8px; }
+.gx-dock:not(.open) .gx-rail { display:none; }
+.gx-dock.open .gx-item { animation:gx-in .16s ease both; }
+.gx-item:nth-child(2) { animation-delay:.02s; } .gx-item:nth-child(3) { animation-delay:.04s; }
+.gx-item:nth-child(4) { animation-delay:.06s; } .gx-item:nth-child(5) { animation-delay:.08s; }
+.gx-item:hover, .gx-item:focus-visible, .gx-item.on { background:var(--accent); color:#0d0f14; transform:translateX(-3px); outline:none; }
+.gx-tip { position:fixed; right:76px; padding:5px 10px; font-size:12px; font-weight:600; letter-spacing:.02em; white-space:nowrap;
+  background:#0d0f14; color:#e8f1f4; border-left:2px solid var(--accent); pointer-events:none; opacity:0; transition:opacity .12s ease; }
+.gx-item:hover .gx-tip, .gx-item:focus-visible .gx-tip { opacity:1; }
+@keyframes gx-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .gx-main, .gx-item, .gx-main svg { transition:none; } .gx-dock.open .gx-item { animation:none; } }
+body.qa-open .gx-dock { display:none; }
+body.view-claude .gx-item[data-k="claude"] { display:none; }
+.qc-panel { position:fixed; right:80px; bottom:18px; z-index:900; width:min(420px, calc(100vw - 36px));
   height:min(560px, calc(100vh - 120px)); display:none; flex-direction:column; border-radius:14px; overflow:hidden;
   border:1px solid var(--border-hi); background-color:var(--qc-base); background-image:linear-gradient(var(--bg-elev, transparent), var(--bg-elev, transparent));
   color:var(--text); box-shadow:0 12px 44px rgba(0,0,0,.45); opacity:1; backdrop-filter:none; }
 .qc-panel.open { display:flex; }
-body.view-claude .qc-toggle, body.view-claude .qc-panel { display:none !important; }
+body.view-claude .qc-panel { display:none !important; }
 
+.cp-dhead { display:flex; align-items:center; justify-content:space-between; }
+.cp-dlist { list-style:none; margin:8px 0; padding:0; display:grid; gap:4px; max-height:360px; overflow-y:auto; }
+.cp-dsess { width:100%; text-align:left; display:grid; gap:2px; padding:7px 9px; border-radius:8px; border:1px solid transparent;
+  background:none; color:inherit; font:inherit; cursor:pointer; }
+.cp-dsess:hover { background:var(--bg-hover); }
+.cp-dsess.on { border-color:var(--accent); background:var(--accent-bg); }
+.cp-dtitle { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cp-dmeta { font-size:11.5px; color:var(--text-mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cp-viewbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .qc-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid var(--border); }
 .qc-head .qc-title { font-weight:700; flex:1; min-width:80px; }
 .qc-head select { background-color:var(--qc-base); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:4px 6px; }

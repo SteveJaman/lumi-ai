@@ -15,6 +15,7 @@ Web routes for the dashboard's Cove-style cards (host only: none is on the remot
     POST /api/claude/reply              {"id", "text"}  resume a Claude Code session with a reply
     POST /api/ci                        {"action": rerun|deploy|repos|refresh, ...}  (button clicks only)
     GET  /api/holodex                   your Holodex channels and orgs
+    GET  /api/holodex/org?name=Hololive everyone live / upcoming in one group (Holodex's org view)
     POST /api/holodex                   {"action": add|remove|orgs|refresh, ...}
     GET  /api/connections               what is set up (hooks, GitHub token, mirrors, extension token)
 
@@ -281,7 +282,22 @@ def register(router, server) -> None:
         holodex.poke()
         return web.json_response({**holodex.load_config(), "key": bool(holodex.api_key())})
 
+    async def holo_org(request):
+        if not logged(request):
+            return _json_error(401, "Not logged in.")
+        if not holodex.api_key():
+            return _json_error(400, "Add HOLODEX_API_KEY to .env first.")
+        loop = asyncio.get_running_loop()
+        try:
+            return web.json_response(await loop.run_in_executor(
+                None, holodex.org_streams, request.query.get("name", "")))
+        except ValueError as e:
+            return _json_error(400, str(e))
+        except holodex.HolodexError as e:
+            return _json_error(502, str(e))
+
     router.add_get("/api/holodex", holo_get)
+    router.add_get("/api/holodex/org", holo_org)
     router.add_post("/api/holodex", holo_post)
     router.add_post("/api/shelf/upload", shelf_upload)
     router.add_get("/api/shelf/file/{name}", shelf_file)

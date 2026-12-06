@@ -12,7 +12,7 @@ everything stays on this PC unless you turn on phone pings.
 | Screenshot Shelf | **Quick access** drawer (sidebar, Ctrl+Shift+O) | `modules/screenshot_shelf.py` |
 | Calendar badge + tool | Dashboard, Island strip, `calendar_next_event` | `modules/calendar_awareness.py` |
 | Phone pings (opt-in) | ntfy app | `modules/phone_relay.py` |
-| Quick Claude | Floating **✳ Claude** button (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
+| Quick Claude | Quick dock (bottom right) **Claude** tile (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
 | Claude Code live + approvals | Dashboard **Claude Code** card, approval cards | `modules/claude_hooks.py`, `scripts/install_claude_hooks.py` |
 | `lumi-run`, Cove's `/event` | `scripts/lumi-run.cmd`, `lumi-notify --kind attention / clear / --progress / --sticky` | `scripts/lumi_run.py`, `modules/event_server.py` |
 | Quick timers | Dashboard **Timers**, `timer_start` / `timer_list` / `timer_cancel` | `modules/quick_timer.py` |
@@ -149,12 +149,19 @@ How it stays private:
 Phone answers need an approval screen to be open: the Island or a dashboard tab. With neither
 open, approvals use the terminal y/n prompt, as before.
 
+## Quick dock
+
+The diamond button at the bottom right of the web app (host only) opens a column of tiles, in the
+style of Opera GX's sidebar: **Quick Claude**, then **Screenshots**, **Files**, **Clipboard** and
+**Connections**, which open the Quick access drawer at that card. Esc closes it; it hides while the
+drawer is open.
+
 ## Quick Claude
 
 Quick Claude is a chat with your installed Claude Code. It uses your own Claude login, as
 described in [claude-code.md](claude-code.md). You can open it three ways:
 
-- the floating **✳ Claude** button, or **Ctrl+Shift+K**, on any page of the web app (host only);
+- the **Claude** tile of the quick dock, or **Ctrl+Shift+K**, on any page of the web app (host only);
 - the Island's **Claude** tab;
 - `!claude <message>` in Lumi's chat.
 
@@ -176,6 +183,15 @@ The **claude.ai ↗** button opens the full Claude site in your browser.
 The web (floating panel and the **Claude** page) and the Island tab show the backend as a
 **Code | Chat** switch and the sessions as a picker; opening a session shows its saved chat. The
 floating panel is hidden on the Claude page, which has its own chat.
+
+**Claude desktop sessions.** The Claude page's **Claude desktop** card lists your Claude Code
+sessions on this PC, newest first, with the titles the Claude desktop app shows: its Code tab,
+terminals and IDEs all keep them in `~/.claude/projects`. Click one to read it. A session from
+Lumi's own folder has **Continue here**, which adds it to Lumi's list and resumes it; others show
+`claude --resume <id>` to run in their folder. Claude desktop's plain chats are stored on
+claude.ai, not on this PC, so they can't be listed. Nothing in `~/.claude` is changed. Routes
+(host only): `GET /api/claude_chat/desktop`, `GET /api/claude_chat/desktop/history`,
+`POST /api/claude_chat/desktop/continue`.
 
 **Sessions are real Claude Code sessions.** Each one is started with a fixed id and the name
 `Lumi: <first words>` (`--session-id`, `-n`), so its transcript sits in
@@ -276,8 +292,14 @@ Which channels the card shows:
    favorites calendar (`holodex.net/favorites.ics`, opened with the same key) once an hour. Then
    Holodex looks up the channel behind each stream in it. Favorite someone on Holodex and they show
    up within the hour. The calendar link contains your key, so Lumi never stores or shows it.
-2. Plus any channels you add under **Channels and orgs**: a `UC…` id or a youtube.com/channel link.
-3. If there are neither, the orgs listed there (Hololive and Phase Connect by default).
+2. Plus any channels you add under **Channels and groups**: a `UC…` id or a youtube.com/channel link.
+3. If there are neither, the saved groups listed there (Hololive and Phase Connect by default).
+
+The chips under the header switch the card between **Favorites** and one whole group, like the org
+menu on holodex.net: everyone live or starting within 24 hours in Hololive, Phase Connect, Glitch
+Star and so on (`GET /api/holodex/org?name=`, cached 2 minutes). The chips are your favorites'
+groups (most favorites first) plus the saved groups; add a group by its Holodex name under
+**Channels and groups**. The chosen chip is remembered in the browser.
 
 These are saved in `data/tasks/holodex.json`. The card only reads; it never changes your Holodex
 account. The ESPN sports tools (`sports_scores`, `sports_pin`) still work in chat, and a pinned

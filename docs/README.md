@@ -55,7 +55,7 @@ scripts. The details are in [activity-feed.md](activity-feed.md).
   and Lumi gets a `calendar_next_event` tool.
 - **Get pinged when you're away.** Set `LUMI_PHONE_NOTIFY=1` and subscribe to the printed
   topic in the ntfy app.
-- **Ask Claude.** Use the **✳ Claude** button (Ctrl+Shift+K), the Island's Claude tab, or
+- **Ask Claude.** Use the quick dock's **Claude** tile (Ctrl+Shift+K), the Island's Claude tab, or
   `!claude <message>`. `/model haiku|sonnet|opus|auto` picks the model, which also applies to
   Lumi's Claude Code hand-offs.
 

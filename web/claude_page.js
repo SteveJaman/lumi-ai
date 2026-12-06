@@ -5,6 +5,10 @@
  * computer, folder, git branch, the project's CLAUDE.md instructions, Claude Code's saved
  * memory (read only) and how much of the context window this conversation has used.
  * Everything from files is written with textContent, never innerHTML.
+ *
+ * "Claude desktop" lists every Claude Code session on this PC (the Claude desktop app's Code tab,
+ * terminals, IDEs: /api/claude_chat/desktop), with the desktop app's titles. Opening one shows its
+ * messages here; one from Lumi's own folder can continue here, others name the resume command.
  */
 
 import { injectClaudeStyles, el, backendToggle, sessionPicker, showHistory, editToggle } from './claude_ui.js';
@@ -17,7 +21,7 @@ export async function renderClaudePage(main, { api }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Claude'),
-    el('div', 'page-sub', 'Chat with Claude on this PC (Code reads your files, Chat is plain conversation), with its environment beside it.'));
+    el('div', 'page-sub', 'Chat with Claude on this PC, and pick up your Claude desktop sessions.'));
   header.appendChild(titles);
   const body = el('div', 'page-scroll');
   const layout = el('div', 'cp');
@@ -66,9 +70,85 @@ export async function renderClaudePage(main, { api }) {
     return r;
   };
 
+  // ── Claude desktop sessions ──
+  let desktop = [], desktopErr = '', viewing = null;
+  const ago = (t) => {
+    const s = Math.max(0, Date.now() / 1000 - t);
+    return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago`
+      : new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  async function loadDesktop() {
+    try { desktop = (await api('/api/claude_chat/desktop')).sessions || []; desktopErr = ''; }
+    catch (err) { desktopErr = /not found/i.test(err.message) ? 'Restart Lumi to load Claude desktop sessions.' : `Couldn't list them: ${err.message}`; }
+    drawSide();
+  }
+  async function openDesktop(s) {
+    viewing = s;
+    log.innerHTML = '';
+    add('sys', `Claude desktop · ${s.title}\n${s.folder}`);
+    try {
+      const r = await api(`/api/claude_chat/desktop/history?project=${encodeURIComponent(s.project)}&sid=${encodeURIComponent(s.sid)}`);
+      showHistory(log, r.history || []);
+      if (!(r.history || []).length) add('sys', 'No messages to show.');
+    } catch (err) { add('sys', `Couldn't open it: ${err.message}`); }
+    const bar2 = el('div', 'qc-msg sys cp-viewbar');
+    if (s.here) {
+      bar2.appendChild(document.createTextNode('This session is from Lumi\u2019s folder. '));
+      const go = el('button', 'btn btn-sm btn-primary', 'Continue here');
+      go.onclick = async () => {
+        try {
+          const r = await api('/api/claude_chat/desktop/continue', { method: 'POST', csrf: true, body: { sid: s.sid, title: s.title } });
+          viewing = null;
+          log.innerHTML = '';
+          showHistory(log, r.history || []);
+          add('sys', r.text);
+          refresh();
+        } catch (err) { add('sys', `Couldn't continue it: ${err.message}`); }
+      };
+      bar2.appendChild(go);
+    } else {
+      bar2.appendChild(document.createTextNode('Read only here. Continue it in Claude desktop, or in a terminal in that folder: '));
+      bar2.appendChild(el('code', 'act-code', `claude --resume ${s.sid}`));
+    }
+    const back = el('button', 'btn btn-sm', 'Back to my chat');
+    back.onclick = () => { viewing = null; log.innerHTML = ''; say('/history'); };
+    bar2.appendChild(back);
+    log.appendChild(bar2);
+    log.scrollTop = log.scrollHeight;
+    drawSide();
+  }
+
+  function drawDesktop() {
+    const card = el('div', 'cp-card');
+    const head = el('div', 'cp-dhead');
+    head.appendChild(el('h4', '', 'Claude desktop'));
+    const re = el('button', 'btn btn-sm btn-ghost', '\u21bb');
+    re.title = 'Refresh';
+    re.onclick = loadDesktop;
+    head.appendChild(re);
+    card.appendChild(head);
+    card.appendChild(el('div', 'cp-muted', 'Your Code sessions on this PC, from the Claude desktop app, terminals and IDEs.'));
+    const list = el('ul', 'cp-dlist');
+    for (const s of desktop.slice(0, 12)) {
+      const li = el('li');
+      const b = el('button', `cp-dsess${viewing && viewing.sid === s.sid ? ' on' : ''}`);
+      b.type = 'button';
+      b.appendChild(el('span', 'cp-dtitle', s.title));
+      b.appendChild(el('span', 'cp-dmeta', `${s.folder_name} \u00b7 ${ago(s.updated)} \u00b7 ${s.messages} msg${s.here ? ' \u00b7 this folder' : ''}`));
+      b.onclick = () => openDesktop(s);
+      li.appendChild(b);
+      list.appendChild(li);
+    }
+    if (!desktop.length) list.appendChild(el('li', 'cp-muted', desktopErr || 'No Claude Code sessions found in ~/.claude/projects.'));
+    card.appendChild(list);
+    card.appendChild(el('div', 'cp-muted', 'Claude desktop\u2019s plain chats are kept on claude.ai, so only Code sessions show here.'));
+    return card;
+  }
+
   function drawSide() {
     side.innerHTML = '';
     const e = env || {};
+    side.appendChild(drawDesktop());
 
     const where = el('div', 'cp-card');
     where.appendChild(el('h4', '', 'Environment'));
@@ -167,4 +247,5 @@ export async function renderClaudePage(main, { api }) {
   drawSide();
   await refresh();
   say('/history');
+  loadDesktop();
 }

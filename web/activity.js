@@ -4,7 +4,8 @@
  *     kind 'dashboard' (default): agent activity, Claude Code, notifications, runs, timers,
  *                                 classes, Holodex
  *     kind 'quick': the Quick access drawer: screenshot shelf, file shelf, clipboard, connections
- * initQuickClaude({api, state})                  the floating "Claude" toggle (host tabs only)
+ * initQuickClaude({api, state, quick})           the bottom-right quick dock (host tabs only): Quick
+ *                                                Claude plus jumps into the Quick access drawer
  *
  * Feed data: socket.io "activity_update" (modules/activity_feed.py) after "activity_join";
  * approvals: "approval_request" / "approval_resolved" / "approval_expired", answered with
@@ -61,6 +62,11 @@ const STYLE = `
   background:var(--bg-inset); color:var(--text-dim); }
 .hx-tab[data-tab="live"].on .hx-count { background:#e5484d; color:#fff; }
 .hx-src { color:var(--text-mute); font-size:12px; margin-left:auto; }
+.hx-groups { display:flex; gap:6px; flex-wrap:wrap; margin:-2px 0 14px; }
+.hx-chip { padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:none; color:var(--text-dim);
+  font:inherit; font-size:12.5px; cursor:pointer; }
+.hx-chip:hover { background:var(--bg-hover); color:var(--text); }
+.hx-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 .hx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:18px 14px; }
 .hx-video { display:block; color:inherit; text-decoration:none; min-width:0; border-radius:10px; }
 .hx-video:hover .hx-thumb img { transform:scale(1.03); }
@@ -246,9 +252,43 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   const hRe = el('button', 'btn btn-sm btn-ghost', '↻');
   hRe.title = 'Refresh';
   hRe.setAttribute('aria-label', 'Refresh Holodex');
-  hRe.onclick = () => holo({ action: 'refresh' });
+  hRe.onclick = () => { if (hGroup) loadGroup(hGroup, true); else holo({ action: 'refresh' }); };
   hHead.append(hTabs, hSrc, hRe);
   sCard.appendChild(hHead);
+  // Group switcher, like Holodex's org menu: your favorites, or one whole group.
+  const hGroups = el('div', 'hx-groups');
+  hGroups.setAttribute('role', 'group');
+  hGroups.setAttribute('aria-label', 'Show');
+  sCard.appendChild(hGroups);
+  let hGroup = '';
+  try { hGroup = localStorage.getItem('lumi-holo-group') || ''; } catch (_) {}
+  const groupData = new Map();               // org -> {at, data} | {at, error}
+  async function loadGroup(org, force) {
+    const hit = groupData.get(org);
+    if (hit && !force && Date.now() - hit.at < 150000) return;
+    groupData.set(org, { at: Date.now(), loading: true, data: hit && hit.data });
+    drawSports();
+    try { groupData.set(org, { at: Date.now(), data: await api(`/api/holodex/org?name=${encodeURIComponent(org)}`) }); }
+    catch (e) { groupData.set(org, { at: Date.now(), error: e.message }); }
+    drawSports();
+  }
+  function pickGroup(org) {
+    hGroup = org; hAll = false;
+    try { localStorage.setItem('lumi-holo-group', org); } catch (_) {}
+    if (org) loadGroup(org); else drawSports();
+  }
+  function drawGroups(h) {
+    hGroups.innerHTML = '';
+    const list = [{ name: '', label: 'Favorites' }].concat((h.groups || []).map((g) => ({ name: g.name, label: g.name })));
+    if (hGroup && !list.some((g) => g.name === hGroup)) list.push({ name: hGroup, label: hGroup });
+    for (const g of list) {
+      const b = el('button', `hx-chip${g.name === hGroup ? ' on' : ''}`, g.label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(g.name === hGroup));
+      b.onclick = () => pickGroup(g.name);
+      hGroups.appendChild(b);
+    }
+  }
   const hBody = el('div', 'hx-body');
   sCard.appendChild(hBody);
   const hChans = el('ul', 'act-list');
@@ -257,10 +297,22 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   const hAdd = el('button', 'btn btn-sm', 'Add');
   hAdd.onclick = () => { if (hIn.value.trim()) holo({ action: 'add', channel: hIn.value.trim() }).then((ok) => { if (ok) hIn.value = ''; }); };
   hForm.append(hIn, hAdd);
-  const hOrgs = el('div', 'act-muted');
+  const hOrgs = el('ul', 'act-list');
+  const gForm = el('div', 'act-form');
+  const gIn = el('input'); gIn.placeholder = 'Add a group by its Holodex name (e.g. Glitch Star)'; gIn.style.flex = '1'; gIn.maxLength = 40;
+  const gAdd = el('button', 'btn btn-sm', 'Add group');
+  let savedOrgs = [];
+  gAdd.onclick = () => {
+    const name = gIn.value.trim();
+    if (!name || savedOrgs.includes(name)) return;
+    holo({ action: 'orgs', orgs: savedOrgs.concat(name) }).then((ok) => { if (ok) { gIn.value = ''; pickGroup(name); } });
+  };
+  gIn.onkeydown = (e) => { if (e.key === 'Enter') gAdd.click(); };
+  gForm.append(gIn, gAdd);
   const hDetails = el('details', 'hx-more');
-  hDetails.appendChild(el('summary', 'act-muted', 'Channels and orgs'));
-  hDetails.append(hChans, hForm, hOrgs);
+  hDetails.appendChild(el('summary', 'act-muted', 'Channels and groups'));
+  hDetails.append(el('div', 'act-muted', 'Extra channels'), hChans, hForm,
+    el('div', 'act-muted', 'Saved groups (shown as chips, and used when Holodex can’t share your favorites)'), hOrgs, gForm);
   sCard.appendChild(hDetails);
   async function holo(body) {
     try { drawHoloCfg(body ? await post('/api/holodex', body) : await api('/api/holodex')); return true; }
@@ -276,7 +328,18 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       li.appendChild(x);
       hChans.appendChild(li);
     }
-    hOrgs.textContent = `When Holodex can't share your favorites and no channels are added: ${(c.orgs || []).join(', ') || 'none'}.`;
+    savedOrgs = c.orgs || [];
+    hOrgs.innerHTML = '';
+    for (const o of savedOrgs) {
+      const li = el('li');
+      li.appendChild(el('span', '', o));
+      const x = el('button', 'act-x', '✕');
+      x.title = 'Remove this group';
+      x.onclick = () => holo({ action: 'orgs', orgs: savedOrgs.filter((n) => n !== o) });
+      li.appendChild(x);
+      hOrgs.appendChild(li);
+    }
+    if (!savedOrgs.length) hOrgs.appendChild(el('li', 'act-muted', 'None.'));
   }
   const VID = /^[0-9A-Za-z_-]{6,20}$/;
   const PHOTO = /^https:\/\/[^/]*(ggpht|googleusercontent|ytimg)\.com\//;
@@ -338,7 +401,16 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       return;
     }
     hTabs.hidden = false;
-    const live = h.live || [], up = h.upcoming || [];
+    drawGroups(h);
+    let view = h;
+    if (hGroup) {
+      const g = groupData.get(hGroup);
+      if (!g) { loadGroup(hGroup); return; }
+      if (g.error) { hBody.appendChild(el('div', 'act-k-error', `${hGroup}: ${g.error}`)); return; }
+      if (!g.data) { hBody.appendChild(el('div', 'hx-empty', `Loading ${hGroup}…`)); return; }
+      view = { ...g.data, checked: true };
+    }
+    const live = view.live || [], up = view.upcoming || [];
     tLive.lastChild.textContent = String(live.length);
     tUp.lastChild.textContent = String(up.length);
     for (const b of [tLive, tUp]) {
@@ -346,11 +418,14 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     }
-    hSrc.textContent = { favorites: `${h.favorites} favorites`, channels: 'Your channels', orgs: 'Hololive · Phase Connect' }[h.source] || '';
-    if (h.error) hBody.appendChild(el('div', 'act-k-error', h.error));
+    hSrc.textContent = hGroup ? `Everyone in ${hGroup}`
+      : ({ favorites: `${h.favorites} favorites`, channels: 'Your channels', orgs: 'Your saved groups' }[h.source] || '');
+    if (h.error && !hGroup) hBody.appendChild(el('div', 'act-k-error', h.error));
     const rows = hTab === 'live' ? live : up;
     if (!rows.length) {
-      hBody.appendChild(el('div', 'hx-empty', !h.checked ? 'Checking…' : hTab === 'live' ? 'Nobody you follow is live right now.' : 'Nothing scheduled soon.'));
+      hBody.appendChild(el('div', 'hx-empty', !view.checked ? 'Checking…'
+        : hTab === 'live' ? (hGroup ? `Nobody in ${hGroup} is live right now.` : 'Nobody you follow is live right now.')
+        : 'Nothing scheduled soon.'));
       return;
     }
     const LIMIT = 8;
@@ -549,6 +624,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   if (quick) drawConnections();
 
   if (quick) {
+    fCard.dataset.qa = 'files'; kCard.dataset.qa = 'clipboard'; nCard.dataset.qa = 'connections';
     tools.append(fCard, kCard, nCard);
   } else {
     const tRow = el('div', 'act-row');
@@ -807,6 +883,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
 
   function screenshotCard() {
     const sh = el('div', 'act-card');
+    sh.dataset.qa = 'screenshots';
     const hd = el('div', 'act-row');
     hd.appendChild(el('h4', '', 'Screenshot shelf'));
     const rb = el('button', 'btn btn-sm', 'Refresh');
@@ -874,11 +951,68 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
 
 let _qc = null;
 
-export function initQuickClaude({ api, state }) {
+const DOCK_ICONS = {
+  lumi: 'M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z',
+  claude: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
+  screenshots: 'M4 7h3l2-3h6l2 3h3v12H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
+  files: 'M3 6h6l2 2h10v11H3z',
+  clipboard: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M8 11h8M8 15h6',
+  connections: 'M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3',
+};
+function dockIcon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', DOCK_ICONS[name]);
+  svg.appendChild(p);
+  return svg;
+}
+
+export function initQuickClaude({ api, state, quick }) {
   if (_qc || !state.isLocal) return;           // host only: it runs Claude Code on this PC
   injectStyle();
-  const toggle = el('button', 'qc-toggle', '✳ Claude');
-  toggle.title = 'Quick Claude: chat with your Claude Code (Ctrl+Shift+K)';
+  // Quick dock, Opera GX style: one angular button that opens a column of tools.
+  const dock = el('nav', 'gx-dock');
+  dock.setAttribute('aria-label', 'Quick dock');
+  const rail = el('div', 'gx-rail');
+  rail.id = 'gx-rail';
+  const toggle = el('button', 'gx-main');
+  toggle.type = 'button';
+  toggle.title = 'Quick dock';
+  toggle.setAttribute('aria-label', 'Quick dock');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', 'gx-rail');
+  toggle.appendChild(dockIcon('lumi'));
+  const items = [
+    ['claude', 'Quick Claude', 'Ctrl+Shift+K', () => flip()],
+    ['screenshots', 'Screenshots', '', () => quick && quick.open('screenshots')],
+    ['files', 'Files', '', () => quick && quick.open('files')],
+    ['clipboard', 'Clipboard', '', () => quick && quick.open('clipboard')],
+    ['connections', 'Connections', 'Ctrl+Shift+O', () => quick && quick.open('connections')],
+  ];
+  const btns = {};
+  for (const [name, label, keys, go] of items) {
+    if (name !== 'claude' && !quick) continue;
+    const b = el('button', 'gx-item');
+    b.type = 'button';
+    b.dataset.k = name;
+    b.setAttribute('aria-label', label);
+    b.appendChild(dockIcon(name));
+    b.appendChild(el('span', 'gx-tip', keys ? `${label} · ${keys}` : label));
+    b.onclick = () => { setDock(false); go(); };
+    btns[name] = b;
+    rail.appendChild(b);
+  }
+  dock.append(rail, toggle);
+  const setDock = (on) => {
+    dock.classList.toggle('open', on);
+    toggle.setAttribute('aria-expanded', String(on));
+  };
+  toggle.onclick = () => setDock(!dock.classList.contains('open'));
+  document.addEventListener('click', (e) => { if (!dock.contains(e.target)) setDock(false); });
+  dock.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setDock(false); toggle.focus(); } });
   const panel = el('div', 'qc-panel');
   const head = el('div', 'qc-head');
   head.appendChild(el('span', 'qc-title', 'Quick Claude'));
@@ -907,7 +1041,7 @@ export function initQuickClaude({ api, state }) {
   send.type = 'submit';
   form.append(input, send);
   panel.append(head, picker.el, log, form);
-  document.body.append(panel, toggle);
+  document.body.append(panel, dock);
 
   const add = (who, text) => {
     log.appendChild(el('div', `qc-msg ${who}`, text));
@@ -942,6 +1076,7 @@ export function initQuickClaude({ api, state }) {
   const flip = (force) => {
     const on = force ?? !panel.classList.contains('open');
     panel.classList.toggle('open', on);
+    if (btns.claude) btns.claude.classList.toggle('on', on);
     if (on) {
       input.focus();
       api('/api/claude_chat').then((s) => {
@@ -953,7 +1088,6 @@ export function initQuickClaude({ api, state }) {
       }).catch(() => {});
     }
   };
-  toggle.onclick = () => flip();
   close.onclick = () => flip(false);
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); flip(); }

@@ -14,6 +14,12 @@ Quick Claude: chat with your installed Claude Code from Lumi's web app, the Isla
     /resume                  the command that continues this session in a terminal or Claude Code
     /usage                   tokens and cost of this session so far
 
+Claude desktop's Code sessions: desktop_sessions() lists every Claude Code session on this PC
+(the Claude desktop app's Code tab, terminals and IDEs all keep them in ~/.claude/projects), with
+the titles the desktop app gives them; desktop_history() reads one; continue_desktop() picks one up
+here when it belongs to this project (claude --resume). Claude desktop's plain chats live on
+claude.ai, not on this PC, so they aren't listed. Read only: nothing in ~/.claude is changed.
+
 It runs the official `claude` CLI headless on your own login, like modules/claude_code.py, with
 the same read-only tools and the same deny rules (no .env, credentials, memories...), no shell
 and no web. Each session is a real, named Claude Code session ("Lumi: ...") whose transcript
@@ -266,18 +272,33 @@ def resume_text(path: str = STATE) -> str:
             "It is also in Claude Code's own session list under the name " f"'{NAME_PREFIX}{s['title']}'.")
 
 
+PROJECTS: Optional[str] = None          # None: ~/.claude/projects, looked up when used
+
+
+def _projects_dir() -> str:
+    return PROJECTS or os.path.join(os.path.expanduser("~"), ".claude", "projects")
+_SID = re.compile(r"[0-9a-fA-F-]{8,64}")
+
+
+def _mangle(root: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(root))
+
+
 def _transcript(sid: str, root: str = WORKSPACE_ROOT) -> str:
-    mangled = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(root))
-    return os.path.join(os.path.expanduser("~"), ".claude", "projects", mangled, f"{sid}.jsonl")
+    return os.path.join(_projects_dir(), _mangle(root), f"{sid}.jsonl")
 
 
 def history(sid: str, root: str = WORKSPACE_ROOT, limit: int = 40) -> List[Dict[str, str]]:
     """The visible back-and-forth of a session, read from Claude Code's transcript: [{"role", "text"}]."""
+    if not _SID.fullmatch(sid or ""):
+        return []
+    return _read_history(_transcript(sid, root), limit)
+
+
+def _read_history(path: str, limit: int = 40) -> List[Dict[str, str]]:
     out: List[Dict[str, str]] = []
-    if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", sid or ""):
-        return out
     try:
-        with open(_transcript(sid, root), "r", encoding="utf-8", errors="replace") as f:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
                 if '"user"' not in line and '"assistant"' not in line:
                     continue
@@ -297,6 +318,131 @@ def history(sid: str, root: str = WORKSPACE_ROOT, limit: int = 40) -> List[Dict[
     except OSError:
         return []
     return out[-limit:]
+
+
+# ── Claude desktop's Code sessions (read only) ─────────────────────────────
+
+_meta_cache: Dict[str, Any] = {}
+
+
+def _first_text(o: dict) -> str:
+    c = (o.get("message") or {}).get("content")
+    if isinstance(c, list):
+        c = " ".join(str(b.get("text") or "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    t = str(c or "").strip()
+    return "" if t.startswith(("<", "Caveat:")) else t
+
+
+def _session_meta(path: str) -> Optional[Dict[str, Any]]:
+    """Title, folder and size of one transcript; cached until the file changes."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (st.st_mtime, st.st_size)
+    hit = _meta_cache.get(path)
+    if hit and hit[0] == key:
+        return hit[1]
+    custom = summary = first = cwd = ""
+    msgs = 0
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if '"custom-title"' in line or '"type":"summary"' in line:
+                    try:
+                        o = json.loads(line)
+                    except ValueError:
+                        continue
+                    if o.get("type") == "custom-title" and o.get("customTitle"):
+                        custom = str(o["customTitle"])
+                    elif o.get("type") == "summary" and o.get("summary"):
+                        summary = str(o["summary"])
+                    continue
+                if '"type":"user"' in line or '"type":"assistant"' in line:
+                    msgs += 1
+                    if (not first or not cwd) and '"type":"user"' in line and '"isSidechain":true' not in line:
+                        try:
+                            o = json.loads(line)
+                        except ValueError:
+                            continue
+                        cwd = cwd or str(o.get("cwd") or "")
+                        first = first or _first_text(o)
+    except OSError:
+        return None
+    if not msgs:
+        return None
+    meta = {"title": (custom or summary or first or "Untitled session")[:120], "folder": cwd,
+            "messages": msgs, "updated": st.st_mtime}
+    _meta_cache[path] = (key, meta)
+    return meta
+
+
+def desktop_sessions(limit: int = 60, projects: Optional[str] = None, root: str = WORKSPACE_ROOT) -> List[Dict[str, Any]]:
+    """Every Claude Code session on this PC, newest first: the Claude desktop app's Code tab,
+    terminals and IDEs. `here` marks the ones in Lumi's own folder (they can continue in Lumi)."""
+    rows: List[Dict[str, Any]] = []
+    projects = projects or _projects_dir()
+    try:
+        dirs = os.listdir(projects)
+    except OSError:
+        return rows
+    files = []
+    for d in dirs:
+        full = os.path.join(projects, d)
+        if not os.path.isdir(full):
+            continue
+        try:
+            names = os.listdir(full)
+        except OSError:
+            continue
+        for n in names:
+            sid = n[:-6] if n.endswith(".jsonl") else ""
+            if sid and _SID.fullmatch(sid):
+                p = os.path.join(full, n)
+                try:
+                    files.append((os.path.getmtime(p), d, sid, p))
+                except OSError:
+                    pass
+    files.sort(reverse=True)
+    mine = _mangle(root)
+    for _, d, sid, p in files[:limit * 2]:
+        meta = _session_meta(p)
+        if not meta:
+            continue
+        folder = meta["folder"] or d
+        rows.append({"project": d, "sid": sid, "title": meta["title"], "folder": folder,
+                     "folder_name": os.path.basename(folder.rstrip("\\/")) or folder,
+                     "messages": meta["messages"], "updated": meta["updated"], "here": d == mine,
+                     "lumi": meta["title"].startswith(NAME_PREFIX)})
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+def desktop_history(project: str, sid: str, projects: Optional[str] = None, limit: int = 80) -> List[Dict[str, str]]:
+    """The visible messages of one session from desktop_sessions()."""
+    if not _SID.fullmatch(sid or "") or not re.fullmatch(r"[A-Za-z0-9._-]{1,255}", project or ""):
+        raise ClaudeChatError("Unknown session.")
+    path = os.path.join(projects or _projects_dir(), project, f"{sid}.jsonl")
+    if not os.path.isfile(path):
+        raise ClaudeChatError("That session isn't on this PC any more.")
+    return _read_history(path, limit)
+
+
+def continue_desktop(sid: str, title: str = "", path: str = STATE, root: str = WORKSPACE_ROOT) -> Dict[str, Any]:
+    """Pick up a Claude desktop session from Lumi's folder here: later messages resume it."""
+    if not _SID.fullmatch(sid or "") or not os.path.isfile(_transcript(sid, root)):
+        raise ClaudeChatError("Only sessions from Lumi's own folder can continue here; others continue in Claude.")
+    with _lock:
+        st = _state(path)
+        s = next((x for x in st["sessions"] if x.get("sid") == sid), None)
+        if s is None:
+            s = _make("code", (title or "Claude desktop session")[:80], sid=sid, started=True)
+            st["sessions"].append(s)
+        s["updated"] = time.time()
+        st["active"], st["backend"] = s["id"], s["backend"]
+        _save(st, path)
+    return {"text": f"Continuing '{s['title'] or 'untitled'}' here.", "history": history(sid, root)}
 
 
 def status(path: str = STATE) -> Dict[str, Any]:
