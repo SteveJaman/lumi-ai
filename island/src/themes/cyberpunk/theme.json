@@ -1,22 +1,35 @@
 {
   "id": "cyberpunk",
-  "name": "Cyberpunk",
-  "description": "Angular neon HUD, glitch hovers, flying cars over a rainy skyline.",
+  "name": "Neon City",
+  "description": "Cyberpunk night: deep navy, cyan and magenta, scanlines and a terminal edge.",
   "author": "Lumi",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "dark": true,
+  "ds": true,
+  "mode": "dark",
   "palette": {
-    "primary": "#00F0FF", "secondary": "#FF2BD6", "accent": "#F6FF00", "glow": "#7CF9FF",
-    "bg": "#05060D", "surface": "rgba(6, 12, 24, 0.72)", "text": "#D9FBFF", "muted": "#6E8BA6",
-    "danger": "#FF3B5C", "rain": "#7CF9FF", "car": "#FF2BD6"
+    "primary": "#22D3EE",
+    "secondary": "#F0ABFC",
+    "accent": "#F0ABFC",
+    "glow": "#67E8F9",
+    "bg": "#070B1A",
+    "surface": "#0E1530",
+    "text": "#E6F1FF",
+    "muted": "#93A4CF",
+    "danger": "#F43F9E"
   },
   "fonts": {
-    "display": "\"Cascadia Mono\", \"Consolas\", ui-monospace, monospace",
-    "body": "\"Cascadia Mono\", \"Consolas\", ui-monospace, monospace",
-    "mono": "\"Cascadia Mono\", Consolas, monospace"
+    "display": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": { "script": "background.js", "fps": 30, "maxDpr": 1.25, "options": { "cars": 9, "rain": 120 } },
+  "background": null,
   "cursor": null,
-  "room": { "tint": "#00F0FF", "alpha": 0.12, "blend": "overlay", "glow": "#FF2BD6" }
+  "room": {
+    "tint": "#22D3EE",
+    "alpha": 0.12,
+    "blend": "overlay",
+    "glow": "#F0ABFC"
+  }
 }

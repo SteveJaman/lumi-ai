@@ -15,6 +15,7 @@ import * as profile from './profile.js';
 import * as spotify from './spotify.js';
 import * as activity from './activity.js';
 import * as quickAccess from './quick_access.js';
+import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
@@ -206,6 +207,7 @@ async function checkAuth() {
     lumiUi.initUi({ api, state });       // theme, Cloud Escalation badge, sync, drag and drop
     notices.init({ socket: lumiUi.socket() });   // Lumi's notices: inner thoughts, curiosity notes, scene changes
     spotify.init({ api, state });        // sidebar mini player while Spotify is connected (host only)
+    initShell({ openProfile: profile.open });   // design-system shell: collapse, profile menu, top bar
     activity.initQuickClaude({ api, state, quick: state.isLocal ? quickAccess : null });   // quick dock (host only)
     if (state.isLocal) quickAccess.init({ api, socket: lumiUi.socket, csrf: () => state.csrf });
 
@@ -726,6 +728,14 @@ function setAccentForMood(tag) {
   const mood = MOOD_ACCENTS[tag];
   if (!mood) return;
   const root = document.documentElement;
+  // Design-system themes keep their own accent (buttons are drawn on it); the mood
+  // colour goes to --mood-accent for the mood chip only.
+  if (root.hasAttribute('data-ds')) {
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--accent-bg');
+    root.style.setProperty('--mood-accent', mood.color);
+    return;
+  }
   const light = root.getAttribute('data-theme') !== 'dark';
   root.style.setProperty('--accent', light
     ? `color-mix(in srgb, ${mood.color} 55%, #1E2A2E)`
@@ -739,6 +749,7 @@ function resetMoodAccent() {
   // Drop the inline overrides so the active theme's own accent applies.
   document.documentElement.style.removeProperty('--accent');
   document.documentElement.style.removeProperty('--accent-bg');
+  document.documentElement.style.removeProperty('--mood-accent');
   clearTimeout(_moodResetTimer);
   const chip = document.getElementById('mood-chip');
   if (!chip || !chip.classList.contains('active')) return;

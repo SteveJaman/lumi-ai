@@ -1,0 +1,48 @@
+/* Arena: Gaming, inspired by Opera GX: black glass, neon red, cut corners and a glow on everything you can press.
+   Tokens only; the look comes from themes/ds.css (the design system). */
+
+html[data-lumi-theme="arena"][data-surface="web"],
+html[data-lumi-theme="arena"][data-surface="web"][data-theme] {
+  --bg: #0B090D;
+  --bg-elev: #17121B;
+  --bg-inset: #1F1824;
+  --bg-hover: #2A2030;
+  --border: #3A2533;
+  --border-hi: #5A3A4D;
+  --text: #F3EEF5;
+  --text-dim: #D6CBDA;
+  --text-mute: #B8A8BE;
+  --accent: #FF2E5B;
+  --accent-hi: #FF5C7E;
+  --accent-bg: rgba(255, 46, 91, .14);
+  --on-accent: #14060A;
+  --live: #FF2E5B;
+  --accent-2: #FF5C7E;
+  --accent-2-hi: #FF5C7E;
+  --accent-2-bg: rgba(255, 46, 91, .14);
+}
+
+html[data-lumi-theme="arena"][data-surface="web"] { color-scheme: dark; }
+
+html[data-lumi-theme="arena"][data-surface="web"] {
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --ds-bubble: 2px;
+  --ds-clip: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  --ds-clip-card: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  --ds-glow: 0 0 18px rgba(255, 46, 91, .45);
+  --ds-shadow: inset 0 0 0 1px rgba(255, 46, 91, .08);
+  --ds-overlay: 0 0 0 1px #3A2533, 0 18px 40px rgba(0, 0, 0, .6);
+  --ds-head-weight: 700;
+  --ds-head-case: uppercase;
+  --ds-head-track: .06em;
+  --font-display: "Bahnschrift SemiBold", Bahnschrift, "Segoe UI", sans-serif;
+  --ds-pattern: linear-gradient(rgba(255, 46, 91, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 46, 91, .05) 1px, transparent 1px);
+  --ds-pattern-size: 32px 32px;
+}
+
+
+/* Arena: a neon bar on the active page, all-caps labels */
+html[data-lumi-theme="arena"][data-surface="web"] .nav-item.active { box-shadow: inset 3px 0 0 var(--accent) !important; }
+html[data-lumi-theme="arena"][data-surface="web"] :is(.nav-label, .btn-primary) { font-family: var(--font-display) !important; letter-spacing: .06em !important; text-transform: uppercase !important; }

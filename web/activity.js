@@ -13,7 +13,7 @@
  * set with textContent, never innerHTML.
  */
 
-import { injectClaudeStyles, backendToggle, sessionPicker, showHistory, editToggle } from './claude_ui.js';
+import { injectClaudeStyles, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
 
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
@@ -1042,10 +1042,11 @@ export function initQuickClaude({ api, state, quick }) {
   send.type = 'submit';
   form.append(input, send);
   panel.append(head, picker.el, log, form);
-  document.body.append(panel, dock);
+  document.body.append(panel);
+  (document.getElementById('ds-topbar') || document.body).append(dock);   // design system: the top bar
 
   const add = (who, text) => {
-    log.appendChild(el('div', `qc-msg ${who}`, text));
+    log.appendChild(msgNode(who, text));
     log.scrollTop = log.scrollHeight;
   };
   let busy = false;

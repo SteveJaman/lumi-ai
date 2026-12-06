@@ -103,17 +103,27 @@ def test_library_rag_indexing():
     except Exception as e:
         print(f"  {RED}✗{RESET} Failed to query ChromaDB for library collection: {e}")
 
-def test_prompt_assembly_stack():
+def test_prompt_assembly_stack(tmp_path=None, monkeypatch=None):
     print_header("Logic: Prompt Assembly & Persona Resolution")
     try:
         import constants
         # Fixed: signals.py is in the root directory, not in modules/
-        from signals import Signals 
+        import signals
+        from signals import Signals
     except ImportError as e:
         print(f"  {RED}✗{RESET} Failed to load core modules: {e}")
         return
 
+    # Keep the test message out of the real chat history (data/logs/chat_history.json):
+    # it used to land in the user's chat once per suite run.
+    import tempfile
+    root = str(tmp_path) if tmp_path is not None else tempfile.mkdtemp()
+    if monkeypatch is not None:
+        monkeypatch.setattr(signals, "DATA_ROOT", root)
+    else:
+        signals.DATA_ROOT = root
     sig = Signals()
+    assert sig.log_file.startswith(root)
     # Simulate a user message
     sig.add_message("user", "Hello Lumi, this is a test.", source="terminal")
     

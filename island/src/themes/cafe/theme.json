@@ -1,0 +1,34 @@
+{
+  "id": "cafe",
+  "name": "Lo-fi Café",
+  "description": "Cozy study corner: oat paper, coffee brown and a serif for headings.",
+  "author": "Lumi",
+  "version": "3.0.0",
+  "dark": false,
+  "ds": true,
+  "mode": "light",
+  "palette": {
+    "primary": "#7A4A26",
+    "secondary": "#C9A27A",
+    "accent": "#C9A27A",
+    "glow": "#F0E2CF",
+    "bg": "#F5EFE6",
+    "surface": "#FFFCF7",
+    "text": "#2B2118",
+    "muted": "#6B5A48"
+  },
+  "fonts": {
+    "display": "\"Sitka Heading\", \"Sitka Text\", Georgia, \"Times New Roman\", serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": {
+    "tint": "#C9A27A",
+    "alpha": 0.12,
+    "blend": "soft-light",
+    "glow": "#F0E2CF"
+  }
+}

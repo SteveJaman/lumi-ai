@@ -60,6 +60,8 @@ body.view-claude .qc-panel { display:none !important; }
 .qc-msg { padding:8px 10px; border-radius:10px; white-space:pre-wrap; word-break:break-word; max-width:92%; }
 .qc-msg.me { align-self:flex-end; background:var(--accent-bg); }
 .qc-msg.claude { align-self:flex-start; border:1px solid var(--border); }
+.qc-msg .cp-code { display:block; margin:6px 0; padding:10px 12px; overflow-x:auto; white-space:pre; background:#0F1419; color:#E6EDF3; border-radius:8px; font:12.5px/1.55 "Cascadia Code", Consolas, monospace; }
+.qc-msg .cp-code__lang { display:block; margin-bottom:4px; color:#8B949E; font-size:11px; text-transform:uppercase; }
 .qc-msg.sys { align-self:center; color:var(--text-dim); font-size:12px; }
 .qc-form { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--border); }
 .qc-form textarea { flex:1; resize:none; height:42px; border-radius:8px; border:1px solid var(--border); padding:8px;
@@ -170,10 +172,48 @@ export function sessionPicker(onPick) {
   return { el: wrap, set };
 }
 
+// ``` fenced blocks -> <pre class="cp-code"> with a light highlighter. Text only (textContent), never HTML.
+const FENCE = /```([\w+-]*)[^\n]*\n([\s\S]*?)(?:```|$)/g;
+const TOKENS = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|of|in|new|class|import|from|export|async|await|def|try|except|catch|finally|with|as|None|True|False|null|true|false|undefined|this|self|lambda|yield|raise|throw|elif|pass|break|continue)\b/g;
+const HASH_COMMENT = new Set(['py', 'python', 'sh', 'bash', 'shell', 'ps1', 'powershell', 'yaml', 'yml', 'toml', 'rb']);
+
+function codeBlock(lang, src) {
+  const pre = el('pre', 'cp-code');
+  if (lang) pre.appendChild(el('span', 'cp-code__lang', lang));
+  const code = el('code');
+  const hashOk = HASH_COMMENT.has(lang.toLowerCase());
+  let last = 0;
+  for (const m of src.replace(/\n$/, '').matchAll(TOKENS)) {
+    if (m[1] && m[1][0] === '#' && !hashOk) continue;
+    if (m.index > last) code.appendChild(document.createTextNode(src.slice(last, m.index)));
+    const cls = m[1] ? 'tk-c' : m[2] ? 'tk-s' : m[3] ? 'tk-n' : 'tk-k';
+    code.appendChild(el('span', cls, m[0]));
+    last = m.index + m[0].length;
+  }
+  code.appendChild(document.createTextNode(src.slice(last).replace(/\n$/, '')));
+  pre.appendChild(code);
+  return pre;
+}
+
+/** One chat message node; Claude's ``` code blocks become highlighted blocks. */
+export function msgNode(who, text) {
+  const box = el('div', `qc-msg ${who}`);
+  const s = String(text ?? '');
+  if (who !== 'claude' || !s.includes('```')) { box.textContent = s; return box; }
+  let last = 0;
+  for (const m of s.matchAll(FENCE)) {
+    if (m.index > last) box.appendChild(document.createTextNode(s.slice(last, m.index).replace(/\n$/, '')));
+    box.appendChild(codeBlock(m[1] || '', m[2]));
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) box.appendChild(document.createTextNode(s.slice(last).replace(/^\n/, '')));
+  return box;
+}
+
 /** Replace a chat log with the saved back-and-forth of a session. */
 export function showHistory(log, items) {
   log.innerHTML = '';
-  for (const m of items || []) log.appendChild(el('div', `qc-msg ${m.role === 'me' ? 'me' : 'claude'}`, m.text));
+  for (const m of items || []) log.appendChild(msgNode(m.role === 'me' ? 'me' : 'claude', m.text));
   log.scrollTop = log.scrollHeight;
 }
 

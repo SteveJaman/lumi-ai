@@ -1,0 +1,38 @@
+/* Lo-fi Café: Cozy study corner: oat paper, coffee brown and a serif for headings.
+   Tokens only; the look comes from themes/ds.css (the design system). */
+
+html[data-lumi-theme="cafe"][data-surface="web"],
+html[data-lumi-theme="cafe"][data-surface="web"][data-theme] {
+  --bg: #F5EFE6;
+  --bg-elev: #FFFCF7;
+  --bg-inset: #EFE5D6;
+  --bg-hover: #E9DDCB;
+  --border: #E2D5C2;
+  --border-hi: #CBB79C;
+  --text: #2B2118;
+  --text-dim: #4E3F31;
+  --text-mute: #6B5A48;
+  --accent: #7A4A26;
+  --accent-hi: #5E3519;
+  --accent-bg: #F0E2CF;
+  --on-accent: #FFF8EE;
+  --live: #B4441F;
+  --accent-2: #5E3519;
+  --accent-2-hi: #5E3519;
+  --accent-2-bg: #F0E2CF;
+}
+
+html[data-lumi-theme="cafe"][data-surface="web"] { color-scheme: light; }
+
+html[data-lumi-theme="cafe"][data-surface="web"] {
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --ds-bubble: 12px;
+  --ds-head-weight: 700;
+  --font-display: "Sitka Heading", "Sitka Text", Georgia, "Times New Roman", serif;
+  --ds-shadow: 0 1px 0 rgba(43, 33, 24, .06);
+  --ds-pattern: radial-gradient(rgba(122, 74, 38, .06) 1px, transparent 1px);
+  --ds-pattern-size: 6px 6px;
+}
+

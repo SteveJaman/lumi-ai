@@ -1,0 +1,34 @@
+{
+  "id": "pixel",
+  "name": "Pixel",
+  "description": "Retro 8-bit to match the Pipeline office: square everything and chunky shadows.",
+  "author": "Lumi",
+  "version": "3.0.0",
+  "dark": true,
+  "ds": true,
+  "mode": "dark",
+  "palette": {
+    "primary": "#7EE787",
+    "secondary": "#FFD166",
+    "accent": "#FFD166",
+    "glow": "#A5F3AC",
+    "bg": "#1B1E3B",
+    "surface": "#2A2F5A",
+    "text": "#F4F1FF",
+    "muted": "#B9B6E0"
+  },
+  "fonts": {
+    "display": "\"Cascadia Mono\", Consolas, monospace",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": {
+    "tint": "#7EE787",
+    "alpha": 0.1,
+    "blend": "soft-light",
+    "glow": "#FFD166"
+  }
+}

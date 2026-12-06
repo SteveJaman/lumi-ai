@@ -1,0 +1,34 @@
+{
+  "id": "arena",
+  "name": "Arena",
+  "description": "Gaming, inspired by Opera GX: black glass, neon red, cut corners and a glow on everything you can press.",
+  "author": "Lumi",
+  "version": "3.0.0",
+  "dark": true,
+  "ds": true,
+  "mode": "dark",
+  "palette": {
+    "primary": "#FF2E5B",
+    "secondary": "#7C3AED",
+    "accent": "#7C3AED",
+    "glow": "#FF5C7E",
+    "bg": "#0B090D",
+    "surface": "#17121B",
+    "text": "#F3EEF5",
+    "muted": "#B8A8BE"
+  },
+  "fonts": {
+    "display": "\"Bahnschrift SemiBold\", Bahnschrift, \"Segoe UI\", sans-serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": {
+    "tint": "#FF2E5B",
+    "alpha": 0.14,
+    "blend": "overlay",
+    "glow": "#7C3AED"
+  }
+}

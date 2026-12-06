@@ -1,0 +1,32 @@
+/* Midnight: Clean, in the dark, with a faint teal glow. Easy on the eyes at 2 AM.
+   Tokens only; the look comes from themes/ds.css (the design system). */
+
+html[data-lumi-theme="midnight"][data-surface="web"],
+html[data-lumi-theme="midnight"][data-surface="web"][data-theme] {
+  --bg: #090B0E;
+  --bg-elev: #101318;
+  --bg-inset: #181C22;
+  --bg-hover: #1F242C;
+  --border: #262B33;
+  --border-hi: #363D47;
+  --text: #E8EBEF;
+  --text-dim: #C3CAD2;
+  --text-mute: #9AA3AE;
+  --accent: #2DD4BF;
+  --accent-hi: #5EEAD4;
+  --accent-bg: rgba(45, 212, 191, .12);
+  --on-accent: #04201B;
+  --live: #EF4444;
+  --accent-2: #5EEAD4;
+  --accent-2-hi: #5EEAD4;
+  --accent-2-bg: rgba(45, 212, 191, .12);
+}
+
+html[data-lumi-theme="midnight"][data-surface="web"] { color-scheme: dark; }
+
+html[data-lumi-theme="midnight"][data-surface="web"] {
+  --ds-pattern: radial-gradient(900px 340px at 70% -140px, rgba(45, 212, 191, .10), transparent);
+  --ds-shadow: none;
+  --ds-overlay: 0 16px 40px rgba(0, 0, 0, .5);
+}
+

@@ -1,8 +1,49 @@
 {
   "themes": [
-    { "id": "minimal",   "name": "Clean",     "description": "Simple and calm: flat surfaces, one accent colour, no animated background." },
-    { "id": "default",   "name": "Lumi",      "description": "Her teal-and-ice look: drifting aurora, motes of light, halos and her lilies." },
-    { "id": "sakura",    "name": "Sakura",    "description": "Night-sky blossoms, manga panels, holographic bubbles, sparkle cursor." },
-    { "id": "cyberpunk", "name": "Cyberpunk", "description": "Angular neon HUD, glitch hovers, flying cars over a rainy skyline." }
+    {
+      "id": "minimal",
+      "name": "Clean",
+      "description": "The default: quiet white cards on soft gray, one teal accent. Light or dark."
+    },
+    {
+      "id": "midnight",
+      "name": "Midnight",
+      "description": "Clean, in the dark, with a faint teal glow. Easy on the eyes at 2 AM."
+    },
+    {
+      "id": "default",
+      "name": "Lumi",
+      "description": "Her own mint-and-ice colours, with the aurora and lilies drifting softly behind."
+    },
+    {
+      "id": "idol",
+      "name": "Idol Stage",
+      "description": "VTuber idol energy, inspired by Hololive: sky blue, stage pink, star sparkles and soft round shapes."
+    },
+    {
+      "id": "arena",
+      "name": "Arena",
+      "description": "Gaming, inspired by Opera GX: black glass, neon red, cut corners and a glow on everything you can press."
+    },
+    {
+      "id": "cyberpunk",
+      "name": "Neon City",
+      "description": "Cyberpunk night: deep navy, cyan and magenta, scanlines and a terminal edge."
+    },
+    {
+      "id": "sakura",
+      "name": "Sakura",
+      "description": "Spring petals: blush pink and plum on warm white, gentle and calm."
+    },
+    {
+      "id": "cafe",
+      "name": "Lo-fi Café",
+      "description": "Cozy study corner: oat paper, coffee brown and a serif for headings."
+    },
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "description": "Retro 8-bit to match the Pipeline office: square everything and chunky shadows."
+    }
   ]
 }

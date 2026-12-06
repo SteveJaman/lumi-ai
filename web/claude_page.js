@@ -11,7 +11,7 @@
  * messages here; one from Lumi's own folder can continue here, others name the resume command.
  */
 
-import { injectClaudeStyles, el, backendToggle, sessionPicker, showHistory, editToggle } from './claude_ui.js';
+import { injectClaudeStyles, el, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
 
 export async function renderClaudePage(main, { api }) {
   injectClaudeStyles();
@@ -61,7 +61,7 @@ export async function renderClaudePage(main, { api }) {
 
   let env = null;
   const add = (who, text) => {
-    log.appendChild(el('div', `qc-msg ${who}`, text));
+    log.appendChild(msgNode(who, text));
     log.scrollTop = log.scrollHeight;
   };
   const row = (a, b) => {

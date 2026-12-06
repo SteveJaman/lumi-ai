@@ -217,6 +217,20 @@
     const root = document.documentElement;
     root.setAttribute('data-lumi-theme', id);
     root.setAttribute('data-surface', S.surface);
+    // "ds": true -> the shared design system (themes/ds.css) styles the app from the theme's tokens.
+    if (m.ds) root.setAttribute('data-ds', ''); else root.removeAttribute('data-ds');
+    // "mode": "light" | "dark" -> the theme is made for one mode; the light/dark switch hides.
+    if (S.surface === 'web') {
+      if (m.mode === 'light' || m.mode === 'dark') {
+        root.setAttribute('data-theme', m.mode);
+        root.setAttribute('data-mode-fixed', m.mode);
+      } else if (root.hasAttribute('data-mode-fixed')) {
+        root.removeAttribute('data-mode-fixed');
+        let pref = null;
+        try { pref = localStorage.getItem('lumi-theme'); } catch (_) {}
+        root.setAttribute('data-theme', pref === 'light' || pref === 'dark' ? pref : 'dark');
+      }
+    }
     setPalette(m.palette);
     if (!S.link) {
       S.link = document.createElement('link');

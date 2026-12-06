@@ -1,0 +1,44 @@
+/* Idol Stage: VTuber idol energy, inspired by Hololive: sky blue, stage pink, star sparkles and soft round shapes.
+   Tokens only; the look comes from themes/ds.css (the design system). */
+
+html[data-lumi-theme="idol"][data-surface="web"],
+html[data-lumi-theme="idol"][data-surface="web"][data-theme] {
+  --bg: #F2FAFF;
+  --bg-elev: #FFFFFF;
+  --bg-inset: #E6F4FC;
+  --bg-hover: #DCEFFA;
+  --border: #CFE7F5;
+  --border-hi: #A9D2EA;
+  --text: #10324A;
+  --text-dim: #2E5470;
+  --text-mute: #4A6B82;
+  --accent: #0A74AF;
+  --accent-hi: #085D8C;
+  --accent-bg: #E0F1FB;
+  --on-accent: #FFFFFF;
+  --live: #C21F6A;
+  --accent-2: #085D8C;
+  --accent-2-hi: #085D8C;
+  --accent-2-bg: #E0F1FB;
+}
+
+html[data-lumi-theme="idol"][data-surface="web"] { color-scheme: light; }
+
+html[data-lumi-theme="idol"][data-surface="web"] {
+  --r-sm: 12px;
+  --r-md: 999px;
+  --r-lg: 22px;
+  --ds-bubble: 20px;
+  --ds-head-weight: 800;
+  --font-display: "Segoe UI Variable Display", "Yu Gothic UI", "Segoe UI", sans-serif;
+  --ds-shadow: 0 6px 18px rgba(10, 116, 175, .08);
+  --ds-glow: 0 4px 14px rgba(10, 116, 175, .30);
+  --ds-pattern: radial-gradient(circle, rgba(10, 116, 175, .16) 1.5px, transparent 2px), radial-gradient(circle, rgba(255, 126, 182, .24) 1px, transparent 1.5px);
+  --ds-pattern-size: 28px 28px, 19px 19px;
+}
+
+
+/* Idol: your messages in stage pink, a star by the page title */
+html[data-lumi-theme="idol"][data-surface="web"] .msg.user .msg-bubble { background: #C21F6A !important; color: #FFFFFF !important; }
+html[data-lumi-theme="idol"][data-surface="web"] .page-title::after { content: " \2606"; color: #FF7EB6; font-weight: 700; }
+html[data-lumi-theme="idol"][data-surface="web"] .nav-item.active { background: #FFE3F0 !important; color: #A3195B !important; }

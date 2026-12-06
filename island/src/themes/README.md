@@ -8,6 +8,7 @@ source; `python scripts/sync_themes.py` copies it (and `theme-engine.js`,
 themes/
   index.json            the list the pickers show
   engine.css            canvas placement, loaded before any theme
+  ds.css                the shared design system for themes with "ds": true (docs/design-system.md)
   <id>/
     theme.json          manifest (below)
     style.css           the look
@@ -27,6 +28,8 @@ themes/
 | `style` | string | stylesheet file, usually `style.css` (omit for none) |
 | `background` | object or null | `{ "script": "background.js", "fps": 30, "maxDpr": 1.5, "options": {...} }`; fps is capped at 30 |
 | `cursor` | `"sparkle"` or null | cursor effect |
+| `ds` | bool | style the web app with `ds.css` from this theme's tokens; `style.css` then holds tokens only |
+| `mode` | `"light"`, `"dark"` or absent | pin the theme to one mode (the light/dark switch hides) |
 | `room` | object | Pipeline lighting: `{ "tint": "#ff7ac8", "alpha": 0.16, "blend": "soft-light", "glow": "#ffd1ea" }` |
 
 ## style.css

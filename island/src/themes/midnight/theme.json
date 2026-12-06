@@ -1,0 +1,33 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "description": "Clean, in the dark, with a faint teal glow. Easy on the eyes at 2 AM.",
+  "author": "Lumi",
+  "version": "3.0.0",
+  "dark": true,
+  "ds": true,
+  "mode": "dark",
+  "palette": {
+    "primary": "#2DD4BF",
+    "secondary": "#5EEAD4",
+    "accent": "#2DD4BF",
+    "bg": "#090B0E",
+    "surface": "#101318",
+    "text": "#E8EBEF",
+    "muted": "#9AA3AE"
+  },
+  "fonts": {
+    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": {
+    "tint": "#2DD4BF",
+    "alpha": 0.08,
+    "blend": "soft-light",
+    "glow": "#5EEAD4"
+  }
+}

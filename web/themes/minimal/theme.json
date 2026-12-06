@@ -1,21 +1,32 @@
 {
   "id": "minimal",
   "name": "Clean",
-  "description": "Simple and calm: flat surfaces, one accent colour, no animated background.",
+  "description": "The default: quiet white cards on soft gray, one teal accent. Light or dark.",
   "author": "Lumi",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "dark": false,
+  "ds": true,
   "palette": {
-    "primary": "#0E8F80", "secondary": "#3A8FA0", "accent": "#0E8F80", "glow": "#9ED9CF",
-    "bg": "#F7F8F8", "surface": "#FFFFFF", "text": "#1B2325", "muted": "#66757A", "danger": "#C8404F"
+    "primary": "#0F766E",
+    "secondary": "#5EEAD4",
+    "accent": "#0F766E",
+    "bg": "#F6F7F9",
+    "surface": "#FFFFFF",
+    "text": "#0F1419",
+    "muted": "#5B6470"
   },
   "fonts": {
     "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
-    "mono": "\"Cascadia Mono\", Consolas, ui-monospace, monospace"
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
   "background": null,
   "cursor": null,
-  "room": { "tint": "#0E8F80", "alpha": 0.04, "blend": "soft-light", "glow": "#9ED9CF" }
+  "room": {
+    "tint": "#0F766E",
+    "alpha": 0.04,
+    "blend": "soft-light",
+    "glow": "#9ED9CF"
+  }
 }

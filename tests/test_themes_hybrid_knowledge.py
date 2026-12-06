@@ -58,7 +58,9 @@ def test_theme_css_is_scoped_to_its_theme():
 def test_sakura_has_the_requested_effects():
     css = open(os.path.join(THEMES, "sakura", "style.css"), encoding="utf-8").read()
     assert "clip-path" in css and "conic-gradient" in css and "backdrop-filter: blur(30px)" in css
-    assert ".msg-bubble" in css and ".bub" in css                    # holographic bubbles on both surfaces
+    assert ".bub" in css                                             # holographic bubbles on the island
+    # the web app draws Sakura through the shared design system (themes/ds.css)
+    assert json.load(open(os.path.join(THEMES, "sakura", "theme.json"), encoding="utf-8"))["ds"] is True
     assert json.load(open(os.path.join(THEMES, "sakura", "theme.json"), encoding="utf-8"))["cursor"] == "sparkle"
 
 

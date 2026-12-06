@@ -1,0 +1,46 @@
+/* Pixel: Retro 8-bit to match the Pipeline office: square everything and chunky shadows.
+   Tokens only; the look comes from themes/ds.css (the design system). */
+
+html[data-lumi-theme="pixel"][data-surface="web"],
+html[data-lumi-theme="pixel"][data-surface="web"][data-theme] {
+  --bg: #1B1E3B;
+  --bg-elev: #2A2F5A;
+  --bg-inset: #22264A;
+  --bg-hover: #353B70;
+  --border: #4A5199;
+  --border-hi: #6A72C0;
+  --text: #F4F1FF;
+  --text-dim: #DAD6F5;
+  --text-mute: #B9B6E0;
+  --accent: #7EE787;
+  --accent-hi: #A5F3AC;
+  --accent-bg: rgba(126, 231, 135, .16);
+  --on-accent: #0B2210;
+  --live: #FF6B6B;
+  --accent-2: #A5F3AC;
+  --accent-2-hi: #A5F3AC;
+  --accent-2-bg: rgba(126, 231, 135, .16);
+}
+
+html[data-lumi-theme="pixel"][data-surface="web"] { color-scheme: dark; }
+
+html[data-lumi-theme="pixel"][data-surface="web"] {
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --ds-bubble: 0px;
+  --ds-shadow: 4px 4px 0 #0B0D20;
+  --ds-glow: 3px 3px 0 #0B0D20;
+  --ds-overlay: 6px 6px 0 #0B0D20;
+  --ds-head-weight: 700;
+  --ds-head-case: uppercase;
+  --ds-head-track: .04em;
+  --font-display: "Cascadia Mono", Consolas, monospace;
+  --ds-pattern: linear-gradient(45deg, rgba(255, 255, 255, .025) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, .025) 75%);
+  --ds-pattern-size: 16px 16px;
+}
+
+
+/* Pixel: thick borders and crisp pictures */
+html[data-lumi-theme="pixel"][data-surface="web"] :is(.btn, .chat-input) { border-width: 2px !important; }
+html[data-lumi-theme="pixel"][data-surface="web"] #app-shell img { image-rendering: pixelated; }

@@ -36,6 +36,7 @@ export function init(ctx) {
 }
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export function open() { openDialog(); }
 export function current() { return me; }
 
 let loading = null;
