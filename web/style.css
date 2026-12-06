@@ -4584,5 +4584,3 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .settings-subhead { font-size: 15px; font-weight: 650; margin: 8px 0 4px; color: var(--text); }
 .settings-debug { display: grid; gap: 14px; margin: 10px 0 28px; }
 .settings-debug .event-list { max-height: 420px; overflow-y: auto; }
-/* Sidebar Quick access button: a nav row that opens a drawer. */
-button.nav-item.nav-quick { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }

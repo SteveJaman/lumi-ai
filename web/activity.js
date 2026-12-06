@@ -953,11 +953,11 @@ let _qc = null;
 
 const DOCK_ICONS = {
   lumi: 'M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z',
-  claude: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
+  claude: 'M4 5h16v11H9l-5 4zM12 7.5v6M9 10.5h6',
   screenshots: 'M4 7h3l2-3h6l2 3h3v12H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
   files: 'M3 6h6l2 2h10v11H3z',
   clipboard: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M8 11h8M8 15h6',
-  connections: 'M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3',
+  connections: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
 };
 function dockIcon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -980,17 +980,17 @@ export function initQuickClaude({ api, state, quick }) {
   rail.id = 'gx-rail';
   const toggle = el('button', 'gx-main');
   toggle.type = 'button';
-  toggle.title = 'Quick dock';
+  toggle.title = 'Quick tools: Claude, screenshots, files, clipboard, connections (Ctrl+Shift+O opens the drawer)';
   toggle.setAttribute('aria-label', 'Quick dock');
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', 'gx-rail');
   toggle.appendChild(dockIcon('lumi'));
   const items = [
-    ['claude', 'Quick Claude', 'Ctrl+Shift+K', () => flip()],
+    ['claude', 'Ask Claude', 'Ctrl+Shift+K', () => flip()],
     ['screenshots', 'Screenshots', '', () => quick && quick.open('screenshots')],
     ['files', 'Files', '', () => quick && quick.open('files')],
     ['clipboard', 'Clipboard', '', () => quick && quick.open('clipboard')],
-    ['connections', 'Connections', 'Ctrl+Shift+O', () => quick && quick.open('connections')],
+    ['connections', 'Connections', '', () => quick && quick.open('connections')],
   ];
   const btns = {};
   for (const [name, label, keys, go] of items) {
@@ -1000,7 +1000,8 @@ export function initQuickClaude({ api, state, quick }) {
     b.dataset.k = name;
     b.setAttribute('aria-label', label);
     b.appendChild(dockIcon(name));
-    b.appendChild(el('span', 'gx-tip', keys ? `${label} · ${keys}` : label));
+    b.appendChild(el('span', 'gx-label', label));
+    if (keys) b.title = keys;
     b.onclick = () => { setDock(false); go(); };
     btns[name] = b;
     rail.appendChild(b);

@@ -1,4 +1,4 @@
-/* Quick access: a drawer from the sidebar (or Ctrl+Shift+O) with the everyday desk tools that
+/* Quick access: a drawer from the quick dock (or Ctrl+Shift+O) with the everyday desk tools that
  * used to crowd the dashboard: the screenshot shelf, the file shelf (drop, convert, find a file),
  * clipboard history and the Connections checklist. Host tabs only. The cards themselves come
  * from activity.js (mountActivity, kind 'quick'); they mount when the drawer opens and are torn

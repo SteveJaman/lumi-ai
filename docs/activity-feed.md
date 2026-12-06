@@ -9,7 +9,7 @@ everything stays on this PC unless you turn on phone pings.
 | Agent Activity Feed | Dashboard (host tabs), Island Pipeline tab | `modules/activity_feed.py` |
 | Always allow | Dashboard and Island approval cards | `modules/hitl_server.py` |
 | Local Event API + CLI | `http://127.0.0.1:5057`, `scripts/lumi-notify.cmd`, `scripts/lumi-progress.cmd` | `modules/event_server.py`, `scripts/lumi_events.py` |
-| Screenshot Shelf | **Quick access** drawer (sidebar, Ctrl+Shift+O) | `modules/screenshot_shelf.py` |
+| Screenshot Shelf | **Quick access** drawer (quick dock, Ctrl+Shift+O) | `modules/screenshot_shelf.py` |
 | Calendar badge + tool | Dashboard, Island strip, `calendar_next_event` | `modules/calendar_awareness.py` |
 | Phone pings (opt-in) | ntfy app | `modules/phone_relay.py` |
 | Quick Claude | Quick dock (bottom right) **Claude** tile (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
@@ -25,8 +25,8 @@ taken, for example, Lumi still starts and says so in the terminal.
 
 **Where things are.** The Dashboard keeps what changes during the day: agent activity and
 approvals, Claude Code (only while a session is running or finished today), notifications, the
-last 5 agent runs, timers, classes and Holodex. The desk tools open from **Quick access** in the
-sidebar (Ctrl+Shift+O): the screenshot shelf, the file shelf, clipboard history and the
+last 5 agent runs, timers, classes and Holodex. The desk tools open from the quick dock at the
+bottom right (Ctrl+Shift+O): the screenshot shelf, the file shelf, clipboard history and the
 **Connections** checklist. Diagnostics, the live numbers and the event log are in
 **Settings > Advanced > Debug**.
 
@@ -152,7 +152,7 @@ open, approvals use the terminal y/n prompt, as before.
 ## Quick dock
 
 The diamond button at the bottom right of the web app (host only) opens a column of tiles, in the
-style of Opera GX's sidebar: **Quick Claude**, then **Screenshots**, **Files**, **Clipboard** and
+style of Opera GX's sidebar: **Ask Claude**, then **Screenshots**, **Files**, **Clipboard** and
 **Connections**, which open the Quick access drawer at that card. Esc closes it; it hides while the
 drawer is open.
 

@@ -296,21 +296,6 @@ function showShell() {
     nav.appendChild(el);
   }
 
-  if (state.isLocal) {
-    const qa = document.createElement('button');
-    qa.type = 'button';
-    qa.className = 'nav-item nav-quick';
-    qa.id = 'nav-quick';
-    qa.title = 'Quick access: screenshots, files, clipboard, connections (Ctrl+Shift+O)';
-    qa.setAttribute('aria-controls', 'quick-access');
-    qa.setAttribute('aria-expanded', 'false');
-    qa.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Quick access</span>`;
-    qa.addEventListener('click', () => quickAccess.toggle());
-    const dash = nav.querySelector('.nav-item[data-view="dashboard"]');
-    if (dash) dash.after(qa); else nav.appendChild(qa);
-  }
-
   navigate(state.view, true);
   startStatusPolling();
 }
