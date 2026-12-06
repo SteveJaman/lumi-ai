@@ -21,11 +21,26 @@ fires the hotkey only when the state must change; the new state is recorded only
 
 ## Mood attitude (`modules/vts_personality_animator.py`)
 
-Lumi's persistent mood (`modules/mood_engine.py`) shows in how she holds her face:
-smug (tilt, side-eye, one brow up, smirk), annoyed (head down, brows in, narrowed eyes),
-sleepy (heavy lids, drooping head), curious (opposite tilt, brows up). The mood is read about
-once a second; offsets ease in and out over about a second. Smug and annoyed moods add a
-"mischief flick" every 8–20 s: a sharp tilt, narrowed eyes and a smirk that fade over 1.5 s.
+Lumi's persistent mood (`modules/mood_engine.py`) shows in how she holds her face. With no strong
+feeling she is **bratty**: a small head tilt, one brow up, a little smirk, bright eyes. Stronger
+moods take over: smug (tilt, side-eye, one brow up, smirk), annoyed (a pout: head turned away,
+side-eye, brows slightly in, mouth down a touch), sleepy (heavy lids, drooping head), curious
+(opposite tilt, brows up). A feeling shows only at 35% strength or more, and annoyance needs 55+
+(or a streak of 3 barge-ins). The mood is read about once a second; offsets ease in and out over
+about a second.
+
+"Mischief flicks" keep her lively. Each snaps in within about 0.1 s and fades over 1.5 s:
+- **smirk:** a sharp tilt, narrowed eyes and a smirk.
+- **tease:** brows up, wide eyes, a grin, chin up.
+- **hmph:** head turned away, eyes shut, a little pout.
+
+Bratty flicks come every 5–12 s, in a random direction and of any of the three kinds. Smug
+flicks (smirk only) and annoyed flicks (hmph only) come every 8–20 s.
+
+The mood itself cools off between events, not only when the next one arrives. Annoyance gets
+back to normal within about half an hour, the barge-in streak ends after two quiet minutes,
+and the other feelings take hours. So a few barge-ins (the mic hearing you talk over her) no
+longer leave her scowling.
 
 `compute_frame` adds the offsets to head, brows, lids, smile and gaze. While Lumi speaks or an
 emotion tag plays, the attitude drops to 40% so the sentence's emotion reads first. The side-eye

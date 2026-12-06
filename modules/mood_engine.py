@@ -13,8 +13,10 @@ Stored in data/mood_state.json (atomic writes). Events move the numbers:
     touch_pat       you patted her avatar: smugness up
     task_done       she finished a task: smugness and energy up
 
-Between events the numbers drift back toward their resting values over time, so a
-bad afternoon doesn't last until next week. Nothing here calls a model.
+The numbers drift back toward their resting values over time, also between events (a read
+applies the drift), so a bad afternoon doesn't last until next week. Annoyance cools fastest
+(about half an hour), and the interruption streak ends after two quiet minutes, so a few
+barge-ins don't leave her scowling. Nothing here calls a model.
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ from constants import DATA_ROOT
 PATH = os.path.join(DATA_ROOT, "mood_state.json")
 RESTING = {"smugness": 40.0, "annoyance": 10.0, "curiosity": 50.0, "energy": 60.0}
 DRIFT_TAU_H = 8.0            # hours for the gap to shrink to about 37% of what it was
+TAU_H = {"annoyance": 0.5}   # annoyance cools much faster than the rest
+STREAK_RESET_S = 120.0       # a barge-in streak ends after this long without another
 EVENTS: Dict[str, Dict[str, float]] = {
     "barge_in":      {"annoyance": 6.0},
     "turn_finished": {},
@@ -69,6 +73,7 @@ class MoodEngine:
                 self.state[k] = _clamp(data[k])
         self.state["interruption_streak"] = max(0, int(data.get("interruption_streak", 0) or 0))
         self.state["updated_at"] = float(data.get("updated_at", self.clock()))
+        self.state["streak_at"] = float(data.get("streak_at", self.state["updated_at"]))
 
     def save(self) -> None:
         with self._lock:
@@ -84,9 +89,11 @@ class MoodEngine:
         hours = max(0.0, (now - self.state.get("updated_at", now)) / 3600.0)
         if hours <= 0:
             return
-        pull = 1.0 - math.exp(-hours / DRIFT_TAU_H)
         for k, rest in RESTING.items():
+            pull = 1.0 - math.exp(-hours / TAU_H.get(k, DRIFT_TAU_H))
             self.state[k] = _clamp(self.state[k] + (rest - self.state[k]) * pull)
+        if now - float(self.state.get("streak_at", now)) >= STREAK_RESET_S:
+            self.state["interruption_streak"] = 0
         self.state["updated_at"] = now
 
     def event(self, name: str, now: Optional[float] = None) -> None:
@@ -98,6 +105,7 @@ class MoodEngine:
             self.state["interruption_streak"] = 0
         elif name == "barge_in":
             self.state["interruption_streak"] = int(self.state["interruption_streak"]) + 1
+            self.state["streak_at"] = now
         for k, delta in EVENTS.get(name, {}).items():
             self.state[k] = _clamp(self.state[k] + delta)
         self.state["updated_at"] = now
@@ -112,7 +120,11 @@ class MoodEngine:
         return False
 
     def snapshot(self) -> Dict[str, float]:
-        return {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.state.items()}
+        """The mood now, with the drift since the last event applied (not saved)."""
+        with self._lock:
+            self.drift()
+            return {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.state.items()
+                    if k != "streak_at"}
 
 
 _shared: Optional[MoodEngine] = None

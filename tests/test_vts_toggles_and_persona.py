@@ -111,7 +111,10 @@ def test_vtube_studio_routes_through_manager(monkeypatch):
 # ── attitude layer ──
 
 def test_attitude_from_mood():
-    assert vpa.attitude_from_mood({"smugness": 40, "annoyance": 10, "curiosity": 50, "energy": 60}) == ("neutral", 0.0)
+    # her resting mood shows as the bratty face, not a blank (or angry) one
+    assert vpa.attitude_from_mood({"smugness": 40, "annoyance": 10, "curiosity": 50, "energy": 60}) == ("bratty", 1.0)
+    # a little annoyance or a couple of barge-ins doesn't make her pout
+    assert vpa.attitude_from_mood({"annoyance": 50, "interruption_streak": 2, "energy": 60})[0] == "bratty"
     name, k = vpa.attitude_from_mood({"smugness": 85, "annoyance": 10, "curiosity": 50, "energy": 60})
     assert name == "smug" and 0.8 < k <= 1
     assert vpa.attitude_from_mood({"smugness": 85, "annoyance": 90, "energy": 60})[0] == "annoyed"
@@ -140,7 +143,9 @@ def test_blends_in_smoothly_and_back_out():
     a._flick_start = None
     a.rng = random.Random(2)
     out, _ = run(a, 5.0, start=t)
-    assert abs(a.cur["head_z"]) < 0.2 and abs(a.cur["smile"]) < 0.05
+    rest = vpa.ATTITUDES["bratty"]                               # back to her bratty resting face
+    assert a.cur["head_z"] == pytest.approx(rest["head_z"], abs=0.2)
+    assert a.cur["smile"] == pytest.approx(rest["smile"], abs=0.05)
 
 
 def test_busy_scales_attitude_down():
@@ -164,10 +169,16 @@ def test_mischief_flick_snaps_in_and_decays():
     assert abs(late - base) < 1
 
 
-def test_no_flicks_when_neutral_and_mood_errors_are_safe():
+def test_resting_face_is_bratty_and_lively_and_mood_errors_are_safe():
     a = vpa.PersonalityAnimator(lambda: {"smugness": 40, "energy": 60}, random.Random(5))
-    out, _ = run(a, 30.0, fps=10)
-    assert a._flick_start is None and all(abs(v) < 1e-6 for v in out.values())
+    kinds, t = set(), 0.0
+    for _ in range(600):                                         # 60 s at 10 fps
+        t += 0.1
+        out = a.update(t, 0.1)
+        if a._flick_start is not None:
+            kinds.add(a._flick_kind)
+    assert a.attitude == "bratty" and a.cur["smile"] > 0.15 and a.cur["bly"] > 0.1
+    assert len(kinds) >= 2                                       # several kinds of flick in a minute
     bad = vpa.PersonalityAnimator(lambda: 1 / 0)
     assert all(v == 0 for v in bad.update(1.0, 0.016).values())
 
