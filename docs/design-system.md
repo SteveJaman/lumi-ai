@@ -11,7 +11,7 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 | `web/themes/<id>/style.css` | Tokens only for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches. Island rules, where a theme has them, stay below. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
-| `web/ds_shell.js` | The shell pieces built in the DOM: sidebar collapse button, the profile menu (footer option B), the top bar. |
+| `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button and the top bar. |
 
 A theme without `"ds": true` keeps the old look, untouched.
 
@@ -48,11 +48,9 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 - **Sidebar**: grouped nav, a collapse button on the brand row (72 px rail; remembered in
   `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top row with group
   labels hidden.
-- **Top bar**: the Spotify mini player on the left, the Quick menu (Ask Claude,
-  Screenshots, Files, Clipboard, Connections) on the right.
-- **Footer (option B)**: just you. The dot on your picture is the worst service state;
-  clicking opens a menu with VTube Studio / Microphone / Ollama status, privacy, Edit
-  profile, light/dark (hidden on fixed-mode themes), Appearance, GitHub and Sign out.
+- **Top bar**: the Quick menu (Ask Claude, Screenshots, Files, Clipboard, Connections).
+- **Sidebar footer**: as before: the status pills, the Spotify player and your account
+  chip with its buttons, styled with the theme's tokens.
 - **Claude replies**: ``` fenced code renders as a highlighted block (`msgNode` in
   `web/claude_ui.js`, text nodes only).
 

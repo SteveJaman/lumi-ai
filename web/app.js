@@ -207,7 +207,7 @@ async function checkAuth() {
     lumiUi.initUi({ api, state });       // theme, Cloud Escalation badge, sync, drag and drop
     notices.init({ socket: lumiUi.socket() });   // Lumi's notices: inner thoughts, curiosity notes, scene changes
     spotify.init({ api, state });        // sidebar mini player while Spotify is connected (host only)
-    initShell({ openProfile: profile.open });   // design-system shell: collapse, profile menu, top bar
+    initShell();   // design-system shell: sidebar collapse, top bar
     activity.initQuickClaude({ api, state, quick: state.isLocal ? quickAccess : null });   // quick dock (host only)
     if (state.isLocal) quickAccess.init({ api, socket: lumiUi.socket, csrf: () => state.csrf });
 

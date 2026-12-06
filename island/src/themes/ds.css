@@ -104,11 +104,10 @@ html[data-ds][data-surface="web"] #app-shell :is(.act-card, .rh-card, .jb-card, 
 @media (max-width: 760px) {
   html[data-ds][data-surface="web"] .app { grid-template-rows: auto auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
   html[data-ds][data-surface="web"] .sidebar :is(.nav-label, .nav-divider) { display: none !important; }
-  html[data-ds][data-surface="web"] .ds-menu { bottom: auto; top: calc(100% + 8px); left: auto; right: 0; }
 }
 html[data-ds][data-surface="web"] .spx { left: var(--ds-side-w); }
 html[data-ds][data-surface="web"] :is(.btn, .gx-main, .nav-item):focus-visible { clip-path: none !important; }
-html[data-mode-fixed] .theme-toggle, html[data-mode-fixed] .ds-menu__item[data-act="mode"] { display: none !important; }
+html[data-mode-fixed] .theme-toggle { display: none !important; }
 
 /* ── Sidebar ────────────────────────────────────────────────────── */
 html[data-ds][data-surface="web"] .sidebar {
@@ -155,50 +154,8 @@ html[data-ds][data-surface="web"] .ds-collapse:hover { background: var(--bg-hove
   html[data-ds][data-surface="web"] body.ds-collapsed .user-me { justify-content: center; }
 }
 
-/* Footer (option B): only you. Status moves onto your picture; the menu holds the rest. */
-html[data-ds][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; padding-top: 10px !important; gap: 0 !important; position: relative; }
-html[data-ds][data-surface="web"] .sidebar-footer > .status-pills { display: none !important; }
-html[data-ds][data-surface="web"] .sidebar-footer > .spd { display: none !important; }
-html[data-ds][data-surface="web"] .user-chip { background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
-html[data-ds][data-surface="web"] .user-chip > .user-tools { display: none !important; }
-html[data-ds][data-surface="web"] .user-me {
-  flex: 1; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px !important;
-  border-radius: var(--r-md) !important; background: transparent !important; border: 0 !important; box-shadow: none !important; cursor: pointer;
-}
-html[data-ds][data-surface="web"] .user-me:hover { background: var(--bg-hover) !important; }
-html[data-ds][data-surface="web"] .user-me .avatar { width: 32px; height: 32px; font-size: 13px; position: relative; overflow: visible; }
-html[data-ds][data-surface="web"] .user-me .avatar img { border-radius: 50%; }
-.ds-health { display: none; }
-html[data-ds][data-surface="web"] .ds-health {
-  display: block; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
-  border: 2px solid var(--bg-elev); background: var(--text-mute);
-}
-html[data-ds][data-surface="web"] .ds-health.ok { background: var(--success); }
-html[data-ds][data-surface="web"] .ds-health.warn { background: var(--warn); }
-html[data-ds][data-surface="web"] .ds-health.err { background: var(--error); }
-html[data-ds][data-surface="web"] .user-me__name { font-weight: 600; color: var(--text); }
-html[data-ds][data-surface="web"] .user-me__sub { color: var(--text-mute); font-size: 12px; }
-.ds-menu[hidden] { display: none !important; }
-.ds-menu {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 950;
-  background: var(--bg-elev); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-lg);
-  box-shadow: var(--ds-overlay); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 224px;
-}
-.ds-menu__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; font-size: 13px; }
-.ds-menu__state { font-weight: 600; font-size: 12px; color: var(--text-mute); }
-.ds-menu__state.ok { color: var(--success-text, var(--success)); }
-.ds-menu__state.warn { color: var(--warn-text, var(--warn)); }
-.ds-menu__state.err { color: var(--error-text, var(--error)); }
-.ds-menu__sep { height: 1px; background: var(--border); margin: 4px 2px; }
-.ds-menu__item {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px;
-  border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: 13px;
-  text-align: left; text-decoration: none; cursor: pointer;
-}
-.ds-menu__item:hover, .ds-menu__item:focus-visible { background: var(--bg-hover); outline: none; }
-.ds-menu__item.danger { color: var(--error-text, var(--error)); }
-.ds-menu__local { padding: 4px 10px 6px; font-size: 12px; color: var(--text-mute); }
-html[data-ds][data-surface="web"] body.ds-collapsed .ds-menu { right: auto; left: 0; }
+/* Footer: the status pills, the Spotify player and your account chip, as before. */
+html[data-ds][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; }
 
 /* ── Top bar: collapse, player, quick tools ─────────────────────── */
 .ds-topbar { display: none; }
@@ -206,14 +163,6 @@ html[data-ds][data-surface="web"] .ds-topbar {
   display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none;
   height: 52px; padding: 0 24px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
 }
-html[data-ds][data-surface="web"] .ds-topbar .spd {
-  flex-direction: row; align-items: center; gap: 8px; margin: 0 auto 0 0; padding: 3px 8px 3px 3px; max-width: 360px; min-width: 0;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elev); box-shadow: none;
-}
-html[data-ds][data-surface="web"] .ds-topbar .spd .spd-now { min-width: 0; }
-html[data-ds][data-surface="web"] .ds-topbar .spd .spd-art { width: 32px; height: 32px; border-radius: 50%; }
-html[data-ds][data-surface="web"] .ds-topbar .spd .spd-mid { flex-direction: row; align-items: center; }
-html[data-ds][data-surface="web"] .ds-topbar .spd :is(.spd-prog, .spd-vol, .spd-time, .spd-right) { display: none !important; }
 .ds-spacer { flex: 1; }
 
 /* Quick tools: a menu under the top-bar button (not a floating dock over the page) */
