@@ -4576,3 +4576,6 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .notice-thought .notice-text { font-style: italic; color: var(--text-dim); }
 .notices-dnd { margin: 8px 10px 0; align-self: flex-start; }
 .notices-dnd[aria-pressed="true"] { border-color: var(--warn); color: var(--warn-text); }
+
+/* Sidebar: the thin rule above Settings (app.js NAV `divider`). */
+.nav-divider { height: 1px; margin: 10px 12px; background: var(--border); }

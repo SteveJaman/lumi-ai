@@ -233,21 +233,23 @@ document.addEventListener('click', (e) => {
 // hostOnly: hidden for remote (tunnel) sessions, whose API calls for
 // these pages are refused server-side. feature: hidden unless the
 // server reports that feature enabled.
+// Three short groups: the everyday pages, things Lumi does for you, and how she is set up.
+// Settings sits on its own under a divider. An item without `group` joins the one above.
 const NAV = [
-  { id: 'chat',         label: 'Chat',         icon: 'chat',      group: 'Core' },
+  { id: 'chat',         label: 'Chat',         icon: 'chat' },
   { id: 'dashboard',    label: 'Dashboard',    icon: 'dashboard' },
-  { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: 'Core' },
-  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
-  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart' },
+  { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: 'Tools' },
   { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true },
+  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
+  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart',     group: 'Tools' },
+  { id: 'games',        label: 'Games',        icon: 'gamepad',   hostOnly: true, group: 'Tools' },
+  { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream', group: 'Tools' },
+  { id: 'persona',      label: 'Persona',      icon: 'persona',   hostOnly: true, group: 'Lumi' },
+  { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
+  { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
+  { id: 'integrations', label: 'Integrations', icon: 'plugs',     hostOnly: true },
   { id: 'pipeline',     label: 'Pipeline',     icon: 'pipeline',  hostOnly: true },
-  { id: 'games',        label: 'Games',        icon: 'gamepad',  hostOnly: true, group: 'Systems' },
-  { id: 'persona',      label: 'Persona',      icon: 'persona',  hostOnly: true },
-  { id: 'memory',       label: 'Memory',       icon: 'memory',   hostOnly: true },
-  { id: 'models',       label: 'Models',       icon: 'models',   hostOnly: true },
-  { id: 'integrations', label: 'Integrations', icon: 'plugs',    hostOnly: true },
-  { id: 'stream',       label: 'Stream',       icon: 'stream',   hostOnly: true, feature: 'stream' },
-  { id: 'settings',     label: 'Settings',     icon: 'settings', hostOnly: true, group: 'Config' },
+  { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, divider: true },
 ];
 
 function visibleNav() {
@@ -271,7 +273,12 @@ function showShell() {
   let lastGroup = null;
   for (const item of visibleNav()) {
     // A group label starts each section (an item without `group` joins the one above).
-    if (item.group && item.group !== lastGroup) {
+    if (item.divider) {
+      const hr = document.createElement('div');
+      hr.className = 'nav-divider';
+      hr.setAttribute('role', 'separator');
+      nav.appendChild(hr);
+    } else if (item.group && item.group !== lastGroup) {
       lastGroup = item.group;
       const label = document.createElement('div');
       label.className = 'nav-label';

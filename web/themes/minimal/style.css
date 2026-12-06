@@ -1,0 +1,321 @@
+/* ================================================================
+   Clean (minimal) — the default look. One neutral palette per mode,
+   one accent, flat surfaces, sentence-case system type, quiet borders.
+   No animated background, glows, glass, scanlines or neon. Every page
+   shares one layout: a readable column, a plain header, even spacing.
+   Built on the same tokens as web/style.css, so components follow.
+   ================================================================ */
+
+/* ── Tokens ─────────────────────────────────────────────────────── */
+html[data-lumi-theme="minimal"],
+html[data-lumi-theme="minimal"][data-theme="light"] {
+  --bg:        #F7F8F8;
+  --bg-elev:   #FFFFFF;
+  --bg-inset:  #F1F3F3;
+  --bg-hover:  #ECEFEF;
+  --border:    #E3E7E8;
+  --border-hi: #CDD4D6;
+  --text:      #1B2325;
+  --text-dim:  #4A585C;
+  --text-mute: #7B888C;
+  --accent:    #0E8F80;
+  --accent-hi: #0B7468;
+  --accent-bg: #E4F4F1;
+  --accent-2:    #2F7E8F;
+  --accent-2-hi: #256A79;
+  --accent-2-bg: #E5F1F4;
+  --min-shadow: 0 1px 2px rgba(16, 24, 26, 0.05);
+  --min-overlay: 0 12px 32px rgba(16, 24, 26, 0.12);
+}
+html[data-lumi-theme="minimal"][data-theme="dark"] {
+  --bg:        #111416;
+  --bg-elev:   #181C1F;
+  --bg-inset:  #0D1012;
+  --bg-hover:  #20262A;
+  --border:    #262D31;
+  --border-hi: #364045;
+  --text:      #E6EAEB;
+  --text-dim:  #A9B3B6;
+  --text-mute: #75818A;
+  --accent:    #4FC7B5;
+  --accent-hi: #7AD8CA;
+  --accent-bg: rgba(79, 199, 181, 0.12);
+  --accent-2:    #6FB7C7;
+  --accent-2-hi: #93CAD6;
+  --accent-2-bg: rgba(111, 183, 199, 0.12);
+  --min-shadow: none;
+  --min-overlay: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+html[data-lumi-theme="minimal"] {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 12px;
+  --glow: transparent; --glow-soft: transparent; --glow-line: var(--border); --grid-line: transparent;
+  --glass: var(--bg-elev); --glass-strong: var(--bg-elev);
+  --hairline: var(--border); --hairline-hi: var(--border-hi);
+  --panel: var(--bg-elev); --scan: transparent; --lift: var(--min-shadow);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  /* Model pipeline pane: same palette as the rest instead of red neon */
+  --mp-bg: var(--bg-elev); --mp-line: var(--border); --mp-mute: var(--text-mute);
+  --mp-text: var(--text); --mp-accent: var(--accent); --mp-hot: var(--accent);
+  background: var(--bg);
+  color-scheme: light;
+}
+html[data-lumi-theme="minimal"][data-theme="dark"] { color-scheme: dark; }
+
+/* ── Global calm-down: no glow, glass, neon type or decorative layers ── */
+html[data-lumi-theme="minimal"][data-surface="web"] body {
+  background: var(--bg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--text);
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell *:not(svg):not(svg *) {
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-transform: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :is(div, section, article, aside, header, li, button, a, span, label, dl, dt, dd, h1, h2, h3, h4, p) {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :is(code, pre, kbd, samp, .mono, .split-terminal, .split-code, .act-code) {
+  font-family: var(--font-mono) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .stat-card, .act-card, .settings-group__card,
+  .models-section, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div) {
+  background: var(--bg-elev) !important;
+  background-image: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-lg) !important;
+  box-shadow: var(--min-shadow) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::before,
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::after {
+  display: none !important;                         /* corner ticks, scanlines */
+}
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.chat-bg, .chat-bg-stars, .chat-bg-tint, .chat-bg-vignette, .chat-bg-rising, .chat-bg-mood) {
+  display: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.main, .page, .page-scroll, .chat-wrap, .chat-scroll-wrap) {
+  background: transparent !important;
+}
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .sidebar {
+  background: var(--bg-elev) !important;
+  background-image: none !important;
+  border-right: 1px solid var(--border) !important;
+  box-shadow: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .brand { padding-bottom: 14px; border-bottom: 0 !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .brand-name { font-size: 16px; font-weight: 650; color: var(--text); }
+html[data-lumi-theme="minimal"][data-surface="web"] .brand-sub { color: var(--text-mute); font-size: 12px; }
+html[data-lumi-theme="minimal"][data-surface="web"] .brand-logo { box-shadow: none !important; border: 0 !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-label {
+  margin: 12px 10px 4px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-mute) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-divider { height: 1px; margin: 8px 10px; background: var(--border); }
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item {
+  border: 0 !important;
+  border-radius: var(--r-md) !important;
+  padding: 6px 10px !important;
+  min-height: 0 !important;
+  color: var(--text-dim) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-weight: 500;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item::before,
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item::after { display: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item:hover { background: var(--bg-hover) !important; color: var(--text) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item.active {
+  background: var(--accent-bg) !important;
+  color: var(--accent-hi) !important;
+  font-weight: 600;
+}
+html[data-lumi-theme="minimal"][data-theme="dark"][data-surface="web"] .nav-item.active { color: var(--accent) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .nav-item svg { opacity: 0.85; }
+
+/* Footer: one quiet status line, the player, then you. */
+html[data-lumi-theme="minimal"][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; gap: 10px; }
+html[data-lumi-theme="minimal"][data-surface="web"] .status-pills { gap: 10px; font-size: 12px !important; color: var(--text-mute); }
+html[data-lumi-theme="minimal"][data-surface="web"] .status-pills .pill {
+  background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important;
+  color: var(--text-mute) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .dot { box-shadow: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.user-chip, .user-me) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+/* ── Pages: one layout everywhere ───────────────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .page-header {
+  padding: 28px 40px 18px !important;
+  border-bottom: 1px solid var(--border) !important;
+  background: transparent !important;
+  align-items: center;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .page-title {
+  font-size: 22px !important;
+  font-weight: 650 !important;
+  color: var(--text) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .page-sub {
+  margin-top: 4px;
+  font-size: 13.5px !important;
+  color: var(--text-mute) !important;
+  max-width: 64ch;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .page-scroll { padding: 24px 40px 48px !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .page-scroll > * { max-width: 1080px; }
+html[data-lumi-theme="minimal"][data-surface="web"] .page-scroll > * + * { margin-top: 16px; }
+
+/* Section titles inside pages: small, sentence case, muted. */
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.card-title, .diag-title, .diag-sub, .int-section-title, .act-title, .label,
+  .settings-label, .stat-label, .mp__label, .mp__title, .mp-tier__name, .mp-node__name, .mp__stats dt, .memory-table th) {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.diag-sub, .stat-label, .mp__label, .mp__stats dt, .memory-table th) { color: var(--text-mute) !important; font-weight: 500 !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.int-section-sub, .act-muted, .diag-empty, .integration-empty, .memory-empty, .settings-field-help) {
+  color: var(--text-mute) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .stat-value { font-size: 22px !important; font-weight: 600 !important; color: var(--text) !important; }
+
+/* ── Controls ───────────────────────────────────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .btn {
+  border-radius: var(--r-md) !important;
+  border: 1px solid var(--border-hi) !important;
+  background: var(--bg-elev) !important;
+  background-image: none !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .btn::before,
+html[data-lumi-theme="minimal"][data-surface="web"] .btn::after { display: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn:hover { background: var(--bg-hover) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn-primary {
+  background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important;
+}
+html[data-lumi-theme="minimal"][data-theme="dark"][data-surface="web"] .btn-primary { color: #0B1314 !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn-primary:hover { background: var(--accent-hi) !important; border-color: var(--accent-hi) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn-ghost { background: transparent !important; border-color: transparent !important; color: var(--text-dim) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn-ghost:hover { background: var(--bg-hover) !important; color: var(--text) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .btn-danger { color: #C8404F !important; border-color: color-mix(in srgb, #C8404F 40%, var(--border)) !important; }
+
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.input, .select, .textarea, input[type="text"], input[type="search"], input[type="password"],
+  input[type="number"], input[type="email"], input[type="url"], select, textarea):not(.chat-input) {
+  background: var(--bg-elev) !important;
+  border: 1px solid var(--border-hi) !important;
+  border-radius: var(--r-md) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] #app-shell :focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router) {
+  border-radius: 999px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-inset) !important;
+  color: var(--text-dim) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+/* ── Chat ───────────────────────────────────────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .msg-bubble {
+  background: var(--bg-elev) !important;
+  background-image: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .msg.user .msg-bubble {
+  background: var(--accent-bg) !important;
+  border-color: transparent !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .msg-bubble::before,
+html[data-lumi-theme="minimal"][data-surface="web"] .msg-bubble::after { display: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .msg-tags .tag { font-size: 11.5px; padding: 1px 8px; }
+html[data-lumi-theme="minimal"][data-surface="web"] .msg-avatar { box-shadow: none !important; border: 0 !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .chat-input {
+  background: var(--bg-elev) !important;
+  border: 1px solid var(--border-hi) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--min-shadow) !important;
+  color: var(--text) !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .chat-input:focus-within { border-color: var(--accent) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mode-chip { font-size: 12px !important; }
+
+/* ── Side pane, notices, floating buttons ───────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .split-pane {
+  background: var(--bg-elev) !important;
+  border-left: 1px solid var(--border) !important;
+  box-shadow: none !important;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .split-tab { border-radius: var(--r-md) !important; box-shadow: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .split-tab.on { background: var(--accent-bg) !important; color: var(--accent-hi) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp { background: var(--bg-elev) !important; color: var(--text) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp * { border-color: var(--border) !important; color: inherit; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp__reason { background: var(--bg-inset) !important; border-left: 3px solid var(--border-hi) !important; color: var(--text-dim) !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp__log { background: var(--bg-inset) !important; border-radius: var(--r-md); }
+html[data-lumi-theme="minimal"][data-surface="web"] :is(.split-toggle, .modal, .notice, .notices-panel) {
+  box-shadow: var(--min-overlay) !important;
+  background-image: none !important;
+}
+
+/* ── Wake-up screen: plain, quick ───────────────────────────────── */
+html[data-lumi-theme="minimal"] .lumi-boot { background: var(--bg) !important; }
+html[data-lumi-theme="minimal"] .lumi-boot__title { color: var(--text) !important; text-shadow: none !important; letter-spacing: normal !important; text-transform: none !important; font-family: var(--font-sans) !important; }
+html[data-lumi-theme="minimal"] .lumi-boot__steps { background: var(--bg-elev) !important; border: 1px solid var(--border) !important; box-shadow: none !important; font-family: var(--font-sans) !important; }
+html[data-lumi-theme="minimal"] .lumi-boot__btn { box-shadow: none !important; text-shadow: none !important; }
+
+/* ── Phones ─────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  html[data-lumi-theme="minimal"][data-surface="web"] .page-header { padding: 18px 18px 12px !important; }
+  html[data-lumi-theme="minimal"][data-surface="web"] .page-scroll { padding: 16px 18px 32px !important; }
+  html[data-lumi-theme="minimal"][data-surface="web"] .page-title { font-size: 19px !important; }
+}
+
+/* ── Island: the same calm look ─────────────────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="island"] .island {
+  background: rgba(20, 24, 27, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Dashboard rows and the privacy badge ───────────────────────── */
+html[data-lumi-theme="minimal"][data-surface="web"] .act-row { align-items: flex-start; gap: 16px; }
+html[data-lumi-theme="minimal"][data-surface="web"] .lumi-privacy {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--text-mute) !important;
+  text-align: left;
+}
+html[data-lumi-theme="minimal"][data-surface="web"] .lumi-privacy.is-local::before { content: "● "; color: var(--accent); }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp__bar { background: var(--bg-inset) !important; box-shadow: none !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .mp__bar-fill { background: var(--accent) !important; box-shadow: none !important; }
+/* The floating workspace button sits top-right: keep header buttons clear of it. */
+html[data-lumi-theme="minimal"][data-surface="web"] .page-header { padding-right: 76px !important; }
+
+/* Boxed sections get inner room; the chat box's own text field stays borderless. */
+html[data-lumi-theme="minimal"][data-surface="web"] .models-section { padding: 16px 18px !important; }
+html[data-lumi-theme="minimal"][data-surface="web"] .chat-input :is(textarea, input) {
+  border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important;
+}

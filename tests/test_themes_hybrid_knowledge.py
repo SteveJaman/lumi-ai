@@ -81,7 +81,7 @@ def test_theme_store(tmp_path, monkeypatch):
     monkeypatch.setattr(theme_store, "PATH", str(tmp_path / "ui_theme.json"))
     sent = []
     monkeypatch.setattr(ui_sync, "broadcast", lambda ev, p: sent.append((ev, p)))
-    assert theme_store.current() == "default"
+    assert theme_store.current() == "minimal"          # Clean is the default look
     theme_store.set_theme("sakura")
     assert theme_store.current() == "sakura" and sent == [("theme_update", {"theme": "sakura"})]
     with pytest.raises(ValueError):
@@ -245,7 +245,7 @@ def test_ui_and_knowledge_routes(live_lumi, tmp_path, monkeypatch, library, hybr
         csrf = await live.register()
         h = {"Origin": LOCAL, "X-CSRF-Token": csrf}
         s = await (await live.local.get("/api/ui/state")).json()
-        assert s["theme"] == "default" and {t["id"] for t in s["themes"]} >= {"sakura", "cyberpunk"}
+        assert s["theme"] == "minimal" and {t["id"] for t in s["themes"]} >= {"minimal", "default", "sakura", "cyberpunk"}
         assert s["hybrid"]["badge"] == "100% Local Privacy"
         r = await live.local.put("/api/ui/theme", json={"theme": "sakura"}, headers=h)
         assert r.status == 200 and (await r.json())["theme"] == "sakura"
@@ -291,7 +291,7 @@ def test_island_ui_messages(tmp_path, monkeypatch, hybrid):
         await srv.handlers["hybrid_set"](None, {"id": 3, "enabled": True})
         await srv.handlers["theme_set"](None, {"id": 4, "theme": "nope"})
     asyncio.run(go())
-    assert srv.out[0]["type"] == "ui_state" and srv.out[0]["theme"] == "default"
+    assert srv.out[0]["type"] == "ui_state" and srv.out[0]["theme"] == "minimal"
     assert srv.out[1]["theme"] == "cyberpunk"
     assert srv.out[2]["type"] == "hybrid_mode_update" and srv.out[2]["enabled"] is True
     assert srv.out[3]["type"] == "error"

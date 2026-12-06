@@ -10,6 +10,12 @@ from modules import calendar_awareness as cal
 NY = ZoneInfo("America/New_York")
 
 
+@pytest.fixture(autouse=True)
+def _no_real_calendar_links(tmp_path, monkeypatch):
+    """Keep this PC's own class-calendar links (data/tasks/calendar_feeds.json) out of the tests."""
+    monkeypatch.setattr(cal, "FEEDS_PATH", str(tmp_path / "calendar_feeds.json"))
+
+
 def ics(*events):
     body = "".join("BEGIN:VEVENT\r\n" + e.strip().replace("\n", "\r\n") + "\r\nEND:VEVENT\r\n" for e in events)
     return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + body + "END:VCALENDAR\r\n"

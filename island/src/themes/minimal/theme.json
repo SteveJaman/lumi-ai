@@ -1,0 +1,21 @@
+{
+  "id": "minimal",
+  "name": "Clean",
+  "description": "Simple and calm: flat surfaces, one accent colour, no animated background.",
+  "author": "Lumi",
+  "version": "1.0.0",
+  "dark": false,
+  "palette": {
+    "primary": "#0E8F80", "secondary": "#3A8FA0", "accent": "#0E8F80", "glow": "#9ED9CF",
+    "bg": "#F7F8F8", "surface": "#FFFFFF", "text": "#1B2325", "muted": "#66757A", "danger": "#C8404F"
+  },
+  "fonts": {
+    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": { "tint": "#0E8F80", "alpha": 0.04, "blend": "soft-light", "glow": "#9ED9CF" }
+}

@@ -229,6 +229,8 @@ def _build_module_map(modules_list):
 
 def main():
     global _global_signals, _global_prompter, _global_games
+    from modules import single_instance
+    single_instance.check_or_exit()         # a second copy can't bind the web ports
     selected_audio_mode = choose_audio_mode()
 
     signals = Signals()

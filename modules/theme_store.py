@@ -20,7 +20,7 @@ from constants import DATA_ROOT, WORKSPACE_ROOT
 
 PATH = os.path.join(DATA_ROOT, "ui_theme.json")
 INDEX = os.path.join(WORKSPACE_ROOT, "web", "themes", "index.json")
-DEFAULT = "default"
+DEFAULT = "minimal"        # "Clean"; the others are opt-in looks
 _lock = threading.Lock()
 
 
@@ -30,7 +30,7 @@ def available() -> List[Dict[str, str]]:
             themes = json.load(f).get("themes", [])
         return [t for t in themes if isinstance(t, dict) and t.get("id")]
     except (OSError, ValueError, AttributeError):
-        return [{"id": DEFAULT, "name": "Lumi"}]
+        return [{"id": DEFAULT, "name": "Clean"}]
 
 
 def current() -> str:

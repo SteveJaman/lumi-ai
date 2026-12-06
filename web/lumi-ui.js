@@ -10,7 +10,7 @@
    -------------------------------------------------------------- */
 
 let ctx = null;                  // { api, state }
-let ui = { theme: 'default', themes: [], hybrid: null };
+let ui = { theme: 'minimal', themes: [], hybrid: null };
 let sock = null;
 const hybridListeners = new Set();
 
@@ -158,7 +158,7 @@ export function buildAppearanceCard() {
   const grid = wrap.querySelector('.theme-cards');
   const draw = async () => {
     grid.innerHTML = '';
-    for (const t of ui.themes.length ? ui.themes : [{ id: 'default', name: 'Lumi' }]) {
+    for (const t of ui.themes.length ? ui.themes : [{ id: 'minimal', name: 'Clean' }]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `theme-card${t.id === ui.theme ? ' on' : ''}`;

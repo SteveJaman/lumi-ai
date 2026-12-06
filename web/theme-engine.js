@@ -241,7 +241,7 @@
     S.host = opts.host || document.body;
     let last = null;
     try { last = localStorage.getItem(LAST_KEY); } catch (_) {}
-    return apply(opts.initial || last || 'default');   // no flash of the default look on reload
+    return apply(opts.initial || last || 'minimal');   // no flash of the default look on reload
   }
 
   window.LumiThemes = {
