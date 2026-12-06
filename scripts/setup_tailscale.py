@@ -70,6 +70,19 @@ def serve_command(exe: str, on: bool) -> List[str]:
     return [exe, "serve", "--https=443", "off"]
 
 
+def run_serve(cmd: List[str], wait: float = 20.0):
+    """(exit code, output). `tailscale serve` waits forever when Serve still has to be turned on
+    in the account, printing a link first, so it gets a time limit and its output is kept."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        out, _ = proc.communicate(timeout=wait)
+        return proc.returncode, (out or "").strip()
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+        return 124, (out or "").strip()
+
+
 def status(exe: str) -> dict:
     r = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=20)
     if r.returncode != 0:
@@ -110,13 +123,17 @@ def main(argv=None) -> int:
         print(subprocess.list2cmdline(cmd))
         print(f".env {KEY} -> " + next((l for l in new_env.splitlines() if l.startswith(KEY + "=")), "(removed)"))
         return 0
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    out = (r.stdout or r.stderr).strip()
-    if r.returncode != 0:
+    code, out = run_serve(cmd)
+    if "not enabled" in out.lower() or "to enable" in out.lower():
+        link = next((w for w in out.split() if w.startswith("https://login.tailscale.com/")), "")
+        print("Tailscale Serve isn't turned on for your tailnet yet (a one-time switch in your account).\n"
+              f"Open this link, approve it, then run this script again:\n  {link or out}")
+        return 2
+    if code != 0:
         print(out)
         if "cert" in out.lower() or "https" in out.lower():
             print("\nTurn on HTTPS Certificates: https://login.tailscale.com/admin/dns, then run this again.")
-        return r.returncode
+        return code
     tmp = ENV_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(new_env)

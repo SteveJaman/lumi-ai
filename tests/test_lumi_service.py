@@ -87,11 +87,51 @@ def test_lumi_command_skips_the_audio_question():
     assert not os.path.basename(cmd[0]).lower().startswith("pythonw")
 
 
-def test_logon_task_commands():
-    create = inst.create_command()
-    assert create[:4] == ["schtasks", "/Create", "/TN", "Lumi"] and "ONLOGON" in create and "LIMITED" in create
-    assert "lumi_service.py" in create[create.index("/TR") + 1]
-    assert inst.remove_command() == ["schtasks", "/Delete", "/TN", "Lumi", "/F"]
+class FakeReg:
+    HKEY_CURRENT_USER, KEY_SET_VALUE, REG_SZ = "HKCU", 2, 1
+
+    def __init__(self):
+        self.values = {}
+
+    class _Key:
+        def __init__(self, reg, path):
+            self.reg, self.path = reg, path
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def OpenKey(self, root, path, *a):
+        return self._Key(self, path)
+
+    CreateKey = OpenKey
+
+    def QueryValueEx(self, key, name):
+        if (key.path, name) not in self.values:
+            raise OSError("missing")
+        return self.values[(key.path, name)], 1
+
+    def SetValueEx(self, key, name, _r, _t, value):
+        self.values[(key.path, name)] = value
+
+    def DeleteValue(self, key, name):
+        if self.values.pop((key.path, name), None) is None:
+            raise OSError("missing")
+
+
+def test_sign_in_start_uses_the_run_list(capsys):
+    reg = FakeReg()
+    assert inst.current(reg) == ""
+    assert inst.main([], winreg=reg) == 0
+    cmd = reg.values[(inst.RUN_KEY, "Lumi")]
+    assert "lumi_service.py" in cmd and cmd == inst.run_command()
+    assert os.path.basename(cmd.split('"')[1]).lower() in ("pythonw.exe", "python.exe")
+    inst.main(["--status"], winreg=reg)
+    assert "Starts at sign-in: yes" in capsys.readouterr().out
+    assert inst.remove(reg) and not inst.remove(reg)
+    assert inst.current(reg) == ""
 
 
 def test_tailscale_origin_and_env_merge():
