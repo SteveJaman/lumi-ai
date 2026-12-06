@@ -200,3 +200,6 @@ data/tasks/claude_recap.json
 data/tasks/github.json
 data/tasks/holodex.json
 data/tasks/shelf/
+# Lumi watchdog (scripts/lumi_service.py); service.log is covered by data/tasks/*.log
+data/tasks/service.stop
+data/tasks/service.pid
