@@ -311,8 +311,6 @@ html[data-lumi-theme="minimal"][data-surface="web"] .lumi-privacy {
 html[data-lumi-theme="minimal"][data-surface="web"] .lumi-privacy.is-local::before { content: "● "; color: var(--accent); }
 html[data-lumi-theme="minimal"][data-surface="web"] .mp__bar { background: var(--bg-inset) !important; box-shadow: none !important; }
 html[data-lumi-theme="minimal"][data-surface="web"] .mp__bar-fill { background: var(--accent) !important; box-shadow: none !important; }
-/* The floating workspace button sits top-right: keep header buttons clear of it. */
-html[data-lumi-theme="minimal"][data-surface="web"] .page-header { padding-right: 76px !important; }
 
 /* Boxed sections get inner room; the chat box's own text field stays borderless. */
 html[data-lumi-theme="minimal"][data-surface="web"] .models-section { padding: 16px 18px !important; }
