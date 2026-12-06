@@ -3,6 +3,7 @@ import time
 import requests
 import re
 import json
+from modules import vts_toggle_manager
 from modules import activity_feed
 import threading
 import os
@@ -197,6 +198,7 @@ _KNOWN_TOOL_NAMES = {
     "run_command", "run_in_terminal", "web_search", "browse_url",
     "recall_memory", "search_library",
     "vtube_set_expression", "vtube_move", "look_at_minecraft", "dispatch_game_command",
+    "vts_toggle_accessory",          # alias of vtube_set_expression (not offered; accepted)
 } | set(EVERYDAY_TOOL_NAMES)
 
 _EXPRESSION_STATE_NAMES = frozenset({
@@ -880,7 +882,7 @@ def _looks_like_simulated_action(content: str, user_query: str = "") -> bool:
 
         for m in re.finditer(r"\[([^\]]{1,40})\]", content):
             inner = m.group(1).strip().lower()
-            if inner in _EXPRESSION_STATE_NAMES:
+            if inner in _EXPRESSION_STATE_NAMES or inner in vts_toggle_manager.toggle_names():
                 return True
 
     opener_match = re.match(r"^\s*(?:\[[^\]]*\]\s*)*([A-Za-z']+)", content)
@@ -1281,9 +1283,9 @@ EXTRA_TOOL_SCHEMAS = [
                 "jacket', 'show heart eyes', 'hide your ponytail', etc. "
                 "Call this exactly ONCE per request with the DESIRED final "
                 "state. This tool is idempotent — if the state already matches, "
-                "nothing fires. Valid names: hat, jacket, bag, skirt, "
-                "ponytail_l, ponytail_r, controller, heart_eyes, spiral_eyes, "
-                "darkened. Pass an empty name to see the current state of each."
+                "nothing fires. Valid names: "
+                + ", ".join(vts_toggle_manager.toggle_names())
+                + ". Pass an empty name to see the current state of each."
             ),
             "parameters": {
                 "type": "object",
@@ -1291,9 +1293,9 @@ EXTRA_TOOL_SCHEMAS = [
                     "name": {
                         "type": "string",
                         "description": (
-                            "State name: hat, jacket, bag, skirt, ponytail_l, "
-                            "ponytail_r, controller, heart_eyes, spiral_eyes, "
-                            "darkened. Pass empty string to list all states."
+                            "State name: "
+                            + ", ".join(vts_toggle_manager.toggle_names())
+                            + ". Pass empty string to list all states."
                         )
                     },
                     "enabled": {
@@ -2948,6 +2950,15 @@ class Prompter:
                 return "Couldn't see the game and the game agent reports nothing."
             return "[FROM SDK]\n" + "\n".join(parts) + "\n[END FROM SDK]"
 
+        if name == "vts_toggle_accessory":
+            # Alias: (toggle_name, state) with state left out = flip it.
+            st = arguments.get("state")
+            if isinstance(st, str):
+                st = st.strip().lower() in ("true", "1", "yes", "on")
+            arguments = {"name": arguments.get("toggle_name") or arguments.get("name") or "",
+                         "enabled": st, "_flip": st is None}
+            name = "vtube_set_expression"
+
         if name == "vtube_set_expression":
             vts = next(
                 (m for m in self.modules
@@ -2959,6 +2970,7 @@ class Prompter:
                 return "VTube Studio is not running. Tell Anthony to start it."
 
             state_name = (arguments.get("name") or "").strip().lower()
+            flip = bool(arguments.get("_flip"))
             enabled = bool(arguments.get("enabled", True))
 
             if not state_name:
@@ -2985,6 +2997,8 @@ class Prompter:
 
             current_states = vts.API.list_expression_states()
             current = current_states.get(state_name, False)
+            if flip:
+                enabled = not current
 
             if current == enabled:
                 return (

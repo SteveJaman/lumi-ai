@@ -82,3 +82,19 @@ timeout stops the task with a clear message. It never drops to a smaller model.
 Gaming Mode keeps every agent turn on the daily tier, so the 9 GB coder never loads
 next to a game. One-shot `!agent <task>` turns keep the legacy bounded loop and its
 fixed model (constants.AGENT_MODEL_NAME).
+
+## VTube Studio Toggles
+
+Accessory toggles for the avatar (modules/vts_toggle_manager.py). One per line:
+`name: HotkeyName @ key combo`. The hotkey name is the one in VTube Studio; the key combo is
+the one bound to it there (Lumi fires hotkeys by keyboard). `not HotkeyName` means the hotkey
+hides the item. These add to, or override, the built-in toggles: hat, jacket, bag, skirt,
+ponytail_l, ponytail_r, controller, heart_eyes, spiral_eyes, darkened. Lumi can then
+"put on your frog hat" with `vtube_set_expression` (or `vts_toggle_accessory`). Examples,
+commented out until the model has these hotkeys:
+
+<!--
+- frog_hat: ToggleFrogHat @ ctrl+shift+1
+- neko_mode: ToggleNekoEarsAndTail @ ctrl+shift+2
+- duckling: ToggleDuckling @ ctrl+shift+3
+-->

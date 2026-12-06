@@ -100,6 +100,8 @@ import ctypes
 from modules.module import Module
 from modules import agent_tracker
 from modules import vts_motion as vm
+from modules import vts_toggle_manager as vtm
+from modules import vts_personality_animator as vpa
 from constants import VTUBE_MODEL_POSITIONS, VTUBE_MIC_POSITION, DATA_ROOT
 from modules.log_hub import emit as hub_emit
 
@@ -161,18 +163,8 @@ VTS_WINDOW_TITLE = "VTube Studio"
 # ===============================================================
 # EXPRESSION STATE MAP
 # ===============================================================
-EXPRESSION_STATE_MAP = {
-    "hat":             ("hat",                +1),
-    "jacket":          ("remove_jacket",      -1),
-    "bag":             ("jk_bag",             +1),
-    "skirt":           ("skirt",              +1),
-    "ponytail_l":      ("hide_ponytail_l",    -1),
-    "ponytail_r":      ("hide_ponytail_r",    -1),
-    "controller":      ("controller",         +1),
-    "heart_eyes":      ("heart_eyes",         +1),
-    "spiral_eyes":     ("spiral_eyes",        +1),
-    "darkened":        ("darkened",           +1),
-}
+# Defaults live in modules/vts_toggle_manager.py; LUMI.md `## VTube Studio Toggles` adds more.
+EXPRESSION_STATE_MAP = vtm.DEFAULT_TOGGLES
 
 
 # ===============================================================
@@ -609,6 +601,7 @@ class VtubeStudio(Module):
         self._hotkey_cache = {}
         self._hotkey_types = {}
         self._toggle_state = {}
+        self._toggles = vtm.VTSToggleManager(raw=self._toggle_state)   # outfit / accessory toggles
 
         self._init_motion()
 
@@ -660,6 +653,7 @@ class VtubeStudio(Module):
         self._yawn = vm.YawnScheduler(rng)
         self._limiter = vm.FrameLimiter(MAX_PARAM_FPS)
         self._arms = _ArmChoreographer()
+        self._persona = vpa.PersonalityAnimator()   # mood -> attitude offsets (smug tilt, side-eye...)
 
         self._session_start = time.time()
         self._last_motion_tick = 0.0
@@ -1128,8 +1122,8 @@ class VtubeStudio(Module):
     # ---------------------------------------------------------------
     # Keyboard hotkey path
     # ---------------------------------------------------------------
-    def _trigger_via_keyboard(self, name):
-        combo = HOTKEY_KEYBINDINGS.get((name or "").lower())
+    def _trigger_via_keyboard(self, name, combo=None):
+        combo = combo or HOTKEY_KEYBINDINGS.get((name or "").lower())
         if not combo:
             hub_emit(self.signals, "vts", f"no keybinding for hotkey '{name}'", level="warn")
             return False
@@ -1169,36 +1163,22 @@ class VtubeStudio(Module):
     # State-aware expression API
     # ---------------------------------------------------------------
     def set_expression_state(self, state_name, enabled):
-        key = (state_name or "").strip().lower()
-        if key not in EXPRESSION_STATE_MAP:
-            return False, False, f"unknown state name '{state_name}'"
-        hotkey_name, sense = EXPRESSION_STATE_MAP[key]
-        requested_hotkey_state = enabled if sense == +1 else (not enabled)
-        current = self._toggle_state.get(hotkey_name, False)
-        if current == requested_hotkey_state:
-            return False, enabled, None
-        self._trigger_via_keyboard(hotkey_name)
-        self._toggle_state[hotkey_name] = requested_hotkey_state
-        return True, enabled, None
+        """Put a toggle (hat, jacket, anything in LUMI.md's toggle section) in a state; enabled
+        None flips it. Fires the hotkey only when the state has to change and records the new
+        state only when firing worked. (changed, state now, error or None)."""
+        def fire(plan):
+            return self._trigger_via_keyboard(plan.hotkey, plan.combo)
+        known = list(self._hotkey_cache) if self._hotkey_cache else None
+        return self._toggles.set(state_name, enabled, fire, known, HOTKEY_KEYBINDINGS)
 
     def list_expression_states(self):
-        result = {}
-        for state_name, (hotkey_name, sense) in EXPRESSION_STATE_MAP.items():
-            raw = self._toggle_state.get(hotkey_name, False)
-            result[state_name] = raw if sense == +1 else (not raw)
-        return result
+        return self._toggles.states()
 
     def list_expression_names(self):
-        return list(EXPRESSION_STATE_MAP.keys())
+        return self._toggles.names()
 
     def resync_expression_states(self, states):
-        for state_name, is_on in states.items():
-            key = (state_name or "").strip().lower()
-            if key not in EXPRESSION_STATE_MAP:
-                continue
-            hotkey_name, sense = EXPRESSION_STATE_MAP[key]
-            raw_state = bool(is_on) if sense == +1 else (not bool(is_on))
-            self._toggle_state[hotkey_name] = raw_state
+        self._toggles.resync(states)
 
     # ---------------------------------------------------------------
     # Brows and arms
@@ -1283,6 +1263,7 @@ class VtubeStudio(Module):
         em = self._emotion.update(now, speaking)
         valence, arousal, dominance = self._emotion.vad
         pb = self._pose.update(dt, "idle" if pose == "idle" and sleepy else pose)
+        pa = self._persona.update(now, dt, busy=speaking or self._emotion.tag is not None)
 
         # ---- head ----
         amount = pb.sway * (0.85 if speaking else 1.0) * (1.0 + 0.3 * max(0.0, arousal))
@@ -1292,31 +1273,35 @@ class VtubeStudio(Module):
             amount *= 0.6
         hx, hy, hz = self._sway.sample(t, amount, micro=0.5 if sleepy else 1.0)
         hy += pb.head_y + dominance * 1.5 + yawn * 8.0 - (2.0 if sleepy else 0.0)
-        hz += pb.head_z
+        hy += pa["head_y"]
+        hz += pb.head_z + pa["head_z"]
 
         # ---- eyes ----
         blink = self._blink.value(t, rate=1.0 + 0.4 * max(0.0, arousal) + (0.15 if speaking else 0.0),
                                   sleepy=sleepy)
-        lids = (0.55 if self._is_idle else 0.75) * pb.eye_open + em["eye_open"] * 0.3
+        lids = (0.55 if self._is_idle else 0.75) * pb.eye_open + em["eye_open"] * 0.3 + pa["eye_open"]
         if sleepy:
             lids *= 0.8
         lids *= 1.0 - 0.75 * yawn
         eye_open = max(0.0, min(1.0, lids)) * blink
-        gx, gy = self._gaze.value(t, self._gaze_mode(pose, reading, speaking), lively=arousal > 0.45)
+        gaze_mode = self._gaze_mode(pose, reading, speaking)
+        gx, gy = self._gaze.value(t, gaze_mode, lively=arousal > 0.45)
+        if gaze_mode in ("idle", "attentive"):       # side-eye only when nothing holds her gaze
+            gx = max(-1.0, min(1.0, gx + pa["gaze_x"]))
         if yawn:
             gy += 0.4 * yawn
 
         # ---- mouth: visemes + emotion smile + yawn ----
         mo, mf = self._mouth.update(dt, speaking)
         mouth_open = max(mo, 0.95 * yawn)
-        smile = em["smile"]
+        smile = em["smile"] + pa["smile"]
         form = (smile * 0.6 if speaking else smile) + mf * 0.7 - 0.3 * yawn
 
         # ---- brows ----
         idle_y = math.sin(t * 0.17 * math.tau) * 0.03
         speech_y = mo * 0.08 if speaking else 0.0
-        brows = [pb.brows[0] + em["bly"] + idle_y + speech_y + 0.2 * yawn,
-                 pb.brows[1] + em["bry"] + idle_y + speech_y + 0.2 * yawn,
+        brows = [pb.brows[0] + em["bly"] + pa["bly"] + idle_y + speech_y + 0.2 * yawn,
+                 pb.brows[1] + em["bry"] + pa["bry"] + idle_y + speech_y + 0.2 * yawn,
                  pb.brows[2] + em["blf"], pb.brows[3] + em["brf"]]
 
         # ---- breath ----
@@ -1644,8 +1629,10 @@ class VtubeStudio(Module):
             await self.trigger_expression(d)
         elif a == "set_expression":
             state_name = d.get("name", "")
-            enabled = bool(d.get("enabled", True))
-            changed, actual, err = self.set_expression_state(state_name, enabled)
+            enabled = d.get("enabled", True)
+            enabled = None if enabled is None else bool(enabled)      # None: flip it
+            changed, actual, err = await asyncio.get_running_loop().run_in_executor(
+                None, self.set_expression_state, state_name, enabled)
             if err:
                 hub_emit(self.signals, "vts", f"set_expression '{state_name}' rejected: {err}", level="warn")
             else:
@@ -1719,9 +1706,11 @@ class VtubeStudio(Module):
             self.outer.queue.put(self.outer.Action("clear_expression", None))
 
         def set_expression(self, name, enabled):
+            """enabled None flips the toggle."""
             if not self.outer.enabled:
                 return
-            self.outer.queue.put(self.outer.Action("set_expression", {"name": name, "enabled": bool(enabled)}))
+            self.outer.queue.put(self.outer.Action(
+                "set_expression", {"name": name, "enabled": None if enabled is None else bool(enabled)}))
 
         def list_expression_states(self):
             return self.outer.list_expression_states()
