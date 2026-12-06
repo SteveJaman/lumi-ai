@@ -25,7 +25,14 @@ const CSS = `
 .rh-t th { text-align:left; font-weight:600; color:var(--text-dim); text-transform:capitalize; padding:4px 8px;
   border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--bg-elev); white-space:nowrap; }
 .rh-t td { padding:4px 8px; border-bottom:1px solid var(--border); white-space:nowrap; font-variant-numeric:tabular-nums; }
-.rh-kv { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:3px 14px; font-size:13px; }
+.rh-kv { display:grid; grid-template-columns:repeat(auto-fill, minmax(90px, max-content) minmax(70px, 1fr)); gap:3px 12px; font-size:13px; }
+.rh-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); grid-auto-flow:row dense; gap:10px; align-items:start; }
+.rh-cards .rh-card { padding:10px 12px; }
+.rh-cards .rh-wide { grid-column:1 / -1; }
+.rh-find, .rh-pick { font:inherit; font-size:12px; color:var(--text); background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:5px 8px; width:100%; box-sizing:border-box; margin-bottom:6px; }
+.rh-clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:4px; }
+.rh-side { position:sticky; top:0; }
 .rh-kv .k { color:var(--text-dim); text-transform:capitalize; }
 .rh-sub { margin:10px 0 4px; font-size:12px; font-weight:700; color:var(--text-dim); text-transform:capitalize; }
 @media (max-width: 980px) { .rh { grid-template-columns:1fr; } }
@@ -103,17 +110,41 @@ function view(v, depth = 0) {
   const box = el('div');
   const grid = el('div', 'rh-kv');
   for (const k of keys) {
-    if (!isPrim(v[k])) continue;
+    if (!isPrim(v[k]) || isZero(v[k]) || v[k] === null) continue;      // zero balances: nothing to read
     grid.append(el('div', 'k', label(k)), el('div', '', fmt(k, v[k])));
   }
   if (grid.children.length) box.appendChild(grid);
   for (const k of keys) {
-    if (isPrim(v[k])) continue;
+    if (isPrim(v[k]) || blank(v[k])) continue;
     if (depth >= 3) { box.appendChild(el('div', 'rh-muted', `${label(k)}: (more detail not shown)`)); continue; }
     box.append(el('div', 'rh-sub', label(k)), view(v[k], depth + 1));
   }
   return box;
 }
+
+function parsed(text) {
+  try { const j = JSON.parse(text); return j && typeof j === 'object' && 'data' in j ? j.data : j; } catch { return undefined; }
+}
+
+function blank(v) {
+  if (v === null || v === undefined || v === '') return true;
+  if (Array.isArray(v)) return v.length === 0;
+  if (typeof v === 'object') return Object.keys(v).filter((k) => !HIDE.has(k)).every((k) => blank(v[k]));
+  return false;
+}
+
+// A section with nothing in it ("no option positions") becomes one line under the cards.
+function isEmpty(text) { const d = parsed(text); return d !== undefined && blank(d); }
+
+// A table of several columns gets the full width; small key/value cards sit side by side.
+function isWide(text) {
+  const d = parsed(text);
+  const find = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v).find(Array.isArray) : null);
+  const rows = find(d);
+  return Array.isArray(rows) && rows.length > 0 && typeof rows[0] === 'object' && Object.keys(rows[0]).length > 3;
+}
+
+const isZero = (v) => typeof v !== 'boolean' && v !== '' && v !== null && Number(v) === 0;
 
 function render(text, ok) {
   if (!ok) return el('div', 'rh-err', text);
@@ -185,14 +216,39 @@ export async function renderRobinhoodPage(main, { api }) {
     return c;
   }
 
+  // One picker instead of a list of 50 lookups: search, pick, fill its inputs, Show.
+  let picked = '';
   function toolsCard() {
     const c = el('div', 'rh-card');
-    c.appendChild(el('h3', '', 'More to look at'));
-    const list = el('div', 'rh-tools');
-    for (const t of (data && data.tools) || []) {
-      const row = el('div', 'rh-tool');
-      row.appendChild(el('div', 'n', String(t.title).replace(/^get /, '')));
-      if (t.description) row.appendChild(el('div', 'rh-muted', t.description));
+    c.appendChild(el('h3', '', 'Look something up'));
+    const tools = (data && data.tools) || [];
+    if (!tools.length) { c.appendChild(el('div', 'rh-muted', 'No read-only lookups yet.')); return c; }
+    const find = el('input', 'rh-find');
+    find.type = 'search';
+    find.placeholder = `Search ${tools.length} lookups (quotes, orders, earnings…)`;
+    const sel = el('select', 'rh-pick');
+    const body = el('div', 'rh-tool');
+    const fill = () => {
+      const q = find.value.trim().toLowerCase();
+      const shown = tools.filter((t) => !q || `${t.name} ${t.description}`.toLowerCase().includes(q));
+      sel.replaceChildren(...shown.map((t) => { const o = el('option', '', String(t.title).replace(/^get /, '')); o.value = t.name; return o; }));
+      if (shown.some((t) => t.name === picked)) sel.value = picked;
+      pick(tools.find((t) => t.name === sel.value));
+    };
+    find.oninput = fill;
+    sel.onchange = () => { picked = sel.value; pick(tools.find((t) => t.name === sel.value)); };
+    function pick(t) {
+      body.replaceChildren();
+      if (!t) { body.appendChild(el('div', 'rh-muted', 'Nothing matches.')); return; }
+      if (t.description) body.appendChild(el('div', 'rh-muted rh-clamp', t.description));
+      toolForm(t, body);
+    }
+    c.append(find, sel, body);
+    fill();
+    return c;
+  }
+
+  function toolForm(t, row) {
       const inputs = {};
       const accounts = (data && data.accounts) || [];
       for (const p of t.params || []) {
@@ -231,11 +287,6 @@ export async function renderRobinhoodPage(main, { api }) {
         go.disabled = false;
       };
       row.append(go, out);
-      list.appendChild(row);
-    }
-    if (!list.children.length) list.appendChild(el('div', 'rh-muted', 'No read-only tools yet.'));
-    c.appendChild(list);
-    return c;
   }
 
   function draw() {
@@ -250,14 +301,21 @@ export async function renderRobinhoodPage(main, { api }) {
       return;
     }
     if (!data) { mainCol.appendChild(el('div', 'rh-muted', 'Loading…')); return; }
-    mainCol.appendChild(el('div', 'rh-muted', `Read ${new Date(data.at * 1000).toLocaleTimeString()}.`));
+    const title = (s) => (s.label || label(s.tool)).replace(/^get /, '');
+    const empty = [];
+    const wide = el('div', 'rh-cards');
     for (const s of data.sections || []) {
+      if (s.ok && isEmpty(s.text)) { empty.push(title(s)); continue; }
       const c = el('div', 'rh-card');
-      c.appendChild(el('h3', '', (s.label || label(s.tool)).replace(/^get /, '')));
+      if (isWide(s.text)) c.classList.add('rh-wide');
+      c.appendChild(el('h3', '', title(s)));
       c.appendChild(render(s.text, s.ok));
-      mainCol.appendChild(c);
+      wide.appendChild(c);
     }
-    if (!(data.sections || []).length) mainCol.appendChild(el('div', 'rh-muted', 'Nothing to show yet; try the list on the right.'));
+    mainCol.appendChild(wide);
+    const foot = `Read ${new Date(data.at * 1000).toLocaleTimeString()}.` + (empty.length ? ` Nothing in: ${empty.join(', ')}.` : '');
+    mainCol.appendChild(el('div', 'rh-muted', foot));
+    if (!(data.sections || []).length) mainCol.appendChild(el('div', 'rh-muted', 'Nothing to show yet; try Look something up.'));
     side.appendChild(toolsCard());
   }
 

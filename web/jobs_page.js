@@ -51,6 +51,16 @@ const CSS = `
 .jb-kit { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; }
 .jb-kit a { color:var(--accent); }
 .jb-kit pre { white-space:pre-wrap; font:inherit; font-size:12px; margin:6px 0 0; padding:8px; border-radius:8px; background:var(--bg); border:1px solid var(--border); width:100%; max-height:320px; overflow:auto; }
+.jb-side { gap:8px; }
+.jb-side .jb-card { padding:9px 12px; }
+.jb-fold > h3 { cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.jb-fold > h3::after { content:'▾'; font-size:11px; transition:transform .15s; }
+.jb-fold.shut > h3 { margin-bottom:0; }
+.jb-fold.shut > h3::after { transform:rotate(-90deg); }
+.jb-fold.shut > :not(h3) { display:none !important; }
+.jb-sites { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin-top:6px; font-size:12px; }
+.jb-sites a { color:var(--accent); text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jb-sites a:hover { text-decoration:underline; }
 @media (max-width: 980px) { .jb { grid-template-columns:1fr; } .jb-add { grid-template-columns:1fr 1fr; } }
 `;
 
@@ -565,10 +575,8 @@ export async function renderJobsPage(main, { api, state }) {
     // ── sign-up links for the common job sites (you make the accounts; Lumi never logs in) ──
     const sc = el('div', 'jb-card');
     sc.appendChild(el('h3', '', 'Sign up on job sites'));
-    sc.appendChild(el('div', 'jb-muted', 'Make a free account on the sites you use (with the email on your resume), then turn on '
-      + 'job alerts there so new listings reach your mail. Lumi never signs in for you.'));
-    const sl = el('ul', 'jb-muted');
-    sl.style.cssText = 'margin:6px 0 0;padding-left:18px';
+    sc.appendChild(el('div', 'jb-muted', 'Free accounts, with your resume email; then turn on job alerts. Lumi never signs in.'));
+    const sl = el('div', 'jb-sites');
     for (const [name, url, note, home] of [
       ['Handshake', 'https://app.joinhandshake.com/register', 'students and new grads; sign in with your school (KSU)',
         'https://app.joinhandshake.com/home'],
@@ -582,11 +590,10 @@ export async function renderJobsPage(main, { api, state }) {
       ['Built In', 'https://builtin.com/jobs', 'tech jobs by city'],
       ['EmployGeorgia', 'https://employgeorgia.com/', 'Georgia\'s state job bank'],
       ['USAJOBS', 'https://www.usajobs.gov/', 'US federal jobs']]) {
-      const li = el('li');
-      li.appendChild(link(url, name));
-      if (home) { li.appendChild(el('span', '', ' · ')); li.appendChild(link(home, 'your home page')); }
-      li.appendChild(el('span', '', ` (${note})`));
-      sl.appendChild(li);
+      const a = link(url, name);
+      a.title = note;                                // the note shows on hover
+      sl.appendChild(a);
+      if (home) { const h = link(home, `${name} home`); h.title = 'Already signed up: your Handshake home page'; sl.appendChild(h); }
     }
     sc.appendChild(sl);
     side.appendChild(sc);
@@ -598,10 +605,10 @@ export async function renderJobsPage(main, { api, state }) {
     ac.appendChild(el('div', 'jb-muted', counts.length
       ? `From your job alerts (last 30 days): ${counts.map(([s, n]) => `${s} ${n}`).join(', ')}. Read ${ago(data.alerts_checked_at)}.`
       : 'No job-alert emails read yet.'));
-    ac.appendChild(el('div', 'jb-muted', 'Lumi doesn\'t log in to these sites (their rules forbid bots, and accounts get locked). '
-      + 'Instead, turn on job alerts there, sent to the Gmail/KSU mailbox Lumi reads, and every listing in them shows up under Matches, scored against your resume:'));
+    ac.appendChild(el('div', 'jb-muted', 'Turn on job alerts sent to the mail Lumi reads; every listing lands in Matches, scored. '
+      + 'Lumi never logs in to these sites.'));
     const ul = el('ul', 'jb-muted');
-    ul.style.cssText = 'margin:6px 0 0;padding-left:18px';
+    ul.style.cssText = 'margin:4px 0 0;padding-left:16px';
     for (const [name, url] of [['LinkedIn: Jobs → search → "Set alert"', 'https://www.linkedin.com/jobs/'],
       ['Handshake: Jobs → search → "Save search" with email on', 'https://app.joinhandshake.com/stu/postings'],
       ['Indeed: search → "Get new jobs for this search by email"', 'https://www.indeed.com/'],
@@ -616,10 +623,35 @@ export async function renderJobsPage(main, { api, state }) {
     // ── kits ──
     const kc = el('div', 'jb-card');
     kc.appendChild(el('h3', '', 'Application kits'));
-    kc.appendChild(el('div', 'jb-muted', 'Select jobs and press ✳ Make kits: Claude (your Claude Code sign-in, no API key) writes a resume '
-      + 'and cover letter tailored to each posting, using only facts from your resume, with [brackets] where something is missing. '
-      + 'Review them, then apply on the company\'s site yourself: Lumi never submits applications for you.'));
+    kc.appendChild(el('div', 'jb-muted', 'Select jobs, press ✳ Make kits: Claude writes a tailored resume and cover letter from '
+      + 'your resume\'s facts, [brackets] where something is missing. You review and apply; Lumi never submits.'));
     side.appendChild(kc);
+    foldSide();
+  }
+
+  // Each side card folds under its title; what you leave open is remembered on this browser.
+  const FOLD_KEY = 'lumi.jobs.open';
+  const OPEN_BY_DEFAULT = ['Resume'];
+  function foldSide() {
+    let open;
+    try { open = JSON.parse(localStorage.getItem(FOLD_KEY)); } catch { open = null; }
+    if (!Array.isArray(open)) open = OPEN_BY_DEFAULT;
+    for (const card of side.querySelectorAll(':scope > .jb-card')) {
+      const h = card.querySelector(':scope > h3');
+      if (!h) continue;
+      const name = h.textContent;
+      card.classList.add('jb-fold');
+      card.classList.toggle('shut', !open.includes(name));
+      h.tabIndex = 0;
+      h.setAttribute('role', 'button');
+      const toggle = () => {
+        card.classList.toggle('shut');
+        const now = [...side.querySelectorAll(':scope > .jb-fold:not(.shut) > h3')].map((x) => x.textContent);
+        try { localStorage.setItem(FOLD_KEY, JSON.stringify(now)); } catch { /* private mode */ }
+      };
+      h.onclick = toggle;
+      h.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    }
   }
 
   searchBtn.onclick = async () => {
