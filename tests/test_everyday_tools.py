@@ -56,7 +56,8 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
                      "sing_song", "music_compose", "music_analyze", "music_generate",
                      "calendar_next_event",
                      "find_jobs", "job_applications", "track_job_application", "update_job_application",
-                     "make_application_kit", "fill_job_application"}
+                     "make_application_kit", "fill_job_application",
+                     "run_trade_scanner"}
     agents = agent_tools.EVERYDAY_TOOL_AGENT
     assert {n for n, a in agents.items() if a == "research"} == {
         "summarize_meeting", "extract_action_items", "draft_follow_up_email", "find_local_deals"}

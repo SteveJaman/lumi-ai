@@ -739,6 +739,8 @@ class SocketIOServer:
         job_tracker.register(r, self)           # /api/jobs* (host-only job tracker)
         from modules import robinhood
         robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
+        from modules import trading_scanner
+        trading_scanner.register(r, self)       # /api/robinhood/signals (preview-only signal scans)
         from modules import island_remote
         island_remote.register(r, self)         # /api/island/remote (host-only)
         from modules import diagnostics

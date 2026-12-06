@@ -303,7 +303,8 @@ class _Session(mcp_client.HttpServer):
 
 def _run(user: Any, calls) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Connect, list the read tools, then run the calls. `calls` is a list of (tool, args), or an async
-    plan(tools, do) where `await do(tool, args, label)` runs one call and returns its row.
+    plan(tools, do) where `await do(tool, args, label, raw=False)` runs one call and returns its row
+    (raw=True: the row's text is the whole answer, not the display-capped one).
     (tools, [{tool, label, ok, text}])."""
     token = access_token(user)
 
@@ -313,11 +314,14 @@ def _run(user: Any, calls) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             await s.connect(30)
             out = []
 
-            async def do(name, args=None, label=None):
+            async def do(name, args=None, label=None, raw=False):
                 try:
                     res = await s.call_tool(name, args or {})
                     text = mcp_client.format_result(res)
                     row = {"tool": name, "ok": not text.startswith("Error"), "text": text}
+                    if raw and row["ok"]:            # the whole answer (format_result caps it for display)
+                        row["text"] = "\n".join(str(c.get("text") or "") for c in res.get("content") or []
+                                                if isinstance(c, dict) and c.get("type") == "text") or text
                 except mcp_client.MCPError as e:
                     row = {"tool": name, "ok": False, "text": str(e)}
                 row["label"] = label or name.replace("_", " ")

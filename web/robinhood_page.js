@@ -289,6 +289,62 @@ export async function renderRobinhoodPage(main, { api }) {
       row.append(go, out);
   }
 
+  // Signals (modules/trading_scanner.py): a preview-only scan; matches are PREVIEWED, never ordered.
+  let sig = null;
+  let sigMsg = '';
+  async function loadSignals() {
+    try { sig = (await api('/api/robinhood/signals')).log; } catch (e) { sigMsg = e.message; }
+  }
+  function signalsCard() {
+    const c = el('div', 'rh-card rh-wide');
+    const head = el('div');
+    head.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px';
+    const h = el('h3', '', 'Signals (preview only)');
+    h.style.margin = '0';
+    const go = el('button', 'btn btn-sm', 'Scan now');
+    go.style.marginLeft = 'auto';
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = 'Scanning…'; sigMsg = '';
+      try { sig = (await api('/api/robinhood/signals', { method: 'POST', csrf: true, body: {} })).log; }
+      catch (e) { sigMsg = e.message; }
+      draw();
+    };
+    head.append(h, go);
+    c.appendChild(head);
+    if (sigMsg) c.appendChild(el('div', 'rh-err', sigMsg));
+    if (!sig) {
+      c.appendChild(el('div', 'rh-muted', 'EMA20 / VWAP / RSI14 on 15-minute and daily bars. Nothing is ever ordered; press Scan now.'));
+      return c;
+    }
+    const plan = sig.normalized_execution_plan || {};
+    c.appendChild(el('div', 'rh-muted',
+      `${new Date(sig.timestamp_utc).toLocaleString()} · ${plan.mode || ''} · ${sig.account_verified || 'no agentic account'}` +
+      ` · buying power $${sig.buying_power_usd ?? '—'}` + (sig.halted ? ` · ${sig.halted}` : '')));
+    const tw = el('div', 'rh-tw');
+    const t = el('table', 'rh-t');
+    const cols = ['ticker', 'side', 'status', 'limit_price', 'notional_usd', 'take_profit_target', 'stop_loss_trigger'];
+    const hr = el('tr');
+    for (const k of cols) hr.appendChild(el('th', '', label(k).replace(/ usd$| target$| trigger$/, '')));
+    t.appendChild(hr);
+    for (const r of sig.executions || []) {
+      const tr = el('tr');
+      tr.title = r.reason || '';
+      for (const k of cols) {
+        const td = el('td', '', r[k] ?? '—');
+        if (k === 'status' && r.status === 'PREVIEWED') td.style.cssText = 'color:#3ddc84;font-weight:700';
+        tr.appendChild(td);
+      }
+      t.appendChild(tr);
+    }
+    tw.appendChild(t);
+    c.appendChild(tw);
+    const d = el('details');
+    d.appendChild(el('summary', 'rh-muted', 'JSON log (hover a row for its reason)'));
+    d.appendChild(el('pre', '', JSON.stringify(sig, null, 2)));
+    c.appendChild(d);
+    return c;
+  }
+
   function draw() {
     mainCol.replaceChildren();
     side.replaceChildren(accountCard());
@@ -304,6 +360,7 @@ export async function renderRobinhoodPage(main, { api }) {
     const title = (s) => (s.label || label(s.tool)).replace(/^get /, '');
     const empty = [];
     const wide = el('div', 'rh-cards');
+    wide.appendChild(signalsCard());
     for (const s of data.sections || []) {
       if (s.ok && isEmpty(s.text)) { empty.push(title(s)); continue; }
       const c = el('div', 'rh-card');
@@ -321,5 +378,6 @@ export async function renderRobinhoodPage(main, { api }) {
 
   refreshBtn.onclick = async () => { refreshBtn.disabled = true; await load(true); refreshBtn.disabled = false; };
   draw();
+  await loadSignals();
   await load(false);
 }

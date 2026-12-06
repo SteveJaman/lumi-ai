@@ -48,6 +48,11 @@ def install(signals=None) -> None:
     except Exception as e:
         print(f"[jobs] tracker not started ({type(e).__name__}: {e}).")
     try:
+        from modules import trading_scanner
+        trading_scanner.install()             # weekday preview scans; never orders anything
+    except Exception as e:
+        print(f"[signals] scanner not started ({type(e).__name__}: {e}).")
+    try:
         phone_relay.install()
     except Exception as e:
         print(f"[phone] relay not started ({type(e).__name__}: {e}).")
