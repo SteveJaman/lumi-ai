@@ -50,6 +50,42 @@ const STYLE = `
 .act-list li.act-col { flex-direction:column; align-items:stretch; }
 .act-scroll { max-height:220px; overflow-y:auto; }
 .act-code { font-family:ui-monospace,monospace; font-size:12px; user-select:all; word-break:break-all; }
+.hx-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.hx-head h4 { margin:0; }
+.hx-tabs { display:flex; gap:4px; }
+.hx-tab { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid transparent;
+  background:none; color:var(--text-dim); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.hx-tab:hover { background:var(--bg-hover); }
+.hx-tab.on { color:var(--text); background:var(--bg-elev); border-color:var(--border); }
+.hx-count { min-width:20px; padding:0 6px; border-radius:999px; font-size:11.5px; line-height:18px; text-align:center;
+  background:var(--bg-inset); color:var(--text-dim); }
+.hx-tab[data-tab="live"].on .hx-count { background:#e5484d; color:#fff; }
+.hx-src { color:var(--text-mute); font-size:12px; margin-left:auto; }
+.hx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:18px 14px; }
+.hx-video { display:block; color:inherit; text-decoration:none; min-width:0; border-radius:10px; }
+.hx-video:hover .hx-thumb img { transform:scale(1.03); }
+.hx-video:hover .hx-title { color:var(--accent); }
+.hx-thumb { position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:var(--bg-inset); }
+.hx-thumb img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .2s ease; }
+.hx-thumb img.hx-thumb-avatar { object-fit:contain; padding:14%; }
+.hx-topic { position:absolute; top:6px; left:6px; max-width:70%; padding:2px 7px; border-radius:5px; font-size:11px;
+  background:rgba(0,0,0,.66); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hx-badge { position:absolute; right:6px; bottom:6px; padding:2px 6px; border-radius:5px; font-size:11.5px; font-weight:600;
+  background:rgba(0,0,0,.72); color:#fff; font-variant-numeric:tabular-nums; }
+.hx-badge.live { background:#e5484d; }
+.hx-meta { display:flex; gap:10px; margin-top:9px; align-items:flex-start; }
+.hx-avatar { width:32px; height:32px; border-radius:50%; flex:0 0 auto; object-fit:cover; background:var(--bg-inset); }
+.hx-avatar--blank { display:inline-flex; align-items:center; justify-content:center; font-weight:600; color:var(--text-dim); }
+.hx-text { min-width:0; }
+.hx-title { font-size:13.5px; font-weight:600; line-height:1.35; color:var(--text);
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.hx-channel { font-size:12.5px; color:var(--accent); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hx-line { font-size:12px; color:var(--text-mute); margin-top:1px; }
+.hx-line.live { color:#e5484d; }
+.hx-empty { color:var(--text-mute); font-size:13px; padding:18px 0; text-align:center; }
+.hx-all { margin-top:12px; }
+.hx-more { margin-top:12px; }
+@media (prefers-reduced-motion: reduce) { .hx-thumb img { transition:none; } }
 `;
 
 function injectStyle() {
@@ -187,14 +223,33 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   api('/api/calendar/feeds').then((r) => drawFeeds(r.feeds)).catch(() => {});
 
   // ── Holodex: who you follow is live (modules/holodex.py) ──
-  const sCard = el('div', 'act-card');
-  const hHead = el('div', 'act-row');
+  // Laid out like holodex.net: Live / Upcoming tabs over a grid of 16:9 thumbnails, each with
+  // its topic and a live-time badge, then avatar, title, channel and "Live now · N watching".
+  const sCard = el('div', 'act-card hx');
+  const hHead = el('div', 'hx-head');
   hHead.appendChild(el('h4', '', 'Holodex'));
-  const hRe = el('button', 'btn btn-sm', 'Refresh');
+  const hTabs = el('div', 'hx-tabs');
+  hTabs.setAttribute('role', 'tablist');
+  let hTab = 'live', hAll = false;
+  const tabBtn = (id, label) => {
+    const b = el('button', 'hx-tab');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.dataset.tab = id;
+    b.append(document.createTextNode(label), el('span', 'hx-count', '0'));
+    b.onclick = () => { hTab = id; hAll = false; drawSports(); };
+    hTabs.appendChild(b);
+    return b;
+  };
+  const tLive = tabBtn('live', 'Live'), tUp = tabBtn('upcoming', 'Upcoming');
+  const hSrc = el('span', 'hx-src');
+  const hRe = el('button', 'btn btn-sm btn-ghost', '↻');
+  hRe.title = 'Refresh';
+  hRe.setAttribute('aria-label', 'Refresh Holodex');
   hRe.onclick = () => holo({ action: 'refresh' });
-  hHead.appendChild(hRe);
+  hHead.append(hTabs, hSrc, hRe);
   sCard.appendChild(hHead);
-  const hBody = el('div', 'act-scroll');
+  const hBody = el('div', 'hx-body');
   sCard.appendChild(hBody);
   const hChans = el('ul', 'act-list');
   const hForm = el('div', 'act-form');
@@ -203,7 +258,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   hAdd.onclick = () => { if (hIn.value.trim()) holo({ action: 'add', channel: hIn.value.trim() }).then((ok) => { if (ok) hIn.value = ''; }); };
   hForm.append(hIn, hAdd);
   const hOrgs = el('div', 'act-muted');
-  const hDetails = el('details');
+  const hDetails = el('details', 'hx-more');
   hDetails.appendChild(el('summary', 'act-muted', 'Channels and orgs'));
   hDetails.append(hChans, hForm, hOrgs);
   sCard.appendChild(hDetails);
@@ -223,46 +278,89 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     }
     hOrgs.textContent = `When Holodex can't share your favorites and no channels are added: ${(c.orgs || []).join(', ') || 'none'}.`;
   }
-  const hm = (t) => {
-    const d = Math.round((t - Date.now() / 1000) / 60);
-    return d <= 0 ? 'any minute' : d < 60 ? `in ${d} min` : new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const VID = /^[0-9A-Za-z_-]{6,20}$/;
+  const PHOTO = /^https:\/\/[^/]*(ggpht|googleusercontent|ytimg)\.com\//;
+  const elapsed = (t) => {
+    const s = Math.max(0, Math.floor(Date.now() / 1000 - t));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
   };
-  function streamRow(r, live) {
-    const li = el('li');
-    if (/^https:\/\/[^/]*(ggpht|googleusercontent|ytimg)\.com\//.test(r.photo || '')) {
-      const img = el('img'); img.src = r.photo; img.alt = ''; img.loading = 'lazy';
-      img.style.cssText = 'width:28px;height:28px;border-radius:50%;flex:0 0 auto';
-      li.appendChild(img);
+  const until = (t) => {
+    const d = Math.round((t - Date.now() / 1000) / 60);
+    if (d <= 0) return 'Starting soon';
+    if (d < 60) return `In ${d} min`;
+    const when = new Date(t * 1000);
+    const day = when.toDateString() === new Date().toDateString() ? '' : `${when.toLocaleDateString([], { weekday: 'short' })} `;
+    return `${day}${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  };
+  const topicName = (t) => String(t || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  function videoCard(r, live) {
+    const a = el('a', 'hx-video');
+    if (r.id && VID.test(r.id)) { a.href = `https://www.youtube.com/watch?v=${r.id}`; a.target = '_blank'; a.rel = 'noopener'; }
+    a.title = `${r.title}\n${r.channel}`;
+    const th = el('div', 'hx-thumb');
+    if (r.id && VID.test(r.id)) {
+      const img = el('img'); img.src = `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`; img.alt = ''; img.loading = 'lazy';
+      // No medium thumbnail yet: try the large one, then the channel avatar.
+      img.onerror = () => {
+        if (!img.dataset.retry) { img.dataset.retry = '1'; img.src = `https://i.ytimg.com/vi/${r.id}/hqdefault.jpg`; }
+        else if (PHOTO.test(r.photo || '') && img.src !== r.photo) { img.src = r.photo; img.classList.add('hx-thumb-avatar'); }
+        else img.remove();
+      };
+      th.appendChild(img);
     }
-    const left = el('div'); left.style.flex = '1';
-    left.appendChild(el('b', '', r.channel));
-    left.appendChild(el('div', 'act-muted', r.title));
-    li.appendChild(left);
-    li.appendChild(el('span', live ? 'act-k-error' : 'act-muted', live ? `● ${r.viewers ? r.viewers.toLocaleString() : 'live'}` : hm(r.start)));
-    const w = el('a', 'btn btn-sm', live ? 'Watch' : 'Open');
-    w.href = r.url; w.target = '_blank'; w.rel = 'noopener';
-    li.appendChild(w);
-    return li;
+    if (r.topic) th.appendChild(el('span', 'hx-topic', topicName(r.topic)));
+    th.appendChild(el('span', `hx-badge${live ? ' live' : ''}`, live ? (r.start ? elapsed(r.start) : 'LIVE') : until(r.start)));
+    a.appendChild(th);
+    const meta = el('div', 'hx-meta');
+    if (PHOTO.test(r.photo || '')) {
+      const av = el('img', 'hx-avatar'); av.src = r.photo; av.alt = ''; av.loading = 'lazy';
+      meta.appendChild(av);
+    } else {
+      meta.appendChild(el('span', 'hx-avatar hx-avatar--blank', (r.channel || '?').slice(0, 1)));
+    }
+    const text = el('div', 'hx-text');
+    text.appendChild(el('div', 'hx-title', r.title));
+    text.appendChild(el('div', 'hx-channel', r.channel));
+    const line = el('div', `hx-line${live ? ' live' : ''}`);
+    line.textContent = live ? `Live now${r.viewers ? ` · ${r.viewers.toLocaleString()} watching` : ''}` : `Starts ${until(r.start).replace(/^In /, 'in ')}`;
+    text.appendChild(line);
+    meta.appendChild(text);
+    a.appendChild(meta);
+    return a;
   }
   function drawSports() {
     hBody.innerHTML = '';
     const h = snap && snap.holodex;
     if (!h) {
+      hTabs.hidden = true;
       hBody.appendChild(el('div', 'act-muted', 'Sign in at holodex.net, open the account icon → Account Settings, copy your API key into .env as HOLODEX_API_KEY, then restart Lumi.'));
       return;
     }
+    hTabs.hidden = false;
+    const live = h.live || [], up = h.upcoming || [];
+    tLive.lastChild.textContent = String(live.length);
+    tUp.lastChild.textContent = String(up.length);
+    for (const b of [tLive, tUp]) {
+      const on = b.dataset.tab === hTab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    }
+    hSrc.textContent = { favorites: `${h.favorites} favorites`, channels: 'Your channels', orgs: 'Hololive · Phase Connect' }[h.source] || '';
     if (h.error) hBody.appendChild(el('div', 'act-k-error', h.error));
-    const src = { favorites: `your ${h.favorites} Holodex favorites`, channels: 'your channels', orgs: 'Hololive / Phase Connect' }[h.source] || '';
-    if (src) hBody.appendChild(el('div', 'act-muted', `From ${src}`));
-    const ul = el('ul', 'act-list');
-    for (const r of h.live || []) ul.appendChild(streamRow(r, true));
-    if (!(h.live || []).length) ul.appendChild(el('li', 'act-muted', h.checked ? 'Nobody live right now.' : 'Checking…'));
-    hBody.appendChild(ul);
-    if ((h.upcoming || []).length) {
-      hBody.appendChild(el('div', 'act-muted', 'Coming up'));
-      const up = el('ul', 'act-list');
-      for (const r of h.upcoming.slice(0, 6)) up.appendChild(streamRow(r, false));
-      hBody.appendChild(up);
+    const rows = hTab === 'live' ? live : up;
+    if (!rows.length) {
+      hBody.appendChild(el('div', 'hx-empty', !h.checked ? 'Checking…' : hTab === 'live' ? 'Nobody you follow is live right now.' : 'Nothing scheduled soon.'));
+      return;
+    }
+    const LIMIT = 8;
+    const grid = el('div', 'hx-grid');
+    for (const r of hAll ? rows : rows.slice(0, LIMIT)) grid.appendChild(videoCard(r, hTab === 'live'));
+    hBody.appendChild(grid);
+    if (rows.length > LIMIT) {
+      const more = el('button', 'btn btn-sm btn-ghost hx-all', hAll ? 'Show less' : `Show all ${rows.length}`);
+      more.onclick = () => { hAll = !hAll; drawSports(); };
+      hBody.appendChild(more);
     }
   }
   holo();
@@ -455,8 +553,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   } else {
     const tRow = el('div', 'act-row');
     tRow.style.alignItems = 'stretch';
-    for (const c of [tCard, cCard, sCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
-    tools.append(rCard, tRow);
+    for (const c of [tCard, cCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
+    tools.append(rCard, tRow, sCard);
   }
   function drawTools() {
     if (quick) { drawShelf(); drawClips(); } else { drawTimers(); drawDue(); drawSports(); }
@@ -760,7 +858,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     draw();
   };
   document.addEventListener('keydown', onKey);
-  const tick = setInterval(draw, 30000);           // "x min ago" and the calendar badge stay fresh
+  const tick = setInterval(() => { draw(); if (!quick) drawSports(); }, 30000);   // "x min ago", badges, live times
   const tickTimers = setInterval(() => { if (snap && (snap.timers || []).length) drawTimers(); }, 1000);
   return () => {
     clearInterval(tick);
