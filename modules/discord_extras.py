@@ -1,0 +1,121 @@
+"""The parts of Lumi's Discord presence that don't need a Discord connection.
+
+modules/discordClient.py uses these; keeping them here lets them be tested without discord.py:
+
+- mood_of / reaction_for: the mood tag of a reply ("[happy] ...") and the emoji she reacts with
+- for_discord: the reply text as Discord shows it (mood tags removed; the reaction carries them)
+- addressed_text: whether a message is for her (her channel, or an @mention elsewhere) and its
+  text without the mention
+- presence_for: her status line (in voice, listening to Spotify, thinking, or her mood)
+- split_message: Discord's 2000-character limit, split on line breaks where possible
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Iterable, List, Optional, Tuple
+
+# The emoji she reacts with for each mood tag. Tags not listed get no reaction.
+MOOD_EMOJI = {
+    "happy": "😊", "delighted": "😄", "excited": "🤩", "satisfied": "😌", "grateful": "🥰",
+    "proud": "😤", "confident": "😎", "hopeful": "🤞", "optimistic": "🌤️",
+    "calm": "🍵", "relaxed": "😌", "soft tone": "🌙", "whispering": "🤫",
+    "curious": "🧐", "surprised": "😮", "gasping": "😲", "confused": "😵‍💫",
+    "uncertain": "🤔", "doubtful": "🤨",
+    "sarcastic": "😏", "smug": "😏", "disdainful": "🙄", "contemptuous": "🙄", "indifferent": "😐",
+    "sad": "🥺", "unhappy": "😞", "disappointed": "😞", "lonely": "🫂", "moved": "🥹",
+    "crying loudly": "😭", "sobbing": "😭", "nostalgic": "🌅", "regretful": "😔",
+    "angry": "😠", "upset": "😣", "frustrated": "😤", "annoyed": "😒",
+    "nervous": "😬", "anxious": "😰", "worried": "😟", "scared": "😨", "embarrassed": "😳",
+    "sympathetic": "🫶", "compassionate": "🫶", "empathetic": "🫶",
+    "bored": "🥱", "sleepy": "😴", "yawning": "🥱", "sighing": "😮‍💨",
+    "laughing": "😂", "chuckling": "😆", "determined": "💪", "shouting": "📢",
+}
+
+# Words for her status line ("Feeling curious").
+_STATUS_WORD = {"smug": "smug", "sarcastic": "a bit smug", "bored": "bored", "sleepy": "sleepy",
+                "yawning": "sleepy", "chuckling": "giggly", "laughing": "giggly"}
+
+_TAG = re.compile(r"\[([^\]\n]{1,40})\]")
+_KNOWN = set(MOOD_EMOJI) | {"break", "long-break", "emphasis", "in a hurry tone", "screaming",
+                             "panting", "groaning", "snoring", "clear throat", "guilty", "ashamed",
+                             "jealous", "envious", "pessimistic", "resigned", "hysterical",
+                             "depressed", "disgusted", "audience laughing", "background laughter"}
+
+DISCORD_LIMIT = 2000
+
+
+def mood_of(text: str) -> Optional[str]:
+    """The first mood tag in a reply, lower-cased, or None."""
+    for m in _TAG.finditer(text or ""):
+        tag = m.group(1).strip().lower()
+        if tag in _KNOWN:
+            return tag
+    return None
+
+
+def reaction_for(tag: Optional[str]) -> Optional[str]:
+    return MOOD_EMOJI.get((tag or "").lower())
+
+
+def for_discord(text: str) -> str:
+    """The reply without its mood and voice tags, tidied; the original text if nothing is left."""
+    out = _TAG.sub(lambda m: "" if m.group(1).strip().lower() in _KNOWN else m.group(0), text or "")
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r" +([,.!?…])", r"\1", out)
+    out = "\n".join(line.strip() for line in out.splitlines())
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    return out or (text or "").strip()
+
+
+def addressed_text(content: str, *, channel_id: int, home_channel_id: int, bot_id: int,
+                   mentioned_ids: Iterable[int], is_dm: bool = False) -> Optional[str]:
+    """The message's text if it's for her, else None.
+
+    For her: anything in her home channel, or an @mention of her in any other channel of a
+    server she's in. Direct messages are not answered. The mention itself is taken out."""
+    if is_dm:
+        return None
+    mentioned = bot_id in set(mentioned_ids or ())
+    if not (home_channel_id and channel_id == home_channel_id) and not mentioned:
+        return None
+    text = re.sub(rf"<@!?{int(bot_id)}>", "", content or "").strip() if bot_id else (content or "").strip()
+    return text or None
+
+
+def presence_for(*, thinking: bool = False, voice_humans: int = 0, voice_channel: str = "",
+                 track: Optional[dict] = None, mood: Optional[str] = None) -> Tuple[str, str]:
+    """(kind, text) for her Discord status. kind is one of: playing, listening, custom.
+
+    Priority: thinking, in voice, Spotify playing, her mood, idle."""
+    if thinking:
+        return "custom", "💭 thinking…"
+    if voice_humans > 0:
+        who = "1 person" if voice_humans == 1 else f"{voice_humans} people"
+        where = f" in #{voice_channel}" if voice_channel else ""
+        return "custom", f"🎙️ in voice with {who}{where}"[:128]
+    if track and track.get("playing") and track.get("title"):
+        artists = track.get("artists") or ""
+        return "listening", (f"{track['title']} — {artists}" if artists else track["title"])[:128]
+    if mood:
+        word = _STATUS_WORD.get(mood, mood)
+        emoji = reaction_for(mood) or "✨"
+        return "custom", f"{emoji} feeling {word}"[:128]
+    return "custom", "✨ hanging out"
+
+
+def split_message(text: str, limit: int = DISCORD_LIMIT - 100) -> List[str]:
+    """Split text into chunks under the limit, preferring line breaks, then spaces."""
+    text = (text or "").strip()
+    chunks: List[str] = []
+    while len(text) > limit:
+        cut = text.rfind("\n", 0, limit)
+        if cut < limit // 3:
+            cut = text.rfind(" ", 0, limit)
+        if cut < limit // 3:
+            cut = limit
+        chunks.append(text[:cut].rstrip())
+        text = text[cut:].strip()
+    if text:
+        chunks.append(text)
+    return chunks

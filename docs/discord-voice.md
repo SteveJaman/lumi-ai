@@ -153,6 +153,41 @@ Roster is refreshed via `on_voice_state_update` whenever anyone joins,
 leaves, or moves in a guild the bot is connected to. The roster never
 goes stale.
 
+## Text chat, slash commands and her status
+
+The pieces that don't need a connection live in `modules/discord_extras.py` (tested in
+`tests/test_discord_extras.py`).
+
+**Who she answers.** Everything in her home channel (`DISCORD_CHANNEL_ID`), and an
+@mention of her in any other channel of a server she's in (the mention is taken out of
+the text). Other bots and direct messages are ignored. Messages, @mentions and `/ask` all
+go through the same rate limit (10 a minute per person) and injection filter.
+
+**While she thinks.** The channel shows "Lumi is typing…" until her reply is sent (at most
+2 minutes); `/ask` shows Discord's "Lumi is thinking…" and, if no reply comes, says she
+got distracted.
+
+**Her replies.** A reply to your message, without the mood tags (`[happy]`, `[smug]`, …).
+The mood shows as a reaction on your message instead (😊, 😏, 🧐, 😴, …). `/ask` answers
+quote the question and lead with the mood emoji.
+
+**Slash commands** (synced to each server when she starts, so they show at once):
+
+| Command | What it does |
+|---|---|
+| `/ask question` | Ask her something from any channel |
+| `/join`, `/leave` | Join your voice channel / leave it (`!join`, `!leave` still work) |
+| `/mood` | Her mood: the last mood tag plus energy, curiosity, smugness and annoyance bars |
+| `/nowplaying` | What's playing on her Spotify, with the cover |
+
+Slash commands need the bot invited with the **`applications.commands`** scope as well as
+`bot`. If the log says "slash command sync failed … Missing Access", re-invite it from the
+Developer Portal (OAuth2 > URL Generator: `bot` + `applications.commands`).
+
+**Her status** (refreshed every 30 s and on every change), first match wins:
+"💭 thinking…", "🎙️ in voice with 2 people in #channel", "Listening to *song — artist*"
+from Spotify, "😏 feeling smug" from her last mood, else "✨ hanging out".
+
 ## Setup
 
 ### Required `.env`
@@ -166,8 +201,8 @@ DISCORD_CHANNEL_ID=000000000000000000
 `DISCORD_VOICE_CHANNEL_ID` is optional — if set, the bot auto-joins on
 boot. Manual `!join` / `!leave` always work.
 
-`DISCORD_CHANNEL_ID` is for the text channel where the bot reads chat
-messages.
+`DISCORD_CHANNEL_ID` is her home text channel: she reads every message there. Elsewhere
+she answers only when @mentioned.
 
 ### Dependencies
 
@@ -335,7 +370,8 @@ process.
 
 | File | Role |
 |---|---|
-| `modules/discordClient.py` | The whole voice bridge |
+| `modules/discordClient.py` | The whole voice bridge, text chat, slash commands and status |
+| `modules/discord_extras.py` | Mood reactions, reply cleanup, @mention handling, status text |
 | `modules/signals.py` | `voice_context` and `last_voice_speaker` live here |
 | `modules/prompter.py` | Injects the voice context block |
 | `config/lumi.yaml` | The "GROUP AWARENESS" persona rule |

@@ -28,6 +28,7 @@ from faster_whisper import WhisperModel
 
 from modules.module import Module
 from modules.log_hub import emit as hub_emit
+from modules import discord_extras as dx
 from constants import DATA_ROOT
 
 if sys.stdout.encoding.lower() != 'utf-8':
@@ -51,6 +52,11 @@ import time as _time
 
 RATE_WINDOW_SECONDS = 60
 RATE_MAX_MESSAGES = 10
+
+# How long "Lumi is typing…" (or a /ask "thinking…") lasts if no reply comes.
+REPLY_WAIT_SECONDS = 120
+# How often her Discord status is refreshed (Discord allows ~5 changes per 20 s).
+PRESENCE_EVERY_SECONDS = 30
 
 _INJECTION_PATTERNS = [
     _re.compile(r"\bignore\s+(?:all\s+|the\s+)?previous\s+instructions\b",
@@ -496,6 +502,149 @@ class DiscordClient(Module):
         self._tts_file_counter = itertools.count()
         self._rate_buckets = {}   # user_id -> list[timestamp]
 
+        # Where the next reply goes: {"channel_id", "message_id", "interaction"} (bot loop only).
+        self._route = None
+        self._reply_event = None     # set when the reply is sent: ends typing / thinking
+        self._thinking = False
+        self._last_mood = None       # last mood tag in one of her replies
+        self._presence = None        # (kind, text) last sent to Discord
+        self._track = None           # Spotify now playing, cached for the status line
+        self._track_at = 0.0
+        self._synced = False         # slash commands synced to the servers
+
+    # ─── who gets through ──────────────────────────────────────────
+
+    def _admit(self, user_id, user_name, content) -> bool:
+        """Rate limit and injection filter, shared by messages, @mentions and /ask."""
+        now = _time.time()
+        bucket = self._rate_buckets.setdefault(user_id, [])
+        bucket[:] = [t for t in bucket if now - t < RATE_WINDOW_SECONDS]
+        if len(bucket) >= RATE_MAX_MESSAGES:
+            hub_emit(self.signals, "discord",
+                     f"rate limit: dropped message from {user_name} "
+                     f"({len(bucket)} in {RATE_WINDOW_SECONDS}s)", level="warn")
+            return False
+        bucket.append(now)
+        if _looks_like_injection(content):
+            hub_emit(self.signals, "discord",
+                     f"injection pattern blocked from {user_name}: {content[:120]!r}", level="warn")
+            return False
+        return True
+
+    def _hand_to_lumi(self, user_id, user_name, content, route, typing_channel=None):
+        """Queue a Discord message for Lumi and show that she's working on it."""
+        hub_emit(self.signals, "discord", f"[text] {user_name}: {content}")
+        self._route = route
+        self.signals.last_discord_user_id = user_id
+        self.signals.last_discord_message_id = route.get("message_id")
+        self.signals.add_message("user", f"{user_name}: {content}")
+        self.signals.new_message = True
+        self._wait_for_reply(typing_channel, route)
+
+    def _wait_for_reply(self, typing_channel, route):
+        """Typing indicator (or the /ask "thinking…") until the reply is sent or time runs out."""
+        if self._reply_event is not None:
+            self._reply_event.set()
+        ev = asyncio.Event()
+        self._reply_event = ev
+        self._thinking = True
+        self.bot.loop.create_task(self._update_presence())
+
+        async def _wait():
+            timed_out = False
+            try:
+                if typing_channel is not None:
+                    async with typing_channel.typing():
+                        await asyncio.wait_for(ev.wait(), REPLY_WAIT_SECONDS)
+                else:
+                    await asyncio.wait_for(ev.wait(), REPLY_WAIT_SECONDS)
+            except asyncio.TimeoutError:
+                timed_out = True
+            except Exception:
+                pass
+            if self._reply_event is ev:
+                self._reply_event = None
+                self._thinking = False
+                if timed_out and self._route is route:
+                    self._route = None
+                    inter = route.get("interaction")
+                    if inter is not None:
+                        try:
+                            await inter.followup.send("…I got distracted. Ask me again?")
+                        except Exception:
+                            pass
+                await self._update_presence()
+
+        self.bot.loop.create_task(_wait())
+
+    # ─── her status line ───────────────────────────────────────────
+
+    def _now_playing_cached(self):
+        if _time.time() - self._track_at < PRESENCE_EVERY_SECONDS - 2:
+            return self._track
+        self._track_at = _time.time()
+        try:
+            from modules import spotify
+            self._track = spotify.now_playing() if spotify.connected() else None
+        except Exception:
+            self._track = None
+        return self._track
+
+    async def _update_presence(self):
+        if not self.bot or self.bot.is_closed() or not self.bot.is_ready():
+            return
+        vctx = getattr(self.signals, "voice_context", None) or {}
+        humans = int(vctx.get("human_count") or 0) if vctx.get("active") else 0
+        track = None
+        if not humans and not self._thinking:
+            track = await asyncio.to_thread(self._now_playing_cached)
+        kind, text = dx.presence_for(thinking=self._thinking, voice_humans=humans,
+                                     voice_channel=vctx.get("channel_name", "") if humans else "",
+                                     track=track, mood=self._last_mood)
+        if (kind, text) == self._presence:
+            return
+        try:
+            if kind == "listening":
+                activity = discord.Activity(type=discord.ActivityType.listening, name=text)
+            else:
+                activity = discord.CustomActivity(name=text)
+            await self.bot.change_presence(activity=activity)
+            self._presence = (kind, text)
+        except Exception as e:
+            hub_emit(self.signals, "discord", f"status update failed: {e}", level="warn")
+
+    async def _presence_loop(self):
+        while not self.signals.terminate:
+            await self._update_presence()
+            await asyncio.sleep(PRESENCE_EVERY_SECONDS)
+
+    # ─── voice join / leave (shared by !join, /join and auto-join) ─
+
+    async def _join(self, guild, v_channel):
+        if guild.id in self.connections:
+            return "I'm already in a voice channel here. Use /leave first."
+        vc = await v_channel.connect(cls=voice_recv.VoiceRecvClient)
+        self.connections[guild.id] = vc
+        sink = LocalAudioSink(self.signals, self.bot.loop)
+        vc.listen(sink)
+        self._sinks[guild.id] = sink
+        await asyncio.sleep(0.5)                 # let the voice state settle first
+        await self._clear_server_voice_flags(vc, tag="join")
+        self._refresh_roster(vc)
+        self.bot.loop.create_task(self._update_presence())
+        return f"Joined {v_channel.name} and listening!"
+
+    async def _leave(self, guild):
+        vc = self.connections.get(guild.id)
+        if vc is None:
+            return "I'm not in a voice channel in this server."
+        await vc.disconnect()
+        del self.connections[guild.id]
+        self._sinks.pop(guild.id, None)
+        self._clear_voice_context()
+        self.bot.loop.create_task(self._update_presence())
+        return "Left the voice channel. Bye~"
+
     async def _clear_server_voice_flags(self, vc, tag=""):
         """Clear server-mute and server-deafen that would silently drop
         outgoing audio."""
@@ -658,6 +807,20 @@ class DiscordClient(Module):
             self.bot.loop.create_task(self._tts_playback_loop())
             self.bot.loop.create_task(self._tts_listener_loop())
             self.bot.loop.create_task(self._shutdown_watchdog())
+            self.bot.loop.create_task(self._presence_loop())
+
+            if not self._synced:
+                # Per-server sync shows the slash commands at once (a global sync takes up to an hour).
+                self._synced = True
+                for g in self.bot.guilds:
+                    try:
+                        self.bot.tree.copy_global_to(guild=g)
+                        await self.bot.tree.sync(guild=g)
+                    except Exception as e:
+                        hub_emit(self.signals, "discord",
+                                 f"slash command sync failed in {g.name}: {e}", level="warn")
+                hub_emit(self.signals, "discord",
+                         f"slash commands ready in {len(self.bot.guilds)} server(s)")
 
             if self.voice_channel_id:
                 try:
@@ -666,16 +829,9 @@ class DiscordClient(Module):
                         v_channel = await self.bot.fetch_channel(self.voice_channel_id)
 
                     if v_channel and isinstance(v_channel, discord.VoiceChannel):
-                        vc = await v_channel.connect(cls=voice_recv.VoiceRecvClient)
-                        self.connections[v_channel.guild.id] = vc
-                        sink = LocalAudioSink(self.signals, self.bot.loop)
-                        vc.listen(sink)
-                        self._sinks[v_channel.guild.id] = sink
+                        await self._join(v_channel.guild, v_channel)
                         hub_emit(self.signals, "discord",
                                  f"auto-connected to '{v_channel.name}'")
-                        await asyncio.sleep(0.5)
-                        await self._clear_server_voice_flags(vc, tag="auto-join")
-                        self._refresh_roster(vc)
                 except Exception as e:
                     hub_emit(self.signals, "discord",
                              f"auto-voice connection error: {e}",
@@ -683,53 +839,31 @@ class DiscordClient(Module):
 
         @self.bot.event
         async def on_message(message):
-            if message.author == self.bot.user:
+            if message.author.bot:          # herself and other bots: never a loop
                 return
 
             if message.content.startswith(self.bot.command_prefix):
                 await self.bot.process_commands(message)
                 return
 
-            channel_id = int(os.getenv("DISCORD_CHANNEL_ID", 0))
-            if not channel_id or message.channel.id != channel_id:
+            content = dx.addressed_text(
+                message.content,
+                channel_id=message.channel.id,
+                home_channel_id=int(os.getenv("DISCORD_CHANNEL_ID", 0) or 0),
+                bot_id=self.bot.user.id,
+                mentioned_ids=[u.id for u in message.mentions],
+                is_dm=message.guild is None,
+            )
+            if content is None:
                 return
 
             user_name = message.author.display_name
-            content = message.content.strip()
-            if not content:
+            if not self._admit(message.author.id, user_name, content):
                 return
-
-            # Phase 9.9 — rate limit per user.
-            user_id = message.author.id
-            now = _time.time()
-            bucket = self._rate_buckets.setdefault(user_id, [])
-            bucket[:] = [t for t in bucket if now - t < RATE_WINDOW_SECONDS]
-            if len(bucket) >= RATE_MAX_MESSAGES:
-                hub_emit(
-                    self.signals, "discord",
-                    f"rate limit: dropped message from {user_name} "
-                    f"({len(bucket)} in {RATE_WINDOW_SECONDS}s)",
-                    level="warn",
-                )
-                return
-            bucket.append(now)
-
-            # Phase 9.9 — injection filter.
-            if _looks_like_injection(content):
-                hub_emit(
-                    self.signals, "discord",
-                    f"injection pattern blocked from {user_name}: "
-                    f"{content[:120]!r}",
-                    level="warn",
-                )
-                return
-
-            hub_emit(self.signals, "discord",
-                     f"[text] {user_name}: {content}")
-            self.signals.last_discord_user_id = message.author.id
-            self.signals.last_discord_message_id = message.id
-            self.signals.add_message("user", f"{user_name}: {content}")
-            self.signals.new_message = True
+            self._hand_to_lumi(message.author.id, user_name, content,
+                               {"channel_id": message.channel.id, "message_id": message.id,
+                                "interaction": None},
+                               typing_channel=message.channel)
 
         @self.bot.event
         async def on_voice_state_update(member, before, after):
@@ -741,6 +875,7 @@ class DiscordClient(Module):
                 if member.guild.id != vc.guild.id:
                     continue
                 self._refresh_roster(vc)
+                self.bot.loop.create_task(self._update_presence())
 
         # ─── Voice commands ────────────────────────────────────────
 
@@ -748,29 +883,81 @@ class DiscordClient(Module):
         async def join(ctx):
             if not ctx.author.voice:
                 return await ctx.send("You're not in a voice channel right now.")
-            if ctx.guild.id in self.connections:
-                return await ctx.send("Already connected. Use !leave first.")
-            v_channel = ctx.author.voice.channel
-            vc = await v_channel.connect(cls=voice_recv.VoiceRecvClient)
-            self.connections[ctx.guild.id] = vc
-            sink = LocalAudioSink(self.signals, self.bot.loop)
-            vc.listen(sink)
-            self._sinks[ctx.guild.id] = sink
-            await self._clear_server_voice_flags(vc, tag="!join")
-            self._refresh_roster(vc)
-            await ctx.send(f"Joined {v_channel.name} and started listening!")
+            await ctx.send(await self._join(ctx.guild, ctx.author.voice.channel))
 
         @self.bot.command(name="leave")
         async def leave(ctx):
-            if ctx.guild.id in self.connections:
-                vc = self.connections[ctx.guild.id]
-                await vc.disconnect()
-                del self.connections[ctx.guild.id]
-                self._sinks.pop(ctx.guild.id, None)
-                self._clear_voice_context()
-                await ctx.send("Left the voice channel.")
-            else:
-                await ctx.send("Not connected in this server.")
+            await ctx.send(await self._leave(ctx.guild))
+
+        # ─── Slash commands ────────────────────────────────────────
+
+        tree = self.bot.tree
+
+        @tree.command(name="join", description="Lumi joins your voice channel and listens")
+        async def slash_join(inter: discord.Interaction):
+            voice = getattr(inter.user, "voice", None)
+            if inter.guild is None or not voice or not voice.channel:
+                return await inter.response.send_message("Hop into a voice channel first!", ephemeral=True)
+            await inter.response.defer(thinking=True)
+            await inter.followup.send(await self._join(inter.guild, voice.channel))
+
+        @tree.command(name="leave", description="Lumi leaves the voice channel")
+        async def slash_leave(inter: discord.Interaction):
+            if inter.guild is None:
+                return await inter.response.send_message("That only works in a server.", ephemeral=True)
+            await inter.response.defer(thinking=True)
+            await inter.followup.send(await self._leave(inter.guild))
+
+        @tree.command(name="ask", description="Ask Lumi something")
+        @discord.app_commands.describe(question="What do you want to ask her?")
+        async def slash_ask(inter: discord.Interaction, question: str):
+            question = (question or "").strip()[:1500]
+            name = getattr(inter.user, "display_name", inter.user.name)
+            if inter.guild is None:
+                return await inter.response.send_message("Ask me in a server channel~", ephemeral=True)
+            if not question or not self._admit(inter.user.id, name, question):
+                return await inter.response.send_message("Not right now. Try again in a minute.", ephemeral=True)
+            await inter.response.defer(thinking=True)     # "Lumi is thinking…"
+            self._hand_to_lumi(inter.user.id, name, question,
+                               {"channel_id": inter.channel_id, "message_id": None,
+                                "interaction": inter, "question": question, "asker": name})
+
+        @tree.command(name="mood", description="How is Lumi feeling?")
+        async def slash_mood(inter: discord.Interaction):
+            try:
+                from modules import mood_engine
+                snap = mood_engine.shared().snapshot()
+            except Exception:
+                snap = {}
+            tag = self._last_mood
+            emb = discord.Embed(
+                title=f"{dx.reaction_for(tag) or '✨'} Lumi is feeling {tag or 'fine'}",
+                colour=discord.Colour.from_str("#5CF2D2"))
+            for key, label in (("energy", "Energy"), ("curiosity", "Curiosity"),
+                               ("smugness", "Smugness"), ("annoyance", "Annoyance")):
+                if key in snap:
+                    v = max(0, min(100, int(round(float(snap[key])))))
+                    bar = "█" * (v // 10) + "░" * (10 - v // 10)
+                    emb.add_field(name=label, value=f"`{bar}` {v}", inline=False)
+            await inter.response.send_message(embed=emb)
+
+        @tree.command(name="nowplaying", description="What's playing on Lumi's Spotify")
+        async def slash_nowplaying(inter: discord.Interaction):
+            await inter.response.defer(thinking=True)
+            self._track_at = 0.0
+            t = await asyncio.to_thread(self._now_playing_cached)
+            if not t or not t.get("title"):
+                return await inter.followup.send("Nothing's playing right now 🎧")
+            emb = discord.Embed(title=t["title"], url=t.get("url") or None,
+                                description=t.get("artists") or "",
+                                colour=discord.Colour.from_str("#1DB954"))
+            if t.get("album"):
+                emb.add_field(name="Album", value=t["album"], inline=True)
+            emb.add_field(name="Status", value="▶ playing" if t.get("playing") else "⏸ paused", inline=True)
+            if t.get("art"):
+                emb.set_thumbnail(url=t["art"])
+            emb.set_footer(text="🎧 on Lumi's Spotify")
+            await inter.followup.send(embed=emb)
 
         # ─── Diagnostics ───────────────────────────────────────────
 
@@ -877,46 +1064,59 @@ class DiscordClient(Module):
             await self.bot.close()
 
     def send_to_discord(self, text, user_id=None):
+        """Send her reply where the message came from: a reply to it (with a mood reaction),
+        or the /ask follow-up. Mood tags come off the text; the reaction carries the mood."""
         if not self.bot or not text:
             return
-
-        channel_id = int(os.getenv("DISCORD_CHANNEL_ID", 0))
-        if not channel_id:
-            return
-
         payload_text = str(text)
 
         async def _send():
+            route = self._route or {}
+            self._route = None
+            mood = dx.mood_of(payload_text)
+            if mood:
+                self._last_mood = mood
+            chunks = dx.split_message(dx.for_discord(payload_text))
+            emoji = dx.reaction_for(mood)
             try:
-                channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
-                if channel:
-                    chunks = []
-                    current_text = payload_text
-                    while len(current_text) > 1900:
-                        split_idx = current_text[:1900].rfind('\n')
-                        if split_idx == -1:
-                            split_idx = 1900
-                        chunks.append(current_text[:split_idx])
-                        current_text = current_text[split_idx:].strip()
-                    if current_text:
-                        chunks.append(current_text)
-
-                    message_id = getattr(self.signals, 'last_discord_message_id', None)
-
+                inter = route.get("interaction")
+                if inter is not None:
+                    head = f"> **{route.get('asker', 'someone')}** asked: {route.get('question', '')[:300]}\n"
                     for i, chunk in enumerate(chunks):
-                        if i == 0 and message_id:
-                            try:
-                                msg = await channel.fetch_message(message_id)
-                                await msg.reply(chunk)
-                                continue
-                            except Exception:
-                                pass
+                        body = (head + (f"{emoji} " if emoji else "") + chunk) if i == 0 else chunk
+                        await inter.followup.send(body[:dx.DISCORD_LIMIT])
+                    return
 
-                        message_content = f"<@{user_id}> {chunk}" if (i == 0 and user_id) else chunk
-                        await channel.send(message_content)
+                channel_id = route.get("channel_id") or int(os.getenv("DISCORD_CHANNEL_ID", 0) or 0)
+                if not channel_id:
+                    return
+                channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
+                if not channel:
+                    return
+                original = None
+                message_id = route.get("message_id")
+                if message_id:
+                    try:
+                        original = await channel.fetch_message(message_id)
+                    except Exception:
+                        original = None
+                for i, chunk in enumerate(chunks):
+                    if i == 0 and original is not None:
+                        await original.reply(chunk)
+                    elif i == 0 and user_id:
+                        await channel.send(f"<@{user_id}> {chunk}")
+                    else:
+                        await channel.send(chunk)
+                if emoji and original is not None:
+                    try:
+                        await original.add_reaction(emoji)
+                    except Exception:
+                        pass
             except Exception as e:
-                hub_emit(self.signals, "discord",
-                         f"send error: {e}", level="error")
+                hub_emit(self.signals, "discord", f"send error: {e}", level="error")
+            finally:
+                if self._reply_event is not None:
+                    self._reply_event.set()
 
         if self.bot and self.bot.loop:
             asyncio.run_coroutine_threadsafe(_send(), self.bot.loop)
