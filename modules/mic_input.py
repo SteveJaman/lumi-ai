@@ -80,10 +80,23 @@ class MicInput(Module):
         level = getattr(tts, "playback_level", None)
         return level.current() if level is not None else 0.0
 
+    def _hearing(self):
+        """Listening, and not paused because you're in her Discord voice channel
+        (PC + Discord mode: Discord already hears you, so the PC mic would double you)."""
+        if not self.is_listening:
+            return False
+        from modules import audio_route
+        paused = audio_route.pc_mic_paused(self.signals)
+        if paused != getattr(self, "_paused_for_discord", False):
+            self._paused_for_discord = paused
+            print("\033[90mMIC: paused, you're in Lumi's Discord voice channel\033[0m" if paused
+                  else "\033[90mMIC: back on (you left Lumi's voice channel)\033[0m")
+        return not paused
+
     def _on_chunk(self, data):
         """Every mic chunk (RealtimeSTT on_recorded_chunk). Runs in the
         recorder's worker, so it stays cheap."""
-        if not self.is_listening:
+        if not self._hearing():
             return
         barge = getattr(self, "barge", None)
         echo = getattr(self, "echo", None)
@@ -162,7 +175,7 @@ class MicInput(Module):
         barge-in: it's confirmed by what you say next (modules/duplex.py), so
         a "yeah" or "mm-hm" doesn't stop her. BARGE_IN_CONFIRM_MS = 0 stops
         her right here, like before."""
-        if not self.is_listening:
+        if not self._hearing():
             return
         self._recording = True
         self._last_partial = self._stable_sent = ""
@@ -310,7 +323,7 @@ class MicInput(Module):
         try:
             while not getattr(self.signals, 'terminate', False):
                 try:
-                    if not self.is_listening:
+                    if not self._hearing():
                         time.sleep(0.2)
                         continue
 
@@ -319,7 +332,7 @@ class MicInput(Module):
                     # happened, it raises — we catch that below.
                     spoken_text = self.recorder.text()
 
-                    if not self.is_listening:
+                    if not self._hearing():
                         continue
 
                     if spoken_text and spoken_text.strip():

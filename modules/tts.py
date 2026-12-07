@@ -543,14 +543,19 @@ class TTS:
             except Exception as e:
                 print(f"\033[90mTTS: browser broadcast failed — {e}\033[0m")
 
+        # PC + Discord: while you're in her voice channel she speaks only there (no echo).
+        from modules import audio_route
+        route = audio_route.speech_route(self.audio_mode, self.signals)
+
+        if not backchannel:
             # Discord Routing
-            if self.audio_mode in ["discord", "both"]:
+            if route in ["discord", "both"]:
                 for module in self.modules:
                     if module.__class__.__name__ == "DiscordClient":
                         module.play_audio_in_voice(audio_bytes)
 
         # Local Playback
-        if self.audio_mode in ["local", "both"]:
+        if route in ["local", "both"]:
             if not backchannel:
                 self.is_playing = True
                 self.audio_started()

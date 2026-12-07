@@ -804,6 +804,16 @@ class DiscordClient(Module):
             
             self.signals.discord_ready = True
 
+            # Who "you" are, so PC + Discord mode can tell when you're in her voice channel.
+            owner = os.getenv("DISCORD_OWNER_ID", "").strip()
+            if not owner:
+                try:
+                    app = await self.bot.application_info()
+                    owner = str(app.team.owner_id if app.team else app.owner.id)
+                except Exception:
+                    owner = ""
+            self.signals.discord_owner_id = owner
+
             self.bot.loop.create_task(self._tts_playback_loop())
             self.bot.loop.create_task(self._tts_listener_loop())
             self.bot.loop.create_task(self._shutdown_watchdog())

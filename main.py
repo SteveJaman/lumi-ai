@@ -128,6 +128,18 @@ signal.signal(signal.SIGINT, handle_exit)
 
 
 AUDIO_MODES = {"1": "local", "2": "discord", "3": "both", "local": "local", "discord": "discord", "both": "both"}
+# `python main.py` starts in PC + Discord. While you're in her Discord voice channel she
+# speaks only there and the PC mic pauses (modules/audio_route.py), so nothing echoes.
+DEFAULT_AUDIO_MODE = "both"
+
+
+def wants_audio_menu(argv=None) -> bool:
+    """--audio ask shows the routing menu instead of the default."""
+    argv = sys.argv[1:] if argv is None else argv
+    for i, arg in enumerate(argv):
+        if arg.lower() == "--audio=ask" or (arg == "--audio" and i + 1 < len(argv) and argv[i + 1].lower() == "ask"):
+            return True
+    return False
 
 
 def preset_audio_mode(argv=None, env=None):
@@ -149,6 +161,10 @@ def choose_audio_mode():
     if preset:
         print(f"\nAudio routing: {preset} (from --audio / LUMI_AUDIO_MODE)")
         return preset
+    if not wants_audio_menu():
+        print("\nAudio routing: PC + Discord (default; --audio local|discord|ask to change). "
+              "In her voice channel she speaks only in Discord, so nothing echoes.")
+        return DEFAULT_AUDIO_MODE
     print("\n=======================================================")
     print("  Lumi Audio Routing Setup")
     print("=======================================================")
@@ -234,6 +250,7 @@ def main():
     selected_audio_mode = choose_audio_mode()
 
     signals = Signals()
+    signals.audio_mode = selected_audio_mode       # audio_route: PC mic pauses while you're in her VC
     from modules import diagnostics
     diagnostics.install(signals)            # Dashboard → Diagnostics: catch errors from here on
 

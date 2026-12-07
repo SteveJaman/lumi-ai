@@ -188,6 +188,23 @@ Developer Portal (OAuth2 > URL Generator: `bot` + `applications.commands`).
 "💭 thinking…", "🎙️ in voice with 2 people in #channel", "Listening to *song — artist*"
 from Spotify, "😏 feeling smug" from her last mood, else "✨ hanging out".
 
+## PC + Discord without echo
+
+`python main.py` starts in **PC + Discord** ("both") without asking. `--audio local`,
+`--audio discord` or `LUMI_AUDIO_MODE` pick another mode; `--audio ask` shows the old menu.
+
+In this mode, while **you** are in the voice channel Lumi is in (`modules/audio_route.py`):
+
+- her voice goes **only to Discord**, not the PC speakers, so you don't hear her twice;
+- the **PC mic pauses** (the terminal says "MIC: paused…"), because Discord already hears
+  you; otherwise everything you say would reach her twice.
+
+When you leave the channel, the speakers and the PC mic come back on their own. Friends in
+the channel without you still hear her in Discord while she also talks on the PC.
+
+"You" is the bot's owner in the Discord Developer Portal, or `DISCORD_OWNER_ID` in `.env`
+if someone else's account should count.
+
 ## Setup
 
 ### Required `.env`
@@ -372,6 +389,7 @@ process.
 |---|---|
 | `modules/discordClient.py` | The whole voice bridge, text chat, slash commands and status |
 | `modules/discord_extras.py` | Mood reactions, reply cleanup, @mention handling, status text |
+| `modules/audio_route.py` | PC + Discord: speaks only in Discord and pauses the PC mic while you are in her VC |
 | `modules/signals.py` | `voice_context` and `last_voice_speaker` live here |
 | `modules/prompter.py` | Injects the voice context block |
 | `config/lumi.yaml` | The "GROUP AWARENESS" persona rule |
