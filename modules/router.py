@@ -1,0 +1,290 @@
+"""
+Intent router for the multi-model roster: which model answers this chat message?
+
+    classify_intent(prompt) -> "CASUAL" | "RESEARCH" | "REASONING" | "CODE_LIGHT" | "CODE_HEAVY"
+    route(prompt) -> Route(category, model, keep_alive, source)
+    roster() -> {category: RosterEntry(model, keep_alive)}      LUMI.md ## Model Roster, else defaults
+    warm_classifier()                                           load the classifier and keep it resident
+
+Roles (LUMI.md ## Model Roster):
+    CASUAL      Mouth        quick banter                         keep_alive 10m
+    RESEARCH    Researcher   web / memory lookups (RAG)            keep_alive 5m
+    REASONING   Professor    slow, careful thinking                keep_alive 30s (frees VRAM fast)
+    CODE_LIGHT  Coder        small scripts and snippets            keep_alive 5m
+    CODE_HEAVY  Claude Code  big code work, through the existing hand-off (modules/claude_handoff.py)
+
+How a prompt is sorted, cheapest first:
+    1. Obvious cases by pattern, no model call: greetings and small talk are CASUAL, "write a
+       Python script" is CODE_LIGHT, "prove ..." is REASONING.
+    2. Otherwise the classifier model (qwen2.5:1.5b-instruct, 1 GB, kept loaded with
+       keep_alive -1) is asked for one word, with a hard CLASSIFY_TIMEOUT_S (200 ms) budget.
+       It answers in ~65 ms (max ~100 ms) and got 20 of 24 unclear test messages right.
+       A 14B classifier can't answer inside the budget on this 11 GB card (loading alone
+       takes seconds). EZtheDuck/CHAD-hybrid was tried first: it's a chat persona built on
+       a thinking model, ignores the system prompt and never answers with one word.
+    3. Timeout, Ollama down, model missing, or an answer that isn't a category: CASUAL.
+
+The router never raises and never holds a reply up past its budget.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+from typing import Dict, NamedTuple, Optional
+
+import requests
+
+CATEGORIES = ("CASUAL", "RESEARCH", "REASONING", "CODE_LIGHT", "CODE_HEAVY")
+DEFAULT_CATEGORY = "CASUAL"
+CLASSIFY_TIMEOUT_S = 0.2
+CLASSIFIER_MODEL = "qwen2.5:1.5b-instruct"
+CLAUDE = "claude"                      # CODE_HEAVY: handed to Claude Code, not an Ollama model
+OLLAMA = "http://127.0.0.1:11434"
+MAX_PROMPT_CHARS = 1200
+
+SYSTEM_PROMPT = ("Classify the user's prompt into exactly one of these categories: CASUAL, RESEARCH, "
+                 "REASONING, CODE_LIGHT, CODE_HEAVY. Output only the category name.")
+# Small models sort far better from definitions and inline examples in one prompt than
+# from a system prompt alone (qwen2.5:1.5b: 20/24 this way, 13/24 with chat-turn examples).
+CLASSIFY_PROMPT = SYSTEM_PROMPT + """
+
+CASUAL = small talk, jokes, feelings, opinions, chatting with a friend
+RESEARCH = a question about facts in the world: what, who, why, how something works, history, science, news, products
+REASONING = a puzzle, math problem, logic, a hard decision, or "what would happen if"
+CODE_LIGHT = a coding question, a small script, snippet, command or one bug
+CODE_HEAVY = build or rewrite a whole app, bot, project or many files
+
+Examples:
+"hey what's up" -> CASUAL
+"you're annoying lol" -> CASUAL
+"who invented the telephone" -> RESEARCH
+"how do vaccines work" -> RESEARCH
+"if I flip 3 coins what are the odds of 2 heads" -> REASONING
+"should I take the cheaper apartment or the closer one" -> REASONING
+"how do I read a csv in pandas" -> CODE_LIGHT
+"fix this js error: undefined is not a function" -> CODE_LIGHT
+"port my whole flask app to fastapi with tests" -> CODE_HEAVY
+"make me a discord bot with a database and a dashboard" -> CODE_HEAVY
+
+Message: "{message}"
+Category:"""
+
+
+class RosterEntry(NamedTuple):
+    model: str
+    keep_alive: str
+
+
+class Route(NamedTuple):
+    category: str
+    model: str
+    keep_alive: str
+    source: str            # "pattern", "classifier" or "default"
+
+
+# Used when LUMI.md has no ## Model Roster. The Professor is qwen3.5:9b because
+# qwen3.5 has no 14b size (9b, then 27b, which doesn't fit in 11 GB).
+DEFAULT_ROSTER: Dict[str, RosterEntry] = {
+    "CASUAL": RosterEntry("gurubot/TopicalStorm-uncensored", "10m"),
+    "RESEARCH": RosterEntry("qwen2.5:7b-instruct", "5m"),
+    "REASONING": RosterEntry("qwen3.5:9b", "30s"),
+    "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
+    "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
+}
+_ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
+                     "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER"}
+_LUMI_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "LUMI.md")
+
+
+# ── Roster (LUMI.md ## Model Roster) ────────────────────────────────────────
+
+def parse_roster(text: str) -> Dict[str, RosterEntry]:
+    """Lines like `- mouth: gurubot/TopicalStorm-uncensored — 10m` under `## Model Roster`.
+    Returns the categories found plus "CLASSIFIER" if given; keep_alive defaults to 5m."""
+    out: Dict[str, RosterEntry] = {}
+    m = re.search(r"^## Model Roster\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
+    if not m:
+        return out
+    for line in m.group(1).splitlines():
+        lm = re.match(r"\s*[-*]\s*([A-Za-z_ ]+?)\s*:\s*`?([^\s`]+)`?\s*(?:[—–-]+\s*`?([^\s`]+)`?)?", line)
+        if not lm:
+            continue
+        cat = _ROLE_TO_CATEGORY.get(lm.group(1).strip().lower().replace(" ", "_"))
+        if cat:
+            out[cat] = RosterEntry(lm.group(2), lm.group(3) or "5m")
+    return out
+
+
+_roster_cache = {"mtime": None, "value": None}
+
+
+def roster(path: Optional[str] = None) -> Dict[str, RosterEntry]:
+    path = path or _LUMI_MD
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return dict(DEFAULT_ROSTER)
+    if _roster_cache["mtime"] != (path, mtime):
+        try:
+            with open(path, encoding="utf-8") as f:
+                found = parse_roster(f.read())
+        except OSError:
+            found = {}
+        _roster_cache.update(mtime=(path, mtime), value={**DEFAULT_ROSTER, **found})
+    return dict(_roster_cache["value"])
+
+
+def classifier_model() -> str:
+    entry = roster().get("CLASSIFIER")
+    return entry.model if entry else CLASSIFIER_MODEL
+
+
+# ── Patterns: the obvious cases, no model call ──────────────────────────────
+
+_CASUAL = re.compile(
+    r"^\s*(h(i|ey|ello|owdy)|yo|sup|gm|good (morning|night|evening|afternoon)|thanks?( you)?|ty|"
+    r"lol|lmao|haha+|ok(ay)?|cool|nice|bye|goodnight|how are you|how's it going|what'?s up|"
+    r"i love you|miss(ed)? you)\b[\s!.?~]*$", re.I)
+_CODE = re.compile(
+    r"\b(write|make|create|generate|fix|debug|refactor)\b.{0,40}\b(script|function|code|program|"
+    r"class|regex|query|snippet|one-?liner)\b|\b(python|javascript|typescript|bash|powershell|sql|c\+\+|"
+    r"rust|java)\b.{0,30}\b(script|function|code|snippet)\b", re.I)
+_CODE_ASK = re.compile(
+    r"\b(in|with|using) (python|bash|powershell|javascript|typescript|js|css|html|sql|rust|golang|java|c#|c\+\+)\b|"
+    r"\b(bash|shell|git|powershell) (alias|command|script)\b|\b(regex|stack ?trace|traceback|syntax error|"
+    r"compile error)\b|\bfor \w+ in range\(|\bdef \w+\(|=>|\bconsole\.log\(|\bimport \w+", re.I)
+_CODE_HEAVY = re.compile(
+    r"\b(refactor|rewrite|migrate|architect|implement)\b.{0,40}\b(codebase|repo(sitory)?|project|"
+    r"module|modules|whole|entire|app(lication)?|service|backend)\b|\b(multi-?file|across (the )?files)\b",
+    re.I)
+_REASONING = re.compile(
+    r"^\s*(prove|derive|disprove|solve|show that|is it true that)\b|\b(proof|theorem|lemma|"
+    r"step[- ]by[- ]step|reason through|think (it )?through|riemann|hypothesis)\b", re.I)
+
+
+def by_pattern(prompt: str) -> Optional[str]:
+    p = " ".join(str(prompt or "").split())
+    if not p or _CASUAL.search(p):
+        return "CASUAL"
+    if _CODE_HEAVY.search(p):
+        return "CODE_HEAVY"
+    if _CODE.search(p) or _CODE_ASK.search(p):
+        return "CODE_LIGHT"
+    if _REASONING.search(p):
+        return "REASONING"
+    try:                                    # the live-lookup detector already knows "needs the web"
+        from modules import live_knowledge
+        need = live_knowledge.needs_lookup(p)
+        if need and need.fresh:
+            return "RESEARCH"
+    except Exception:
+        pass
+    return None
+
+
+# ── The classifier model ────────────────────────────────────────────────────
+
+def parse_category(text: str) -> Optional[str]:
+    """The first category name in a model's answer (case and punctuation ignored)."""
+    up = re.sub(r"[^A-Z_ ]", " ", str(text or "").upper().replace("-", "_"))
+    for word in up.split():
+        if word in CATEGORIES:
+            return word
+    squashed = up.replace(" ", "")
+    for cat in CATEGORIES:
+        if cat.replace("_", "") in squashed.replace("_", ""):
+            return cat
+    return None
+
+
+def ask_classifier(prompt: str, *, timeout_s: float = CLASSIFY_TIMEOUT_S,
+                   model: Optional[str] = None) -> Optional[str]:
+    """One word from the classifier model, or None on timeout / error / nonsense."""
+    message = " ".join(str(prompt or "").split())[:MAX_PROMPT_CHARS].replace('"', "'")
+    body = {
+        "model": model or classifier_model(),
+        "prompt": CLASSIFY_PROMPT.replace("{message}", message),
+        "stream": False,
+        "think": False,
+        "keep_alive": -1,                       # 1 GB, stays resident so it can answer in time
+        "options": {"num_predict": 6, "temperature": 0},
+    }
+    try:
+        r = requests.post(f"{OLLAMA}/api/generate", json=body, timeout=(0.1, timeout_s))
+        if r.status_code != 200:
+            return None
+        return parse_category(r.json().get("response", ""))
+    except (requests.RequestException, ValueError):
+        return None
+
+
+def classify_intent(prompt: str, *, timeout_s: Optional[float] = None) -> str:
+    """One of CATEGORIES; CASUAL whenever the answer isn't clear within the budget."""
+    found = by_pattern(prompt)
+    if found:
+        return found
+    t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
+    return ask_classifier(prompt, timeout_s=t) or DEFAULT_CATEGORY
+
+
+def route(prompt: str, *, timeout_s: Optional[float] = None) -> Route:
+    found = by_pattern(prompt)
+    source = "pattern"
+    if not found:
+        t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
+        found = ask_classifier(prompt, timeout_s=t)
+        source = "classifier" if found else "default"
+    category = found or DEFAULT_CATEGORY
+    entry = roster().get(category) or DEFAULT_ROSTER[category]
+    return Route(category, entry.model, entry.keep_alive, source)
+
+
+# ── Prompter helpers ────────────────────────────────────────────────────────
+
+# The model_router tier each category stands for, so the Pipeline card, cloud
+# escalation (hybrid_mode) and the Claude Code hand-off keep working.
+TIER_FOR = {"CASUAL": "haiku", "RESEARCH": "sonnet", "CODE_LIGHT": "sonnet",
+            "REASONING": "opus", "CODE_HEAVY": "opus"}
+INSTALLED_TTL_S = 60.0
+_installed = {"at": 0.0, "names": frozenset()}
+
+
+def enabled() -> bool:
+    """LUMI_MODEL_ROSTER=0 turns per-message model routing off."""
+    return os.getenv("LUMI_MODEL_ROSTER", "1").strip().lower() not in ("0", "false", "off", "no")
+
+
+def installed(model: str) -> bool:
+    """Is this model pulled in Ollama? (Asked at most once a minute; False if Ollama is down.)"""
+    import time
+    now = time.time()
+    if now - _installed["at"] > INSTALLED_TTL_S:
+        try:
+            r = requests.get(f"{OLLAMA}/api/tags", timeout=2)
+            names = {m.get("name", "") for m in r.json().get("models", [])}
+            names |= {n.split(":")[0] for n in names if n.endswith(":latest")}
+            _installed.update(at=now, names=frozenset(n.lower() for n in names))
+        except (requests.RequestException, ValueError):
+            _installed.update(at=now, names=frozenset())
+    return model.lower() in _installed["names"] or f"{model.lower()}:latest" in _installed["names"]
+
+
+def local_model_for(route_: Route) -> Optional[RosterEntry]:
+    """The local model and keep_alive for this route, or None to use Lumi's usual chat model
+    (not installed). CODE_HEAVY's local answer, when Claude Code isn't used, is the Coder."""
+    entry = RosterEntry(route_.model, route_.keep_alive)
+    if route_.category == "CODE_HEAVY":
+        entry = roster().get("CODE_LIGHT") or DEFAULT_ROSTER["CODE_LIGHT"]
+    return entry if entry.model != CLAUDE and installed(entry.model) else None
+
+
+def warm_classifier() -> None:
+    """Load the classifier in the background (keep_alive -1) and run one real sort, so
+    Ollama has the long sorting prompt cached and the first message fits the 200 ms budget
+    (an uncached first sort takes ~250 ms, later ones ~55 ms)."""
+    def run():
+        ask_classifier("hello there", timeout_s=120)
+    threading.Thread(target=run, name="lumi-router-warm", daemon=True).start()
+    threading.Thread(target=run, name="lumi-router-warm", daemon=True).start()

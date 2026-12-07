@@ -58,6 +58,7 @@ from modules import workspace_hub
 from modules import island_bridge
 from modules import claude_code, claude_handoff, claude_router
 from modules import model_router, agent_tracker, hybrid_mode
+from modules import router as roster_router
 from modules.harness import config as harness_config
 
 SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])\s+')
@@ -1803,6 +1804,7 @@ class Prompter:
         attachments = [] if pending_user is not None else (last_msg.get("attachments") or [])
         has_attachment = bool(attachments)
 
+        roster_keep_alive = None
         if has_attachment:
             use_fast = False
             model = MODEL_NAME
@@ -1820,6 +1822,14 @@ class Prompter:
             model = FAST_MODEL_NAME if use_fast else MODEL_NAME
             label = "fast" if use_fast else "full"
             think_flag = not use_fast
+            # The roster (LUMI.md ## Model Roster, modules/router.py): this message's own
+            # model, when the router sorted it and that model is installed.
+            route = self._roster_route(latest_user_text) if pending_user is None else None
+            local = roster_router.local_model_for(route) if route is not None else None
+            if local is not None:
+                use_fast, model, label = False, local.model, route.category.lower()
+                think_flag = route.category == "REASONING"
+                roster_keep_alive = local.keep_alive
             # Hybrid mode: hard (opus) prompts may escalate to the cloud model.
             escalated = model if force_local else hybrid_mode.model_for(tier, model)
             if escalated != model:
@@ -1828,7 +1838,8 @@ class Prompter:
         tier = "sonnet" if has_attachment else tier
 
         # Gaming Mode: 0 unloads the model from VRAM right after the reply.
-        keep_alive = gaming_mode.keep_alive(FAST_MODEL_KEEP_ALIVE if use_fast else "30s")
+        keep_alive = gaming_mode.keep_alive(
+            roster_keep_alive or (FAST_MODEL_KEEP_ALIVE if use_fast else "30s"))
     
     
         context_injections = self.gather_injections(latest_user_text, agent_context=False,
@@ -1914,14 +1925,49 @@ class Prompter:
                 pass
         return res
 
+    async def _route_and_look_up(self, latest_user_text):
+        """The router's tier and this turn's web facts, side by side. A turn the roster
+        router sorted as RESEARCH then goes through the researcher (modules/researcher.py:
+        your saved web notes, the web, or both)."""
+        tier, lookup = await asyncio.gather(self._route_for(latest_user_text),
+                                            self._live_lookup(latest_user_text))
+        route = self._roster_route(latest_user_text)
+        if route is not None and route.category == "RESEARCH":
+            try:
+                from modules import researcher
+                lookup = await asyncio.get_running_loop().run_in_executor(
+                    None, researcher.research, latest_user_text, lookup)
+            except Exception as e:
+                print(f"{GRAY}[Researcher] skipped: {type(e).__name__}: {e}{RESET}")
+        return tier, lookup
+
+    def _roster_route(self, text):
+        """This message's roster route (modules/router.py), or None."""
+        got = getattr(self, "_turn_route", None)
+        return got[1] if got and got[0] == text else None
+
+    def _code_heavy_reason(self, text):
+        """Why to offer this message to Claude Code because the router sorted it as
+        CODE_HEAVY, or None (another category, or Claude Code isn't installed)."""
+        route = self._roster_route(text)
+        if route is None or route.category != "CODE_HEAVY" or not claude_code.available():
+            return None
+        return "the router sorted it as a big code job"
+
     async def _route_for(self, latest_user_text):
         """The router's tier for this turn (None when it has an attachment,
         which always uses the main model), asked off the event loop."""
         last_msg = self.signals.history[-1] if self.signals.history else {}
+        self._turn_route = None
         if last_msg.get("attachments"):
             return None
-        return await asyncio.get_running_loop().run_in_executor(
-            None, model_router.route_model, latest_user_text)
+        loop = asyncio.get_running_loop()
+        if roster_router.enabled():
+            route = await loop.run_in_executor(None, roster_router.route, latest_user_text)
+            self._turn_route = (latest_user_text, route)
+            print(f"{GRAY}[Router] {route.category} -> {route.model} ({route.source}){RESET}")
+            return roster_router.TIER_FOR[route.category]
+        return await loop.run_in_executor(None, model_router.route_model, latest_user_text)
 
     def _note_route(self, req):
         """This turn's tier and model, on the prompter and the Pipeline's Lead card."""
@@ -1937,17 +1983,19 @@ class Prompter:
             run = spec.claim(latest_user_text) if spec is not None else None
             if run is not None:
                 return await self._finish_speculative(run, latest_user_text)
-        tier, lookup = await asyncio.gather(self._route_for(latest_user_text),   # side by side
-                                            self._live_lookup(latest_user_text))
+        tier, lookup = await self._route_and_look_up(latest_user_text)
         self._turn_lookup = (latest_user_text, lookup)
         req = self.conversational_request(latest_user_text, tier=tier)
         self._note_route(req)
 
-        # A hard task that would escalate to Claude but can't (no key / no credit):
-        # offer it to Claude Code (modules/claude_handoff.py).
+        # A hard task that would escalate to Claude but can't (no key / no credit),
+        # or one the roster router sorted as CODE_HEAVY: offer it to Claude Code
+        # (modules/claude_handoff.py), with your approval.
         reason = claude_handoff.offer_reason(req["tier"], latest_user_text)
-        if reason:
-            handed = await self._offer_claude_code(latest_user_text, reason, req["tier"])
+        heavy = None if reason else self._code_heavy_reason(latest_user_text)
+        if reason or heavy:
+            handed = await self._offer_claude_code(latest_user_text, reason or heavy, req["tier"],
+                                                   lead=heavy and "This looks like a big code job.")
             if handed is not None:
                 return handed
         return await self._run_chat_request(req, latest_user_text, tier)
@@ -2016,7 +2064,7 @@ class Prompter:
             return _finish_reply(stream.spoken) or "..."
         return _finish_reply(resp.content, truncated) or "..."
 
-    async def _offer_claude_code(self, text, reason, tier):
+    async def _offer_claude_code(self, text, reason, tier, lead=None):
         """A hard task the Claude API can't take (modules/claude_handoff.py): ask
         whether Claude Code (your Claude login) should do it. A request for changes
         is offered with edits first, then read-only if you decline that. Returns
@@ -2033,7 +2081,8 @@ class Prompter:
         for i, candidate in enumerate(claude_handoff.modes_to_offer(text)):
             edit = candidate == claude_handoff.EDIT_MODE
             if i == 0:
-                why = (f"This looks like a hard task, and the Claude API can't take it: {why_api}. "
+                why = ((f"{lead} " if lead else
+                        f"This looks like a hard task, and the Claude API can't take it: {why_api}. ")
                        + ("Approve to let Claude Code (your Claude login) work on it and edit files. "
                           "Lumi's own code, settings and private data stay off limits. Decline to be "
                           "asked about read-only instead." if edit else

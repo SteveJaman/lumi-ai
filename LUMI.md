@@ -83,6 +83,24 @@ Gaming Mode keeps every agent turn on the daily tier, so the 9 GB coder never lo
 next to a game. One-shot `!agent <task>` turns keep the legacy bounded loop and its
 fixed model (constants.AGENT_MODEL_NAME).
 
+## Model Roster
+
+Chat mode (not agent mode, which uses `## Model` above) picks a model per message.
+`modules/router.py` sorts each message into CASUAL, RESEARCH, REASONING, CODE_LIGHT or
+CODE_HEAVY, and each role below answers its category, kept loaded for its `keep_alive`.
+Format: `- role: model — keep_alive`. A role that's missing, or a model that isn't
+installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns this off.
+
+- Mouth: gurubot/TopicalStorm-uncensored — 10m
+- Researcher: qwen2.5:7b-instruct — 5m
+- Professor: qwen3.5:9b — 30s
+- Coder: qwen2.5-coder:7b — 5m
+- Classifier: qwen2.5:1.5b-instruct — -1
+
+CODE_HEAVY goes to Claude Code (with your approval); if you decline, the Coder answers.
+The Researcher's web notes are embedded with `nomic-embed-text` into the `web_rag`
+ChromaDB collection (`modules/researcher.py`).
+
 ## VTube Studio Toggles
 
 Accessory toggles for the avatar (modules/vts_toggle_manager.py). One per line:

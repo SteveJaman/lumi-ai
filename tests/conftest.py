@@ -22,6 +22,9 @@ from modules.user_auth import UserDB
 # tests of that module switch it back on themselves.
 os.environ.setdefault("LUMI_LIVE_LOOKUP", "0")
 os.environ.setdefault("LUMI_NEWS_BRIEFING", "0")
+# Nor do they route through the multi-model roster (modules/router.py asks Ollama);
+# tests/test_router.py switches it on with Ollama mocked.
+os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"

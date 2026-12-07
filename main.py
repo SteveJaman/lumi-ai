@@ -303,6 +303,16 @@ def main():
     prompter = Prompter(signals, modules)
     _global_prompter = prompter
 
+    # Multi-model roster (modules/router.py): load the small intent classifier now and
+    # keep it resident, so it can sort messages inside its 200 ms budget. Not in Gaming Mode.
+    try:
+        from modules import router as roster_router
+        import constants as _constants
+        if roster_router.enabled() and not _constants.GAMING_MODE:
+            roster_router.warm_classifier()
+    except Exception as e:
+        print(f"[Router] couldn't warm the classifier: {e}")
+
     # Background game agents, toggled from the web dashboard.
     _global_games = GameManager(signals)
 
