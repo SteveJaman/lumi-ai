@@ -3,8 +3,8 @@
  * footer is untouched.
  *
  *   - a collapse button on the brand row (remembered in localStorage 'lumi-side-collapsed')
- *   - the top bar holds the Quick menu (added by activity.initQuickClaude); the Spotify
- *     player and your account chip stay at the bottom of the sidebar, as before
+ *   - the Quick tools button sits under Lumi's name in the sidebar (activity.initQuickClaude);
+ *     the Spotify player and your account chip stay at the bottom of the sidebar
  * Everything is built with DOM calls and textContent.
  */
 
@@ -23,7 +23,6 @@ export function initShell() {
   if (built) return;
   built = true;
   collapseButton();
-  topBar();
 }
 
 function collapseButton() {
@@ -54,8 +53,4 @@ function collapseButton() {
   brand.appendChild(b);
 }
 
-function topBar() {
-  const bar = document.getElementById('ds-topbar');
-  if (!bar) return;
-  bar.appendChild(el('div', 'ds-spacer'));
-}
+

@@ -4289,7 +4289,12 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--lt-bg, var(--bg-elev, #0B1122)); border-left: 1px solid var(--border);
 }
-.spx-close { position: absolute; top: 12px; right: 14px; z-index: 1; }
+.spx-close {
+  position: absolute; top: 12px; right: 14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-inset); border: 1px solid var(--border); color: var(--text);
+}
+.spx-close svg { width: 18px; height: 18px; }
+.spx-close:hover { background: var(--bg-hover); }
 
 /* Bottom transport bar of the library view: now playing | transport + seek | device + volume */
 .spx-bar {

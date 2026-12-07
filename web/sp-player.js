@@ -56,6 +56,7 @@ const ICON = {
   mute: svg(`<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path ${S} d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>`),
   library: svg(`<path ${S} d="M5 4v16M10 4v16M14.5 4.5l5 15"/>`),
   down: svg(`<path ${S} d="M6 9l6 6 6-6"/>`),
+  x: svg(`<path ${S} d="M6 6l12 12M18 6L6 18"/>`),
 };
 
 function btn(cls, label, icon, onClick) {
@@ -91,6 +92,9 @@ export function init(ctx) {
   build();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); else stop(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && L.open) setOpen(false); });
+  // The library is a view of its own: going to another page (or tapping the current one) closes it.
+  window.addEventListener('hashchange', () => setOpen(false));
+  document.getElementById('nav')?.addEventListener('click', (e) => { if (e.target.closest('.nav-item')) setOpen(false); });
   refresh();
 }
 
@@ -420,7 +424,7 @@ function buildLibrary() {
     if (!L.more.hidden && L.list.scrollTop + L.list.clientHeight > L.list.scrollHeight - 200) loadShelfPage();
   });
 
-  const close = btn('spd-icon spx-close', 'Close library', ICON.down, () => setOpen(false));
+  const close = btn('spd-icon spx-close', 'Close library (Esc)', ICON.x, () => setOpen(false));
   D.full.replaceChildren(close, side, main);
 }
 
@@ -431,7 +435,7 @@ function setOpen(open) {
   D.lib.classList.toggle('on', open);
   D.lib.setAttribute('aria-expanded', String(open));
   D.lib.title = open ? 'Close library' : 'Open your library';
-  if (!open) { D.lib.focus(); return; }
+  if (!open) { if (D.full.contains(document.activeElement)) D.lib.focus(); return; }
   if (!L.items.length) loadShelf(L.shelf);
   if (!L.sel) select(LIKED);
   loadDevices();

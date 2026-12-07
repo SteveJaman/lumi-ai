@@ -7,11 +7,11 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 
 | File | Job |
 |---|---|
-| `web/themes/ds.css` | The design system: shell grid, sidebar, top bar, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
+| `web/themes/ds.css` | The design system: shell grid, sidebar, Quick tools button, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
 | `web/themes/<id>/style.css` | Tokens only for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches. Island rules, where a theme has them, stay below. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
-| `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button and the top bar. |
+| `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button. |
 
 A theme without `"ds": true` keeps the old look, untouched.
 
@@ -48,9 +48,15 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 - **Sidebar**: grouped nav, a collapse button on the brand row (72 px rail; remembered in
   `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top row with group
   labels hidden.
-- **Top bar**: the Quick menu (Ask Claude, Screenshots, Files, Clipboard, Connections).
+- **Quick tools**: a button under Lumi's name in the sidebar; its menu (Ask Claude,
+  Screenshots, Files, Clipboard, Connections) flies out beside the sidebar. There is no
+  top bar, so pages get the full height.
 - **Sidebar footer**: as before: the status pills, the Spotify player and your account
-  chip with its buttons, styled with the theme's tokens.
+  chip with its buttons, styled with the theme's tokens. In the collapsed rail they shrink
+  to three status dots, the cover with play/pause and the library button, and your avatar
+  with its buttons stacked.
+- **Spotify library**: covers the page area only (not the sidebar), with an X at the top
+  right; Esc, the X, or going to any page closes it.
 - **Claude replies**: ``` fenced code renders as a highlighted block (`msgNode` in
   `web/claude_ui.js`, text nodes only).
 

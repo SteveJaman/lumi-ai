@@ -89,23 +89,22 @@ html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::after { display: none !important; }
 html[data-ds][data-surface="web"] #app-shell :is(.act-card, .rh-card, .jb-card, .cp-card) { padding: 20px 24px !important; }
 
-/* ── Shell grid: sidebar | (top bar over the page) ─────────────── */
+/* ── Shell grid: sidebar | page (Quick tools live in the sidebar, so there's no top bar) ── */
 @media (min-width: 761px) {
   html[data-ds][data-surface="web"] .app {
     grid-template-columns: var(--ds-side-w) minmax(0, 1fr);
-    grid-template-rows: 52px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     height: 100vh; height: 100dvh;
     transition: grid-template-columns .18s ease;
   }
-  html[data-ds][data-surface="web"] .sidebar { grid-column: 1; grid-row: 1 / span 2; }
-  html[data-ds][data-surface="web"] .ds-topbar { grid-column: 2; grid-row: 1; }
-  html[data-ds][data-surface="web"] .main { grid-column: 2; grid-row: 2; min-height: 0; }
+  html[data-ds][data-surface="web"] .sidebar { grid-column: 1; grid-row: 1; }
+  html[data-ds][data-surface="web"] .main { grid-column: 2; grid-row: 1; min-height: 0; }
 }
 @media (max-width: 760px) {
-  html[data-ds][data-surface="web"] .app { grid-template-rows: auto auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  html[data-ds][data-surface="web"] .app { grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
   html[data-ds][data-surface="web"] .sidebar :is(.nav-label, .nav-divider) { display: none !important; }
 }
-html[data-ds][data-surface="web"] .spx { left: var(--ds-side-w); }
+html[data-ds][data-surface="web"] .spx { left: var(--ds-side-w); background: var(--bg); color: var(--text); }
 html[data-ds][data-surface="web"] :is(.btn, .gx-main, .nav-item):focus-visible { clip-path: none !important; }
 html[data-mode-fixed] .theme-toggle { display: none !important; }
 
@@ -152,45 +151,64 @@ html[data-ds][data-surface="web"] .ds-collapse:hover { background: var(--bg-hove
   html[data-ds][data-surface="web"] body.ds-collapsed .ds-collapse { margin: 0; transform: scaleX(-1); }
   html[data-ds][data-surface="web"] body.ds-collapsed .nav-item { justify-content: center; padding: 0 !important; }
   html[data-ds][data-surface="web"] body.ds-collapsed .user-me { justify-content: center; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .nav { scrollbar-width: none; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .nav::-webkit-scrollbar { display: none; }
+  /* status: three dots in a row, names in the tooltips */
+  html[data-ds][data-surface="web"] body.ds-collapsed .status-pills { flex-direction: row; justify-content: center; gap: 8px; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .pill { font-size: 0; gap: 0; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .pill .dot { width: 8px; height: 8px; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .lumi-privacy { display: none !important; }
+  /* Spotify: cover, play/pause, library */
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd { align-items: center; gap: 6px; padding: 6px 0; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd-now { display: contents; }
+  html[data-ds][data-surface="web"] body.ds-collapsed :is(.spd-text, .spd-heart, .spd-prog, .spd-right, .spd-err) { display: none !important; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd-art { width: 34px; height: 34px; order: 0; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd-mid { order: 1; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd-ctl > :not(.spd-play) { display: none !important; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .spd-libbtn { order: 2; margin: 0; }
+  /* account: avatar, then the buttons stacked */
+  html[data-ds][data-surface="web"] body.ds-collapsed .user-chip { flex-direction: column; padding: 6px 0; gap: 4px; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .user-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .user-tools .btn { width: 32px; padding: 0; justify-content: center; }
+  /* Quick tools: icon only */
+  html[data-ds][data-surface="web"] body.ds-collapsed .sidebar .gx-main { justify-content: center; padding: 0; }
+  html[data-ds][data-surface="web"] body.ds-collapsed .sidebar .gx-main::after { display: none; }
 }
 
 /* Footer: the status pills, the Spotify player and your account chip, as before. */
 html[data-ds][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; }
 
-/* ── Top bar: collapse, player, quick tools ─────────────────────── */
-.ds-topbar { display: none; }
-html[data-ds][data-surface="web"] .ds-topbar {
-  display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none;
-  height: 52px; padding: 0 24px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
+/* ── Quick tools: a button under Lumi's name; its menu flies out beside the sidebar ── */
+html[data-ds][data-surface="web"] .sidebar .gx-dock {
+  position: relative; right: auto; bottom: auto; z-index: 940; flex: none; display: block; margin: 0 0 4px;
 }
-.ds-spacer { flex: 1; }
-
-/* Quick tools: a menu under the top-bar button (not a floating dock over the page) */
-html[data-ds][data-surface="web"] .ds-topbar .gx-dock {
-  position: relative; right: auto; bottom: auto; z-index: 940; flex-direction: column; align-items: flex-end; gap: 0;
-}
-html[data-ds][data-surface="web"] .ds-topbar .gx-main {
-  width: auto; height: 36px; padding: 0 14px 0 10px; display: flex; gap: 6px; align-items: center;
+html[data-ds][data-surface="web"] .sidebar .gx-main {
+  width: 100%; height: 36px; padding: 0 12px; display: flex; gap: 8px; align-items: center; justify-content: flex-start;
   clip-path: var(--ds-clip); border-radius: var(--r-md); filter: none; box-shadow: var(--ds-glow);
   background: var(--accent); color: var(--on-accent); font: 600 13px var(--font-sans);
 }
-html[data-ds][data-surface="web"] .ds-topbar .gx-main::after { content: "Quick"; }
-html[data-ds][data-surface="web"] .ds-topbar .gx-main svg { width: 16px; height: 16px; }
-html[data-ds][data-surface="web"] .ds-topbar .gx-main:hover,
-html[data-ds][data-surface="web"] .ds-topbar .gx-dock.open .gx-main { background: var(--accent-hi); color: var(--on-accent); }
-html[data-ds][data-surface="web"] .ds-topbar .gx-rail {
-  position: absolute; top: calc(100% + 8px); right: 0; min-width: 240px; padding: 6px; gap: 2px; align-items: stretch;
+html[data-ds][data-surface="web"] .sidebar .gx-main::after { content: "Quick tools"; }
+html[data-ds][data-surface="web"] .sidebar .gx-main svg { width: 16px; height: 16px; flex: none; }
+html[data-ds][data-surface="web"] .sidebar .gx-main:hover,
+html[data-ds][data-surface="web"] .sidebar .gx-dock.open .gx-main { background: var(--accent-hi); color: var(--on-accent); }
+html[data-ds][data-surface="web"] .sidebar .gx-rail {
+  position: fixed; z-index: 960; min-width: 240px; padding: 6px; gap: 2px; align-items: stretch;
   background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--ds-overlay);
 }
-html[data-ds][data-surface="web"] .ds-topbar .gx-item {
+html[data-ds][data-surface="web"] .sidebar .gx-item {
   width: 100%; min-width: 0; height: 40px; padding: 0 10px; clip-path: none; border-radius: var(--r-sm);
   background: transparent; color: var(--text); box-shadow: none; font: 500 14px var(--font-sans); transform: none; animation: none;
 }
-html[data-ds][data-surface="web"] .ds-topbar .gx-item svg { color: var(--accent); }
-html[data-ds][data-surface="web"] .ds-topbar .gx-item:is(:hover, :focus-visible, .on) { background: var(--bg-hover); color: var(--text); transform: none; }
-html[data-ds][data-surface="web"] .ds-topbar .gx-item:is(:hover, :focus-visible, .on) svg { color: var(--accent); }
-html[data-ds][data-surface="web"] .ds-topbar .gx-item[title]::after {
+html[data-ds][data-surface="web"] .sidebar .gx-item svg { color: var(--accent); }
+html[data-ds][data-surface="web"] .sidebar .gx-item:is(:hover, :focus-visible, .on) { background: var(--bg-hover); color: var(--text); transform: none; }
+html[data-ds][data-surface="web"] .sidebar .gx-item:is(:hover, :focus-visible, .on) svg { color: var(--accent); }
+html[data-ds][data-surface="web"] .sidebar .gx-item[title]::after {
   content: attr(title); margin-left: auto; font: 500 11px var(--font-mono); color: var(--text-mute);
+}
+@media (max-width: 760px) {
+  html[data-ds][data-surface="web"] .sidebar .gx-dock { margin: 0; }
+  html[data-ds][data-surface="web"] .sidebar .gx-main { width: 36px; padding: 0; justify-content: center; }
+  html[data-ds][data-surface="web"] .sidebar .gx-main::after { display: none; }
 }
 html[data-ds][data-surface="web"] body.qa-open .gx-dock { display: flex; }
 
@@ -365,7 +383,6 @@ html[data-ds] .lumi-boot__btn--primary { background: var(--accent) !important; c
   html[data-ds][data-surface="web"] .page-header { padding: 16px 16px 12px !important; }
   html[data-ds][data-surface="web"] .page-scroll { padding: 16px 16px 32px !important; }
   html[data-ds][data-surface="web"] .page-title { font-size: 21px !important; }
-  html[data-ds][data-surface="web"] .ds-topbar { padding: 0 12px; }
   html[data-ds][data-surface="web"] .ds-collapse { display: none; }
 }
 
