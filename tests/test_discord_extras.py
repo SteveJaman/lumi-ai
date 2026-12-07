@@ -92,3 +92,29 @@ def test_reply_goes_to_the_slash_ask_with_mood_and_clean_text():
     assert sent and "**Anthony** asked: how are you" in sent[0]
     assert "🧐 Good! What are you up to?" in sent[0] and "[curious]" not in sent[0]
     assert ev.is_set() and c._last_mood == "curious" and c._route is None
+
+
+def test_a_rejected_or_missing_token_is_reported_not_swallowed(monkeypatch, capsys):
+    import asyncio
+    import discord
+    from modules import discordClient as dc
+    monkeypatch.setattr(dc, "_dave_preflight", lambda: None)
+    emitted = []
+    monkeypatch.setattr(dc, "hub_emit", lambda s, cat, msg, level="info": emitted.append((cat, msg, level)))
+    c, _ = _client()
+    c.audio_mode = "both"
+
+    async def _reject(_self, _token, *a, **k):
+        raise discord.LoginFailure("Improper token has been passed.")
+
+    monkeypatch.setattr(dc.commands.Bot, "start", _reject)
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "not-a-real-token")
+    asyncio.run(c.run())
+    assert any(lvl == "error" and "Reset Token" in msg for _, msg, lvl in emitted)
+
+    emitted.clear()
+    monkeypatch.delenv("DISCORD_BOT_TOKEN")
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    asyncio.run(c.run())
+    assert any(lvl == "error" and "no DISCORD_BOT_TOKEN" in msg for _, msg, lvl in emitted)
+    assert "DISCORD:" in capsys.readouterr().out

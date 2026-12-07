@@ -1044,12 +1044,30 @@ class DiscordClient(Module):
             await ctx.send("Playing test tone. Hear it?")
             await finished.wait()
 
-        token = os.getenv('DISCORD_BOT_TOKEN') or os.getenv('DISCORD_TOKEN')
+        token = (os.getenv('DISCORD_BOT_TOKEN') or os.getenv('DISCORD_TOKEN') or "").strip()
+        if not token:
+            self._start_failed("no DISCORD_BOT_TOKEN in .env, so she can't join Discord.")
+            return
         try:
             await self.bot.start(token)
+        except discord.LoginFailure:
+            self._start_failed(
+                "Discord rejected the bot token (401). Open the Developer Portal > your app > Bot, "
+                "press Reset Token and put the new one in .env as DISCORD_BOT_TOKEN, then restart.")
+        except discord.PrivilegedIntentsRequired:
+            self._start_failed(
+                "the bot needs the Message Content and Server Members intents. Turn them on in the "
+                "Developer Portal > your app > Bot > Privileged Gateway Intents, then restart.")
         except RuntimeError as e:
             if "Session is closed" not in str(e):
                 print(f"\033[91mDISCORD: {e}\033[0m")
+        except Exception as e:
+            self._start_failed(f"couldn't start: {type(e).__name__}: {e}")
+
+    def _start_failed(self, msg):
+        print(f"\033[91mDISCORD: {msg}\033[0m")
+        try:
+            hub_emit(self.signals, "discord", msg, level="error")
         except Exception:
             pass
 
