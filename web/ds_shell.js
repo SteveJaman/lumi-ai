@@ -3,7 +3,7 @@
  * footer is untouched.
  *
  *   - a collapse button on the brand row (remembered in localStorage 'lumi-side-collapsed')
- *   - the Quick tools button sits under Lumi's name in the sidebar (activity.initQuickClaude);
+ *   - Quick tools is a floating button in the bottom-right corner (activity.initQuickClaude);
  *     the Spotify player and your account chip stay at the bottom of the sidebar
  * Everything is built with DOM calls and textContent.
  */

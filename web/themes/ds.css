@@ -170,47 +170,83 @@ html[data-ds][data-surface="web"] .ds-collapse:hover { background: var(--bg-hove
   html[data-ds][data-surface="web"] body.ds-collapsed .user-chip { flex-direction: column; padding: 6px 0; gap: 4px; }
   html[data-ds][data-surface="web"] body.ds-collapsed .user-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; }
   html[data-ds][data-surface="web"] body.ds-collapsed .user-tools .btn { width: 32px; padding: 0; justify-content: center; }
-  /* Quick tools: icon only */
-  html[data-ds][data-surface="web"] body.ds-collapsed .sidebar .gx-main { justify-content: center; padding: 0; }
-  html[data-ds][data-surface="web"] body.ds-collapsed .sidebar .gx-main::after { display: none; }
 }
 
 /* Footer: the status pills, the Spotify player and your account chip, as before. */
 html[data-ds][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; }
 
-/* ── Quick tools: a button under Lumi's name; its menu flies out beside the sidebar ── */
-html[data-ds][data-surface="web"] .sidebar .gx-dock {
-  position: relative; right: auto; bottom: auto; z-index: 940; flex: none; display: block; margin: 0 0 4px;
+/* ── Quick tools: a floating button in the bottom-right corner ──────────────
+   Round when idle; hovering widens it to show its name; opening turns the + into an x and
+   fans the tools up one by one (nearest first). It steps aside while the Spotify library
+   or the Quick access drawer is open, and the panels it opens sit above it. */
+html[data-ds][data-surface="web"] {
+  --ds-fab: 52px; --ds-fab-gap: 20px;
+  --ds-ease-out: cubic-bezier(.2, .9, .3, 1.25);
 }
-html[data-ds][data-surface="web"] .sidebar .gx-main {
-  width: 100%; height: 36px; padding: 0 12px; display: flex; gap: 8px; align-items: center; justify-content: flex-start;
-  clip-path: var(--ds-clip); border-radius: var(--r-md); filter: none; box-shadow: var(--ds-glow);
-  background: var(--accent); color: var(--on-accent); font: 600 13px var(--font-sans);
+html[data-ds][data-surface="web"] .gx-dock {
+  position: fixed; right: var(--ds-fab-gap); bottom: var(--ds-fab-gap); z-index: 950;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  transition: transform .25s var(--ds-ease-out), opacity .2s ease;
 }
-html[data-ds][data-surface="web"] .sidebar .gx-main::after { content: "Quick tools"; }
-html[data-ds][data-surface="web"] .sidebar .gx-main svg { width: 16px; height: 16px; flex: none; }
-html[data-ds][data-surface="web"] .sidebar .gx-main:hover,
-html[data-ds][data-surface="web"] .sidebar .gx-dock.open .gx-main { background: var(--accent-hi); color: var(--on-accent); }
-html[data-ds][data-surface="web"] .sidebar .gx-rail {
-  position: fixed; z-index: 960; min-width: 240px; padding: 6px; gap: 2px; align-items: stretch;
-  background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--ds-overlay);
+html[data-ds][data-surface="web"] :is(body.spx-open, body.qa-open) .gx-dock {
+  display: flex; transform: translateY(calc(var(--ds-fab) + var(--ds-fab-gap) + 16px)); opacity: 0; pointer-events: none;
 }
-html[data-ds][data-surface="web"] .sidebar .gx-item {
-  width: 100%; min-width: 0; height: 40px; padding: 0 10px; clip-path: none; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); box-shadow: none; font: 500 14px var(--font-sans); transform: none; animation: none;
+html[data-ds][data-surface="web"] .gx-main {
+  width: var(--ds-fab); height: var(--ds-fab); padding: 0; display: flex; align-items: center; justify-content: flex-start;
+  gap: 0; overflow: hidden; white-space: nowrap; clip-path: none; border-radius: calc(var(--ds-fab) / 2); filter: none;
+  background: var(--accent); color: var(--on-accent); box-shadow: var(--ds-glow), 0 10px 28px rgb(0 0 0 / .28);
+  font: 600 14px var(--font-sans);
+  transition: width .28s var(--ds-ease-out), background .15s ease, transform .15s ease, box-shadow .2s ease;
 }
-html[data-ds][data-surface="web"] .sidebar .gx-item svg { color: var(--accent); }
-html[data-ds][data-surface="web"] .sidebar .gx-item:is(:hover, :focus-visible, .on) { background: var(--bg-hover); color: var(--text); transform: none; }
-html[data-ds][data-surface="web"] .sidebar .gx-item:is(:hover, :focus-visible, .on) svg { color: var(--accent); }
-html[data-ds][data-surface="web"] .sidebar .gx-item[title]::after {
-  content: attr(title); margin-left: auto; font: 500 11px var(--font-mono); color: var(--text-mute);
+html[data-ds][data-surface="web"] .gx-main svg {
+  flex: none; width: var(--ds-fab); height: 20px; transition: transform .28s var(--ds-ease-out);
 }
+html[data-ds][data-surface="web"] .gx-main::after {
+  content: "Quick tools"; padding-right: 20px; margin-left: -10px; opacity: 0; transition: opacity .15s ease;
+}
+html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-main:is(:hover, :focus-visible) { width: 150px; }
+html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-main:is(:hover, :focus-visible)::after { opacity: 1; transition-delay: .08s; }
+html[data-ds][data-surface="web"] .gx-main:hover { background: var(--accent-hi); color: var(--on-accent); }
+html[data-ds][data-surface="web"] .gx-main:active { transform: scale(.94); }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-main { background: var(--accent-hi); color: var(--on-accent); }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-main svg { transform: rotate(135deg); }
+html[data-ds][data-surface="web"] .gx-rail { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-rail { display: none; }
+html[data-ds][data-surface="web"] .gx-item {
+  width: auto; min-width: 0; height: 42px; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 10px;
+  clip-path: none; border-radius: 21px; border: 1px solid var(--border);
+  background: var(--bg-elev); color: var(--text); box-shadow: var(--ds-overlay); font: 500 14px var(--font-sans);
+  transform-origin: right center;
+}
+html[data-ds][data-surface="web"] .gx-item svg { color: var(--accent); width: 18px; height: 18px; }
+html[data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) {
+  background: var(--bg-hover); color: var(--text); border-color: var(--accent); transform: translateX(-4px);
+}
+html[data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) svg { color: var(--accent); }
+html[data-ds][data-surface="web"] .gx-item[title]::after {
+  content: attr(title); margin-left: 6px; font: 500 11px var(--font-mono); color: var(--text-mute);
+}
+html[data-ds][data-surface="web"] .gx-dock.open .gx-item { animation: ds-fan .32s var(--ds-ease-out) both; animation-delay: 0s; }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(2) { animation-delay: .04s; }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(3) { animation-delay: .08s; }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(4) { animation-delay: .12s; }
+html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(5) { animation-delay: .16s; }
+@keyframes ds-fan { from { opacity: 0; transform: translateY(18px) scale(.85); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-ds][data-surface="web"] :is(.gx-dock, .gx-main, .gx-main svg, .gx-main::after) { transition: none; }
+  html[data-ds][data-surface="web"] .gx-dock.open .gx-item { animation: none; }
+}
+/* Lumi's notices bell sits above it, clear of the message box; the panels open to the left. */
+html[data-ds][data-surface="web"] .notices-toggle {
+  right: calc(var(--ds-fab-gap) + (var(--ds-fab) - 36px) / 2); bottom: calc(var(--ds-fab-gap) + var(--ds-fab) + 12px);
+  transition: bottom .25s var(--ds-ease-out);
+}
+html[data-ds][data-surface="web"] body:has(.gx-dock.open) .notices-toggle,
+html[data-ds][data-surface="web"] :is(body.spx-open, body.qa-open) .notices-toggle { opacity: 0; pointer-events: none; }
+html[data-ds][data-surface="web"] .notices { right: calc(var(--ds-fab-gap) + var(--ds-fab) + 14px); bottom: var(--ds-fab-gap); }
 @media (max-width: 760px) {
-  html[data-ds][data-surface="web"] .sidebar .gx-dock { margin: 0; }
-  html[data-ds][data-surface="web"] .sidebar .gx-main { width: 36px; padding: 0; justify-content: center; }
-  html[data-ds][data-surface="web"] .sidebar .gx-main::after { display: none; }
+  html[data-ds][data-surface="web"] { --ds-fab: 48px; --ds-fab-gap: 14px; }
 }
-html[data-ds][data-surface="web"] body.qa-open .gx-dock { display: flex; }
 
 /* Quick access panel: pushes the page over instead of covering it */
 @media (min-width: 900px) {
@@ -228,7 +264,7 @@ html[data-ds][data-surface="web"] .qa-body .act-card { padding: 16px !important;
 
 /* Quick Claude panel */
 html[data-ds][data-surface="web"] .qc-panel {
-  right: 24px; bottom: 24px; border-radius: var(--r-lg); border: 1px solid var(--border);
+  right: calc(var(--ds-fab-gap) + var(--ds-fab) + 14px); bottom: var(--ds-fab-gap); border-radius: var(--r-lg); border: 1px solid var(--border);
   background: var(--bg-elev); background-image: none; box-shadow: var(--ds-overlay);
 }
 

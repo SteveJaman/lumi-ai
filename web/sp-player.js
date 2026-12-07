@@ -432,6 +432,7 @@ function setOpen(open) {
   if (!D.full || L.open === open) return;
   L.open = open;
   D.full.hidden = !open;
+  document.body.classList.toggle('spx-open', open);   // the Quick tools button steps aside
   D.lib.classList.toggle('on', open);
   D.lib.setAttribute('aria-expanded', String(open));
   D.lib.title = open ? 'Close library' : 'Open your library';

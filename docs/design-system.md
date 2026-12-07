@@ -7,7 +7,7 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 
 | File | Job |
 |---|---|
-| `web/themes/ds.css` | The design system: shell grid, sidebar, Quick tools button, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
+| `web/themes/ds.css` | The design system: shell grid, sidebar, the floating Quick tools button, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
 | `web/themes/<id>/style.css` | Tokens only for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches. Island rules, where a theme has them, stay below. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
@@ -48,9 +48,12 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 - **Sidebar**: grouped nav, a collapse button on the brand row (72 px rail; remembered in
   `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top row with group
   labels hidden.
-- **Quick tools**: a button under Lumi's name in the sidebar; its menu (Ask Claude,
-  Screenshots, Files, Clipboard, Connections) flies out beside the sidebar. There is no
-  top bar, so pages get the full height.
+- **Quick tools**: a round floating button in the bottom-right corner. Hovering widens it
+  to show its name; opening turns its sparkle into an x and fans the tools (Ask Claude,
+  Screenshots, Files, Clipboard, Connections) up one by one. Lumi's notices bell sits above
+  it, the Claude and notices panels open to its left, and it steps aside while the Spotify
+  library or the Quick access drawer is open. There is no top bar, so pages get the full
+  height.
 - **Sidebar footer**: as before: the status pills, the Spotify player and your account
   chip with its buttons, styled with the theme's tokens. In the collapsed rail they shrink
   to three status dots, the cover with play/pause and the library button, and your avatar

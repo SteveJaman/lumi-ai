@@ -1010,14 +1010,6 @@ export function initQuickClaude({ api, state, quick }) {
   const setDock = (on) => {
     dock.classList.toggle('open', on);
     toggle.setAttribute('aria-expanded', String(on));
-    if (on && getComputedStyle(rail).position === 'fixed') {
-      // In the sidebar the menu flies out to the right of the button (below it when there's no room).
-      const r = toggle.getBoundingClientRect(), w = Math.max(rail.offsetWidth, 240);
-      let left = r.right + 8, top = r.top;
-      if (left + w > window.innerWidth - 8) { left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)); top = r.bottom + 6; }
-      rail.style.left = `${left}px`;
-      rail.style.top = `${top}px`;
-    }
   };
   toggle.onclick = () => setDock(!dock.classList.contains('open'));
   document.addEventListener('click', (e) => { if (!dock.contains(e.target)) setDock(false); });
@@ -1051,9 +1043,7 @@ export function initQuickClaude({ api, state, quick }) {
   form.append(input, send);
   panel.append(head, picker.el, log, form);
   document.body.append(panel);
-  // In the sidebar, under Lumi's name (not a top-right button over the page).
-  const brand = document.querySelector('.sidebar .brand');
-  if (brand) brand.after(dock); else document.body.append(dock);
+  document.body.append(dock);   // a floating button in the bottom-right corner
 
   const add = (who, text) => {
     log.appendChild(msgNode(who, text));
