@@ -1788,7 +1788,9 @@ class Prompter:
         partial transcript), added as the last user message.
         tier: the router's answer if the caller already has it; otherwise it's
         asked here, which blocks (up to its 4 s timeout), so a caller on the
-        event loop passes it in (see _route_for)."""
+        event loop passes it in (see _route_for).
+        Web results that run_conversational looked up for this very message
+        (self._turn_lookup, modules/live_knowledge.py) go in the system prompt."""
         # Routing:
         #   - Any attachment → main model. The VLM already produced a
         #     text report for images at upload time; the main model
@@ -1836,6 +1838,18 @@ class Prompter:
             extra = "\n\n".join(x for x in (mood_engine.cue(), curiosity.pending_cue()) if x)
         except Exception:
             extra = ""
+        # Live knowledge (modules/live_knowledge.py): today's headlines, and what she
+        # just looked up for this message.
+        text_and_lookup = getattr(self, "_turn_lookup", None) if pending_user is None else None
+        lookup = text_and_lookup[1] if text_and_lookup and text_and_lookup[0] == latest_user_text else None
+        try:
+            from modules import live_knowledge
+            live = "\n\n".join(x for x in (live_knowledge.news_block(),
+                                          lookup.block() if lookup else "") if x)
+        except Exception:
+            live = ""
+        if live:
+            extra = f"{extra}\n\n{live}" if extra else live
         if extra:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{context_injections}"}]
@@ -1880,6 +1894,26 @@ class Prompter:
                 "messages": messages, "options": options, "reply_cap": reply_cap,
                 "max_sentences": None if long_ok else CASUAL_SENTENCES, "tier": tier}
 
+    async def _live_lookup(self, latest_user_text):
+        """Facts from the web for this message when it needs them (modules/live_knowledge.py),
+        else None. Never raises: a failed lookup only means she answers from memory."""
+        try:
+            from modules import live_knowledge
+            res = await asyncio.get_running_loop().run_in_executor(
+                None, live_knowledge.lookup, latest_user_text)
+        except Exception as e:
+            print(f"{GRAY}[Lookup] skipped: {type(e).__name__}: {e}{RESET}")
+            return None
+        if res is not None:
+            print(f"{GRAY}[Lumi looked up \"{res.query}\" in {res.took_s}s: "
+                  f"{len(res.sources())} source(s)]{RESET}")
+            try:
+                from modules.log_hub import emit as hub_emit
+                hub_emit(self.signals, "system", f"live lookup: {res.query} ({res.took_s}s)")
+            except Exception:
+                pass
+        return res
+
     async def _route_for(self, latest_user_text):
         """The router's tier for this turn (None when it has an attachment,
         which always uses the main model), asked off the event loop."""
@@ -1903,7 +1937,9 @@ class Prompter:
             run = spec.claim(latest_user_text) if spec is not None else None
             if run is not None:
                 return await self._finish_speculative(run, latest_user_text)
-        tier = await self._route_for(latest_user_text)
+        tier, lookup = await asyncio.gather(self._route_for(latest_user_text),   # side by side
+                                            self._live_lookup(latest_user_text))
+        self._turn_lookup = (latest_user_text, lookup)
         req = self.conversational_request(latest_user_text, tier=tier)
         self._note_route(req)
 

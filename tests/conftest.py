@@ -18,6 +18,11 @@ import modules.socketIO as sio_mod
 from modules.log_hub import LogHub
 from modules.user_auth import UserDB
 
+# Chat turns in tests never search the web or fetch headlines (modules/live_knowledge.py);
+# tests of that module switch it back on themselves.
+os.environ.setdefault("LUMI_LIVE_LOOKUP", "0")
+os.environ.setdefault("LUMI_NEWS_BRIEFING", "0")
+
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"
 PASSWORD = "correct-horse-1"
