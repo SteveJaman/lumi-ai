@@ -967,7 +967,7 @@ const DOCK_ICONS = {
   jobs: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
   voice: 'M9 2h6v12H9zM5 10a7 7 0 0 0 14 0M12 17v5',
   settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
-  more: 'M5 11h.01M12 11h.01M19 11h.01M5 12a1 1 0 1 0 0-.01M12 12a1 1 0 1 0 0-.01M19 12a1 1 0 1 0 0-.01',
+  more: 'M9 6l6 6-6 6',   // a chevron: > closed, turned down when open
 };
 function dockIcon(name) {
   const ns = 'http://www.w3.org/2000/svg';

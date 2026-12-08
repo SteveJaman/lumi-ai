@@ -50,6 +50,8 @@ html[data-theme="light"] { --qc-base: #ffffff; --qc-ink: #14232b; --qc-fill: var
 /* dock rows and More cells (web/places.js): plain buttons, moved by hold-and-drag */
 .gx-row { display:flex; align-items:center; justify-content:flex-end; }
 .gx-more { width:300px; }
+.gx-more-btn svg { transition:transform .15s ease; }
+.gx-more-btn[aria-expanded="true"] svg { transform:rotate(90deg); }
 .gx-cell { display:flex; min-width:0; }
 .gx-cell > .gx-more-item { flex:1 1 auto; }
 .gx-item svg, .gx-more-item svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }

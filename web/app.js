@@ -265,7 +265,7 @@ const NAV = [
 // The default sidebar (places.SIDE_DEFAULT) is what most chat apps and dashboards keep in view
 // (ChatGPT, Claude, DeepSeek: the chat itself; GitHub, Linear: a home dashboard; then the few
 // tools used every day). Set-up pages, games and money live under More.
-const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
 function visibleNav() {

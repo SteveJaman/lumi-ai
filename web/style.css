@@ -4599,6 +4599,9 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .nav-more { width: 100%; border: 0; background: none; font: inherit; text-align: left; }
 .nav-more .nav-more-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--text-mute); }
 .nav-more[aria-expanded="true"] { color: var(--text); }
+/* the chevron: > when closed, v when open */
+.nav-more > svg { transition: transform .15s ease; }
+.nav-more[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .nav-more.has-active { color: var(--accent-hi); }
 .nav-more.has-active::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
 .nav-more-list { display: flex; flex-direction: column; gap: inherit; margin: 2px 0 0 10px; padding-left: 6px;
