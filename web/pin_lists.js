@@ -9,7 +9,7 @@
  *   enableHoldDrag(root, { zones, onDrop, onStart, onEnd })
  *     root:   element that contains every zone (events are delegated from it)
  *     zones:  () => [element with data-zone="..."]; items inside carry data-pin="<id>"
- *     onDrop: (id, zoneName, index) => void   index = position among that zone's items
+ *     onDrop: (id, zoneName, index, zoneEl) => void   index = position among that zone's items (DOM order)
  */
 
 const HOLD_MS = 320;
@@ -139,7 +139,7 @@ export function enableHoldDrag(root, { zones, onDrop, onStart, onEnd }) {
     const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
     window.addEventListener('click', eat, { capture: true, once: true });
     setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 50);
-    if (drop && d.zone) onDrop(d.id, d.zone.dataset.zone, d.index);
+    if (drop && d.zone) onDrop(d.id, d.zone.dataset.zone, d.index, d.zone);
     if (onEnd) onEnd();
   }
 

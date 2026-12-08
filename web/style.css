@@ -4625,3 +4625,17 @@ body.ds-collapsed .nav-more-list { margin-left: 0; padding-left: 0; border-left:
     box-shadow: 0 12px 32px rgba(0,0,0,.25); max-height: 70vh; overflow-y: auto; }
   .nav-more-list .nav-item span { display: inline; }
 }
+
+/* Rows for places (web/places.js): the link plus its ★ quick access / 📌 sidebar buttons. */
+.nav-row { position: relative; display: flex; align-items: center; min-width: 0; }
+.nav-row > .nav-item { flex: 1 1 auto; min-width: 0; padding-right: 52px; }
+.nav-row > .nav-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-row > button.nav-item { border: 0; background: none; font: inherit; text-align: left; width: 100%; }
+.nav-row > .place-acts { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+body.ds-collapsed .nav-row > .place-acts { display: none; }
+body.ds-collapsed .nav-row > .nav-item { padding-right: 10px; }
+@media (max-width: 760px) {
+  .nav-pins .nav-row > .place-acts { display: none; }
+  .nav-pins .nav-row > .nav-item { padding-right: 8px; }
+  .nav-more-list .nav-row > .nav-item span { display: inline; }
+}

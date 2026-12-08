@@ -21,7 +21,8 @@ import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
-import { loadPins, savePins, resetPins, enableHoldDrag } from './pin_lists.js';
+import { enableHoldDrag } from './pin_lists.js';
+import * as places from './places.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -240,7 +241,7 @@ document.addEventListener('click', (e) => {
 // hostOnly: hidden for remote (tunnel) sessions, whose API calls for
 // these pages are refused server-side. feature: hidden unless the
 // server reports that feature enabled.
-// Every page. The sidebar shows the ones you pinned (NAV_PINS_DEFAULT until you change it:
+// Every page. The sidebar shows the ones you pinned (places.SIDE_DEFAULT until you change it:
 // press and hold a page, drag it in or out of "More"); the rest sit under More, by group.
 // An item without `group` joins the one above.
 const NAV = [
@@ -261,12 +262,10 @@ const NAV = [
   { id: 'pipeline',     label: 'Pipeline',     icon: 'pipeline',  hostOnly: true },
   { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, group: 'Lumi' },
 ];
-// What most chat apps and dashboards keep in view (ChatGPT, Claude, DeepSeek: the chat itself;
-// GitHub, Linear: a home dashboard; then the few tools used every day). Set-up pages, games and
-// money live under More, like the profile/settings menus of those apps.
-const NAV_PINS_DEFAULT = ['chat', 'dashboard', 'claude', 'workspace', 'browser', 'jobs'];
+// The default sidebar (places.SIDE_DEFAULT) is what most chat apps and dashboards keep in view
+// (ChatGPT, Claude, DeepSeek: the chat itself; GitHub, Linear: a home dashboard; then the few
+// tools used every day). Set-up pages, games and money live under More.
 const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
-const navPinsKey = () => `lumi-nav-pins:${state.user?.username || ''}`;
 const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
 function visibleNav() {
@@ -285,24 +284,50 @@ function showShell() {
   // Open whichever page the URL names (e.g. a reload on #/memory).
   state.view = viewFromHash();
 
+  places.setUser(state.user?.username);
+  registerPages();
   renderNav();
 
   navigate(state.view, true);
   startStatusPolling();
 }
 
-function navLink(item) {
-  // Real links: keyboard/focus/middle-click work for free, and the hashchange listener routes.
-  const el = document.createElement('a');
-  el.className = 'nav-item' + (item.id === state.view ? ' active' : '');
-  el.href = `#/${item.id}`;
-  el.dataset.view = item.id;
-  el.dataset.pin = item.id;
-  el.dataset.label = item.label;
-  el.draggable = false;
-  el.title = `${item.label} (hold to drag)`;
-  el.innerHTML = `${ICONS[item.icon]}<span>${item.label}</span>`;
-  return el;
+// Pages as places (web/places.js): the sidebar and the quick dock share them.
+function registerPages() {
+  let group = 'General';
+  const list = [];
+  for (const n of NAV) {
+    if (n.group) group = n.group;
+    if (!visibleNav().includes(n)) continue;
+    list.push({ id: n.id, label: n.label, icon: ICONS[n.icon], kind: 'page', group,
+                open: () => { location.hash = `#/${n.id}`; } });
+  }
+  places.register(list);
+}
+
+function navRow(p) {
+  const row = document.createElement('div');
+  row.className = 'nav-row';
+  row.dataset.pin = p.id;
+  row.dataset.label = p.label;
+  let el;
+  if (p.kind === 'page') {
+    // Real links: keyboard/focus/middle-click work for free, and the hashchange listener routes.
+    el = document.createElement('a');
+    el.href = `#/${p.id}`;
+    el.dataset.view = p.id;
+    el.draggable = false;
+    if (p.id === state.view) el.classList.add('active');
+  } else {
+    el = document.createElement('button');
+    el.type = 'button';
+    el.addEventListener('click', () => p.open());
+  }
+  el.classList.add('nav-item');
+  el.title = `${p.label} (hold to drag)`;
+  el.innerHTML = `${p.icon}<span>${p.label}</span>`;
+  row.append(el, places.actionButtons(p.id));
+  return row;
 }
 
 function moreIsOpen() {
@@ -312,49 +337,45 @@ function setMoreOpen(on) {
   try { localStorage.setItem(MORE_OPEN_KEY, on ? '1' : '0'); } catch (_) {}
 }
 
-let _navDragReady = false;
+let _navReady = false;
 function renderNav() {
   const nav = $('#nav');
-  const visible = visibleNav();
-  const pins = loadPins(navPinsKey(), NAV_PINS_DEFAULT, visible.map(n => n.id));
-  const byId = Object.fromEntries(visible.map(n => [n.id, n]));
+  const pins = places.sidePins();
   nav.innerHTML = '';
 
   const pinned = document.createElement('div');
   pinned.className = 'nav-pins pin-zone';
-  pinned.dataset.zone = 'pinned';
-  for (const id of pins) pinned.appendChild(navLink(byId[id]));
+  pinned.dataset.zone = 'side-pinned';
+  for (const id of pins) pinned.appendChild(navRow(places.get(id)));
   nav.appendChild(pinned);
 
-  const rest = visible.filter(n => !pins.includes(n.id));
+  const rest = places.all().filter(p => !pins.includes(p.id));
   const open = moreIsOpen();
   const more = document.createElement('button');
   more.type = 'button';
-  more.className = 'nav-item nav-more' + (rest.some(n => n.id === state.view) ? ' has-active' : '');
+  more.className = 'nav-item nav-more' + (rest.some(p => p.id === state.view) ? ' has-active' : '');
   more.setAttribute('aria-expanded', String(open));
   more.setAttribute('aria-controls', 'nav-more-list');
-  more.title = 'More pages';
+  more.title = 'More pages and tools';
   more.innerHTML = `${MORE_ICON}<span>More</span><b class="nav-more-count">${rest.length || ''}</b>`;
   nav.appendChild(more);
 
   const list = document.createElement('div');
   list.className = 'nav-more-list pin-zone';
   list.id = 'nav-more-list';
-  list.dataset.zone = 'more';
+  list.dataset.zone = 'side-more';
   list.hidden = !open;
-  // More keeps the pages in their usual order, labelled by group
-  let group = null, labelled = null;
-  for (const item of NAV) {
-    if (item.group) group = item.group;
-    if (!byId[item.id] || pins.includes(item.id)) continue;
-    if (group && labelled !== group) {
-      labelled = group;
+  // More keeps everything in its usual order, labelled by group
+  let labelled = null;
+  for (const p of rest) {
+    if (p.group !== labelled) {
+      labelled = p.group;
       const label = document.createElement('div');
       label.className = 'nav-label';
-      label.textContent = group;
+      label.textContent = p.group;
       list.appendChild(label);
     }
-    list.appendChild(navLink(item));
+    list.appendChild(navRow(p));
   }
   if (!rest.length) {
     const empty = document.createElement('div');
@@ -364,13 +385,14 @@ function renderNav() {
   }
   const foot = document.createElement('div');
   foot.className = 'nav-more-foot';
-  foot.appendChild(Object.assign(document.createElement('span'), { textContent: 'Hold and drag to pin or tuck away' }));
+  foot.appendChild(Object.assign(document.createElement('span'), {
+    textContent: 'Hold and drag anywhere · ★ quick access · 📌 sidebar' }));
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'nav-more-reset';
   reset.textContent = 'Reset';
   reset.title = 'Back to the default sidebar';
-  reset.addEventListener('click', () => { resetPins(navPinsKey()); renderNav(); });
+  reset.addEventListener('click', () => places.reset('side'));
   foot.appendChild(reset);
   list.appendChild(foot);
   nav.appendChild(list);
@@ -388,26 +410,21 @@ function renderNav() {
     });
   }
 
-  if (_navDragReady) return;
-  _navDragReady = true;
+  if (_navReady) return;
+  _navReady = true;
+  places.onChange(renderNav);
+  // More opens while anything is dragged, so a place can be dropped into it
+  window.addEventListener('lumi-place-drag', (e) => {
+    const l = nav.querySelector('.nav-more-list');
+    if (l) l.hidden = e.detail.on ? false : !moreIsOpen();
+  });
   enableHoldDrag(nav, {
-    zones: () => [nav.querySelector('.nav-pins'), nav.querySelector('.nav-more-list')],
-    // More opens while you drag, so a page can be dropped into it
-    onStart: () => {
-      const l = nav.querySelector('.nav-more-list');
-      if (l) l.hidden = false;
-    },
-    onEnd: () => {
-      const l = nav.querySelector('.nav-more-list');
-      if (l) l.hidden = !moreIsOpen();
-    },
-    onDrop: (id, zone, index) => {
-      const ids = loadPins(navPinsKey(), NAV_PINS_DEFAULT, visibleNav().map(n => n.id)).filter(x => x !== id);
-      if (zone === 'pinned') ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
-      if (!ids.length) return;   // keep at least one page pinned
-      savePins(navPinsKey(), ids);
-      if (zone === 'more') setMoreOpen(true);   // show where it went
-      renderNav();
+    zones: () => [...document.querySelectorAll('[data-zone]')],
+    onStart: () => places.dragging(true),
+    onEnd: () => places.dragging(false),
+    onDrop: (id, zone, index, el) => {
+      if (zone === 'side-more') setMoreOpen(true);   // show where it went
+      places.drop(id, zone, index, el);
     },
   });
 }

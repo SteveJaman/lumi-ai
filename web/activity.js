@@ -14,7 +14,8 @@
  */
 
 import { injectClaudeStyles, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
-import { loadPins, savePins, resetPins, enableHoldDrag } from './pin_lists.js';
+import { enableHoldDrag } from './pin_lists.js';
+import * as places from './places.js';
 
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
@@ -994,40 +995,29 @@ export function initQuickClaude({ api, state, quick }) {
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', 'gx-rail');
   toggle.appendChild(dockIcon('lumi'));
-  // Every tool the dock can hold. DOCK_DEFAULT is what shows until you change it (hold a tool and
-  // drag it in or out of More); the rest wait in More. Saved per user in localStorage.
-  const goPage = (id) => () => { location.hash = `#/${id}`; };
-  const CATALOG = {
-    claude:      ['Ask Claude', 'Ctrl+Shift+K', () => flip()],
-    chat:        ['Chat', '', goPage('chat')],
-    browser:     ["Lumi's browser", '', goPage('browser')],
-    screenshots: ['Screenshots', '', () => quick && quick.open('screenshots')],
-    files:       ['Files', '', () => quick && quick.open('files')],
-    clipboard:   ['Clipboard', '', () => quick && quick.open('clipboard')],
-    connections: ['Connections', '', () => quick && quick.open('connections')],
-    dashboard:   ['Dashboard', '', goPage('dashboard')],
-    workspace:   ['Workspace', '', goPage('workspace')],
-    jobs:        ['Jobs', '', goPage('jobs')],
-    voice:       ['Voice', '', goPage('voice')],
-    settings:    ['Settings', '', goPage('settings')],
-  };
-  // Like a browser's side bar (Edge, Opera GX): the assistant first, then the grab-it-now desk tools.
-  const DOCK_DEFAULT = ['claude', 'browser', 'screenshots', 'files', 'clipboard'];
-  const known = Object.keys(CATALOG).filter((k) => k === 'claude' || quick);
-  const pinKey = `lumi-dock-pins:${(state.user && state.user.username) || ''}`;
+  // The dock shows your starred places (web/places.js): pages from the sidebar and these
+  // quick tools. Starred ones sit on the rail, the rest in More; hold one and drag it
+  // between the rail, More and the sidebar, or use its ★ / 📌 buttons.
+  const svgOf = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DOCK_ICONS[name]}"/></svg>`;
+  places.register([
+    { id: 'ask-claude', label: 'Ask Claude', keys: 'Ctrl+Shift+K', icon: svgOf('claude'), kind: 'tool', group: 'Quick tools', open: () => flip() },
+    ...['screenshots', 'files', 'clipboard', 'connections'].filter(() => quick).map((k) => ({
+      id: k, label: k.charAt(0).toUpperCase() + k.slice(1), icon: svgOf(k), kind: 'tool', group: 'Quick tools',
+      open: () => quick.open(k),
+    })),
+  ]);
   const btns = {};
   const moreBox = el('div', 'gx-more pin-zone');
-  moreBox.dataset.zone = 'more';
+  moreBox.dataset.zone = 'dock-more';
   moreBox.id = 'gx-more';
   moreBox.hidden = true;
   const moreBtn = el('button', 'gx-item gx-more-btn');
   moreBtn.type = 'button';
-  moreBtn.setAttribute('aria-label', 'More tools');
+  moreBtn.setAttribute('aria-label', 'More');
   moreBtn.setAttribute('aria-controls', 'gx-more');
   moreBtn.setAttribute('aria-expanded', 'false');
   moreBtn.appendChild(dockIcon('more'));
   moreBtn.appendChild(el('span', 'gx-label', 'More'));
-  moreBtn.dataset.noDrag = '1';
   const setMore = (on) => {
     moreBox.hidden = !on;
     moreBtn.setAttribute('aria-expanded', String(on));
@@ -1035,64 +1025,71 @@ export function initQuickClaude({ api, state, quick }) {
   };
   moreBtn.onclick = (e) => { e.stopPropagation(); setMore(moreBox.hidden); };
   rail.classList.add('pin-zone');
-  rail.dataset.zone = 'pinned';
+  rail.dataset.zone = 'dock-pinned';
+  rail.dataset.reverse = '1';               // it grows upward: the first star sits by the button
 
-  function makeBtn(name, small) {
-    const [label, keys, go] = CATALOG[name];
-    const b = el('button', small ? 'gx-more-item' : 'gx-item');
+  function placeButton(p, cls) {
+    const b = el('button', cls);
     b.type = 'button';
-    b.dataset.k = name;
-    b.dataset.pin = name;
-    b.dataset.label = label;
-    b.setAttribute('aria-label', label);
-    b.appendChild(dockIcon(name));
-    b.appendChild(el('span', 'gx-label', label));
-    if (keys && !small) b.title = keys;
-    b.onclick = () => { setDock(false); go(); };
-    btns[name] = b;
+    b.dataset.k = p.id;
+    b.setAttribute('aria-label', p.label);
+    b.insertAdjacentHTML('afterbegin', p.icon);
+    b.appendChild(el('span', 'gx-label', p.label));
+    if (p.keys && cls === 'gx-item') b.title = p.keys;
+    b.onclick = () => { setDock(false); p.open(); };
+    btns[p.id] = b;
     return b;
+  }
+  function wrap(p, cls, btnCls) {
+    const w = el('div', cls);
+    w.dataset.pin = p.id;
+    w.dataset.label = p.label;
+    const b = placeButton(p, btnCls);
+    if (cls === 'gx-row') w.append(places.actionButtons(p.id), b);
+    else w.append(b, places.actionButtons(p.id));
+    return w;
   }
 
   function drawDock() {
-    const pins = loadPins(pinKey, DOCK_DEFAULT, known);
+    const pins = places.dockPins();
     rail.innerHTML = '';
     moreBox.innerHTML = '';
     for (const k of Object.keys(btns)) delete btns[k];
     rail.appendChild(moreBtn);
-    // the rail grows upward from the main button, so the first pin sits nearest to it
-    for (const name of pins.slice().reverse()) rail.appendChild(makeBtn(name, false));
-    moreBox.appendChild(el('div', 'gx-more-head', 'More tools'));
+    for (const id of pins.slice().reverse()) rail.appendChild(wrap(places.get(id), 'gx-row', 'gx-item'));
+    moreBox.appendChild(el('div', 'gx-more-head', 'More'));
     const grid = el('div', 'gx-more-grid');
-    for (const name of known) if (!pins.includes(name)) grid.appendChild(makeBtn(name, true));
+    for (const p of places.all()) if (!pins.includes(p.id)) grid.appendChild(wrap(p, 'gx-cell', 'gx-more-item'));
     if (!grid.children.length) grid.appendChild(el('div', 'gx-more-empty', 'Drag a tool here to tuck it away'));
     moreBox.appendChild(grid);
     const foot = el('div', 'gx-more-foot');
-    foot.appendChild(el('span', '', 'Hold and drag to add or remove'));
+    foot.appendChild(el('span', '', 'Hold and drag · ★ quick access · 📌 sidebar'));
     const reset = el('button', 'gx-more-reset', 'Reset');
     reset.type = 'button';
-    reset.onclick = (e) => { e.stopPropagation(); resetPins(pinKey); drawDock(); };
+    reset.onclick = (e) => { e.stopPropagation(); places.reset('dock'); };
     foot.appendChild(reset);
     moreBox.appendChild(foot);
   }
+  places.onChange(drawDock);
   drawDock();
   dock.appendChild(moreBox);
-  enableHoldDrag(dock, {
-    zones: () => [rail, moreBox],
-    onStart: () => setMore(true),
-    onDrop: (name, zone, index) => {
-      // the rail's DOM order is reversed (More on top, first pin at the bottom)
-      const ids = loadPins(pinKey, DOCK_DEFAULT, known).filter((x) => x !== name);
-      if (zone === 'pinned') {
-        // index counts only the pins (the More button has no data-pin); dropping above the
-        // pin at DOM spot i puts it after that pin in your order
-        const pos = Math.max(0, Math.min(ids.length, ids.length - index));
-        ids.splice(pos, 0, name);
-      }
-      if (!ids.length) return;   // keep at least one tool in the dock
-      savePins(pinKey, ids);
-      drawDock();
+  let wasOpen = false;
+  // any drag (from here or the sidebar) opens the dock and its More, so both can take it
+  window.addEventListener('lumi-place-drag', (e) => {
+    if (e.detail.on) {
+      wasOpen = dock.classList.contains('open');
+      dock.classList.add('open');
       setMore(true);
-    },
+    } else if (!wasOpen && !String(places.lastDrop() || '').startsWith('dock-')) {
+      dock.classList.remove('open');
+      setMore(false);
+    }
+  });
+  enableHoldDrag(dock, {
+    zones: () => [...document.querySelectorAll('[data-zone]')],
+    onStart: () => places.dragging(true),
+    onEnd: () => places.dragging(false),
+    onDrop: (id, zone, index, zoneEl) => places.drop(id, zone, index, zoneEl),
   });
   dock.append(rail, toggle);
   const setDock = (on) => {
@@ -1167,7 +1164,7 @@ export function initQuickClaude({ api, state, quick }) {
   const flip = (force) => {
     const on = force ?? !panel.classList.contains('open');
     panel.classList.toggle('open', on);
-    if (btns.claude) btns.claude.classList.toggle('on', on);
+    if (btns['ask-claude']) btns['ask-claude'].classList.toggle('on', on);
     if (on) {
       input.focus();
       api('/api/claude_chat').then((s) => {
