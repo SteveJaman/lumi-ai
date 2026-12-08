@@ -16,13 +16,17 @@ const HOLD_MS = 320;
 const SLOP_PX = 6;
 
 const STYLE = `
-.pin-ghost { position:fixed; z-index:2000; pointer-events:none; opacity:.92; transform:translate(-50%,-50%) scale(1.03);
+.pin-ghost { position:fixed; z-index:2000; pointer-events:none; opacity:.5; transform:translate(-50%,-50%) scale(1.05);
   box-shadow:0 10px 28px rgba(0,0,0,.28); border-radius:10px; background:var(--bg-elev); color:var(--text);
   display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:13px; white-space:nowrap; }
 .pin-ghost svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:2;
   stroke-linecap:round; stroke-linejoin:round; color:var(--accent); }
 .pin-lift { opacity:.35; }
-.pin-drop { height:3px; border-radius:2px; background:var(--accent); margin:1px 6px; pointer-events:none; }
+/* where it will land: an item-sized dashed box that pushes the others aside */
+.pin-drop { box-sizing:border-box; flex:none; border:2px dashed var(--accent); border-radius:10px;
+  background:color-mix(in srgb, var(--accent) 10%, var(--bg-elev, transparent)); pointer-events:none;
+  animation:pin-drop-in .14s ease-out; }
+@keyframes pin-drop-in { from { opacity:0; transform:scale(.92); } to { opacity:1; transform:none; } }
 .pin-zone.pin-over { outline:1px dashed var(--accent); outline-offset:2px; border-radius:10px; }
 body.pin-dragging, body.pin-dragging * { cursor:grabbing !important; user-select:none !important; }
 .pin-holding { transition:transform .3s ease; transform:scale(.97); }
@@ -106,26 +110,41 @@ export function enableHoldDrag(root, { zones, onDrop, onStart, onEnd }) {
     drag.ghost.style.top = `${y}px`;
     const zone = zoneAt(x, y);
     for (const z of zones()) if (z) z.classList.toggle('pin-over', z === zone);
-    drag.marker.remove();
-    drag.zone = zone;
-    drag.index = -1;
-    if (!zone) return;
+    if (!zone) {
+      drag.marker.remove();
+      drag.zone = null;
+      drag.index = -1;
+      return;
+    }
     const list = items(zone).filter((n) => n !== drag.item);
-    // horizontal lists (the phone top bar) compare x, vertical ones y
-    const horiz = getComputedStyle(zone).flexDirection === 'row';
+    const cs = getComputedStyle(zone);
+    const grid = cs.display.includes('grid');
+    // horizontal lists (the phone top bar) compare x, vertical ones y, grids both
+    const horiz = cs.flexDirection === 'row';
     let index = list.length;
     for (let i = 0; i < list.length; i++) {
       const r = list[i].getBoundingClientRect();
-      if (horiz ? x < r.left + r.width / 2 : y < r.top + r.height / 2) { index = i; break; }
+      const before = grid ? (y < r.top || (y < r.bottom && x < r.left + r.width / 2))
+        : horiz ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+      if (before) { index = i; break; }
     }
+    // only move the placeholder when the spot changes, so it doesn't flicker or re-animate
+    if (zone === drag.zone && index === drag.index && drag.marker.isConnected) return;
+    drag.zone = zone;
     drag.index = index;
     const anchor = list[index];
     const host = anchor ? anchor.parentNode : (list.length ? list[list.length - 1].parentNode : zone);
     if (anchor) host.insertBefore(drag.marker, anchor);
     else if (list.length) list[list.length - 1].after(drag.marker);
     else zone.appendChild(drag.marker);
-    if (horiz) { drag.marker.style.width = '3px'; drag.marker.style.height = '24px'; }
-    else { drag.marker.style.width = ''; drag.marker.style.height = ''; }
+    // the size of the item it stands for: a sibling's height; full width in the sidebar,
+    // the dragged pill's width elsewhere (the dock, grids, the phone's top bar)
+    const ref = (list[0] || drag.item).getBoundingClientRect();
+    const m = drag.marker.style;
+    m.height = `${Math.max(28, Math.round(ref.height))}px`;
+    const fullRow = !grid && !horiz && zone.dataset.zone && zone.dataset.zone.startsWith('side');
+    m.width = fullRow ? '' : `${Math.round(grid ? ref.width : drag.ghost.offsetWidth)}px`;
+    m.alignSelf = zone.dataset.reverse ? 'flex-end' : '';
   }
 
   function finish(drop) {
