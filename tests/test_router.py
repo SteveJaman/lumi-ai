@@ -127,7 +127,7 @@ def _prompter(monkeypatch, text):
 @pytest.mark.parametrize("category,model,keep_alive,think", [
     ("CASUAL", "gurubot/TopicalStorm-uncensored", "10m", False),
     ("RESEARCH", "qwen2.5:7b-instruct", "5m", False),
-    ("REASONING", "qwen3.5:9b", "30s", True),
+    ("REASONING", "qwen3:14b", "30s", True),
     ("CODE_LIGHT", "qwen2.5-coder:7b", "5m", False),
     ("CODE_HEAVY", "qwen2.5-coder:7b", "5m", False),        # local answer when Claude Code isn't used
 ])
@@ -153,8 +153,8 @@ def test_missing_model_gaming_mode_and_stale_routes_fall_back(monkeypatch):
     assert p.conversational_request("msg", tier="haiku")["keep_alive"] == 0
     monkeypatch.setattr(P.gaming_mode.constants, "GAMING_MODE", False)
 
-    p._turn_route = ("an older message", R.Route("REASONING", "qwen3.5:9b", "30s", "pattern"))
-    assert p.conversational_request("msg", tier="sonnet")["model"] != "qwen3.5:9b"
+    p._turn_route = ("an older message", R.Route("REASONING", "qwen3:14b", "30s", "pattern"))
+    assert p.conversational_request("msg", tier="sonnet")["model"] != "qwen3:14b"
 
 
 def test_route_for_uses_the_roster_only_when_on(monkeypatch):

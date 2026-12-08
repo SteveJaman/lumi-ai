@@ -93,7 +93,7 @@ installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns th
 
 - Mouth: gurubot/TopicalStorm-uncensored — 10m
 - Researcher: qwen2.5:7b-instruct — 5m
-- Professor: qwen3.5:9b — 30s
+- Professor: qwen3:14b — 30s
 - Coder: qwen2.5-coder:7b — 5m
 - Classifier: qwen2.5:1.5b-instruct — -1
 

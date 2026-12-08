@@ -9,7 +9,7 @@ its `## Model` tiers.
 |---|---|---|---|
 | CASUAL | Mouth | `gurubot/TopicalStorm-uncensored` | 10m |
 | RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
-| REASONING | Professor | `qwen3.5:9b` (thinking on) | 30s |
+| REASONING | Professor | `qwen3:14b` (thinking on; 9.3 GB, spills a little to RAM) | 30s |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
 | CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
 | (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |
@@ -52,7 +52,7 @@ only.
 ## VRAM (11 GB)
 
 The classifier (1 GB) stays loaded. The Mouth (4.9 GB) and the Researcher or Coder
-(4.7 GB) fit next to it. The Professor (6.6 GB) pushes the others out and unloads after
+(4.7 GB) fit next to it. The Professor (9.3 GB) pushes the others out and unloads after
 30 s. A message whose model isn't loaded waits a few seconds for it to load.
 
 `OLLAMA_MAX_LOADED_MODELS` is an Ollama server setting, not a Lumi one. To use it, set it

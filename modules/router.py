@@ -84,12 +84,12 @@ class Route(NamedTuple):
     source: str            # "pattern", "classifier" or "default"
 
 
-# Used when LUMI.md has no ## Model Roster. The Professor is qwen3.5:9b because
-# qwen3.5 has no 14b size (9b, then 27b, which doesn't fit in 11 GB).
+# Used when LUMI.md has no ## Model Roster. The Professor is qwen3:14b (9.3 GB, spills a
+# little to RAM on 11 GB, so keep_alive 30s): qwen3.5 has no 14b size.
 DEFAULT_ROSTER: Dict[str, RosterEntry] = {
     "CASUAL": RosterEntry("gurubot/TopicalStorm-uncensored", "10m"),
     "RESEARCH": RosterEntry("qwen2.5:7b-instruct", "5m"),
-    "REASONING": RosterEntry("qwen3.5:9b", "30s"),
+    "REASONING": RosterEntry("qwen3:14b", "30s"),
     "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
 }
