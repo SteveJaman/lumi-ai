@@ -365,11 +365,16 @@ def _safe(kind: str, query: str, fn: Callable):
 
 
 def lookup(text: str, *, wiki_fn: Callable = wikipedia, web_fn: Callable = bing,
-           budget_s: Optional[float] = None) -> Optional[Lookup]:
-    """Blocking, at most budget_s. None when the message needs no lookup or nothing was found."""
+           budget_s: Optional[float] = None, force: bool = False) -> Optional[Lookup]:
+    """Blocking, at most budget_s. None when the message needs no lookup or nothing was found.
+    force: search even if needs_lookup says no (the router sorted it as RESEARCH)."""
     if not _on("LUMI_LIVE_LOOKUP"):
         return None
     need = needs_lookup(text)
+    if not need and force:
+        query = clean_query(_GREETING.sub("", " ".join(str(text or "").split())))
+        if len(query) >= 3:
+            need = Need(query, True, " ".join(_names(_ASKING.sub("", query)))[:120])
     if not need:
         return None
     query, fresh, topic = need

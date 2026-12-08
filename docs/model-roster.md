@@ -1,0 +1,69 @@
+# Model roster: a model per chat message
+
+Chat mode used to answer everything with one model. Now `modules/router.py` sorts each
+message into a category, and the model for that category answers it. Models and
+`keep_alive` come from `## Model Roster` in `LUMI.md`. Agent mode is separate and keeps
+its `## Model` tiers.
+
+| Category | Role | Model | keep_alive |
+|---|---|---|---|
+| CASUAL | Mouth | `gurubot/TopicalStorm-uncensored` | 10m |
+| RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
+| REASONING | Professor | `qwen3.5:9b` (thinking on) | 30s |
+| CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
+| CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
+| (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |
+
+## Sorting a message
+
+1. **Patterns, no model call.** Greetings and small talk are CASUAL. "Write a Python
+   script", "bash alias" and "in python" are CODE_LIGHT. "Prove…" and "step by step" are
+   REASONING. "Refactor the whole app" is CODE_HEAVY. Anything `live_knowledge` sees as
+   recent ("who won last night", "latest on…") is RESEARCH.
+2. **The classifier** sorts the rest within 200 ms (usually about 60 ms). It's loaded at
+   startup with one practice sort, so the long sorting prompt is already cached. On 24
+   unclear test messages it got 20 right; the four misses were small code questions,
+   which the patterns now catch.
+3. **Timeout, error or an unclear answer** means CASUAL.
+
+The categories map onto the old tiers (CASUAL is haiku; RESEARCH and CODE_LIGHT are
+sonnet; REASONING and CODE_HEAVY are opus), so the Pipeline card, cloud escalation and
+the Claude Code hand-off work as before. A model that isn't installed falls back to
+Lumi's usual chat model. Gaming Mode still unloads the model after every reply, and
+the classifier isn't loaded at all in Gaming Mode.
+
+## The Researcher (`modules/researcher.py`)
+
+On a RESEARCH message it first searches its notes: web pages it has read before, kept in
+the `web_rag` ChromaDB collection (`data/memories/chroma.db`) and embedded with
+`nomic-embed-text` (768 dimensions).
+
+- **MEMORY ONLY:** a close note that's recent enough (6 hours for "latest" questions, 30
+  days otherwise). No web search.
+- **HYBRID:** a related note that isn't close or recent enough, so it uses the note and
+  the web.
+- **WEB ONLY:** nothing related.
+
+New web results and the text of the top two pages are embedded and saved after the
+reply, on a background thread, tagged `source="web_rag"` with the URL and date. If notes
+search takes more than 3 s, or ChromaDB or the embedder isn't available, it uses the web
+only.
+
+## VRAM (11 GB)
+
+The classifier (1 GB) stays loaded. The Mouth (4.9 GB) and the Researcher or Coder
+(4.7 GB) fit next to it. The Professor (6.6 GB) pushes the others out and unloads after
+30 s. A message whose model isn't loaded waits a few seconds for it to load.
+
+`OLLAMA_MAX_LOADED_MODELS` is an Ollama server setting, not a Lumi one. To use it, set it
+as a Windows user environment variable and restart Ollama:
+
+```powershell
+setx OLLAMA_MAX_LOADED_MODELS 3
+```
+
+## Switches
+
+- `LUMI_MODEL_ROSTER=0` returns to the old single-model chat routing.
+- The test suite turns the roster off in `tests/conftest.py`. `tests/test_router.py` and
+  `tests/test_researcher.py` test it with Ollama and ChromaDB faked.
