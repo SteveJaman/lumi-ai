@@ -14,6 +14,7 @@
  */
 
 import { injectClaudeStyles, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
+import { loadPins, savePins, resetPins, enableHoldDrag } from './pin_lists.js';
 
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
@@ -958,6 +959,14 @@ const DOCK_ICONS = {
   files: 'M3 6h6l2 2h10v11H3z',
   clipboard: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M8 11h8M8 15h6',
   connections: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  browser: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18',
+  workspace: 'M3 4h18v17H3zM16 2v4M8 2v4M3 10h18',
+  jobs: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
+  voice: 'M9 2h6v12H9zM5 10a7 7 0 0 0 14 0M12 17v5',
+  settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  more: 'M5 11h.01M12 11h.01M19 11h.01M5 12a1 1 0 1 0 0-.01M12 12a1 1 0 1 0 0-.01M19 12a1 1 0 1 0 0-.01',
 };
 function dockIcon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -980,36 +989,116 @@ export function initQuickClaude({ api, state, quick }) {
   rail.id = 'gx-rail';
   const toggle = el('button', 'gx-main');
   toggle.type = 'button';
-  toggle.title = 'Quick tools: Claude, screenshots, files, clipboard, connections (Ctrl+Shift+O opens the drawer)';
+  toggle.title = 'Quick tools: hold one and drag it in or out of More to choose yours (Ctrl+Shift+O opens the drawer)';
   toggle.setAttribute('aria-label', 'Quick dock');
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', 'gx-rail');
   toggle.appendChild(dockIcon('lumi'));
-  const items = [
-    ['claude', 'Ask Claude', 'Ctrl+Shift+K', () => flip()],
-    ['screenshots', 'Screenshots', '', () => quick && quick.open('screenshots')],
-    ['files', 'Files', '', () => quick && quick.open('files')],
-    ['clipboard', 'Clipboard', '', () => quick && quick.open('clipboard')],
-    ['connections', 'Connections', '', () => quick && quick.open('connections')],
-  ];
+  // Every tool the dock can hold. DOCK_DEFAULT is what shows until you change it (hold a tool and
+  // drag it in or out of More); the rest wait in More. Saved per user in localStorage.
+  const goPage = (id) => () => { location.hash = `#/${id}`; };
+  const CATALOG = {
+    claude:      ['Ask Claude', 'Ctrl+Shift+K', () => flip()],
+    chat:        ['Chat', '', goPage('chat')],
+    browser:     ["Lumi's browser", '', goPage('browser')],
+    screenshots: ['Screenshots', '', () => quick && quick.open('screenshots')],
+    files:       ['Files', '', () => quick && quick.open('files')],
+    clipboard:   ['Clipboard', '', () => quick && quick.open('clipboard')],
+    connections: ['Connections', '', () => quick && quick.open('connections')],
+    dashboard:   ['Dashboard', '', goPage('dashboard')],
+    workspace:   ['Workspace', '', goPage('workspace')],
+    jobs:        ['Jobs', '', goPage('jobs')],
+    voice:       ['Voice', '', goPage('voice')],
+    settings:    ['Settings', '', goPage('settings')],
+  };
+  // Like a browser's side bar (Edge, Opera GX): the assistant first, then the grab-it-now desk tools.
+  const DOCK_DEFAULT = ['claude', 'browser', 'screenshots', 'files', 'clipboard'];
+  const known = Object.keys(CATALOG).filter((k) => k === 'claude' || quick);
+  const pinKey = `lumi-dock-pins:${(state.user && state.user.username) || ''}`;
   const btns = {};
-  for (const [name, label, keys, go] of items) {
-    if (name !== 'claude' && !quick) continue;
-    const b = el('button', 'gx-item');
+  const moreBox = el('div', 'gx-more pin-zone');
+  moreBox.dataset.zone = 'more';
+  moreBox.id = 'gx-more';
+  moreBox.hidden = true;
+  const moreBtn = el('button', 'gx-item gx-more-btn');
+  moreBtn.type = 'button';
+  moreBtn.setAttribute('aria-label', 'More tools');
+  moreBtn.setAttribute('aria-controls', 'gx-more');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.appendChild(dockIcon('more'));
+  moreBtn.appendChild(el('span', 'gx-label', 'More'));
+  moreBtn.dataset.noDrag = '1';
+  const setMore = (on) => {
+    moreBox.hidden = !on;
+    moreBtn.setAttribute('aria-expanded', String(on));
+    moreBtn.classList.toggle('on', on);
+  };
+  moreBtn.onclick = (e) => { e.stopPropagation(); setMore(moreBox.hidden); };
+  rail.classList.add('pin-zone');
+  rail.dataset.zone = 'pinned';
+
+  function makeBtn(name, small) {
+    const [label, keys, go] = CATALOG[name];
+    const b = el('button', small ? 'gx-more-item' : 'gx-item');
     b.type = 'button';
     b.dataset.k = name;
+    b.dataset.pin = name;
+    b.dataset.label = label;
     b.setAttribute('aria-label', label);
     b.appendChild(dockIcon(name));
     b.appendChild(el('span', 'gx-label', label));
-    if (keys) b.title = keys;
+    if (keys && !small) b.title = keys;
     b.onclick = () => { setDock(false); go(); };
     btns[name] = b;
-    rail.appendChild(b);
+    return b;
   }
+
+  function drawDock() {
+    const pins = loadPins(pinKey, DOCK_DEFAULT, known);
+    rail.innerHTML = '';
+    moreBox.innerHTML = '';
+    for (const k of Object.keys(btns)) delete btns[k];
+    rail.appendChild(moreBtn);
+    // the rail grows upward from the main button, so the first pin sits nearest to it
+    for (const name of pins.slice().reverse()) rail.appendChild(makeBtn(name, false));
+    moreBox.appendChild(el('div', 'gx-more-head', 'More tools'));
+    const grid = el('div', 'gx-more-grid');
+    for (const name of known) if (!pins.includes(name)) grid.appendChild(makeBtn(name, true));
+    if (!grid.children.length) grid.appendChild(el('div', 'gx-more-empty', 'Drag a tool here to tuck it away'));
+    moreBox.appendChild(grid);
+    const foot = el('div', 'gx-more-foot');
+    foot.appendChild(el('span', '', 'Hold and drag to add or remove'));
+    const reset = el('button', 'gx-more-reset', 'Reset');
+    reset.type = 'button';
+    reset.onclick = (e) => { e.stopPropagation(); resetPins(pinKey); drawDock(); };
+    foot.appendChild(reset);
+    moreBox.appendChild(foot);
+  }
+  drawDock();
+  dock.appendChild(moreBox);
+  enableHoldDrag(dock, {
+    zones: () => [rail, moreBox],
+    onStart: () => setMore(true),
+    onDrop: (name, zone, index) => {
+      // the rail's DOM order is reversed (More on top, first pin at the bottom)
+      const ids = loadPins(pinKey, DOCK_DEFAULT, known).filter((x) => x !== name);
+      if (zone === 'pinned') {
+        // index counts only the pins (the More button has no data-pin); dropping above the
+        // pin at DOM spot i puts it after that pin in your order
+        const pos = Math.max(0, Math.min(ids.length, ids.length - index));
+        ids.splice(pos, 0, name);
+      }
+      if (!ids.length) return;   // keep at least one tool in the dock
+      savePins(pinKey, ids);
+      drawDock();
+      setMore(true);
+    },
+  });
   dock.append(rail, toggle);
   const setDock = (on) => {
     dock.classList.toggle('open', on);
     toggle.setAttribute('aria-expanded', String(on));
+    if (!on) setMore(false);
   };
   toggle.onclick = () => setDock(!dock.classList.contains('open'));
   document.addEventListener('click', (e) => { if (!dock.contains(e.target)) setDock(false); });

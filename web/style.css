@@ -4589,3 +4589,39 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .settings-subhead { font-size: 15px; font-weight: 650; margin: 8px 0 4px; color: var(--text); }
 .settings-debug { display: grid; gap: 14px; margin: 10px 0 28px; }
 .settings-debug .event-list { max-height: 420px; overflow-y: auto; }
+
+/* ============================================================
+   Pinned sidebar + More (web/app.js renderNav, web/pin_lists.js).
+   Hold a page and drag it between the pinned list and More.
+   ============================================================ */
+.nav-pins { display: flex; flex-direction: column; gap: inherit; min-height: 30px; flex: none; }
+.nav-more, .nav-more-list { flex: none; }
+.nav-more { width: 100%; border: 0; background: none; font: inherit; text-align: left; }
+.nav-more .nav-more-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--text-mute); }
+.nav-more[aria-expanded="true"] { color: var(--text); }
+.nav-more.has-active { color: var(--accent-hi); }
+.nav-more.has-active::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
+.nav-more-list { display: flex; flex-direction: column; gap: inherit; margin: 2px 0 0 10px; padding-left: 6px;
+  border-left: 1px solid var(--border); }
+.nav-more-list[hidden] { display: none; }
+.nav-more-list .nav-label { margin-top: 6px; }
+.nav-more-empty { font-size: 12px; color: var(--text-mute); padding: 6px 10px; }
+.nav-more-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 11px; color: var(--text-mute); padding: 6px 4px 2px 10px; }
+.nav-more-reset { border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 2px 4px; }
+.nav-more-reset:hover { text-decoration: underline; }
+body.ds-collapsed .nav-more .nav-more-count,
+body.ds-collapsed .nav-more-foot,
+body.ds-collapsed .nav-more-list .nav-label { display: none; }
+body.ds-collapsed .nav-more-list { margin-left: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--border); padding-top: 4px; }
+
+@media (max-width: 760px) {
+  .nav { position: relative; }
+  .nav-pins { flex-direction: row; gap: 2px; min-height: 0; }
+  .nav-more { width: auto; flex-shrink: 0; padding: 8px; order: -1; }
+  .nav-more .nav-more-count { display: none; }
+  .nav-more-list { position: fixed; top: 52px; left: 8px; right: 8px; z-index: 950; margin: 0; padding: 8px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elev);
+    box-shadow: 0 12px 32px rgba(0,0,0,.25); max-height: 70vh; overflow-y: auto; }
+  .nav-more-list .nav-item span { display: inline; }
+}

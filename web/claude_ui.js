@@ -31,6 +31,22 @@ html[data-theme="light"] { --qc-base: #ffffff; --qc-ink: #14232b; --qc-fill: var
 .gx-item:nth-child(2) { animation-delay:.02s; } .gx-item:nth-child(3) { animation-delay:.04s; }
 .gx-item:nth-child(4) { animation-delay:.06s; } .gx-item:nth-child(5) { animation-delay:.08s; }
 .gx-item:hover, .gx-item:focus-visible, .gx-item.on { background:var(--accent); color:#0d0f14; transform:translateX(-3px); outline:none; }
+/* the dock's More panel: the tools you haven't pinned; hold one and drag it onto the rail */
+.gx-more { position:absolute; right:calc(100% + 14px); bottom:0; width:280px; max-height:min(70vh, 520px); overflow-y:auto;
+  padding:12px; border-radius:14px; border:1px solid var(--border); background:var(--bg-elev, #14171d); color:var(--text, #e8f1f4);
+  box-shadow:0 14px 40px rgba(0,0,0,.35); }
+.gx-more[hidden], .gx-dock:not(.open) .gx-more { display:none; }
+.gx-more-head { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-mute, #8a94a6); margin:0 2px 8px; }
+.gx-more-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.gx-more-item { display:flex; align-items:center; gap:8px; min-width:0; padding:8px 10px; border-radius:10px; cursor:pointer;
+  border:1px solid var(--border); background:transparent; color:inherit; font:inherit; font-size:12.5px; text-align:left; }
+.gx-more-item:hover, .gx-more-item:focus-visible { border-color:var(--accent); outline:none; }
+.gx-more-item svg { flex:none; width:16px; height:16px; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.gx-more-item .gx-label { overflow:hidden; text-overflow:ellipsis; }
+.gx-more-empty { grid-column:1 / -1; font-size:12px; color:var(--text-mute, #8a94a6); padding:8px 2px; }
+.gx-more-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:10px; font-size:11px; color:var(--text-mute, #8a94a6); }
+.gx-more-reset { border:0; background:none; color:var(--accent); font:inherit; cursor:pointer; padding:2px 4px; }
+@media (max-width: 760px) { .gx-more { position:fixed; right:12px; left:12px; bottom:88px; width:auto; } }
 .gx-item:hover svg, .gx-item:focus-visible svg, .gx-item.on svg { color:#0d0f14; }
 @keyframes gx-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .gx-main, .gx-item, .gx-main svg { transition:none; } .gx-dock.open .gx-item { animation:none; } }

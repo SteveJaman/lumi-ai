@@ -21,6 +21,7 @@ import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
+import { loadPins, savePins, resetPins, enableHoldDrag } from './pin_lists.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -239,8 +240,9 @@ document.addEventListener('click', (e) => {
 // hostOnly: hidden for remote (tunnel) sessions, whose API calls for
 // these pages are refused server-side. feature: hidden unless the
 // server reports that feature enabled.
-// Three short groups: the everyday pages, things Lumi does for you, and how she is set up.
-// Settings sits on its own under a divider. An item without `group` joins the one above.
+// Every page. The sidebar shows the ones you pinned (NAV_PINS_DEFAULT until you change it:
+// press and hold a page, drag it in or out of "More"); the rest sit under More, by group.
+// An item without `group` joins the one above.
 const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
   { id: 'dashboard',    label: 'Dashboard',    icon: 'dashboard' },
@@ -257,8 +259,15 @@ const NAV = [
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
   { id: 'integrations', label: 'Integrations', icon: 'plugs',     hostOnly: true },
   { id: 'pipeline',     label: 'Pipeline',     icon: 'pipeline',  hostOnly: true },
-  { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, divider: true },
+  { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, group: 'Lumi' },
 ];
+// What most chat apps and dashboards keep in view (ChatGPT, Claude, DeepSeek: the chat itself;
+// GitHub, Linear: a home dashboard; then the few tools used every day). Set-up pages, games and
+// money live under More, like the profile/settings menus of those apps.
+const NAV_PINS_DEFAULT = ['chat', 'dashboard', 'claude', 'workspace', 'browser', 'jobs'];
+const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+const navPinsKey = () => `lumi-nav-pins:${state.user?.username || ''}`;
+const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
 function visibleNav() {
   return NAV.filter(n =>
@@ -276,36 +285,131 @@ function showShell() {
   // Open whichever page the URL names (e.g. a reload on #/memory).
   state.view = viewFromHash();
 
-  const nav = $('#nav');
-  nav.innerHTML = '';
-  let lastGroup = null;
-  for (const item of visibleNav()) {
-    // A group label starts each section (an item without `group` joins the one above).
-    if (item.divider) {
-      const hr = document.createElement('div');
-      hr.className = 'nav-divider';
-      hr.setAttribute('role', 'separator');
-      nav.appendChild(hr);
-    } else if (item.group && item.group !== lastGroup) {
-      lastGroup = item.group;
-      const label = document.createElement('div');
-      label.className = 'nav-label';
-      label.textContent = item.group;
-      nav.appendChild(label);
-    }
-    // Real links: keyboard/focus/middle-click work for free, and the
-    // hashchange listener does the routing.
-    const el = document.createElement('a');
-    el.className = 'nav-item' + (item.id === state.view ? ' active' : '');
-    el.href = `#/${item.id}`;
-    el.dataset.view = item.id;
-    el.title = item.label;
-    el.innerHTML = `${ICONS[item.icon]}<span>${item.label}</span>`;
-    nav.appendChild(el);
-  }
+  renderNav();
 
   navigate(state.view, true);
   startStatusPolling();
+}
+
+function navLink(item) {
+  // Real links: keyboard/focus/middle-click work for free, and the hashchange listener routes.
+  const el = document.createElement('a');
+  el.className = 'nav-item' + (item.id === state.view ? ' active' : '');
+  el.href = `#/${item.id}`;
+  el.dataset.view = item.id;
+  el.dataset.pin = item.id;
+  el.dataset.label = item.label;
+  el.draggable = false;
+  el.title = `${item.label} (hold to drag)`;
+  el.innerHTML = `${ICONS[item.icon]}<span>${item.label}</span>`;
+  return el;
+}
+
+function moreIsOpen() {
+  try { return localStorage.getItem(MORE_OPEN_KEY) === '1'; } catch (_) { return false; }
+}
+function setMoreOpen(on) {
+  try { localStorage.setItem(MORE_OPEN_KEY, on ? '1' : '0'); } catch (_) {}
+}
+
+let _navDragReady = false;
+function renderNav() {
+  const nav = $('#nav');
+  const visible = visibleNav();
+  const pins = loadPins(navPinsKey(), NAV_PINS_DEFAULT, visible.map(n => n.id));
+  const byId = Object.fromEntries(visible.map(n => [n.id, n]));
+  nav.innerHTML = '';
+
+  const pinned = document.createElement('div');
+  pinned.className = 'nav-pins pin-zone';
+  pinned.dataset.zone = 'pinned';
+  for (const id of pins) pinned.appendChild(navLink(byId[id]));
+  nav.appendChild(pinned);
+
+  const rest = visible.filter(n => !pins.includes(n.id));
+  const open = moreIsOpen();
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'nav-item nav-more' + (rest.some(n => n.id === state.view) ? ' has-active' : '');
+  more.setAttribute('aria-expanded', String(open));
+  more.setAttribute('aria-controls', 'nav-more-list');
+  more.title = 'More pages';
+  more.innerHTML = `${MORE_ICON}<span>More</span><b class="nav-more-count">${rest.length || ''}</b>`;
+  nav.appendChild(more);
+
+  const list = document.createElement('div');
+  list.className = 'nav-more-list pin-zone';
+  list.id = 'nav-more-list';
+  list.dataset.zone = 'more';
+  list.hidden = !open;
+  // More keeps the pages in their usual order, labelled by group
+  let group = null, labelled = null;
+  for (const item of NAV) {
+    if (item.group) group = item.group;
+    if (!byId[item.id] || pins.includes(item.id)) continue;
+    if (group && labelled !== group) {
+      labelled = group;
+      const label = document.createElement('div');
+      label.className = 'nav-label';
+      label.textContent = group;
+      list.appendChild(label);
+    }
+    list.appendChild(navLink(item));
+  }
+  if (!rest.length) {
+    const empty = document.createElement('div');
+    empty.className = 'nav-more-empty';
+    empty.textContent = 'Drag a page here to tuck it away';
+    list.appendChild(empty);
+  }
+  const foot = document.createElement('div');
+  foot.className = 'nav-more-foot';
+  foot.appendChild(Object.assign(document.createElement('span'), { textContent: 'Hold and drag to pin or tuck away' }));
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'nav-more-reset';
+  reset.textContent = 'Reset';
+  reset.title = 'Back to the default sidebar';
+  reset.addEventListener('click', () => { resetPins(navPinsKey()); renderNav(); });
+  foot.appendChild(reset);
+  list.appendChild(foot);
+  nav.appendChild(list);
+
+  more.addEventListener('click', () => {
+    const on = list.hidden;
+    list.hidden = !on;
+    more.setAttribute('aria-expanded', String(on));
+    setMoreOpen(on);
+  });
+
+  if (document.body.classList.contains('ds-collapsed')) {
+    nav.querySelectorAll('.nav-item').forEach(n => {
+      n.setAttribute('aria-label', (n.querySelector('span') || n).textContent.trim());
+    });
+  }
+
+  if (_navDragReady) return;
+  _navDragReady = true;
+  enableHoldDrag(nav, {
+    zones: () => [nav.querySelector('.nav-pins'), nav.querySelector('.nav-more-list')],
+    // More opens while you drag, so a page can be dropped into it
+    onStart: () => {
+      const l = nav.querySelector('.nav-more-list');
+      if (l) l.hidden = false;
+    },
+    onEnd: () => {
+      const l = nav.querySelector('.nav-more-list');
+      if (l) l.hidden = !moreIsOpen();
+    },
+    onDrop: (id, zone, index) => {
+      const ids = loadPins(navPinsKey(), NAV_PINS_DEFAULT, visibleNav().map(n => n.id)).filter(x => x !== id);
+      if (zone === 'pinned') ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
+      if (!ids.length) return;   // keep at least one page pinned
+      savePins(navPinsKey(), ids);
+      if (zone === 'more') setMoreOpen(true);   // show where it went
+      renderNav();
+    },
+  });
 }
 
 function viewFromHash() {
@@ -327,7 +431,9 @@ function navigate(view, replace = false) {
     _modelsState.routingDirty = false;
   }
   if (!replace) location.hash = `#/${view}`;
-  $$('.nav-item').forEach(el => {
+  const moreBtn = document.querySelector('.nav-more');
+  if (moreBtn) moreBtn.classList.toggle('has-active', !!document.querySelector(`.nav-more-list [data-view="${view}"]`));
+  $$('.nav-item[data-view]').forEach(el => {
     const on = el.dataset.view === view;
     el.classList.toggle('active', on);
     if (on) el.setAttribute('aria-current', 'page');
