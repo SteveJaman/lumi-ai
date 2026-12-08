@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web", "pixel-office")
 ISLAND = os.path.join(ROOT, "island", "src", "pixel-office")
-AGENTS = ("lead", "research", "build", "operate")
+from modules.agent_tracker import AGENTS   # the team (ROSTER); the room, art and scripts must cover it
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 CW, CH = 40, 56
 
@@ -147,7 +147,7 @@ def test_the_slicer_keeps_her_white_jacket_and_finds_a_rough_grid():
 
 def test_the_prompts_describe_her():
     import generate_sprites as gs
-    p = gs.prompt_for("lead")
+    p = gs.prompt_for("chat")
     for words in ("split silver and teal hair", "white cat ears", "cyan halo", "white jacket, mint tie",
                   "3 rows (facing down, up, and right)", "4 columns", "Solid white background"):
         assert words in p
@@ -178,7 +178,7 @@ def test_credits_ship_with_the_art():
 
 # ── Lumi's sprite manifest and the ambient layer ──────────────────
 
-def test_the_four_agents_are_lead_research_build_operate(meta):
+def test_every_agent_on_the_team_has_a_seat(meta):
     assert set(meta["agents"]) == set(AGENTS)
     for d in (WEB, ISLAND):
         assert not os.path.exists(os.path.join(d, "chars", "planner.png"))

@@ -13,7 +13,7 @@
  *     base: '/web/pixel-office/',                 // where the baked art is
  *     onDecision: (id, 'approve' | 'decline') => {},
  *   });
- *   pl.update(agents);      // agent_update payload: {lead: {status, visual_state, task, progress, model, model_name}, ...}
+ *   pl.update(agents);      // agent_update payload: {chat: {status, visual_state, task, progress, model, model_name}, ...}
  *   pl.setApprovals(list);  // [{id, tool, agent, preview}]
  *   pl.setMood(mood);       // {valence, arousal, frustration, curiosity, boredom}; normally from
  *                           // the backend's mood_update (window.lumiMood + the 'lumi-mood' event)
@@ -53,8 +53,21 @@
 (function () {
   'use strict';
 
-  const ORDER = ['lead', 'research', 'build', 'operate'];
-  const NAMES = { lead: 'Lead', research: 'Research', build: 'Build', operate: 'Operate' };
+  // The team: every agent with a seat in office.js ("agents"), in its "order". It mirrors
+  // ROSTER in modules/agent_tracker.py; a new agent there needs a seat here and, optionally,
+  // chars/<id>-sheet.png (without one a placeholder in its accent is drawn). These two start
+  // as today's team and are refilled from office.js once it loads (adoptRoster).
+  const ORDER = ['chat', 'plan', 'research', 'browser', 'build', 'operate'];
+  const NAMES = { chat: 'Chat', plan: 'Plan', research: 'Research', browser: 'Browser', build: 'Build', operate: 'Operate' };
+  const LEGACY = { lead: 'chat', main: 'chat', office: 'build', minecraft: 'operate', system: 'operate' };
+  const agentId = (id) => LEGACY[id] || id;
+  function adoptRoster(meta) {
+    const seats = meta.agents || {};
+    const ids = Object.keys(seats).sort((a, b) => (seats[a].order ?? 99) - (seats[b].order ?? 99));
+    if (!ids.length) return;
+    ORDER.splice(0, ORDER.length, ...ids);
+    for (const id of ids) NAMES[id] = seats[id].name || id.charAt(0).toUpperCase() + id.slice(1);
+  }
   const STATUS_LABEL = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', error: 'Error' };
   const READING_RE = /web_search|browse|research|search_files|read_file|read_window|reading|searching|triag|recall|library/i;
   const FAST_MS = 33, SLOW_MS = 120;
@@ -72,10 +85,13 @@
   // Relative odds of each idle behaviour, per agent (before mood). Sleep and lunch
   // aren't in here: they depend on the clock (see pickBehavior).
   const BEHAVIOR_WEIGHTS = {
-    lead:     { deskwork: 5, look: 3, stretch: 2, drink: 2, wander: 1.5, window: 0.5, rack: 0 },
+    chat:     { deskwork: 5, look: 3, stretch: 2, drink: 2, wander: 1.5, window: 0.5, rack: 0 },
+    plan:     { wander: 3, look: 3, window: 2, drink: 1.5, stretch: 1, deskwork: 0, rack: 0.5 },
     research: { deskwork: 4, window: 3, look: 3, wander: 1.5, drink: 1, stretch: 1, rack: 0 },
+    browser:  { look: 3, wander: 2, drink: 2, window: 1.5, stretch: 1, deskwork: 0, rack: 0 },
     build:    { deskwork: 5, drink: 2, stretch: 2, look: 1, wander: 1, window: 0.5, rack: 0 },
     operate:  { rack: 5, look: 2, stretch: 1.5, drink: 1, wander: 0.5, deskwork: 0, window: 0 },
+    default:  { look: 3, wander: 2, drink: 1.5, stretch: 1.5, window: 1, deskwork: 0, rack: 0 },   // a new agent
   };
   const LUNCH_WEIGHT = 6;                       // added once per lunch window per agent
   const AMBIENT_LABEL = {
@@ -108,13 +124,15 @@
     assetsPromise = Promise.all([
       script('office.js', () => window.LUMI_OFFICE), script('lumi-sprites.js', () => window.LumiSprites),
       img('floor.png'), img('atlas.png'), img('bubble-permission.png'), img('bubble-waiting.png'),
-      ...ORDER.map((a) => optional(`chars/${a}-sheet.png`)),
-    ]).then(([meta, sprites, floor, atlas, bubblePerm, bubbleDone, ...sheets]) => {
-      const chars = {};
-      ORDER.forEach((a, i) => { chars[a] = sprites.loadAgent(a, sheets[i]); });
-      const fake = ORDER.filter((a) => chars[a].placeholder);
-      if (fake.length) console.warn(`[pipeline] no sprite sheet for ${fake.join(', ')}: drawing placeholders. Run scripts/lumi_pixel_art.py.`);
-      return { meta, sprites, floor, atlas, bubblePerm, bubbleDone, chars };
+    ]).then(([meta, sprites, floor, atlas, bubblePerm, bubbleDone]) => {
+      adoptRoster(meta);                          // who's on the team comes from the room's seats
+      return Promise.all(ORDER.map((a) => optional(`chars/${a}-sheet.png`))).then((sheets) => {
+        const chars = {};
+        ORDER.forEach((a, i) => { chars[a] = sprites.loadAgent(a, sheets[i], meta.agents[a].accent); });
+        const fake = ORDER.filter((a) => chars[a].placeholder);
+        if (fake.length) console.warn(`[pipeline] no sprite sheet for ${fake.join(', ')}: drawing placeholders. Run scripts/lumi_pixel_art.py.`);
+        return { meta, sprites, floor, atlas, bubblePerm, bubbleDone, chars };
+      });
     });
     assetsPromise.catch(() => { assetsPromise = null; });
     return assetsPromise;
@@ -398,7 +416,7 @@
       if ((inHours(NIGHT, hour) && idleFor > SLEEP_AFTER_IDLE_S) || (mf.sleepy > 2 && idleFor > 60 && Math.random() < 0.3)) {
         return 'sleep';
       }
-      const w = { ...BEHAVIOR_WEIGHTS[a.id] };
+      const w = { ...(BEHAVIOR_WEIGHTS[a.id] || BEHAVIOR_WEIGHTS.default) };
       w.wander *= mf.restless;
       w.look *= mf.curious; w.window *= mf.curious;
       const today = new Date().toDateString();
@@ -710,7 +728,7 @@
       if (!A) return;
       const byAgent = new Map();
       for (const ap of approvals) {
-        const id = ORDER.includes(ap.agent) ? ap.agent : 'lead';
+        const id = ORDER.includes(agentId(ap.agent)) ? agentId(ap.agent) : ORDER[0];
         if (!byAgent.has(id)) byAgent.set(id, []);
         byAgent.get(id).push(ap);
       }
@@ -903,7 +921,7 @@
       if (destroyed) return;
       A = assets;
       W = A.meta.W * RS; H = A.meta.H * RS;
-      CW = A.chars.lead.cw; CH = A.chars.lead.ch;
+      CW = A.chars[ORDER[0]].cw; CH = A.chars[ORDER[0]].ch;
       tint = document.createElement('canvas'); tint.width = CW; tint.height = CH;
       tctx = tint.getContext('2d');
       for (const id of ORDER) agents[id] = makeAgent(id);

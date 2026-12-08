@@ -21,7 +21,7 @@
 (function () {
   'use strict';
 
-  const AGENTS = ['lead', 'research', 'build', 'operate'];
+  const AGENTS = ['chat', 'plan', 'research', 'browser', 'build', 'operate'];
   const POSES = ['idle', 'walk', 'sit', 'type', 'read', 'stretch', 'drink', 'eat', 'sleep'];
   const COLS = 4, ROWS = 3;
   const ROW = { down: 0, up: 1, right: 2, left: 2 };
@@ -38,17 +38,19 @@
     silver: '#eef0f7', teal: '#5ec6b9', skin: '#fff0e8', white: '#f7f9fd', black: '#25252e',
     eye: '#3fb7a9', outline: '#2a2336', pink: '#f6b8c9',
   };
-  const ACCENT = { lead: '#5cf2d2', research: '#7fe3ff', build: '#b48cff', operate: '#ff5a7a' };
+  // Fallback accents; office.js gives each seat its own ("accent"), which wins.
+  const ACCENT = { chat: '#5cf2d2', plan: '#ffd166', research: '#7fe3ff', browser: '#ff8fd1',
+                   build: '#b48cff', operate: '#ff5a7a' };
 
   const sheetFile = (agent) => `chars/${agent}-sheet.png`;
 
   // A 4x3 sheet of 40x56 cells, only for when the real sheet is missing.
-  function placeholderSheet(agent) {
+  function placeholderSheet(agent, accent) {
     const CW = 40, CH = 56;
     const c = document.createElement('canvas');
     c.width = CW * COLS; c.height = CH * ROWS;
     const g = c.getContext('2d');
-    const P = PALETTE, acc = ACCENT[agent] || P.teal;
+    const P = PALETTE, acc = accent || ACCENT[agent] || P.teal;
     const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     for (let row = 0; row < ROWS; row++) {
       for (let f = 0; f < COLS; f++) {
@@ -167,13 +169,13 @@
   }
 
   // { sheet, cw, ch, poses: { idle: {cols, frameS}, ... }, placeholder }
-  function loadAgent(agent, img) {
+  function loadAgent(agent, img, accent) {
     let art = null;
     if (img && img.width >= COLS && img.height >= ROWS) {
       try { art = normalizeSheet(img); } catch (e) { console.warn(`[pipeline] ${agent} sheet:`, e); }
     }
     const ok = !!art;
-    const sheet = ok ? art : placeholderSheet(agent);
+    const sheet = ok ? art : placeholderSheet(agent, accent);
     const poses = {};
     for (const p of POSES) poses[p] = { cols: FRAMES[p], frameS: FRAME_S[p] };
     return {

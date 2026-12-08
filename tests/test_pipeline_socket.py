@@ -60,7 +60,7 @@ def test_a_new_island_gets_every_agents_state():
         async with Env() as e:
             ws = await e.connect()
             agents = (await recv(ws, "agent_update"))["agents"]
-            assert set(agents) == {"lead", "research", "build", "operate"}
+            assert set(agents) == set(agent_tracker.AGENTS)
             assert agents["build"]["status"] == "executing" and agents["build"]["model"] == "opus"
     run(t())
 
@@ -71,8 +71,8 @@ def test_changes_from_any_thread_are_pushed():
             ws = await e.connect()
             await recv(ws, "agent_update")
             await asyncio.get_running_loop().run_in_executor(
-                None, lambda: agent_tracker.update("lead", "thinking", task="Generating response", model="haiku"))
-            main = (await recv(ws, "agent_update"))["agents"]["lead"]
+                None, lambda: agent_tracker.update("chat", "thinking", task="Generating response", model="haiku"))
+            main = (await recv(ws, "agent_update"))["agents"]["chat"]
             assert main["status"] == "thinking" and main["model"] == "haiku"
     run(t())
 
@@ -113,10 +113,10 @@ def test_an_unknown_agent_is_treated_as_main():
             await recv(ws, "hello_ok")
             ask = asyncio.ensure_future(e.server.request_approval("write_file", "{}", timeout=5, agent="boss"))
             req = await recv(ws, "approval_request")
-            assert req["agent"] == "lead" and agent_tracker.get("lead")["status"] == "waiting_approval"
+            assert req["agent"] == "chat" and agent_tracker.get("chat")["status"] == "waiting_approval"
             await ws.send_json({"type": "approval_response", "id": req["id"], "decision": "decline"})
             assert await ask is False
-            assert agent_tracker.get("lead")["status"] == "idle"
+            assert agent_tracker.get("chat")["status"] == "idle"
     run(t())
 
 

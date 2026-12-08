@@ -1,20 +1,27 @@
 """
 Agent tracker: what each of Lumi's agents is doing right now, for the Pipeline
-view on Lumi Island.
+view (web app and Lumi Island).
 
-A modern agent team, one character each:
+The team is ROSTER, one character per kind of work Lumi actually does:
 
-    lead       talks to you, plans and delegates: chat turns, agent-mode
-               planning, the task list, subagents
-    research   finds things out: web search, the browser, memory, the
-               library, reading files, deals, product research, meetings
-    build      makes and changes things: writing files, the terminal,
-               Claude Code, MCP tools, workflows
+    chat       talks with you: every chat reply, her voice and persona
+    plan       agent mode: turns a request into tasks, tracks them, hands work
+               to the others and to subagents, checks it's done
+    research   finds things out: web search, memory, the library, reading files,
+               deals, meetings
+    browser    her own browser (modules/lumi_browser.py): opens, reads, clicks
+               and types in pages you can watch on the Browser page
+    build      makes and changes things: files, the terminal, Claude Code, MCP
+               tools
     operate    uses your apps and PC: desktop windows, email & calendar,
-               finance, Spotify, VTube Studio, and Minecraft (her game
-               agent, a separate process via the SDK)
+               finance, Spotify, VTube Studio, Minecraft (via the SDK)
 
-Older names still work (LEGACY): main -> lead, office -> build,
+Adding an agent later is one Role here (its tools and tool-name prefixes say
+which calls it shows), a seat in web/pixel-office/office.js (its "agents" map)
+and, optionally, a sprite sheet (scripts/lumi_pixel_art.py --agents <id>);
+without a sheet the Pipeline draws a placeholder in its accent colour.
+
+Older names still work (LEGACY): lead and main -> chat, office -> build,
 minecraft and system -> operate.
 
 Each agent has:
@@ -24,13 +31,10 @@ Each agent has:
     model       the routed tier: haiku | sonnet | opus (or None)
     model_name  the model that actually runs it, e.g. "qwen3:8b" or
                 "Claude Code (opus)", so the tier label never misleads
-
-For the pixel-art Pipeline (web/pipeline.js, island/src/pipeline.js) each
-agent also reports where it works and how to draw it:
-    station       desk | bookshelf | workbench | server_rack (fixed per agent)
-    visual_state  derived from status, e.g. Lead thinking -> typing,
-                  Research executing -> reading, Operate executing ->
-                  blinking, any waiting_approval -> waving, any error -> alarm
+    label, role, order   from ROSTER, so pages can list the team without
+                         keeping their own copy
+    station, visual_state   where it works and how the pixel character looks:
+                         any waiting_approval -> waving, any error -> alarm
 
 update(...) is thread-safe and calls every registered callback with a fresh
 snapshot when something changed. The approval server registers one that pushes
@@ -42,46 +46,74 @@ from __future__ import annotations
 import copy
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple
 
-AGENTS = ("lead", "research", "build", "operate")
-LEGACY = {"main": "lead", "office": "build", "minecraft": "operate", "system": "operate"}
+
+@dataclass(frozen=True)
+class Role:
+    id: str
+    label: str
+    role: str                               # one line: what it does
+    station: str                            # desk | whiteboard | bookshelf | workbench | server_rack
+    working: str = "typing"                 # visual_state while thinking or executing
+    resting: str = "sitting"                # visual_state while idle
+    tools: FrozenSet[str] = frozenset()     # built-in tools it shows
+    prefixes: Tuple[str, ...] = ()          # tool-name prefixes it shows (mcp__, sdk__)
+
+
+ROSTER: Tuple[Role, ...] = (
+    Role("chat", "Chat", "Talks with you: every reply, her voice and persona", "desk"),
+    Role("plan", "Plan", "Agent mode: splits a request into tasks, tracks them, hands work out",
+         "whiteboard", working="typing", resting="standing",
+         tools=frozenset({"task_list", "task_add", "task_next", "task_complete", "task_fail",
+                          "spawn_subagent", "workflow_run"})),
+    Role("research", "Research", "Finds things out: web search, memory, the library, files",
+         "bookshelf", working="reading",
+         tools=frozenset({"web_search", "recall_memory", "search_library",
+                          "read_file", "list_dir", "search_files"})),
+    Role("browser", "Browser", "Her own browser: opens, reads and clicks pages you can watch",
+         "desk", working="reading",
+         tools=frozenset({"browse_url", "browser_click", "browser_type", "browser_scroll",
+                          "browser_back", "browser_read"})),
+    Role("build", "Build", "Makes things: files, the terminal, Claude Code, MCP tools",
+         "workbench", tools=frozenset({"write_file", "run_command", "run_in_terminal"}),
+         prefixes=("mcp__",)),
+    Role("operate", "Operate", "Uses your apps and PC: mail, calendar, Spotify, avatar, games",
+         "server_rack", working="blinking", resting="standing",
+         tools=frozenset({"dispatch_game_command", "look_at_minecraft", "vtube_move",
+                          "vtube_set_expression"}),
+         prefixes=("sdk__",)),
+)
+ROLES: Dict[str, Role] = {r.id: r for r in ROSTER}
+AGENTS = tuple(r.id for r in ROSTER)
+DEFAULT_AGENT = "chat"
+LEGACY = {"lead": "chat", "main": "chat", "office": "build", "minecraft": "operate", "system": "operate"}
 STATUSES = ("idle", "thinking", "executing", "waiting_approval", "error")
 MODELS = ("haiku", "sonnet", "opus")
 MAX_TASK_CHARS = 140
 
-STATIONS = {"lead": "desk", "research": "bookshelf", "build": "workbench", "operate": "server_rack"}
-
-# status -> visual_state, per agent (what the pixel character is doing).
-_VISUALS = {
-    "lead":     {"idle": "sitting",  "thinking": "typing",   "executing": "typing"},
-    "research": {"idle": "sitting",  "thinking": "reading",  "executing": "reading"},
-    "build":    {"idle": "sitting",  "thinking": "typing",   "executing": "typing"},
-    "operate":  {"idle": "standing", "thinking": "blinking", "executing": "blinking"},
-}
+STATIONS = {r.id: r.station for r in ROSTER}
 
 # Built-in tools by who does them (everyday tools carry their own AGENT).
-RESEARCH_TOOLS = frozenset({"web_search", "browse_url", "recall_memory", "search_library",
-                            "browser_click", "browser_type", "browser_scroll", "browser_back", "browser_read",
-                            "read_file", "list_dir", "search_files"})
-BUILD_TOOLS = frozenset({"write_file", "run_command", "run_in_terminal", "workflow_run"})
-OPERATE_TOOLS = frozenset({"dispatch_game_command", "look_at_minecraft", "vtube_move", "vtube_set_expression"})
+PLAN_TOOLS = ROLES["plan"].tools
+RESEARCH_TOOLS = ROLES["research"].tools
+BROWSER_TOOLS = ROLES["browser"].tools
+BUILD_TOOLS = ROLES["build"].tools
+OPERATE_TOOLS = ROLES["operate"].tools
 
 
 def agent_id_for(name: str) -> str:
-    """An agent id, or an older name for one (main, office, ...), as today's id."""
+    """An agent id, or an older name for one (lead, main, office, ...), as today's id."""
     return LEGACY.get(name, name)
 
 
 def agent_for_tool(name: str) -> str:
-    """Which character shows a built-in tool running."""
-    if name in RESEARCH_TOOLS:
-        return "research"
-    if name in BUILD_TOOLS or name.startswith("mcp__"):
-        return "build"
-    if name in OPERATE_TOOLS or name.startswith("sdk__"):
-        return "operate"
-    return "lead"
+    """Which character shows a built-in tool running (chat when nobody claims it)."""
+    for r in ROSTER:
+        if name in r.tools or any(name.startswith(p) for p in r.prefixes):
+            return r.id
+    return DEFAULT_AGENT
 
 
 def visual_state(agent_id: str, status: str) -> str:
@@ -90,19 +122,23 @@ def visual_state(agent_id: str, status: str) -> str:
         return "waving"
     if status == "error":
         return "alarm"
-    return _VISUALS.get(agent_id, {}).get(status, "standing")
+    r = ROLES.get(agent_id)
+    if r is None:
+        return "standing"
+    return r.resting if status == "idle" else r.working
+
+
+def _fresh(r: Role, order: int) -> Dict[str, Any]:
+    return {"status": "idle", "task": "", "progress": 0, "model": None, "model_name": None,
+            "label": r.label, "role": r.role, "order": order,
+            "station": r.station, "visual_state": visual_state(r.id, "idle"), "updated": time.time()}
 
 
 class AgentTracker:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._callbacks: List[Callable[[dict], None]] = []
-        self._agents: Dict[str, Dict[str, Any]] = {
-            a: {"status": "idle", "task": "", "progress": 0, "model": None, "model_name": None,
-                "station": STATIONS[a], "visual_state": visual_state(a, "idle"),
-                "updated": time.time()}
-            for a in AGENTS
-        }
+        self._agents: Dict[str, Dict[str, Any]] = {r.id: _fresh(r, i) for i, r in enumerate(ROSTER)}
 
     def register(self, fn: Callable[[dict], None]) -> None:
         """fn(snapshot) runs after every change, from whichever thread made it."""

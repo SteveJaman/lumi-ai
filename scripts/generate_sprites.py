@@ -53,7 +53,7 @@ RAW_DIR = os.path.join(ROOT, "assets", "sprites_raw")
 OUT_DIRS = [os.path.join(ROOT, "web", "pixel-office", "chars"),
             os.path.join(ROOT, "island", "src", "pixel-office", "chars")]
 
-AGENTS = ("lead", "research", "build", "operate")
+AGENTS = ("chat", "plan", "research", "browser", "build", "operate")   # modules/agent_tracker.py ROSTER
 CELL_W, CELL_H = 40, 56          # same cell as scripts/lumi_pixel_art.py: her body ~one 32px room tile wide
 COLS, ROWS = 4, 3
 ROW_NAMES = ("down", "up", "right")
@@ -64,9 +64,11 @@ PROMPT = ("A high quality 32-bit pixel art sprite sheet of an anime girl with sp
           "The sprite sheet must be perfectly aligned on a grid, showing 3 rows (facing down, up, and right) "
           "and 4 columns (walking animation frames). Solid white background. Crisp black outlines. "
           "Chibi proportions: a big head with large shiny eyes and a small body, soft pastel shading.")
-LOOKS = {   # lead: halo cyan, tie mint; the others swap her accent colour and add one prop
-    "lead":     {"halo": "cyan", "tie": "mint", "extra": ""},
+LOOKS = {   # chat: halo cyan, tie mint; the others swap her accent colour and add one prop
+    "chat":     {"halo": "cyan", "tie": "mint", "extra": ""},
+    "plan":     {"halo": "amber", "tie": "gold", "extra": ", and holds a small clipboard"},
     "research": {"halo": "ice blue", "tie": "light blue", "extra": ", and wears thin round glasses"},
+    "browser":  {"halo": "pink", "tie": "pink", "extra": ", and wears a small visor"},
     "build":    {"halo": "lavender", "tie": "purple", "extra": ", and wears small headphones"},
     "operate":  {"halo": "red", "tie": "red", "extra": ", with a mint hood on the jacket"},
 }

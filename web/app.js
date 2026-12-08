@@ -5925,13 +5925,10 @@ function renderPipeline(main) {
 function mountPixelPipeline() {
   if (!window.LumiPipeline || typeof io === 'undefined') return;
   const STATUS = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', error: 'Error' };
-  const NAMES = { lead: 'Lead', research: 'Research', build: 'Build', operate: 'Operate' };
-  const ROLES = {                              // modules/agent_tracker.py: who does what
-    lead: 'Talks to you, plans and delegates',
-    research: 'Searches the web, reads files, recalls memories',
-    build: 'Writes files, runs commands, hands code to Claude Code',
-    operate: 'Uses your apps and PC: email, calendar, Spotify, games',
-  };
+  // The team and what each does come with every agent_update (label, role, order from
+  // ROSTER in modules/agent_tracker.py), so a new agent shows up here without a change.
+  const LEGACY = { lead: 'chat', main: 'chat', office: 'build', minecraft: 'operate', system: 'operate' };
+  const team = () => Object.keys(agents).sort((a, b) => (agents[a].order ?? 99) - (agents[b].order ?? 99));
   let agents = {};
   let approvals = [];
   const sock = lumiUi.socket();                 // shared: visiting this page never reconnects
@@ -5946,20 +5943,22 @@ function mountPixelPipeline() {
   });
   function draw() {
     const view = {};
-    for (const id of Object.keys(NAMES)) {
-      const a = agents[id] || { status: 'idle', task: '' };
-      view[id] = approvals.some((r) => r.agent === id) ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
+    const owner = (r) => (agents[LEGACY[r.agent] || r.agent] ? (LEGACY[r.agent] || r.agent) : 'chat');
+    for (const id of team()) {
+      const a = agents[id];
+      view[id] = approvals.some((r) => owner(r) === id) ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
     }
     pl.update(view);
     pl.setApprovals(approvals);
     const list = $('#pl-tasks');
     if (list) {
       list.innerHTML = '';
-      for (const [id, name] of Object.entries(NAMES)) {
+      for (const id of team()) {
         const a = view[id];
+        const name = a.label || id;
         const li = document.createElement('li');
         li.className = `pt s-${STATUS[a.status] ? a.status : 'idle'}`;
-        li.title = `${name}: ${ROLES[id]}`;
+        li.title = a.role ? `${name}: ${a.role}` : name;
         for (const [cls, text] of [['pt-name', name], ['pt-status', STATUS[a.status] || 'Idle'], ['pt-task', a.task || a.model_name || '']]) {
           const span = document.createElement('span'); span.className = cls; span.textContent = text; li.appendChild(span);
         }
