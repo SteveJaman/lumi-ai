@@ -254,7 +254,7 @@
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
           queue.push({ id: String(msg.id), tool: String(msg.tool || ''), preview: String(msg.preview || ''),
                        can_always: !!msg.can_always,
-                       agent: ['lead', 'research', 'build', 'operate'].includes(msg.agent) ? msg.agent : 'lead' });
+                       agent: msg.agent || 'chat' });   // pipeline.js maps old names (lead, main) itself
           renderApproval();
         }
         break;
@@ -1122,7 +1122,9 @@
   // agent that needs approval walks to the front, waves, and gets
   // Approve / Decline buttons above its head (same respond() as the
   // full-screen approval view). The list below keeps each agent's task.
-  const AGENTS = [['lead', 'Lead'], ['research', 'Research'], ['build', 'Build'], ['operate', 'Operate']];
+  // The team as of modules/agent_tracker.py ROSTER; each agent_update also carries label and order.
+  const AGENTS = [['chat', 'Chat'], ['plan', 'Plan'], ['research', 'Research'], ['browser', 'Browser'],
+                  ['build', 'Build'], ['operate', 'Operate']];
   const STATUS_LABEL = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', error: 'Error' };
   let agents = {};
   let pixel = null;

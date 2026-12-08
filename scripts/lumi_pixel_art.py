@@ -12,7 +12,7 @@ be used and the last one run wins:
     4 columns (walk cycle) x 3 rows (facing down, up, right), 40x56 cells,
     feet on each cell's bottom row.
 
-    python scripts/lumi_pixel_art.py            # all four
+    python scripts/lumi_pixel_art.py            # the whole team
     python scripts/lumi_pixel_art.py --preview out.png   # also an 8x preview
 
 Front and back are drawn as the left half and mirrored (silver half -> teal half);
@@ -27,7 +27,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIRS = [os.path.join(ROOT, "web", "pixel-office", "chars"),
             os.path.join(ROOT, "island", "src", "pixel-office", "chars")]
-AGENTS = ("lead", "research", "build", "operate")
+AGENTS = ("chat", "plan", "research", "browser", "build", "operate")   # modules/agent_tracker.py ROSTER
 GW, GH = 36, 50                 # the drawing
 CELL_W, CELL_H = 40, 56         # the sheet cell (drawing + outline + room for the bob)
 
@@ -54,9 +54,13 @@ BASE = {
     "i": "d8fdff",                                         # ice-crystal wing (with E and U)
 }
 TEAL = {"G": "6fd6c8", "g": "3f9f95", "Q": "7fe0d3", "H": "9cf0e6", "n": "a6eee6"}   # tie, lining, halo, soles
-ACCENTS = {a: TEAL for a in AGENTS}   # her sheet: teal on every outfit
+AMBER = {"G": "ffcf5c", "g": "c99a2e", "Q": "ffd166", "H": "ffe29a", "n": "ffd98a"}
+PINK = {"G": "ff9fd6", "g": "d06aa6", "Q": "ff8fd1", "H": "ffc2e6", "n": "ffb3df"}
+# her sheet: teal on every outfit; the two newer agents wear their Pipeline accent
+ACCENTS = {**{a: TEAL for a in AGENTS}, "plan": AMBER, "browser": PINK}
 # Each agent wears one of the four outfits on her character sheet.
-OUTFIT = {"build": "ponytail", "lead": "twintails", "research": "shirt", "operate": "hood"}
+OUTFIT = {"build": "ponytail", "chat": "twintails", "research": "shirt", "operate": "hood",
+          "plan": "shirt", "browser": "ponytail"}
 SHADE = {"S": "s", "s": "z", "T": "t", "t": "y", "w": "v", "v": "c", "K": "k", "F": "f", "L": "d",
          "l": "L", "G": "g", "Q": "G", "R": "r", "O": "Y", "Y": "Z", "b": "m", "x": "c"}
 HAIR = set("SszTtyOYZ")
