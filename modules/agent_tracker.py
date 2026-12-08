@@ -62,6 +62,7 @@ _VISUALS = {
 
 # Built-in tools by who does them (everyday tools carry their own AGENT).
 RESEARCH_TOOLS = frozenset({"web_search", "browse_url", "recall_memory", "search_library",
+                            "browser_click", "browser_type", "browser_scroll", "browser_back", "browser_read",
                             "read_file", "list_dir", "search_files"})
 BUILD_TOOLS = frozenset({"write_file", "run_command", "run_in_terminal", "workflow_run"})
 OPERATE_TOOLS = frozenset({"dispatch_game_command", "look_at_minecraft", "vtube_move", "vtube_set_expression"})

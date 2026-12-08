@@ -460,6 +460,7 @@ _CODE_WORDS = re.compile(
 
 # Tools whose output is big or whose work is "daily": the turn moves to the daily tier.
 WEB_MEDIA_TOOLS = frozenset({"web_search", "browse_url", "recall_memory", "search_library",
+                             "browser_click", "browser_type", "browser_scroll", "browser_back", "browser_read",
                              "dispatch_game_command", "look_at_minecraft",
                              "vtube_set_expression", "vtube_move"})
 WEB_MEDIA_PREFIXES = ("spotify_", "media_", "sdk__")

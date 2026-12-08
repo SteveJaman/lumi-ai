@@ -127,7 +127,7 @@ COMMANDS = {
         "!agent <task>": "One-shot agent turn for <task>, then return to current mode",
         "!auto <goal>": "Autonomous task: plan, one approval, run unsupervised in sandbox/, verify",
         "!claude <message>": "Quick Claude: chat with your Claude Code (read-only); !claude /model haiku|sonnet|opus|auto, /new, /usage",
-        "!searchbrowser": "Open Lumi's search browser so you can pass a bot check or sign in",
+        "!searchbrowser": "Load Bing in Lumi's browser; pass a bot check on the web app's Browser page",
     },
     "Voice": {
         "!voice": "List the saved Fish Audio voices (the Voice page adds more)",
@@ -173,7 +173,12 @@ AGENT_TOOLS = {
     "run_command": "Run a shell command, capture output (asks confirm)",
     "run_in_terminal": "Open a NEW terminal window (asks confirm)",
     "web_search": "Search the web or look up weather/time",
-    "browse_url": "Open a web page with Playwright",
+    "browse_url": "Open and read a web page in Lumi's own browser (watch it on the Browser page)",
+    "browser_click": "Click a link or button in Lumi's browser by its text",
+    "browser_type": "Type into a box in Lumi's browser (optionally Enter)",
+    "browser_scroll": "Scroll the page in Lumi's browser",
+    "browser_back": "Go back in Lumi's browser",
+    "browser_read": "Read the page open in Lumi's browser",
     "recall_memory": "Search long-term memory for past facts or conversations",
     "search_library": "Search the user's reference library (PDFs, docs)",
     "vtube_set_expression": "Turn an appearance toggle on/off on Lumi's avatar",
@@ -201,6 +206,7 @@ _TOOL_CALL_HINT_KEYS = {"name", "tool", "function", "tool_name"}
 _KNOWN_TOOL_NAMES = {
     "read_file", "write_file", "list_dir", "search_files",
     "run_command", "run_in_terminal", "web_search", "browse_url",
+    "browser_click", "browser_type", "browser_scroll", "browser_back", "browser_read",
     "recall_memory", "search_library",
     "vtube_set_expression", "vtube_move", "look_at_minecraft", "dispatch_game_command",
     "vts_toggle_accessory",          # alias of vtube_set_expression (not offered; accepted)
@@ -1227,6 +1233,8 @@ def _should_use_fast_model(user_text, agent_mode):
         return False
     return True
 
+
+from modules import lumi_browser  # noqa: E402  (her own browser: browse_url, browser_*)
 
 EXTRA_TOOL_SCHEMAS = [
     {
@@ -2986,6 +2994,10 @@ class Prompter:
             print(f"\n{GRAY}[Lumi is using tool: web_search({arguments})]{RESET}")
             return await loop.run_in_executor(None, self.web_search, arguments.get("query", ""))
 
+        if name in lumi_browser.TOOL_NAMES:
+            print(f"\n{GRAY}[Lumi is using tool: {name}({arguments})]{RESET}")
+            return await loop.run_in_executor(None, lumi_browser.run_tool, name, arguments)
+
         if name == "browse_url":
             print(f"\n{GRAY}[Lumi is using tool: browse_url({arguments})]{RESET}")
             browser_module = next((m for m in self.modules if m.__class__.__name__ == "BrowserController"), None)
@@ -3664,6 +3676,9 @@ class Prompter:
         # One-shot turns (!agent <task>, a Minecraft mention) and LUMI_HARNESS=0
         # keep the bounded legacy loop below.
         if self.agent_mode_enabled and harness_config.harness_enabled():
+            # Her browser's click/type/scroll/back/read tools: harness only, so the legacy
+            # loop's tool list stays as tests/test_mode_shapes.py pins it.
+            all_tools = all_tools + lumi_browser.TOOL_SCHEMAS
             return await self._run_harness_turn(latest_user_text, messages, all_tools, tier)
 
         loop = asyncio.get_running_loop()
@@ -4533,8 +4548,8 @@ class Prompter:
                     # ─────────────────────────────────────────────────
                     # wipe memory / set mood / !sleep — already history-bound
                     # ─────────────────────────────────────────────────
-                    # !searchbrowser: open Lumi's own search profile in a visible Firefox
-                    # window so YOU can pass a bot check or sign in; Lumi keeps the trust.
+                    # !searchbrowser: load Bing in Lumi's own browser so YOU can pass a bot
+                    # check from the web app's Browser page (click and type in the live view).
                     if stripped_lower == "!searchbrowser" and self.signals.history[-1].get("from_host"):
                         from modules import web_search as firefox_search
                         ack_msg = firefox_search.open_for_user()

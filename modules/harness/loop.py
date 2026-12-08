@@ -296,6 +296,22 @@ class AgentHarness:
                 return t
         return None
 
+    def _resolve_task_id(self, args, goal_task):
+        """task_complete / task_fail aimed at a task that isn't open (an earlier, finished
+        one the model saw in chat history, or none at all) is meant for the task this run
+        is working on: point it there instead of failing ("task 48 is already done")."""
+        args = dict(args or {})
+        try:
+            t = self.store.get(args.get("id")) if hasattr(self.store, "get") and args.get("id") is not None else None
+        except Exception:
+            t = None
+        if t is not None and t.get("status") in ("pending", "in_progress"):
+            return args
+        open_task = self._open_task(goal_task)
+        if open_task is not None:
+            args["id"] = open_task["id"]
+        return args
+
     async def _call_model(self, messages):
         return await _maybe_await(self.chat_fn(messages, self.tools))
 
@@ -449,6 +465,8 @@ class AgentHarness:
                 name = fn.get("name") or ""
                 args = _parse_args(fn.get("arguments"))
                 self.tool_call_count += 1
+                if name in ("task_complete", "task_fail"):
+                    args = self._resolve_task_id(args, goal_task)
                 allowed, deny_reason = self.hooks.pre_tool_use(name, args, self.session_id)
                 if not allowed:
                     self.messages.append(self._tool_message(

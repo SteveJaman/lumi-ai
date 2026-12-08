@@ -177,6 +177,8 @@ PROVENANCE_MARKERS = {
     "search_files":    "FROM FILE",
     "list_dir":        "FROM FILE",
     "browse_url":      "FROM WEB",
+    "browser_read":    "FROM WEB",
+    "browser_click":   "FROM WEB",
     "web_search":      "FROM WEB",
     "recall_memory":   "FROM MEMORY",
     "search_library":  "FROM LIBRARY",
