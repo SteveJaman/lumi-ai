@@ -324,7 +324,7 @@ function navRow(p) {
     el.addEventListener('click', () => p.open());
   }
   el.classList.add('nav-item');
-  el.title = `${p.label} (hold to drag)`;
+  el.title = `${p.label} (drag to move)`;
   el.innerHTML = `${p.icon}<span>${p.label}</span>`;
   row.append(el, places.actionButtons(p.id));
   return row;

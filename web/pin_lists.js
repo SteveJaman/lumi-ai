@@ -1,6 +1,7 @@
 /* Pinned lists you arrange yourself: the sidebar (pinned pages + "More") and the quick dock
- * (pinned tools + "More"). Press and hold an item (about a third of a second, mouse or finger),
- * then drag it to another spot in the same list or into the other one; let go to drop, Esc to
+ * (pinned tools + "More"). Drag an item with the mouse, or press and hold it (about a third of a
+ * second) with a finger,
+ * and move it to another spot in the same list or into the other one; let go to drop, Esc to
  * cancel. A plain click still just opens the item. The order is saved per user in
  * localStorage, so a phone and the PC can each keep their own.
  *
@@ -169,12 +170,19 @@ export function enableHoldDrag(root, { zones, onDrop, onStart, onEnd }) {
     if (!item || !root.contains(item) || e.target.closest('[data-no-drag]')) return;
     cancelHold();
     hold = { item, id: item.dataset.pin, x: e.clientX, y: e.clientY, pointerId: e.pointerId,
-      timer: setTimeout(start, HOLD_MS) };
+      pointerType: e.pointerType, timer: setTimeout(start, HOLD_MS) };
     item.classList.add('pin-holding');
   });
   window.addEventListener('pointermove', (e) => {
     if (drag) { e.preventDefault(); move(e.clientX, e.clientY); return; }
-    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > SLOP_PX) cancelHold();
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > SLOP_PX) {
+      // a mouse or pen drags as soon as it moves; a finger has to hold first, so it can still scroll
+      if (hold.pointerType !== 'touch') {
+        clearTimeout(hold.timer);
+        start();
+        move(e.clientX, e.clientY);
+      } else cancelHold();
+    }
   });
   window.addEventListener('pointerup', () => { if (drag) finish(true); else cancelHold(); });
   window.addEventListener('pointercancel', () => { if (drag) finish(false); else cancelHold(); });

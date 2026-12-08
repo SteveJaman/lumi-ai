@@ -89,6 +89,7 @@ def test_hybrid_index_mirrors_source_and_finds_both_ways(client, tmp_path, monke
     src.upsert(ids=[r[0] for r in ROWS], documents=[r[1] for r in ROWS], embeddings=fake_embed([r[1] for r in ROWS]),
                metadatas=[{"user_id": "u1"}] * len(ROWS))
     idx = HybridIndex(client, lambda: src, "mem", fts_path=str(tmp_path / "rag.sqlite3"), embed_fn=fake_embed)
+    idx._start_embedding = lambda: None         # the test embeds by hand: no background thread to race
     idx.sync(embed=False)
     assert idx.embed_pending() == len(ROWS)
     assert idx.using_v2() and idx.coverage() == 1.0
@@ -104,10 +105,8 @@ def test_hybrid_index_mirrors_source_and_finds_both_ways(client, tmp_path, monke
     hits = idx.search("mango", k=3, user_id="u1")
     assert "c" in [h["id"] for h in hits]
     assert next(h for h in hits if h["id"] == "c")["why"] == "keyword"   # old vector of "c" is stale
-    if idx._embed_thread:                       # the search started a background embed
-        idx._embed_thread.join(10)
-    idx.embed_pending()
-    assert idx.embed_pending() == 0             # nothing stale is left
+    assert idx.embed_pending() == 1             # just the edited row
+    assert idx.embed_pending() == 0
     assert [h["why"] for h in idx.search("mango", k=3, user_id="u1") if h["id"] == "c"] == ["both"]
     src.delete(ids=["d"])
     assert "d" not in [h["id"] for h in idx.search("Minecraft server port 25565", k=5, user_id="u1")]

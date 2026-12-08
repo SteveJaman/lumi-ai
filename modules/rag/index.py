@@ -190,18 +190,26 @@ class HybridIndex:
         """[(id, distance)], plus which space the distances are in."""
         where = {"user_id": user_id} if user_id is not None else None
         if self.using_v2():
+            qv = None
             try:
                 qv = self._embed([query], kind="query", timeout=QUERY_EMBED_TIMEOUT_S)[0]
-                total = self.vec.count()
-                res = self.vec.query(query_embeddings=[qv], n_results=min(n, total), where=where,
-                                     include=["distances", "metadatas"])
-                ids, dists, metas = res["ids"][0], res["distances"][0], res["metadatas"][0]
-                current = self.kw.hashes_of(ids)    # a vector of text since edited is stale
-                return [(i, d) for i, d, m in zip(ids, dists, metas)
-                        if current.get(i) == (m or {}).get("hash")], "cosine"
-            except Exception as e:
+            except Exception as e:           # Ollama down or busy: old vectors for a while
                 self._embed_down_until = time.time() + EMBED_BACKOFF_S
                 self.stats["last_error"] = f"query embed: {e}"
+            if qv is not None:
+                for attempt in range(2):     # a just-written collection can fail one read
+                    try:
+                        total = self.vec.count()
+                        res = self.vec.query(query_embeddings=[qv], n_results=min(n, total), where=where,
+                                             include=["distances", "metadatas"])
+                        ids, dists, metas = res["ids"][0], res["distances"][0], res["metadatas"][0]
+                        current = self.kw.hashes_of(ids)    # a vector of text since edited is stale
+                        return [(i, d) for i, d, m in zip(ids, dists, metas)
+                                if current.get(i) == (m or {}).get("hash")], "cosine"
+                    except Exception as e:
+                        self.stats["last_error"] = f"vector query: {e}"
+                        if attempt == 0:
+                            time.sleep(0.2)
         src = self.source
         total = src.count()
         if total == 0:
