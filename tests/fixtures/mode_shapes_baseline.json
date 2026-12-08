@@ -156,6 +156,7 @@
       "search_files",
       "run_command",
       "run_in_terminal",
+      "calculate",
       "web_search",
       "browse_url",
       "recall_memory",
