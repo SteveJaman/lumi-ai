@@ -129,6 +129,10 @@ COMMANDS = {
         "!claude <message>": "Quick Claude: chat with your Claude Code (read-only); !claude /model haiku|sonnet|opus|auto, /new, /usage",
         "!searchbrowser": "Open Lumi's search browser so you can pass a bot check or sign in",
     },
+    "Voice": {
+        "!voice": "List the saved Fish Audio voices (the Voice page adds more)",
+        "!voice <name|id|link>": "Switch her voice, from her next line",
+    },
     "Persona": {
         "set mood <name>": "Switch mood profile (default, bratty, brocon, soft)",
         "switch mood <name>": "Alias for 'set mood'",
@@ -4461,6 +4465,21 @@ class Prompter:
                                 reply = f"Claude: {e}"
                         print(f"\n{BOLD}{MAGENTA}{reply}{RESET}")
                         self.signals.history.append({"role": "assistant", "content": reply, "via": "claude"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !voice [name | id | fish.audio link]: list or switch her Fish Audio voice (host only)
+                    if stripped_lower == "!voice" or stripped_lower.startswith("!voice "):
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can change my voice."
+                        else:
+                            from modules import voices
+                            reply = await asyncio.get_running_loop().run_in_executor(
+                                None, voices.command, stripped[len("!voice"):].strip())
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        if reply.startswith("Voice switched"):
+                            self._push_to_tts(reply)        # heard in the new voice
                         self.signals.AI_thinking = False
                         continue
 

@@ -15,6 +15,7 @@ import constants
 from modules.subtitles import SubtitleWriter
 from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
+from modules import voices
 
 # Load environment variables from .env file
 load_dotenv()
@@ -292,7 +293,7 @@ class TTS:
     def init_engine(self):
         """Validates API environment variables and marks TTS as ready."""
         try:
-            if not FISH_API_KEY or not FISH_REFERENCE_ID:
+            if not FISH_API_KEY or not voices.active_id():
                 print("\033[91mTTS Error: Missing FISH_API_KEY or "
                       "FISH_REFERENCE_ID in .env file!\033[0m")
             else:
@@ -312,10 +313,11 @@ class TTS:
 
     def _reference_for(self, text: str) -> str:
         """Pick the reference_id best matching the text's language.
-        Falls back to the .env default if no per-language ref is set."""
+        Falls back to the active voice (modules/voices.py: the web Voice page, !voice),
+        read per sentence so a switch is heard on her next line."""
         lang = _detect_language(text)
         ref = (FISH_REFERENCE_IDS or {}).get(lang)
-        return ref or FISH_REFERENCE_ID
+        return ref or voices.active_id() or FISH_REFERENCE_ID
 
     def fetch_audio(self, message):
         """WAV bytes for one sentence: from the local engine when

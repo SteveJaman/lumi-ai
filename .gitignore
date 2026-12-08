@@ -84,6 +84,7 @@ data/credentials/
 # Small per-machine settings written by the web client (display.json holds
 # the city you typed for the weather).
 data/display.json
+data/voices.json
 data/gaming_mode.json
 data/island.json
 # Remote island pairing (a salted hash of the code, and the Tailscale address).

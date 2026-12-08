@@ -741,6 +741,8 @@ class SocketIOServer:
         home_info.register(r, self)             # /api/settings/display (host-only)
         from modules import job_tracker
         job_tracker.register(r, self)           # /api/jobs* (host-only job tracker)
+        from modules import voices
+        voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import robinhood
         robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
         from modules import trading_scanner
