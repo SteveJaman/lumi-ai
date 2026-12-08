@@ -237,7 +237,10 @@ class Memory(Module):
         # milestones.
         signals.memory = self
 
-        self.processed_count = 0
+        # Messages restored from chat_history.json at boot were already reflected on
+        # in the session they came from. Start after them, so a restart neither
+        # stores those memories again nor loads a model to do it.
+        self.processed_count = len(getattr(signals, "history", None) or [])
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
