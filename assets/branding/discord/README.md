@@ -8,6 +8,8 @@ the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`.
 | `stickers/` | PNG, exactly 320 × 320, 512 KB at most | 320 × 320, 134–174 KB |
 | `emoji/` | 128 × 128 recommended, 256 KB at most | 128 × 128, 26–36 KB |
 
+`server-icon.png` (512 × 512) is the server icon: chibi Lumi on a mint glow, made to read as a circle.
+
 ## Upload
 
 1. In Discord, open the server menu, then **Server Settings**.

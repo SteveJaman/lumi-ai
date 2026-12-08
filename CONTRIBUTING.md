@@ -42,7 +42,7 @@ Short, in the present tense, saying what changed for the user:
 ## Reporting bugs and asking for features
 
 Use the [issue templates](https://github.com/SteveJaman/lumi-ai/issues/new/choose), or ask first
-in [Lumi's Lounge on Discord](https://discord.gg/9qpUrJ6pB). For security
+in [Lumi's Lounge on Discord](https://discord.gg/by3EZ8uAdx). For security
 problems, see [SECURITY.md](SECURITY.md) instead: please don't open a public issue.
 
 By contributing you agree that your work is released under the [MIT License](LICENSE) and that you

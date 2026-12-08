@@ -1557,7 +1557,7 @@ const PROJECT_LINKS = [
   ['Try the demo', 'https://stevejaman.github.io/lumi-ai/try/'],
   ['GitHub', 'https://github.com/SteveJaman/lumi-ai'],
   ['Docs', 'https://github.com/SteveJaman/lumi-ai/tree/main/docs'],
-  ['Discord', 'https://discord.gg/9qpUrJ6pB'],
+  ['Discord', 'https://discord.gg/by3EZ8uAdx'],
   ['Report a bug', 'https://github.com/SteveJaman/lumi-ai/issues/new/choose'],
 ];
 
