@@ -58,11 +58,12 @@ def fake_playwright(monkeypatch, page, launched):
     monkeypatch.setattr(playwright.sync_api, "sync_playwright", lambda: PW())
 
 
+# The Firefox fallback, used only when Lumi's own browser (lumi_browser) can't start.
 def test_search_uses_lumis_own_headless_profile(monkeypatch, tmp_path):
     monkeypatch.setattr(ws, "PROFILE_DIR", str(tmp_path / "prof"))
     launched = []
     fake_playwright(monkeypatch, FakePage([{"title": "A", "href": "https://a.example", "body": "s"}]), launched)
-    assert ws.search("hello world", 3) == [{"title": "A", "href": "https://a.example", "body": "s"}]
+    assert ws._firefox_search("hello world", 3) == [{"title": "A", "href": "https://a.example", "body": "s"}]
     assert launched[0] == (str(tmp_path / "prof"), True) and launched[-1] == "closed"
 
 
@@ -70,16 +71,16 @@ def test_a_bot_check_fails_the_search_and_says_what_to_do(monkeypatch, tmp_path)
     monkeypatch.setattr(ws, "PROFILE_DIR", str(tmp_path / "prof"))
     fake_playwright(monkeypatch, FakePage([], text="Please verify you are a human"), [])
     with pytest.raises(ws.SearchBlocked, match="!searchbrowser"):
-        ws.search("anything")
+        ws._firefox_search("anything", 6)
     fake_playwright(monkeypatch, FakePage([], text="No results for that"), [])
-    assert ws.search("zxqv nothing") == []
+    assert ws._firefox_search("zxqv nothing", 6) == []
 
 
 def test_searches_wait_while_your_window_is_open(monkeypatch):
     monkeypatch.setitem(ws._user_window, "open", True)
     with pytest.raises(ws.SearchError, match="Close that window"):
-        ws.search("x")
-    assert ws.open_for_user() == "Lumi's search browser is already open."
+        ws._firefox_search("x", 6)
+    assert ws.open_firefox_for_user() == "Lumi's search browser is already open."
 
 
 def test_no_duckduckgo_left_in_lumis_code():

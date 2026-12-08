@@ -130,10 +130,27 @@ def _run(query: str, max_results: int) -> List[Dict[str, str]]:
 
 
 def search(query: str, max_results: int = 6) -> List[Dict[str, str]]:
-    """Blocking. Bing results via headless Firefox; [] when nothing matched."""
+    """Blocking. Bing results in Lumi's own browser (modules/lumi_browser.py, watchable on the
+    web app's Browser page); [] when nothing matched. If that browser can't start at all, the
+    old headless Firefox profile is tried instead."""
     query = " ".join(str(query or "").split())
     if not query:
         return []
+    from modules import lumi_browser
+    try:
+        return lumi_browser.browser().search(query, max_results)
+    except lumi_browser.BrowserError as e:
+        msg = str(e)
+        if "confirm a person" in msg:
+            raise SearchBlocked(msg)
+        if "couldn't start" not in msg:
+            raise SearchError(f"The search failed: {msg}")
+        print(f"[web_search] {msg} Falling back to headless Firefox.")
+    return _firefox_search(query, max_results)
+
+
+def _firefox_search(query: str, max_results: int) -> List[Dict[str, str]]:
+    """The old path: Bing in a headless Firefox profile (no window)."""
     box: Dict[str, object] = {}
 
     if _user_window["open"]:
@@ -160,9 +177,23 @@ def search(query: str, max_results: int = 6) -> List[Dict[str, str]]:
 
 
 def open_for_user(url: str = "https://www.bing.com/") -> str:
-    """Show Lumi's search profile in a visible Firefox window for YOU to use
-    (pass a bot check, sign in to Bing). Lumi searches wait until it closes.
-    Returns a line for the chat; the window runs on its own thread."""
+    """!searchbrowser: load Bing in Lumi's own browser so YOU can pass a bot check from the
+    web app's Browser page (you can click and type in the live view). No window opens."""
+    from modules import lumi_browser
+
+    def run():
+        try:
+            lumi_browser.browser().open(url, who="you")
+        except Exception as e:
+            print(f"[web_search] couldn't open Bing in Lumi's browser: {type(e).__name__}: {e}")
+
+    threading.Thread(target=run, name="lumi-search-browser", daemon=True).start()
+    return ("I opened Bing in my browser. Open the Browser page in the web app: you can click and type "
+            "there to answer a bot check, and I'll search with it after.")
+
+
+def open_firefox_for_user(url: str = "https://www.bing.com/") -> str:
+    """The old !searchbrowser: a visible Firefox window on the search profile (not used)."""
     if _user_window["open"]:
         return "Lumi's search browser is already open."
     if not _one_at_a_time.acquire(timeout=30):

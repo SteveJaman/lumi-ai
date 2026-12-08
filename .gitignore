@@ -64,6 +64,7 @@ desktop.ini
 
 # --- Browser profile (cookies, logins, cache, history) ---
 data/browser_profile/
+data/lumi_browser/
 
 # --- Diagnostic logs ---
 data/logs/

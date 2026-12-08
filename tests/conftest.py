@@ -143,3 +143,14 @@ def _never_open_spotify(monkeypatch):
     """No test opens the real Spotify app (modules/spotify.py starts it for play commands)."""
     from modules import spotify
     monkeypatch.setattr(spotify, "start_spotify", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def _never_launch_lumis_browser(monkeypatch):
+    """No test starts the real headless Chromium (modules/lumi_browser.py); tests of it fake
+    the browser themselves."""
+    from modules import lumi_browser
+
+    async def no_browser(self):
+        raise lumi_browser.BrowserError("test run: Lumi's browser is not started in tests")
+    monkeypatch.setattr(lumi_browser.LumiBrowser, "_open", no_browser)

@@ -87,6 +87,11 @@ def stop_games():
             island.shutdown()     # the switch stays on; it returns next boot
         except Exception as e:
             print(f"\033[91mISLAND: shutdown failed: {e}\033[0m")
+    try:
+        from modules import lumi_browser
+        lumi_browser.browser().shutdown()    # her headless Chromium
+    except Exception as e:
+        print(f"\033[91mBROWSER: shutdown failed: {e}\033[0m")
     mcp = getattr(_global_signals, "mcp", None)
     if mcp is not None:
         try:

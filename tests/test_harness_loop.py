@@ -284,3 +284,24 @@ def test_tool_schemas_count_toward_compaction(env):
                      tasks_dir=str(tmp), rules="r", num_ctx=4096)
     run(h, "hello")
     assert h.compactor.overhead_tokens > 3000
+
+
+def test_task_complete_on_an_old_finished_task_completes_the_open_one(env):
+    """The model saw '#48' (already done) in chat history and completed that: it means this run's task."""
+    store, dispatched, make, tmp = env
+    old = store.add("an earlier request")
+    store.complete(old["id"], "done before")
+    h = make(Script([call("web_search", query="6 7 meme"),
+                     call("task_complete", id=old["id"], result="6-7 is a meme with no fixed meaning.")]))
+    res = run(h, "what is the 6 7 meme")
+    assert res.termination_reason == "task_complete"
+    assert res.final_text == "6-7 is a meme with no fixed meaning."
+    new = [t for t in store.list() if t["description"] == "what is the 6 7 meme"][0]
+    assert new["status"] == "done" and store.get(old["id"])["result"] == "done before"
+
+
+def test_task_complete_without_an_id_completes_the_open_task(env):
+    store, dispatched, make, tmp = env
+    h = make(Script([call("task_complete", result="All set.")]))
+    res = run(h, "say hi")
+    assert res.termination_reason == "task_complete" and store.list()[0]["status"] == "done"
