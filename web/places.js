@@ -11,8 +11,8 @@
  * Moving things: press and hold any place in the sidebar, its More list, the dock or the
  * dock's More panel, and drop it on any of those four (web/pin_lists.js). Dropping on the
  * sidebar pins it there, on the dock stars it, on a More list takes it out of that one;
- * the other list keeps it. In the sidebar, the ☆ and 📌 buttons next to each place do the same
- * with a click (the dock has no buttons, only drag). Each list keeps at least MIN_ITEMS.
+ * the other list keeps it. In the sidebar, the 📌 button next to each place pins or unpins it
+ * with a click; quick access has no buttons, only drag. Each list keeps at least MIN_ITEMS.
  */
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
@@ -124,23 +124,26 @@ export function dragging(on) {
 export const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
 export const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg>';
 
-/* The ☆ / 📌 buttons shown next to a place. They never start a drag (data-no-drag). */
-export function actionButtons(id, { pinButton = true } = {}) {
+/* The 📌 button shown next to a place in the sidebar (and ☆ only if asked for: quick access
+ * is filled by dragging). They never start a drag (data-no-drag). */
+export function actionButtons(id, { pinButton = true, starButton = false } = {}) {
   const box = document.createElement('span');
   box.className = 'place-acts';
-  const s = document.createElement('button');
-  s.type = 'button';
-  s.className = 'place-star' + (isStarred(id) ? ' on' : '');
-  s.dataset.noDrag = '1';
-  s.innerHTML = STAR_SVG;
   const p = get(id);
   const name = p ? p.label : id;
-  s.title = isStarred(id) ? `Remove ${name} from quick access` : `Add ${name} to quick access`;
-  s.setAttribute('aria-label', s.title);
-  s.setAttribute('aria-pressed', String(isStarred(id)));
-  if (isStarred(id) && isLast('dock', id)) s.title = `${name} is the last item in quick access`;
-  s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleStar(id); });
-  box.appendChild(s);
+  if (starButton) {
+    const s = document.createElement('button');
+    s.type = 'button';
+    s.className = 'place-star' + (isStarred(id) ? ' on' : '');
+    s.dataset.noDrag = '1';
+    s.innerHTML = STAR_SVG;
+    s.title = isStarred(id) ? `Remove ${name} from quick access` : `Add ${name} to quick access`;
+    s.setAttribute('aria-label', s.title);
+    s.setAttribute('aria-pressed', String(isStarred(id)));
+    if (isStarred(id) && isLast('dock', id)) s.title = `${name} is the last item in quick access`;
+    s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleStar(id); });
+    box.appendChild(s);
+  }
   if (pinButton) {
     const b = document.createElement('button');
     b.type = 'button';

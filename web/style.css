@@ -4628,7 +4628,7 @@ body.ds-collapsed .nav-more-list { margin-left: 0; padding-left: 0; border-left:
 
 /* Rows for places (web/places.js): the link plus its ★ quick access / 📌 sidebar buttons. */
 .nav-row { position: relative; display: flex; align-items: center; min-width: 0; }
-.nav-row > .nav-item { flex: 1 1 auto; min-width: 0; padding-right: 52px; }
+.nav-row > .nav-item { flex: 1 1 auto; min-width: 0; padding-right: 30px; }
 .nav-row > .nav-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-row > button.nav-item { border: 0; background: none; font: inherit; text-align: left; width: 100%; }
 .nav-row > .place-acts { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
