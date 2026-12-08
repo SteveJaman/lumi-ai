@@ -2674,11 +2674,11 @@ class Prompter:
             mem = getattr(self.signals, "memory_module", None)
             if mem is not None and hasattr(mem.API, "search_library"):
                 try:
+                    from modules.memory import library_hit_relevant
                     hits = mem.API.search_library(user_query, top_k=3)
-                    # Only keep hits with a reasonable match. ChromaDB
-                    # default distance is 0 (identical) to ~1.5 (unrelated).
-                    good = [h for h in hits
-                            if h.get("distance", 1.0) < 1.0]
+                    # Only a close match goes in unasked (both searches found
+                    # it, or its vector is near enough: memory.py thresholds).
+                    good = [h for h in hits if library_hit_relevant(h)]
                     if good:
                         lines = ["=== FACTUAL LIBRARY REFERENCE ==="]
                         lines.append(
@@ -3037,25 +3037,10 @@ class Prompter:
             if memory_module is None or \
                     not hasattr(memory_module.API, "search_library"):
                 return "Library search is not available."
-
-            try:
-                top_k = int(arguments.get("top_k", 5) or 5)
-            except (TypeError, ValueError):
-                top_k = 5
-            top_k = max(1, min(top_k, 10))
-
-            hits = memory_module.API.search_library(
-                arguments.get("query", ""),
-                top_k=top_k,
-            )
-            if not hits:
-                return "No matching passages in the library."
-
-            parts = []
-            for h in hits:
-                src = h.get("source", "unknown")
-                parts.append(f"[{src}]\n{h['chunk']}")
-            return "\n\n---\n\n".join(parts)
+            # One implementation for chat and agent mode (agent_tools.py);
+            # the caller adds the [FROM LIBRARY] markers.
+            from modules.agent_tools import search_library_text
+            return search_library_text(memory_module, arguments or {})
 
         if name == "dispatch_game_command":
             order = " ".join(str(arguments.get("order_text") or "").split())

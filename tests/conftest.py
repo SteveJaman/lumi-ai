@@ -25,6 +25,9 @@ os.environ.setdefault("LUMI_NEWS_BRIEFING", "0")
 # Nor do they route through the multi-model roster (modules/router.py asks Ollama);
 # tests/test_router.py switches it on with Ollama mocked.
 os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
+# Nor do memory and library searches embed with nomic-embed-text through Ollama
+# (modules/rag); tests/test_rag.py passes a fake embedder instead.
+os.environ.setdefault("LUMI_RAG_VECTORS", "0")
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"
