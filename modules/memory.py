@@ -40,6 +40,8 @@ from constants import (
 from modules.llm_providers import chat_sync, LLMResponse
 from chromadb.config import Settings
 import chromadb
+
+from modules.rag import HybridIndex
 import requests
 import json
 import uuid
@@ -103,6 +105,24 @@ _MEMORY_INIT_PATH = os.path.join(DATA_ROOT, "memories", "memoryinit.json")
 # collection, which is hardcoded as "neuro_collection" in __init__).
 _LIBRARY_COLLECTION = "library_docs"
 
+# Hybrid retrieval (modules/rag, docs/rag-upgrade.md). The passive library block keeps a
+# passage that both searches found, or whose vector is this close: cosine for the
+# nomic-embed-text vectors, Chroma's default distance (as before) until those are built.
+# Recalibrate with scripts/rag_eval.py.
+LIBRARY_MAX_COSINE = 0.45
+LIBRARY_MAX_LEGACY = 1.0
+
+
+def library_hit_relevant(hit) -> bool:
+    """Is a search_library hit close enough to put in the prompt unasked?"""
+    if hit.get("why") == "both":
+        return True
+    d = hit.get("distance")
+    if d is None:
+        return False
+    limit = LIBRARY_MAX_COSINE if hit.get("space") == "cosine" else LIBRARY_MAX_LEGACY
+    return float(d) < limit
+
 _BAD_VALENCE_STRINGS = {"", "null", "none", "nil", "undefined", "n/a"}
 
 
@@ -128,6 +148,8 @@ def _parse_temporal_hint(text):
                 days = int(m.group(1))
             except (ValueError, IndexError):
                 continue
+        if days == 0:                      # "today" starts at midnight, not now
+            return now.replace(hour=0, minute=0, second=0, microsecond=0)
         return now - datetime.timedelta(days=days)
     return None
 
@@ -268,6 +290,16 @@ class Memory(Module):
         self._migrate_user_ids()
         self._normalize_all_metadata()
 
+        # Hybrid search beside the collections (modules/rag): a keyword index and
+        # nomic-embed-text vectors, built in the background from what's stored here.
+        self._rag_path = os.path.join(os.path.dirname(_CHROMA_PATH), "rag_index.sqlite3")
+        self._library_index = None
+        self.index = HybridIndex(self.chroma_client, lambda: self.collection, "memory",
+                                 fts_path=self._rag_path)
+        if enabled:
+            self.index.start_background()
+            self.API._library_index().start_background()
+
         signals.memory_module = self
 
     def clear_database(self):
@@ -390,8 +422,11 @@ class Memory(Module):
     # ---------------------------------------------------------------
     # Retrieval scoring
     # ---------------------------------------------------------------
-    def _score_memory(self, doc, meta, distance, now):
-        similarity = 1.0 - float(distance) if distance is not None else 0.5
+    def _score_memory(self, doc, meta, distance, now, relevance=None):
+        if relevance is not None:          # hybrid search: from the fused rank
+            similarity = float(relevance)
+        else:
+            similarity = 1.0 - float(distance) if distance is not None else 0.5
         similarity = max(0.0, min(1.0, similarity))
 
         importance = float(meta.get("importance", DEFAULT_IMPORTANCE))
@@ -436,31 +471,31 @@ class Memory(Module):
 
         cutoff = _parse_temporal_hint(query)
 
+        # Words to match exactly come from what the user just said, not the whole
+        # transcript (whose speaker names would match everything).
+        last_user = ""
+        for message in reversed(self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]):
+            if message.get("role") == "user" and message.get("content"):
+                last_user = str(message["content"])
+                break
+
         try:
-            results = self.collection.query(
-                query_texts=query,
-                n_results=fetch_n,
-                where={"user_id": _current_user_id()},
-            )
+            hits = self.index.search(query, k=fetch_n, fetch=fetch_n, user_id=_current_user_id(),
+                                     keyword_query=last_user or query)
         except Exception as e:
             print(f"\033[91mMEMORY: query failed: {e}\033[0m")
             self.prompt_injection.text = ""
             return self.prompt_injection
 
-        if not results or not results.get("ids") or not results["ids"][0]:
+        if not hits:
             self.prompt_injection.text = ""
             return self.prompt_injection
-
-        ids = results["ids"][0]
-        docs = results["documents"][0]
-        metas = results.get("metadatas", [[]])[0] or [{} for _ in ids]
-        dists = results.get("distances", [[]])[0] or [None for _ in ids]
 
         now = datetime.datetime.now()
 
         scored = []
-        for doc, meta, dist in zip(docs, metas, dists):
-            meta = meta or {}
+        for h in hits:
+            doc, meta = h["text"], h["meta"] or {}
 
             if cutoff is not None:
                 ts_str = meta.get("timestamp")
@@ -472,7 +507,7 @@ class Memory(Module):
                     except Exception:
                         pass
 
-            score = self._score_memory(doc, meta, dist, now)
+            score = self._score_memory(doc, meta, h["distance"], now, relevance=h["relevance"])
             scored.append((score, doc, meta))
 
         scored.sort(key=lambda x: x[0], reverse=True)
@@ -740,6 +775,7 @@ class Memory(Module):
                     name="neuro_collection"
                 )
             )
+            self._index_changed()
             print("MEMORY: Full collection wiped and reset.")
 
         def update_memory(self, mem_id, document=None,
@@ -782,7 +818,13 @@ class Memory(Module):
                 )
             except Exception as e:
                 return False, f"Update failed: {e}"
+            self._index_changed()
             return True, None
+
+        def _index_changed(self):
+            idx = getattr(self.outer, "index", None)
+            if idx is not None:
+                idx.mark_dirty()
 
         # -----------------------------------------------------------
         # Reads
@@ -883,54 +925,36 @@ class Memory(Module):
         # Semantic + temporal query
         # -----------------------------------------------------------
         def query_temporal(self, query, since=None, limit=10):
+            """recall_memory: memories matching `query` (best match first), or, with only
+            `since`, everything since then (oldest first)."""
             user_id = _current_user_id()
-
-            if not query or not query.strip():
-                if not since:
-                    return []
-
-            try:
-                res = self.outer.collection.get(
-                    where={"user_id": user_id}
-                )
-            except Exception as e:
-                print(f"\033[91mMEMORY: query_temporal read failed: {e}\033[0m")
-                return []
-            total = len(res.get("ids") or [])
-            if total == 0:
+            query = (query or "").strip()
+            if not query and not since:
                 return []
 
-            cutoff = None
-            if since:
-                cutoff = _parse_temporal_hint(since)
+            cutoff = _parse_temporal_hint(since) if since else None
             if cutoff is None and query:
                 cutoff = _parse_temporal_hint(query)
 
-            fetch_n = min(max(limit * 4, 20), total)
-            effective_query = query.strip() if query and query.strip() else (since or "memory")
-
-            try:
-                results = self.outer.collection.query(
-                    query_texts=effective_query,
-                    n_results=fetch_n,
-                    where={"user_id": user_id},
-                )
-            except Exception as e:
-                print(f"\033[91mMEMORY: query_temporal failed: {e}\033[0m")
-                return []
-
-            if not results or not results.get("ids") or not results["ids"][0]:
-                return []
-
-            docs = results["documents"][0]
-            metas = results.get("metadatas", [[]])[0] or [{} for _ in docs]
+            if query:
+                try:
+                    found = self.outer.index.search(query, k=max(limit * 4, 20), user_id=user_id)
+                except Exception as e:
+                    print(f"\033[91mMEMORY: query_temporal failed: {e}\033[0m")
+                    return []
+                rows = [(h["text"], h["meta"] or {}) for h in found]
+            else:
+                try:
+                    res = self.outer.collection.get(where={"user_id": user_id})
+                except Exception as e:
+                    print(f"\033[91mMEMORY: query_temporal read failed: {e}\033[0m")
+                    return []
+                rows = list(zip(res.get("documents") or [], res.get("metadatas") or []))
 
             now = datetime.datetime.now()
             hits = []
-
-            for doc, meta in zip(docs, metas):
+            for doc, meta in rows:
                 meta = meta or {}
-
                 ts_str = meta.get("timestamp")
                 ts = None
                 if ts_str:
@@ -938,16 +962,12 @@ class Memory(Module):
                         ts = datetime.datetime.fromisoformat(ts_str)
                     except Exception:
                         ts = None
-
-                if cutoff is not None and ts is not None:
-                    if ts < cutoff:
-                        continue
-
+                if cutoff is not None and ts is not None and ts < cutoff:
+                    continue
                 try:
                     importance = float(meta.get("importance", DEFAULT_IMPORTANCE))
                 except (TypeError, ValueError):
                     importance = DEFAULT_IMPORTANCE
-
                 hits.append({
                     "fact": doc,
                     "timestamp": ts_str or "",
@@ -956,10 +976,8 @@ class Memory(Module):
                     "age_hint": _format_age_hint(ts, now),
                 })
 
-            hits.sort(
-                key=lambda h: h["timestamp"] or "9999-12-31T23:59:59"
-            )
-
+            if not query:              # "what happened yesterday": in the order it happened
+                hits.sort(key=lambda h: h["timestamp"] or "9999-12-31T23:59:59")
             return hits[:limit]
 
         # -----------------------------------------------------------
@@ -974,6 +992,15 @@ class Memory(Module):
                 )
             return self.outer._library_collection
 
+        def _library_index(self):
+            if getattr(self.outer, "_library_index", None) is None:
+                self.outer._library_index = HybridIndex(
+                    self.outer.chroma_client, self._get_library_collection, "library",
+                    fts_path=self.outer._rag_path,
+                    # the file name goes with each chunk, so a search for it finds it
+                    doc_text=lambda text, meta: f"{(meta or {}).get('source', '')}\n{text or ''}")
+            return self.outer._library_index
+
         def index_library_file(self, filename, file_path,
                                fingerprint, chunks):
             """Upsert every chunk for a file. Removes prior chunks from
@@ -984,7 +1011,7 @@ class Memory(Module):
 
             try:
                 existing = collection.get(
-                    where={"source": filename, "user_id": user_id}
+                    where={"$and": [{"source": filename}, {"user_id": user_id}]}
                 )
                 old_ids = existing.get("ids") or []
                 if old_ids:
@@ -1011,13 +1038,14 @@ class Memory(Module):
                 })
 
             collection.upsert(ids=ids, documents=docs, metadatas=metas)
+            self._library_index().mark_dirty()
 
         def is_file_indexed(self, filename):
             collection = self._get_library_collection()
             try:
                 res = collection.get(
-                    where={"source": filename,
-                           "user_id": _current_user_id()},
+                    where={"$and": [{"source": filename},
+                                    {"user_id": _current_user_id()}]},
                     limit=1,
                 )
                 return bool(res.get("ids"))
@@ -1025,45 +1053,24 @@ class Memory(Module):
                 return False
 
         def search_library(self, query, top_k=3):
-            """Semantic search over the library collection. Returns a
-            list of {chunk, source, distance}."""
+            """Hybrid search over the library. A list of {chunk, source, distance, space,
+            why, relevance}, best first; distance is None for a keyword-only match."""
             if not query or not query.strip():
                 return []
-            collection = self._get_library_collection()
-
             try:
-                total = collection.count()
-            except Exception:
-                total = 0
-            if total == 0:
-                return []
-
-            try:
-                res = collection.query(
-                    query_texts=query,
-                    n_results=min(top_k, total),
-                    where={"user_id": _current_user_id()},
-                )
+                hits = self._library_index().search(query, k=top_k, user_id=_current_user_id())
             except Exception as e:
                 print(f"\033[91mMEMORY: library query failed: "
                       f"{e}\033[0m")
                 return []
-
-            if not res or not res.get("ids") or not res["ids"][0]:
-                return []
-
-            docs = res.get("documents", [[]])[0]
-            metas = res.get("metadatas", [[]])[0] or [{} for _ in docs]
-            dists = res.get("distances", [[]])[0] or [None for _ in docs]
-
-            out = []
-            for doc, meta, dist in zip(docs, metas, dists):
-                out.append({
-                    "chunk": doc or "",
-                    "source": (meta or {}).get("source", ""),
-                    "distance": float(dist) if dist is not None else 1.0,
-                })
-            return out
+            return [{
+                "chunk": h["text"],
+                "source": h["meta"].get("source", ""),
+                "distance": h["distance"],
+                "space": h["space"],
+                "why": h["why"],
+                "relevance": h["relevance"],
+            } for h in hits]
 
         def list_library_files(self):
             """Return a list of {source, chunk_count, timestamp},
@@ -1099,11 +1106,12 @@ class Memory(Module):
             user_id = _current_user_id()
             try:
                 res = collection.get(
-                    where={"source": source, "user_id": user_id}
+                    where={"$and": [{"source": source}, {"user_id": user_id}]}
                 )
                 ids = res.get("ids") or []
                 if ids:
                     collection.delete(ids=ids)
+                self._library_index().mark_dirty()
                 return True, None
             except Exception as e:
                 return False, str(e)

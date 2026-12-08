@@ -1,8 +1,51 @@
 # RAG upgrade: design
 
-Status: proposal (nothing here is built yet). Written 2026-12-07 from a read of
-`modules/memory.py`, `modules/library_indexer.py`, `modules/researcher.py`,
-`modules/live_knowledge.py` and the `search_library` / `recall_memory` tools.
+Status: phases 0 and 1 built (2026-12-08, `modules/rag/`, `scripts/rag_eval.py`); 2 to 6
+are still proposals. Written 2026-12-07 from a read of `modules/memory.py`,
+`modules/library_indexer.py`, `modules/researcher.py`, `modules/live_knowledge.py` and the
+`search_library` / `recall_memory` tools.
+
+## What was built (phases 0 and 1)
+
+- **Eval** (`scripts/rag_eval.py`): recall@5, MRR and ms/query for each way of searching, on
+  `tests/fixtures/rag_eval_synthetic.json` (30 made-up memories and library chunks, 40
+  questions, exact and paraphrased) or, with `--live`, your own questions in
+  `data/tasks/rag_eval.jsonl` (gitignored) against a temp copy of your data.
+- **`HybridIndex`** beside each Chroma collection (memories `memory_v2`, library
+  `library_v2`): nomic vectors in cosine collections plus an FTS5 keyword table in
+  `data/memories/rag_index.sqlite3`. The old collections stay the store of record, so
+  nothing else changed; the index follows them by text hash (edits, deletes, user moves),
+  built in the background and used once 90% embedded. Until then, or with Ollama down or
+  `LUMI_RAG_VECTORS=0`, the old vectors answer. A vector of text since edited is ignored.
+- **Fusion: not RRF.** The eval said RRF loses here: Lumi's stores are small (41
+  memories), so the vector list holds almost everything, and RRF lifts any keyword hit
+  over the right answer. `vector_first` keeps close vector matches (cosine < 0.5; 1.0 in
+  Chroma's old space, which is 2 x cosine) in vector order, then keyword hits, then the rest.
+- **Thresholds**: the passive library block takes a hit both searches found, or one with
+  cosine < 0.45 (old space: < 1.0, as before). Right answers on the synthetic set sit at
+  cosine 0.11 to 0.50, median 0.31.
+- **`recall_memory`** ranks by relevance (oldest first only when asked for just a time,
+  "since yesterday"), searches instead of loading every row, and "today" starts at
+  midnight. **`search_library`** has one implementation (`agent_tools.search_library_text`)
+  for chat and agent mode, numbered `[1] file`.
+- Fixed on the way: deleting a library file, clearing old chunks on re-index and "is it
+  indexed" all used a two-key Chroma filter that Chroma rejects, so they had silently
+  failed; they use `$and` now.
+
+Synthetic set, first run (2026-12-08):
+
+| way | recall@5 | MRR | ms/query |
+|---|---|---|---|
+| old (Chroma MiniLM) | 1.00 | 0.97 | 225 |
+| keyword only | 0.75 | 0.74 | 0.4 |
+| nomic only | 1.00 | 0.98 | 26 |
+| nomic + keyword, RRF | 0.97 | 0.92 | 26 |
+| **nomic + keyword, vector first (default)** | **1.00** | **0.98** | **26** |
+| old + keyword, vector first (fallback) | 1.00 | 0.94 | 225 |
+
+The synthetic set is easy (nomic gets every exact-term question on 30 docs); keyword
+search matters more as the library grows. A live set of your own questions is the
+real test.
 
 Constraint for everything below: it runs on this PC (RTX 2080 Ti, 11 GB shared by
 Ollama, vision, STT and games), so each step has to fit a small budget, and chat

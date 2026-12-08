@@ -173,6 +173,8 @@ data/tasks/lumi_tasks.json.tmp
 data/tasks/tool_outputs/
 data/tasks/transcripts/
 data/tasks/*.log
+# Your own retrieval questions (scripts/rag_eval.py --live): about you, so never committed
+data/tasks/rag_eval.jsonl
 
 # --- Autonomous tasks (modules/autonomous_agent.py): the agent's scratch area ---
 sandbox/

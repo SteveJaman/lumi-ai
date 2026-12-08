@@ -992,8 +992,15 @@ def handle_search_library(arguments, signals):
     """
     if signals is None:
         return "Error: search_library called without a signals object."
+    body = search_library_text(getattr(signals, "memory_module", None), arguments)
+    if body.startswith("Error:") or body.startswith("No matching"):
+        return body
+    return wrap_tool_result("search_library", body)
 
-    mem = getattr(signals, "memory_module", None)
+
+def search_library_text(mem, arguments):
+    """The search_library tool's text, unwrapped: chat mode (prompter) and agent mode
+    both answer from this, so they can't drift apart."""
     if mem is None or not hasattr(mem, "API"):
         return "Error: memory module is not loaded."
     if not hasattr(mem.API, "search_library"):
@@ -1020,13 +1027,11 @@ def handle_search_library(arguments, signals):
         return "No matching passages in the library."
 
     parts = []
-    for h in hits:
+    for n, h in enumerate(hits, 1):
         src = h.get("source", "unknown")
         chunk = h.get("chunk", "") or ""
-        parts.append(f"[{src}]\n{chunk}")
-    body = "\n\n---\n\n".join(parts)
-
-    return wrap_tool_result("search_library", body)
+        parts.append(f"[{n}] {src}\n{chunk}")
+    return "\n\n---\n\n".join(parts)
 
 
 _DISPATCH = {
