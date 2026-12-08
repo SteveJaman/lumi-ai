@@ -21,8 +21,10 @@ import logging
 import asyncio
 import itertools
 import struct
+from typing import Optional
 from dotenv import load_dotenv
 import discord
+from discord import app_commands
 from discord.ext import commands, voice_recv
 from faster_whisper import WhisperModel
 
@@ -531,15 +533,49 @@ class DiscordClient(Module):
             return False
         return True
 
-    def _hand_to_lumi(self, user_id, user_name, content, route, typing_channel=None):
+    def _hand_to_lumi(self, user_id, user_name, content, route, typing_channel=None,
+                      attachments=None):
         """Queue a Discord message for Lumi and show that she's working on it."""
-        hub_emit(self.signals, "discord", f"[text] {user_name}: {content}")
+        hub_emit(self.signals, "discord", f"[text] {user_name}: {content}"
+                 + (f" [+{len(attachments)} photo(s)]" if attachments else ""))
         self._route = route
         self.signals.last_discord_user_id = user_id
         self.signals.last_discord_message_id = route.get("message_id")
-        self.signals.add_message("user", f"{user_name}: {content}")
+        self.signals.add_message("user", f"{user_name}: {content}", attachments=attachments)
         self.signals.new_message = True
         self._wait_for_reply(typing_channel, route)
+
+    async def _read_photos(self, photos):
+        """Each photo through the vision model, as chat attachments ({name, kind, text}).
+        The file is only kept while the vision model reads it."""
+        import uuid
+        from modules.agent_tools import read_image_vlm
+        tmp_dir = os.path.join(DATA_ROOT, "tasks", "discord_photos")
+        os.makedirs(tmp_dir, exist_ok=True)
+        loop = asyncio.get_running_loop()
+        out = []
+        for att in photos:
+            name = os.path.basename(str(att.filename or "photo"))[:120] or "photo"
+            ext = os.path.splitext(name)[1].lower() or ".png"
+            path = os.path.join(tmp_dir, f"{uuid.uuid4().hex}{ext}")
+            text, err = "", None
+            try:
+                data = await att.read()
+                with open(path, "wb") as f:
+                    f.write(data)
+                text, err = await loop.run_in_executor(
+                    None, lambda p=path: read_image_vlm(p, signals=self.signals))
+            except Exception as e:
+                err = f"{type(e).__name__}: {e}"
+            finally:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            if err:
+                hub_emit(self.signals, "discord", f"photo {name}: {err}", level="warn")
+            out.append({"name": name, "kind": "image", "text": text or "", "source": "discord"})
+        return out
 
     def _wait_for_reply(self, typing_channel, route):
         """Typing indicator (or the /ask "thinking…") until the reply is sent or time runs out."""
@@ -856,8 +892,12 @@ class DiscordClient(Module):
                 await self.bot.process_commands(message)
                 return
 
+            photos = dx.photo_attachments(message.attachments)
+            raw_text = message.content or ""
+            if photos and not _re.sub(r"<@!?\d+>", "", raw_text).strip():
+                raw_text = f"{raw_text} {dx.PHOTO_ONLY_TEXT}".strip()     # a photo with no words
             content = dx.addressed_text(
-                message.content,
+                raw_text,
                 channel_id=message.channel.id,
                 home_channel_id=int(os.getenv("DISCORD_CHANNEL_ID", 0) or 0),
                 bot_id=self.bot.user.id,
@@ -870,10 +910,14 @@ class DiscordClient(Module):
             user_name = message.author.display_name
             if not self._admit(message.author.id, user_name, content):
                 return
+            attachments = None
+            if photos:
+                async with message.channel.typing():
+                    attachments = await self._read_photos(photos)
             self._hand_to_lumi(message.author.id, user_name, content,
                                {"channel_id": message.channel.id, "message_id": message.id,
                                 "interaction": None},
-                               typing_channel=message.channel)
+                               typing_channel=message.channel, attachments=attachments)
 
         @self.bot.event
         async def on_voice_state_update(member, before, after):
@@ -951,6 +995,16 @@ class DiscordClient(Module):
                     emb.add_field(name=label, value=f"`{bar}` {v}", inline=False)
             await inter.response.send_message(embed=emb)
 
+        @tree.command(name="think", description="How hard Lumi thinks: low (fast), medium or high (deep)")
+        @app_commands.choices(level=[app_commands.Choice(name=n, value=n)
+                                     for n in ("low", "medium", "high")])
+        async def slash_think(inter: discord.Interaction,
+                              level: Optional[app_commands.Choice[str]] = None):
+            perms = getattr(inter.user, "guild_permissions", None)
+            reply = dx.thinking_reply(level.value if level else "",
+                                      can_change=bool(perms and perms.manage_guild))
+            await inter.response.send_message(reply, ephemeral=level is None)
+
         @tree.command(name="nowplaying", description="What's playing on Lumi's Spotify")
         async def slash_nowplaying(inter: discord.Interaction):
             await inter.response.defer(thinking=True)
@@ -974,6 +1028,11 @@ class DiscordClient(Module):
         @self.bot.command(name="ping")
         async def ping(ctx):
             await ctx.send(f"Pong! {round(self.bot.latency * 1000)}ms")
+
+        @self.bot.command(name="think")
+        async def think(ctx, *, level: str = ""):
+            perms = getattr(ctx.author, "guild_permissions", None)
+            await ctx.send(dx.thinking_reply(level, can_change=bool(perms and perms.manage_guild)))
 
         @self.bot.command(name="voice_debug")
         async def voice_debug(ctx):

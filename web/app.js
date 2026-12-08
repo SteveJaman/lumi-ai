@@ -908,6 +908,7 @@ async function startStatusPolling() {
 
       const uiSlice = {
         agent_mode:  !!s.agent_mode,
+        thinking_level: s.thinking_level || null,
         ai_thinking: !!s.ai_thinking,
         ai_speaking: !!s.ai_speaking,
         host_name:   s.host?.name || null,
@@ -916,6 +917,7 @@ async function startStatusPolling() {
       if (fp !== _statusFp.value) {
         _statusFp.value = fp;
         updateAgentChip();
+        updateThinkingChip();
       }
       // Cheap, and its answer depends on history as well as status,
       // so run it every tick rather than only when status changes.
@@ -940,6 +942,44 @@ function updateAgentChip() {
   chip.title = on
     ? 'Agent mode is ON — Lumi can use tools. Click to disable.'
     : 'Agent mode is OFF — conversation only. Click to enable.';
+}
+
+// How hard Lumi thinks (modules/thinking_level.py): one click moves to the next level.
+const THINKING_LEVELS = ['low', 'medium', 'high'];
+const THINKING_INFO = {
+  low:    { icon: '⚡', help: 'Low: fastest replies; photos get a quick read.' },
+  medium: { icon: '🧠', help: 'Medium: the usual balance of speed and care.' },
+  high:   { icon: '🔬', help: 'High: puzzles, math and photos get the Professor model with thinking on (slower).' },
+};
+
+function updateThinkingChip() {
+  const chip = $('#think-chip');
+  if (!chip) return;
+  const lv = THINKING_LEVELS.includes(state.status.thinking_level) ? state.status.thinking_level : 'medium';
+  const info = THINKING_INFO[lv];
+  chip.textContent = `${info.icon} Thinking: ${lv[0].toUpperCase()}${lv.slice(1)}`;
+  chip.dataset.level = lv;
+  chip.title = `${info.help} Click for ${THINKING_LEVELS[(THINKING_LEVELS.indexOf(lv) + 1) % 3]}.`;
+}
+
+async function cycleThinkingLevel() {
+  const chip = $('#think-chip');
+  if (!chip || chip.disabled) return;
+  const cur = chip.dataset.level || 'medium';
+  const next = THINKING_LEVELS[(THINKING_LEVELS.indexOf(cur) + 1) % 3];
+  chip.disabled = true;
+  try {
+    const res = await api('/api/thinking', { method: 'POST', body: { level: next }, csrf: true });
+    state.status.thinking_level = res.level;
+    _statusFp.value = null;
+    updateThinkingChip();
+  } catch (e) {
+    console.warn('thinking level failed', e);
+    chip.textContent = 'couldn’t change it';
+    setTimeout(updateThinkingChip, 1500);
+  } finally {
+    chip.disabled = false;
+  }
 }
 
 let _thinkingBubbleEl = null;
@@ -1292,6 +1332,8 @@ async function renderChatView(main) {
                   title="Toggle voice playback in this tab">🔇 Voice: OFF</button>
           <button class="mode-chip" id="mic-toggle"
                   title="Hold to record a voice message">🎤 Hold to talk</button>
+          <button class="mode-chip think-chip" id="think-chip" type="button"
+                  title="How hard Lumi thinks">🧠 Thinking: Medium</button>
           <span class="grow"></span>
           <span class="mood-chip" id="mood-chip" title="Lumi's current mood">
             <span class="mood-emoji" id="mood-emoji">🌙</span>
@@ -1320,6 +1362,7 @@ async function renderChatView(main) {
 
   $('#chat-host').textContent = `as ${state.host?.name || ''}`;
   updateAgentChip();
+  updateThinkingChip();
   updateTypingIndicator();
 
   try {
@@ -1390,6 +1433,7 @@ async function renderChatView(main) {
 
   $('#chat-send').addEventListener('click', sendChat);
   $('#agent-chip').addEventListener('click', toggleAgentMode);
+  $('#think-chip').addEventListener('click', cycleThinkingLevel);
 
   const chatScroll = $('#chat-scroll');
   chatScroll.addEventListener('scroll', updateJumpButton, { passive: true });

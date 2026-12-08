@@ -147,6 +147,8 @@ _REMOTE_API_ALLOW = frozenset({
     ("POST", "/api/voice_message"),
     ("GET",  "/api/models"),          # list only; feeds the Ollama dot
     ("GET",  "/api/ui/state"),        # theme + "100% local" badge (read-only)
+    ("GET",  "/api/thinking"),        # thinking level (modules/thinking_level.py)
+    ("POST", "/api/thinking"),        # low/medium/high from the phone too: speed vs depth only
 })
 
 _HOST_ONLY_MSG = "Only available on the host machine."
@@ -160,6 +162,14 @@ else:
     _IS_LOCAL = "is_local"
     _ACCESS_USER = "access_user"
     _ACCESS_CSRF = "access_csrf"
+
+
+def _thinking_level():
+    try:
+        from modules import thinking_level
+        return thinking_level.get()
+    except Exception:
+        return "medium"
 
 
 def _is_chat_command(text):
@@ -717,6 +727,8 @@ class SocketIOServer:
         r.add_post("/api/agent/toggle", self._handle_agent_toggle)
         r.add_get("/api/gaming_mode",   self._handle_gaming_mode_get)
         r.add_post("/api/gaming_mode",  self._handle_gaming_mode_toggle)
+        r.add_get("/api/thinking",      self._handle_thinking_get)
+        r.add_post("/api/thinking",     self._handle_thinking_set)
         r.add_get("/api/island",        self._handle_island_get)
         r.add_get("/api/screenshots",               self._handle_screenshots_list)
         r.add_get("/api/screenshots/file/{name}",   self._handle_screenshot_file)
@@ -1115,6 +1127,7 @@ class SocketIOServer:
                 getattr(signals, "log_hub", None), "port", 5001
             ),
             "is_local": self._is_local(request),
+            "thinking_level": _thinking_level(),
             "features": {"stream": STREAMING_ENABLED},
         })
 
@@ -1603,6 +1616,38 @@ class SocketIOServer:
         data = await loop.run_in_executor(
             None, gaming_mode.set_enabled, enabled, self.signals)
         return web.json_response(data)
+
+    async def _handle_thinking_get(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import thinking_level
+        lv = thinking_level.get()
+        return web.json_response({"level": lv, "levels": list(thinking_level.LEVELS),
+                                  "description": thinking_level.describe(lv)})
+
+    async def _handle_thinking_set(self, request):
+        """POST /api/thinking {"level": "low"|"medium"|"high"}. Allowed from the phone:
+        it only trades speed for depth, the same for everyone."""
+        if not self._origin_ok(request):
+            return _json_error(403, "Bad origin.")
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, err)
+        from modules import thinking_level
+        try:
+            lv = thinking_level.set_level(body.get("level"))
+        except ValueError as e:
+            return _json_error(400, str(e))
+        return web.json_response({"level": lv, "levels": list(thinking_level.LEVELS),
+                                  "description": thinking_level.describe(lv)})
 
     # ── Screenshot Shelf (host only: not in _REMOTE_API_ALLOW) ──────────
 

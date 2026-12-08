@@ -971,6 +971,12 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .chat-status .mode-chip.agent:hover {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
+/* Thinking level: high is tinted so it's obvious replies will be slower. */
+.chat-status .think-chip[data-level="high"] {
+  border-color: var(--accent);
+  color: var(--accent-hi);
+}
+.chat-status .think-chip[data-level="low"] { opacity: 0.85; }
 
 /* Hold-to-talk: keep touch drags from scrolling (which would cancel
    the pointer and end the recording) or selecting the label. */
