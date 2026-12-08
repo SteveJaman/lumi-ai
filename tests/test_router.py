@@ -195,3 +195,23 @@ def test_installed_reads_ollama_tags_once_a_minute(monkeypatch):
     assert R.installed("qwen2.5:7b-instruct") and R.installed("nomic-embed-text")
     assert not R.installed("qwen3.5:14b")
     assert len(calls) == 1
+
+
+def test_the_heartbeat_speaks_with_the_mouth_so_the_old_chat_model_never_loads(monkeypatch):
+    import types
+    from modules import heartbeat as hb
+    h = hb.Heartbeat(types.SimpleNamespace(terminate=False), enabled=False)
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
+    assert h._model_for_decision() == ("gurubot/TopicalStorm-uncensored", "10m")
+
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")                  # roster off: as before
+    assert h._model_for_decision()[0] == h.decision_model
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
+    monkeypatch.setattr(R, "installed", lambda model: False)       # Mouth not pulled: as before
+    assert h._model_for_decision()[0] == h.decision_model
+
+    given = hb.Heartbeat(types.SimpleNamespace(terminate=False), enabled=False, decision_model="x:1b")
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    assert given._model_for_decision()[0] == "x:1b"                # an explicit model wins

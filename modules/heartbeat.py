@@ -120,6 +120,9 @@ class Heartbeat(Module):
         # for it to reload.
         self.decision_model = decision_model or (FAST_MODEL_NAME if FAST_MODEL_ENABLED
                                                  else MODEL_NAME)
+        # With the chat roster on (modules/router.py), the Mouth decides instead, so the
+        # old chat model isn't loaded into VRAM just for this (it was, right at startup).
+        self._model_given = decision_model is not None
 
         # Optional reference to the module list so we can find TTS if we
         # need to push audio directly (fallback path when signals.tts_queue
@@ -337,15 +340,16 @@ class Heartbeat(Module):
         )
 
         try:
-            fast = self.decision_model == FAST_MODEL_NAME
+            model, keep_alive = self._model_for_decision()
+            fast = model == FAST_MODEL_NAME
             # Her persona first, so the line sounds like her (and Ollama
             # reuses the prompt cache chat built).
             resp: LLMResponse = chat_sync(
-                self.decision_model,
+                model,
                 [{"role": "system", "content": get_chat_system_prompt()},
                  {"role": "user", "content": prompt}],
                 think=False,
-                keep_alive=gaming_mode.keep_alive(FAST_MODEL_KEEP_ALIVE if fast else None),
+                keep_alive=gaming_mode.keep_alive(keep_alive),
                 options={"temperature": 0.7, "top_p": 0.9, "num_predict": 120,
                          **({"num_ctx": FAST_MODEL_NUM_CTX} if fast else {})},
             )
@@ -354,6 +358,20 @@ class Heartbeat(Module):
             hub_emit(self.signals, "heartbeat",
                      f"decision call failed: {e}", level="warn")
             return None
+
+    def _model_for_decision(self):
+        """(model, keep_alive) for the decision call: the roster's Mouth when the chat
+        roster is on and it's installed, else the fast or main chat model."""
+        if not self._model_given:
+            try:
+                from modules import router as roster_router
+                m = roster_router.mouth()
+            except Exception:
+                m = None
+            if m is not None:
+                return m.model, m.keep_alive
+        fast = self.decision_model == FAST_MODEL_NAME
+        return self.decision_model, (FAST_MODEL_KEEP_ALIVE if fast else None)
 
     def _emit_utterance(self, text):
         """Push the message into the normal pipeline: history + TTS."""

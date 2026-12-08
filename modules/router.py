@@ -280,11 +280,19 @@ def local_model_for(route_: Route) -> Optional[RosterEntry]:
     return entry if entry.model != CLAUDE and installed(entry.model) else None
 
 
+def mouth() -> Optional[RosterEntry]:
+    """The Mouth (CASUAL model) for background lines in her casual voice, such as the
+    heartbeat's unprompted remarks, or None when the roster is off or it isn't installed."""
+    if not enabled():
+        return None
+    entry = roster().get("CASUAL")
+    return entry if entry and entry.model != CLAUDE and installed(entry.model) else None
+
+
 def warm_classifier() -> None:
     """Load the classifier in the background (keep_alive -1) and run one real sort, so
     Ollama has the long sorting prompt cached and the first message fits the 200 ms budget
     (an uncached first sort takes ~250 ms, later ones ~55 ms)."""
     def run():
         ask_classifier("hello there", timeout_s=120)
-    threading.Thread(target=run, name="lumi-router-warm", daemon=True).start()
     threading.Thread(target=run, name="lumi-router-warm", daemon=True).start()
