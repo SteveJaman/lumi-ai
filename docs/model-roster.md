@@ -42,6 +42,30 @@ value goes in the prompt as an `EXACT MATH` block, so Lumi's usual chat model ju
 In agent mode such a message is answered as a chat turn, and the agent has a `calculate`
 tool (no approval) for math inside bigger tasks, in place of `run_command("python -c ...")`.
 
+## Photos and the thinking level
+
+**Photos.** A photo sent on the web (📎) or on Discord (attached to a message in her
+channel, or with an @mention) is read by the vision model (`qwen2.5vl`, `read_image_vlm` in
+`modules/agent_tools.py`) into a text report: the text in it, a description, key details
+and a `MATH` section. That report goes in the turn as the photo, so Lumi answers about the
+photo, never her screen: a message with a photo skips the screen capture, and in agent mode
+it is answered as a chat turn. Arithmetic in the `MATH` section is worked out by the
+calculator (`quick_math.from_image_report`) and added as an `EXACT MATH FROM THE PHOTO`
+block; equations and word problems are left to the model. Discord photos (at most 3, 12 MB
+each) are kept on disk only while the vision model reads them (`data/tasks/discord_photos/`).
+
+**Thinking level** (`modules/thinking_level.py`, saved in `data/tasks/thinking_level.json`):
+
+| Level | Chat turns | Photos |
+|---|---|---|
+| low | no thinking pass; REASONING stays on the Mouth | read at 1024 px, short report |
+| medium (default) | the usual routing above | read at 1600 px |
+| high | REASONING and photo turns go to the Professor with thinking on | read at 2048 px, longest report |
+
+Small talk is the same at every level. Change it with the 🧠 chip in the web chat (also from
+the phone; `GET`/`POST /api/thinking`), `!think low|medium|high` in the chat, or `!think` /
+`/think` on Discord (anyone can see the level; changing it needs Manage Server).
+
 ## The Researcher (`modules/researcher.py`)
 
 On a RESEARCH message it first searches its notes: web pages it has read before, kept in

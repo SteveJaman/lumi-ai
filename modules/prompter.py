@@ -63,6 +63,12 @@ from modules.harness import config as harness_config
 
 SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])\s+')
 
+
+def _image_attachments(msg) -> list:
+    """The image attachments of a history message (web upload or Discord photo)."""
+    return [a for a in ((msg or {}).get("attachments") or [])
+            if isinstance(a, dict) and a.get("kind") == "image"]
+
 # Step cap for the legacy agent loop only (one-shot `!agent <task>` turns and
 # LUMI_HARNESS=0). Session agent mode runs modules/harness/, which has no fixed
 # step limit (it stops on task completion, stalls, stagnation, a 200-step safety
@@ -129,8 +135,12 @@ COMMANDS = {
         "!claude <message>": "Quick Claude: chat with your Claude Code (read-only); !claude /model haiku|sonnet|opus|auto, /new, /usage",
         "!searchbrowser": "Load Bing in Lumi's browser; pass a bot check on the web app's Browser page",
     },
+    "Thinking": {
+        "!think": "Show how hard Lumi thinks (low, medium or high)",
+        "!think <low|medium|high>": "Low is fastest; high gives puzzles, math and photos the Professor model",
+    },
     "Voice": {
-        "!voice": "List the saved Fish Audio voices (the Voice page adds more)",
+        "!voice":"List the saved Fish Audio voices (the Voice page adds more)",
         "!voice <name|id|link>": "Switch her voice, from her next line",
     },
     "Persona": {
@@ -1625,6 +1635,25 @@ class Prompter:
     # ---------------------------------------------------------------
     # Message expansion (chat attachments)
     # ---------------------------------------------------------------
+    def _with_thinking_level(self, category, has_image, model, think, label, keep_alive):
+        """(model, think, label, keep_alive) for a chat turn at the current thinking level."""
+        try:
+            from modules import thinking_level
+            mouth = roster_router.mouth()
+            prof = roster_router.roster_model("REASONING")
+            new_model, new_think = thinking_level.adjust(
+                None, category=category, has_image=has_image, model=model, think=think,
+                mouth_model=mouth.model if mouth else None,
+                professor_model=prof.model if prof else None)
+        except Exception:
+            return model, think, label, keep_alive
+        if new_model != model:
+            if prof and new_model == prof.model:
+                label, keep_alive = "professor", prof.keep_alive
+            elif mouth and new_model == mouth.model:
+                label, keep_alive = "casual", mouth.keep_alive
+        return new_model, new_think, label, keep_alive
+
     def _expand_message(self, msg):
         """Turn a history entry into a provider-ready message.
 
@@ -1656,7 +1685,10 @@ class Prompter:
                         f"all visible text transcribed verbatim, a "
                         f"structural description, and a list of key "
                         f"details. Read it, then answer the user's "
-                        f"question using what it contains.\n"
+                        f"question using what it contains. This is "
+                        f"the photo they sent: describe or use this "
+                        f"report, never your screen. If it shows a math "
+                        f"problem, solve it and give the answer.\n"
                         f"\n"
                         f"{text}\n"
                         f"\n"
@@ -1852,6 +1884,8 @@ class Prompter:
             model = MODEL_NAME
             label = "full"
             think_flag = True
+            model, think_flag, label, roster_keep_alive = self._with_thinking_level(
+                None, bool(_image_attachments(last_msg)), model, think_flag, label, None)
         else:
             # The router (a small local model) sorts the prompt into a tier.
             # The fast model is used only when it says "haiku" AND the old
@@ -1872,6 +1906,13 @@ class Prompter:
                 use_fast, model, label = False, local.model, route.category.lower()
                 think_flag = route.category == "REASONING"
                 roster_keep_alive = local.keep_alive
+            # Thinking level (modules/thinking_level.py): low skips the thinking pass,
+            # high sends puzzles to the Professor with thinking on.
+            model, think_flag, label, roster_keep_alive = self._with_thinking_level(
+                route.category if route is not None else None, False,
+                model, think_flag, label, roster_keep_alive)
+            if label == "professor":
+                use_fast = False
             # Hybrid mode: hard (opus) prompts may escalate to the cloud model.
             escalated = model if force_local else hybrid_mode.model_for(tier, model)
             if escalated != model:
@@ -2598,6 +2639,14 @@ class Prompter:
             sum_ = quick_math.solve(user_query)
             if sum_ is not None:
                 injections.append(sum_.block())
+            # Math the vision model read in a photo on this message (its MATH section).
+            last = self.signals.history[-1] if self.signals.history else {}
+            if last.get("role") == "user":
+                found = []
+                for att in _image_attachments(last):
+                    found += quick_math.from_image_report(att.get("text", ""))
+                if found:
+                    injections.append(quick_math.image_block(found[:8]))
         except Exception:
             pass
         # Your profile (Profile dialog, modules/user_profile.py), while you let Lumi use it.
@@ -4055,7 +4104,11 @@ class Prompter:
                 if self.signals.history and self.signals.history[-1].get("role") == "user":
                     latest_user_text = self.signals.history[-1].get("content", "")
 
+                    # A message with a photo is about that photo, not the screen.
+                    has_photo = bool(_image_attachments(self.signals.history[-1]))
                     for module in self.modules:
+                        if has_photo:
+                            break
                         if module.__class__.__name__ == "MultiModal" and hasattr(module, "maybe_capture_from_text"):
                             module.maybe_capture_from_text(latest_user_text)
 
@@ -4479,6 +4532,15 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # !think [low|medium|high]: how hard she thinks (modules/thinking_level.py)
+                    if stripped_lower == "!think" or stripped_lower.startswith("!think "):
+                        from modules import thinking_level
+                        reply = thinking_level.command(stripped[len("!think"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
                     # !voice [name | id | fish.audio link]: list or switch her Fish Audio voice (host only)
                     if stripped_lower == "!voice" or stripped_lower.startswith("!voice "):
                         if not self.signals.history[-1].get("from_host"):
@@ -4607,10 +4669,12 @@ class Prompter:
                     use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event
                     # A plain math question needs no tools: the calculator answers it
                     # (modules/quick_math.py) and a chat turn says it, in seconds.
+                    # A photo is answered the same way: the vision model already read it,
+                    # and agent mode would reach for a screenshot instead.
                     if use_agent and not force_agent and not autonomous_goal:
                         try:
                             from modules import quick_math
-                            if quick_math.solve(latest_user_text) is not None:
+                            if has_photo or quick_math.solve(latest_user_text) is not None:
                                 use_agent = False
                         except Exception:
                             pass

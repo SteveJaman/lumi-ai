@@ -175,6 +175,43 @@ def _display(expr: str) -> str:
     return " ".join(str(expr).split()).rstrip("?. ")
 
 
+_MATH_SECTION = re.compile(r"^\s*\**MATH\**\s*:?\s*\**\s*$(.*?)(?=^\s*\**[A-Z][A-Z ]{2,}\**\s*:|\Z)", re.M | re.S)
+_ANSWERS_BLOCK = ("=== EXACT MATH FROM THE PHOTO (Lumi's calculator) ===\n{lines}\n"
+                  "These are computed exactly from the expressions the vision model read in the "
+                  "photo. Use these results; don't recompute them. If a line looks misread, say so.\n"
+                  "=== END EXACT MATH ===")
+
+
+def from_image_report(report: str, limit: int = 8) -> list:
+    """MathAnswers for the expressions in an image report's MATH section (agent_tools.read_image_vlm)."""
+    m = _MATH_SECTION.search(str(report or ""))
+    if not m:
+        return []
+    out = []
+    for line in m.group(1).splitlines():
+        expr = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", line).strip().rstrip(".")
+        expr = re.split(r"\s=\s*$|\s*=\s*\?\s*$", expr)[0].strip()      # "12*7 = ?" -> "12*7"
+        if not expr or expr.lower() in ("none", "n/a") or len(expr) > 200:
+            continue
+        if "=" in expr or not _HAS_OP.search(normalize(expr)):   # an equation, or just a number
+            continue
+        try:
+            value = evaluate(expr)
+        except MathError:
+            continue
+        out.append(MathAnswer(_display(expr), value))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def image_block(answers) -> str:
+    """The prompt block for math read from a photo, or "" when there is none."""
+    if not answers:
+        return ""
+    return _ANSWERS_BLOCK.format(lines="\n".join(f"{a.expression} = {a.value}" for a in answers))
+
+
 def solve(text: str) -> Optional[MathAnswer]:
     """The exact answer when a message is just an arithmetic question, else None."""
     t = " ".join(str(text or "").split())

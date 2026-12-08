@@ -172,8 +172,11 @@ class Signals:
         except Exception as e:
             print(f"\033[90mHISTORY: Quantization skipped due to connection error: {e}\033[0m")
 
-    def add_message(self, role, content, speaker=None, source=None, from_host=False):
+    def add_message(self, role, content, speaker=None, source=None, from_host=False,
+                    attachments=None):
         msg = {"role": role, "content": content}
+        if attachments:
+            msg["attachments"] = list(attachments)    # same shape as web uploads (socketIO.py)
         if speaker:
             msg["speaker"] = speaker
         if source:

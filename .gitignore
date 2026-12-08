@@ -175,6 +175,9 @@ data/tasks/lumi_tasks.json.tmp
 data/tasks/lumi_tasks.*.json
 data/tasks/tool_outputs/
 data/tasks/transcripts/
+data/tasks/thinking_level.json
+data/tasks/thinking_level.json.tmp
+data/tasks/discord_photos/
 data/tasks/*.log
 # Your own retrieval questions (scripts/rag_eval.py --live): about you, so never committed
 data/tasks/rag_eval.jsonl

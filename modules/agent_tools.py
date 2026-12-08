@@ -478,7 +478,7 @@ _VLM_EXTRACTION_PROMPT = (
     "see the image) will use to answer the user's follow-up "
     "questions.\n"
     "\n"
-    "Structure your output EXACTLY like this, with these three "
+    "Structure your output EXACTLY like this, with these four "
     "section headers on their own lines:\n"
     "\n"
     "TEXT IN IMAGE:\n"
@@ -500,6 +500,13 @@ _VLM_EXTRACTION_PROMPT = (
     "numbers, colors, error messages, version strings, filenames, "
     "URLs, dates, timestamps, model identifiers. Skip this section "
     "if there is nothing notable.\n"
+    "\n"
+    "MATH:\n"
+    "If the image shows arithmetic to work out (a worksheet, a receipt "
+    "total, a calculator, an equation), write each expression on its own "
+    "line in plain calculator form, numbers copied exactly, e.g. "
+    "3*(4+5)^2 or 1250*0.15. Write equations with unknowns as they "
+    "appear, e.g. 2x+3=11. If there is no math, write 'none'.\n"
     "\n"
     "Be specific and literal. Do not speculate about intent. Do not "
     "invent details that are not present. If something is unclear "
@@ -581,7 +588,13 @@ def read_image_vlm(path, timeout=120, signals=None):
         return "", f"could not open image: {e}"
 
     try:
-        img.thumbnail((1600, 1600), Image.LANCZOS)
+        from modules import thinking_level
+        max_side, num_predict = thinking_level.vision_options()
+    except Exception:
+        max_side, num_predict = 1600, 1500
+
+    try:
+        img.thumbnail((max_side, max_side), Image.LANCZOS)
         buf = io.BytesIO()
         img.save(buf, format="JPEG", quality=88)
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -601,7 +614,7 @@ def read_image_vlm(path, timeout=120, signals=None):
                 "stream": False,
                 "options": {
                     "temperature": 0.1,
-                    "num_predict": 1500,
+                    "num_predict": num_predict,
                 },
             },
             timeout=timeout,

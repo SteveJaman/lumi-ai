@@ -8,6 +8,8 @@ modules/discordClient.py uses these; keeping them here lets them be tested witho
   text without the mention
 - presence_for: her status line (in voice, listening to Spotify, thinking, or her mood)
 - split_message: Discord's 2000-character limit, split on line breaks where possible
+- photo_attachments: the photos on a message that she reads with the vision model
+- thinking_reply: her answer to `!think` (only server managers may change the level)
 """
 
 from __future__ import annotations
@@ -83,6 +85,30 @@ def addressed_text(content: str, *, channel_id: int, home_channel_id: int, bot_i
     return text or None
 
 
+PHOTO_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".heic")
+PHOTO_MAX_BYTES = 12 * 1024 * 1024
+PHOTO_MAX_COUNT = 3
+PHOTO_ONLY_TEXT = "(sent a photo)"
+
+
+def photo_attachments(attachments) -> list:
+    """The attachments of a Discord message that are photos she should look at: images by
+    type or extension, at most PHOTO_MAX_BYTES each and PHOTO_MAX_COUNT in all."""
+    out = []
+    for a in attachments or ():
+        ctype = str(getattr(a, "content_type", "") or "").lower()
+        name = str(getattr(a, "filename", "") or "").lower()
+        size = int(getattr(a, "size", 0) or 0)
+        if not (ctype.startswith("image/") or name.endswith(PHOTO_EXTS)):
+            continue
+        if size <= 0 or size > PHOTO_MAX_BYTES:
+            continue
+        out.append(a)
+        if len(out) >= PHOTO_MAX_COUNT:
+            break
+    return out
+
+
 def presence_for(*, thinking: bool = False, voice_humans: int = 0, voice_channel: str = "",
                  track: Optional[dict] = None, mood: Optional[str] = None) -> Tuple[str, str]:
     """(kind, text) for her Discord status. kind is one of: playing, listening, custom.
@@ -119,3 +145,13 @@ def split_message(text: str, limit: int = DISCORD_LIMIT - 100) -> List[str]:
     if text:
         chunks.append(text)
     return chunks
+
+
+def thinking_reply(arg: str, *, can_change: bool) -> str:
+    """Her answer to `!think [low|medium|high]` or `/think` on Discord. Anyone may ask the
+    level; only people who can manage the server may change it (it applies to everyone)."""
+    from modules import thinking_level
+    arg = (arg or "").strip()
+    if arg and not can_change:
+        return thinking_level.describe() + ". Only people who can manage this server can change it."
+    return thinking_level.command(arg)
