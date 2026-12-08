@@ -45,6 +45,7 @@ export function loadPins(key, defaults, known) {
   } catch (_) { /* fall back to the defaults */ }
   const out = [];
   for (const id of ids || defaults) if (ok.has(id) && !out.includes(id)) out.push(id);
+  if (!out.length) for (const id of defaults) if (ok.has(id) && !out.includes(id)) out.push(id);   // never empty
   return out;
 }
 

@@ -11,13 +11,15 @@
  * Moving things: press and hold any place in the sidebar, its More list, the dock or the
  * dock's More panel, and drop it on any of those four (web/pin_lists.js). Dropping on the
  * sidebar pins it there, on the dock stars it, on a More list takes it out of that one;
- * the other list keeps it. The ☆ and 📌 buttons next to each place do the same with a click.
+ * the other list keeps it. In the sidebar, the ☆ and 📌 buttons next to each place do the same
+ * with a click (the dock has no buttons, only drag). Each list keeps at least MIN_ITEMS.
  */
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
 export const SIDE_DEFAULT = ['chat', 'dashboard', 'claude', 'workspace', 'browser', 'jobs'];
-export const DOCK_DEFAULT = ['ask-claude', 'browser', 'screenshots', 'files', 'clipboard'];
+export const DOCK_DEFAULT = ['ask-claude', 'browser', 'screenshots'];   // short; add more from its More
+export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
 const DOCK_RENAMED = { claude: 'ask-claude' };    // the dock's Ask Claude used to be "claude"
 
 const places = new Map();     // id -> { id, label, icon (svg markup), kind: 'page'|'tool', group, open() }
@@ -55,7 +57,7 @@ export const isStarred = (id) => dockPins().includes(id);
 function put(which, id, index) {
   const cur = (which === 'side' ? sidePins() : dockPins()).filter((x) => x !== id);
   if (index === null) {                                       // take it out
-    if (!cur.length) return false;                            // keep at least one
+    if (cur.length < MIN_ITEMS) { refused(which); return false; }   // keep at least one
   } else {
     cur.splice(Math.max(0, Math.min(index ?? cur.length, cur.length)), 0, id);
   }
@@ -63,6 +65,22 @@ function put(which, id, index) {
   changed();
   return true;
 }
+
+/* Taking out the last item is refused; the page shows why (a short note by the list). */
+function refused(which) {
+  window.dispatchEvent(new CustomEvent('lumi-place-refused', { detail: { which } }));
+  const where = which === 'side' ? 'the sidebar' : 'quick access';
+  const n = document.createElement('div');
+  n.className = 'place-note';
+  n.setAttribute('role', 'status');
+  n.textContent = `Keep at least one item in ${where}.`;
+  document.body.appendChild(n);
+  setTimeout(() => n.remove(), 2200);
+}
+export const isLast = (which, id) => {
+  const cur = which === 'side' ? sidePins() : dockPins();
+  return cur.length <= MIN_ITEMS && cur.includes(id);
+};
 
 export const pin = (id, index) => put('side', id, index);
 export const unpin = (id) => put('side', id, null);
@@ -120,6 +138,7 @@ export function actionButtons(id, { pinButton = true } = {}) {
   s.title = isStarred(id) ? `Remove ${name} from quick access` : `Add ${name} to quick access`;
   s.setAttribute('aria-label', s.title);
   s.setAttribute('aria-pressed', String(isStarred(id)));
+  if (isStarred(id) && isLast('dock', id)) s.title = `${name} is the last item in quick access`;
   s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleStar(id); });
   box.appendChild(s);
   if (pinButton) {
@@ -131,6 +150,7 @@ export function actionButtons(id, { pinButton = true } = {}) {
     b.title = isPinned(id) ? `Unpin ${name} from the sidebar` : `Pin ${name} to the sidebar`;
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(isPinned(id)));
+    if (isPinned(id) && isLast('side', id)) b.title = `${name} is the last item in the sidebar`;
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); togglePin(id); });
     box.appendChild(b);
   }
@@ -150,6 +170,9 @@ const STYLE = `
 .place-pin.on svg { fill:currentColor; }
 :is(.nav-row, .gx-row, .gx-cell):is(:hover, :focus-within) .place-acts button { opacity:1; }
 @media (hover: none) { .place-acts button { opacity:1; } }
+.place-note { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9999; padding:8px 14px;
+  border-radius:10px; background:var(--bg-elev, #14171d); color:var(--text, #e8ecf3); border:1px solid var(--border, #2a2f3a);
+  box-shadow:0 6px 24px rgba(0,0,0,.25); font-size:13px; pointer-events:none; }
 `;
 (function injectStyle() {
   if (typeof document === 'undefined' || document.getElementById('places-style')) return;

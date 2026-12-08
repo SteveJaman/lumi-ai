@@ -1044,9 +1044,7 @@ export function initQuickClaude({ api, state, quick }) {
     const w = el('div', cls);
     w.dataset.pin = p.id;
     w.dataset.label = p.label;
-    const b = placeButton(p, btnCls);
-    if (cls === 'gx-row') w.append(places.actionButtons(p.id), b);
-    else w.append(b, places.actionButtons(p.id));
+    w.append(placeButton(p, btnCls));     // no star buttons on the dock: drag in and out
     return w;
   }
 
@@ -1063,7 +1061,7 @@ export function initQuickClaude({ api, state, quick }) {
     if (!grid.children.length) grid.appendChild(el('div', 'gx-more-empty', 'Drag a tool here to tuck it away'));
     moreBox.appendChild(grid);
     const foot = el('div', 'gx-more-foot');
-    foot.appendChild(el('span', '', 'Hold and drag · ★ quick access · 📌 sidebar'));
+    foot.appendChild(el('span', '', 'Hold and drag in or out · at least one stays'));
     const reset = el('button', 'gx-more-reset', 'Reset');
     reset.type = 'button';
     reset.onclick = (e) => { e.stopPropagation(); places.reset('dock'); };

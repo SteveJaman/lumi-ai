@@ -47,21 +47,11 @@ html[data-theme="light"] { --qc-base: #ffffff; --qc-ink: #14232b; --qc-fill: var
 .gx-more-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:10px; font-size:11px; color:var(--text-mute, #8a94a6); }
 .gx-more-reset { border:0; background:none; color:var(--accent); font:inherit; cursor:pointer; padding:2px 4px; }
 @media (max-width: 760px) { .gx-more { position:fixed; right:12px; left:12px; bottom:88px; width:auto; } }
-/* dock rows (web/places.js): everything on the rail is starred, so its ★ / 📌 buttons only
-   show on hover, in one small chip left of the pill; More cells show them over the label's end */
-.gx-row { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
-.gx-row > .place-acts { margin-left:0; padding:2px; border-radius:10px; border:1px solid var(--border);
-  background:var(--bg-elev, #14171d); visibility:hidden; }
-.gx-row:is(:hover, :focus-within) > .place-acts { visibility:visible; }
-.gx-row > .place-acts button { opacity:1; }
+/* dock rows and More cells (web/places.js): plain buttons, moved by hold-and-drag */
+.gx-row { display:flex; align-items:center; justify-content:flex-end; }
 .gx-more { width:300px; }
-.gx-cell { position:relative; display:flex; min-width:0; }
+.gx-cell { display:flex; min-width:0; }
 .gx-cell > .gx-more-item { flex:1 1 auto; }
-.gx-cell > .place-acts { position:absolute; right:3px; top:50%; transform:translateY(-50%); padding:1px;
-  border-radius:8px; background:var(--bg-elev, #14171d); visibility:hidden; }
-.gx-cell:is(:hover, :focus-within) > .place-acts { visibility:visible; }
-.gx-cell > .place-acts button { opacity:1; }
-@media (hover: none) { .gx-row > .place-acts, .gx-cell > .place-acts { visibility:visible; } }
 .gx-item svg, .gx-more-item svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .gx-item:hover svg, .gx-item:focus-visible svg, .gx-item.on svg { color:#0d0f14; }
 @keyframes gx-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
