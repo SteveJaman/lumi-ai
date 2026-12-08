@@ -2592,6 +2592,14 @@ class Prompter:
 
 
         injections.append(time_anchor)
+        # Plain arithmetic is answered by the calculator (modules/quick_math.py), not the model.
+        try:
+            from modules import quick_math
+            sum_ = quick_math.solve(user_query)
+            if sum_ is not None:
+                injections.append(sum_.block())
+        except Exception:
+            pass
         # Your profile (Profile dialog, modules/user_profile.py), while you let Lumi use it.
         try:
             from modules import user_profile
@@ -4597,6 +4605,15 @@ class Prompter:
                         # gets dispatch_game_command, so the model can pass it on.
                         force_agent = True
                     use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event
+                    # A plain math question needs no tools: the calculator answers it
+                    # (modules/quick_math.py) and a chat turn says it, in seconds.
+                    if use_agent and not force_agent and not autonomous_goal:
+                        try:
+                            from modules import quick_math
+                            if quick_math.solve(latest_user_text) is not None:
+                                use_agent = False
+                        except Exception:
+                            pass
 
                     if use_agent:
                         mode_tag = f"{GRAY}[agent{RESET}{GRAY}]{RESET}"

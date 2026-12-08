@@ -168,6 +168,12 @@ def by_pattern(prompt: str) -> Optional[str]:
     p = " ".join(str(prompt or "").split())
     if not p or _CASUAL.search(p):
         return "CASUAL"
+    try:                                    # plain arithmetic: the calculator answers it exactly
+        from modules import quick_math
+        if quick_math.solve(p) is not None:
+            return "CASUAL"
+    except Exception:
+        pass
     if _CODE_HEAVY.search(p):
         return "CODE_HEAVY"
     if _CODE.search(p) or _CODE_ASK.search(p):

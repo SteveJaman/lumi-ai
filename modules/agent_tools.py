@@ -363,6 +363,26 @@ TOOL_SCHEMAS = [
     },
 ]
 
+# Exact arithmetic (modules/quick_math.py): no approval, nothing runs but the calculator.
+TOOL_SCHEMAS.append({
+    "type": "function",
+    "function": {
+        "name": "calculate",
+        "description": ("Exact arithmetic, instantly and without approval: use this for any math "
+                        "instead of run_command."),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "expression": {
+                    "type": "string",
+                    "description": "The math, e.g. '9^9', '2**100 / 3', 'sqrt(2)', '20% of 350', '12!'.",
+                }
+            },
+            "required": ["expression"],
+        },
+    },
+})
+
 CONFIRM_REQUIRED_TOOLS = {"write_file", "run_command", "run_in_terminal"}
 
 # ===============================================================
@@ -1041,6 +1061,7 @@ _DISPATCH = {
     "search_files": lambda args: search_files(args.get("query", ""), args.get("path", ".")),
     "run_command": lambda args: run_command(args.get("command", "")),
     "run_in_terminal": lambda args: run_in_terminal(args.get("command", "")),
+    "calculate": lambda args: calculate(args.get("expression", "")),
     # search_library needs the signals object, so it is dispatched
     # via the _SIGNALS_AWARE_TOOLS branch in execute_tool. This entry
     # documents the mapping and keeps harness checks happy.
@@ -1051,6 +1072,15 @@ _DISPATCH = {
 # Names in _DISPATCH take only `arguments`. Names in this set need
 # the `signals` object too, and get special-cased before lookup.
 _SIGNALS_AWARE_TOOLS = {"search_library"}
+
+
+def calculate(expression):
+    """The exact value of an arithmetic expression (modules/quick_math.py)."""
+    from modules import quick_math
+    try:
+        return f"{' '.join(str(expression).split())} = {quick_math.evaluate(expression)}"
+    except quick_math.MathError as e:
+        raise ToolError(f"can't calculate that: {e}")
 
 
 def execute_tool(name, arguments, signals=None):

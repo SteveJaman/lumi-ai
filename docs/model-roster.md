@@ -32,6 +32,16 @@ the Claude Code hand-off work as before. A model that isn't installed falls back
 Lumi's usual chat model. Gaming Mode still unloads the model after every reply, and
 the classifier isn't loaded at all in Gaming Mode.
 
+## Math goes to the calculator (`modules/quick_math.py`)
+
+A message that is just arithmetic ("what is 9^9?", "20% of 350", "square root of 144",
+"12!") never reaches the classifier, the web or a bigger model. The pattern step sorts it
+CASUAL, the calculator works out the exact value (a parsed expression of numbers, operators
+and math functions: nothing is executed, and results over 2,000 digits are refused), and the
+value goes in the prompt as an `EXACT MATH` block, so Lumi's usual chat model just says it.
+In agent mode such a message is answered as a chat turn, and the agent has a `calculate`
+tool (no approval) for math inside bigger tasks, in place of `run_command("python -c ...")`.
+
 ## The Researcher (`modules/researcher.py`)
 
 On a RESEARCH message it first searches its notes: web pages it has read before, kept in
