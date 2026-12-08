@@ -9,7 +9,7 @@ Intent router for the multi-model roster: which model answers this chat message?
 Roles (LUMI.md ## Model Roster):
     CASUAL      Mouth        quick banter                         keep_alive 10m
     RESEARCH    Researcher   web / memory lookups (RAG)            keep_alive 5m
-    REASONING   Professor    slow, careful thinking                keep_alive 30s (frees VRAM fast)
+    REASONING   Professor    slow, careful thinking                keep_alive 5m (follow-ups skip the reload)
     CODE_LIGHT  Coder        small scripts and snippets            keep_alive 5m
     CODE_HEAVY  Claude Code  big code work, through the existing hand-off (modules/claude_handoff.py)
 
@@ -85,11 +85,11 @@ class Route(NamedTuple):
 
 
 # Used when LUMI.md has no ## Model Roster. The Professor is qwen3:14b (9.3 GB, spills a
-# little to RAM on 11 GB, so keep_alive 30s): qwen3.5 has no 14b size.
+# little to RAM on 11 GB; keep_alive 5m so follow-ups skip its slow reload): qwen3.5 has no 14b size.
 DEFAULT_ROSTER: Dict[str, RosterEntry] = {
     "CASUAL": RosterEntry("gurubot/TopicalStorm-uncensored", "10m"),
     "RESEARCH": RosterEntry("qwen2.5:7b-instruct", "5m"),
-    "REASONING": RosterEntry("qwen3:14b", "30s"),
+    "REASONING": RosterEntry("qwen3:14b", "5m"),
     "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
 }

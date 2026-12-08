@@ -127,7 +127,7 @@ def _prompter(monkeypatch, text):
 @pytest.mark.parametrize("category,model,keep_alive,think", [
     ("CASUAL", "gurubot/TopicalStorm-uncensored", "10m", False),
     ("RESEARCH", "qwen2.5:7b-instruct", "5m", False),
-    ("REASONING", "qwen3:14b", "30s", True),
+    ("REASONING", "qwen3:14b", "5m", True),
     ("CODE_LIGHT", "qwen2.5-coder:7b", "5m", False),
     ("CODE_HEAVY", "qwen2.5-coder:7b", "5m", False),        # local answer when Claude Code isn't used
 ])
