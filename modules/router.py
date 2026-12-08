@@ -283,10 +283,27 @@ def local_model_for(route_: Route) -> Optional[RosterEntry]:
 def mouth() -> Optional[RosterEntry]:
     """The Mouth (CASUAL model) for background lines in her casual voice, such as the
     heartbeat's unprompted remarks, or None when the roster is off or it isn't installed."""
+    return roster_model("CASUAL")
+
+
+def roster_model(category: str) -> Optional[RosterEntry]:
+    """A roster role's model, or None when the roster is off or that model isn't installed."""
     if not enabled():
         return None
-    entry = roster().get("CASUAL")
+    entry = roster().get(category)
     return entry if entry and entry.model != CLAUDE and installed(entry.model) else None
+
+
+def for_background(category: str, fallback_model: str, fallback_keep_alive=None):
+    """(model, keep_alive) for a background job, so it runs on a roster model that's
+    loaded anyway instead of pulling the old chat model into VRAM: RESEARCH for
+    summaries and memory notes, CASUAL for lines in her own voice. Gaming Mode
+    unloads it right after. Roster off or model missing: the fallback, as before."""
+    entry = roster_model(category)
+    if entry is None:
+        return fallback_model, fallback_keep_alive
+    from modules import gaming_mode
+    return entry.model, gaming_mode.keep_alive(entry.keep_alive)
 
 
 def warm_classifier() -> None:

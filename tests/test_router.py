@@ -215,3 +215,21 @@ def test_the_heartbeat_speaks_with_the_mouth_so_the_old_chat_model_never_loads(m
     given = hb.Heartbeat(types.SimpleNamespace(terminate=False), enabled=False, decision_model="x:1b")
     monkeypatch.setattr(R, "installed", lambda model: True)
     assert given._model_for_decision()[0] == "x:1b"                # an explicit model wins
+
+
+def test_background_jobs_use_roster_models(monkeypatch):
+    """Summaries, memory notes and self-reflection run on roster models that are loaded
+    anyway, not the old chat model; roster off or model missing keeps the old one."""
+    from modules import gaming_mode
+    monkeypatch.setattr(gaming_mode, "keep_alive", lambda k: k)
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
+    research = R.roster()["RESEARCH"]
+    assert R.for_background("RESEARCH", "old:8b", "30s") == (research.model, research.keep_alive)
+    assert R.for_background("CASUAL", "old:8b", "30s")[0] == R.roster()["CASUAL"].model
+
+    monkeypatch.setattr(R, "installed", lambda model: False)
+    assert R.for_background("RESEARCH", "old:8b", "30s") == ("old:8b", "30s")
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")
+    assert R.for_background("RESEARCH", "old:8b", "30s") == ("old:8b", "30s")

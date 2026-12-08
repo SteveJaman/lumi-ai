@@ -152,8 +152,10 @@ class Signals:
         )
 
         try:
+            from modules import router as roster_router
+            model, _keep = roster_router.for_background("RESEARCH", MODEL_NAME)
             payload = {
-                "model": MODEL_NAME,
+                "model": model,
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.3
             }

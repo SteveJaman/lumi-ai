@@ -325,10 +325,12 @@ class SelfModel(Module):
         )
 
         try:
+            from modules import router as roster_router
+            model, keep_alive = roster_router.for_background("CASUAL", MODEL_NAME, "30s")
             resp: LLMResponse = chat_sync(
-                MODEL_NAME,
+                model,
                 [{"role": "user", "content": prompt}],
-                keep_alive="30s",
+                keep_alive=keep_alive,
                 options={
                     "temperature": 0.4,
                     "num_ctx": 8192,

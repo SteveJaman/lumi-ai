@@ -162,13 +162,16 @@ def summarize_focus(seen) -> str:
         from constants import FAST_MODEL_NAME, MODEL_NAME, FAST_MODEL_ENABLED, FAST_MODEL_KEEP_ALIVE
         from modules import gaming_mode
         from modules.llm_providers import chat_sync
-        model = FAST_MODEL_NAME if FAST_MODEL_ENABLED else MODEL_NAME
+        from modules import router as roster_router
+        model, keep_alive = roster_router.for_background(
+            "RESEARCH", FAST_MODEL_NAME if FAST_MODEL_ENABLED else MODEL_NAME,
+            gaming_mode.keep_alive(FAST_MODEL_KEEP_ALIVE))
         resp = chat_sync(model, [
             {"role": "system", "content": "You summarize what someone was working on from short notes "
                                           "about their screen. Reply with one short phrase, no more than "
                                           "15 words, that completes \"You were working on: \". No preamble."},
             {"role": "user", "content": notes}],
-            think=False, keep_alive=gaming_mode.keep_alive(FAST_MODEL_KEEP_ALIVE),
+            think=False, keep_alive=keep_alive,
             options={"temperature": 0.2, "num_predict": 40})
         text = _first_sentence((resp.content or "").strip().strip('"').removeprefix("You were working on:").strip())
         if text:

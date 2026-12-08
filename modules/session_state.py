@@ -92,10 +92,12 @@ class SessionState:
         # Summarization is a structured extraction task. The fast model
         # handles it fine and frees the main model for user-facing turns.
         try:
+            from modules import router as roster_router
+            model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
             resp: LLMResponse = chat_sync(
-                FAST_MODEL_NAME,
+                model,
                 [{"role": "user", "content": prompt}],
-                keep_alive="30s",
+                keep_alive=keep_alive,
                 options={"temperature": 0.3, "num_ctx": 8192},
             )
             raw = (resp.content or "").strip()
