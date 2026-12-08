@@ -145,7 +145,6 @@ export function enableHoldDrag(root, { zones, onDrop, onStart, onEnd }) {
     m.height = `${Math.max(28, Math.round(ref.height))}px`;
     const fullRow = !grid && !horiz && zone.dataset.zone && zone.dataset.zone.startsWith('side');
     m.width = fullRow ? '' : `${Math.round(grid ? ref.width : drag.ghost.offsetWidth)}px`;
-    m.alignSelf = zone.dataset.reverse ? 'flex-end' : '';
   }
 
   function finish(drop) {

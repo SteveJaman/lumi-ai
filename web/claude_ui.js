@@ -60,6 +60,21 @@ html[data-theme="light"] { --qc-base: #ffffff; --qc-ink: #14232b; --qc-fill: var
 @keyframes gx-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .gx-main, .gx-item, .gx-main svg { transition:none; } .gx-dock.open .gx-item { animation:none; } }
 body.qa-open .gx-dock { display:none; }
+/* a dock you've moved (web/activity.js placeDock): left side and/or opening downward */
+.gx-dock { align-items:flex-end; }
+.gx-main { touch-action:none; }
+.gx-dock.gx-moving { opacity:.85; }
+.gx-dock.gx-moving .gx-main { cursor:grabbing; transform:scale(1.06); transition:none; }
+.gx-dock.side-left { right:auto; left:18px; align-items:flex-start; }
+.gx-dock.side-left .gx-rail { align-items:flex-start; }
+.gx-dock.side-left .gx-item:is(:hover, :focus-visible, .on) { transform:translateX(3px); }
+.gx-dock.side-left .gx-more { right:auto; left:calc(100% + 14px); }
+.gx-dock.open-down { bottom:auto; flex-direction:column-reverse; }
+.gx-dock.open-down .gx-more { bottom:auto; top:0; }
+@media (max-width: 760px) {
+  .gx-dock.side-left .gx-more { left:12px; right:12px; }
+  .gx-dock.open-down .gx-more { top:88px; bottom:auto; }
+}
 body.view-claude .gx-item[data-k="claude"] { display:none; }
 .qc-panel { position:fixed; right:80px; bottom:18px; z-index:900; width:min(420px, calc(100vw - 36px));
   height:min(560px, calc(100vh - 120px)); display:none; flex-direction:column; border-radius:14px; overflow:hidden;

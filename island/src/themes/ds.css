@@ -232,6 +232,16 @@ html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(3) { ani
 html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(4) { animation-delay: .12s; }
 html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(5) { animation-delay: .16s; }
 @keyframes ds-fan { from { opacity: 0; transform: translateY(18px) scale(.85); } to { opacity: 1; transform: none; } }
+/* A dock you've moved by dragging its button (web/activity.js placeDock): on the left side,
+   and/or in the top half, where it opens downward. Its height comes from an inline top/bottom. */
+html[data-ds][data-surface="web"] .gx-dock.side-left { right: auto; left: var(--ds-fab-gap); align-items: flex-start; }
+html[data-ds][data-surface="web"] .gx-dock.side-left .gx-rail { align-items: flex-start; }
+html[data-ds][data-surface="web"] .gx-dock.side-left .gx-item { transform-origin: left center; }
+html[data-ds][data-surface="web"] .gx-dock.side-left .gx-item:is(:hover, :focus-visible, .on) { transform: translateX(4px); }
+html[data-ds][data-surface="web"] .gx-dock.open-down { bottom: auto; flex-direction: column-reverse; }
+html[data-ds][data-surface="web"] .gx-dock.open-down.open .gx-item { animation-name: ds-fan-down; }
+html[data-ds][data-surface="web"] .gx-dock.gx-moving { transition: none; }
+@keyframes ds-fan-down { from { opacity: 0; transform: translateY(-18px) scale(.85); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   html[data-ds][data-surface="web"] :is(.gx-dock, .gx-main, .gx-main svg, .gx-main::after) { transition: none; }
   html[data-ds][data-surface="web"] .gx-dock.open .gx-item { animation: none; }
