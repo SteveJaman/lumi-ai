@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in Lumi doesn't work the way it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Lumi with `python main.py --audio local`
+        2. Open the web app and ...
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of Lumi?
+      options: [Chat / voice, Agent mode, Web app, Lumi Island, Avatar (VTube Studio / Live2D), Games / Minecraft, Memory / library, Installer / updates, Website / demo, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.3.0 or a commit hash
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and GPU
+      placeholder: Windows 11, RTX 3060 12 GB
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant lines from the terminal or `data/logs/`. Remove anything private first.
+      render: text

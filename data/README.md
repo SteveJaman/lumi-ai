@@ -119,10 +119,9 @@ On the next boot Lumi recreates the folders it needs, generates a fresh SDK toke
 
 `.gitignore` excludes each runtime folder and file here by name (`data/memories/`, `data/logs/`, `data/library/*`, `data/minecraft/`, the VTS token, and so on), and `*.wav` and `*.log` everywhere. The SDK token, the VTS token, and the user database are all covered.
 
-Two exceptions to know about:
+One exception to know about:
 
 - `data/notes.txt`, written by the reference plugin's `log_note`, is **not** ignored. Check `git status` before committing if you use it.
-- `data/vtubeStudio_test_token.txt` is tracked in the repository.
 
 When you add a new runtime path under `data/`, add it to `.gitignore` too.
 

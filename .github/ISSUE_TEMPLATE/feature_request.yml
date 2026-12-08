@@ -1,0 +1,19 @@
+name: Feature request
+description: An idea for something Lumi could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like Lumi to do?
+      description: The problem it solves or the moment you wished she could do it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it work?
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else?

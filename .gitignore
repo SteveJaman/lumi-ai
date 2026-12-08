@@ -96,6 +96,8 @@ data/workspace/
 
 # --- VTS plugin authentication token ---
 data/vtubeStudio_token.txt
+data/vtubeStudio_test_token.txt
+vtubeStudio_test_token.txt
 
 # --- Stored API keys (written by the Integrations page) ---
 data/API/
@@ -170,6 +172,7 @@ ui_theme.json
 # data/hooks/*.py, data/workflows/*.json.
 data/tasks/lumi_tasks.json
 data/tasks/lumi_tasks.json.tmp
+data/tasks/lumi_tasks.*.json
 data/tasks/tool_outputs/
 data/tasks/transcripts/
 data/tasks/*.log

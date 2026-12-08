@@ -17,7 +17,7 @@ This README is a map of the folder: which file does what, and where it sits in a
 | [Avatar](#avatar) | `vtubeStudio.py`, `vts_manager.py`, `params.json` | VTube Studio control |
 | [Background loops](#background-loops) | `heartbeat.py`, `ambient_perception.py`, `game_manager.py` | Behavior that runs without a user message |
 | [Web client backend](#web-client-backend) | `socketIO.py`, `user_auth.py`, `persona_editor.py`, `settings_manager.py`, `model_manager.py`, `integrations.py`, `llm_providers.py` | Everything the browser UI talks to |
-| [Discord](#discord) | `discordClient.py`, `streamingSink.py`, `discord_audio_bot.js` | Discord text and voice |
+| [Discord](#discord) | `discordClient.py`, `streamingSink.py` | Discord text and voice |
 | [Utilities](#utilities) | `log_hub.py`, `moods.py`, `stt.py`, `customPrompt.py` | Logging, mood profiles, shared helpers |
 
 ### Core loop
@@ -111,7 +111,6 @@ Discord text and voice. Read the module docstring in `discordClient.py` before t
 |---|---|---|
 | `discordClient.py` | Bot, voice receive with DAVE decrypt, Opus decode, RMS VAD, roster tracking, send path | spawned |
 | `streamingSink.py` | Earlier voice-receive sink | legacy |
-| `discord_audio_bot.js` | Earlier Node.js audio sidecar | legacy |
 
 ### Utilities
 
@@ -253,7 +252,6 @@ Nothing in `main.py` spawns or imports these. They are kept for historical refer
 | `streamingSink.py` | Not spawned. Kept for historical reference. Voice receive now lives in `discordClient.py`. |
 | `local_input.py` | Not spawned. Kept for historical reference. |
 | `vts_manager.py` | Not spawned. Kept for historical reference. `vtubeStudio.py` is the live controller. |
-| `discord_audio_bot.js` | Not spawned. Kept for historical reference. The Node.js sidecar was replaced by pure-Python voice receive. |
 | `sdk.py` | Not spawned or imported. Superseded by the `sdk/` package at the repo root. |
 
 The edge-hardware layer (`modules/edge/`) was removed in commit `babb3fa`.
