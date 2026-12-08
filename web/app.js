@@ -385,8 +385,6 @@ function renderNav() {
   }
   const foot = document.createElement('div');
   foot.className = 'nav-more-foot';
-  foot.appendChild(Object.assign(document.createElement('span'), {
-    textContent: 'Hold and drag anywhere · 📌 keeps it in the sidebar' }));
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'nav-more-reset';
