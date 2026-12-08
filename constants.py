@@ -923,8 +923,21 @@ def get_chat_system_prompt(host_name=None, agent=False):
         get_system_prompt(host_name)
     key = "agent" if agent else "chat"
     if not _PROMPT_CACHE[key]:
-        _PROMPT_CACHE[key] = build_chat_system_prompt(host_name, examples=not agent)
+        prompt = build_chat_system_prompt(host_name, examples=not agent)
+        _PROMPT_CACHE[key] = f"{prompt}\n\n{AGENT_MODE_VOICE}" if agent else prompt
     return _PROMPT_CACHE[key]
+
+
+# Agent turns: the persona above says who she is; this says how she talks while she works,
+# so the casual voice (and its slang and filler) doesn't bleed into tool runs.
+AGENT_MODE_VOICE = (
+    "[Agent Mode]\n"
+    "You are currently in Agent Mode. Do not use casual slang or conversational filler. "
+    "Output only necessary task updates, tool calls, and final results. After a tool "
+    "returns a successful result, synthesize the answer and immediately call "
+    "task_complete; its result is the only thing spoken to the user, so keep it to one "
+    "to three plain sentences."
+)
 
 
 def get_backstory_block(host_name=None):

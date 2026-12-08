@@ -180,12 +180,19 @@ class Compactor:
         self.keep_recent = keep_recent
         self.compactions = 0
         self.last_archive = None
+        self.overhead_tokens = 0          # tool schemas, sent with every call (set by the loop)
 
     def limit(self):
         return int(self.num_ctx * self.threshold)
 
     def needs_compaction(self, messages):
-        return estimate_tokens(messages) >= self.limit()
+        history = estimate_tokens(messages)
+        if history >= self.limit():
+            return True
+        if history + self.overhead_tokens < self.limit():
+            return False
+        # Over the line only with the tool schemas added: compact if there's history to cut.
+        return len(messages) > self.keep_recent + 2
 
     def compact(self, messages, current_task=None):
         """Archive, then return a compacted message list:

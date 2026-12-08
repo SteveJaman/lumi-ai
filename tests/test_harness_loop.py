@@ -223,3 +223,64 @@ def test_model_error_terminates_with_error(env):
 
     res = run(make(boom), "x")
     assert res.termination_reason == "error" and "ollama down" in res.final_text
+
+
+# ---- forced finish: the work succeeded, the model then replies with nothing ----
+
+def test_empty_replies_after_successful_work_are_forced_to_a_finish(env):
+    """The search ran; the model then sent two empty replies (its context was full).
+    One last call with no tools gets the answer, and that finishes the task."""
+    store, dispatched, make, tmp = env
+    no_tools = []
+
+    def final(messages):
+        no_tools.append(messages[-1]["content"])
+        return text("Skibidi is a nonsense filler word from internet memes.")
+
+    script = Script([call("web_search", query="skibidi meaning"), text(""), text(""), final])
+    h = make(script)
+    res = run(h, "look up what skibidi means")
+    assert res.termination_reason == "task_complete"
+    assert res.final_text == "Skibidi is a nonsense filler word from internet memes."
+    assert h.forced_finishes == 1
+    assert "final answer" in no_tools[0].lower()
+    assert store.list()[0]["status"] == "done"
+
+
+def test_forced_finish_sends_no_tools(env):
+    store, dispatched, make, tmp = env
+    tools_seen = []
+
+    class Rec(Script):
+        def __call__(self, messages, tools):
+            tools_seen.append(tools)
+            return super().__call__(messages, tools)
+
+    h = make(Rec([call("web_search", query="q"), text(""), text(""), text("Answer.")]))
+    run(h, "look something up")
+    assert tools_seen[-1] is None
+
+
+def test_still_stalls_when_nothing_succeeded(env):
+    store, dispatched, make, tmp = env
+    h = make(Script([text(""), text("")]))
+    res = run(h, "do something")
+    assert res.termination_reason == "model_stalled"
+    assert h.forced_finishes == 0
+
+
+def test_still_stalls_when_the_forced_answer_is_empty(env):
+    store, dispatched, make, tmp = env
+    h = make(Script([call("web_search", query="q"), text(""), text(""), text("")]))
+    res = run(h, "look something up")
+    assert res.termination_reason == "model_stalled"
+
+
+def test_tool_schemas_count_toward_compaction(env):
+    store, dispatched, make, tmp = env
+    big = [{"type": "function", "function": {"name": f"t{i}", "description": "x" * 400,
+                                             "parameters": {"type": "object"}}} for i in range(40)]
+    h = AgentHarness(Script([text("hi")]), lambda n, a: "ok", tools=big, store=store,
+                     tasks_dir=str(tmp), rules="r", num_ctx=4096)
+    run(h, "hello")
+    assert h.compactor.overhead_tokens > 3000
