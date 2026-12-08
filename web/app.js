@@ -1305,6 +1305,10 @@ async function renderChatView(main) {
                   title="Attach a file (PDF, DOCX, text, image)">📎</button>
           <input type="file" id="chat-file-input" hidden multiple
                  accept=".pdf,.docx,.doc,.txt,.md,.json,.yaml,.yml,.csv,.log,.png,.jpg,.jpeg,.gif,.webp,.bmp">
+          <button class="chat-attach-btn chat-sticker-btn" id="chat-sticker" type="button"
+                  title="Send a sticker" aria-haspopup="true" aria-expanded="false">
+            <img src="/web/stickers/happy.webp" alt="Stickers"></button>
+          <div class="sticker-picker" id="sticker-picker" role="menu" hidden></div>
           <textarea id="chat-input" rows="1"
             placeholder="Message Lumi — Enter to send, Shift+Enter for newline"></textarea>
           <button class="btn btn-primary" id="chat-send">Send</button>
@@ -1333,6 +1337,7 @@ async function renderChatView(main) {
     input.placeholder = 'Message Lumi…';
   }
   input.focus();
+  setupStickerPicker();
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -1511,9 +1516,24 @@ function buildChatMessage(msg, { animate = true } = {}) {
     (m, inner) => isCanonicalTag(inner.toLowerCase()) ? '' : m,
   ).replace(/[ \t]{2,}/g, ' ').trim();
 
-  const text = document.createElement('span');
-  text.textContent = cleaned;
-  bubble.appendChild(text);
+  // A sticker you sent is just the picture; one from Lumi follows her words.
+  const sticker = role === 'user' ? (STICKER_NAMES.has(msg.sticker) ? msg.sticker : null)
+                                  : lumiStickerFor(msg, tags);
+  if (!(role === 'user' && sticker)) {
+    const text = document.createElement('span');
+    text.textContent = cleaned;
+    bubble.appendChild(text);
+  }
+  if (sticker) {
+    const img = document.createElement('img');
+    img.className = 'msg-sticker';
+    img.src = `/web/stickers/${sticker}.webp`;
+    img.alt = `${STICKERS[sticker]} sticker`;
+    img.title = STICKERS[sticker];
+    img.loading = 'lazy';
+    bubble.appendChild(img);
+    if (role === 'user') div.classList.add('msg-sticker-only');
+  }
 
   // What the host said was passed to Lumi in Minecraft as an order
   // (modules/game_orders.py).
@@ -1529,6 +1549,91 @@ function buildChatMessage(msg, { animate = true } = {}) {
 
   div.appendChild(bubble);
   return div;
+}
+
+/* --------------------------------------------------------------
+   Chat stickers (modules/stickers.py keeps the same list)
+   -------------------------------------------------------------- */
+const STICKERS = {
+  happy: 'happy', laughing: 'laughing', smug: 'smug', curious: 'curious',
+  thinking: 'thinking', annoyed: 'annoyed', sleepy: 'sleepy', flustered: 'flustered',
+  wave: 'waving', lost: 'confused', brb: 'be-right-back', 'yes-or-no': 'yes-or-no',
+};
+const STICKER_NAMES = new Set(Object.keys(STICKERS));
+
+// Lumi's emotion tags -> the sticker that matches her mood.
+const MOOD_STICKERS = {
+  happy: 'happy', delighted: 'happy', excited: 'happy', grateful: 'happy',
+  hopeful: 'happy', optimistic: 'happy', moved: 'happy',
+  laughing: 'laughing', chuckling: 'laughing',
+  confident: 'smug', proud: 'smug', sarcastic: 'smug', satisfied: 'smug',
+  curious: 'curious', surprised: 'curious', confused: 'curious', uncertain: 'curious',
+  doubtful: 'thinking', determined: 'thinking',
+  angry: 'annoyed', frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
+  contemptuous: 'annoyed', disgusted: 'annoyed',
+  bored: 'sleepy', yawning: 'sleepy', snoring: 'sleepy', relaxed: 'sleepy',
+  embarrassed: 'flustered', nervous: 'flustered', ashamed: 'flustered',
+};
+
+function _stickerHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+// Which sticker (if any) Lumi adds to a finished reply. She always answers a
+// sticker with one; otherwise about one tagged reply in three gets one. The
+// choice comes from the reply's own text, so a redraw never changes it.
+function lumiStickerFor(msg, tags) {
+  if ((msg.role || 'assistant') !== 'assistant' || msg.streaming || msg.source) return null;
+  let pick = null;
+  for (const t of tags) if (MOOD_STICKERS[t]) pick = MOOD_STICKERS[t];
+  const i = state.history.indexOf(msg);
+  const prev = i > 0 ? state.history[i - 1] : null;
+  const answersSticker = !!(prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker));
+  if (answersSticker) return pick || prev.sticker;
+  if (!pick) return null;
+  return _stickerHash(String(msg.content || '')) % 3 === 0 ? pick : null;
+}
+
+function setupStickerPicker() {
+  const btn = $('#chat-sticker');
+  const box = $('#sticker-picker');
+  if (!btn || !box) return;
+  box.innerHTML = '';
+  for (const [name, label] of Object.entries(STICKERS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sticker-option';
+    b.setAttribute('role', 'menuitem');
+    b.title = label;
+    b.innerHTML = `<img src="/web/stickers/${name}.webp" alt="${label}" loading="lazy">`;
+    b.addEventListener('click', () => { close(); sendSticker(name); });
+    box.appendChild(b);
+  }
+  const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) box.querySelector('button')?.focus();
+  });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { close(); btn.focus(); } });
+  document.addEventListener('click', (e) => {
+    if (!box.hidden && !box.contains(e.target) && e.target !== btn) close();
+  });
+}
+
+async function sendSticker(name) {
+  if (!STICKER_NAMES.has(name)) return;
+  // Same shape the server stores (modules/stickers.py), so the next poll matches.
+  appendLocalMessage({ role: 'user', content: `*sends a ${STICKERS[name]} Lumi sticker*`, sticker: name });
+  try {
+    await api('/api/chat/send', { method: 'POST', body: { sticker: name }, csrf: true });
+    refreshHistory();
+  } catch (err) {
+    appendLocalMessage({ role: 'system', content: `Failed to send: ${err.message}` });
+  }
 }
 
 const CANONICAL_TAGS = new Set([

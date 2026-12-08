@@ -84,6 +84,10 @@ from constants import (PATIENCE, HOST, WORKSPACE_ROOT, LUMI_VERSION,
                        TRUST_CLOUDFLARE_ACCESS, STREAMING_ENABLED,
                        OBS_SUBTITLES_ENABLED, OBS_SUBTITLE_FILE)
 from modules.user_auth import UserDB
+from modules.stickers import clean_sticker, sticker_text
+
+# Windows' mimetypes table may not know WebP (chat stickers are .webp).
+mimetypes.add_type("image/webp", ".webp")
 
 _LOCAL_ORIGINS = frozenset({
     "http://127.0.0.1:5000",
@@ -1179,6 +1183,14 @@ class SocketIOServer:
 
         text = (body.get("text") or "").strip()
         attachments = body.get("attachments") or []
+        # A sticker from the chat's picker (modules/stickers.py): stored as words
+        # the model reads, plus the name the chat draws.
+        sticker = clean_sticker(body.get("sticker"))
+        if body.get("sticker") is not None and not sticker:
+            return _json_error(400, "Unknown sticker.")
+        if sticker:
+            text = sticker_text(sticker)
+            attachments = []
 
         if not text and not attachments:
             return _json_error(400, "Empty message.")
@@ -1201,6 +1213,8 @@ class SocketIOServer:
         history_msg = {"role": "user", "content": text}
         if clean_atts:
             history_msg["attachments"] = clean_atts
+        if sticker:
+            history_msg["sticker"] = sticker
         if not self._is_remote(request):
             history_msg["from_host"] = True     # may give Minecraft orders (game_orders.py)
 
@@ -1218,6 +1232,7 @@ class SocketIOServer:
                 {"name": a["name"], "kind": a["kind"]}
                 for a in clean_atts
             ],
+            **({"sticker": sticker} if sticker else {}),
         })
 
         return web.json_response({"ok": True})

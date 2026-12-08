@@ -1,0 +1,108 @@
+"""Rebuild Lumi's web art, chat stickers and Discord pack from the source art.
+
+Source: assets/branding/Lumi_Separated_Art_Assets/ (the full-size PNGs).
+Writes:
+  site/art/*.webp                       website and README pictures
+  web/stickers/*.webp                   chat stickers (names match modules/stickers.py)
+  assets/branding/discord/stickers/     320 x 320 PNG Discord stickers
+  assets/branding/discord/emoji/        128 x 128 PNG Discord emoji
+
+Usage: python scripts/build_art_assets.py
+"""
+from __future__ import annotations
+
+import os
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "assets", "branding", "Lumi_Separated_Art_Assets")
+
+SITE_ART = {
+    "Banners/Lumi_Sheet1_02_Banner_Allium_Lounging.png": "banner-wide",
+    "Banners/Lumi_Sheet2_08_Banner_Lounging_Chat.png": "banner-chat",
+    "FullBody_Sprites/Lumi_Sheet1_01_FullBody_Standing.png": "lumi-standing",
+    "FullBody_Sprites/Lumi_Sheet2_01_FullBody_Standing.png": "lumi-standing-2",
+    "FullBody_Sprites/Lumi_Sheet2_15_FullBody_Winter_Coat.png": "lumi-winter",
+    "Scenes/Lumi_Sheet2_09_Scene_Podcast_Mic.png": "scene-voice",
+    "Scenes/Lumi_Sheet2_10_Scene_Hologram_Checklist.png": "scene-agent",
+    "Scenes/Lumi_Sheet2_11_Scene_Reading_Photowall.png": "scene-memory",
+    "Scenes/Lumi_Sheet1_13_Scene_Gaming_Minecraft.png": "scene-games",
+    "Scenes/Lumi_Sheet1_11_Scene_Podcast_Mic.png": "scene-voice-2",
+    "Scenes/Lumi_Sheet1_12_Scene_Reading_Book.png": "scene-library",
+    "Chibi_Stickers/Lumi_Sheet2_02_Chibi_Happy_Heart.png": "mood-happy",
+    "Chibi_Stickers/Lumi_Sheet1_04_Chibi_Sleeping_Zzz.png": "mood-sleepy",
+    "Chibi_Stickers/Lumi_Sheet1_05_Chibi_Smug_Sparkle.png": "mood-smug",
+    "Chibi_Stickers/Lumi_Sheet2_05_Chibi_Curious_Question.png": "mood-curious",
+    "Chibi_Stickers/Lumi_Sheet1_07_Chibi_Annoyed_Grumpy.png": "mood-annoyed",
+    "Chibi_Stickers/Lumi_Sheet2_07_Chibi_Thinking_Dots.png": "mood-thinking",
+    "Chibi_Stickers/Lumi_Sheet2_06_Chibi_Flustered_Blush.png": "mood-flustered",
+    "Chibi_Stickers/Lumi_Sheet1_03_Chibi_Laughing.png": "mood-laughing",
+    "Chibi_Stickers/Lumi_Sheet2_16_Chibi_Waving_On_Tablet.png": "chibi-phone",
+    "Chibi_Stickers/Lumi_Sheet1_10_Chibi_Giant_Question.png": "chibi-lost",
+    "Chibi_Stickers/Lumi_Sheet2_14_Chibi_Check_And_Cross.png": "chibi-approve",
+    "Chibi_Stickers/Lumi_Sheet2_13_Chibi_Sleeping_Pod_Zzz.png": "chibi-loading",
+}
+
+# chat sticker name -> site art it is copied from
+CHAT_STICKERS = {
+    "happy": "mood-happy", "laughing": "mood-laughing", "smug": "mood-smug",
+    "curious": "mood-curious", "thinking": "mood-thinking", "annoyed": "mood-annoyed",
+    "sleepy": "mood-sleepy", "flustered": "mood-flustered", "wave": "chibi-phone",
+    "lost": "chibi-lost", "brb": "chibi-loading", "yes-or-no": "chibi-approve",
+}
+
+DISCORD = {
+    "Sheet2_02_Chibi_Happy_Heart": "lumi_happy",
+    "Sheet1_03_Chibi_Laughing": "lumi_laugh",
+    "Sheet1_05_Chibi_Smug_Sparkle": "lumi_smug",
+    "Sheet1_06_Chibi_Curious_Question": "lumi_curious",
+    "Sheet1_08_Chibi_Thinking_Dots": "lumi_thinking",
+    "Sheet1_07_Chibi_Annoyed_Grumpy": "lumi_grumpy",
+    "Sheet1_04_Chibi_Sleeping_Zzz": "lumi_sleepy",
+    "Sheet2_06_Chibi_Flustered_Blush": "lumi_flustered",
+    "Sheet2_16_Chibi_Waving_On_Tablet": "lumi_hi",
+    "Sheet1_10_Chibi_Giant_Question": "lumi_huh",
+    "Sheet2_14_Chibi_Check_And_Cross": "lumi_yes_or_no",
+    "Sheet2_13_Chibi_Sleeping_Pod_Zzz": "lumi_brb",
+    "Sheet1_09_Chibi_Sitting_Phone": "lumi_texting",
+    "Sheet2_12_Chibi_Hugging_Question": "lumi_confused",
+    "Sheet2_04_Chibi_Annoyed_Glare": "lumi_glare",
+    "Sheet2_07_Chibi_Thinking_Dots": "lumi_hmm",
+}
+
+
+def _fit(im: Image.Image, size: int, pad: int) -> Image.Image:
+    """Trim transparent edges, scale to fit a square canvas with padding, centre it."""
+    im = im.crop(im.getbbox())
+    box = size - 2 * pad
+    scale = min(box / im.width, box / im.height)
+    im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(im, ((size - im.width) // 2, (size - im.height) // 2))
+    return canvas
+
+
+def main() -> None:
+    site = os.path.join(ROOT, "site", "art")
+    chat = os.path.join(ROOT, "web", "stickers")
+    disc = os.path.join(ROOT, "assets", "branding", "discord")
+    for d in (site, chat, os.path.join(disc, "stickers"), os.path.join(disc, "emoji")):
+        os.makedirs(d, exist_ok=True)
+
+    for rel, name in SITE_ART.items():
+        im = Image.open(os.path.join(SRC, rel)).convert("RGBA")
+        im.save(os.path.join(site, f"{name}.webp"), "WEBP", quality=90, method=6)
+    for name, art in CHAT_STICKERS.items():
+        Image.open(os.path.join(site, f"{art}.webp")).save(
+            os.path.join(chat, f"{name}.webp"), "WEBP", quality=90, method=6)
+    for stem, name in DISCORD.items():
+        im = Image.open(os.path.join(SRC, "Chibi_Stickers", f"Lumi_{stem}.png")).convert("RGBA")
+        _fit(im, 320, 6).save(os.path.join(disc, "stickers", f"{name}.png"), optimize=True)
+        _fit(im, 128, 2).save(os.path.join(disc, "emoji", f"{name}.png"), optimize=True)
+    print(f"{len(SITE_ART)} site pictures, {len(CHAT_STICKERS)} chat stickers, "
+          f"{len(DISCORD)} Discord stickers and emoji")
+
+
+if __name__ == "__main__":
+    main()

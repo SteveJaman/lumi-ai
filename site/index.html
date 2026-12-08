@@ -3,27 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project Lumi: an AI companion that lives on your computer</title>
+<title>Project Lumi: an AI companion who lives on your computer</title>
 <meta name="description" content="Lumi is an open-source AI companion that runs on your own PC: voice, an avatar, memory, agents and tools. Try her in your browser, then install her.">
-<meta name="theme-color" content="#060913">
+<meta name="theme-color" content="#070B14">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Project Lumi">
-<meta property="og:description" content="An AI companion that lives on your own computer. Try her in your browser.">
-<meta property="og:image" content="try/lumi.png">
+<meta property="og:description" content="An AI companion who lives on your own computer. Try her in your browser.">
+<meta property="og:image" content="https://stevejaman.github.io/lumi-ai/art/banner-wide.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="sky" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span></div>
+<div class="sky" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span></div>
 
 <header class="nav">
   <a class="brand" href="#top"><img src="icon-192.png" alt=""><span>Project Lumi</span></a>
   <nav>
     <a href="#features">Features</a>
-    <a href="#themes">Looks</a>
+    <a href="#moods">Moods</a>
     <a href="#privacy">Privacy</a>
-    <a href="#install">Install</a>
+    <a href="#install">Download</a>
+    <a href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener">Docs</a>
     <a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">GitHub</a>
   </nav>
   <a class="btn btn-sm" href="try/">Try Lumi</a>
@@ -31,54 +36,63 @@
 
 <main id="top">
   <section class="hero">
-    <div class="hero-copy">
-      <span class="eyebrow" id="ver">Open source · checking for the latest release…</span>
-      <h1>An AI companion that <em>lives on your computer.</em></h1>
-      <p class="lead">Lumi talks with you out loud, moves an avatar, remembers what matters, plays games with you
-        and gets real work done, all on your own PC, with your own models.</p>
-      <div class="cta">
-        <a class="btn" href="try/">Try Lumi in your browser</a>
-        <a class="btn ghost" href="#install">Install Lumi</a>
-      </div>
-      <p class="fine">The demo runs in your browser: no account, nothing to install.</p>
+    <span class="pill" id="ver">Open source · runs on your own PC</span>
+    <h1>Project <em>Lumi</em></h1>
+    <p class="lead">An AI companion who lives on your computer. She talks with you out loud, moves an avatar,
+      remembers what matters, plays games with you and gets real work done, with your own models.</p>
+    <div class="cta">
+      <a class="btn" href="try/">Try live</a>
+      <a class="btn ghost" href="#install">Download</a>
+      <a class="btn ghost" href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/install-and-updates.md" rel="noopener">Get started</a>
     </div>
-    <div class="hero-art">
-      <div class="ring"></div>
-      <img src="try/lumi.png" alt="Lumi, a girl with mint hair and a halo" width="420" height="420">
-      <div class="bubble b1">[calm] you're up late again.</div>
+    <div class="stage">
+      <img class="banner" src="art/banner-wide.webp" alt="Lumi lounging over a city skyline" width="1153" height="275">
+      <div class="bubble b1"><img src="art/mood-smug.webp" alt=""> you're up late again.</div>
       <div class="bubble b2">play my study playlist?</div>
-      <div class="bubble b3">[happy] done. lo-fi, low volume.</div>
+      <div class="bubble b3"><img src="art/mood-happy.webp" alt=""> done. lo-fi, low volume.</div>
     </div>
   </section>
 
   <section id="features" class="block">
-    <h2>What she can do</h2>
+    <h2>Everything she can do</h2>
     <p class="sub">The full Lumi on your PC. The browser demo is a small taste: her personality, moods and voice.</p>
-    <div class="grid">
-      <article class="card"><span class="ico">🎙️</span><h3>Talk out loud</h3><p>Local speech recognition with Whisper, a voice of her own, and hold-to-talk or always listening. She can join you in Discord voice too.</p></article>
-      <article class="card"><span class="ico">✨</span><h3>A living avatar</h3><p>Drives a VTube Studio model, or a Live2D or VRM model right in the web app, with moods, blinks, accessories and reactions when you poke her.</p></article>
-      <article class="card"><span class="ico">🧠</span><h3>Remembers you</h3><p>Long-term memories in a local database, your profile, birthdays and routines. You can see, edit and delete everything she keeps.</p></article>
-      <article class="card"><span class="ico">🤖</span><h3>Agents that finish things</h3><p>A long-running agent with a task list, subagents and hooks. Anything that writes files, runs commands or touches your mail asks you first.</p></article>
-      <article class="card"><span class="ico">🎮</span><h3>Plays with you</h3><p>Minecraft through her own bot, mini games, and a pixel-art office where you can watch her agents work.</p></article>
-      <article class="card"><span class="ico">🧰</span><h3>Your everyday tools</h3><p>Spotify, calendar and class links, timers, a job tracker that follows your applications, Claude Code hand-offs, VTuber schedules and more.</p></article>
-      <article class="card"><span class="ico">🏝️</span><h3>Island and phone</h3><p>A little desktop island for quick replies and approvals, and the web app on your phone through Tailscale.</p></article>
-      <article class="card"><span class="ico">🔄</span><h3>Updates herself</h3><p>She checks for new releases, waits until you're not busy, updates, and tells you what changed. If anything fails she stays put.</p></article>
+    <div class="features">
+      <article class="feat"><img src="art/scene-voice.webp" alt="Lumi laughing at a podcast mic" loading="lazy">
+        <div><h3>Talks out loud</h3><p>Whisper speech recognition, Fish Audio voices you can switch live, natural turn taking, and Discord voice with end-to-end encryption.</p></div></article>
+      <article class="feat"><img src="art/scene-agent.webp" alt="Lumi ticking off a holographic checklist" loading="lazy">
+        <div><h3>Gets work done</h3><p>A long-running agent with a task list, subagents and hooks. Anything that writes files, runs commands or touches your mail asks you first.</p></div></article>
+      <article class="feat"><img src="art/scene-memory.webp" alt="Lumi reading among floating photos" loading="lazy">
+        <div><h3>Remembers you</h3><p>Long-term memories and a library of your files, with hybrid search. You can see, edit and delete everything she keeps.</p></div></article>
+      <article class="feat"><img src="art/scene-games.webp" alt="Lumi playing a block game" loading="lazy">
+        <div><h3>Plays with you</h3><p>Her own Minecraft bot, mini games, and a pixel-art office where you can watch her agents work.</p></div></article>
+    </div>
+    <div class="grid small">
+      <article class="card"><h3>A living avatar</h3><p>VTube Studio, Live2D or VRM, with moods, blinks, accessories and an attitude of her own.</p></article>
+      <article class="card"><h3>Your everyday tools</h3><p>Calendar and class links, Gmail, Spotify, timers, a job tracker and Claude Code hand-offs.</p></article>
+      <article class="card"><h3>Island and phone</h3><p>A desktop island for quick replies and approvals, and the web app on your phone through Tailscale.</p></article>
+      <article class="card"><h3>Updates herself</h3><p>She checks for releases, waits until you're idle, updates, and tells you what changed.</p></article>
     </div>
   </section>
 
-  <section id="themes" class="block">
-    <h2>Make her yours</h2>
-    <p class="sub">Nine looks for the web app, from calm to loud.</p>
-    <div class="themes">
-      <div class="th" style="--a:#0F766E;--b:#F6F7F9;--c:#0F1419"><i></i><b>Clean</b></div>
-      <div class="th" style="--a:#2DD4BF;--b:#090B0E;--c:#E8EBEF"><i></i><b>Midnight</b></div>
-      <div class="th" style="--a:#5CF2D2;--b:#060913;--c:#E7EEFF"><i></i><b>Lumi</b></div>
-      <div class="th" style="--a:#0A74AF;--b:#F2FAFF;--c:#10324A"><i></i><b>Idol Stage</b></div>
-      <div class="th" style="--a:#FF2E5B;--b:#0B090D;--c:#F3EEF5"><i></i><b>Arena</b></div>
-      <div class="th" style="--a:#22D3EE;--b:#070B1A;--c:#E6F1FF"><i></i><b>Neon City</b></div>
-      <div class="th" style="--a:#BE3A6B;--b:#FFF7F9;--c:#3A1F2B"><i></i><b>Sakura</b></div>
-      <div class="th" style="--a:#7A4A26;--b:#F5EFE6;--c:#2B2118"><i></i><b>Lo-fi Café</b></div>
-      <div class="th" style="--a:#7EE787;--b:#1B1E3B;--c:#F4F1FF"><i></i><b>Pixel</b></div>
+  <section id="moods" class="block split">
+    <div>
+      <h2>Moods you can see</h2>
+      <p class="sub">Her mood is real state. It tints the chat, moves the avatar and picks the sticker she sends.
+        You can send them back from the sticker picker in chat.</p>
+      <div class="stickers">
+        <figure><img src="art/mood-happy.webp" alt=""><figcaption>happy</figcaption></figure>
+        <figure><img src="art/mood-smug.webp" alt=""><figcaption>smug</figcaption></figure>
+        <figure><img src="art/mood-curious.webp" alt=""><figcaption>curious</figcaption></figure>
+        <figure><img src="art/mood-thinking.webp" alt=""><figcaption>thinking</figcaption></figure>
+        <figure><img src="art/mood-annoyed.webp" alt=""><figcaption>annoyed</figcaption></figure>
+        <figure><img src="art/mood-sleepy.webp" alt=""><figcaption>sleepy</figcaption></figure>
+        <figure><img src="art/mood-flustered.webp" alt=""><figcaption>flustered</figcaption></figure>
+        <figure><img src="art/mood-laughing.webp" alt=""><figcaption>laughing</figcaption></figure>
+      </div>
+    </div>
+    <div class="meet">
+      <img src="art/lumi-standing.webp" alt="Lumi standing, full body" loading="lazy">
+      <div class="swatches"><i style="--c:#D6D8E2"></i><i style="--c:#8FD3C8"></i><i style="--c:#C2F5F7"></i><i style="--c:#F0DCD6"></i></div>
     </div>
   </section>
 
@@ -94,6 +108,7 @@
       </ul>
     </div>
     <div class="card quiet">
+      <img class="peek" src="art/chibi-approve.webp" alt="" loading="lazy">
       <h3>How the demo works</h3>
       <p>The demo needs a "brain", and you pick it:</p>
       <ol>
@@ -112,43 +127,44 @@
         <h3>Windows</h3>
         <p class="muted">Windows 10/11, x64 or ARM. No admin rights needed.</p>
         <a class="btn" id="setup-exe" href="https://github.com/SteveJaman/lumi-ai/releases/latest/download/LumiSetup.exe" hidden>Download LumiSetup.exe</a>
-        <p class="muted" id="setup-none">LumiSetup.exe comes with the first release. Until then, open PowerShell and paste:</p>
+        <p class="muted" id="setup-none">Open PowerShell and paste:</p>
         <p class="muted" id="setup-or" hidden>Or open PowerShell and paste:</p>
         <pre id="cmd">irm https://stevejaman.github.io/lumi-ai/install.ps1 | iex</pre>
         <button class="btn btn-sm ghost" data-copy="cmd" type="button">Copy</button>
         <p class="muted">Both install into your user folder, ask before adding Git, Python 3.11 or Ollama,
           start Lumi at sign-in and open her first-time setup. <a href="install.ps1">Read the script</a>.</p>
       </div>
+      <div class="card" id="mac">
+        <h3>macOS and Linux</h3>
+        <p class="muted">macOS 13+, Ubuntu, Debian, Fedora, Arch. Open a terminal and paste:</p>
+        <pre id="cmd-unix">curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash</pre>
+        <button class="btn btn-sm ghost" data-copy="cmd-unix" type="button">Copy</button>
+        <p class="muted">Uses your package manager for Python, PortAudio and FFmpeg (it asks first),
+          starts Lumi at login and opens her setup. Some Windows-only extras aren't available there yet.
+          <a href="install.sh">Read the script</a>.</p>
+      </div>
       <div class="card" id="ios">
-        <h3>iPhone</h3>
+        <img class="peek" src="art/chibi-phone.webp" alt="" loading="lazy">
+        <h3>iPhone and Android</h3>
         <ol>
-          <li>Install <b>Tailscale</b> from the App Store; sign in with the same account as your PC.</li>
-          <li>Open your Lumi's <code>https://&lt;your-pc&gt;.ts.net</code> address in Safari and log in.</li>
+          <li>Install <b>Tailscale</b> and sign in with the same account as your PC.</li>
+          <li>Open your Lumi's <code>https://&lt;your-pc&gt;.ts.net</code> address and log in.</li>
           <li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
         </ol>
         <p class="muted">The phone app talks to the Lumi on your PC.</p>
-      </div>
-      <div class="card" id="mac">
-        <h3>macOS and Linux</h3>
-        <p class="muted">macOS 13+ (Apple Silicon or Intel), Ubuntu, Debian, Fedora, Arch. Open a terminal and paste:</p>
-        <pre id="cmd-unix">curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash</pre>
-        <button class="btn btn-sm ghost" data-copy="cmd-unix" type="button">Copy</button>
-        <p class="muted">Uses Homebrew, apt, dnf or pacman for Python, PortAudio and FFmpeg (it asks first),
-          starts Lumi at login and opens her setup. Some Windows-only extras (desktop automation,
-          media keys, VTube Studio hotkeys) aren't available there yet. <a href="install.sh">Read the script</a>.</p>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <span>Project Lumi is a personal open-source project.</span>
-  <a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">Source on GitHub</a>
+  <span><img src="art/mood-sleepy.webp" alt="" width="28" height="28"> Project Lumi is a personal open-source project. MIT licensed.</span>
+  <span><a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">Source on GitHub</a> · <a href="https://github.com/SteveJaman/lumi-ai/blob/main/SECURITY.md" rel="noopener">Security</a></span>
 </footer>
 
 <script>
   const ua = navigator.userAgent;
-  const id = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Mac|Linux|X11|Android/.test(ua) ? 'mac' : 'win';
+  const id = /iPhone|iPad|iPod|Android/.test(ua) ? 'ios' : /Mac|Linux|X11/.test(ua) ? 'mac' : 'win';
   document.getElementById(id).classList.add('mine');
   document.querySelectorAll('[data-copy]').forEach((b) => {
     b.onclick = async () => {
@@ -171,9 +187,9 @@
     .then((r) => r.json())
     .then((tags) => {
       const v = (Array.isArray(tags) ? tags : []).map((t) => t.name).filter((n) => /^v\d+\.\d+\.\d+$/.test(n)).sort(cmp)[0];
-      document.getElementById('ver').textContent = v ? `Open source · latest release ${v}` : 'Open source · first release coming soon';
+      if (v) document.getElementById('ver').textContent = `Open source · latest release ${v}`;
     })
-    .catch(() => { document.getElementById('ver').textContent = 'Open source'; });
+    .catch(() => {});
 </script>
 </body>
 </html>

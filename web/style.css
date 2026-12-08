@@ -1170,6 +1170,59 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 }
 .chat-attach-btn:active { transform: scale(0.96); }
 
+/* Stickers: the picker beside the attach button, and stickers in bubbles. */
+.chat-input { position: relative; }
+.chat-sticker-btn img { width: 28px; height: 28px; object-fit: contain; transition: transform 0.15s; }
+.chat-sticker-btn:hover img, .chat-sticker-btn[aria-expanded="true"] img { transform: scale(1.12) rotate(-6deg); }
+.sticker-picker {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 76px);
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--r-lg, 14px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+.sticker-picker[hidden] { display: none; }
+.sticker-option {
+  width: 76px;
+  height: 76px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.sticker-option img { width: 100%; height: 100%; object-fit: contain; transition: transform 0.15s; }
+.sticker-option:hover, .sticker-option:focus-visible { background: var(--bg-hover); border-color: var(--border); outline: none; }
+.sticker-option:hover img, .sticker-option:focus-visible img { transform: scale(1.1); }
+.msg-sticker {
+  display: block;
+  width: 112px;
+  height: 112px;
+  margin-top: 6px;
+  object-fit: contain;
+  animation: sticker-pop 0.35s cubic-bezier(.2, 1.4, .4, 1);
+}
+.msg-static .msg-sticker { animation: none; }
+/* Themes style bubbles with higher specificity (studio.css, themes/ds.css), so a lone sticker overrides them. */
+html:root .msg.user.msg-sticker-only .msg-bubble.msg-bubble { background: transparent !important; border-color: transparent !important; box-shadow: none !important; padding: 0 !important; }
+html:root .msg.user.msg-sticker-only .msg-bubble.msg-bubble::before, html:root .msg.user.msg-sticker-only .msg-bubble.msg-bubble::after { display: none !important; }
+.msg.msg-sticker-only .msg-sticker { width: 132px; height: 132px; margin: 0; }
+@keyframes sticker-pop { from { transform: scale(0.6) rotate(-8deg); opacity: 0; } }
+@media (max-width: 760px) {
+  .sticker-picker { grid-template-columns: repeat(4, 64px); }
+  .sticker-option { width: 64px; height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { .msg-sticker { animation: none; } }
+
 /* ============================================================
    Dashboard
    ============================================================ */

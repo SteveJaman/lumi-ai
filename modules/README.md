@@ -96,6 +96,7 @@ The Python side of the browser UI. The frontend lives in `web/`.
 | File | Role | Status |
 |---|---|---|
 | `socketIO.py` | aiohttp and python-socketio server, and the largest backend file. Routes cover auth, chat, chat upload, agent toggle, memories, persona, models, providers, integrations, settings, voice, the Games page (`/api/game/*`, and `/api/games/{game}/` directive, HUD action, item textures, skin upload and server switching; all host-only), and static and SPA serving. A JSON error middleware wraps `/api/*` and `/auth/*`; memory and library calls run on a dedicated single-thread executor (`_run_mem()`) so they never block the event loop. See [Web server internals](#web-server-internals) | spawned |
+| `stickers.py` | The chat sticker set (`web/stickers/*.webp`, same list as `STICKERS` in `web/app.js`). `POST /api/chat/send` with `sticker` stores words the model reads ("*sends a happy Lumi sticker*") plus the name the chat draws. Rebuild the pictures with `scripts/build_art_assets.py` | imported |
 | `user_auth.py` | SQLite user store, argon2id hashing, session tokens, session listing and revocation | imported |
 | `persona_editor.py` | ruamel round-trip load, edit, and save of `config/lumi.yaml`, preserving comments | imported |
 | `settings_manager.py` | General settings (timezone, Ollama endpoint), About info, and the Advanced reset allowlist | imported |
