@@ -7,6 +7,9 @@ Replaces the fixed 6-step loop. The loop runs until one of these, checked every 
     turn_complete  a text-only turn with no open task (a plain answer)
     (b') a text reply after the task's real work succeeded finishes that task with
          the text as the reply (FINISHED_BY_REPLY), instead of stalling on it
+    (forced finish) two text-only turns after the task's real work succeeded, with no
+         usable text (e.g. an empty reply): one last call with no tools asks for the
+         answer from the tool results, and that finishes the task
     model_stalled  two consecutive text-only turns while a task is open
     stagnant       no mutating tool call in STAGNATION_CYCLES consecutive cycles
     safety_cap     max_safety_steps model calls (default 200)
@@ -65,6 +68,12 @@ def is_progress(name, failed, mutating):
 # taken as the finish: the tool ran; finishing is task_complete, not prose.
 TOOL_THEN_TEXT_PROMPT = ("Tool executed. If the task is done, you MUST call `task_complete` "
                          "(put your message to the user in `result`). Do not reply with text.")
+
+# Sent with no tools offered, once, when the model has stalled after its tool work
+# succeeded: it can only answer in text, so it writes the reply the task finishes with.
+FINAL_ANSWER_PROMPT = ("The tool results above are all you get. Write your final answer to the "
+                       "user now, in one to three plain sentences, using those results. No tool "
+                       "calls, no plans, no questions.")
 
 # The harness's and prompter's own status lines. A small model copies them out of
 # chat history; they are never her finishing reply.
@@ -171,6 +180,7 @@ class AgentHarness:
         self.messages = []
         self.tool_call_count = 0
         self.finished_by_reply = 0          # tasks finished by a text reply after their work (b')
+        self.forced_finishes = 0            # tasks finished by FINAL_ANSWER_PROMPT after a stall
         self.task_switches = 0              # times the window was cleared for a new task
         self.parked_ids = []                # earlier runs' open tasks set aside by this request
         self.resumed_ids = []               # parked tasks "continue" brought back
@@ -289,6 +299,24 @@ class AgentHarness:
     async def _call_model(self, messages):
         return await _maybe_await(self.chat_fn(messages, self.tools))
 
+    async def _forced_finish(self):
+        """The task's work succeeded but the model keeps replying with nothing usable:
+        ask once, with no tools, for the answer. None when that's empty too."""
+        msgs = self.messages + [{"role": "system", "content": FINAL_ANSWER_PROMPT}]
+        try:
+            resp = await _maybe_await(self.chat_fn(msgs, None))
+        except Exception:
+            return None
+        text = (getattr(resp, "content", "") or "").strip()
+        if not text or any(note in text for note in _HARNESS_NOTES):
+            return None
+        try:
+            if self.recover_fn and self.recover_fn(text):
+                return None                       # still trying to call a tool
+        except Exception:
+            pass
+        return text
+
     async def _execute(self, name, args):
         if name in TASK_TOOL_NAMES:
             return execute_task_tool(self.store, name, args)
@@ -308,6 +336,8 @@ class AgentHarness:
         start = self.clock()
         goal_task = self.seed(goal) if seed else None
         self.messages = self._prepare_messages(base_messages)
+        # Tool schemas go to the model on every call too: count them toward the window.
+        self.compactor.overhead_tokens = len(json.dumps(self.tools, default=str)) // 4
         steps = 0
         text_only_streak = 0
         acted_for = None              # task id whose real work (a non-task tool) succeeded
@@ -380,6 +410,19 @@ class AgentHarness:
                         break
                     continue
                 if text_only_streak >= 2:
+                    if target is not None and acted_for == target["id"]:
+                        steps += 1
+                        forced = await self._forced_finish()
+                        if forced:
+                            self.store.complete(target["id"], forced)
+                            self.forced_finishes += 1
+                            last_resolution, acted_for, text_only_streak = "task_complete", None, 0
+                            final_text = forced
+                            self.messages.append({"role": "assistant", "content": forced})
+                            if self.store.peek_next() is None:
+                                reason = "task_complete"
+                                break
+                            continue
                     reason = "model_stalled"
                     break
                 if last_step_had_tools:

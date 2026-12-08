@@ -97,3 +97,14 @@ def test_loop_truncates_tool_results_and_compacts(tmp_path):
     # every call stays under the window, and rules are present after compaction
     assert max(estimate_tokens(m) for m in seen) < 4096
     assert any(m.get("content", "").startswith(RULES_TAG) for m in seen[-1])
+
+
+def test_tool_overhead_triggers_compaction_only_with_history_to_cut():
+    from modules.harness.context import Compactor
+    c = Compactor("s", num_ctx=1000, threshold=0.8)
+    short = [{"role": "user", "content": "hi"}]
+    long = [{"role": "user", "content": "x" * 400} for _ in range(c.keep_recent + 5)]
+    assert not c.needs_compaction(short)
+    c.overhead_tokens = 790
+    assert not c.needs_compaction(short)         # only the tools are big: nothing to cut
+    assert c.needs_compaction(long)

@@ -133,6 +133,10 @@ by `task_next` and don't keep a run going. "continue" adds nothing: it un-parks 
      ("(I stopped: …)") gets the re-prompt first. When that text reply came right after a
      real work tool (not a task tool), the re-prompt is `TOOL_THEN_TEXT_PROMPT`, a system
      note: "Tool executed. If the task is done, you MUST call `task_complete`…".
+     Forced finish: if that second text-only turn has no usable text (e.g. an empty reply)
+     but the task's work succeeded, one last call with no tools offered
+     (`FINAL_ANSWER_PROMPT`) asks for the answer from the tool results, and that finishes
+     the task (`forced_finishes`); only if that is empty too is it `model_stalled`.
      With no task in progress, a text turn ends the run → `turn_complete`.
   c. No progress in 5 consecutive cycles → `stagnant`. Progress is a mutating tool, or any
      other tool call that succeeded and isn't just looking (`spotify_play`,

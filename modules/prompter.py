@@ -1149,6 +1149,36 @@ _OFFICE_TASKS = {
 }
 
 
+# A local agent model has a 4K-16K window (LUMI.md ## Model). A big MCP server (FL Studio's
+# has 165 tools, ~23k tokens) fills it before the request is even read: Ollama then cuts the
+# reply to a few tokens and the run stalls. Servers that don't fit this budget aren't offered;
+# set "expose_tools": false for them and use Lumi's own wrappers (modules/fl_studio_tools.py).
+MCP_TOOL_TOKEN_BUDGET = 4000
+_mcp_skip_warned = set()
+
+
+def _fit_mcp_tools(schemas, budget=MCP_TOOL_TOKEN_BUDGET):
+    """The MCP tool schemas whose servers fit the token budget, in order."""
+    by_server = {}
+    for s in schemas or []:
+        name = (s.get("function") or {}).get("name") or ""
+        server = name.split("__")[1] if name.startswith("mcp__") and name.count("__") >= 2 else name
+        by_server.setdefault(server, []).append(s)
+    kept, used = [], 0
+    for server, group in by_server.items():
+        cost = len(json.dumps(group, default=str)) // 4
+        if used + cost > budget:
+            if server not in _mcp_skip_warned:
+                _mcp_skip_warned.add(server)
+                print(f"{GRAY}[MCP] {server}: {len(group)} tools (~{cost:,} tokens) don't fit the agent's "
+                      f"context, so they aren't offered. Set \"expose_tools\": false for it in "
+                      f"config/mcp_servers.json.{RESET}")
+            continue
+        kept += group
+        used += cost
+    return kept
+
+
 def _show_route(tier, model, mode):
     """Tell the workspace's Models tab which model this turn runs on and why.
     A Claude turn then gets its own claude_model_switch from claude_router."""
@@ -3619,7 +3649,7 @@ class Prompter:
         mcp = getattr(self.signals, "mcp", None)
         if mcp is not None:
             try:
-                mcp_schemas = mcp.list_tools_for_registry()
+                mcp_schemas = _fit_mcp_tools(mcp.list_tools_for_registry())
                 if mcp_schemas:
                     all_tools = all_tools + mcp_schemas
                     print(f"{GRAY}[MCP] {len(mcp_schemas)} tool(s) available{RESET}")

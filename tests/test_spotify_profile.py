@@ -114,9 +114,11 @@ def test_premium_and_missing_device_errors(spot):
                     Resp(204)]
     assert sp.control("play") == "Resumed playback."
     assert spot.calls["api"][-1][2] == {"device_id": "pc"}
+    # Skip, pause and the rest never open the app: they just say to (play opens it,
+    # tests/test_spotify_launch.py).
     spot.script += [Resp(404, {"error": {"reason": "NO_ACTIVE_DEVICE"}}), Resp(200, {"devices": []})]
     with pytest.raises(sp.SpotifyError, match="Open Spotify"):
-        sp.control("play")
+        sp.control("next")
 
 
 def test_search_and_play_and_volume(spot):

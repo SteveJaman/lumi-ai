@@ -87,3 +87,29 @@ def test_harness_off_uses_legacy_loop(monkeypatch, harness_env):
     seen = _scripted(monkeypatch, p, [LLMResponse(content="Here you go.")])
     asyncio.run(p.run_agent_turn("hello"))
     assert "task_next" not in seen[0]["tools"]
+
+
+def test_mcp_servers_too_big_for_the_window_are_not_offered(capsys):
+    from modules import prompter as P
+
+    def tool(server, name, size):
+        return {"type": "function", "function": {"name": f"mcp__{server}__{name}",
+                                                 "description": "d" * size, "parameters": {}}}
+    small = [tool("notes", "add", 100)]
+    huge = [tool("fl-studio", f"t{i}", 600) for i in range(165)]
+    kept = P._fit_mcp_tools(small + huge)
+    assert kept == small
+    assert "expose_tools" in capsys.readouterr().out
+
+
+def test_agent_prompt_has_agent_mode_voice_and_chat_does_not():
+    import constants
+    assert "You are currently in Agent Mode" in constants.get_chat_system_prompt(agent=True)
+    assert "Agent Mode" not in constants.get_chat_system_prompt(agent=False)
+
+
+def test_lumi_md_rules_tell_her_to_finish_and_stay_terse():
+    from modules.harness import config
+    rules = config.rules_text()
+    assert "immediately" in rules and "task_complete" in rules
+    assert "You are currently in Agent Mode" in rules

@@ -399,7 +399,7 @@ def play_uri(uri: str) -> str:
         raise ValueError("That isn't a Spotify item.")
     kind = uri.split(":")[1] if uri.count(":") >= 2 else ""
     body = {"uris": [uri]} if kind in ("track", "episode") else {"context_uri": uri}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True, launch=True)
     return "Playing."
 
 
@@ -408,7 +408,7 @@ def play_uris(uris: List[str]) -> str:
     if not uris:
         raise ValueError("Nothing to play.")
     _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None,
-                                  body={"uris": uris}), wake_on_restriction=True)
+                                  body={"uris": uris}), wake_on_restriction=True, launch=True)
     return "Playing."
 
 
@@ -661,14 +661,16 @@ def play_in_context(context_uri: str = "", track_uri: str = "", uris: Optional[L
             start = allu.index(track_uri) if track_uri in allu else 0
             lst = (allu[start:] + allu[:start])[:PAGE_MAX]
             body = {"uris": lst, "offset": {"position": 0}}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True, launch=True)
     return "Playing."
 
 
-def _with_device(fn, wake_on_restriction: bool = False):
+def _with_device(fn, wake_on_restriction: bool = False, launch: bool = False):
     """Run a player command; if no device is active, wake the first available one.
     wake_on_restriction: starting playback on an open but idle Spotify app can be refused
-    with 403 "Restriction violated" instead of NO_ACTIVE_DEVICE; retry on the device then too."""
+    with 403 "Restriction violated" instead of NO_ACTIVE_DEVICE; retry on the device then too.
+    launch: for play commands, open the Spotify desktop app when no device is open at all,
+    wait for it to show up, and play there (the model never has to open it itself)."""
     try:
         return fn(None)
     except SpotifyError as e:
@@ -677,12 +679,51 @@ def _with_device(fn, wake_on_restriction: bool = False):
             raise
         first = e
     devs = _devices()
+    if not devs and launch and str(first) == "NO_ACTIVE_DEVICE":
+        devs = _launch_and_wait()
     if not devs:
         if str(first) != "NO_ACTIVE_DEVICE":
             raise first
+        if launch:
+            raise SpotifyError("I opened Spotify but it didn't come online in time. Try again in a few seconds.")
         raise SpotifyError("No Spotify device is open. Open Spotify on your PC or phone first.")
     dev = next((d for d in devs if d.get("type") == "Computer"), devs[0])
     return fn(dev.get("id"))
+
+
+LAUNCH_WAIT_S = 3.0        # Spotify needs a moment after opening before it's a device
+LAUNCH_TIMEOUT_S = 15.0    # then poll for it this long
+
+
+def start_spotify() -> bool:
+    """Open the Spotify desktop app (Windows: the spotify: link). False if it can't be opened."""
+    try:
+        if os.name == "nt":
+            os.startfile("spotify:")           # noqa: S606 - opens the installed Spotify app
+            return True
+        import shutil
+        import subprocess
+        opener = shutil.which("xdg-open") or shutil.which("open")
+        if not opener:
+            return False
+        subprocess.Popen([opener, "spotify:"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
+def _launch_and_wait() -> List[Dict[str, Any]]:
+    """Open Spotify, then wait for it to appear in the device list. [] if it doesn't."""
+    sleep, clock = time.sleep, time.monotonic
+    if not start_spotify():
+        raise SpotifyError("No Spotify device is open, and I couldn't open the Spotify app.")
+    sleep(LAUNCH_WAIT_S)
+    end = clock() + LAUNCH_TIMEOUT_S
+    while True:
+        devs = _devices()
+        if devs or clock() >= end:
+            return devs
+        sleep(1.0)
 
 
 ACTIONS = ("play", "pause", "next", "previous", "volume", "shuffle")
@@ -695,7 +736,8 @@ def control(action: str, value: Any = None) -> str:
     q = lambda dev: ({"device_id": dev} if dev else None)
     if action in ("play", "pause"):
         try:
-            _with_device(lambda dev: _api("PUT", f"/me/player/{action}", params=q(dev)))
+            _with_device(lambda dev: _api("PUT", f"/me/player/{action}", params=q(dev)),
+                         launch=(action == "play"))
         except ApiError as e:
             # Spotify answers 403 "Restriction violated" to play while already playing
             # (or pause while paused): that's already what was asked for.
@@ -860,7 +902,7 @@ def play_search(query: str, kind: str = "track") -> str:
     else:
         top = max(items, key=lambda i: _match(tokens, i.get("name", "")))
     body = {"uris": [top["uri"]]} if kind == "track" else {"context_uri": top["uri"]}
-    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True)
+    _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True, launch=True)
     who = ", ".join(a.get("name", "") for a in top.get("artists") or []) if kind in ("track", "album") else ""
     return f"Playing {kind} {top.get('name', '')!r}" + (f" by {who}" if who else "") + " from Spotify search."
 

@@ -136,3 +136,10 @@ def _isolated_island_remote(tmp_path, monkeypatch):
     island_remote._failures.clear()
     yield
     island_remote._failures.clear()
+
+
+@pytest.fixture(autouse=True)
+def _never_open_spotify(monkeypatch):
+    """No test opens the real Spotify app (modules/spotify.py starts it for play commands)."""
+    from modules import spotify
+    monkeypatch.setattr(spotify, "start_spotify", lambda: False)
