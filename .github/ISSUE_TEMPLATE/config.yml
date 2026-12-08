@@ -4,5 +4,8 @@ contact_links:
     url: https://github.com/SteveJaman/lumi-ai/security/advisories/new
     about: Report vulnerabilities privately, please.
   - name: Documentation
-    url: https://stevejaman.github.io/lumi-ai/docs/
+    url: https://github.com/SteveJaman/lumi-ai/tree/main/docs
     about: Setup, configuration and troubleshooting guides.
+  - name: Questions and chat on Discord
+    url: https://discord.gg/9qpUrJ6pB
+    about: Ask for help or share ideas in Lumi's Lounge, where Lumi hangs out too.

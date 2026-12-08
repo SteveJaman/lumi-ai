@@ -12,6 +12,7 @@ and gets real work done, all on your own PC, with your own models.
 [Website](https://stevejaman.github.io/lumi-ai/) ·
 [Download](https://github.com/SteveJaman/lumi-ai/releases/latest) ·
 [Documentation](docs/README.md) ·
+[Discord](https://discord.gg/9qpUrJ6pB) ·
 [SDK](sdk/README.md)
 
 [![Release](https://img.shields.io/github/v/tag/SteveJaman/lumi-ai?label=release&color=5CF2D2&labelColor=0D1322)](https://github.com/SteveJaman/lumi-ai/releases)
@@ -19,6 +20,7 @@ and gets real work done, all on your own PC, with your own models.
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3572A5?labelColor=0D1322)
 ![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-8FD3C8?labelColor=0D1322)
 [![MIT](https://img.shields.io/badge/license-MIT-C2F5F7?labelColor=0D1322)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-Lumi's%20Lounge-5865F2?logo=discord&logoColor=white&labelColor=0D1322)](https://discord.gg/9qpUrJ6pB)
 
 <img src="site/art/banner-wide.webp" alt="Lumi lounging over the ALLIUM skyline" width="100%">
 
@@ -154,7 +156,8 @@ which starts with a setup wizard. Secrets go in `.env` (see
 `python -m pytest tests -q`.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
-[SECURITY.md](SECURITY.md) to report a vulnerability.
+[SECURITY.md](SECURITY.md) to report a vulnerability. Questions, ideas and Lumi chat live in
+[Lumi's Lounge on Discord](https://discord.gg/9qpUrJ6pB), where she hangs out too.
 
 ### Useful chat commands
 

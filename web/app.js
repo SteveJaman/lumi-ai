@@ -1551,6 +1551,16 @@ function buildChatMessage(msg, { animate = true } = {}) {
   return div;
 }
 
+// The project's public links (Settings, About). Discord is Lumi's Lounge.
+const PROJECT_LINKS = [
+  ['Website', 'https://stevejaman.github.io/lumi-ai/'],
+  ['Try the demo', 'https://stevejaman.github.io/lumi-ai/try/'],
+  ['GitHub', 'https://github.com/SteveJaman/lumi-ai'],
+  ['Docs', 'https://github.com/SteveJaman/lumi-ai/tree/main/docs'],
+  ['Discord', 'https://discord.gg/9qpUrJ6pB'],
+  ['Report a bug', 'https://github.com/SteveJaman/lumi-ai/issues/new/choose'],
+];
+
 /* --------------------------------------------------------------
    Chat stickers (modules/stickers.py keeps the same list)
    -------------------------------------------------------------- */
@@ -7115,6 +7125,25 @@ function renderAboutTab(panel, data) {
     modGrid.appendChild(chip);
   }
   panel.appendChild(modGrid);
+
+  // Where the project lives: site, demo, source, docs, community, bug reports.
+  const proj = document.createElement('div');
+  proj.className = 'settings-credits';
+  const projTitle = document.createElement('div');
+  projTitle.className = 'settings-card-title';
+  projTitle.style.marginTop = '24px';
+  projTitle.textContent = 'Project Lumi';
+  proj.appendChild(projTitle);
+  const projLine = document.createElement('p');
+  PROJECT_LINKS.forEach(([label, url], i) => {
+    if (i) projLine.appendChild(document.createTextNode(' · '));
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = label;
+    projLine.appendChild(a);
+  });
+  proj.appendChild(projLine);
+  panel.appendChild(proj);
 
   // The developer, with links to their own pages.
   const dev = document.createElement('div');

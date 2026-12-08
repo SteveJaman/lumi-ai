@@ -103,6 +103,12 @@ ol { padding-left: 20px; }
 .ticks li { position: relative; padding-left: 28px; margin: 10px 0; color: var(--dim); }
 .ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
 
+.community { display: flex; align-items: center; gap: 32px; margin: 40px 0; padding: 36px 40px; border-radius: 24px;
+  background: radial-gradient(80% 120% at 0% 50%, rgba(88, 101, 242, .22), transparent 70%), var(--elev); border: 1px solid var(--line-hi); }
+.community img { width: 168px; height: auto; flex-shrink: 0; }
+.community .sub { margin-bottom: 20px; }
+.cta.left { justify-content: flex-start; }
+
 .foot { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); }
 .foot span { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -114,6 +120,8 @@ ol { padding-left: 20px; }
   .nav nav { display: none; }
   .nav .btn { margin-left: auto; }
   .meet img { max-height: 420px; }
+  .community { flex-direction: column; text-align: center; padding: 28px 22px; }
+  .community .cta.left { justify-content: center; }
 }
 @media (max-width: 520px) {
   .stickers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
