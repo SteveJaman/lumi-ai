@@ -68,6 +68,11 @@ export async function mountAvatar(host) {
   app.ticker.maxFPS = FPS;
   PIXI.Ticker.shared.maxFPS = FPS;
 
+  // No mipmaps. The textures are atlases and she is drawn far below their size, so the small
+  // mip levels blend neighbouring parts together: the mouth's inside and teeth smeared into
+  // the closed mouth as a blob with streaks under it. Plain linear filtering keeps lines clean.
+  PIXI.BaseTexture.defaultOptions.mipmap = PIXI.MIPMAP_MODES.OFF;
+
   let model;
   try {
     model = await Live2DModel.from(MODEL_URL, { ticker: PIXI.Ticker.shared, autoHitTest: false, autoFocus: false });

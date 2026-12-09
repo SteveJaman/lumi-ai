@@ -50,3 +50,10 @@ def test_the_page_falls_back_to_the_picture():
     assert 'id="portrait"' in _read("index.html")
     js = _read("try.js")
     assert "mountAvatar(" in js and "classList.add('live')" in js
+
+
+def test_atlas_textures_are_drawn_without_mipmaps():
+    # Mip levels of the atlas smear the mouth's inside into the closed mouth at page size.
+    js = _read("live2d.js")
+    assert "PIXI.BaseTexture.defaultOptions.mipmap = PIXI.MIPMAP_MODES.OFF" in js
+    assert js.index("MIPMAP_MODES.OFF") < js.index("Live2DModel.from(")
