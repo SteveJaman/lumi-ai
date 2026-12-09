@@ -15,6 +15,8 @@
 const CORE_SRC = 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js';
 const MODEL_URL = new URL('avatar/ariu/ariu.model3.json', import.meta.url).href;
 const FPS = 30;
+// Mouth openings to hop between while talking (0 = a closed beat between syllables).
+const SYLLABLES = [0, 0.5, 0.6, 0.75, 0.5, 0.65];
 
 // Mood -> mouth shape (ParamMouthForm, -1 frown .. 1 smile), head tilt, and an expression.
 const FACE = {
@@ -25,7 +27,7 @@ const FACE = {
   annoyed: { form: -0.6, tilt: -2, exp: 'Shadow Face' },
   smug: { form: 0.7, tilt: 7 },
   curious: { form: 0.1, tilt: 9 },
-  surprised: { form: 0, tilt: 0, open: 0.35, exp: 'Dizzy Eyes' },
+  surprised: { form: 0, tilt: 0, open: 0.55, exp: 'Dizzy Eyes' },
   sleepy: { form: 0, tilt: -5, droop: 0.45 },
 };
 
@@ -100,7 +102,7 @@ export async function mountAvatar(host) {
   const set = (id, v) => core.setParameterValueById(id, v);
   const t0 = performance.now();
   let face = FACE.calm, form = 0.2, tilt = 0, droop = 0, extraOpen = 0;
-  let talking = false, talkUntil = 0, kick = 0, mouth = 0;
+  let talking = false, talkSince = 0, talkUntil = 0, kick = 0, mouth = 0, sylOpen = 0, nextSyl = 0;
   let blinkAt = t0 + 1500, blinkT = -1;
   let look = { x: 0, y: 0 }, lookT = { x: 0, y: 0 };
 
@@ -139,13 +141,23 @@ export async function mountAvatar(host) {
     set('ParamEyeLOpen', lid);
     set('ParamEyeROpen', lid);
 
-    // Mouth: while speaking, a syllable-ish wobble plus a kick on each word; settles when quiet.
+    // Mouth. This model's 0.1-0.4 openings are two lip outlines with nothing between them (a
+    // pursed look), so talking hops between real shapes instead of sliding through that range:
+    // closed, half and open, a new one every syllable or so, wide on each word.
+    // Chrome sometimes never fires an utterance's end event: stop when the voice has stopped.
+    if (talking && window.speechSynthesis && !speechSynthesis.speaking && now - talkSince > 400) talking = false;
     const active = talking || now < talkUntil;
-    const target = active ? 0.25 + 0.45 * Math.abs(Math.sin(s * 11)) * (0.6 + 0.4 * Math.sin(s * 3.1)) + kick : 0;
-    kick *= 0.82;
-    mouth = ease(mouth, target, active ? 0.45 : 0.25);
-    set('ParamMouthOpenY', Math.min(1, mouth + extraOpen));
-    set('ParamMouthForm', form);
+    if (active && now >= nextSyl) {
+      sylOpen = kick > 0.2 ? 0.85 : SYLLABLES[(Math.random() * SYLLABLES.length) | 0];
+      kick = 0;
+      nextSyl = now + 90 + Math.random() * 90;
+    }
+    const target = active ? sylOpen : 0;
+    mouth = ease(mouth, target, 0.55);
+    const open = Math.min(1, mouth + extraOpen);
+    set('ParamMouthOpenY', open < 0.08 ? 0 : open);
+    // An open mouth reads best as a smile here, except in sad or annoyed moods.
+    set('ParamMouthForm', form < 0 ? form : ease(form, Math.max(form, 0.7), Math.min(1, open * 2)));
   });
 
   // Eyes and head follow the pointer anywhere on the page.
@@ -178,7 +190,7 @@ export async function mountAvatar(host) {
       } catch (_) {}
       currentExp = want;
     },
-    speaking(on) { talking = !!on; if (on) kick = 0.3; },
+    speaking(on) { talking = !!on; if (on) { talkSince = performance.now(); kick = 0.3; } },
     pulse(ms = 160) { talkUntil = Math.max(talkUntil, performance.now() + ms); },
     word() { kick = 0.35; },
     destroy() {
