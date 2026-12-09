@@ -4529,17 +4529,20 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .user-me__sub { font-size: 11px; color: var(--text-mute); }
 .user-me:hover .user-me__sub { color: var(--accent-hi); }
 
+/* The toolbar: theme, GitHub and Discord as one group on the left; sign out
+   on its own at the far right, behind a divider, so it isn't hit by accident. */
 .user-tools {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
-.user-tools > .btn,
-.user-tools > a.btn {
-  width: 100%;
-  height: 26px;
+.user-tools__group { display: flex; align-items: center; gap: 4px; }
+.user-tools .btn {
+  width: 30px;
+  height: 28px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -4550,9 +4553,15 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   line-height: 1;
   color: var(--text-dim);
 }
-.user-tools > .btn:hover,
-.user-tools > a.btn:hover { color: var(--accent-hi); border-color: var(--border-hi); background: var(--bg-hover); }
-.user-tools > .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.user-tools__group .btn { border-color: transparent; }
+.user-tools .btn:hover { color: var(--accent-hi); border-color: var(--border-hi); background: var(--bg-hover); }
+.user-tools .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.user-tools .user-tools__signout { position: relative; margin-left: auto; }
+.user-tools .user-tools__signout::before {      /* the divider */
+  content: ""; position: absolute; left: -9px; top: 4px; bottom: 4px;
+  width: 1px; background: var(--border);
+}
+.user-tools .user-tools__signout:hover { color: var(--error); border-color: var(--error-border); background: var(--error-bg); }
 
 /* Narrow screens: the sidebar is a top bar, so the footer goes back to one row. */
 @media (max-width: 760px) {
@@ -4560,8 +4569,9 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   .sidebar-footer .user-me { width: auto; padding: 2px; }
   .sidebar-footer .user-chip .avatar { display: grid; width: 26px; height: 26px; }
   .user-me__text { display: none; }
-  .user-tools { display: flex; gap: 4px; padding-top: 0; border-top: 0; }
-  .user-tools > .btn, .user-tools > a.btn { width: 26px; }
+  .user-tools { gap: 10px; padding-top: 0; border-top: 0; }
+  .user-tools__group { gap: 2px; }
+  .user-tools .btn { width: 26px; }
 }
 
 /* ============================================================
