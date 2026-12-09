@@ -53,6 +53,7 @@ from modules.speech_filter import strip_slurs
 from modules import speculative
 from modules import stage_directions as _stage_directions
 from modules import hitl_server
+from modules import chat_vision
 from modules import gaming_mode
 from modules import workspace_hub
 from modules import island_bridge
@@ -2083,30 +2084,66 @@ class Prompter:
                 return handed
         return await self._run_chat_request(req, latest_user_text, tier)
 
-    async def _run_chat_request(self, req, latest_user_text, tier, recover=True):
+    def _chat_vision_tools(self, req, latest_user_text):
+        """The chat model's tool list for this turn: only capture_screen_context
+        (modules/chat_vision.py), and only when the message hints at the screen,
+        vision is on, the screen wasn't already looked at this turn, and the model
+        is local. None otherwise. Chat mode never gets any other tool."""
+        if not chat_vision.enabled() or req.get("label") == "cloud":
+            return None
+        if getattr(self, "_screen_looked", False):
+            return None
+        last = self.signals.history[-1] if self.signals.history else {}
+        if last.get("attachments") or not chat_vision.might_need_screen(latest_user_text):
+            return None
+        mm = next((m for m in getattr(self, "modules", []) or []
+                   if m.__class__.__name__ == "MultiModal"), None)
+        if mm is None or not mm.API.multimodal_now():
+            return None
+        return chat_vision.TOOLS
+
+    async def _chat_screen_look(self, calls, latest_user_text):
+        """Run the chat model's capture_screen_context call. It asks for approval
+        unless the user's message asked outright to look at the screen. Returns the
+        tool result text."""
+        args = calls[0].arguments if isinstance(calls[0].arguments, dict) else {}
+        question = str(args.get("question") or latest_user_text or "")[:300]
+        if not chat_vision.asks_for_screen(latest_user_text):
+            ok = await self._confirm(chat_vision.TOOL_NAME, {"question": question}, agent="operate")
+            if not ok:
+                return "The user declined the screen look. Answer without it."
+        print(f"\n{GRAY}[Lumi is using tool: {chat_vision.TOOL_NAME}({question!r})]{RESET}")
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, chat_vision.look, question)
+
+    async def _run_chat_request(self, req, latest_user_text, tier, recover=True, tools_ok=True):
         """Run one conversational request (streamed when local) and return the reply.
         recover: if a Claude call is refused for account reasons (no credit, bad
-        key), offer Claude Code or answer locally instead of failing the turn."""
+        key), offer Claude Code or answer locally instead of failing the turn.
+        tools_ok: the screen-look tool may be offered (not on the follow-up call)."""
         model, label, think_flag = req["model"], req["label"], req["think"]
         keep_alive, messages, options = req["keep_alive"], req["messages"], req["options"]
         reply_cap = req["reply_cap"]
 
         loop = asyncio.get_running_loop()
+        tools = self._chat_vision_tools(req, latest_user_text) if tools_ok else None
 
         print(f"{GRAY}Thinking (conversational, {label})...{RESET}")
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
+
+        def _call():
+            kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
+                          on_text=stream.feed)
+            if tools:
+                try:
+                    return chat_sync(model, messages, tools=tools, **kwargs)
+                except RuntimeError as e:
+                    if "can't call tools" not in str(e):
+                        raise
+            return chat_sync(model, messages, **kwargs)
+
         try:
-            resp: LLMResponse = await loop.run_in_executor(
-                None,
-                lambda: chat_sync(
-                    model,
-                    messages,
-                    think=think_flag,
-                    keep_alive=keep_alive,
-                    options=options,
-                    on_text=stream.feed,
-                ),
-            )
+            resp: LLMResponse = await loop.run_in_executor(None, _call)
         except Exception as e:
             if recover and label == "cloud" and stream.entry is None and claude_router.is_account_error(e):
                 # The API refused the account (no credit / bad key) on this very turn;
@@ -2136,6 +2173,24 @@ class Prompter:
                      f"{resp.latency_ms}ms)")
         except Exception:
             pass
+
+        # The chat model asked to look at the screen (the only tool it is offered;
+        # any other name is ignored). Look, then answer from the description.
+        if tools and resp.tool_calls and stream.entry is None:
+            looks = [c for c in resp.tool_calls if chat_vision.allowed(c.name)]
+            refused = [c.name for c in resp.tool_calls if not chat_vision.allowed(c.name)]
+            if refused:
+                print(f"{GRAY}[Chat mode: ignored non-vision tool call(s) {refused}]{RESET}")
+            follow = list(messages)
+            if looks:
+                seen = await self._chat_screen_look(looks, latest_user_text)
+                self._screen_looked = True
+                follow.append({"role": "assistant", "content": resp.content or "",
+                               "tool_calls": [{"function": {"name": chat_vision.TOOL_NAME,
+                                                            "arguments": looks[0].arguments or {}}}]})
+                follow.append({"role": "tool", "name": chat_vision.TOOL_NAME, "content": seen})
+            return await self._run_chat_request(dict(req, messages=follow), latest_user_text,
+                                                tier, recover=False, tools_ok=False)
 
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
@@ -4106,11 +4161,16 @@ class Prompter:
 
                     # A message with a photo is about that photo, not the screen.
                     has_photo = bool(_image_attachments(self.signals.history[-1]))
+                    # "Lumi, what's on my screen?" looks before the reply, in chat
+                    # and agent mode alike (off the event loop: the VLM takes seconds).
+                    self._screen_looked = False
                     for module in self.modules:
                         if has_photo:
                             break
                         if module.__class__.__name__ == "MultiModal" and hasattr(module, "maybe_capture_from_text"):
-                            module.maybe_capture_from_text(latest_user_text)
+                            looked = await asyncio.get_running_loop().run_in_executor(
+                                None, module.maybe_capture_from_text, latest_user_text)
+                            self._screen_looked = bool(looked)
 
                     lowered_text = latest_user_text.lower()
                     stripped = latest_user_text.strip()

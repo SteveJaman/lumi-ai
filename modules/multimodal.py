@@ -1,5 +1,6 @@
 from modules.module import Module
 from constants import MULTIMODAL_STRATEGY, DATA_ROOT
+from modules import chat_vision, screen_context
 import base64
 import io
 import re
@@ -213,7 +214,10 @@ class MultiModal(Module):
         self.API = self.API(self)
         self.enabled = enabled
         self.ollama_url = "http://127.0.0.1:11434/api/generate"
-        self.vlm_model = "moondream"
+        self.vlm_model = "moondream"            # the Minecraft window look (small, game VRAM)
+        # Screen looks use agent mode's vision model and keep_alive
+        # (modules/screen_context.py): loaded on demand, out of VRAM 30 s later.
+        self.screen_model = screen_context.VISION_MODEL
 
         # Default to Monitor 2 (Main display), can be toggled to 1 by voice/text
         self.active_monitor = 2
@@ -318,23 +322,25 @@ class MultiModal(Module):
             return ""
 
         payload = {
-            "model": self.vlm_model,
+            "model": self.screen_model,
             "prompt": user_query,
             "images": [base64_img],
             "stream": False,
+            "keep_alive": screen_context.KEEP_ALIVE,
+            "think": False,
             "options": {
-                "num_predict": 128
+                "num_predict": 200
             }
         }
 
         try:
-            print(f"\033[96m[MULTIMODAL: Asking {self.vlm_model} VLM to inspect Monitor {self.active_monitor}...] \033[0m")
-            response = requests.post(self.ollama_url, json=payload, timeout=45)
+            print(f"\033[96m[MULTIMODAL: Asking {self.screen_model} VLM to inspect Monitor {self.active_monitor}...] \033[0m")
+            response = requests.post(self.ollama_url, json=payload, timeout=screen_context.TIMEOUT_S)
             if response.status_code == 200:
                 summary = response.json().get("response", "").strip()
                 if not summary:
                     payload["prompt"] = "What windows or text are open on this screen?"
-                    resp2 = requests.post(self.ollama_url, json=payload, timeout=45)
+                    resp2 = requests.post(self.ollama_url, json=payload, timeout=screen_context.TIMEOUT_S)
                     if resp2.status_code == 200:
                         summary = resp2.json().get("response", "").strip()
 
@@ -397,6 +403,7 @@ class MultiModal(Module):
                        "messages or open menu. Only describe what is visible."),
             "images": [base64.b64encode(buffer.getvalue()).decode("utf-8")],
             "stream": False,
+            "keep_alive": screen_context.KEEP_ALIVE,
             "options": {"num_predict": 160},
         }
         try:
@@ -415,7 +422,7 @@ class MultiModal(Module):
         firing the VLM by requiring the trigger to be the opening phrase."""
         # Strip leading punctuation/whitespace so "hey, can you see..." still
         # matches when the trigger itself is the opening clause.
-        stripped = lowered.lstrip(" \t\n.,!?;:\"'")
+        stripped = chat_vision.strip_address(lowered).lstrip(" \t\n.,!?;:\"'")
 
         for trigger in CONVERSATIONAL_TRIGGERS:
             if stripped.startswith(trigger):
@@ -455,7 +462,7 @@ class MultiModal(Module):
                 )
                 return True
 
-        regex_match = bool(FLEXIBLE_VISION_PATTERN.search(lowered))
+        regex_match = bool(FLEXIBLE_VISION_PATTERN.search(chat_vision.strip_address(lowered)))
         phrase_match = self._phrase_triggers_vision(lowered)
 
         if not (regex_match or phrase_match):
