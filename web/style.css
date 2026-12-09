@@ -4529,39 +4529,52 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .user-me__sub { font-size: 11px; color: var(--text-mute); }
 .user-me:hover .user-me__sub { color: var(--accent-hi); }
 
-/* The toolbar: theme, GitHub and Discord as one group on the left; sign out
-   on its own at the far right, behind a divider, so it isn't hit by accident. */
-.user-tools {
-  display: flex;
+/* You and sign out on the top row; Discord, GitHub and light/dark share the
+   bottom row in equal, full-size buttons. A theme that fixes the mode hides the
+   toggle, and the other two then split the row. */
+.user-row { display: flex; align-items: center; gap: 6px; }
+.user-row .user-me { flex: 1 1 auto; min-width: 0; }
+.user-me__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-row .user-signout {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  font-size: 19px;
+  line-height: 1;
+  border-radius: var(--r-md);
+  color: var(--text-dim);
+}
+.user-row .user-signout:hover { color: var(--error); background: var(--error-bg); }
+.user-row .user-signout:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.user-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
-.user-tools__group { display: flex; align-items: center; gap: 4px; }
 .user-tools .btn {
-  width: 30px;
-  height: 28px;
+  width: 100%;
+  height: 34px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1;
   color: var(--text-dim);
 }
-.user-tools__group .btn { border-color: transparent; }
+.user-tools .btn .github-icon { width: 18px; height: 18px; }
 .user-tools .btn:hover { color: var(--accent-hi); border-color: var(--border-hi); background: var(--bg-hover); }
 .user-tools .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.user-tools .user-tools__signout { position: relative; margin-left: auto; }
-.user-tools .user-tools__signout::before {      /* the divider */
-  content: ""; position: absolute; left: -9px; top: 4px; bottom: 4px;
-  width: 1px; background: var(--border);
-}
-.user-tools .user-tools__signout:hover { color: var(--error); border-color: var(--error-border); background: var(--error-bg); }
 
 /* Narrow screens: the sidebar is a top bar, so the footer goes back to one row. */
 @media (max-width: 760px) {
@@ -4569,9 +4582,8 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   .sidebar-footer .user-me { width: auto; padding: 2px; }
   .sidebar-footer .user-chip .avatar { display: grid; width: 26px; height: 26px; }
   .user-me__text { display: none; }
-  .user-tools { gap: 10px; padding-top: 0; border-top: 0; }
-  .user-tools__group { gap: 2px; }
-  .user-tools .btn { width: 26px; }
+  .user-tools { display: flex; gap: 4px; padding-top: 0; border-top: 0; }
+  .user-tools .btn, .user-row .user-signout { width: 30px; height: 30px; }
 }
 
 /* ============================================================
