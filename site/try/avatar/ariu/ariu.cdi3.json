@@ -1,0 +1,1022 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "waitao",
+			"GroupId": "ParamGroup14",
+			"Name": "Jacket"
+		},
+		{
+			"Id": "jkbao",
+			"GroupId": "ParamGroup14",
+			"Name": "JK Bag"
+		},
+		{
+			"Id": "maweir",
+			"GroupId": "ParamGroup14",
+			"Name": "Ponytail R"
+		},
+		{
+			"Id": "maweil",
+			"GroupId": "ParamGroup14",
+			"Name": "Ponytail L"
+		},
+		{
+			"Id": "shoubing",
+			"GroupId": "ParamGroup14",
+			"Name": "Controller"
+		},
+		{
+			"Id": "quinzi",
+			"GroupId": "ParamGroup14",
+			"Name": "Skirt"
+		},
+		{
+			"Id": "qqy",
+			"GroupId": "ParamGroup14",
+			"Name": "Dizzy Eyes"
+		},
+		{
+			"Id": "aixin",
+			"GroupId": "ParamGroup14",
+			"Name": "Heart Eyes"
+		},
+		{
+			"Id": "heilian",
+			"GroupId": "ParamGroup14",
+			"Name": "Shadow Face"
+		},
+		{
+			"Id": "mz",
+			"GroupId": "ParamGroup14",
+			"Name": "Hat"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "ParamGroup",
+			"Name": "Eye L Open"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "ParamGroup",
+			"Name": "Eye R Open"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "ParamGroup",
+			"Name": "Eye Ball X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "ParamGroup",
+			"Name": "Eye Ball Y"
+		},
+		{
+			"Id": "Param16",
+			"GroupId": "ParamGroup",
+			"Name": "Eyeball Physics 1"
+		},
+		{
+			"Id": "Param17",
+			"GroupId": "ParamGroup",
+			"Name": "Eyeball Physics 2"
+		},
+		{
+			"Id": "Param18",
+			"GroupId": "ParamGroup",
+			"Name": "High Light Physics 1"
+		},
+		{
+			"Id": "Param19",
+			"GroupId": "ParamGroup",
+			"Name": "High Light Physics 2"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "ParamGroup2",
+			"Name": "Mouth Form"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "ParamGroup2",
+			"Name": "Mouth Open"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "ParamGroup3",
+			"Name": "Brow L Y"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "ParamGroup3",
+			"Name": "Brow R Y"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "ParamGroup3",
+			"Name": "Brow L Form"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "ParamGroup3",
+			"Name": "Brow R Form"
+		},
+		{
+			"Id": "ParamBrowRForm2",
+			"GroupId": "ParamGroup3",
+			"Name": "Overall Form"
+		},
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "ParamGroup4",
+			"Name": "Angle X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "ParamGroup4",
+			"Name": "Angle Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "ParamGroup4",
+			"Name": "Angle Z"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "ParamGroup4",
+			"Name": "Body Angle X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "ParamGroup4",
+			"Name": "Body Angle Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "ParamGroup4",
+			"Name": "Body Angle Z"
+		},
+		{
+			"Id": "ParamBodyAngleZ2",
+			"GroupId": "ParamGroup4",
+			"Name": "Twist"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "ParamGroup5",
+			"Name": "Breath"
+		},
+		{
+			"Id": "Param10",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 1"
+		},
+		{
+			"Id": "Param11",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 2"
+		},
+		{
+			"Id": "Param12",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 3"
+		},
+		{
+			"Id": "Param13",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 4"
+		},
+		{
+			"Id": "Param14",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 5"
+		},
+		{
+			"Id": "Param15",
+			"GroupId": "ParamGroup5",
+			"Name": "Ear 6"
+		},
+		{
+			"Id": "Param",
+			"GroupId": "ParamGroup5",
+			"Name": "Left Arm 1"
+		},
+		{
+			"Id": "Param3",
+			"GroupId": "ParamGroup5",
+			"Name": "Left Arm 2"
+		},
+		{
+			"Id": "Param2",
+			"GroupId": "ParamGroup5",
+			"Name": "Left Arm 3"
+		},
+		{
+			"Id": "Param4",
+			"GroupId": "ParamGroup5",
+			"Name": "Left Arm 4"
+		},
+		{
+			"Id": "Param5",
+			"GroupId": "ParamGroup5",
+			"Name": "Right Arm 1"
+		},
+		{
+			"Id": "Param7",
+			"GroupId": "ParamGroup5",
+			"Name": "Right Arm 2"
+		},
+		{
+			"Id": "Param6",
+			"GroupId": "ParamGroup5",
+			"Name": "Right Arm 3"
+		},
+		{
+			"Id": "Param8",
+			"GroupId": "ParamGroup5",
+			"Name": "Right Arm 4"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Front 1"
+		},
+		{
+			"Id": "ParamHairFront3",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Front 2"
+		},
+		{
+			"Id": "ParamHairFront2",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Front 3"
+		},
+		{
+			"Id": "ParamHairFront4",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Front 4"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 1"
+		},
+		{
+			"Id": "ParamHairBack3",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 2"
+		},
+		{
+			"Id": "ParamHairBack2",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 3"
+		},
+		{
+			"Id": "ParamHairBack4",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 4"
+		},
+		{
+			"Id": "ParamHairBack5",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 5"
+		},
+		{
+			"Id": "ParamHairBack6",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 6"
+		},
+		{
+			"Id": "ParamHairBack7",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 7"
+		},
+		{
+			"Id": "ParamHairBack8",
+			"GroupId": "ParamGroup5",
+			"Name": "Hair Sway Back 8"
+		},
+		{
+			"Id": "ParamHairBack9",
+			"GroupId": "ParamGroup5",
+			"Name": "Head Physics 1"
+		},
+		{
+			"Id": "ParamHairBack10",
+			"GroupId": "ParamGroup5",
+			"Name": "Head Physics 2"
+		},
+		{
+			"Id": "ParamHairBack11",
+			"GroupId": "ParamGroup5",
+			"Name": "Shirt Sway 1"
+		},
+		{
+			"Id": "ParamHairBack12",
+			"GroupId": "ParamGroup5",
+			"Name": "Shirt Sway 2"
+		},
+		{
+			"Id": "ParamHairBack18",
+			"GroupId": "ParamGroup5",
+			"Name": "Shirt Sway 3"
+		},
+		{
+			"Id": "ParamHairBack19",
+			"GroupId": "ParamGroup5",
+			"Name": "Shirt Sway 4"
+		},
+		{
+			"Id": "ParamHairBack13",
+			"GroupId": "ParamGroup5",
+			"Name": "Skirt Sway 1"
+		},
+		{
+			"Id": "ParamHairBack20",
+			"GroupId": "ParamGroup5",
+			"Name": "Skirt Sway 2"
+		},
+		{
+			"Id": "ParamHairBack22",
+			"GroupId": "ParamGroup5",
+			"Name": "Skirt Sway 3"
+		},
+		{
+			"Id": "ParamHairBack21",
+			"GroupId": "ParamGroup5",
+			"Name": "Skirt Sway 4"
+		},
+		{
+			"Id": "ParamHairBack14",
+			"GroupId": "ParamGroup5",
+			"Name": "Jacket Sway 1"
+		},
+		{
+			"Id": "ParamHairBack15",
+			"GroupId": "ParamGroup5",
+			"Name": "Jacket Sway 2"
+		},
+		{
+			"Id": "ParamHairBack16",
+			"GroupId": "ParamGroup5",
+			"Name": "Jacket Sway 3"
+		},
+		{
+			"Id": "ParamHairBack17",
+			"GroupId": "ParamGroup5",
+			"Name": "Jacket Sway 4"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh124",
+			"GroupId": "ParamGroup6",
+			"Name": "[0] Layer 39"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh124",
+			"GroupId": "ParamGroup6",
+			"Name": "[1] Layer 39"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh124",
+			"GroupId": "ParamGroup6",
+			"Name": "[3] Layer 39"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh124",
+			"GroupId": "ParamGroup6",
+			"Name": "[4] Layer 39"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh124",
+			"GroupId": "ParamGroup6",
+			"Name": "[5] Layer 39"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh125",
+			"GroupId": "ParamGroup7",
+			"Name": "[0] Layer 40"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh125",
+			"GroupId": "ParamGroup7",
+			"Name": "[1] Layer 40"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh125",
+			"GroupId": "ParamGroup7",
+			"Name": "[2] Layer 40"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh125",
+			"GroupId": "ParamGroup7",
+			"Name": "[3] Layer 40"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh125",
+			"GroupId": "ParamGroup7",
+			"Name": "[4] Layer 40"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh127",
+			"GroupId": "ParamGroup8",
+			"Name": "[0] Layer 42"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh127",
+			"GroupId": "ParamGroup8",
+			"Name": "[1] Layer 42"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh127",
+			"GroupId": "ParamGroup8",
+			"Name": "[2] Layer 42"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh127",
+			"GroupId": "ParamGroup8",
+			"Name": "[3] Layer 42"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh127",
+			"GroupId": "ParamGroup8",
+			"Name": "[4] Layer 42"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh126",
+			"GroupId": "ParamGroup9",
+			"Name": "[0] Ribbon (2)"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh126",
+			"GroupId": "ParamGroup9",
+			"Name": "[1] Ribbon (2)"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh126",
+			"GroupId": "ParamGroup9",
+			"Name": "[2] Ribbon (2)"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh126",
+			"GroupId": "ParamGroup9",
+			"Name": "[3] Ribbon (2)"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh126",
+			"GroupId": "ParamGroup9",
+			"Name": "[4] Ribbon (2)"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh189",
+			"GroupId": "ParamGroup10",
+			"Name": "[0] Ribbon R2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh189",
+			"GroupId": "ParamGroup10",
+			"Name": "[1] Ribbon R2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh189",
+			"GroupId": "ParamGroup10",
+			"Name": "[2] Ribbon R2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh189",
+			"GroupId": "ParamGroup10",
+			"Name": "[3] Ribbon R2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh189",
+			"GroupId": "ParamGroup10",
+			"Name": "[4] Ribbon R2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh188",
+			"GroupId": "ParamGroup11",
+			"Name": "[0] Ribbon R"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh188",
+			"GroupId": "ParamGroup11",
+			"Name": "[1] Ribbon R"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh188",
+			"GroupId": "ParamGroup11",
+			"Name": "[2] Ribbon R"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh188",
+			"GroupId": "ParamGroup11",
+			"Name": "[3] Ribbon R"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh188",
+			"GroupId": "ParamGroup11",
+			"Name": "[4] Ribbon R"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh187",
+			"GroupId": "ParamGroup12",
+			"Name": "[0] Ribbon L2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh187",
+			"GroupId": "ParamGroup12",
+			"Name": "[1] Ribbon L2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh187",
+			"GroupId": "ParamGroup12",
+			"Name": "[2] Ribbon L2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh187",
+			"GroupId": "ParamGroup12",
+			"Name": "[3] Ribbon L2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh187",
+			"GroupId": "ParamGroup12",
+			"Name": "[4] Ribbon L2"
+		},
+		{
+			"Id": "Param_Angle_Rotation_1_ArtMesh186",
+			"GroupId": "ParamGroup13",
+			"Name": "[0] Ribbon L"
+		},
+		{
+			"Id": "Param_Angle_Rotation_2_ArtMesh186",
+			"GroupId": "ParamGroup13",
+			"Name": "[1] Ribbon L"
+		},
+		{
+			"Id": "Param_Angle_Rotation_3_ArtMesh186",
+			"GroupId": "ParamGroup13",
+			"Name": "[2] Ribbon L"
+		},
+		{
+			"Id": "Param_Angle_Rotation_4_ArtMesh186",
+			"GroupId": "ParamGroup13",
+			"Name": "[3] Ribbon L"
+		},
+		{
+			"Id": "Param_Angle_Rotation_5_ArtMesh186",
+			"GroupId": "ParamGroup13",
+			"Name": "[4] Ribbon L"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "ParamGroup14",
+			"GroupId": "",
+			"Name": "Toggles / Keys"
+		},
+		{
+			"Id": "ParamGroup",
+			"GroupId": "",
+			"Name": "Eyes"
+		},
+		{
+			"Id": "ParamGroup2",
+			"GroupId": "",
+			"Name": "Mouth"
+		},
+		{
+			"Id": "ParamGroup3",
+			"GroupId": "",
+			"Name": "Eyebrows"
+		},
+		{
+			"Id": "ParamGroup4",
+			"GroupId": "",
+			"Name": "Angles & Body"
+		},
+		{
+			"Id": "ParamGroup5",
+			"GroupId": "",
+			"Name": "Physics"
+		},
+		{
+			"Id": "ParamGroup6",
+			"GroupId": "",
+			"Name": "Layer 39"
+		},
+		{
+			"Id": "ParamGroup7",
+			"GroupId": "",
+			"Name": "Layer 40"
+		},
+		{
+			"Id": "ParamGroup8",
+			"GroupId": "",
+			"Name": "Layer 42"
+		},
+		{
+			"Id": "ParamGroup9",
+			"GroupId": "",
+			"Name": "Ribbon (2)"
+		},
+		{
+			"Id": "ParamGroup10",
+			"GroupId": "",
+			"Name": "Ribbon R2"
+		},
+		{
+			"Id": "ParamGroup11",
+			"GroupId": "",
+			"Name": "Ribbon R"
+		},
+		{
+			"Id": "ParamGroup12",
+			"GroupId": "",
+			"Name": "Ribbon L2"
+		},
+		{
+			"Id": "ParamGroup13",
+			"GroupId": "",
+			"Name": "Ribbon L"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "Part56",
+			"Name": "Canvas 1"
+		},
+		{
+			"Id": "Part39",
+			"Name": "Mask"
+		},
+		{
+			"Id": "Part40",
+			"Name": "Game"
+		},
+		{
+			"Id": "Part",
+			"Name": "Halo"
+		},
+		{
+			"Id": "Part2",
+			"Name": "Female Body"
+		},
+		{
+			"Id": "Part3",
+			"Name": "Wear Hat"
+		},
+		{
+			"Id": "Part6",
+			"Name": "Jacket"
+		},
+		{
+			"Id": "Part11",
+			"Name": "Default Character"
+		},
+		{
+			"Id": "PartSketch0",
+			"Name": "[ Reference Image ]"
+		},
+		{
+			"Id": "Part41",
+			"Name": "Folder 23"
+		},
+		{
+			"Id": "Part44",
+			"Name": "Folder 22"
+		},
+		{
+			"Id": "Part47",
+			"Name": "Folder 24"
+		},
+		{
+			"Id": "Part4",
+			"Name": "Ears"
+		},
+		{
+			"Id": "Part5",
+			"Name": "Hat Front"
+		},
+		{
+			"Id": "Part7",
+			"Name": "Wear Jacket"
+		},
+		{
+			"Id": "Part8",
+			"Name": "Wear Jacket (2)"
+		},
+		{
+			"Id": "Part9",
+			"Name": "Left Sleeve"
+		},
+		{
+			"Id": "Part10",
+			"Name": "Right Sleeve"
+		},
+		{
+			"Id": "Part12",
+			"Name": "Head"
+		},
+		{
+			"Id": "Part42",
+			"Name": "Right"
+		},
+		{
+			"Id": "Part43",
+			"Name": "Left"
+		},
+		{
+			"Id": "Part45",
+			"Name": "Right Side"
+		},
+		{
+			"Id": "Part46",
+			"Name": "Left Side (2)"
+		},
+		{
+			"Id": "ArtMesh37_Skinning",
+			"Name": "Layer 138 (2) (Skinning)"
+		},
+		{
+			"Id": "ArtMesh38_Skinning",
+			"Name": "Layer 139 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh39_Skinning",
+			"Name": "Layer 138 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh43_Skinning",
+			"Name": "Layer 136 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh44_Skinning",
+			"Name": "Layer 134 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh45_Skinning",
+			"Name": "Layer 137 (Skinning)"
+		},
+		{
+			"Id": "Part13",
+			"Name": "Hair Clip"
+		},
+		{
+			"Id": "Part14",
+			"Name": "Front Hair"
+		},
+		{
+			"Id": "Part17",
+			"Name": "Ear R"
+		},
+		{
+			"Id": "Part18",
+			"Name": "Ear L"
+		},
+		{
+			"Id": "Part19",
+			"Name": "Nose"
+		},
+		{
+			"Id": "Part20",
+			"Name": "Mouth"
+		},
+		{
+			"Id": "Part24",
+			"Name": "Bangs Shadow"
+		},
+		{
+			"Id": "Part21",
+			"Name": "Eyes"
+		},
+		{
+			"Id": "Part25",
+			"Name": "Face"
+		},
+		{
+			"Id": "Part26",
+			"Name": "Side Hair"
+		},
+		{
+			"Id": "Part27",
+			"Name": "Ribbon"
+		},
+		{
+			"Id": "Part28",
+			"Name": "Shirt"
+		},
+		{
+			"Id": "Part29",
+			"Name": "Back Hair"
+		},
+		{
+			"Id": "Part32",
+			"Name": "Right Hand"
+		},
+		{
+			"Id": "Part33",
+			"Name": "Left Hand"
+		},
+		{
+			"Id": "Part34",
+			"Name": "Shorts"
+		},
+		{
+			"Id": "Part36",
+			"Name": "Feet"
+		},
+		{
+			"Id": "Part35",
+			"Name": "Back Ribbon"
+		},
+		{
+			"Id": "Part15",
+			"Name": "Front Hair L"
+		},
+		{
+			"Id": "Part16",
+			"Name": "Front Hair R"
+		},
+		{
+			"Id": "Part22",
+			"Name": "Eye L"
+		},
+		{
+			"Id": "Part23",
+			"Name": "Eye R"
+		},
+		{
+			"Id": "ArtMesh124_Skinning",
+			"Name": "Layer 39 (Skinning)"
+		},
+		{
+			"Id": "Part49",
+			"Name": "Layer 39 (Rotation)"
+		},
+		{
+			"Id": "ArtMesh125_Skinning",
+			"Name": "Layer 40 (Skinning)"
+		},
+		{
+			"Id": "Part50",
+			"Name": "Layer 40 (Rotation)"
+		},
+		{
+			"Id": "ArtMesh126_Skinning",
+			"Name": "Ribbon (2) (Skinning)"
+		},
+		{
+			"Id": "Part52",
+			"Name": "Ribbon (2) (Rotation)"
+		},
+		{
+			"Id": "ArtMesh127_Skinning",
+			"Name": "Layer 42 (Skinning)"
+		},
+		{
+			"Id": "Part51",
+			"Name": "Layer 42 (Rotation)"
+		},
+		{
+			"Id": "Part30",
+			"Name": "Left Ponytail"
+		},
+		{
+			"Id": "Part31",
+			"Name": "Right Ponytail"
+		},
+		{
+			"Id": "ArtMesh168_Skinning",
+			"Name": "Sleeve Bottom (Skinning)"
+		},
+		{
+			"Id": "ArtMesh169_Skinning",
+			"Name": "Sleeve Top (Skinning)"
+		},
+		{
+			"Id": "ArtMesh170_Skinning",
+			"Name": "Sleeve Shadow (Skinning)"
+		},
+		{
+			"Id": "ArtMesh171_Skinning",
+			"Name": "Thumb (Skinning)"
+		},
+		{
+			"Id": "ArtMesh172_Skinning",
+			"Name": "Index Finger (Skinning)"
+		},
+		{
+			"Id": "ArtMesh173_Skinning",
+			"Name": "Palm (Skinning)"
+		},
+		{
+			"Id": "ArtMesh174_Skinning",
+			"Name": "Sleeve Bottom (Skinning)"
+		},
+		{
+			"Id": "ArtMesh175_Skinning",
+			"Name": "Sleeve Top (Skinning)"
+		},
+		{
+			"Id": "ArtMesh176_Skinning",
+			"Name": "Index Finger (Skinning)"
+		},
+		{
+			"Id": "ArtMesh177_Skinning",
+			"Name": "Cuff Shadow (Skinning)"
+		},
+		{
+			"Id": "ArtMesh178_Skinning",
+			"Name": "Palm (Skinning)"
+		},
+		{
+			"Id": "ArtMesh179_Skinning",
+			"Name": "Thumb (Skinning)"
+		},
+		{
+			"Id": "Part37",
+			"Name": "Left Side, Foot"
+		},
+		{
+			"Id": "Part38",
+			"Name": "Right Side, Foot"
+		},
+		{
+			"Id": "ArtMesh186_Skinning",
+			"Name": "Ribbon L (Skinning)"
+		},
+		{
+			"Id": "Part55",
+			"Name": "Ribbon L (Rotation)"
+		},
+		{
+			"Id": "ArtMesh187_Skinning",
+			"Name": "Ribbon L2 (Skinning)"
+		},
+		{
+			"Id": "Part54",
+			"Name": "Ribbon L2 (Rotation)"
+		},
+		{
+			"Id": "ArtMesh188_Skinning",
+			"Name": "Ribbon R (Skinning)"
+		},
+		{
+			"Id": "Part53",
+			"Name": "Ribbon R (Rotation)"
+		},
+		{
+			"Id": "ArtMesh189_Skinning",
+			"Name": "Ribbon R2 (Skinning)"
+		},
+		{
+			"Id": "Part48",
+			"Name": "Ribbon R2 (Rotation)"
+		},
+		{
+			"Id": "ArtMesh159_Skinning",
+			"Name": "Layer 119 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh158_Skinning",
+			"Name": "Layer 122 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh160_Skinning",
+			"Name": "Layer 121 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh161_Skinning",
+			"Name": "Twin Tails (Skinning)"
+		},
+		{
+			"Id": "ArtMesh162_Skinning",
+			"Name": "Layer 120 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh163_Skinning",
+			"Name": "Layer 123 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh164_Skinning",
+			"Name": "From Selection (Skinning)"
+		},
+		{
+			"Id": "ArtMesh165_Skinning",
+			"Name": "Layer 125 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh166_Skinning",
+			"Name": "Layer 126 (Skinning)"
+		},
+		{
+			"Id": "ArtMesh167_Skinning",
+			"Name": "Layer 124 (Skinning)"
+		}
+	],
+	"CombinedParameters": [
+		[
+			"ParamEyeBallX",
+			"ParamEyeBallY"
+		]
+	]
+}

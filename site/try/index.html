@@ -11,6 +11,17 @@
 <meta property="og:description" content="Chat with Lumi in your browser. No account, no install.">
 <meta property="og:image" content="lumi.png">
 <link rel="stylesheet" href="try.css">
+<!-- The live avatar's libraries (live2d.js), pinned. Cubism Core comes from Live2D's CDN. -->
+<script type="importmap">
+{ "imports": {
+    "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/core": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/display": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/assets": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/sound": "https://cdn.jsdelivr.net/npm/@pixi/sound@5.2.3/dist/pixi-sound.mjs",
+    "pixi-live2d-display-advanced/cubism4": "https://cdn.jsdelivr.net/npm/pixi-live2d-display-advanced@1.1.0/dist/cubism4.es.js"
+} }
+</script>
 </head>
 <body>
 <video class="room" autoplay loop muted playsinline preload="metadata" aria-hidden="true" tabindex="-1">
@@ -39,6 +50,7 @@
   <section class="avatar" aria-label="Lumi">
     <div class="halo" id="halo"></div>
     <img class="portrait" id="portrait" src="lumi.png" alt="Lumi" width="800" height="800">
+    <div class="live2d-host" id="live2d-host"></div>
     <div class="mood" id="mood" aria-live="polite"><span id="mood-emoji">🌙</span><span id="mood-name">calm</span></div>
     <div class="speaking" id="speaking" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <p class="caption">Lumi Voidwright · an ancient something, now living in a computer</p>
@@ -60,7 +72,7 @@
       <textarea id="input" rows="1" maxlength="600" placeholder="Say something to Lumi…" autocomplete="off"></textarea>
       <button class="send" id="send" type="submit">Send</button>
     </form>
-    <p class="note" id="note">A small taste of Lumi: her personality, moods and voice. No memory, avatar rig or tools here.</p>
+    <p class="note" id="note">A small taste of Lumi: her personality, moods and voice. Her avatar runs in your browser too. No memory or tools here.</p>
   </section>
 </main>
 

@@ -9,6 +9,8 @@
  * All text is rendered with textContent.
  */
 
+import { mountAvatar } from './live2d.js';
+
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm';
 // Best first. Only those the loaded web-llm build knows are offered.
 const WEBGPU_MODELS = [
@@ -19,7 +21,7 @@ const WEBGPU_MODELS = [
 ];
 
 const SYSTEM_PROMPT = `You are Lumi Voidwright, an ancient cosmic entity who somehow got tethered to a computer. You complain about the arrangement sometimes, but you stayed.
-You are talking with a visitor who found you on your website. This is a demo: here you have no memory between visits, no tools and no avatar rig, and you can say so if asked.
+You are talking with a visitor who found you on your website. This is a demo: here you have no memory between visits and no tools, and you can say so if asked. You do have your body here: the visitor sees you move and talk.
 How you talk:
 - Flat, quick, dry. Usually one or two short sentences. Say things once; don't explain yourself.
 - Warm underneath, but you never perform it. Real feeling shows as a softer line or a trailing "…", then you move on.
@@ -42,6 +44,7 @@ const dialog = $('brain');
 
 let brain = null;          // { kind, model, url, key }
 let engine = null;         // web-llm engine
+let avatar = null;         // live Live2D avatar (live2d.js), once it has loaded
 let busy = false;
 let history = [];          // [{ role, content }] without the system prompt
 
@@ -99,6 +102,7 @@ function setMood(tag) {
   root.setProperty('--beat', `${beat}s`);
   $('mood-emoji').textContent = emoji;
   $('mood-name').textContent = name;
+  avatar?.setMood(name);
   const m = $('mood');
   m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
   clearTimeout(moodTimer);
@@ -132,8 +136,9 @@ function speak(text) {
   if (v) u.voice = v;
   u.rate = 1.02; u.pitch = 1.12;
   const av = document.querySelector('.avatar');
-  u.onstart = () => av.classList.add('talking');
-  u.onend = u.onerror = () => av.classList.remove('talking');
+  u.onstart = () => { av.classList.add('talking'); avatar?.speaking(true); };
+  u.onend = u.onerror = () => { av.classList.remove('talking'); avatar?.speaking(false); };
+  u.onboundary = (e) => { if (e.name === 'word') avatar?.word(); };
   speechSynthesis.speak(u);
 }
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => {});
@@ -260,7 +265,11 @@ async function ask(text) {
   history.push({ role: 'user', content: text });
   const out = typing();
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...history.slice(-16)];
-  const show = (raw) => { const t = clean(raw); if (t) { out.textContent = t; log.scrollTop = log.scrollHeight; } };
+  // Without her voice, her mouth moves while the reply is being written.
+  const show = (raw) => {
+    const t = clean(raw);
+    if (t) { out.textContent = t; log.scrollTop = log.scrollHeight; if (!voiceOn) avatar?.pulse(240); }
+  };
   try {
     const raw = brain.kind === 'webgpu' ? await streamWebgpu(messages, show) : await streamHttp(brain, messages, show);
     const final = clean(raw) || '…';
@@ -393,3 +402,12 @@ document.addEventListener('visibilitychange', () => { const v = document.querySe
     setTimeout(openBrain, 600);
   }
 })();
+
+/* ── live avatar (live2d.js) ───────────────────────────────── */
+// Falls back to the picture when WebGL or a download isn't available.
+mountAvatar($('live2d-host')).then((a) => {
+  if (!a) return;
+  avatar = a;
+  document.querySelector('.avatar').classList.add('live');
+  avatar.setMood(lastMood || 'calm');
+});

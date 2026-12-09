@@ -1,0 +1,193 @@
+/* Lumi's live Live2D avatar for the browser demo (AIRI-style: everything runs in the page).
+ *
+ * Libraries: Pixi 7 and pixi-live2d-display-advanced from jsDelivr (pinned; the import map
+ * in index.html). Cubism Core is Live2D's own runtime, loaded from Live2D's CDN, not copied
+ * into this site. The model is avatar/ariu (Cubism 4).
+ *
+ * The model has no motion files, so she is moved here: breathing, a slow sway, blinks, eyes
+ * and head that follow the pointer, a mouth that moves while she talks, and a face per mood
+ * (smile, heart eyes, dizzy eyes, shadow face).
+ *
+ *   const av = await mountAvatar(host)   // null if WebGL or a download fails: keep the picture
+ *   av.setMood('happy'); av.speaking(true|false); av.pulse(ms); av.word(); av.destroy();
+ */
+
+const CORE_SRC = 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js';
+const MODEL_URL = new URL('avatar/ariu/ariu.model3.json', import.meta.url).href;
+const FPS = 30;
+
+// Mood -> mouth shape (ParamMouthForm, -1 frown .. 1 smile), head tilt, and an expression.
+const FACE = {
+  calm: { form: 0.2, tilt: 0 },
+  happy: { form: 1, tilt: 4 },
+  excited: { form: 1, tilt: 6, exp: 'Heart Eyes' },
+  sad: { form: -0.8, tilt: -3, droop: 0.25 },
+  annoyed: { form: -0.6, tilt: -2, exp: 'Shadow Face' },
+  smug: { form: 0.7, tilt: 7 },
+  curious: { form: 0.1, tilt: 9 },
+  surprised: { form: 0, tilt: 0, open: 0.35, exp: 'Dizzy Eyes' },
+  sleepy: { form: 0, tilt: -5, droop: 0.45 },
+};
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (window.Live2DCubismCore) return resolve();
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`couldn't load ${src}`));
+    document.head.append(s);
+  });
+}
+
+function webglOk() {
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch (_) { return false; }
+}
+
+export async function mountAvatar(host) {
+  if (!host || !webglOk()) return null;
+  let PIXI, Live2DModel;
+  try {
+    await loadScript(CORE_SRC);
+    [PIXI, { Live2DModel }] = await Promise.all([import('pixi.js'), import('pixi-live2d-display-advanced/cubism4')]);
+  } catch (e) {
+    console.warn('Live2D avatar unavailable:', e);
+    return null;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'live2d';
+  canvas.setAttribute('aria-hidden', 'true');
+  host.append(canvas);
+  const app = new PIXI.Application({
+    view: canvas, backgroundAlpha: 0, antialias: true, autoDensity: true,
+    resolution: Math.min(window.devicePixelRatio || 1, 2), resizeTo: host,
+  });
+  app.ticker.maxFPS = FPS;
+  PIXI.Ticker.shared.maxFPS = FPS;
+
+  let model;
+  try {
+    model = await Live2DModel.from(MODEL_URL, { ticker: PIXI.Ticker.shared, autoHitTest: false, autoFocus: false });
+    // Newer Cubism Cores keep the draw order on the model; the plugin reads it from drawables.
+    const cm = model.internalModel.coreModel._model;
+    if (cm && cm.drawables && !cm.drawables.renderOrders) cm.drawables.renderOrders = cm.renderOrders;
+  } catch (e) {
+    console.warn('Live2D model failed to load:', e);
+    app.destroy(true);
+    canvas.remove();
+    return null;
+  }
+  app.stage.addChild(model);
+
+  // Waist up: fit the width of her upper body to the stage and let the legs fall off the bottom.
+  // Measured from the host itself: Pixi's own resize can run after this one.
+  const fit = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    app.renderer.resize(w, h);
+    const bw = model.internalModel.originalWidth, bh = model.internalModel.originalHeight;
+    const scale = Math.min(w / bw * 1.5, h / bh * 1.9);
+    model.scale.set(scale);
+    model.x = (w - bw * scale) / 2;
+    model.y = h * 0.04;
+  };
+  fit();
+  const ro = new ResizeObserver(fit);
+  ro.observe(host);
+
+  const core = model.internalModel.coreModel;
+  const set = (id, v) => core.setParameterValueById(id, v);
+  const t0 = performance.now();
+  let face = FACE.calm, form = 0.2, tilt = 0, droop = 0, extraOpen = 0;
+  let talking = false, talkUntil = 0, kick = 0, mouth = 0;
+  let blinkAt = t0 + 1500, blinkT = -1;
+  let look = { x: 0, y: 0 }, lookT = { x: 0, y: 0 };
+
+  model.internalModel.on('beforeModelUpdate', () => {
+    const now = performance.now();
+    const s = (now - t0) / 1000;
+    const ease = (a, b, k) => a + (b - a) * k;
+
+    // Mood eases in.
+    form = ease(form, face.form, 0.08);
+    tilt = ease(tilt, face.tilt, 0.05);
+    droop = ease(droop, face.droop || 0, 0.05);
+    extraOpen = ease(extraOpen, face.open || 0, 0.1);
+
+    // Pointer, eased: head turns a little, eyes more.
+    look.x = ease(look.x, lookT.x, 0.08);
+    look.y = ease(look.y, lookT.y, 0.08);
+    set('ParamAngleX', look.x * 22 + 3 * Math.sin(s * 0.5) + 1.2 * Math.sin(s * 1.7 + 1));
+    set('ParamAngleY', look.y * 16 + 2 * Math.sin(s * 0.7 + 2));
+    set('ParamAngleZ', tilt + 1.5 * Math.sin(s * 0.37));
+    set('ParamBodyAngleX', look.x * 6 + 1.2 * Math.sin(s * 1.3));
+    set('ParamBodyAngleY', look.y * 3);
+    set('ParamEyeBallX', look.x);
+    set('ParamEyeBallY', look.y);
+    set('ParamBreath', 0.5 + 0.5 * Math.sin(s * 1.6));
+
+    // Blinks every 2-6 s (a double blink now and then), lids lower when sad or sleepy.
+    if (blinkT < 0 && now >= blinkAt) blinkT = 0;
+    let lid = 1 - droop;
+    if (blinkT >= 0) {
+      blinkT += 1000 / FPS;
+      const k = blinkT / 160;
+      lid *= k < 0.5 ? 1 - k * 2 : Math.min(1, (k - 0.5) * 2);
+      if (k >= 1) { blinkT = -1; blinkAt = now + (Math.random() < 0.15 ? 180 : 2000 + Math.random() * 4000); }
+    }
+    set('ParamEyeLOpen', lid);
+    set('ParamEyeROpen', lid);
+
+    // Mouth: while speaking, a syllable-ish wobble plus a kick on each word; settles when quiet.
+    const active = talking || now < talkUntil;
+    const target = active ? 0.25 + 0.45 * Math.abs(Math.sin(s * 11)) * (0.6 + 0.4 * Math.sin(s * 3.1)) + kick : 0;
+    kick *= 0.82;
+    mouth = ease(mouth, target, active ? 0.45 : 0.25);
+    set('ParamMouthOpenY', Math.min(1, mouth + extraOpen));
+    set('ParamMouthForm', form);
+  });
+
+  // Eyes and head follow the pointer anywhere on the page.
+  const onMove = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.28;
+    lookT = {
+      x: Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2))),
+      y: Math.max(-1, Math.min(1, -(e.clientY - cy) / (window.innerHeight / 2))),
+    };
+  };
+  const onLeave = () => { lookT = { x: 0, y: 0 }; };
+  window.addEventListener('pointermove', onMove, { passive: true });
+  document.addEventListener('pointerleave', onLeave);
+  const onVis = () => { for (const t of [app.ticker, PIXI.Ticker.shared]) { if (document.hidden) t.stop(); else t.start(); } };
+  document.addEventListener('visibilitychange', onVis);
+
+  // A tap on her: a little surprised hop.
+  canvas.addEventListener('pointerdown', () => { kick = 0.4; api.setMood('surprised'); setTimeout(() => api.setMood('calm'), 1400); });
+
+  let currentExp = null;
+  const api = {
+    setMood(name) {
+      face = FACE[name] || FACE.calm;
+      const want = face.exp || null;
+      if (want === currentExp) return;
+      try {
+        const em = model.internalModel.motionManager.expressionManager;
+        if (want) model.expression(want); else em && em.resetExpression();
+      } catch (_) {}
+      currentExp = want;
+    },
+    speaking(on) { talking = !!on; if (on) kick = 0.3; },
+    pulse(ms = 160) { talkUntil = Math.max(talkUntil, performance.now() + ms); },
+    word() { kick = 0.35; },
+    destroy() {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVis);
+      ro.disconnect();
+      app.destroy(true, { children: true });
+    },
+  };
+  return api;
+}

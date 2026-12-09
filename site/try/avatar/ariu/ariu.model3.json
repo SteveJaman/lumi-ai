@@ -1,0 +1,51 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "ariu.moc3",
+		"Textures": [
+			"ariu.2048/texture_00.png",
+			"ariu.2048/texture_01.png",
+			"ariu.2048/texture_02.png",
+			"ariu.2048/texture_03.png",
+			"ariu.2048/texture_04.png",
+			"ariu.2048/texture_05.png",
+			"ariu.2048/texture_06.png",
+			"ariu.2048/texture_07.png",
+			"ariu.2048/texture_08.png",
+			"ariu.2048/texture_09.png",
+			"ariu.2048/texture_10.png",
+			"ariu.2048/texture_11.png",
+			"ariu.2048/texture_12.png",
+			"ariu.2048/texture_13.png"
+		],
+		"Physics": "ariu.physics3.json",
+		"DisplayInfo": "ariu.cdi3.json",
+		"Expressions": [
+			{ "Name": "Heart Eyes", "File": "exp_heart_eyes.exp3.json" },
+			{ "Name": "Jacket", "File": "exp_jacket.exp3.json" },
+			{ "Name": "Shadow Face", "File": "exp_shadow_face.exp3.json" },
+			{ "Name": "Skirt", "File": "exp_skirt.exp3.json" },
+			{ "Name": "Dizzy Eyes", "File": "exp_dizzy_eyes.exp3.json" },
+			{ "Name": "Hat", "File": "exp_hat.exp3.json" },
+			{ "Name": "Ponytail L", "File": "exp_ponytail_l.exp3.json" },
+			{ "Name": "Ponytail R", "File": "exp_ponytail_r.exp3.json" },
+			{ "Name": "Controller", "File": "exp_controller.exp3.json" },
+			{ "Name": "JK Bag", "File": "exp_jk_bag.exp3.json" }
+		]
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": [
+				"ParamEyeLOpen",
+				"ParamEyeROpen"
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": []
+		}
+	]
+}

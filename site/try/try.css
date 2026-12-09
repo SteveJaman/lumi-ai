@@ -53,6 +53,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .speaking i { width: 4px; border-radius: 2px; background: var(--mood); animation: eq .8s ease-in-out infinite; }
 .speaking i:nth-child(2) { animation-delay: -.2s; } .speaking i:nth-child(3) { animation-delay: -.4s; } .speaking i:nth-child(4) { animation-delay: -.1s; } .speaking i:nth-child(5) { animation-delay: -.3s; }
 .caption { color: var(--mute); font-size: 13px; margin: 10px 0 0; text-align: center; }
+/* The live avatar (live2d.js) takes the picture's place once it has loaded. */
+.live2d-host { position: absolute; inset: 0 0 64px; opacity: 0; transition: opacity .8s; }
+.live2d-host canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.avatar.live { justify-content: flex-end; }
+.avatar.live .live2d-host { opacity: 1; }
+.avatar.live .portrait, .avatar.live .speaking { display: none; }
+.avatar.live .halo { top: 8%; opacity: .28; }
+.avatar.live .mood { margin-top: 0; z-index: 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes beat { 50% { opacity: .62; } }
 @keyframes breathe { 50% { transform: translateY(-6px) scale(1.01); } }
@@ -130,6 +138,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .mood { margin: 0; }
   .caption, .speaking { display: none; }
   .chat { min-height: 70vh; }
+  .avatar.live { height: 42vh; flex-direction: column; justify-content: flex-end; }
+  .avatar.live .live2d-host { inset: 0 0 40px; }
   .install { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
