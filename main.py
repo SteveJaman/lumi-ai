@@ -16,6 +16,7 @@ from modules.memory import Memory
 from modules.library_indexer import LibraryIndexer
 from modules.multimodal import MultiModal
 from modules.local_input import LocalInput
+from modules.screen_lasso import ScreenLasso
 from modules.console_input import ConsoleInput
 from modules.discordClient import DiscordClient
 from modules.vtubeStudio import VtubeStudio
@@ -279,6 +280,7 @@ def main():
         LibraryIndexer(signals, enabled=True),
         MultiModal(signals, enabled=True),
         LocalInput(signals, enabled=True),
+        ScreenLasso(signals, enabled=True),     # Circle-to-Ask: Alt+Shift+C
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),
