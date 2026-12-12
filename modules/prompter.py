@@ -140,6 +140,11 @@ COMMANDS = {
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
     },
+    "Shadow Lumi": {
+        "!shadow_on": "Swap to Shadow Lumi: chaotic, villainous, same model (SHADOW_LUMI.md)",
+        "!shadow_off": "Back to Lumi",
+        "!shadow": "Status; !shadow voice <name|id|off> gives Shadow her own Fish Audio voice",
+    },
     "Thinking": {
         "!think": "Show how hard Lumi thinks (low, medium or high)",
         "!think <low|medium|high>": "Low is fastest; high gives puzzles, math and photos the Professor model",
@@ -1645,6 +1650,11 @@ class Prompter:
     def __init__(self, signals, modules=None):
         self.signals = signals
         self.modules = modules if modules is not None else []
+        try:                                   # Shadow Lumi: interjections, VTube Studio tint
+            from modules import shadow
+            shadow.bind(signals, self.modules)
+        except Exception:
+            pass
         self.mood_manager = MoodManager("default")
         self.signals.mood_manager = self.mood_manager
         self.signals.prompter = self            # modules/speculative.py builds its request here
@@ -2173,7 +2183,15 @@ class Prompter:
                                                    lead=heavy and "This looks like a big code job.")
             if handed is not None:
                 return handed
-        return await self._run_chat_request(req, latest_user_text, tier)
+        reply = await self._run_chat_request(req, latest_user_text, tier)
+        # Shadow Lumi may butt in (5%, cooldown, same model; modules/shadow.py). Never raises.
+        try:
+            from modules import shadow
+            shadow.maybe_interject(self.signals, req["model"], reply if isinstance(reply, str) else "",
+                                   latest_user_text, cloud=req.get("label") == "cloud")
+        except Exception:
+            pass
+        return reply
 
     def _chat_vision_tools(self, req, latest_user_text):
         """The chat model's tool list for this turn: only capture_screen_context
@@ -4748,6 +4766,19 @@ class Prompter:
                             reply = chat_channels.command(self.signals, stripped[len("!channel"):])
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !shadow_on / !shadow_off / !shadow ...: Shadow Lumi (modules/shadow.py), host only
+                    if stripped_lower in ("!shadow", "!shadow_on", "!shadow_off") or stripped_lower.startswith("!shadow "):
+                        from modules import shadow
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can let her out."
+                        else:
+                            reply = shadow.command(stripped[len("!shadow"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self._push_to_tts(reply)
                         self.signals.AI_thinking = False
                         continue
 

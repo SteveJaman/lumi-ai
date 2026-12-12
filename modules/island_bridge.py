@@ -464,6 +464,10 @@ def install(signals, server=None, info=None) -> None:
     from modules import desktop_pet
     desktop_pet.install(signals, reg, send, push, start=server is None)
 
+    # Shadow Lumi's toggle and look (modules/shadow.py).
+    from modules import shadow
+    shadow.install(reg, send, push)
+
     def on_history(kind, start, msgs):
         if kind == "reset":
             push({"type": "chat_reset"})

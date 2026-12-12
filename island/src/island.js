@@ -80,7 +80,7 @@
   // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
   // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
   const PIN_KEY = 'lumi-island-pet-pin';
-  const pet = { allowed: true, spot: 'corner', panel: null, window: null, shown: null, pin: null };
+  const pet = { allowed: true, spot: 'corner', panel: null, window: null, shown: null, pin: null, shadow: false };
   try {
     const p = JSON.parse(localStorage.getItem(PIN_KEY) || 'null');
     if (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) pet.pin = p;
@@ -163,7 +163,24 @@
       if (want) petMove(true);                    // appear in place, glide from then on
     }
     if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
+    if (want) t.event.emitTo('pet', 'pet-shadow', { active: !!pet.shadow }).catch(() => {});
   }
+  // Shadow Lumi (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
+  function shadowSync(msg) {
+    if (msg && typeof msg.active === 'boolean') pet.shadow = msg.active;
+    const shadowOn = !!pet.shadow;
+    document.documentElement.classList.toggle('shadow', shadowOn);
+    const sw = $('shadow-on');
+    if (sw) {
+      sw.checked = shadowOn;
+      sw.disabled = remote || conn !== 'online';
+      $('shadow-sub').textContent = remote ? 'Only on the PC running Lumi'
+        : shadowOn ? 'She has the mic. Lumi is in the basement' : 'Her chaotic other half, same model';
+    }
+    const t = petApi();
+    if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});
+  }
+
   function petPlace(msg) {
     if (!msg) return;
     pet.allowed = msg.enabled !== false;
@@ -245,6 +262,7 @@
         gaming = !!msg.gaming;
         render(); loadHome(); loadChat(); loadUiState(); briefLoad();
         req('pet_get').then(petPlace).catch(() => {});
+        req('shadow_get').then(shadowSync).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -301,6 +319,9 @@
         break;
       case 'pet_place':
         petPlace(msg);
+        break;
+      case 'shadow_state':
+        if (!msg.id) shadowSync(msg);              // replies to our own requests resolve req()
         break;
       case 'pet_react':                            // a terminal command failed (desktop_pet.terminal_failed)
         if (pet.shown && petApi()) petApi().event.emitTo('pet', 'pet-react', msg).catch(() => {});
@@ -1783,6 +1804,16 @@
     $('hotkey-msg').classList.toggle('bad', !r.ok);
   });
   // Floating Lumi: the switch is Lumi's (desktop_pet.set_enabled), so the web app shows the same.
+  $('shadow-on').addEventListener('change', async (e) => {
+    const want = e.target.checked;
+    e.target.disabled = true;
+    try {
+      const r = await req('shadow_set', { active: want });
+      if (r.error) throw new Error(r.error);
+      pet.shadow = !!r.active;
+    } catch (_) { /* unchanged: shadowSync puts the switch back */ }
+    shadowSync();
+  });
   $('pet-on').addEventListener('change', async (e) => {
     const want = e.target.checked;
     e.target.disabled = true;

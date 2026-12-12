@@ -315,6 +315,15 @@ class TTS:
         """Pick the reference_id best matching the text's language.
         Falls back to the active voice (modules/voices.py: the web Voice page, !voice),
         read per sentence so a switch is heard on her next line."""
+        override = getattr(self, "_voice_override", "")
+        if override:                               # a line with its own voice (Shadow Lumi)
+            return override
+        try:
+            from modules import shadow
+            if shadow.active() and shadow.voice_id():
+                return shadow.voice_id()
+        except Exception:
+            pass
         lang = _detect_language(text)
         ref = (FISH_REFERENCE_IDS or {}).get(lang)
         return ref or voices.active_id() or FISH_REFERENCE_ID
@@ -920,6 +929,9 @@ class TTS:
             try:
                 if hasattr(self.signals, 'tts_queue'):
                     message = self.signals.tts_queue.get(timeout=0.05)
+                    # A line can carry its own voice (modules/shadow.py VoiceLine); the
+                    # downloads run one at a time on this thread, so a plain attribute will do.
+                    self._voice_override = getattr(message, "reference_id", "") or ""
                     # Last gate for everything she says: replies, the
                     # heartbeat, game reactions (modules/speech_filter.py).
                     message = strip_slurs(message) if message else message

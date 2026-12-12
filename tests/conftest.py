@@ -30,6 +30,9 @@ os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
 os.environ.setdefault("LUMI_RAG_VECTORS", "0")
 # Temporal rhythm buffer (modules/temporal_memory.py) writes data/tasks/: off in tests.
 os.environ.setdefault("LUMI_TEMPORAL", "0")
+# Shadow Lumi (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
+os.environ.setdefault("LUMI_SHADOW", "0")
+os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"

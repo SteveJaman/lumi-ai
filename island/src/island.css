@@ -876,3 +876,11 @@ button.brief-item:hover { border-color: var(--line-hi); border-left-color: var(-
 .chan { padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--dim); font: 11px var(--mono); cursor: pointer; }
 .chan:hover { color: var(--text); background: rgba(92, 242, 210, 0.08); }
 .chan[aria-pressed="true"] { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, transparent); background: rgba(92, 242, 210, 0.08); }
+
+/* Shadow Lumi (modules/shadow.py): red-dark accents over whichever theme is on. */
+html.shadow {
+  --teal: #FF4D5E !important; --ice: #FF8A8A !important; --violet: #C2335A !important;
+  --pink: #FF3D7F !important; --accent: #FF4D5E !important;
+  --line: rgba(255, 77, 94, 0.18) !important; --line-hi: rgba(255, 77, 94, 0.36) !important;
+  --bg: rgba(16, 6, 10, 0.94) !important;
+}
