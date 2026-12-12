@@ -145,6 +145,11 @@ COMMANDS = {
         "!shadow_off": "Back to Lumi",
         "!shadow": "Status; !shadow voice <name|id|off> gives Shadow her own Fish Audio voice",
     },
+    "Streamer Mode": {
+        "!stream_on [twitch:<channel>] [youtube:<video>]": "Read stream chat (read only) and banter with one message every 5 s; chat never runs commands or tools",
+        "!stream_off": "Stop reading stream chat",
+        "!stream": "Streamer Mode status",
+    },
     "Thinking": {
         "!think": "Show how hard Lumi thinks (low, medium or high)",
         "!think <low|medium|high>": "Low is fastest; high gives puzzles, math and photos the Professor model",
@@ -4779,6 +4784,18 @@ class Prompter:
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self._push_to_tts(reply)
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !stream_on / !stream_off / !stream: Streamer Mode (modules/streamer_mode.py), host only
+                    if stripped_lower in ("!stream", "!stream_off") or stripped_lower.startswith(("!stream_on", "!stream ")):
+                        from modules import streamer_mode
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can turn Streamer Mode on or off."
+                        else:
+                            reply = streamer_mode.command(stripped[len("!stream"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False
                         continue
 

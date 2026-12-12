@@ -33,6 +33,8 @@ os.environ.setdefault("LUMI_TEMPORAL", "0")
 # Shadow Lumi (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
 os.environ.setdefault("LUMI_SHADOW", "0")
 os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
+# Streamer Mode (modules/streamer_mode.py): no chat readers in tests.
+os.environ.setdefault("LUMI_STREAMER", "0")
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"

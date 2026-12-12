@@ -19,6 +19,7 @@ from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
 from modules.duet_agent import DuetAgent, set_agent as set_duet_agent
 from modules.daily_brief import BriefScheduler
+from modules.streamer_mode import StreamerMode
 from modules.chat_channels import ChannelHint
 from modules.console_input import ConsoleInput
 from modules.discordClient import DiscordClient
@@ -293,6 +294,7 @@ def main():
         VtubeStudio(signals, enabled=True),
         BrowserController(signals, enabled=True),
         Heartbeat(signals, enabled=True),
+        StreamerMode(signals, enabled=True),    # !stream_on: read-only Twitch / YouTube chat banter
         EmotionalStateModule(signals, enabled=True),
         AmbientPerception(signals, enabled=False),
         SelfModel(signals, enabled=True),
