@@ -28,10 +28,35 @@
     jobs: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/>'),
     sports: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>'),
     tool: SVG('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/>'),
+    failed: SVG('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
   };
+  const REACT_MS = 5000;     // how long a reaction to a failed command stays up
   const MIN_SHOW_MS = 700;   // a quick tool still shows long enough to read
 
   let shownAt = 0, pendingTimer = null;
+  let lastState = { state: 'idle' };
+  let reactUntil = 0, reactTimer = null;
+
+  // A command failed in your terminal. Drier the more in a row; she always
+  // says which program and, when known, the exit code (so it isn't colour only).
+  function react(r) {
+    const streak = Math.max(1, Number(r.streak) || 1);
+    const prog = String(r.program || '').slice(0, 32) || 'That';
+    const code = Number.isInteger(r.exit) ? ` (exit ${r.exit})` : '';
+    const line = streak >= 3 ? `${streak} in a row. Breathe.`
+      : streak === 2 ? `${prog} again${code}?`
+      : `${prog} failed${code}`;
+    const face = streak >= 3 ? 'annoyed' : streak === 2 ? 'smug' : 'curious';
+    clearTimeout(pendingTimer); clearTimeout(reactTimer);
+    pet.dataset.state = 'react';
+    pet.classList.add('busy');
+    pet.classList.remove('shake'); void pet.offsetWidth; pet.classList.add('shake');
+    $('face').src = `stickers/${face}.webp`;
+    $('ico').innerHTML = ICONS.failed;
+    $('lbl').textContent = line;
+    reactUntil = Date.now() + REACT_MS;
+    reactTimer = setTimeout(() => { reactUntil = 0; pet.classList.remove('shake'); apply(lastState); }, REACT_MS);
+  }
 
   function apply(st) {
     const state = st && st.state ? st.state : 'idle';
@@ -47,6 +72,8 @@
   }
 
   function onState(st) {
+    lastState = st || { state: 'idle' };
+    if (Date.now() < reactUntil) return;          // the reaction finishes first, then this shows
     clearTimeout(pendingTimer);
     const wait = MIN_SHOW_MS - (Date.now() - shownAt);
     if (pet.classList.contains('busy') && wait > 0) pendingTimer = setTimeout(() => apply(st), wait);
@@ -56,11 +83,13 @@
   const ev = window.__TAURI__ && window.__TAURI__.event;
   if (ev) {
     ev.listen('pet-state', (e) => onState(e.payload));
+    ev.listen('pet-react', (e) => react(e.payload || {}));
     ev.listen('pet-moving', () => pet.classList.remove('settled'));
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
   }
   pet.classList.add('settled');
   // For the browser preview: pet.html?state=tool_use&kind=search&label=Searching%20the%20web
   const q = new URLSearchParams(location.search);
-  if (q.get('state')) onState({ state: q.get('state'), tool: q.get('kind') ? { kind: q.get('kind'), label: q.get('label') || 'Using a tool' } : null });
+  if (q.get('react')) react({ program: q.get('program'), exit: Number(q.get('exit')), streak: Number(q.get('react')) });
+  else if (q.get('state')) onState({ state: q.get('state'), tool: q.get('kind') ? { kind: q.get('kind'), label: q.get('label') || 'Using a tool' } : null });
 })();

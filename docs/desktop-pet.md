@@ -53,3 +53,34 @@ reduced motion she moves at once, without the bob or the spin.
 
 She also hides in Gaming Mode, while Island is offline, and on an island paired
 to another PC. The window is click-through, so she never takes a click.
+
+## When a terminal command fails
+
+`scripts/lumi_terminal_hook.ps1` wraps your PowerShell prompt. When a command
+fails it posts `{"exit", "program"}` to the Event API (`POST /terminal` on
+127.0.0.1:5057). It sends only the exit code (for programs) and the program's
+bare name, never the rest of the command line, and never waits for Lumi.
+`desktop_pet.terminal_failed` then pushes `pet_react` to Island, and the pet
+shakes and says it, with a different sticker as the failures pile up:
+
+| In a row (within 3 min) | She says | Sticker |
+|---|---|---|
+| 1 | "pytest failed (exit 1)" | curious |
+| 2 | "pytest again (exit 1)?" | smug |
+| 3+ | "3 in a row. Breathe." | annoyed |
+
+Ctrl+C (exit 130 or 0xC000013A, or a stopped cmdlet) isn't a failure. She
+reacts at most every 3 s, so a looping script doesn't make her shake
+nonstop; the streak still counts every failure. The reaction stays for 5 s,
+then she goes back to what she was showing. The shake is off with reduced
+motion. `LUMI_PET=0` turns it off with the pet.
+
+VS Code's shell integration wraps the prompt after your profile loads; the
+hook puts itself back on the outside at the first prompt, so it still sees
+the result, and VS Code still gets it too.
+
+Install or remove (one marked line in your PowerShell profile; new terminals
+only):
+
+    python scripts/install_terminal_hook.py
+    python scripts/install_terminal_hook.py --remove

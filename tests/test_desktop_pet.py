@@ -6,6 +6,7 @@ import json
 import os
 import re
 import types
+from pathlib import Path
 
 import pytest
 
@@ -216,3 +217,102 @@ def test_chatting_or_watcher_off_never_reads_the_layout():
     assert desktop_pet.current_place(busy, title_fn=lambda: "a.py - Visual Studio Code", watcher=True,
                                      layout_fn=never) == {"spot": "chat"}
     assert desktop_pet.current_place(_idle(), title_fn=never, watcher=False, layout_fn=never) == {"spot": "corner"}
+
+
+# ── reacting to a failed terminal command ─────────────────────────
+
+import pytest
+
+
+@pytest.fixture
+def pushed(monkeypatch):
+    out = []
+    monkeypatch.setattr(desktop_pet, "_react", {"push": out.append, "last": 0.0, "shown": 0.0, "streak": 0})
+    monkeypatch.delenv("LUMI_PET", raising=False)
+    return out
+
+
+def test_a_failed_command_pushes_a_reaction(pushed):
+    assert desktop_pet.terminal_failed(2, "C:\\tools\\pytest.exe", now=1000) == {"reacted": True, "streak": 1}
+    assert pushed == [{"type": "pet_react", "kind": "command_failed", "exit": 2,
+                       "program": "pytest.exe", "streak": 1}]
+
+
+def test_failures_in_a_row_build_a_streak_and_a_pause_resets_it(pushed):
+    desktop_pet.terminal_failed(1, "npm", now=1000)
+    desktop_pet.terminal_failed(1, "npm", now=1010)
+    desktop_pet.terminal_failed(None, "Get-Item", now=1020)
+    assert [m["streak"] for m in pushed] == [1, 2, 3]
+    assert pushed[-1]["exit"] is None
+    desktop_pet.terminal_failed(1, "npm", now=1020 + desktop_pet.STREAK_WINDOW_S + 1)
+    assert pushed[-1]["streak"] == 1
+
+
+def test_ctrl_c_is_not_a_failure(pushed):
+    for code in (-1073741510, 3221225786, 130):
+        assert desktop_pet.terminal_failed(code, "python", now=1000)["reacted"] is False
+    assert pushed == []
+
+
+def test_a_loop_of_failures_reacts_at_most_every_few_seconds(pushed):
+    desktop_pet.terminal_failed(1, "make", now=1000)
+    assert desktop_pet.terminal_failed(1, "make", now=1001)["reacted"] is False
+    assert desktop_pet.terminal_failed(1, "make", now=1000 + desktop_pet.REACT_GAP_S)["reacted"] is True
+    assert len(pushed) == 2 and pushed[-1]["streak"] == 3     # the quiet one still counted
+
+
+def test_no_reaction_when_the_pet_is_off(pushed, monkeypatch):
+    monkeypatch.setenv("LUMI_PET", "0")
+    assert desktop_pet.terminal_failed(1, "git", now=1000)["reacted"] is False
+    assert pushed == []
+
+
+def test_bad_exit_codes_are_refused(pushed):
+    for bad in ("1", 1.5, True, 2 ** 40):
+        with pytest.raises(ValueError):
+            desktop_pet.terminal_failed(bad, "git", now=1000)
+
+
+def test_only_the_programs_bare_name_is_kept():
+    assert desktop_pet.clean_program("& 'C:\\Program Files\\nodejs\\npm.cmd'") == "npm.cmd"
+    assert desktop_pet.clean_program("./build.sh") == "build.sh"
+    assert desktop_pet.clean_program("rm;evil$(x)") == "rmevilx"
+    assert desktop_pet.clean_program("a" * 80) == "a" * 32
+    assert desktop_pet.clean_program(None) == ""
+
+
+def test_island_and_pet_handle_the_reaction():
+    root = Path(__file__).resolve().parent.parent / "island" / "src"
+    island = (root / "island.js").read_text(encoding="utf-8")
+    pet = (root / "pet.js").read_text(encoding="utf-8")
+    assert "case 'pet_react':" in island and "'pet-react'" in island
+    assert "ev.listen('pet-react'" in pet and "failed" in pet
+    assert ".pet.shake .face { animation: none; }" in (root / "pet.css").read_text(encoding="utf-8").replace(",\n  ", ", ")
+
+
+# ── the PowerShell hook and its installer ─────────────────────────
+
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location(
+    "install_terminal_hook", Path(__file__).resolve().parent.parent / "scripts" / "install_terminal_hook.py")
+install_hook = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(install_hook)
+
+
+def test_installer_adds_one_line_and_removes_only_it():
+    hook = Path("C:/Lumi/scripts/lumi_terminal_hook.ps1")
+    profile = "conda activate lumi\nSet-Location C:\\code"
+    added = install_hook.add(profile, hook)
+    assert added.startswith(profile + "\n") and added.count(install_hook.MARK) == 1
+    assert install_hook.add(added, hook) == added                # twice is still once
+    assert install_hook.remove(added) == profile + "\n"
+    assert install_hook.add("", hook) == install_hook.hook_line(hook) + "\n"
+
+
+def test_hook_sends_only_the_program_and_exit_code():
+    ps1 = (Path(__file__).resolve().parent.parent / "scripts" / "lumi_terminal_hook.ps1").read_text(encoding="utf-8")
+    assert "@{ exit = $exit; program = $name }" in ps1
+    assert "http://127.0.0.1:5057/terminal" in ps1
+    assert "UploadStringTaskAsync" in ps1                       # never waits for Lumi
+    assert "'Stopped'" in ps1

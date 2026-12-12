@@ -68,7 +68,20 @@ html, body {
 .pet[data-state="thinking"] .ico svg { animation: spin 2.4s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* A failed command: a quick shake and a warm outline on the bubble. */
+.pet.shake .face { animation: shake 520ms ease-in-out 1; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-5px) rotate(-4deg); }
+  40% { transform: translateX(5px) rotate(4deg); }
+  60% { transform: translateX(-3px) rotate(-2deg); }
+  80% { transform: translateX(2px) rotate(1deg); }
+}
+.pet[data-state="react"] .bubble { border-color: color-mix(in srgb, #ffb36b 70%, transparent); }
+.pet[data-state="react"] .ico { color: #ffb36b; }
+
 @media (prefers-reduced-motion: reduce) {
-  .pet.settled .face, .pet.settled .shadow, .pet[data-state="thinking"] .ico svg { animation: none; }
+  .pet.settled .face, .pet.settled .shadow, .pet[data-state="thinking"] .ico svg,
+  .pet.shake .face { animation: none; }
   .bubble { transition: opacity 200ms linear; transform: none; }
 }

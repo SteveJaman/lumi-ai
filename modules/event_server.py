@@ -7,6 +7,8 @@ Local Event API: scripts on this PC tell Lumi what they're doing.
     POST http://127.0.0.1:5057/hook/claude             Claude Code hook events (modules/claude_hooks.py)
     POST http://127.0.0.1:5057/hook/claude/permission  a permission prompt, held open until answered
     POST http://127.0.0.1:5057/hook/codex              Codex's notify JSON
+    POST http://127.0.0.1:5057/terminal  {"exit": int|null, "program"}: a command failed in your
+                                         terminal (scripts/lumi_terminal_hook.ps1); the desktop pet reacts
     GET  http://127.0.0.1:5057/health
 
 The notices show in the Agent Activity Feed (web dashboard and Island). CLI wrappers:
@@ -151,9 +153,17 @@ def handle_claude_permission(body: dict) -> dict:
     return claude_hooks.handle_permission(body)
 
 
+def handle_terminal(body: dict) -> dict:
+    from modules import desktop_pet
+    try:
+        return desktop_pet.terminal_failed(body.get("exit"), body.get("program"))
+    except ValueError as e:
+        raise BadRequest(str(e))
+
+
 ROUTES = {"/notify": handle_notify, "/progress": handle_progress, "/event": handle_event,
           "/hook/claude": handle_claude_hook, "/hook/claude/permission": handle_claude_permission,
-          "/hook/codex": handle_codex, "/browser": handle_browser}
+          "/hook/codex": handle_codex, "/browser": handle_browser, "/terminal": handle_terminal}
 # Routes whose answer is the raw result (a Claude Code hook prints it), not {"ok", "item"}.
 RAW_ROUTES = {"/hook/claude/permission"}
 

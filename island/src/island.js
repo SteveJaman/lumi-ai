@@ -290,6 +290,9 @@
       case 'pet_place':
         petPlace(msg);
         break;
+      case 'pet_react':                            // a terminal command failed (desktop_pet.terminal_failed)
+        if (pet.shown && petApi()) petApi().event.emitTo('pet', 'pet-react', msg).catch(() => {});
+        break;
       case 'agent_update':
         agents = msg.agents || agents; renderPipeline();
         break;

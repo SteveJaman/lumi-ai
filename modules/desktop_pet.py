@@ -17,7 +17,8 @@ Where the desktop pet (Lumi Island's floating Lumi, island/src/pet.html) sits.
     corner    bottom-right, the rest of the time
 
 The Island bridge polls this every POLL_S and pushes `pet_place` when it
-changes; `pet_get` answers {spot, enabled, panel?, window?}. The window title
+changes; `pet_get` answers {spot, enabled, panel?, window?}. A failed terminal
+command (`terminal_failed`, from the Event API) pushes `pet_react`. The window title
 is read only while the context watcher is on and never leaves this module:
 only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off.
 """
@@ -25,6 +26,7 @@ only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off.
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 from typing import Callable, Optional
@@ -121,9 +123,52 @@ def current_place(signals, title_fn: Optional[Callable[[], str]] = None,
     return {"spot": spot}
 
 
+# ── reacting to a failed terminal command ─────────────────────────
+# scripts/lumi_terminal_hook.ps1 (your PowerShell prompt) posts the exit code
+# and the program's name to the Event API (POST /terminal); nothing else of
+# the command line. She reacts on the pet: a look, a little shake and a line
+# that gets drier the more failures in a row.
+
+STREAK_WINDOW_S = 180      # failures closer together than this count as a streak
+REACT_GAP_S = 3.0          # at most one reaction this often (a script failing in a loop)
+# Ctrl+C and other "you stopped it" codes aren't failures worth a reaction.
+STOPPED_CODES = frozenset({130, -1073741510, 3221225786})
+_PROGRAM_RE = re.compile(r"[^\w.+-]")
+
+_react = {"push": None, "last": 0.0, "shown": 0.0, "streak": 0}
+
+
+def clean_program(program) -> str:
+    """The program's bare name: no path, no quotes, at most 32 safe characters."""
+    p = str(program or "").strip().strip("&.").strip().strip("'\"")
+    p = re.split(r"[\\/]", p)[-1]
+    return _PROGRAM_RE.sub("", p)[:32]
+
+
+def terminal_failed(exit_code, program, now: Optional[float] = None) -> dict:
+    """A command failed in your terminal: count the streak and push pet_react."""
+    now = time.time() if now is None else now
+    if exit_code is not None:
+        if isinstance(exit_code, bool) or not isinstance(exit_code, int) or abs(exit_code) > 2 ** 32:
+            raise ValueError("exit must be a whole number or null")
+        if exit_code in STOPPED_CODES:
+            return {"reacted": False, "reason": "stopped"}
+    st = _react
+    st["streak"] = st["streak"] + 1 if now - st["last"] < STREAK_WINDOW_S else 1
+    st["last"] = now
+    msg = {"type": "pet_react", "kind": "command_failed", "exit": exit_code,
+           "program": clean_program(program), "streak": st["streak"]}
+    if st["push"] is None or not enabled() or now - st["shown"] < REACT_GAP_S:
+        return {"reacted": False, "streak": st["streak"]}
+    st["shown"] = now
+    st["push"](msg)
+    return {"reacted": True, "streak": st["streak"]}
+
+
 def install(signals, reg, send, push, start: bool = True) -> None:
     """Register pet_get and, with `start`, the poller that pushes pet_place."""
     state = {"place": {"spot": "corner"}}
+    _react["push"] = push
 
     async def pet_get(ws, data):
         await send(ws, {"type": "pet_place", "id": data.get("id"),
