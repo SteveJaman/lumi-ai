@@ -142,6 +142,15 @@ def _isolated_island_remote(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_thinking_level(tmp_path, monkeypatch):
+    """Every test starts at the default thinking level, from a temp file: never the level saved
+    in your real data/tasks/thinking_level.json (a saved "low" turned the Professor's thinking off)."""
+    from modules import thinking_level
+    monkeypatch.setattr(thinking_level, "STATE_PATH", str(tmp_path / "thinking_level.json"))
+    monkeypatch.setattr(thinking_level, "_cache", None)
+
+
+@pytest.fixture(autouse=True)
 def _never_open_spotify(monkeypatch):
     """No test opens the real Spotify app (modules/spotify.py starts it for play commands)."""
     from modules import spotify
