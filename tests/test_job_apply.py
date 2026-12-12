@@ -37,6 +37,7 @@ def f(label="", kind="text", name="", **kw):
     (f("Desired salary"), "sensitive"),
     (f("Password", kind="text", name="password"), "sensitive"),
     (f("Date of birth"), "sensitive"),
+    (f("Handshake profile URL"), "handshake"),
     (f("Full name ✱"), "full_name"),
     (f("How many years of post-graduate work experience do you have?"), None),
     (f("Expected graduation date"), "grad_date"),
@@ -68,6 +69,8 @@ def test_contact_from_resume():
     assert c == {"first_name": "Jane", "last_name": "Doe", "email": "jane.doe@example.com", "phone": "(404) 555-0123",
                  "linkedin": "https://linkedin.com/in/janedoe", "github": "https://github.com/janed"}
     assert "first_name" not in job_search.contact_from_resume("RESUME\nSoftware engineer with 3 years")
+    h = job_search.contact_from_resume("Jane Doe\njane@example.com | app.joinhandshake.com/profiles/jdoe42")
+    assert h["handshake"] == "https://app.joinhandshake.com/profiles/jdoe42"
 
 
 def test_resume_upload_keeps_file_and_contact(tmp_path):

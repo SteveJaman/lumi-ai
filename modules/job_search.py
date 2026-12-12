@@ -135,7 +135,8 @@ def profile_from_resume(text: str) -> Dict[str, List[str]]:
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 _LINK_RE = {"linkedin": re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w%-]+/?", re.I),
-            "github": re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w-]+/?", re.I)}
+            "github": re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w-]+/?", re.I),
+            "handshake": re.compile(r"(?:https?://)?(?:[a-z]+\.)?joinhandshake\.com/(?:profiles|stu/users|users)/[\w-]+/?", re.I)}
 
 
 def contact_from_resume(text: str) -> Dict[str, str]:

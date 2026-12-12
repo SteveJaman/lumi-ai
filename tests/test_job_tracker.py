@@ -460,3 +460,9 @@ def test_artifact_export_has_no_contact_details_and_link_must_be_claude(base, tm
         job_tracker.set_artifact("https://evil.test/claude.ai/", d)
     job_tracker.set_artifact("https://claude.ai/artifact/abc", d)
     assert job_tracker.overview(d)["artifact"]["url"] == "https://claude.ai/artifact/abc"
+
+
+def test_applicant_handshake_link_is_kept_as_a_url(base):
+    d, _ = base
+    job_tracker.set_profile({"applicant": {"handshake": "app.joinhandshake.com/profiles/jdoe42"}}, d)
+    assert job_tracker.get_profile(d)["applicant"]["handshake"] == "https://app.joinhandshake.com/profiles/jdoe42"

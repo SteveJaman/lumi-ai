@@ -35,7 +35,7 @@ from modules import job_tracker
 FILL_TIMEOUT_S = 120
 NO_AUTOMATION = ("linkedin.com", "joinhandshake.com", "indeed.com", "glassdoor.com", "ziprecruiter.com")
 
-APPLICANT_FIELDS = ("first_name", "last_name", "email", "phone", "location", "linkedin", "github", "website",
+APPLICANT_FIELDS = ("first_name", "last_name", "email", "phone", "location", "linkedin", "github", "handshake", "website",
                     "school", "degree", "major", "grad_date", "work_authorized", "needs_sponsorship")
 
 
@@ -62,6 +62,7 @@ RULES: List[Tuple[str, re.Pattern]] = [
     ("phone", re.compile(r"phone|mobile|\bcell\b|telephone", re.I)),
     ("linkedin", re.compile(r"linked-?in", re.I)),
     ("github", re.compile(r"github", re.I)),
+    ("handshake", re.compile(r"handshake", re.I)),
     ("website", re.compile(r"website|portfolio|personal (site|url|page)|other (website|url|link)", re.I)),
     ("location", re.compile(r"\blocation\b|current city|^city\b|\bcity\b.*\bstate\b|where are you (located|based)", re.I)),
     ("school", re.compile(r"\bschool\b|university|college|institution", re.I)),

@@ -502,7 +502,8 @@ export async function renderJobsPage(main, { api, state }) {
     const ap = p.applicant || {};
     const inputs = {};
     for (const [k, label, ph] of [['first_name', 'First name'], ['last_name', 'Last name'], ['email', 'Email'], ['phone', 'Phone'],
-      ['location', 'City, state', 'Atlanta, GA'], ['linkedin', 'LinkedIn URL'], ['github', 'GitHub URL'], ['website', 'Portfolio / website'],
+      ['location', 'City, state', 'Atlanta, GA'], ['linkedin', 'LinkedIn URL'], ['github', 'GitHub URL'],
+      ['handshake', 'Handshake profile URL', 'app.joinhandshake.com/profiles/…'], ['website', 'Portfolio / website'],
       ['school', 'School'], ['degree', 'Degree', "Bachelor's"], ['major', 'Major'], ['grad_date', 'Graduation', 'May 2027']]) {
       const i = el('input'); i.value = ap[k] || ''; if (ph) i.placeholder = ph;
       const l = el('label', '', label); l.appendChild(i); af.appendChild(l); inputs[k] = i;

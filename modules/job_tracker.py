@@ -47,7 +47,7 @@ MAX_SEEN = 3000
 DEFAULT_PROFILE = {"skills": [], "titles": [], "location": "", "remote_ok": True, "level": "entry",
                    "watchlist": {"greenhouse": [], "lever": [], "ashby": []}, "ghost_days": 21,
                    "auto_search": True, "min_notify_score": 60, "applicant": {}}
-APPLICANT_KEYS = ("first_name", "last_name", "email", "phone", "location", "linkedin", "github", "website",
+APPLICANT_KEYS = ("first_name", "last_name", "email", "phone", "location", "linkedin", "github", "handshake", "website",
                   "school", "degree", "major", "grad_date", "work_authorized", "needs_sponsorship")
 
 _lock = threading.RLock()
@@ -128,7 +128,7 @@ def set_profile(values: Dict[str, Any], base: str = None) -> Dict[str, Any]:
                     v = " ".join(str(values["applicant"][k] or "").split())[:200]
                     if k in ("work_authorized", "needs_sponsorship") and v not in ("", "yes", "no"):
                         continue
-                    if k in ("linkedin", "github", "website") and v and not v.startswith(("https://", "http://")):
+                    if k in ("linkedin", "github", "handshake", "website") and v and not v.startswith(("https://", "http://")):
                         v = "https://" + v
                     a[k] = v
             p["applicant"] = a
