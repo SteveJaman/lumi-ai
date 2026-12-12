@@ -60,6 +60,26 @@
 
       <!-- Home -->
       <section id="app-home" class="app" aria-label="Home">
+        <!-- The daily brief (modules/daily_brief.py): morning, evening, welcome back -->
+        <div class="card brief-card" id="brief-card">
+          <div class="brief-head">
+            <div class="label" id="brief-title">Brief</div>
+            <button id="brief-gear" class="brief-link" type="button" aria-expanded="false" title="When briefs come">Times</button>
+          </div>
+          <p id="brief-intro" class="brief-intro"></p>
+          <div id="brief-body"></div>
+          <form id="brief-set" class="brief-set" hidden>
+            <label>Morning <input id="bs-morning" type="time" aria-label="Morning brief time"></label>
+            <label>Evening <input id="bs-evening" type="time" aria-label="Evening brief time"></label>
+            <label>Welcome back after <input id="bs-idle" type="number" min="0" max="600" step="5" aria-label="Minutes away"> min</label>
+            <p class="brief-hint">Leave a time empty, or 0 minutes, to turn that one off.</p>
+            <button class="fbtn" type="submit">Save</button>
+          </form>
+          <div class="brief-foot">
+            <button id="brief-now" class="fbtn" type="button">Brief me now</button>
+            <button id="brief-dismiss" class="fbtn" type="button" hidden>Got it</button>
+          </div>
+        </div>
         <!-- Focus Mode: a user-started timer; pauses Lumi's proactive side while it runs -->
         <div class="card focus-card" id="focus-card">
           <div class="label">Focus</div>

@@ -18,6 +18,7 @@ from modules.multimodal import MultiModal
 from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
 from modules.duet_agent import DuetAgent, set_agent as set_duet_agent
+from modules.daily_brief import BriefScheduler
 from modules.console_input import ConsoleInput
 from modules.discordClient import DiscordClient
 from modules.vtubeStudio import VtubeStudio
@@ -283,6 +284,7 @@ def main():
         LocalInput(signals, enabled=True),
         ScreenLasso(signals, enabled=True),     # Circle-to-Ask: Alt+Shift+C
         duet := DuetAgent(signals, enabled=True),  # background tasks (!duet)
+        BriefScheduler(signals, enabled=True),  # morning / evening brief, welcome back (!brief)
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),

@@ -288,13 +288,19 @@ def test_only_the_running_task_can_be_taken_over(agent, guard):
     assert guard == []
 
 
-def test_runner_budget_does_not_count_waiting(store):
-    waits = iter([0.2, 0.0])
-    r = duet.Runner(store, store.add("x"), None, None, None, lambda: time.sleep(next(waits)))
+def test_runner_budget_does_not_count_waiting(store, monkeypatch):
+    now = {"t": 100.0}
+    monkeypatch.setattr(duet, "time", SimpleNamespace(monotonic=lambda: now["t"], time=time.time))
+    waits = iter([30.0, 0.0])
+
+    def gate():                                  # paused for 30 s, then free
+        now["t"] += next(waits)
+    r = duet.Runner(store, store.add("x"), None, None, None, gate)
     start = r.clock()
     r._wait()
     r._wait()
-    assert r.waited >= 0.2 and r.clock() - start < 0.1
+    now["t"] += 5                                # 5 s of real work
+    assert r.waited == 30.0 and r.clock() - start == 5.0
 
 
 def test_snapshot_and_actions(agent, guard):

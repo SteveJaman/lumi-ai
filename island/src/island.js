@@ -187,7 +187,7 @@
       case 'hello_ok':
         ready = true; retry = 500; lastClose = 0; conn = 'online';
         gaming = !!msg.gaming;
-        render(); loadHome(); loadChat(); loadUiState();
+        render(); loadHome(); loadChat(); loadUiState(); briefLoad();
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -199,6 +199,11 @@
         break;
       case 'activity_update':                      // modules/activity_feed.py
         setActivity(msg);
+        break;
+      case 'brief':                                // modules/daily_brief.py: a new brief
+        briefShow(msg.brief, true);
+        if (state !== 'open') app = 'home';          // opening the island shows it
+        notice(`${msg.brief.icon || '✦'} ${msg.brief.title}: open the island to read it`, 'ok');
         break;
       case 'duet_update':                          // modules/duet_agent.py: a task moved on
         if (app === 'tasks') tasksRefresh();
@@ -711,6 +716,97 @@
     input.focus();
   });
   sendBtn.disabled = true;
+
+  // ── Daily brief (modules/daily_brief.py) ───────────────────────
+  // One card on Home: the latest brief (morning, evening, welcome back or "now"). Items open
+  // what they're about: a task in the Tasks tab, a note as a question in the chat, an event's
+  // Join link or the calendar. "Got it" folds it to its title line.
+  let brief = null, briefSettings = null;
+  const briefAgo = (t) => new Date(t * 1000).toLocaleTimeString([], timeOpts());
+  function briefShow(b, fresh) {
+    brief = b || null;
+    const card = $('brief-card');
+    $('brief-title').textContent = b ? `${b.icon || '✦'} ${b.title} · ${briefAgo(b.time)}` : 'Brief';
+    $('brief-intro').textContent = b ? b.intro : 'No brief yet today. Ask for one, or set when they come.';
+    const body = $('brief-body');
+    body.replaceChildren();
+    for (const s of (b && b.sections) || []) {
+      const sec = document.createElement('div');
+      sec.className = 'brief-sec';
+      const h = document.createElement('h4'); h.textContent = s.label;
+      const ul = document.createElement('ul');
+      for (const it of s.items || []) {
+        const li = document.createElement('li');
+        const el = document.createElement(it.action ? 'button' : 'div');
+        if (it.action) { el.type = 'button'; el.addEventListener('click', () => briefAct(it.action)); }
+        el.className = `brief-item ${it.kind || ''}`;
+        el.textContent = it.text;
+        if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; el.append(sm); }
+        li.append(el); ul.append(li);
+      }
+      sec.append(h, ul); body.append(sec);
+    }
+    const read = !!(b && b.dismissed);
+    card.classList.toggle('read', read);
+    card.classList.toggle('fresh', !!fresh);
+    $('brief-dismiss').hidden = !b || read;
+    $('brief-now').textContent = read ? 'Show it again' : 'Brief me now';
+  }
+  async function briefLoad() {
+    try {
+      const res = await req('brief_latest');
+      briefSettings = res.settings || null;
+      briefShow(res.brief, false);
+    } catch (_) { /* offline */ }
+  }
+  async function briefAct(a) {
+    if (a.type === 'task') { dtPick = Number(a.id) || null; dtSeq = -1; openApp('tasks'); }
+    else if (a.type === 'app') openApp(a.app);
+    else if (a.type === 'open' && /^https:\/\//.test(a.url || '')) openLink(a.url);
+    else if (a.type === 'ask' && a.text) {
+      try {
+        const res = await req('chat_send', { text: a.text });
+        if (!res.ok) throw new Error(res.error || 'Not sent');
+        openApp('chat');
+      } catch (e) { notice(e.message === 'offline' ? 'Lumi is offline.' : e.message, 'error'); }
+    }
+  }
+  $('brief-now').addEventListener('click', async () => {
+    if (brief && brief.dismissed) { brief.dismissed = false; return briefShow(brief, false); }
+    const btn = $('brief-now');
+    btn.disabled = true; btn.textContent = 'Putting it together…';
+    try { briefShow((await req('brief_now', {}, 90000)).brief, true); }
+    catch (e) { notice(e.message === 'offline' ? 'Lumi is offline.' : 'No brief right now.', 'error'); briefShow(brief, false); }
+    btn.disabled = false;
+  });
+  $('brief-dismiss').addEventListener('click', () => {
+    if (!brief) return;
+    brief.dismissed = true;
+    briefShow(brief, false);
+    req('brief_dismiss', { brief: brief.id }).catch(() => {});
+  });
+  $('brief-gear').addEventListener('click', () => {
+    const f = $('brief-set'), open = f.hidden;
+    f.hidden = !open;
+    $('brief-gear').setAttribute('aria-expanded', String(open));
+    if (open && briefSettings) {
+      $('bs-morning').value = briefSettings.morning === 'off' ? '' : briefSettings.morning;
+      $('bs-evening').value = briefSettings.evening === 'off' ? '' : briefSettings.evening;
+      $('bs-idle').value = briefSettings.idle_return_min || 0;
+    }
+  });
+  $('brief-set').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const settings = { morning: $('bs-morning').value || 'off', evening: $('bs-evening').value || 'off',
+                       idle_return_min: $('bs-idle').value || 'off' };
+    try {
+      const res = await req('brief_settings', { settings });
+      if (!res.ok) throw new Error(res.error);
+      briefSettings = res.settings;
+      $('brief-set').hidden = true; $('brief-gear').setAttribute('aria-expanded', 'false');
+      notice(res.text, 'ok');
+    } catch (err) { notice(err.message === 'offline' ? 'Lumi is offline.' : err.message, 'error'); }
+  });
 
   // ── Calendar ───────────────────────────────────────────────────
   const cal = { view: 'month', cursor: new Date(), seq: 0, cache: new Map(), events: [], error: null };

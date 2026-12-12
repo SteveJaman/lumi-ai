@@ -813,3 +813,29 @@ html:not([data-lumi-theme="cyberpunk"]) :is(button, [role="tab"]):focus-visible 
 .dt-result { font-size: 12px; line-height: 1.45; padding: 6px 2px; max-height: 120px; overflow-y: auto; user-select: text; -webkit-user-select: text; flex: 1; min-height: 0; }
 .dt-result[hidden], .dt-live img[hidden], .dt-empty[hidden] { display: none; }
 .m.sys { align-self: center; color: var(--mute); font-size: 11px; }
+
+/* ── Daily brief (modules/daily_brief.py) ─────────────────────── */
+.brief-head { display: flex; align-items: center; justify-content: space-between; }
+.brief-link { border: 0; background: transparent; color: var(--dim); cursor: pointer; font: 11px var(--mono); padding: 0 0 8px; }
+.brief-link:hover, .brief-link[aria-expanded="true"] { color: var(--teal); }
+.brief-intro { margin: 0 0 8px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.brief-intro:empty { display: none; }
+.brief-sec { margin: 8px 0 0; }
+.brief-sec h4 { margin: 0 0 4px; font: 700 9px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mute); }
+.brief-sec ul { list-style: none; margin: 0; padding: 0; }
+.brief-item { display: block; width: 100%; text-align: left; padding: 5px 8px; margin: 0 0 3px; border: 1px solid transparent; border-left: 2px solid var(--line-hi); border-radius: 4px; background: rgba(255, 255, 255, 0.025); color: var(--text); font: 12px/1.35 var(--body, inherit); }
+button.brief-item { cursor: pointer; }
+button.brief-item:hover { border-color: var(--line-hi); border-left-color: var(--teal); }
+.brief-item.ok { border-left-color: var(--teal); }
+.brief-item.warn { border-left-color: var(--amber, #f5b04c); }
+.brief-item.muted { color: var(--dim); border-left-color: transparent; background: transparent; }
+.brief-item small { display: block; margin-top: 2px; color: var(--dim); font: 11px/1.35 var(--mono); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.brief-card.read .brief-sec, .brief-card.read .brief-intro { display: none; }
+.brief-foot { display: flex; gap: 6px; margin-top: 10px; }
+.brief-foot .fbtn[hidden] { display: none; }
+.brief-set { display: grid; gap: 6px; margin: 8px 0 0; font: 11px var(--mono); color: var(--dim); }
+.brief-set[hidden] { display: none; }
+.brief-set input { margin-left: 6px; padding: 3px 6px; border: 1px solid var(--line-hi); border-radius: 4px; background: rgba(0, 0, 0, 0.25); color: var(--text); font: 12px var(--mono); }
+.brief-set input[type="number"] { width: 64px; }
+.brief-hint { margin: 0; font-size: 10px; color: var(--mute); }
+.brief-card.fresh { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 18%, transparent); }

@@ -215,6 +215,9 @@ data/tasks/duet_tasks.db
 data/tasks/duet_tasks.db-*
 data/tasks/duet/
 data/tasks/duet_reports/
+# The daily brief: its times and the last briefs (modules/daily_brief.py)
+data/tasks/brief_settings.json
+data/tasks/briefs.json
 # Lumi watchdog (scripts/lumi_service.py); service.log is covered by data/tasks/*.log
 data/tasks/service.stop
 data/tasks/service.pid

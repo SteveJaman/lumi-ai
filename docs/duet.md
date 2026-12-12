@@ -68,23 +68,62 @@ you or a game for the GPU. It uses the daily model from `LUMI.md` (`qwen3.5:9b`)
 over at the next boot. A task gets up to 40 steps and 30 minutes of work; time spent waiting
 (paused, Gaming Mode, Take over) doesn't count.
 
+## The daily brief
+
+A **morning brief**, an **evening brief** and a **welcome back** when you return to the PC. Each
+is one card at the top of Lumi Island's Home tab (and a notice on the dashboard, and a message in
+the chat), with:
+
+- background tasks that finished or stopped since you last saw them (tap one to open it in the
+  Tasks tab) and how many are still going;
+- what she read up on by herself while you were away (tap to ask her about it);
+- today's events from Google Calendar and your class calendar (tomorrow's in the evening; tap
+  for the Join link or the calendar), assignments due soon;
+- unread mail (from what Lumi already has, nothing is fetched), running timers;
+- a few headlines in the morning.
+
+The daily model writes the opening line in her voice. If it fails, a plain line is used, so the
+lists always arrive. Each task result and note is in one brief only. A calendar or mailbox that
+isn't connected is left out, rather than reported as empty.
+
+**When:**
+
+| Brief | Fires |
+|---|---|
+| Morning | the first time you're at the PC between 08:00 and 12:00 |
+| Evening | the first time you're at the PC between 21:00 and midnight |
+| Welcome back | when you come back after 45 minutes with no keyboard or mouse input, only if there's something to tell you; at most every 2 hours, not within an hour of another brief |
+
+Nothing fires in Gaming Mode or while she's talking; it waits until both are over.
+
+**Settings:** the **Times** link on the card, or in chat:
+
+    !brief                  a brief now
+    !brief settings
+    !brief morning 7:30     (or off)
+    !brief evening 9pm      (or off)
+    !brief idle 60          minutes away before a welcome back (or off)
+    !brief off · on
+
+`LUMI_BRIEF=0` turns the scheduler off. Code: `modules/daily_brief.py`.
+
 ## Storage
 
 - `data/tasks/duet_tasks.db` (SQLite): `tasks`, `task_steps`, `standing_rules`, `channels`
   (`#general`, `#research`, `#coding`, `#gaming`, for the channel switcher to come).
 - `data/tasks/duet/<id>.json`: each task's harness DAG.
 - `data/tasks/duet_reports/`: reports she saved, after you approved them.
+- `data/tasks/brief_settings.json`, `data/tasks/briefs.json`: brief times and the last 20 briefs.
 
 None of these are committed. `LUMI_DUET=0` turns the worker off.
 
 ## Not yet
 
-- The morning / evening brief and the check-in when you come back.
 - Channels in the chat sidebar.
 
 ## Tests
 
-    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py -q
+    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py tests/test_daily_brief.py -q
 
 They include a sample background research task: a fake model searches, reads a page, asks to
 save a report (approved, then declined) and finishes.
