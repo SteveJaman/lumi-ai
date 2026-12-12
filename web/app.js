@@ -1348,7 +1348,7 @@ async function renderChatView(main) {
           <input type="file" id="chat-file-input" hidden multiple
                  accept=".pdf,.docx,.doc,.txt,.md,.json,.yaml,.yml,.csv,.log,.png,.jpg,.jpeg,.gif,.webp,.bmp">
           <button class="chat-attach-btn chat-sticker-btn" id="chat-sticker" type="button"
-                  title="Send a sticker" aria-haspopup="true" aria-expanded="false">
+                  title="Add a sticker" aria-haspopup="true" aria-expanded="false">
             <img src="/web/stickers/happy.webp" alt="Stickers"></button>
           <div class="sticker-picker" id="sticker-picker" role="menu" hidden></div>
           <textarea id="chat-input" rows="1"
@@ -1560,12 +1560,14 @@ function buildChatMessage(msg, { animate = true } = {}) {
     (m, inner) => isCanonicalTag(inner.toLowerCase()) ? '' : m,
   ).replace(/[ \t]{2,}/g, ' ').trim();
 
-  // A sticker you sent is just the picture; one from Lumi follows her words.
+  // Your sticker comes after your words (the line that names it is for Lumi, not
+  // shown); one from Lumi follows hers.
   const sticker = role === 'user' ? (STICKER_NAMES.has(msg.sticker) ? msg.sticker : null)
                                   : lumiStickerFor(msg, tags);
-  if (!(role === 'user' && sticker)) {
+  const shown = role === 'user' && sticker ? stripStickerLine(cleaned, sticker) : cleaned;
+  if (shown) {
     const text = document.createElement('span');
-    text.textContent = cleaned;
+    text.textContent = shown;
     bubble.appendChild(text);
   }
   if (sticker) {
@@ -1576,7 +1578,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
     img.title = STICKERS[sticker];
     img.loading = 'lazy';
     bubble.appendChild(img);
-    if (role === 'user') div.classList.add('msg-sticker-only');
+    if (role === 'user' && !shown) div.classList.add('msg-sticker-only');
   }
 
   // What the host said was passed to Lumi in Minecraft as an order
@@ -1614,6 +1616,25 @@ const STICKERS = {
   wave: 'waving', lost: 'confused', brb: 'be-right-back', 'yes-or-no': 'yes-or-no',
 };
 const STICKER_NAMES = new Set(Object.keys(STICKERS));
+
+// The sticker waiting in the composer until Send (one per message, like Discord).
+let _chatSticker = null;
+
+// Same text the server stores (modules/stickers.py message_with_sticker).
+function stickerLine(name) { return `*sends a ${STICKERS[name]} Lumi sticker*`; }
+function messageWithSticker(text, name) {
+  return text ? `${text}\n${stickerLine(name)}` : stickerLine(name);
+}
+function stripStickerLine(text, name) {
+  const line = stickerLine(name);
+  return text.endsWith(line) ? text.slice(0, -line.length).trim() : text;
+}
+// Mirror of _is_chat_command in modules/socketIO.py: commands go without a sticker.
+function isChatCommand(text) {
+  const t = text.trim().toLowerCase();
+  return t.startsWith('!') || t.startsWith('set mood ') || t.startsWith('switch mood ')
+    || ['wipe memory', 'clear memory', 'reset memory'].includes(t);
+}
 
 // Lumi's emotion tags -> the sticker that matches her mood.
 const MOOD_STICKERS = {
@@ -1662,7 +1683,7 @@ function setupStickerPicker() {
     b.setAttribute('role', 'menuitem');
     b.title = label;
     b.innerHTML = `<img src="/web/stickers/${name}.webp" alt="${label}" loading="lazy">`;
-    b.addEventListener('click', () => { close(); sendSticker(name); });
+    b.addEventListener('click', () => { close(); stageSticker(name); });
     box.appendChild(b);
   }
   const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -1678,16 +1699,13 @@ function setupStickerPicker() {
   });
 }
 
-async function sendSticker(name) {
+// Picking a sticker puts it in the composer; it goes out with your words on Send.
+// Picking another one swaps it.
+function stageSticker(name) {
   if (!STICKER_NAMES.has(name)) return;
-  // Same shape the server stores (modules/stickers.py), so the next poll matches.
-  appendLocalMessage({ role: 'user', content: `*sends a ${STICKERS[name]} Lumi sticker*`, sticker: name });
-  try {
-    await api('/api/chat/send', { method: 'POST', body: { sticker: name }, csrf: true });
-    refreshHistory();
-  } catch (err) {
-    appendLocalMessage({ role: 'system', content: `Failed to send: ${err.message}` });
-  }
+  _chatSticker = name;
+  renderAttachmentChips();
+  $('#chat-input')?.focus();
 }
 
 const CANONICAL_TAGS = new Set([
@@ -1858,6 +1876,29 @@ function renderAttachmentChips() {
   if (!el) return;
   el.innerHTML = '';
 
+  if (_chatSticker) {
+    const chip = document.createElement('div');
+    chip.className = 'chat-attachment-chip chat-sticker-chip';
+    const img = document.createElement('img');
+    img.src = `/web/stickers/${_chatSticker}.webp`;
+    img.alt = `${STICKERS[_chatSticker]} sticker`;
+    const label = document.createElement('span');
+    label.className = 'chat-attachment-label';
+    label.textContent = `${STICKERS[_chatSticker]} sticker`;
+    const remove = document.createElement('button');
+    remove.className = 'chat-attachment-remove';
+    remove.textContent = '×';
+    remove.title = 'Remove sticker';
+    remove.setAttribute('aria-label', 'Remove sticker');
+    remove.addEventListener('click', () => {
+      _chatSticker = null;
+      renderAttachmentChips();
+      $('#chat-input')?.focus();
+    });
+    chip.append(img, label, remove);
+    el.appendChild(chip);
+  }
+
   for (let i = 0; i < _chatAttachments.length; i++) {
     const a = _chatAttachments[i];
     const chip = document.createElement('div');
@@ -1910,7 +1951,9 @@ async function sendChat() {
   const text = input.value.trim();
 
   const ready = _chatAttachments.filter(a => a.ready && !a.error);
-  if (!text && !ready.length) return;
+  // A command goes alone; a staged sticker waits for the next message.
+  const sticker = _chatSticker && !isChatCommand(text) ? _chatSticker : null;
+  if (!text && !ready.length && !sticker) return;
 
   if (_chatAttachments.some(a => !a.ready)) {
     if (!confirm('Some files are still uploading. Send anyway?')) return;
@@ -1926,11 +1969,13 @@ async function sendChat() {
   input.value = '';
   input.style.height = 'auto';
   _chatAttachments.length = 0;
+  if (sticker) _chatSticker = null;
   renderAttachmentChips();
 
   // Same shape /api/history returns, so the next poll sees a matching
   // prefix and appends rather than redrawing everything.
-  const localMsg = { role: 'user', content: text };
+  const localMsg = { role: 'user', content: sticker ? messageWithSticker(text, sticker) : text };
+  if (sticker) localMsg.sticker = sticker;
   if (payloadAttachments.length) {
     localMsg.attachments =
       payloadAttachments.map(a => ({ name: a.name, kind: a.kind }));
@@ -1940,7 +1985,7 @@ async function sendChat() {
   try {
     await api('/api/chat/send', {
       method: 'POST',
-      body: { text, attachments: payloadAttachments },
+      body: { text, attachments: payloadAttachments, ...(sticker ? { sticker } : {}) },
       csrf: true,
     });
     refreshHistory();

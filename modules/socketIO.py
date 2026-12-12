@@ -84,7 +84,7 @@ from constants import (PATIENCE, HOST, WORKSPACE_ROOT, LUMI_VERSION,
                        TRUST_CLOUDFLARE_ACCESS, STREAMING_ENABLED,
                        OBS_SUBTITLES_ENABLED, OBS_SUBTITLE_FILE)
 from modules.user_auth import UserDB
-from modules.stickers import clean_sticker, sticker_text
+from modules.stickers import clean_sticker, message_with_sticker
 
 # Windows' mimetypes table may not know WebP (chat stickers are .webp).
 mimetypes.add_type("image/webp", ".webp")
@@ -1196,14 +1196,16 @@ class SocketIOServer:
 
         text = (body.get("text") or "").strip()
         attachments = body.get("attachments") or []
-        # A sticker from the chat's picker (modules/stickers.py): stored as words
-        # the model reads, plus the name the chat draws.
+        # A sticker from the chat's picker (modules/stickers.py) goes with the message,
+        # like Discord: stored after its words as words the model reads, plus the name
+        # the chat draws. Commands go alone.
         sticker = clean_sticker(body.get("sticker"))
         if body.get("sticker") is not None and not sticker:
             return _json_error(400, "Unknown sticker.")
         if sticker:
-            text = sticker_text(sticker)
-            attachments = []
+            if _is_chat_command(text):
+                return _json_error(400, "Send commands without a sticker.")
+            text = message_with_sticker(text, sticker)
 
         if not text and not attachments:
             return _json_error(400, "Empty message.")

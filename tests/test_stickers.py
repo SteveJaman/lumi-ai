@@ -2,7 +2,7 @@
 import os
 import re
 
-from modules.stickers import STICKERS, clean_sticker, sticker_text
+from modules.stickers import STICKERS, clean_sticker, message_with_sticker, sticker_text
 from tests.conftest import LOCAL
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +38,7 @@ def test_send_sticker_stores_words_and_name(live_lumi):
         csrf = await live.register()
         h = {"Origin": LOCAL, "X-CSRF-Token": csrf}
         live.srv.signals.history = []
-        r = await live.local.post("/api/chat/send", json={"sticker": "smug", "text": "ignored"}, headers=h)
+        r = await live.local.post("/api/chat/send", json={"sticker": "smug"}, headers=h)
         assert r.status == 200
         entry = live.srv.signals.history[-1]
         assert entry["role"] == "user"
@@ -59,3 +59,44 @@ def test_unknown_sticker_is_refused(live_lumi):
         assert r.status == 400
         assert live.srv.signals.history == []
     live_lumi(scenario)
+
+
+def test_message_with_sticker_keeps_the_words_first():
+    assert message_with_sticker("  nice one ", "smug") == "nice one\n*sends a smug Lumi sticker*"
+    assert message_with_sticker("", "wave") == "*sends a waving Lumi sticker*"
+
+
+def test_sticker_goes_out_with_the_message_and_its_files(live_lumi):
+    async def scenario(live):
+        csrf = await live.register()
+        h = {"Origin": LOCAL, "X-CSRF-Token": csrf}
+        live.srv.signals.history = []
+        att = {"name": "notes.txt", "kind": "text", "text": "hi", "stored_path": ""}
+        r = await live.local.post("/api/chat/send", headers=h,
+                                  json={"text": "look at this", "sticker": "curious", "attachments": [att]})
+        assert r.status == 200
+        entry = live.srv.signals.history[-1]
+        assert entry["content"] == "look at this\n*sends a curious Lumi sticker*"
+        assert entry["sticker"] == "curious"
+        assert entry["attachments"][0]["name"] == "notes.txt"
+        assert len(live.srv.signals.history) == 1        # one message, not two
+    live_lumi(scenario)
+
+
+def test_commands_go_without_a_sticker(live_lumi):
+    async def scenario(live):
+        csrf = await live.register()
+        h = {"Origin": LOCAL, "X-CSRF-Token": csrf}
+        live.srv.signals.history = []
+        r = await live.local.post("/api/chat/send", json={"text": "!agent_on", "sticker": "happy"}, headers=h)
+        assert r.status == 400
+        assert live.srv.signals.history == []
+    live_lumi(scenario)
+
+
+def test_web_chat_stages_stickers_instead_of_sending_them():
+    js = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    assert "sendSticker(" not in js
+    assert "stageSticker(name)" in js
+    # The page builds the same text the server stores, so the next poll matches.
+    assert "`${text}\\n${stickerLine(name)}`" in js

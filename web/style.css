@@ -1064,6 +1064,22 @@ html[data-theme="dark"] .msg.user .msg-avatar {
   font-family: var(--font-mono);
   max-width: 320px;
 }
+/* A sticker waiting to go with the message: a tile with its picture, × in the corner. */
+.chat-attachment-chip.chat-sticker-chip {
+  position: relative;
+  padding: 6px;
+  border-radius: 14px;
+}
+.chat-sticker-chip img { width: 72px; height: 72px; object-fit: contain; display: block; }
+.chat-sticker-chip .chat-attachment-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+}
+.chat-sticker-chip .chat-attachment-remove {
+  position: absolute; top: -6px; right: -6px;
+  width: 22px; height: 22px;
+  background: var(--bg-elev); border: 1px solid var(--border); color: var(--text);
+}
+.chat-sticker-chip .chat-attachment-remove:hover { color: var(--error-text); border-color: var(--error-border); }
 .chat-attachment-chip.uploading { opacity: 0.6; }
 .chat-attachment-chip.error {
   border-color: var(--error-border);
