@@ -3466,6 +3466,13 @@ class Prompter:
 
         print(f"\n{GRAY}[Lumi wants to use tool: {name}({arguments})]{RESET}")
 
+        if name in ("run_command", "run_in_terminal"):
+            # A command that would be refused anyway is refused before anyone is asked.
+            from modules.agent_tools import command_refusal
+            refusal = command_refusal((arguments or {}).get("command", ""), name)
+            if refusal:
+                return refusal
+
         if name in CONFIRM_REQUIRED_TOOLS:
             if self._harness_yolo_active() and name in _YOLO_TOOLS:
                 # LUMI_AGENT_YOLO=1 inside a harness run: the harness's PreToolUse

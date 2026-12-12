@@ -152,6 +152,16 @@ by `task_next` and don't keep a run going. "continue" adds nothing: it un-parks 
   c. No progress in 5 consecutive cycles → `stagnant`. Progress is a mutating tool, or any
      other tool call that succeeded and isn't just looking (`spotify_play`,
      `click_button`…; reads, searches and "now playing" don't count; `is_progress`).
+     If the open task's tools did succeed (she searched and read but never wrote the
+     answer), the harness first makes the `FINAL_ANSWER_PROMPT` call and finishes the task
+     with that answer (`forced_finishes`); only an empty answer ends the run `stagnant`.
+  - A reply that only copies the task line back ("… (acceptance: …)", `echoes_task`) is
+    never her answer. A `task_fail` on this run's own request, before any work tool ran,
+    whose reason says it was only conversation (`is_only_chat`) gets one no-tools call
+    (`CHAT_REPLY_PROMPT`) and finishes the task with that chat reply.
+  - `run_command` / `run_in_terminal` calls that would be refused anyway (Linux-only, not
+    allowlisted, metacharacters; `agent_tools.command_refusal`) are refused before the
+    approval prompt, and a refused web fetch points to `web_search`.
   d. `max_safety_steps = 200` → `safety_cap`.
   e. Wall-clock budget (default 2 h) → `time_budget`.
 - Every termination is logged (session id, reason, steps, duration) to `data/tasks/sessions.log`.
