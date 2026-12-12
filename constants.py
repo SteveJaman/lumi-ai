@@ -545,6 +545,20 @@ def _voice_emotion_prompt_from_profile(profile_dict):
 #     is used directly and <host> is substituted here instead — the
 #     draft came from the editor and still contains placeholders.
 # =======================================================
+def example_dialogue_note(ai_name, host_name):
+    """The line before the example dialogues. They are written as a script with name
+    labels; without this the chat model copied the format, opening replies with
+    "Lumi:" and writing the other person's lines too."""
+    ai_name = (ai_name or "Lumi").split()[0]      # the scripts say "Lumi:", not her full name
+    return (
+        "[How to read the example dialogues]\n"
+        f"They are scripts that show how you sound: \"{ai_name}:\" marks your lines and "
+        f"\"{host_name}:\" marks theirs. A real reply is only your own next line, in first "
+        f"person: never start it with \"{ai_name}:\" or any name label, never write "
+        f"{host_name}'s side, and never call yourself {ai_name}."
+    )
+
+
 def build_system_prompt(host_name=None, profile_dict=None):
     """Build the full system prompt for the given host name.
 
@@ -674,6 +688,7 @@ def build_system_prompt(host_name=None, profile_dict=None):
 
     # --- Voice emotion prompt ---
     voice_emotion_prompt = _voice_emotion_prompt_from_profile(profile_dict)
+    example_note = example_dialogue_note(ai_name, host_name)
 
     prompt = f"""You are {ai_name}, {host_name}'s deadpan, smug AI VTuber companion.
 
@@ -776,6 +791,8 @@ write your own name in a reply, stop and rewrite it as "I".
 [Voice Emotion Tags]
 {voice_emotion_prompt}
 
+{example_note}
+
 [Example Dialogue — Roommate / Tsundere]
 {example_dialogue}
 
@@ -863,6 +880,7 @@ def build_chat_system_prompt(host_name=None, profile_dict=None, examples=True):
         "[Rules]\n" + "\n".join(rules) if rules else "",
     ]
     if examples:
+        sections.append(example_dialogue_note(ai_name, host_name))
         for title, key in (("Roommate / Tsundere", "example_dialogue"),
                            ("Vulnerability & Continuity", "example_dialogue_extra"),
                            ("Duo / Partner-in-Crime", "example_dialogue_duo")):

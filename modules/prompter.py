@@ -507,10 +507,66 @@ _DANGLING = frozenset(
     "me my i i'm is was are be been like just than as if when your their".split())
 
 
+def _host_name():
+    try:
+        import constants
+        return constants.HOST.name or "User"
+    except Exception:
+        return "User"
+
+
+# The example dialogues in her prompt are scripts ("Lumi: ...", "Anthony: ..."), and the chat
+# model copied them: replies opened with "Lumi:", or went on to write the user's next line.
+def _her_names():
+    """Her name as a regex: full ("Lumi Voidwright") or first ("Lumi")."""
+    full = (AI_NAME or "Lumi").strip()
+    return "|".join(re.escape(n) for n in dict.fromkeys([full, full.split()[0]]))
+
+
+def _own_label():
+    return re.compile(rf"(^|\n)([ \t]*(?:\[[^\]\n]{{1,40}}\][ \t]*)*)(?:{_her_names()})[ \t]*:[ \t]*", re.I)
+
+
+def _other_speaker():
+    """Where the reply starts a line for someone else ("Anthony:", "User:", "You:")."""
+    names = "|".join(re.escape(n) for n in {_host_name(), "User", "You", "Human", "Me"})
+    return re.compile(rf"(?:^|\n|(?<=[.!?…\]\"'])[ \t]+)[ \t]*(?:{names})[ \t]*:", re.I)
+
+
+def _drop_speaker_labels(text):
+    """Her reply without a leading "Lumi:" label, ending where it starts the other person's line."""
+    if not text:
+        return text
+    m = _other_speaker().search(text)
+    if m:
+        text = text[:m.start()]
+    return _own_label().sub(lambda m: m.group(1) + m.group(2), text)
+
+
+def _speaks_as_user(text):
+    """True when a reply talks TO her or ABOUT her by name ("Hey Lumi, ...", "focus, Lumi!",
+    "Lumi's not the chatty type"): the model wrote the user's side, or narrated her.
+    Introducing herself ("I'm Lumi.") doesn't count."""
+    body = _BRACKET_ANY.sub(" ", _drop_speaker_labels(text or ""))
+    name = f"(?:{_her_names()})"
+    if re.search(rf"\b(?:hey|hi|hello|ahem|oh|ok|okay|yo|listen|look|well|come on|thanks|thank you)[ ,]+{name}\b",
+                 body, re.I):
+        return True
+    if re.search(rf"\b{name}(?:'s|’s| is| was| has| isn't| doesn't| won't| would| thinks| feels| wants| likes)\b",
+                 body):
+        return True
+    for m in re.finditer(rf"\b{name}\b\s*[,!?]", body):
+        before = body[max(0, m.start() - 12):m.start()].lower()
+        if not re.search(r"(i'm|i am|it's|call me|name is|named)\s*$", before):
+            return True
+    return False
+
+
 def _clean_reply(text):
-    """Approved tags only, no emoji, tidy spaces. What gets shown, spoken
-    and stored: an invented tag ([glancing], [patience]) left in history
+    """Approved tags only, no emoji, tidy spaces, no "Lumi:" label. What gets shown,
+    spoken and stored: an invented tag ([glancing], [patience]) left in history
     gets copied on the next turns."""
+    text = _drop_speaker_labels(text or "")
     text = re.sub(r"<thought>.*?</thought>", "", text or "", flags=re.S | re.I)   # inner thoughts: never shown or spoken
     text = strip_slurs(_strip_emoji(_strip_non_canonical_tags(text)))
     # A tag only affects what follows it, so one at the very end is noise.
@@ -603,6 +659,9 @@ class _SpokenStream:
         # <thought>...</thought> blocks are taken out before anything is spoken (stage_directions.py).
         # Emotion tags are left to _extract_and_apply_emotions, which reads the whole reply.
         self._sd = _stage_directions.StageSplitter()
+        # A reply written as the user is held back once and asked again (see feed).
+        self.check_slip = True
+        self.role_slip = False
 
     @property
     def spoken(self):
@@ -617,15 +676,27 @@ class _SpokenStream:
         out = self._sd.feed(piece)
         self._thoughts(out.thoughts)
         self.text += out.spoken
+        # She started writing the other person's line ("Anthony: ..."): her reply ends there.
+        other = _other_speaker().search(self.text, self.done)
+        ended = other is not None
+        if ended:
+            self.text = self.text[:other.start()]
         pending = self.text[self.done:]
         parts = SENTENCE_SPLIT_PATTERN.split(pending)
-        if len(parts) < 2:
+        if len(parts) < 2 and not ended:
             return True
-        complete = pending[:len(pending) - len(parts[-1])]
+        complete = pending if ended else pending[:len(pending) - len(parts[-1])]
+        # Her first sentence talks to her by name ("Hey Lumi, ..."): the model is writing
+        # the user's side. Say nothing; the turn asks again (_run_chat_request).
+        if self.check_slip and not self.done and _speaks_as_user(complete):
+            self.role_slip = self.stopped = True
+            return False
         if self.max_sentences:
             complete = self._within_limit(complete)
         self.done += len(complete)
         self._say(complete)
+        if ended:
+            self.stopped = True
         return not self.stopped
 
     def _within_limit(self, chunk):
@@ -667,7 +738,7 @@ class _SpokenStream:
 
     def _say(self, chunk):
         for sentence in SENTENCE_SPLIT_PATTERN.split(chunk):
-            sentence = sentence.strip()
+            sentence = _drop_speaker_labels(sentence).strip()
             if not sentence or re.fullmatch(r"\(.*\)", sentence):
                 continue
             self.prompter._push_to_tts(sentence)
@@ -1959,6 +2030,10 @@ class Prompter:
             expanded["role"] = role
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
+                # An earlier reply written as the user ("Hey Lumi, ...") would teach the
+                # model to do it again.
+                if _speaks_as_user(expanded["content"]):
+                    continue
             messages.append(expanded)
         if pending_user is not None:
             messages.append({"role": "user", "content": pending_user})
@@ -2116,11 +2191,14 @@ class Prompter:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, chat_vision.look, question)
 
-    async def _run_chat_request(self, req, latest_user_text, tier, recover=True, tools_ok=True):
+    async def _run_chat_request(self, req, latest_user_text, tier, recover=True, tools_ok=True,
+                                slip_retry=True):
         """Run one conversational request (streamed when local) and return the reply.
         recover: if a Claude call is refused for account reasons (no credit, bad
         key), offer Claude Code or answer locally instead of failing the turn.
-        tools_ok: the screen-look tool may be offered (not on the follow-up call)."""
+        tools_ok: the screen-look tool may be offered (not on the follow-up call).
+        slip_retry: a reply written as the user ("Hey Lumi, ...") is held back and
+        asked for once more (not on that second call)."""
         model, label, think_flag = req["model"], req["label"], req["think"]
         keep_alive, messages, options = req["keep_alive"], req["messages"], req["options"]
         reply_cap = req["reply_cap"]
@@ -2130,6 +2208,7 @@ class Prompter:
 
         print(f"{GRAY}Thinking (conversational, {label})...{RESET}")
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
+        stream.check_slip = slip_retry
 
         def _call():
             kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
@@ -2191,6 +2270,17 @@ class Prompter:
                 follow.append({"role": "tool", "name": chat_vision.TOOL_NAME, "content": seen})
             return await self._run_chat_request(dict(req, messages=follow), latest_user_text,
                                                 tier, recover=False, tools_ok=False)
+
+        if stream.role_slip:
+            # Nothing was said or shown; ask once more, as herself.
+            host = _host_name()
+            print(f"{GRAY}[Chat] Reply was written as {host}; asking again.{RESET}")
+            note = {"role": "system", "content": (
+                f"Your draft talked to {AI_NAME} by name, as if you were {host}. You ARE {AI_NAME}. "
+                f"Write only your own reply to {host}, in first person, with no name label.")}
+            return await self._run_chat_request(dict(req, messages=list(messages) + [note]),
+                                                latest_user_text, tier, recover=False,
+                                                tools_ok=tools_ok, slip_retry=False)
 
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
