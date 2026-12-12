@@ -305,3 +305,68 @@ def test_task_complete_without_an_id_completes_the_open_task(env):
     h = make(Script([call("task_complete", result="All set.")]))
     res = run(h, "say hi")
     assert res.termination_reason == "task_complete" and store.list()[0]["status"] == "done"
+
+
+# ---- field log 2026-12-12: chat, a copied task line, reading without answering ----
+
+def test_task_fail_on_plain_chat_becomes_a_chat_reply(env):
+    """'no I just had to update some stuff' was added as a task; the model called
+    task_fail ('casual conversation, no action needed') and the user saw 'I couldn't
+    finish that'. Now she answers it."""
+    store, dispatched, make, tmp = env
+    no_tools = []
+
+    def reply(messages):
+        no_tools.append(messages[-1]["content"])
+        return text("Fair. Hope the update didn't break anything.")
+
+    s = Script([call("task_fail", id=1, reason="User's message was casual conversation; no concrete action needed."),
+                reply])
+    res = run(make(s), "no I just had to update some stuff")
+    assert res.termination_reason == "task_complete"
+    assert res.final_text == "Fair. Hope the update didn't break anything."
+    assert "just conversation" in no_tools[0]
+    assert store.list()[0]["status"] == "done"
+
+
+def test_a_real_failure_is_still_a_failure(env):
+    store, dispatched, make, tmp = env
+    s = Script([call("web_search", query="x"),
+                call("task_fail", id=1, reason="casual mention aside, the site is down")])
+    res = run(make(s), "check the site")
+    assert res.termination_reason == "task_failed"      # she worked on it: not chat
+
+
+def test_a_copy_of_the_task_line_is_not_her_answer(env):
+    """After reading the recipe she replied 'Okay then give me the recipe to make Banh Xeo
+    (acceptance: The user's request is fulfilled.)', and that closed the task."""
+    store, dispatched, make, tmp = env
+    s = Script([call("web_search", query="banh xeo recipe"),
+                text("Okay then give me the recipe to make Banh Xeo (acceptance: The user's request is fulfilled.)"),
+                text("Okay then give me the recipe to make Banh Xeo"),
+                text("Banh xeo: rice flour, turmeric, coconut milk; fry thin with pork, shrimp and bean sprouts.")])
+    res = run(make(s), "okay then give me the recipe to make Banh Xeo")
+    assert res.termination_reason == "task_complete"
+    assert res.final_text.startswith("Banh xeo: rice flour")
+    assert "acceptance" not in res.final_text
+
+
+def test_reading_without_answering_ends_in_an_answer_not_stagnant(env):
+    """She searched and read three pages but never wrote the recipe: stagnant. Now the
+    harness asks once for the answer from what she read."""
+    store, dispatched, make, tmp = env
+    s = Script([call("task_next")] + [call("browse_url", url=f"https://r{i}.example") for i in range(4)]
+               + [text("Whisk rice flour, turmeric and coconut milk; fry thin, fill with pork and shrimp.")])
+    h = make(s)
+    res = run(h, "give me the recipe to make Banh Xeo")
+    assert res.termination_reason == "task_complete"
+    assert res.final_text.startswith("Whisk rice flour")
+    assert h.forced_finishes == 1
+
+
+def test_echo_check():
+    from modules.harness.loop import echoes_task
+    task = {"description": "okay then give me the recipe to make Banh Xeo"}
+    assert echoes_task("Okay then give me the recipe to make Banh Xeo.", task)
+    assert echoes_task("Anything at all (acceptance: n/a)", task)
+    assert not echoes_task("Here's the recipe to make Banh Xeo: ...", task)

@@ -57,3 +57,13 @@ def test_safe_path_strips_leading_slashes():
     # inside the workspace, not at filesystem root.
     p = _safe_path("/modules/memory.py")
     assert p.startswith(os.path.abspath(WORKSPACE_ROOT))
+
+def test_command_refusal_is_known_before_running():
+    """The approval card was shown for commands run_command then refused (metacharacters,
+    Linux-only): command_refusal answers first, and web fetches point to web_search."""
+    from modules.agent_tools import command_refusal
+    r = command_refusal("python -c \"import requests; print(requests.get('https://x.test').text)\" 2>/dev/null || echo no")
+    assert r.startswith("Error: shell metacharacters") and "web_search" in r
+    assert command_refusal("find . -name x").startswith("Error: this command is Linux-only")
+    assert command_refusal("git status") is None
+    assert command_refusal("git status", "run_in_terminal") is None

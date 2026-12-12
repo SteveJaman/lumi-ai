@@ -910,7 +910,32 @@ def search_files(query, path="."):
     return f"Matches for '{query}':\n" + "\n".join(matches)
 
 
-def run_command(command):
+# A command that tries to fetch a web page: a run_command refusal points to the web tools.
+_WEB_FETCH_COMMAND = re.compile(
+    r"requests\.(get|post)|urllib|httpx|\bcurl\b|\bwget\b|Invoke-WebRequest|Invoke-RestMethod|\biwr\b|https?://",
+    re.IGNORECASE)
+WEB_TOOLS_HINT = (" To look something up online, call web_search (then browse_url on a result) "
+                  "instead of a command.")
+
+
+def command_refusal(command, tool="run_command"):
+    """The error run_command / run_in_terminal would give without running anything
+    (Linux-only, not allowlisted, private data, shell metacharacters), else None. The
+    approval gate asks this first, so the user is never asked about a doomed command."""
+    if not command or not str(command).strip():
+        return "No command given."
+    if tool == "run_in_terminal":
+        out = run_in_terminal(command, check_only=True)
+    else:
+        out = run_command(command, check_only=True)
+    if out is None:
+        return None
+    if _WEB_FETCH_COMMAND.search(str(command)):
+        out += WEB_TOOLS_HINT
+    return out
+
+
+def run_command(command, check_only=False):
     if not command or not command.strip():
         return "No command given."
 
@@ -955,6 +980,9 @@ def run_command(command):
             "redirection, ask the user to run the command manually."
         )
 
+    if check_only:
+        return None
+
     try:
         # Same as subprocess.run(capture_output=True), but each line is also
         # streamed to the web client's Terminal tab (modules/workspace.py).
@@ -975,7 +1003,7 @@ def run_command(command):
     return f"Exit code {returncode}\n{output.strip()}"
 
 
-def run_in_terminal(command):
+def run_in_terminal(command, check_only=False):
     """Spawns a new visible Windows terminal window running `command`."""
     if not command or not command.strip():
         return "No command given."
@@ -1000,6 +1028,9 @@ def run_in_terminal(command):
             "Error: shell metacharacters are not permitted in "
             "run_in_terminal."
         )
+
+    if check_only:
+        return None
 
     try:
         subprocess.Popen(

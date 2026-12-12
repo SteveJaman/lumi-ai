@@ -46,8 +46,9 @@ from modules.harness.tasks import (
 # that sentence belongs.
 CONTINUE_PROMPT = ("You replied with text, not a tool call. If the request is done, call "
                    "`task_complete` now and put your message to the user in `result` (it is shown "
-                   "to them as your reply). Otherwise call the tool for the next concrete action, "
-                   "or `task_fail` with the reason.")
+                   "to them as your reply). If the user is only chatting, that is done too: call "
+                   "`task_complete` with your chat reply in `result`. Otherwise call the tool for "
+                   "the next concrete action, or `task_fail` with the reason.")
 RESUME_WORDS = ("continue", "resume", "keep going", "go on", "carry on")
 
 # Stagnation counts cycles without progress. Progress is a mutating tool, or any
@@ -72,8 +73,9 @@ TOOL_THEN_TEXT_PROMPT = ("Tool executed. If the task is done, you MUST call `tas
 # Sent with no tools offered, once, when the model has stalled after its tool work
 # succeeded: it can only answer in text, so it writes the reply the task finishes with.
 FINAL_ANSWER_PROMPT = ("The tool results above are all you get. Write your final answer to the "
-                       "user now, in one to three plain sentences, using those results. No tool "
-                       "calls, no plans, no questions.")
+                       "user now, in plain text, using those results: a few sentences for a simple "
+                       "question, the whole thing (every ingredient and step, say) when they asked "
+                       "for a recipe, list or instructions. No tool calls, no plans, no questions.")
 
 # The harness's and prompter's own status lines. A small model copies them out of
 # chat history; they are never her finishing reply.
@@ -85,6 +87,34 @@ _UNFINISHED = re.compile(
     r"\b(i'?ll|i will|i'?m going to|i am going to|gonna|let me|about to|next,? i|first,? i|"
     r"one (sec|second|moment)|give me (a|one|just one)|hold on|bear with me|working on it|"
     r"looking into|still (need|have) to|i need to|i have to|trying to)\b", re.I)
+
+
+# Sent with no tools offered when the model calls task_fail on a message that was
+# only conversation: nothing needed doing, so she just answers it.
+CHAT_REPLY_PROMPT = ("The user's last message is just conversation; nothing needs doing. Reply to "
+                     "it now, in character, in one to three sentences. No tool calls.")
+
+# task_fail reasons that mean "this was only chat", not "I couldn't do it".
+_ONLY_CHAT = re.compile(
+    r"\b(casual|conversation(al)?|small\s*talk|chit[- ]?chat|greeting|just chatting|social|"
+    r"no (actual |concrete |real |specific |actionable )?(task|request|action|question)s?|"
+    r"not an? (actual |real )?(task|request)|nothing (to do|actionable)|no action (is )?needed)\b", re.I)
+
+
+def is_only_chat(reason):
+    return bool(_ONLY_CHAT.search(reason or ""))
+
+
+def echoes_task(text, task):
+    """True when a reply only copies the harness's task line back ("Okay then give me
+    the recipe (acceptance: ...)"): a small model does this after compaction. Never a reply."""
+    t = " ".join((text or "").split()).lower()
+    if not t:
+        return False
+    if "(acceptance:" in t or "acceptance criteria:" in t:
+        return True
+    desc = " ".join(str((task or {}).get("description") or "").split()).lower()
+    return bool(desc) and t.rstrip(".!") == desc.rstrip(".!")
 
 
 def sounds_unfinished(text):
@@ -324,11 +354,28 @@ class AgentHarness:
         except Exception:
             return None
         text = (getattr(resp, "content", "") or "").strip()
-        if not text or any(note in text for note in _HARNESS_NOTES):
+        if not text or any(note in text for note in _HARNESS_NOTES) or echoes_task(text, self.store.current()):
             return None
         try:
             if self.recover_fn and self.recover_fn(text):
                 return None                       # still trying to call a tool
+        except Exception:
+            pass
+        return text
+
+    async def _chat_reply(self):
+        """A chat reply (no tools) for a message that was only conversation; None if empty."""
+        msgs = self.messages + [{"role": "system", "content": CHAT_REPLY_PROMPT}]
+        try:
+            resp = await _maybe_await(self.chat_fn(msgs, None))
+        except Exception:
+            return None
+        text = (getattr(resp, "content", "") or "").strip()
+        if not text or any(note in text for note in _HARNESS_NOTES):
+            return None
+        try:
+            if self.recover_fn and self.recover_fn(text):
+                return None
         except Exception:
             pass
         return text
@@ -339,6 +386,20 @@ class AgentHarness:
         if name in self.native:
             return await _maybe_await(self.native[name](args))
         return await _maybe_await(self.dispatch_fn(name, args))
+
+    async def _finish_stalled(self, target, acted_for):
+        """No progress for a while, but the task's tools did succeed (she searched and
+        read): finish the task with a written answer from those results. Returns the
+        answer, or None (then the run ends as stagnant)."""
+        if target is None or acted_for != target["id"]:
+            return None
+        forced = await self._forced_finish()
+        if not forced:
+            return None
+        self.store.complete(target["id"], forced)
+        self.forced_finishes += 1
+        self.messages.append({"role": "assistant", "content": forced})
+        return forced
 
     def _tool_message(self, name, result):
         """Truncate first (full output to tool_outputs/), then build the history message."""
@@ -358,6 +419,7 @@ class AgentHarness:
         text_only_streak = 0
         acted_for = None              # task id whose real work (a non-task tool) succeeded
         last_step_had_tools = False   # the previous model step called a non-task tool
+        worked_this_run = False       # any non-task tool was called this run
         resumed = self.store.current()
         worked_on = resumed["id"] if resumed else None   # the last task this run worked on
         cycles_since_mutation = 0
@@ -406,6 +468,8 @@ class AgentHarness:
                 text_only_streak += 1
                 cycles_since_mutation += 1
                 self.messages.append({"role": "assistant", "content": content})
+                if echoes_task(content, self._open_task(goal_task)):
+                    content = ""                  # a copy of the task line is no reply
                 if content:
                     final_text = content
                 if not self.store.has_open():
@@ -447,6 +511,14 @@ class AgentHarness:
                     self.messages.append({"role": "user", "content": CONTINUE_PROMPT})
                 last_step_had_tools = False
                 if cycles_since_mutation >= self.stagnation_cycles:
+                    done = await self._finish_stalled(target, acted_for)
+                    if done:
+                        final_text, last_resolution, acted_for = done, "task_complete", None
+                        cycles_since_mutation = 0
+                        if self.store.peek_next() is None:
+                            reason = "task_complete"
+                            break
+                        continue
                     reason = "stagnant"
                     break
                 continue
@@ -467,6 +539,17 @@ class AgentHarness:
                 self.tool_call_count += 1
                 if name in ("task_complete", "task_fail"):
                     args = self._resolve_task_id(args, goal_task)
+                if (name == "task_fail" and goal_task is not None and not worked_this_run
+                        and str(args.get("id", goal_task["id"])) == str(goal_task["id"])
+                        and is_only_chat(str(args.get("reason") or ""))):
+                    # "Nothing to do, it was just chat": that's a reply, not a failure.
+                    reply = await self._chat_reply()
+                    if reply:
+                        self.store.complete(goal_task["id"], reply)
+                        self.finished_by_reply += 1
+                        self.messages.append(self._tool_message(name, "Answered as conversation."))
+                        resolved, acted_for, last_resolution, final_text = True, None, "task_complete", reply
+                        continue
                 allowed, deny_reason = self.hooks.pre_tool_use(name, args, self.session_id)
                 if not allowed:
                     self.messages.append(self._tool_message(
@@ -484,6 +567,8 @@ class AgentHarness:
                 self.messages.append(self._tool_message(name, result))
                 if is_progress(name, failed, self.mutating):
                     mutated = True
+                if name not in TASK_TOOL_NAMES:
+                    worked_this_run = True
                 if not failed and name not in TASK_TOOL_NAMES:
                     work_on = self._open_task(goal_task)
                     acted_for = work_on["id"] if work_on else acted_for
@@ -515,6 +600,15 @@ class AgentHarness:
                 break
             # ---- (c) stagnation ----
             if cycles_since_mutation >= self.stagnation_cycles:
+                # She found things (searches, pages) but never wrote the answer: ask for it.
+                done = await self._finish_stalled(self._open_task(goal_task), acted_for)
+                if done:
+                    final_text, last_resolution, acted_for = done, "task_complete", None
+                    cycles_since_mutation = 0
+                    if self.store.peek_next() is None:
+                        reason = "task_complete"
+                        break
+                    continue
                 reason = "stagnant"
                 break
 
