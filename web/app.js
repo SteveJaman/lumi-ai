@@ -1093,14 +1093,22 @@ function updateTypingIndicator() {
   avatar.appendChild(img);
   div.appendChild(avatar);
 
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+  const name = document.createElement('div');
+  name.className = 'msg-name';
+  name.textContent = 'Lumi';
+  body.appendChild(name);
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble thinking-bubble';
   bubble.innerHTML = `
+    <i class="msg-tail" aria-hidden="true"></i>
     <span class="dot-pulse">
       <span></span><span></span><span></span>
     </span>
   `;
-  div.appendChild(bubble);
+  body.appendChild(bubble);
+  div.appendChild(body);
   scroll.appendChild(div);
 
   _thinkingBubbleEl = div;
@@ -1562,14 +1570,20 @@ function syncMoodFromLatest() {
   if (tags.length) applyMoodAccent(tags);
 }
 
+// One chat row, laid out like a messenger: Lumi on the left with her picture and name (her
+// mood after it), you on the right; a sticker stands on its own under the words, not in a
+// bubble. Runs from the same sender group up in CSS (.msg + .msg): one picture, one tail.
 function buildChatMessage(msg, { animate = true } = {}) {
   const role = msg.role || 'assistant';
   const div = document.createElement('div');
   div.className = `msg ${role}` + (animate ? '' : ' msg-static');
 
-  const avatar = document.createElement('div');
-  avatar.className = 'msg-avatar';
+  const raw = String(msg.content || '');
+  const tags = extractTags(raw);
+
   if (role === 'assistant') {
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
     const img = document.createElement('img');
     img.src = '/web/Lumi.png';
     img.alt = '';
@@ -1578,28 +1592,31 @@ function buildChatMessage(msg, { animate = true } = {}) {
       avatar.textContent = '◆';
     };
     avatar.appendChild(img);
-  } else {
-    profile.paintAvatar(avatar, state.user?.display_name || '?');   // your photo, or your initial
+    div.appendChild(avatar);
   }
-  div.appendChild(avatar);
+
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+  if (role === 'assistant') {
+    const name = document.createElement('div');
+    name.className = 'msg-name';
+    name.textContent = 'Lumi';
+    if (tags.length) {
+      const mood = document.createElement('span');
+      mood.className = 'msg-mood';
+      mood.textContent = tags[0];
+      name.appendChild(mood);
+    }
+    body.appendChild(name);
+  }
 
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble';
-
-  const raw = String(msg.content || '');
-  const tags = extractTags(raw);
-
-  if (tags.length) {
-    const tagRow = document.createElement('div');
-    tagRow.className = 'msg-tags';
-    tags.forEach(t => {
-      const chip = document.createElement('span');
-      chip.className = 'tag';
-      chip.textContent = `[${t}]`;
-      tagRow.appendChild(chip);
-    });
-    bubble.appendChild(tagRow);
-  }
+  const tail = document.createElement('i');
+  tail.className = 'msg-tail';
+  tail.setAttribute('aria-hidden', 'true');
+  bubble.appendChild(tail);
+  let filled = false;
 
   const atts = msg.attachments;
   if (Array.isArray(atts) && atts.length) {
@@ -1616,6 +1633,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
       attRow.appendChild(badge);
     }
     bubble.appendChild(attRow);
+    filled = true;
   }
 
   const cleaned = raw.replace(
@@ -1630,18 +1648,10 @@ function buildChatMessage(msg, { animate = true } = {}) {
   const shown = role === 'user' && sticker ? stripStickerLine(cleaned, sticker) : cleaned;
   if (shown) {
     const text = document.createElement('span');
+    text.className = 'msg-text';
     text.textContent = shown;
     bubble.appendChild(text);
-  }
-  if (sticker) {
-    const img = document.createElement('img');
-    img.className = 'msg-sticker';
-    img.src = `/web/stickers/${sticker}.webp`;
-    img.alt = `${STICKERS[sticker]} sticker`;
-    img.title = STICKERS[sticker];
-    img.loading = 'lazy';
-    bubble.appendChild(img);
-    if (role === 'user' && !shown) div.classList.add('msg-sticker-only');
+    filled = true;
   }
 
   // What the host said was passed to Lumi in Minecraft as an order
@@ -1654,9 +1664,22 @@ function buildChatMessage(msg, { animate = true } = {}) {
     badge.textContent = `⛏️ Sent to Minecraft: ${msg.game_order}`;
     row.appendChild(badge);
     bubble.appendChild(row);
+    filled = true;
   }
 
-  div.appendChild(bubble);
+  if (filled) body.appendChild(bubble);
+  if (sticker) {
+    const img = document.createElement('img');
+    img.className = 'msg-sticker';
+    img.src = `/web/stickers/${sticker}.webp`;
+    img.alt = `${STICKERS[sticker]} sticker`;
+    img.title = STICKERS[sticker];
+    img.loading = 'lazy';
+    body.appendChild(img);
+    if (!filled) div.classList.add('msg-sticker-only');
+  }
+
+  div.appendChild(body);
   return div;
 }
 
