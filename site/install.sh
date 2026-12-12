@@ -61,7 +61,7 @@ fi
 
 if [ -d "$DIR/.git" ]; then
   say "Updating the existing install"
-  git -C "$DIR" fetch --tags --quiet origin
+  git -C "$DIR" fetch --tags --force --quiet origin
 else
   say "Downloading Lumi"
   mkdir -p "$(dirname "$DIR")"

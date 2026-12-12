@@ -87,7 +87,7 @@ def on_release_tag(runner=None) -> bool:
 
 
 def available(current: str, runner=None) -> Optional[str]:
-    git("fetch", "--tags", "--quiet", "origin", runner=runner)
+    git("fetch", "--tags", "--force", "--quiet", "origin", runner=runner)
     code, out = git("tag", "-l", "v*", runner=runner)
     return newest(out.splitlines(), current) if code == 0 else None
 

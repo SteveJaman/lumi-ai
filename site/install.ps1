@@ -46,7 +46,7 @@ if (-not $py) {
 
 if (Test-Path (Join-Path $Dir ".git")) {
     Say "Updating the existing install"
-    git -C $Dir fetch --tags --quiet origin
+    git -C $Dir fetch --tags --force --quiet origin
 } else {
     Say "Downloading Lumi"
     git clone --quiet $Repo $Dir
