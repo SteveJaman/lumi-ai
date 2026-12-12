@@ -26,7 +26,7 @@ label.
 | Spot | When | Where |
 |---|---|---|
 | `chat` | you sent a message in the last 45 s, or she's thinking or speaking | centre-bottom |
-| `coding` | the context watcher is on (Settings, `CONTEXT_WATCHER`) and a code editor (VS Code, Cursor, PyCharm…) is in front | top-right |
+| `coding` | the context watcher is on (Settings, AI & models, "Notice which app you’re in"; `CONTEXT_WATCHER`) and a code editor (VS Code, Cursor, PyCharm…) is in front | top-right |
 | `corner` | otherwise | bottom-right |
 
 The window title is read only while the context watcher is on, and only the spot

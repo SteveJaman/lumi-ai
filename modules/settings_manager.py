@@ -3,7 +3,7 @@ Settings backend (Phase 10.14).
 
 Owns three things:
   1. General settings that map onto top-level constants (TIMEZONE,
-     LLM_ENDPOINT). Writes go through a line patcher that preserves
+     LLM_ENDPOINT, CONTEXT_WATCHER). Writes go through a line patcher that preserves
      comments and formatting, same pattern as model_manager.
   2. Read-only info for the About tab (version, paths, model names,
      uptime, Python version).
@@ -148,6 +148,8 @@ def get_general() -> Dict[str, Any]:
         "fast_model_enabled": bool(FAST_MODEL_ENABLED),
         "python_version": platform.python_version(),
         "platform": platform.platform(),
+        # read live: the Settings switch changes it without a restart
+        "context_watcher": bool(getattr(constants, "CONTEXT_WATCHER", False)),
     }
 
 
@@ -179,6 +181,16 @@ def save_general(values: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
         url = url.rstrip("/")
         if url != LLM_ENDPOINT:
             patch["LLM_ENDPOINT"] = url
+
+    if "context_watcher" in values:
+        # The foreground window's title every 5 s (modules/context_watcher.py):
+        # scene presets and the desktop pet's coding spot. Read at call time,
+        # so the live rebind in _patch_constants is all it needs.
+        on = values["context_watcher"]
+        if not isinstance(on, bool):
+            return False, "context_watcher must be true or false."
+        if on != bool(getattr(constants, "CONTEXT_WATCHER", False)):
+            patch["CONTEXT_WATCHER"] = on
 
     if not patch:
         return True, None

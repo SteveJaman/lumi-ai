@@ -6,7 +6,7 @@ into a scene preset Lumi can use.
     foreground_title() -> str            the active window's title, sanitised and capped
     scene_for(title, hour, gaming) ->    "Gaming Mode" | "Focus Mode" | "Late Night Chill" | None
 
-Off unless the Settings toggle turns it on (CONTEXT_WATCHER in constants). Titles can
+Off unless turned on in Settings, AI, "Notice which app you’re in" (CONTEXT_WATCHER in constants). Titles can
 contain file names and private text, so they are cut to 120 characters, control
 characters are removed, and nothing is stored: the title only feeds the preset.
 """

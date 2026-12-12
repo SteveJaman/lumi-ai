@@ -6788,8 +6788,58 @@ function renderAiTab(panel, data) {
       }),
       settingsSaveRow('Applies from the next turn; no restart needed.'),
     ]),
+    settingsGroup('What Lumi notices', null, [buildContextWatcherField(data)]),
     settingsGroup('Running now', null, [info]),
   );
+}
+
+// Context watcher (CONTEXT_WATCHER, modules/context_watcher.py): saved at once,
+// live without a restart. PUT /api/settings/general {values: {context_watcher}}.
+function buildContextWatcherField(data) {
+  const wrap = document.createElement('div');
+  wrap.className = 'settings-field settings-toggle';
+
+  const text = document.createElement('div');
+  const lbl = document.createElement('div');
+  lbl.className = 'settings-label';
+  lbl.id = 'context-watcher-label';
+  lbl.textContent = 'Notice which app you’re in';
+  const h = document.createElement('div');
+  h.className = 'settings-field-help';
+  h.id = 'context-watcher-help';
+  h.textContent = 'Every 5 seconds Lumi reads the title of the window you’re using ' +
+    '(no screenshots) to set the mood, and her desktop pet moves to the top ' +
+    'right while you code. The title isn’t saved or sent anywhere.';
+  text.append(lbl, h);
+
+  const sw = document.createElement('label');
+  sw.className = 'switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = !!data.context_watcher;
+  input.setAttribute('aria-labelledby', 'context-watcher-label');
+  input.setAttribute('aria-describedby', 'context-watcher-help');
+  const knob = document.createElement('span');
+  knob.className = 'switch-slider';
+  sw.append(input, knob);
+  wrap.append(text, sw);
+
+  input.addEventListener('change', async () => {
+    input.disabled = true;
+    try {
+      const res = await api('/api/settings/general', {
+        method: 'PUT', csrf: true, body: { values: { context_watcher: input.checked } },
+      });
+      _settingsState.general = res.general;
+      input.checked = !!res.general.context_watcher;
+    } catch (e) {
+      input.checked = !input.checked;
+      alert(`Couldn't change this setting: ${e.message}`);
+    } finally {
+      input.disabled = false;
+    }
+  });
+  return wrap;
 }
 
 // Lumi Island (island/, a Tauri app): Lumi starts and stops it, so it
