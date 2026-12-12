@@ -2827,9 +2827,12 @@ class Prompter:
                     if line:
                         injections.append(f"[Screen Context]\n{line}")
                 else:
-                    title = ambient.current_window
-                    if title:
-                        injections.append(f"[Active window] {title}")
+                    from modules.context_watcher import describe_activity
+                    doing = describe_activity(ambient.current_window)
+                    if doing:
+                        injections.append(
+                            f"[What {_host_name()} has open] {doing}. Background only: "
+                            f"never read a window or page name out word for word.")
             except Exception:
                 pass
 

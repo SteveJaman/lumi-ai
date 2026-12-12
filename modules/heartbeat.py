@@ -75,11 +75,13 @@ RULES:
     - Something in the context (what he's doing, the time, your mood) reminded you of something specific.
 
 - ALWAYS anchor to something concrete in the context. "How's the coding going?" is bad —
-  it's generic. "Still stuck in prompter.py, or did you finally fix that regex?" is good —
-  it shows you noticed what he's doing.
+  it's generic. A good line names the specific thing he has open or talked about, so it
+  shows you noticed. Only mention what the context above actually says.
 - Spontaneous reasons should be used MORE often than reactive ones. A companion
   who only speaks when something is wrong is not good company.
 - Do NOT repeat a recent unprompted message. Vary the topic, phrasing, and reason.
+- Never read out a window title, page name or file path word for word. Say what he's
+  doing in a few casual words of your own.
 - When in doubt, lean toward speaking. Silence is a valid default, but
   perpetual silence is worse than occasional noise.
 
@@ -251,7 +253,8 @@ class Heartbeat(Module):
         """Return a readable description of what the user is doing.
         Uses the ambient module's cached VLM description when available,
         falls back to just the window title."""
-        title = self._get_active_window_title() or "(unknown window)"
+        from modules.context_watcher import describe_activity
+        title = describe_activity(self._get_active_window_title()) or "(unknown window)"
 
         ambient = getattr(self.signals, "ambient", None)
         if ambient:
@@ -453,6 +456,14 @@ class Heartbeat(Module):
                 # Reset the cooldown window even though we didn't speak —
                 # otherwise we'd re-ask every single tick, which wastes
                 # model calls and contributes nothing.
+                self._last_utterance_time = self._now()
+                continue
+
+            # She read the window title out instead of saying it in her own words: stay quiet
+            # this time rather than say it (context_watcher.leaks_title).
+            from modules.context_watcher import leaks_title
+            if leaks_title(response, self._get_active_window_title()):
+                hub_emit(self.signals, "heartbeat", "dropped: it read the window title out")
                 self._last_utterance_time = self._now()
                 continue
 

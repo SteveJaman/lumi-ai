@@ -307,7 +307,8 @@ class AmbientPerception(Module):
             age = time.time() - self.last_analysis_time
             if age > max_age:
                 return ""
-            window = self.current_window or "unknown window"
+            from modules.context_watcher import describe_activity
+            window = describe_activity(self.current_window) or "an unknown window"
             if age < 60:
                 age_str = f"{int(age)}s ago"
             else:
