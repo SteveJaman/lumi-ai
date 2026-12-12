@@ -4739,3 +4739,24 @@ body.ds-collapsed .nav-row > .nav-item { padding-right: 10px; }
   .nav-pins .nav-row > .nav-item { padding-right: 8px; }
   .nav-more-list .nav-row > .nav-item span { display: inline; }
 }
+
+/* ── Chat channels (modules/chat_channels.py) ─────────────────── */
+.chat-channels {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  padding: var(--s-2) var(--s-6);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.chat-channels:empty { display: none; }
+.chat-channel {
+  padding: 3px 10px; border-radius: var(--r-md);
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-muted, var(--text)); font: inherit; cursor: pointer;
+}
+.chat-channel .hash { opacity: 0.55; margin-right: 1px; }
+.chat-channel:hover { background: var(--bg-elev); color: var(--text); }
+.chat-channel.is-active { border-color: var(--border); background: var(--bg-elev); color: var(--text); font-weight: 600; }
+.chat-channel-note { margin-left: auto; opacity: 0.55; font-size: 0.92em; }
+.chat-channel-note.is-error { opacity: 1; color: var(--danger, #e66); }
+@media (max-width: 760px) { .chat-channel-note { display: none; } .chat-channels { padding: var(--s-2) var(--s-3); } }

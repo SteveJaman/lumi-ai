@@ -258,6 +258,7 @@
       case 'prefs': applyPrefs(msg.prefs); break;
       case 'chat_message': addMessage(msg.message); break;
       case 'chat_reset': loadChat(); break;
+      case 'channel_update': loadChannels(); break;    // switched on the web app or by !channel
       case 'approval_request':
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
           queue.push({ id: String(msg.id), tool: String(msg.tool || ''), preview: String(msg.preview || ''),
@@ -660,6 +661,33 @@
   async function loadChat() {
     try { msgs = (await req('get_chat', { limit: 40 })).messages; } catch (_) { return; }
     drawMsgs();
+    loadChannels();
+  }
+  // Chat channels (modules/chat_channels.py): each its own chat, the same memory and mood.
+  let channels = null;
+  function drawChannels() {
+    const bar = $('chan-bar');
+    bar.replaceChildren();
+    for (const c of (channels && channels.channels) || []) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chan';
+      b.textContent = `#${c.name}`;
+      b.setAttribute('aria-pressed', String(!!c.active));
+      b.addEventListener('click', () => switchChannel(c.name));
+      bar.append(b);
+    }
+  }
+  async function loadChannels() {
+    try { channels = await req('channels'); } catch (_) { return; }
+    drawChannels();
+  }
+  async function switchChannel(name) {
+    if (!channels || channels.active === name) return;
+    try {
+      const res = await req('channel_switch', { channel: name });
+      if (!res.ok) throw new Error(res.message);
+      channels = res; drawChannels();          // the chat itself reloads on chat_reset
+    } catch (e) { notice(e.message === 'offline' ? 'Lumi is offline.' : e.message, 'error'); }
   }
   function addMessage(m) {
     if (!m || msgs.some((x) => x.n === m.n)) return;

@@ -138,6 +138,7 @@ COMMANDS = {
         "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
+        "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
     },
     "Thinking": {
         "!think": "Show how hard Lumi thinks (low, medium or high)",
@@ -4250,6 +4251,8 @@ class Prompter:
         duet_agent.install_island()             # Tasks tab: background tasks, live browser
         from modules import daily_brief
         daily_brief.install_island()            # Home: the brief card
+        from modules import chat_channels
+        chat_channels.install_island(self.signals)    # chat tab: the channel bar
         while not self.signals.terminate:
             if self.signals.new_message and not self.signals.AI_thinking and not self.signals.AI_speaking:
                 self.signals.AI_thinking = True
@@ -4699,6 +4702,18 @@ class Prompter:
                             reply = "Only the host can give me background tasks."
                         else:
                             reply = duet_agent.command(stripped[len("!duet"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !channel [name]: chat channels (modules/chat_channels.py), host only
+                    if stripped_lower == "!channel" or stripped_lower.startswith("!channel "):
+                        from modules import chat_channels
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can switch channels."
+                        else:
+                            reply = chat_channels.command(self.signals, stripped[len("!channel"):])
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

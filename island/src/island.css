@@ -839,3 +839,10 @@ button.brief-item:hover { border-color: var(--line-hi); border-left-color: var(-
 .brief-set input[type="number"] { width: 64px; }
 .brief-hint { margin: 0; font-size: 10px; color: var(--mute); }
 .brief-card.fresh { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 18%, transparent); }
+
+/* ── Chat channels (modules/chat_channels.py) ─────────────────── */
+.chan-bar { display: flex; gap: 3px; padding: 0 0 6px; flex: none; }
+.chan-bar:empty { display: none; }
+.chan { padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--dim); font: 11px var(--mono); cursor: pointer; }
+.chan:hover { color: var(--text); background: rgba(92, 242, 210, 0.08); }
+.chan[aria-pressed="true"] { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, transparent); background: rgba(92, 242, 210, 0.08); }

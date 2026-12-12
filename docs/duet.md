@@ -107,23 +107,38 @@ Nothing fires in Gaming Mode or while she's talking; it waits until both are ove
 
 `LUMI_BRIEF=0` turns the scheduler off. Code: `modules/daily_brief.py`.
 
+## Chat channels
+
+The chat has four channels: **#general**, **#research**, **#coding** and **#gaming**. Each keeps
+its own conversation; her long-term memory and her mood are the same in all of them, so
+something she learned in #coding can come up in #general.
+
+Switch with the channel bar at the top of the web chat or of Lumi Island's chat tab (both follow
+each other), or in chat with `!channel coding` (`!channel` lists them). The phone can switch too.
+You can't switch while she's answering: wait for her reply.
+
+Outside #general, she gets one line saying what the channel is for: #research is thorough and
+says where facts come from, #coding is precise with code blocks, #gaming is light and playful.
+
+Voice, Discord and everything else that talks to her go into whichever channel is open.
+
+The open channel's messages are the usual chat history (`data/logs/chat_history.json`). The
+others are kept in `channel_history` in `data/tasks/duet_tasks.db`, along with which channel is
+open. Code: `modules/chat_channels.py`.
+
 ## Storage
 
-- `data/tasks/duet_tasks.db` (SQLite): `tasks`, `task_steps`, `standing_rules`, `channels`
-  (`#general`, `#research`, `#coding`, `#gaming`, for the channel switcher to come).
+- `data/tasks/duet_tasks.db` (SQLite, schema v2): `tasks`, `task_steps`, `standing_rules`,
+  `channels`, `channel_history` (each closed channel's chat) and `meta` (the open channel).
 - `data/tasks/duet/<id>.json`: each task's harness DAG.
 - `data/tasks/duet_reports/`: reports she saved, after you approved them.
 - `data/tasks/brief_settings.json`, `data/tasks/briefs.json`: brief times and the last 20 briefs.
 
 None of these are committed. `LUMI_DUET=0` turns the worker off.
 
-## Not yet
-
-- Channels in the chat sidebar.
-
 ## Tests
 
-    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py tests/test_daily_brief.py -q
+    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py tests/test_daily_brief.py tests/test_chat_channels.py -q
 
 They include a sample background research task: a fake model searches, reads a page, asks to
 save a report (approved, then declined) and finishes.

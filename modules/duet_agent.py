@@ -37,7 +37,7 @@ from modules.module import Module
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TASKS_DIR = os.path.join(ROOT, "data", "tasks")
 DB_PATH = os.path.join(TASKS_DIR, "duet_tasks.db")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 CHANNELS = ("general", "research", "coding", "gaming")
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
@@ -134,6 +134,14 @@ _MIGRATIONS = {
         name TEXT PRIMARY KEY, created REAL NOT NULL
     );
     """,
+    2: """
+    CREATE TABLE IF NOT EXISTS channel_history (       -- modules/chat_channels.py
+        channel TEXT PRIMARY KEY REFERENCES channels(name),
+        messages TEXT NOT NULL DEFAULT '[]',          -- the chat history while it isn't open
+        updated REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+    """,
 }
 
 
@@ -161,6 +169,35 @@ class Store:
             now = time.time()
             c.executemany("INSERT OR IGNORE INTO channels(name, created) VALUES (?, ?)",
                           [(n, now) for n in CHANNELS])
+
+    # -- chat channels (modules/chat_channels.py) --
+    def channel_history(self, channel: str) -> list:
+        with self._conn() as c:
+            row = c.execute("SELECT messages FROM channel_history WHERE channel = ?", (channel,)).fetchone()
+        try:
+            out = json.loads(row["messages"]) if row else []
+        except ValueError:
+            out = []
+        return out if isinstance(out, list) else []
+
+    def save_channel_history(self, channel: str, messages: list) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO channel_history(channel, messages, updated) VALUES (?, ?, ?) "
+                      "ON CONFLICT(channel) DO UPDATE SET messages = excluded.messages, updated = excluded.updated",
+                      (channel, json.dumps(list(messages), ensure_ascii=False), time.time()))
+
+    def channel_updated(self) -> dict:
+        with self._conn() as c:
+            return {r["channel"]: r["updated"] for r in c.execute("SELECT channel, updated FROM channel_history")}
+
+    def meta(self, key: str, default=None):
+        with self._conn() as c:
+            row = c.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_meta(self, key: str, value) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", (key, str(value)))
 
     # -- tasks --
     def add(self, goal: str, channel: str = "general") -> dict:

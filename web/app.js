@@ -985,6 +985,62 @@ async function cycleThinkingLevel() {
   }
 }
 
+// ── Chat channels (modules/chat_channels.py) ──────────────────────
+// #general, #research, #coding, #gaming: each its own chat, the same memory and mood.
+// The chat poll notices the swapped history by itself; this only draws the bar.
+let _channels = null;
+const CHANNEL_HELP = {
+  general: 'Everything else',
+  research: 'Looking things up properly',
+  coding: 'Code talk: precise, code blocks',
+  gaming: 'Games and banter',
+};
+
+function renderChannels() {
+  const bar = $('#chat-channels');
+  if (!bar || !_channels) return;
+  bar.replaceChildren();
+  for (const c of _channels.channels) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chat-channel' + (c.active ? ' is-active' : '');
+    b.setAttribute('aria-pressed', String(!!c.active));
+    b.title = CHANNEL_HELP[c.name] || '';
+    b.innerHTML = `<span class="hash">#</span>`;
+    b.append(document.createTextNode(c.name));
+    b.addEventListener('click', () => switchChannel(c.name));
+    bar.append(b);
+  }
+  const note = document.createElement('span');
+  note.className = 'chat-channel-note';
+  note.textContent = 'Shared memory and mood';
+  bar.append(note);
+}
+
+async function loadChannels() {
+  try { _channels = await api('/api/channels'); } catch { return; }
+  renderChannels();
+}
+
+async function switchChannel(name) {
+  if (!_channels || _channels.active === name) return;
+  try {
+    const res = await api('/api/channels', { method: 'POST', body: { channel: name }, csrf: true });
+    _channels = { active: res.active, channels: res.channels };
+    renderChannels();
+    _chatFp = null;
+    refreshHistory();
+  } catch (e) {
+    const bar = $('#chat-channels');
+    const note = bar && bar.querySelector('.chat-channel-note');
+    if (note) {
+      note.textContent = (e && e.message) || 'Couldn’t switch';
+      note.classList.add('is-error');
+      setTimeout(() => { note.classList.remove('is-error'); note.textContent = 'Shared memory and mood'; }, 3000);
+    }
+  }
+}
+
 let _thinkingBubbleEl = null;
 // Fingerprint of the newest history entry at the moment the current
 // thinking spell began (undefined = not thinking). A reply has landed
@@ -1233,6 +1289,7 @@ async function refreshHistory() {
 
     state.history = next;
     _chatFp = nextFp;
+    if (_channels) loadChannels();           // the chat changed: maybe switched on Island or by !channel
 
     if (canAppend) {
       appendNewMessages(next, prevLen);
@@ -1323,6 +1380,7 @@ async function renderChatView(main) {
           <div class="chat-bg-mood"></div>
         </div>
 
+        <nav class="chat-channels" id="chat-channels" aria-label="Chat channels"></nav>
         <div class="chat-scroll-wrap">
           <div class="chat-scroll" id="chat-scroll" aria-live="polite"></div>
           <button class="chat-jump is-away" id="chat-jump" type="button"
@@ -1374,6 +1432,7 @@ async function renderChatView(main) {
     state.history = visibleHistory(res.history);
   } catch {}
   renderChat();
+  loadChannels();
 
   startChatPolling();
 
