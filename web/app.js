@@ -2466,6 +2466,10 @@ async function renderDashboard(main) {
   if (state.isLocal) {                       // Agent Activity Feed, shelf, calendar (host only)
     if (_stopActivity) _stopActivity();      // the Refresh button re-renders without a teardown
     _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket, csrf: () => state.csrf });
+    // The widgets come in one after another on the first draw only, not on every live refresh.
+    const dash = $('#dash-activity');
+    dash.classList.add('dash-enter');
+    setTimeout(() => dash.classList.remove('dash-enter'), 1500);
     const prevTeardown = _pageTeardown;
     _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
   }

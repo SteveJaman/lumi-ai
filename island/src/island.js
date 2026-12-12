@@ -698,7 +698,9 @@
     const empty = el.querySelector('.empty-chat');
     if (empty) empty.remove();
     const typing = el.querySelector('.typing');
-    el.insertBefore(bubble(m), typing);
+    const node = bubble(m);
+    node.classList.add('pop');                  // only live messages pop in
+    el.insertBefore(node, typing);
     if (stick) scrollMsgs(true);
     updateTyping();
   }
@@ -708,7 +710,7 @@
     const want = lumiState === 'thinking' && conn === 'online';
     if (want && !has) {
       const row = document.createElement('div');
-      row.className = 'm assistant typing';
+      row.className = 'm assistant typing pop';
       const img = document.createElement('img'); img.src = 'lumi_poster.jpg'; img.alt = '';
       const b = document.createElement('div'); b.className = 'bub';
       b.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));

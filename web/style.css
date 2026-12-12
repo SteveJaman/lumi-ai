@@ -814,7 +814,7 @@ a.nav-item { text-decoration: none; }
 @keyframes messagePopup {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.96);
+    transform: translateY(6px) scale(0.9);
   }
   100% {
     opacity: 1;
@@ -927,8 +927,8 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
 
 @keyframes pulseDot {
-  0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
-  40% { transform: scale(1.0); opacity: 1; }
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-5px); opacity: 1; }
 }
 
 /* ---- Status bar ---- */
@@ -4760,3 +4760,34 @@ body.ds-collapsed .nav-row > .nav-item { padding-right: 10px; }
 .chat-channel-note { margin-left: auto; opacity: 0.55; font-size: 0.92em; }
 .chat-channel-note.is-error { opacity: 1; color: var(--danger, #e66); }
 @media (max-width: 760px) { .chat-channel-note { display: none; } .chat-channels { padding: var(--s-2) var(--s-3); } }
+
+/* ============================================================
+   Motion: page changes, sidebar icons, the dashboard assembling
+   itself and new inner thoughts. Transform and opacity only;
+   "backwards" fill leaves no transform behind once it's done.
+   ============================================================ */
+.msg.user { transform-origin: bottom right; }
+.msg.assistant, .msg.system { transform-origin: bottom left; }
+
+@keyframes view-in { from { opacity: 0; transform: translateY(10px); } }
+#main-content > * { animation: view-in .26s cubic-bezier(.16, 1, .3, 1) backwards; }
+
+#app-shell .nav-item svg { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), filter .14s; }   /* beats cyber.css, keeps its filter fade */
+#app-shell .nav-item:hover svg { transform: translateX(3px); }
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } }
+.dash-enter .act > * { animation: rise-in .5s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: var(--b, 0s); }
+.dash-enter .act + .act { --b: .18s; }            /* the second section follows the first */
+.dash-enter .act > :nth-child(2) { animation-delay: calc(var(--b, 0s) + .06s); }
+.dash-enter .act > :nth-child(3) { animation-delay: calc(var(--b, 0s) + .12s); }
+.dash-enter .act > :nth-child(4) { animation-delay: calc(var(--b, 0s) + .18s); }
+.dash-enter .act > :nth-child(5) { animation-delay: calc(var(--b, 0s) + .24s); }
+.dash-enter .act > :nth-child(n+6) { animation-delay: calc(var(--b, 0s) + .3s); }
+
+@keyframes notice-in { from { opacity: 0; transform: translateY(-6px); } }
+.notice-new { animation: notice-in .45s ease backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .msg, #main-content > *, .dash-enter .act > *, .notice-new, .dot-pulse span { animation: none; }
+  #app-shell .nav-item svg, #app-shell .nav-item:hover svg { transition: none; transform: none; }
+}

@@ -25,12 +25,14 @@ img { max-width: 100%; }
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px;
   border: 1px solid transparent; border-radius: 12px; background: var(--accent); color: var(--on-accent);
   font: 600 15px/1 var(--sans); text-decoration: none; cursor: pointer;
-  box-shadow: 0 8px 28px rgba(92, 242, 210, .22); transition: transform .15s ease, background .15s ease;
+  box-shadow: 0 8px 28px rgba(92, 242, 210, .22);
+  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), background .15s ease, box-shadow .2s ease, border-color .2s ease;
 }
-.btn:hover { background: var(--accent-hi); color: var(--on-accent); transform: translateY(-1px); }
+.btn:hover { background: var(--accent-hi); color: var(--on-accent); transform: scale(1.05); box-shadow: 0 0 0 1px rgba(168, 255, 236, .5), 0 10px 36px rgba(92, 242, 210, .45); }
+.btn:active { transform: scale(.98); }
 .btn:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; }
 .btn.ghost { background: rgba(13, 19, 34, .7); color: var(--text); border-color: var(--line-hi); box-shadow: none; }
-.btn.ghost:hover { background: var(--inset); }
+.btn.ghost:hover { background: var(--inset); color: var(--text); border-color: rgba(92, 242, 210, .55); box-shadow: 0 0 24px rgba(92, 242, 210, .2); }
 .btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
 
 .nav {
@@ -127,8 +129,38 @@ ol { padding-left: 20px; }
   .stickers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { padding-top: 40px; }
 }
+/* ---- Motion: a staggered hero, scroll reveals and glass cards (transform and opacity only) ---- */
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+.hero > * { animation: rise .8s cubic-bezier(.16, 1, .3, 1) both; }
+.hero > :nth-child(1) { animation-delay: .1s; }
+.hero > :nth-child(2) { animation-delay: .2s; }
+.hero > :nth-child(3) { animation-delay: .3s; }
+.hero > :nth-child(4) { animation-delay: .4s; }
+.hero > :nth-child(5) { animation-delay: .55s; }
+.bubble { animation: bob 6s ease-in-out infinite; }
+.b2 { animation-duration: 7s; animation-delay: -2s; }
+.b3 { animation-duration: 6.5s; animation-delay: -4s; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+
+/* Glass cards that brighten on hover. */
+.feat, .card, .stickers figure {
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: background .25s ease, border-color .25s ease, transform .25s ease, box-shadow .25s ease;
+}
+.feat:hover, .card:hover, .stickers figure:hover { background: rgba(255, 255, 255, .08); border-color: rgba(92, 242, 210, .45); }
+.card:hover, .stickers figure:hover { transform: translateY(-2px); }
+.card.mine { border-color: var(--accent); }
+
+/* Scroll reveals: the script adds .reveal (only when it runs) and .in once the element is on screen.
+   --d staggers cards in one grid. */
+.reveal { opacity: 0; transform: translateY(30px); transition: opacity .7s ease var(--d, 0s), transform .7s cubic-bezier(.16, 1, .3, 1) var(--d, 0s); }
+.reveal.in { opacity: 1; transform: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .banner { animation: none; }
+  .banner, .bubble, .hero > * { animation: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .btn, .btn:hover, .btn:active, .card:hover, .stickers figure:hover, .feat:hover, .stickers figure:hover img { transform: none; }
   html { scroll-behavior: auto; }
 }
 [hidden] { display: none !important; }
