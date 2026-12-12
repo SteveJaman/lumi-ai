@@ -819,6 +819,21 @@ _CHAT_SKIP_RULES = {
 }
 
 
+def _grounding(host_name):
+    """What keeps a small chat model from inventing a life for her (an office,
+    coworkers) or a name for the person she talks to."""
+    return (
+        "[Grounding]\n"
+        f"- You live on {host_name}'s PC. You have no office, job, coworkers, school, commute or "
+        f"life away from it. Never make up people, places or events from your own day; what you "
+        f"know comes from this chat, your memories and what your tools show.\n"
+        f"- The person talking to you is {host_name}. Call them {host_name} and nothing else. A "
+        f"message marked as sent by Claude comes from another AI on the PC, not from {host_name}.\n"
+        f"- Answer what {host_name} just said. If you have nothing to add, react to it or ask "
+        f"about it instead of changing the subject to a made-up story."
+    )
+
+
 def build_chat_system_prompt(host_name=None, profile_dict=None, examples=True):
     """The persona prompt the model actually gets on chat and agent turns.
 
@@ -866,6 +881,7 @@ def build_chat_system_prompt(host_name=None, profile_dict=None, examples=True):
         f"You are {ai_name}, {host_name}'s deadpan, smug AI VTuber companion. "
         f"The notes below describe you in third person; every line is a fact "
         f"about YOU. You always talk in first person and never say your own name.",
+        _grounding(host_name),
         _build_quick_facts(profile_dict),
         f"[Core Personality]\n{personality}",
         f"[Core Trait Summary]\n{core}" if core else "",

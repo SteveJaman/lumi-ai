@@ -511,6 +511,17 @@ _DANGLING = frozenset(
     "me my i i'm is was are be been like just than as if when your their".split())
 
 
+def _label_bridge_message(entry, msg):
+    """A message sent through the Claude bridge (modules/claude_bridge.py) is
+    from Claude, not the host. Unlabelled, the model took it for the host and
+    started calling them "Claude"."""
+    if msg.get("via") == "claude" and entry.get("role") == "user" and isinstance(entry.get("content"), str):
+        host = _host_name()
+        entry["content"] = (f"[Sent by Claude, an AI assistant on {host}'s PC. This is not {host} "
+                            f"talking.] {entry['content']}")
+    return entry
+
+
 def _host_name():
     try:
         import constants
@@ -2032,6 +2043,7 @@ class Prompter:
             if role not in ("user", "assistant", "system"):
                 role = "user"
             expanded["role"] = role
+            _label_bridge_message(expanded, msg)
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
                 # An earlier reply written as the user ("Hey Lumi, ...") would teach the
@@ -3846,6 +3858,7 @@ class Prompter:
             if role not in ("user", "assistant", "system"):
                 role = "user"
             expanded["role"] = role
+            _label_bridge_message(expanded, msg)
             messages.append(expanded)
 
         all_tools = TOOL_SCHEMAS + EXTRA_TOOL_SCHEMAS

@@ -109,3 +109,28 @@ def test_mcp_notifications_get_no_reply(capsys):
     m = _load_mcp()
     m.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert capsys.readouterr().out == ""
+
+
+# ── who said it: bridge messages aren't the host ─────────────────
+
+def test_bridge_messages_are_labelled_as_claude_not_the_host():
+    from modules import prompter
+    entry = prompter._label_bridge_message(
+        {"role": "user", "content": "say hi"}, {"role": "user", "content": "say hi", "via": "claude"})
+    host = prompter._host_name()
+    assert entry["content"].startswith("[Sent by Claude") and f"not {host} talking" in entry["content"]
+    assert entry["content"].endswith("say hi")
+    # the host's own messages and her replies are left alone
+    mine = {"role": "user", "content": "hi", "from_host": True}
+    assert prompter._label_bridge_message(dict(mine), mine)["content"] == "hi"
+    hers = {"role": "assistant", "content": "Hi.", "via": "claude"}
+    assert prompter._label_bridge_message(dict(hers), hers)["content"] == "Hi."
+
+
+def test_chat_prompt_grounds_her_and_names_the_host():
+    import constants
+    prompt = constants.build_chat_system_prompt("Anthony")
+    assert "[Grounding]" in prompt
+    assert "no office, job, coworkers" in prompt
+    assert "The person talking to you is Anthony" in prompt
+    assert prompt.index("[Grounding]") < prompt.index("[Core Personality]")
