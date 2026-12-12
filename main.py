@@ -17,6 +17,7 @@ from modules.library_indexer import LibraryIndexer
 from modules.multimodal import MultiModal
 from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
+from modules.duet_agent import DuetAgent, set_agent as set_duet_agent
 from modules.console_input import ConsoleInput
 from modules.discordClient import DiscordClient
 from modules.vtubeStudio import VtubeStudio
@@ -281,6 +282,7 @@ def main():
         MultiModal(signals, enabled=True),
         LocalInput(signals, enabled=True),
         ScreenLasso(signals, enabled=True),     # Circle-to-Ask: Alt+Shift+C
+        duet := DuetAgent(signals, enabled=True),  # background tasks (!duet)
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),
@@ -309,6 +311,8 @@ def main():
 
     prompter = Prompter(signals, modules)
     _global_prompter = prompter
+    duet.attach(prompter)                  # Duet tasks use her tools; it waits until now
+    set_duet_agent(duet)
 
     # Multi-model roster (modules/router.py): load the small intent classifier now and
     # keep it resident, so it can sort messages inside its 200 ms budget. Not in Gaming Mode.

@@ -1,0 +1,691 @@
+"""Lumi Duet: background tasks she works on while you're away, behind standing permission rules.
+
+Queue a task ("!duet find three cheap flights to Tokyo in March and compare them") and Lumi works
+on it in the background with the agent harness (modules/harness/), using read-only tools only:
+web search, her own browser (read, scroll, back; no clicking, no typing, so no forms, logins or
+payments), memory and the library. When it's done the result is a notice on the dashboard and
+Lumi Island and `!duet` shows it.
+
+Standing rules decide every tool call before it runs (`decide`):
+    allow  read-only tools (search, read pages, memory, library, files read-only, signal scans)
+    ask    writing files, commands, sending anything: an Approve / Reject card (hitl_server)
+    deny   blocked outright
+`!duet allow|ask|deny <tool>` sets a rule (data/tasks/duet_tasks.db). Writes, commands and
+messages can never be set to allow.
+
+Courtesy: tasks wait while Gaming Mode is on and while she's answering you, so a background task
+never competes with you for the GPU. A task left running at shutdown starts over at the next boot.
+
+Storage: data/tasks/duet_tasks.db (SQLite: tasks, task_steps, standing_rules, channels), each
+task's harness DAG in data/tasks/duet/<id>.json, saved reports in data/tasks/duet_reports/.
+`LUMI_DUET=0` turns the worker off.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+from typing import Callable, Optional
+
+from modules.module import Module
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TASKS_DIR = os.path.join(ROOT, "data", "tasks")
+DB_PATH = os.path.join(TASKS_DIR, "duet_tasks.db")
+SCHEMA_VERSION = 1
+CHANNELS = ("general", "research", "coding", "gaming")
+
+ALLOW, ASK, DENY = "allow", "ask", "deny"
+# Read-only: run without asking.
+READ_ONLY = frozenset({
+    "web_search", "browse_url", "browser_read", "browser_scroll", "browser_back",
+    "recall_memory", "search_library", "search_library_text", "read_file", "list_dir",
+    "search_files", "calculate", "run_trade_scanner",
+})
+# Can never be set to allow: they write, run things or reach other people.
+_PROTECTED = re.compile(r"write|run_command|run_in_terminal|send|mail|message|post|reply|"
+                        r"calendar|event|trade|order|buy|sell|pay|transfer|delete|desktop|"
+                        r"claude|click|type", re.I)
+# What a Duet task is offered (the harness adds its task_* tools).
+TOOL_NAMES = ("web_search", "browse_url", "browser_read", "browser_scroll", "browser_back",
+              "recall_memory", "search_library")
+REPORT_TOOL = "save_report"
+APPROVAL_TIMEOUT_S = 15 * 60
+POLL_S = 3.0
+KEEP_ALIVE = "2m"
+
+SYSTEM_PROMPT = (
+    "You are Lumi, working on a background task for {host} while they're away. Work through it "
+    "with your tools: search, open and read pages, check memory. You are read-only: you can't log "
+    "in, fill in forms, click buttons or buy anything; if the task needs that, say so in your "
+    "result. When you have the answer, call task_complete with the result: a short report for "
+    "{host} (under 200 words, plain sentences, sources named). If the task asks you to save, write "
+    "down or keep a report, call save_report with it first ({host} approves it), then "
+    "task_complete; otherwise don't save anything."
+)
+
+SAVE_REPORT_SCHEMA = {"type": "function", "function": {
+    "name": REPORT_TOOL,
+    "description": "Save a finished report as a file for the user. Asks them first.",
+    "parameters": {"type": "object", "properties": {
+        "title": {"type": "string"}, "content": {"type": "string"}},
+        "required": ["title", "content"]}}}
+
+
+def enabled() -> bool:
+    return os.environ.get("LUMI_DUET", "1").strip().lower() not in ("0", "false", "off", "no")
+
+
+def protected(tool: str) -> bool:
+    return tool not in READ_ONLY and bool(_PROTECTED.search(tool or ""))
+
+
+# ----------------------------------------------------------------------------------------------
+# Storage
+# ----------------------------------------------------------------------------------------------
+_MIGRATIONS = {
+    1: """
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        goal TEXT NOT NULL,
+        channel TEXT NOT NULL DEFAULT 'general',
+        status TEXT NOT NULL DEFAULT 'queued',      -- queued running paused done failed cancelled
+        created REAL NOT NULL, started REAL, finished REAL,
+        result TEXT, error TEXT,
+        steer TEXT NOT NULL DEFAULT '[]',          -- notes from the user not yet given to her
+        surfaced INTEGER NOT NULL DEFAULT 0        -- result shown to the user (brief)
+    );
+    CREATE TABLE IF NOT EXISTS task_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        time REAL NOT NULL,
+        kind TEXT NOT NULL,                        -- tool, note
+        tool TEXT, args TEXT, decision TEXT, summary TEXT, ok INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS task_steps_task ON task_steps(task_id);
+    CREATE TABLE IF NOT EXISTS standing_rules (
+        tool TEXT PRIMARY KEY,
+        decision TEXT NOT NULL CHECK (decision IN ('allow', 'ask', 'deny')),
+        updated REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS channels (
+        name TEXT PRIMARY KEY, created REAL NOT NULL
+    );
+    """,
+}
+
+
+class Store:
+    """data/tasks/duet_tasks.db. One connection per call: used from several threads."""
+
+    def __init__(self, path: str = DB_PATH):
+        self.path = path
+        self._lock = threading.RLock()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self._migrate()
+
+    def _conn(self):
+        c = sqlite3.connect(self.path, timeout=10)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys = ON")
+        return c
+
+    def _migrate(self):
+        with self._lock, self._conn() as c:
+            have = c.execute("PRAGMA user_version").fetchone()[0]
+            for v in range(have + 1, SCHEMA_VERSION + 1):
+                c.executescript(_MIGRATIONS[v])
+                c.execute(f"PRAGMA user_version = {v}")
+            now = time.time()
+            c.executemany("INSERT OR IGNORE INTO channels(name, created) VALUES (?, ?)",
+                          [(n, now) for n in CHANNELS])
+
+    # -- tasks --
+    def add(self, goal: str, channel: str = "general") -> dict:
+        goal = re.sub(r"\s+", " ", goal or "").strip()[:1000]
+        if not goal:
+            raise ValueError("a task needs a goal")
+        channel = channel if channel in CHANNELS else "general"
+        with self._lock, self._conn() as c:
+            cur = c.execute("INSERT INTO tasks(goal, channel, created) VALUES (?, ?, ?)",
+                            (goal, channel, time.time()))
+            return self.get(cur.lastrowid, c)
+
+    def get(self, task_id: int, c=None) -> Optional[dict]:
+        if c is None:
+            with self._conn() as c2:
+                return self.get(task_id, c2)
+        row = c.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        return dict(row) if row else None
+
+    def list(self, limit: int = 10, statuses=None) -> list:
+        q, args = "SELECT * FROM tasks", []
+        if statuses:
+            q += f" WHERE status IN ({','.join('?' * len(statuses))})"
+            args += list(statuses)
+        q += " ORDER BY id DESC LIMIT ?"
+        with self._conn() as c:
+            return [dict(r) for r in c.execute(q, args + [limit])]
+
+    def next_queued(self) -> Optional[dict]:
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM tasks WHERE status = 'queued' ORDER BY id LIMIT 1").fetchone()
+            return dict(row) if row else None
+
+    def update(self, task_id: int, **fields):
+        if not fields:
+            return
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        with self._lock, self._conn() as c:
+            c.execute(f"UPDATE tasks SET {cols} WHERE id = ?", list(fields.values()) + [task_id])
+
+    def requeue_interrupted(self) -> list:
+        """Tasks left running when Lumi stopped: back in the queue."""
+        with self._lock, self._conn() as c:
+            ids = [r[0] for r in c.execute("SELECT id FROM tasks WHERE status = 'running'")]
+            c.execute("UPDATE tasks SET status = 'queued' WHERE status = 'running'")
+            return ids
+
+    def add_steer(self, task_id: int, text: str):
+        with self._lock:
+            t = self.get(task_id)
+            notes = json.loads(t["steer"] or "[]") + [text.strip()[:500]]
+            self.update(task_id, steer=json.dumps(notes))
+
+    def take_steer(self, task_id: int) -> list:
+        with self._lock:
+            t = self.get(task_id)
+            notes = json.loads((t or {}).get("steer") or "[]")
+            if notes:
+                self.update(task_id, steer="[]")
+            return notes
+
+    # -- steps --
+    def log_step(self, task_id: int, kind: str, tool: str = None, args=None, decision: str = None,
+                 summary: str = "", ok: bool = True):
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO task_steps(task_id, time, kind, tool, args, decision, summary, ok)"
+                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      (task_id, time.time(), kind, tool,
+                       json.dumps(args, ensure_ascii=False)[:500] if args is not None else None,
+                       decision, (summary or "")[:500], 1 if ok else 0))
+
+    def steps(self, task_id: int, limit: int = 50) -> list:
+        with self._conn() as c:
+            return [dict(r) for r in c.execute(
+                "SELECT * FROM task_steps WHERE task_id = ? ORDER BY id DESC LIMIT ?", (task_id, limit))][::-1]
+
+    # -- standing rules --
+    def rules(self) -> dict:
+        with self._conn() as c:
+            return {r["tool"]: r["decision"] for r in c.execute("SELECT tool, decision FROM standing_rules")}
+
+    def set_rule(self, tool: str, decision: Optional[str]):
+        """decision None removes the rule (back to the default)."""
+        tool = (tool or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,64}", tool):
+            raise ValueError("that isn't a tool name")
+        if decision is not None and decision not in (ALLOW, ASK, DENY):
+            raise ValueError("a rule is allow, ask or deny")
+        if decision == ALLOW and protected(tool):
+            raise ValueError(f"{tool} writes, runs or sends something, so it always asks first")
+        with self._lock, self._conn() as c:
+            if decision is None:
+                c.execute("DELETE FROM standing_rules WHERE tool = ?", (tool,))
+            else:
+                c.execute("INSERT INTO standing_rules(tool, decision, updated) VALUES (?, ?, ?) "
+                          "ON CONFLICT(tool) DO UPDATE SET decision = excluded.decision, "
+                          "updated = excluded.updated", (tool, decision, time.time()))
+
+
+def default_decision(tool: str) -> str:
+    return ALLOW if tool in READ_ONLY else ASK
+
+
+def decide(tool: str, rules: Optional[dict] = None) -> str:
+    """allow / ask / deny for a tool call: a standing rule, else the default. A protected tool
+    never comes out allow, even if a rule says so."""
+    rule = (rules or {}).get(tool)
+    decision = rule if rule in (ALLOW, ASK, DENY) else default_decision(tool)
+    if decision == ALLOW and protected(tool):
+        return ASK
+    return decision
+
+
+# ----------------------------------------------------------------------------------------------
+# Running one task
+# ----------------------------------------------------------------------------------------------
+class Cancelled(Exception):
+    pass
+
+
+def _short(value, n=160) -> str:
+    s = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    s = re.sub(r"\s+", " ", s or "").strip()
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def _host() -> str:
+    try:
+        import constants
+        return constants.HOST.name or "the user"
+    except Exception:
+        return "the user"
+
+
+def pick_model(installed: Optional[list] = None) -> tuple:
+    """(model, num_ctx) from LUMI.md: the first installed daily model, else the agent model."""
+    from modules.harness import config
+    if installed is None:
+        try:
+            from modules import model_tiers
+            installed = model_tiers.installed_names()
+        except Exception:
+            installed = []
+    names = list(config.daily_models())
+    have = set(installed or [])
+    model = next((m for m in names if m in have or f"{m}:latest" in have), None)
+    model = model or (names[0] if names and not have else config.agent_model())
+    return model, config.tier_num_ctx("daily")
+
+
+class Runner:
+    """Runs one Duet task with the agent harness. Everything it needs comes in, so tests can
+    give it a fake model, tools and approval."""
+
+    def __init__(self, store: Store, task: dict, chat_fn: Callable, tool_fn: Callable,
+                 approve_fn: Callable[[str, str], Optional[str]], gate: Callable[[], None],
+                 on_event: Callable[[str, dict], None] = None, tasks_dir: str = TASKS_DIR):
+        self.store = store
+        self.task = task
+        self.chat_fn = chat_fn
+        self.tool_fn = tool_fn               # async or sync (name, args) -> result text
+        self.approve_fn = approve_fn         # (tool, preview) -> "approve" / "decline" / None
+        self.gate = gate                     # blocks while paused / gaming / busy; raises Cancelled
+        self.on_event = on_event or (lambda kind, data: None)
+        self.tasks_dir = tasks_dir
+
+    def _wait(self):
+        self.gate()
+
+    def _with_steer(self, result: str) -> str:
+        notes = self.store.take_steer(self.task["id"])
+        for note in notes:
+            self.store.log_step(self.task["id"], "note", summary=f"steered: {note}")
+        if notes:
+            result = f"{result}\n\n[{_host()} steered this task: " + " / ".join(notes) + "]"
+        return result
+
+    async def dispatch(self, name: str, args: dict):
+        self._wait()
+        tid = self.task["id"]
+        decision = decide(name, self.store.rules())
+        if name not in TOOL_NAMES and name != REPORT_TOOL:
+            decision = DENY                  # nothing outside the offered tools, whatever she writes
+        if decision == DENY:
+            self.store.log_step(tid, "tool", name, args, DENY, "blocked by a standing rule", ok=False)
+            return self._with_steer(f"Refused: {name} isn't allowed in background tasks.")
+        if decision == ASK:
+            preview = f"Background task #{tid}: {name}\n{_short(args, 600)}"
+            self.on_event("approval", {"task": tid, "tool": name})
+            answer = self.approve_fn(name, preview)
+            if answer != "approve":
+                why = "declined" if answer == "decline" else "no answer"
+                self.store.log_step(tid, "tool", name, args, ASK, f"not approved ({why})", ok=False)
+                return self._with_steer(f"Refused: {_host()} didn't approve {name} ({why}). "
+                                        "Put what you have in task_complete instead.")
+        try:
+            result = self.tool_fn(name, args)
+            if asyncio.iscoroutine(result):
+                result = await result
+            result = str(result)
+        except Cancelled:
+            raise
+        except Exception as e:
+            result = f"Error: {type(e).__name__}: {e}"
+        ok = not result.lower().startswith(("error", "refused"))
+        self.store.log_step(tid, "tool", name, args, decision, _short(result, 300), ok=ok)
+        self.on_event("step", {"task": tid, "tool": name, "args": _short(args, 120), "ok": ok})
+        return self._with_steer(result)
+
+    def chat(self, messages, tools):
+        self._wait()
+        return self.chat_fn(messages, tools)
+
+    async def run(self) -> dict:
+        from modules.harness.loop import AgentHarness
+        from modules.harness.tasks import TaskStore
+        tid = self.task["id"]
+        dag = os.path.join(self.tasks_dir, "duet", f"{tid}.json")
+        os.makedirs(os.path.dirname(dag), exist_ok=True)
+        if os.path.exists(dag):
+            os.remove(dag)                   # a requeued task starts over
+        try:
+            from modules.prompter import _recover_text_tool_calls as recover, \
+                _result_looks_like_failure as failed
+        except Exception:
+            recover, failed = None, None
+        harness = AgentHarness(self.chat, self.dispatch, tools=self.tool_schemas(),
+                               store=TaskStore(dag), recover_fn=recover, failure_fn=failed,
+                               mutating_tools={REPORT_TOOL}, tasks_dir=self.tasks_dir,
+                               session_id=f"duet{tid}-{time.strftime('%H%M%S')}")
+        harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
+        system = SYSTEM_PROMPT.format(host=_host())
+        res = await harness.run(self.task["goal"], [{"role": "system", "content": system}])
+        done = res.termination_reason in ("task_complete", "turn_complete")
+        return {"ok": done, "reason": res.termination_reason, "text": (res.final_text or "").strip(),
+                "steps": res.steps}
+
+    async def _report_call(self, args):
+        """save_report goes through the same rules (ask first) and then writes the file."""
+        result = await self.dispatch(REPORT_TOOL, args)
+        return result
+
+    def tool_schemas(self) -> list:
+        all_tools = []
+        try:
+            from modules.prompter import EXTRA_TOOL_SCHEMAS
+            from modules.agent_tools import TOOL_SCHEMAS as BUILTIN
+            all_tools += list(EXTRA_TOOL_SCHEMAS) + list(BUILTIN)
+        except Exception:
+            pass
+        try:
+            from modules import lumi_browser
+            all_tools += list(lumi_browser.TOOL_SCHEMAS)
+        except Exception:
+            pass
+        by_name = {t.get("function", {}).get("name"): t for t in all_tools}
+        return [by_name[n] for n in TOOL_NAMES if n in by_name]
+
+
+def save_report(task_id: int, args: dict, folder: str = None) -> str:
+    """Write a report under data/tasks/duet_reports/. Called only after approval."""
+    folder = folder or os.path.join(TASKS_DIR, "duet_reports")
+    os.makedirs(folder, exist_ok=True)
+    title = _short(args.get("title") or "report", 80)
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "report"
+    path = os.path.join(folder, f"{task_id}-{slug}.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"# {title}\n\n{args.get('content') or ''}\n")
+    return f"Saved the report to {os.path.relpath(path, ROOT)}."
+
+
+# ----------------------------------------------------------------------------------------------
+# The worker
+# ----------------------------------------------------------------------------------------------
+class DuetAgent(Module):
+    """Picks queued tasks one at a time and runs them in the background."""
+
+    def __init__(self, signals, enabled=True, store: Store = None):
+        super().__init__(signals, enabled)
+        self._store = store
+        self.prompter = None
+        self.current: Optional[int] = None
+        self._paused = set()
+        self._cancel = set()
+        self._wake = threading.Event()
+
+    @property
+    def store(self) -> Store:
+        if self._store is None:
+            self._store = Store()
+        return self._store
+
+    def attach(self, prompter):
+        self.prompter = prompter
+
+    # -- controls (from !duet, the web page, the Island) --
+    def add(self, goal: str, channel: str = "general") -> dict:
+        t = self.store.add(goal, channel)
+        self._event("queued", t)
+        self._wake.set()
+        return t
+
+    def pause(self, tid: int) -> bool:
+        t = self.store.get(tid)
+        if not t or t["status"] not in ("queued", "running"):
+            return False
+        self._paused.add(tid)
+        if t["status"] == "queued":
+            self.store.update(tid, status="paused")
+        self._event("paused", self.store.get(tid))
+        return True
+
+    def resume(self, tid: int) -> bool:
+        t = self.store.get(tid)
+        if not t:
+            return False
+        self._paused.discard(tid)
+        if t["status"] == "paused":
+            self.store.update(tid, status="queued")
+        self._wake.set()
+        self._event("resumed", self.store.get(tid))
+        return True
+
+    def cancel(self, tid: int) -> bool:
+        t = self.store.get(tid)
+        if not t or t["status"] in ("done", "failed", "cancelled"):
+            return False
+        if t["status"] == "running":
+            self._cancel.add(tid)
+            self._paused.discard(tid)
+        else:
+            self.store.update(tid, status="cancelled", finished=time.time())
+        self._event("cancelled", self.store.get(tid))
+        return True
+
+    def steer(self, tid: int, text: str) -> bool:
+        t = self.store.get(tid)
+        if not t or t["status"] not in ("queued", "running", "paused") or not text.strip():
+            return False
+        self.store.add_steer(tid, text)
+        self._event("steered", {"id": tid, "text": text})
+        return True
+
+    # -- what a task waits for --
+    def _why_waiting(self, tid: int) -> Optional[str]:
+        if tid in self._paused:
+            return "paused"
+        try:
+            from modules import gaming_mode
+            if gaming_mode.is_enabled():
+                return "Gaming Mode is on"
+        except Exception:
+            pass
+        if getattr(self.signals, "AI_thinking", False) or getattr(self.signals, "AI_speaking", False):
+            return "she's talking with you"
+        return None
+
+    def _gate_for(self, tid: int):
+        def gate():
+            shown = None
+            while True:
+                if tid in self._cancel or getattr(self.signals, "terminate", False):
+                    raise Cancelled()
+                why = self._why_waiting(tid)
+                if why is None:
+                    if shown:
+                        self._notice(tid, "running", "Working on it again")
+                    return
+                if why != shown:
+                    shown = why
+                    self._notice(tid, "running", f"Waiting: {why}")
+                time.sleep(0.5)
+        return gate
+
+    # -- surfacing --
+    def _event(self, kind: str, data):
+        b = getattr(self.signals, "broadcast_event", None)
+        if callable(b):
+            try:
+                b("duet_update", {"kind": kind, "task": data})
+            except Exception:
+                pass
+
+    def _notice(self, tid: int, kind: str, body: str):
+        try:
+            from modules import activity_feed
+            t = self.store.get(tid) or {}
+            activity_feed.notify(f"Background task #{tid}: {_short(t.get('goal', ''), 60)}", body,
+                                 kind=kind, nid=f"duet{tid}")
+        except Exception:
+            pass
+
+    # -- the model and tools from Lumi --
+    def _chat_fn(self):
+        from modules import llm_providers
+        from modules.harness import config
+        model, num_ctx = pick_model()
+        timeout = config.agent_timeout_s()
+
+        def chat(messages, tools):
+            return llm_providers.chat_sync(model, messages, tools=tools, think=False,
+                                           options={"num_ctx": num_ctx, "temperature": 0.4},
+                                           keep_alive=KEEP_ALIVE, timeout=timeout)
+        return chat
+
+    def _tool_fn(self, tid: int):
+        def run(name, args):
+            if name == REPORT_TOOL:
+                return save_report(tid, args)
+            if self.prompter is None:
+                return "Error: Lumi's tools aren't ready yet."
+            return self.prompter._dispatch_tool_call(name, args)
+        return run
+
+    @staticmethod
+    def _approve(tool: str, preview: str) -> Optional[str]:
+        from modules import hitl_server
+        return hitl_server.ask_or_defer_threadsafe(tool, preview, APPROVAL_TIMEOUT_S)
+
+    def run_task(self, task: dict, runner_cls=Runner):
+        tid = task["id"]
+        self.current = tid
+        self.store.update(tid, status="running", started=time.time(), error=None)
+        self._event("started", self.store.get(tid))
+        self._notice(tid, "running", "Working on it")
+        runner = runner_cls(self.store, task, self._chat_fn(), self._tool_fn(tid), self._approve,
+                            self._gate_for(tid), on_event=lambda k, d: self._on_step(tid, k, d))
+        try:
+            out = asyncio.run(runner.run())
+            status = "done" if out["ok"] else "failed"
+            self.store.update(tid, status=status, finished=time.time(), result=out["text"],
+                              error=None if out["ok"] else out["reason"])
+            self._notice(tid, "done" if out["ok"] else "error",
+                         out["text"] or f"Stopped: {out['reason'].replace('_', ' ')}")
+        except Cancelled:
+            if getattr(self.signals, "terminate", False):
+                self.store.update(tid, status="queued")      # shutting down: run again next boot
+            else:
+                self.store.update(tid, status="cancelled", finished=time.time())
+                self._notice(tid, "info", "Cancelled")
+        except Exception as e:
+            self.store.update(tid, status="failed", finished=time.time(), error=f"{type(e).__name__}: {e}")
+            self._notice(tid, "error", f"Failed: {type(e).__name__}")
+        finally:
+            self._cancel.discard(tid)
+            self._paused.discard(tid)
+            self.current = None
+            self._event("finished", self.store.get(tid))
+
+    def _on_step(self, tid, kind, data):
+        if kind == "step":
+            self._notice(tid, "running", f"{data['tool']}({data['args']})")
+        elif kind == "approval":
+            self._notice(tid, "attention", f"Waiting for your OK to use {data['tool']}")
+        self._event(kind, data)
+
+    def init_event_loop(self):
+        if not self.enabled or not enabled():
+            return
+        again = self.store.requeue_interrupted()
+        if again:
+            print(f"\033[90m[Duet] picking back up: {', '.join('#%d' % i for i in again)}\033[0m")
+        while not getattr(self.signals, "terminate", False):
+            task = self.store.next_queued() if self.prompter is not None else None
+            if task is None:
+                self._wake.wait(POLL_S)
+                self._wake.clear()
+                continue
+            print(f"\033[90m[Duet] task #{task['id']}: {task['goal'][:80]}\033[0m")
+            self.run_task(task)
+
+
+# ----------------------------------------------------------------------------------------------
+# !duet
+# ----------------------------------------------------------------------------------------------
+_agent: Optional[DuetAgent] = None
+
+
+def set_agent(agent: DuetAgent):
+    global _agent
+    _agent = agent
+
+
+HELP = ("!duet <task> queues a background task · !duet lists them · !duet show|pause|resume|cancel <id>"
+        " · !duet steer <id> <note> · !duet rules · !duet allow|ask|deny|reset <tool>")
+
+
+def _line(t: dict) -> str:
+    return f"#{t['id']} [{t['status']}] {_short(t['goal'], 70)}"
+
+
+def command(arg: str, agent: Optional[DuetAgent] = None) -> str:
+    """Text for the `!duet` command."""
+    agent = agent or _agent
+    if agent is None:
+        return "Background tasks are off (LUMI_DUET=0)."
+    arg = (arg or "").strip()
+    word, _, rest = arg.partition(" ")
+    word = word.lower()
+    rest = rest.strip()
+    if not arg or word == "list":
+        tasks = agent.store.list(8)
+        return "No background tasks yet. " + HELP if not tasks else "\n".join(_line(t) for t in tasks)
+    if word == "help":
+        return HELP
+    if word == "rules":
+        rules = agent.store.rules()
+        own = ", ".join(f"{k}: {v}" for k, v in sorted(rules.items())) or "none"
+        return (f"Standing rules: {own}. Without a rule, reading tools are allowed and everything "
+                "that writes, runs or sends asks you first.")
+    if word in ("allow", "ask", "deny", "reset"):
+        try:
+            agent.store.set_rule(rest, None if word == "reset" else word)
+        except ValueError as e:
+            return f"Couldn't set that rule: {e}."
+        return f"{rest}: {decide(rest, agent.store.rules())} from now on."
+    if word in ("show", "pause", "resume", "cancel", "steer"):
+        num, _, note = rest.partition(" ")
+        try:
+            tid = int(num.lstrip("#"))
+        except ValueError:
+            return f"Which task? e.g. !duet {word} 3"
+        t = agent.store.get(tid)
+        if not t:
+            return f"There's no task #{tid}."
+        if word == "show":
+            steps = agent.store.steps(tid, 8)
+            lines = [_line(t)] + [f"  · {s['tool'] or s['kind']}: {s['summary']}" for s in steps]
+            if t["result"]:
+                lines.append(f"Result: {t['result']}")
+            if t["error"]:
+                lines.append(f"Stopped: {t['error']}")
+            agent.store.update(tid, surfaced=1)
+            return "\n".join(lines)
+        if word == "steer":
+            return (f"Got it, I'll tell #{tid}: {note}" if agent.steer(tid, note)
+                    else f"#{tid} isn't running or queued, or the note is empty.")
+        ok = getattr(agent, word)(tid)
+        done = {"pause": "Paused", "resume": "Resumed", "cancel": "Cancelling"}[word]
+        return f"{done} #{tid}." if ok else f"Can't {word} #{tid} ({t['status']})."
+    try:
+        t = agent.add(arg)
+    except ValueError as e:
+        return str(e)
+    return f"Queued #{t['id']}. I'll work on it in the background and let you know when it's done."

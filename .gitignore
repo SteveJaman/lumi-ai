@@ -210,6 +210,11 @@ data/tasks/claude_recap.json
 data/tasks/github.json
 data/tasks/holodex.json
 data/tasks/shelf/
+# Lumi Duet: background tasks, their harness DAGs and saved reports (modules/duet_agent.py)
+data/tasks/duet_tasks.db
+data/tasks/duet_tasks.db-*
+data/tasks/duet/
+data/tasks/duet_reports/
 # Lumi watchdog (scripts/lumi_service.py); service.log is covered by data/tasks/*.log
 data/tasks/service.stop
 data/tasks/service.pid

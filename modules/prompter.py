@@ -135,6 +135,8 @@ COMMANDS = {
         "!auto <goal>": "Autonomous task: plan, one approval, run unsupervised in sandbox/, verify",
         "!claude <message>": "Quick Claude: chat with your Claude Code (read-only); !claude /model haiku|sonnet|opus|auto, /new, /usage",
         "!searchbrowser": "Load Bing in Lumi's browser; pass a bot check on the web app's Browser page",
+        "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
+        "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
     },
     "Thinking": {
         "!think": "Show how hard Lumi thinks (low, medium or high)",
@@ -4682,6 +4684,18 @@ class Prompter:
                                 reply = f"Claude: {e}"
                         print(f"\n{BOLD}{MAGENTA}{reply}{RESET}")
                         self.signals.history.append({"role": "assistant", "content": reply, "via": "claude"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !duet ...: background tasks (modules/duet_agent.py), host only
+                    if stripped_lower == "!duet" or stripped_lower.startswith("!duet "):
+                        from modules import duet_agent
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can give me background tasks."
+                        else:
+                            reply = duet_agent.command(stripped[len("!duet"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False
                         continue
 
