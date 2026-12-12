@@ -466,3 +466,56 @@ def test_applicant_handshake_link_is_kept_as_a_url(base):
     d, _ = base
     job_tracker.set_profile({"applicant": {"handshake": "app.joinhandshake.com/profiles/jdoe42"}}, d)
     assert job_tracker.get_profile(d)["applicant"]["handshake"] == "https://app.joinhandshake.com/profiles/jdoe42"
+
+
+# ── Handshake jobs you add yourself ──
+
+def test_handshake_job_id_reads_every_link_shape():
+    from modules import job_search
+    assert job_search.handshake_job_id("https://app.joinhandshake.com/jobs/9876543") == "9876543"
+    assert job_search.handshake_job_id("https://app.joinhandshake.com/stu/jobs/9876543?ref=x") == "9876543"
+    assert job_search.handshake_job_id("https://kennesaw.joinhandshake.com/stu/jobs/12345") == "12345"
+    assert job_search.handshake_job_id("https://app.joinhandshake.com/job-search/55555?page=1") == "55555"
+    assert job_search.handshake_job_id("https://www.linkedin.com/jobs/view/1234567/") is None
+    assert job_search.handshake_job_id("") is None
+
+
+def test_add_handshake_job_joins_matches_and_feeds_kits_and_fill(base):
+    from modules import job_kits
+    d, _ = base
+    job_tracker.set_profile({"skills": ["python", "ros"], "titles": ["software engineer"], "location": "Atlanta, GA",
+                             "remote_ok": False}, d)
+    text = "We build robots. You will write Python and ROS 2 code for our perception stack."
+    m = job_tracker.add_handshake_job("https://kennesaw.joinhandshake.com/stu/jobs/424242?ref=x",
+                                      "Software Engineer Intern", "Acme Robotics", "Seattle, WA", text,
+                                      "https://boards.greenhouse.io/acme/jobs/1", d)
+    assert m["id"] == "handshake:424242" and m["via"] == "pasted" and m["source"] == "handshake"
+    assert m["url"] == "https://app.joinhandshake.com/jobs/424242"
+    assert set(m["matched"]) == {"python", "ros"}                  # scored on the pasted description
+    assert job_tracker.alert_counts(d) == {}                       # not counted as an alert email
+    # kept although Seattle is outside your area: you picked it
+    app = job_tracker.track_match("handshake:424242", "saved", d)
+    assert app["apply_url"] == "https://boards.greenhouse.io/acme/jobs/1"      # Fill opens the company page
+    assert job_kits._job_text(app, d).startswith("We build robots.")         # the kit gets the posting
+
+
+def test_add_handshake_job_keeps_a_low_score_and_comes_back_after_hiding(base):
+    d, _ = base
+    job_tracker.set_profile({"skills": ["python"], "titles": ["software engineer"]}, d)
+    m = job_tracker.add_handshake_job("https://app.joinhandshake.com/jobs/777777", "Barista", "Cafe", base=d)
+    assert m["score"] < 20 and any(x["id"] == m["id"] for x in job_tracker._read("matches.json", {}, d)["matches"])
+    job_tracker.hide_match(m["id"], d)
+    job_tracker.add_handshake_job("https://app.joinhandshake.com/jobs/777777", "Barista", "Cafe", base=d)
+    assert any(x["id"] == m["id"] for x in job_tracker._read("matches.json", {}, d)["matches"])
+
+
+@pytest.mark.parametrize("url,title,company,apply_url", [
+    ("https://www.linkedin.com/jobs/view/1234567/", "SWE", "Acme", ""),
+    ("https://app.joinhandshake.com/jobs/123456", "", "Acme", ""),
+    ("https://app.joinhandshake.com/jobs/123456", "SWE", "", ""),
+    ("https://app.joinhandshake.com/jobs/123456", "SWE", "Acme", "javascript:alert(1)"),
+])
+def test_add_handshake_job_refuses_bad_input(base, url, title, company, apply_url):
+    d, _ = base
+    with pytest.raises(job_tracker.JobError):
+        job_tracker.add_handshake_job(url, title, company, apply_url=apply_url, base=d)

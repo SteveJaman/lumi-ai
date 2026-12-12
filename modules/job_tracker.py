@@ -527,10 +527,44 @@ def import_alerts(messages: List[dict], body_of: Callable[[dict], Tuple[str, str
     return new
 
 
+MAX_PASTED_TEXT = 12000
+
+
+def add_handshake_job(url: str, title: str, company: str, location: str = "", text: str = "",
+                      apply_url: str = "", base: str = None) -> dict:
+    """A Handshake posting you copied over yourself (Lumi never opens Handshake): it joins Matches,
+    scored on the posting text when you paste it, which the application kit also uses. With the
+    company's own apply link, Fill can fill that page; a Handshake-only application is yours to send."""
+    jid = job_search.handshake_job_id(url)
+    if not jid:
+        raise JobError("Paste the job's Handshake link (app.joinhandshake.com/jobs/12345 or .../stu/jobs/12345).")
+    title, company = " ".join(str(title or "").split())[:160], " ".join(str(company or "").split())[:100]
+    if not title or not company:
+        raise JobError("Add the job title and the company.")
+    apply_url = str(apply_url or "").strip()[:400]
+    if apply_url and not re.match(r"^https?://[^\s]+$", apply_url, re.I):
+        raise JobError("The apply link must start with https://.")
+    job = {"id": f"handshake:{jid}", "source": "handshake", "via": "pasted", "title": title, "company": company,
+           "location": " ".join(str(location or "").split())[:120], "url": f"https://app.joinhandshake.com/jobs/{jid}",
+           "text": str(text or "").strip()[:MAX_PASTED_TEXT], "apply_url": apply_url, "seen_at": time.time(),
+           "subject": "added by you"}
+    with _lock:
+        st = _read("alerts.json", {}, base)
+        st.setdefault("jobs", {})[job["id"]] = job
+        _write("alerts.json", st, base)
+        data = _read("matches.json", {}, base)
+        if job["id"] in data.get("hidden", []):           # you hid it before; adding it again brings it back
+            data["hidden"] = [h for h in data["hidden"] if h != job["id"]]
+            _write("matches.json", data, base)
+    items = _store_matches(None, base)
+    return next((m for m in items if m["id"] == job["id"]), job)
+
+
 def alert_counts(base: str = None) -> Dict[str, int]:
     out: Dict[str, int] = {}
     for j in _read("alerts.json", {}, base).get("jobs", {}).values():
-        out[j["source"]] = out.get(j["source"], 0) + 1
+        if j.get("via") != "pasted":                    # jobs you added yourself aren't alert emails
+            out[j["source"]] = out.get(j["source"], 0) + 1
     return out
 
 
@@ -1004,6 +1038,9 @@ def register(router, server) -> None:
                 await run(lambda: track_match(str(body.get("job_id", "")), str(body.get("status", "saved"))))
             elif action == "hide":
                 await run(hide_match, str(body.get("job_id", "")))
+            elif action == "handshake":
+                await run(lambda: add_handshake_job(*(str(body.get(k) or "") for k in
+                                                      ("url", "title", "company", "location", "text", "apply_url"))))
             elif action == "bulk":
                 ids = body.get("ids") if isinstance(body.get("ids"), list) else []
                 res = await run(lambda: bulk(str(body.get("target", "")), ids, str(body.get("op", "")),

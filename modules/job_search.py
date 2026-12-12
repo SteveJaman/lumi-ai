@@ -273,7 +273,7 @@ ALERT_SENDERS = {"linkedin.com": "linkedin", "joinhandshake.com": "handshake", "
 _JOB_LINKS = [
     ("linkedin", re.compile(r"https?://(?:[a-z]+\.)?linkedin\.com/(?:comm/)?jobs/view/(\d{6,})", re.I),
      "https://www.linkedin.com/jobs/view/{}/"),
-    ("handshake", re.compile(r"https?://(?:app\.)?joinhandshake\.com/(?:stu/|e/\d+/)?(?:jobs|job-search)/(\d{4,})", re.I),
+    ("handshake", re.compile(r"https?://(?:[a-z0-9-]+\.)?joinhandshake\.com/(?:stu/|e/\d+/)?(?:jobs|job-search)/(\d{4,})", re.I),
      "https://app.joinhandshake.com/jobs/{}"),
     ("indeed", re.compile(r"https?://(?:[a-z]+\.)?indeed\.com/[^\s\"'<>]*?[?&]jk=([0-9a-f]{8,})", re.I),
      "https://www.indeed.com/viewjob?jk={}"),
@@ -415,21 +415,34 @@ def _clean_names(names) -> List[str]:
 ALERT_MIN_SCORE = 20                       # you asked the site for these, so the bar is lower
 
 
+def handshake_job_id(url: str) -> Optional[str]:
+    """The job number in a Handshake posting link (app., school subdomains, /stu/jobs/, /job-search/), or None."""
+    m = _JOB_LINKS[1][1].search(str(url or "").strip())
+    return m.group(1) if m else None
+
+
 def alert_matches(jobs: List[dict], profile: dict) -> List[dict]:
-    """Score listings from job-alert emails like search results (they have a title, no description)."""
+    """Score listings from job-alert emails like search results (they have a title, no description).
+    Jobs you added yourself (via "pasted") are always kept, and their pasted posting text is scored and
+    kept for the application kit."""
     remote_ok = profile.get("remote_ok", True) is not False
     location = profile.get("location") or ""
     out = []
     for a in jobs:
+        pasted = a.get("via") == "pasted"
         native = str(a.get("id", "")).split(":", 1)[-1]
         j = _job(a.get("source") or "alert", native, a.get("title"), a.get("company"), a.get("location"),
-                 a.get("url"), "", a.get("posted", ""))
-        if not j["url"] or not _location_ok(j, location, remote_ok):
+                 a.get("url"), str(a.get("text") or "") if pasted else "", a.get("posted", ""))
+        if not j["url"] or (not pasted and not _location_ok(j, location, remote_ok)):
             continue
         s, matched = score(j, profile)
-        if s >= ALERT_MIN_SCORE:
-            j.pop("text")
-            j.update(score=s, matched=matched, via="alert", alert_subject=str(a.get("subject", ""))[:140])
+        if pasted or s >= ALERT_MIN_SCORE:
+            if not j.get("text"):
+                j.pop("text", None)
+            j.update(score=s, matched=matched, via="pasted" if pasted else "alert",
+                     alert_subject=str(a.get("subject", ""))[:140])
+            if a.get("apply_url"):
+                j["apply_url"] = str(a["apply_url"])[:400]
             out.append(j)
     return out
 

@@ -247,6 +247,8 @@ export async function renderJobsPage(main, { api, state }) {
     return b;
   }
 
+  let hsDraft = {};                      // the Add a Handshake job form survives redraws until it's added
+
   async function call(path, payload) {
     const r = await api(path, { method: 'POST', csrf: true, body: payload || {} });
     if (r && r.apps) data = r;
@@ -433,7 +435,7 @@ export async function renderJobsPage(main, { api, state }) {
       t.appendChild(link(m.url, `${m.title} ↗`));
       if (m.new) t.appendChild(el('span', 'jb-new', 'NEW'));
       const s = el('div', 's', `${m.company} · ${m.location || 'location n/a'}${m.remote ? ' · remote' : ''} · `);
-      s.appendChild(el('span', 'jb-src', m.via === 'alert' ? `${m.source} alert` : m.source));
+      s.appendChild(el('span', 'jb-src', m.via === 'alert' ? `${m.source} alert` : m.via === 'pasted' ? `${m.source} · added by you` : m.source));
       mid.append(t, s);
       const acts = el('div', 'acts');
       if (m.tracked) acts.appendChild(el('span', 'jb-muted', 'Tracked'));
@@ -621,6 +623,43 @@ export async function renderJobsPage(main, { api, state }) {
     ac.appendChild(ul);
     side.appendChild(ac);
 
+    // ── a Handshake job you copy over yourself (Lumi never opens Handshake) ──
+    const hc = el('div', 'jb-card');
+    hc.appendChild(el('h3', '', 'Add a Handshake job'));
+    hc.appendChild(el('div', 'jb-muted', 'Found one on Handshake? Copy it over and it joins Matches, scored against your resume. '
+      + 'Paste the description too: the score and the ✳ kit use it. If the posting says "Apply externally", add that '
+      + 'link and Fill can fill the company\'s page; a job you apply to on Handshake itself you send there.'));
+    const hf = el('form', 'jb-form');
+    hf.style.marginTop = '8px';
+    const hin = {};
+    for (const [k, label, ph, req] of [['url', 'Handshake job link', 'app.joinhandshake.com/jobs/12345', true],
+      ['title', 'Job title', 'Software Engineer Intern', true], ['company', 'Company', '', true],
+      ['location', 'Location (optional)', 'Atlanta, GA'], ['apply_url', 'Apply externally link (optional)', 'https://…']]) {
+      const i = el('input'); i.placeholder = ph; i.required = !!req; i.value = hsDraft[k] || '';
+      i.oninput = () => { hsDraft[k] = i.value; };
+      const l = el('label', '', label); l.appendChild(i); hf.appendChild(l); hin[k] = i;
+    }
+    const ht = el('textarea'); ht.placeholder = 'Paste the job description (optional)'; ht.rows = 4;
+    ht.value = hsDraft.text || ''; ht.oninput = () => { hsDraft.text = ht.value; };
+    const hl = el('label', '', 'Description'); hl.appendChild(ht); hf.appendChild(hl); hin.text = ht;
+    const hgo = el('button', 'btn btn-sm btn-primary', 'Add to Matches');
+    hgo.type = 'submit';
+    hf.appendChild(hgo);
+    hf.onsubmit = async (e) => {
+      e.preventDefault();
+      const body = { action: 'handshake' };
+      for (const [k, i] of Object.entries(hin)) body[k] = i.value;
+      try {
+        await call('/api/jobs/app', body);
+        msg = `Added ${body.title} at ${body.company} to Matches.`;
+        tab = 'matches';
+        hsDraft = {};
+      } catch (err) { msg = err.message; }
+      draw();
+    };
+    hc.appendChild(hf);
+    side.appendChild(hc);
+
     // ── kits ──
     const kc = el('div', 'jb-card');
     kc.appendChild(el('h3', '', 'Application kits'));
@@ -632,7 +671,7 @@ export async function renderJobsPage(main, { api, state }) {
 
   // Each side card folds under its title; what you leave open is remembered on this browser.
   const FOLD_KEY = 'lumi.jobs.open';
-  const OPEN_BY_DEFAULT = ['Resume'];
+  const OPEN_BY_DEFAULT = ['Resume', 'Add a Handshake job'];
   function foldSide() {
     let open;
     try { open = JSON.parse(localStorage.getItem(FOLD_KEY)); } catch { open = null; }

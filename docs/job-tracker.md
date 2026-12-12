@@ -46,6 +46,18 @@ location and link, and scores it against your resume. Listings appear under **Ma
 the title; the bar is lower (20) because you asked the site for them. Mail from those sites about an
 application ("Your application was sent to Acme", a rejection) still moves the tracker as usual.
 
+## Adding a Handshake job yourself
+
+Handshake has no public job feed and Lumi never signs in to it, so besides its alert emails you can
+copy a posting over: the Jobs page's **Add a Handshake job** card takes the job's Handshake link
+(`app.joinhandshake.com/jobs/…`, `…/stu/jobs/…` or your school's `….joinhandshake.com` address),
+the title and company, and optionally the location, the description and the **Apply externally**
+link. It lands in **Matches** tagged "handshake · added by you", always kept whatever its score or
+location, and adding it again after **Hide** brings it back. The pasted description is scored
+against your resume and handed to **✳ Make kits**. Once saved or marked applied, **Fill application**
+opens the external apply link and fills the company's page; a job you apply to inside Handshake
+you send there yourself (Lumi doesn't fill or click on Handshake).
+
 ## Picking jobs in bulk
 
 Both lists have a checkbox per row and a **select all** box that selects what the filters show. To
