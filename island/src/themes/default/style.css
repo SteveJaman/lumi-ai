@@ -51,9 +51,9 @@ html[data-lumi-theme="default"][data-surface="web"] {
 }
 
 
-/* Lumi: her aurora stays, softly, behind solid panels */
+/* Lumi: her night sky shows clearly around the panels; panels and bubbles stay solid for reading */
 html[data-lumi-theme="default"][data-surface="web"] body { background-color: var(--bg); }
-html[data-lumi-theme="default"][data-surface="web"] #lumi-bg { opacity: .45; }
+html[data-lumi-theme="default"][data-surface="web"] #lumi-bg { opacity: .82; }
 
 
 

@@ -1,13 +1,14 @@
-/* Lumi: a deep ink-blue night with slow teal/ice aurora ribbons, motes of light
-   rising, a few faint floating halos (her motif) and, now and then, one of her
-   white lilies drifting by. In the web app's light mode it draws a pale-ice
+/* Lumi: her night over the city, indigo up high and a teal glow at the horizon,
+   with a quiet field of twinkling stars, slow mint/ice/lilac aurora ribbons, motes
+   of light rising, a few faint floating halos (her motif) and, now and then, one
+   of her white lilies drifting by. In the web app's light mode it draws a pale-ice
    version instead. */
 LumiThemes.registerBackground('default', (canvas, ctx, { palette, options, surface }) => {
   const P = palette;
   const small = surface === 'island';
   const rnd = (a, b) => a + Math.random() * (b - a);
   let W = 1, H = 1, light = false, sky = null;
-  let motes = [], halos = [], lilies = [];
+  let motes = [], halos = [], lilies = [], stars = [];
 
   const isLight = () => document.documentElement.getAttribute('data-theme') === 'light';
   const hexA = (hex, a) => {
@@ -38,8 +39,13 @@ LumiThemes.registerBackground('default', (canvas, ctx, { palette, options, surfa
     if (light) {
       sky.addColorStop(0, '#F4FBFC'); sky.addColorStop(0.6, '#E8F6F7'); sky.addColorStop(1, '#F7EFEC');
     } else {
-      sky.addColorStop(0, '#04060E'); sky.addColorStop(0.55, P.bg || '#060913'); sky.addColorStop(1, '#0B1528');
+      sky.addColorStop(0, '#0E1336'); sky.addColorStop(0.25, '#0A0E26'); sky.addColorStop(0.55, P.bg || '#060913');
+      sky.addColorStop(0.8, '#071019'); sky.addColorStop(1, '#0A2128');
     }
+    // stars stay put in the upper sky and only twinkle; none in light mode
+    stars = light ? [] : Array.from({ length: Math.round((small ? 0.5 : 1) * Math.min(160, W * H / 9000)) }, () => ({
+      x: rnd(0, W), y: H * Math.pow(Math.random(), 1.6) * 0.7, r: rnd(0.4, 1.3), ph: rnd(0, 6.28), sp: rnd(0.4, 1.4),
+      c: Math.random() < 0.8 ? '#E7EEFF' : (Math.random() < 0.5 ? P.ice : P.peach) }));
     motes = Array.from({ length: small ? 18 : (options.motes || 50) }, () => mote(true));
     halos = Array.from({ length: small ? 1 : (options.halos || 3) }, halo);
     lilies = Array.from({ length: small ? 1 : (options.lilies || 2) }, (_, i) => lily(i === 0));
@@ -47,9 +53,10 @@ LumiThemes.registerBackground('default', (canvas, ctx, { palette, options, surfa
 
   function aurora(t) {
     const bands = [
-      { c: P.mint, y: 0.30, amp: 0.07, f: 0.9, sp: 0.05, a: light ? 0.16 : 0.26 },
-      { c: P.ice, y: 0.42, amp: 0.05, f: 1.4, sp: -0.035, a: light ? 0.13 : 0.18 },
-      { c: P.peach, y: 0.58, amp: 0.04, f: 0.7, sp: 0.025, a: light ? 0.12 : 0.09 },
+      { c: '#A78BFF', y: 0.18, amp: 0.06, f: 0.6, sp: -0.02, a: light ? 0.08 : 0.2 },
+      { c: P.mint, y: 0.30, amp: 0.07, f: 0.9, sp: 0.05, a: light ? 0.16 : 0.36 },
+      { c: P.ice, y: 0.42, amp: 0.05, f: 1.4, sp: -0.035, a: light ? 0.13 : 0.26 },
+      { c: P.peach, y: 0.58, amp: 0.04, f: 0.7, sp: 0.025, a: light ? 0.12 : 0.12 },
     ];
     for (const b of bands) {
       const g = ctx.createLinearGradient(0, H * (b.y - 0.12), 0, H * (b.y + 0.14));
@@ -93,6 +100,11 @@ LumiThemes.registerBackground('default', (canvas, ctx, { palette, options, surfa
       if (w !== W || h !== H || !sky || isLight() !== light) resize(w, h);
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
       aurora(t);
+
+      for (const s of stars) {
+        ctx.fillStyle = hexA(s.c, 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.ph + t * s.sp)));
+        ctx.fillRect(s.x, s.y, s.r * 1.6, s.r * 1.6);
+      }
 
       // halos: thin tilted rings with a soft glow
       for (const o of halos) {
