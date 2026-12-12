@@ -16,7 +16,7 @@ Web routes for the dashboard's Cove-style cards (host only: none is on the remot
     POST /api/ci                        {"action": rerun|deploy|repos|refresh, ...}  (button clicks only)
     GET  /api/holodex                   your Holodex channels and orgs
     GET  /api/holodex/org?name=Hololive everyone live / upcoming in one group (Holodex's org view)
-    POST /api/holodex                   {"action": add|remove|orgs|refresh, ...}
+    POST /api/holodex                   {"action": add|remove|orgs|groups|refresh, ...}
     GET  /api/connections               what is set up (hooks, GitHub token, mirrors, extension token)
 
 Logged in for all; POSTs also check the origin and the CSRF token.
@@ -275,6 +275,8 @@ def register(router, server) -> None:
                 holodex.remove_channel(str(body.get("channel") or ""))
             elif action == "orgs":
                 holodex.set_orgs(body.get("orgs") if isinstance(body.get("orgs"), list) else [])
+            elif action == "groups":
+                holodex.set_groups(body.get("groups") if isinstance(body.get("groups"), list) else [])
             elif action != "refresh":
                 return _json_error(400, "Unknown action.")
         except ValueError as e:

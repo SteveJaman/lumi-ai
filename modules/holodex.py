@@ -10,7 +10,9 @@ Which channels:
   2. plus any channel ids saved on the card (data/tasks/holodex.json "channels");
   3. with neither, the orgs saved on the card (default Hololive and Phase Connect).
 Groups: like Holodex's org switcher, the card can show one whole group instead (Hololive, Phase
-Connect, ...). The groups offered are the orgs of your favorites plus the saved orgs.
+Connect, ...). If you've saved the groups you follow ("groups", in your order), the card offers
+exactly those, matching your org switcher (Holodex keeps that list in your browser and its API
+doesn't share it). Otherwise it offers the orgs of your favorites plus the saved orgs.
 Read only: Lumi lists streams and links to them; it never changes your Holodex account.
 """
 
@@ -53,14 +55,17 @@ def load_config() -> Dict[str, List[str]]:
     chans = [c for c in data.get("channels", []) if isinstance(c, str) and _CHANNEL.fullmatch(c)]
     orgs = data.get("orgs")
     orgs = [str(o)[:40] for o in orgs if str(o).strip()] if isinstance(orgs, list) else list(DEFAULT_ORGS)
-    return {"channels": chans[:100], "orgs": orgs[:6]}
+    grps = data.get("groups")
+    grps = list(dict.fromkeys(str(g).strip()[:40] for g in grps if str(g).strip())) if isinstance(grps, list) else []
+    return {"channels": chans[:100], "orgs": orgs[:6], "groups": grps[:12]}
 
 
 def save_config(cfg: Dict[str, List[str]]) -> None:
     os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
     tmp = CONFIG_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"channels": cfg.get("channels", []), "orgs": cfg.get("orgs", [])}, f, indent=2)
+        json.dump({"channels": cfg.get("channels", []), "orgs": cfg.get("orgs", []),
+                   "groups": cfg.get("groups", [])}, f, indent=2)
     os.replace(tmp, CONFIG_PATH)
 
 
@@ -86,6 +91,14 @@ def remove_channel(cid: str) -> List[str]:
     cfg["channels"] = [c for c in cfg["channels"] if c != cid]
     save_config(cfg)
     return cfg["channels"]
+
+
+def set_groups(names: List[str]) -> List[str]:
+    """Save the groups you follow (your Holodex org switcher), in order; [] goes back to automatic."""
+    cfg = load_config()
+    cfg["groups"] = list(dict.fromkeys(str(g).strip()[:40] for g in names or [] if str(g).strip()))[:12]
+    save_config(cfg)
+    return cfg["groups"]
 
 
 def set_orgs(orgs: List[str]) -> List[str]:
@@ -226,17 +239,20 @@ def fetch(http=None, hours: int = 24) -> Dict[str, Any]:
     live.sort(key=lambda r: -(r["viewers"] or 0))
     upcoming.sort(key=lambda r: r["start"] or 0)
     return {"live": live, "upcoming": upcoming, "source": source, "favorites": len(favs or []),
-            "channels": cfg["channels"], "orgs": cfg["orgs"], "groups": groups(favs, cfg["orgs"])}
+            "channels": cfg["channels"], "orgs": cfg["orgs"], "groups": groups(favs, cfg["orgs"], cfg["groups"])}
 
 
-def groups(favs: Optional[List[dict]], orgs: List[str]) -> List[dict]:
-    """The groups the card can switch to: your favorites' orgs (most favorites first), then the
-    saved orgs. [{"name", "favorites"}]; independents and empty orgs are left out."""
+def groups(favs: Optional[List[dict]], orgs: List[str], followed: Optional[List[str]] = None) -> List[dict]:
+    """The groups the card can switch to, [{"name", "favorites"}]. With the groups you follow saved,
+    exactly those in your order; otherwise your favorites' orgs (most favorites first), then the
+    saved orgs. Independents and empty orgs are left out of the automatic list."""
     count: Dict[str, int] = {}
     for c in favs or []:
         org = str(c.get("org") or "").strip()
         if org and "independent" not in org.lower():
             count[org] = count.get(org, 0) + 1
+    if followed:
+        return [{"name": n, "favorites": count.get(n, 0)} for n in followed[:12]]
     names = sorted(count, key=lambda o: (-count[o], o.lower()))
     for o in orgs:
         if o not in count:

@@ -18,6 +18,22 @@ def test_groups_orders_favorite_orgs_then_saved_orgs():
     assert out[0]["favorites"] == 2 and out[-1]["favorites"] == 0
 
 
+def test_groups_follow_the_saved_list_exactly():
+    favs = [{"org": "Hololive"}, {"org": "Hololive"}, {"org": "Nijisanji"}, {"org": "REJECT"}]
+    out = holodex.groups(favs, ["Hololive"], ["Phase Connect", "Hololive", "REJECT"])
+    assert [g["name"] for g in out] == ["Phase Connect", "Hololive", "REJECT"]     # your order, no Nijisanji
+    assert [g["favorites"] for g in out] == [0, 2, 1]
+
+
+def test_set_groups_saves_in_order_and_clears(tmp_path, monkeypatch):
+    monkeypatch.setattr(holodex, "CONFIG_PATH", str(tmp_path / "holodex.json"))
+    assert holodex.set_groups([" Hololive ", "Phase Connect", "Hololive", "", "REJECT"]) == \
+        ["Hololive", "Phase Connect", "REJECT"]
+    assert holodex.load_config()["groups"] == ["Hololive", "Phase Connect", "REJECT"]
+    assert holodex.load_config()["orgs"] == holodex.DEFAULT_ORGS                    # untouched
+    assert holodex.set_groups([]) == [] and holodex.load_config()["groups"] == []
+
+
 def test_groups_caps_at_twelve():
     favs = [{"org": f"Org {i:02d}"} for i in range(20)]
     assert len(holodex.groups(favs, [])) == 12
