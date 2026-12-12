@@ -79,7 +79,7 @@
   let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
   // The desktop pet (pet.html): on unless turned off in settings; Lumi may refuse it (LUMI_PET=0).
   const PET_KEY = 'lumi-island-pet';
-  const pet = { on: true, allowed: true, spot: 'corner', shown: null };
+  const pet = { on: true, allowed: true, spot: 'corner', panel: null, window: null, shown: null };
   try { pet.on = localStorage.getItem(PET_KEY) !== 'off'; } catch (_) {}
   let gaming = false;
   let queue = [];                  // pending approvals
@@ -136,7 +136,10 @@
   function petWanted() { return pet.on && pet.allowed && !remote && conn === 'online' && !gaming; }
   function petMove(instant) {
     const t = petApi();
-    if (t && pet.shown) t.core.invoke('pet_move', { spot: pet.spot, instant: !!instant || reduceMotion.matches }).catch(() => {});
+    if (t && pet.shown) t.core.invoke('pet_move', {
+      spot: pet.spot, instant: !!instant || reduceMotion.matches,
+      panel: pet.panel, windowRect: pet.window,       // only for "terminal": beside VS Code's terminal
+    }).catch(() => {});
   }
   function petSync() {
     const t = petApi();
@@ -152,8 +155,9 @@
   function petPlace(msg) {
     if (!msg) return;
     pet.allowed = msg.enabled !== false;
-    const moved = msg.spot && msg.spot !== pet.spot;
-    if (msg.spot) pet.spot = msg.spot;
+    const where = (p) => JSON.stringify([p.spot, p.panel || null, p.window || null]);
+    const moved = msg.spot && where(msg) !== where(pet);
+    if (msg.spot) { pet.spot = msg.spot; pet.panel = msg.panel || null; pet.window = msg.window || null; }
     petSync();
     if (moved) petMove(false);
   }

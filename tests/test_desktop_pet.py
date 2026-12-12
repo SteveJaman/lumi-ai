@@ -161,3 +161,58 @@ def test_pet_glide_easing_is_the_requested_curve():
     assert "(0.25, 1.0, 0.5, 1.0)" in rs
     css = open(os.path.join(ISLAND, "src", "pet.css"), encoding="utf-8").read()
     assert "cubic-bezier(0.25, 1, 0.5, 1)" in css and "prefers-reduced-motion" in css
+
+
+# ── beside VS Code's terminal ─────────────────────────────────────
+
+from modules import editor_layout
+
+EDITOR, STATUS, WINDOW = [352, 30, 1916, 639], [0, 1004, 1920, 1032], [-8, -8, 1928, 1040]
+
+
+def test_panel_at_the_bottom_is_between_the_editor_and_the_status_bar():
+    assert editor_layout.panel_from(EDITOR, STATUS, WINDOW, [631, 644, 713, 676]) == [352, 639, 1916, 1004]
+
+
+def test_panel_on_the_right_or_left():
+    editor = [352, 30, 1300, 1004]
+    assert editor_layout.panel_from(editor, STATUS, WINDOW, [1320, 40, 1400, 70]) == [1300, 30, 1928, 1004]
+    editor = [700, 30, 1916, 1004]
+    assert editor_layout.panel_from(editor, STATUS, WINDOW, [360, 40, 440, 70]) == [354, 30, 700, 1004]
+
+
+def test_no_terminal_showing_means_no_panel():
+    assert editor_layout.panel_from(EDITOR, STATUS, WINDOW, None) is None
+    assert editor_layout.panel_from([0, 0, 0, 0], STATUS, WINDOW, [631, 644, 713, 676]) is None
+    # a tab inside the editor area isn't the panel's
+    assert editor_layout.panel_from(EDITOR, STATUS, WINDOW, [600, 300, 700, 330]) is None
+
+
+def _idle():
+    return types.SimpleNamespace(AI_thinking=False, AI_speaking=False, last_message_time=0)
+
+
+def test_vs_code_with_its_terminal_showing_puts_her_beside_it():
+    place = {"panel": [352, 639, 1916, 1004], "window": WINDOW}
+    got = desktop_pet.current_place(_idle(), title_fn=lambda: "a.py - Lumi - Visual Studio Code",
+                                    watcher=True, layout_fn=lambda: place)
+    assert got == {"spot": "terminal", **place}
+
+
+def test_no_terminal_or_another_editor_keeps_the_top_right():
+    vs = lambda: "a.py - Lumi - Visual Studio Code"
+    assert desktop_pet.current_place(_idle(), title_fn=vs, watcher=True, layout_fn=lambda: None) == {"spot": "coding"}
+
+    def never():
+        raise AssertionError("PyCharm has no VS Code panel to look for")
+    assert desktop_pet.current_place(_idle(), title_fn=lambda: "a.py – Lumi – PyCharm", watcher=True,
+                                     layout_fn=never) == {"spot": "coding"}
+
+
+def test_chatting_or_watcher_off_never_reads_the_layout():
+    def never():
+        raise AssertionError("read the editor layout")
+    busy = types.SimpleNamespace(AI_thinking=True, AI_speaking=False, last_message_time=0)
+    assert desktop_pet.current_place(busy, title_fn=lambda: "a.py - Visual Studio Code", watcher=True,
+                                     layout_fn=never) == {"spot": "chat"}
+    assert desktop_pet.current_place(_idle(), title_fn=never, watcher=False, layout_fn=never) == {"spot": "corner"}

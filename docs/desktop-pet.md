@@ -26,11 +26,20 @@ label.
 | Spot | When | Where |
 |---|---|---|
 | `chat` | you sent a message in the last 45 s, or she's thinking or speaking | centre-bottom |
+| `terminal` | the context watcher is on, VS Code (or Cursor, Windsurf) is in front and its panel shows the Terminal tab | beside the terminal: just outside the window's right edge, level with the panel, when there's room on the screen; otherwise inside the panel's right end, centred on it |
 | `coding` | the context watcher is on (Settings, AI & models, "Notice which app you’re in"; `CONTEXT_WATCHER`) and a code editor (VS Code, Cursor, PyCharm…) is in front | top-right |
 | `corner` | otherwise | bottom-right |
 
 The window title is read only while the context watcher is on, and only the spot
 name leaves the module.
+
+For `terminal`, `modules/editor_layout.py` reads VS Code's layout through Windows
+UI Automation: the editor area and status bar by their ids
+(`workbench.parts.editor`, `.statusbar`) and whether the panel's Terminal tab is
+selected. It never reads text from the editor or the terminal. The panel's and
+window's rectangles go to the island, and `main.rs` (`beside_panel`) places her.
+This reading doesn't switch VS Code into its screen reader mode (checked with
+`editor.accessibilitySupport` on its default, auto).
 
 `main.rs` `pet_move` glides the window to the spot on a worker thread with
 `cubic-bezier(0.25, 1, 0.5, 1)` over 0.9 s, inside the screen's work area so the

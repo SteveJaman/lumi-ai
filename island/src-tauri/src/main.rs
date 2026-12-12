@@ -147,6 +147,37 @@ fn ease(x: f64) -> f64 {
     bez((lo + hi) / 2.0, y1, y2)
 }
 
+/// Beside VS Code's terminal (spot "terminal"). `panel` and `win` are the
+/// panel's and the editor window's rectangles [l, t, r, b]; `work` is the work
+/// area [l, t, r, b] of the screen they're on; `w`/`h`/`m` the pet's size and
+/// margin. All physical px. Just outside the window's right edge, level with
+/// the panel, when there's room on the screen; otherwise inside the panel's
+/// right end. Vertically centred on the panel, kept on screen.
+fn beside_panel(panel: [i32; 4], win: [i32; 4], work: [i32; 4], w: i32, h: i32, m: i32) -> (i32, i32) {
+    let x = if win[2] + m + w <= work[2] { win[2] + m } else { panel[2] - w - m };
+    let y = panel[1] + (panel[3] - panel[1] - h) / 2;
+    let x = x.clamp(work[0], (work[2] - w).max(work[0]));
+    let y = y.clamp(work[1], (work[3] - h).max(work[1]));
+    (x, y)
+}
+
+fn rect4(v: &Option<Vec<i32>>) -> Option<[i32; 4]> {
+    match v.as_deref() {
+        Some([l, t, r, b]) if r > l && b > t => Some([*l, *t, *r, *b]),
+        _ => None,
+    }
+}
+
+/// The work area [l, t, r, b] and scale of the screen containing (x, y).
+fn screen_at(window: &WebviewWindow, x: i32, y: i32) -> Option<([i32; 4], f64)> {
+    let monitors = window.available_monitors().ok()?;
+    monitors.iter().find_map(|mon| {
+        let a = mon.work_area();
+        let r = [a.position.x, a.position.y, a.position.x + a.size.width as i32, a.position.y + a.size.height as i32];
+        (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]).then(|| (r, mon.scale_factor()))
+    })
+}
+
 /// Top-left corner (physical px) of `spot` in the primary screen's work area
 /// (the screen minus the taskbar).
 fn pet_target(window: &WebviewWindow, spot: &str) -> Result<PhysicalPosition<i32>, String> {
@@ -170,9 +201,30 @@ fn pet_target(window: &WebviewWindow, spot: &str) -> Result<PhysicalPosition<i32
 }
 
 #[tauri::command]
-fn pet_move(app: AppHandle, spot: String, instant: bool) -> Result<(), String> {
+fn pet_move(
+    app: AppHandle,
+    spot: String,
+    instant: bool,
+    panel: Option<Vec<i32>>,
+    window_rect: Option<Vec<i32>>,
+) -> Result<(), String> {
     let window = app.get_webview_window("pet").ok_or("no pet window")?;
-    let to = pet_target(&window, &spot)?;
+    let beside = match (spot.as_str(), rect4(&panel), rect4(&window_rect)) {
+        ("terminal", Some(p), Some(w)) => {
+            screen_at(&window, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2).map(|(work, scale)| {
+                let (x, y) = beside_panel(
+                    p, w, work,
+                    (PET_W * scale).round() as i32, (PET_H * scale).round() as i32, (PET_MARGIN * scale / 2.0).round() as i32,
+                );
+                PhysicalPosition::new(x, y)
+            })
+        }
+        _ => None,
+    };
+    let to = match beside {
+        Some(pos) => pos,
+        None => pet_target(&window, if spot == "terminal" { "coding" } else { &spot })?,
+    };
     let id = GLIDE.fetch_add(1, Ordering::SeqCst) + 1;
     let from = window.outer_position().unwrap_or(to);
     if instant || from == to {
@@ -273,7 +325,22 @@ fn open_external_url(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_external_url, ease};
+    use super::{beside_panel, check_external_url, ease};
+
+    #[test]
+    fn beside_the_terminal() {
+        let work = [0, 0, 1920, 1032];
+        // a maximised VS Code: no room outside, so inside the panel's right end, centred on it
+        let (x, y) = beside_panel([352, 639, 1916, 1004], [-8, -8, 1928, 1040], work, 180, 210, 12);
+        assert_eq!(x, 1916 - 180 - 12);
+        assert_eq!(y, 639 + (1004 - 639 - 210) / 2);
+        // a window with room on its right: just outside it, level with the panel
+        let (x, y) = beside_panel([100, 600, 1200, 900], [90, 50, 1210, 920], work, 180, 210, 12);
+        assert_eq!((x, y), (1222, 600 + (300 - 210) / 2));
+        // a short panel near the bottom stays on screen
+        let (_, y) = beside_panel([100, 1000, 1200, 1030], [90, 50, 1210, 1032], work, 180, 210, 12);
+        assert_eq!(y, 1032 - 210);
+    }
 
     #[test]
     fn glide_eases_out() {

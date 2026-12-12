@@ -2,17 +2,24 @@
 Where the desktop pet (Lumi Island's floating Lumi, island/src/pet.html) sits.
 
     spot_for(title, watcher_on=, chatting=) -> "chat" | "coding" | "corner"
+    current_place(signals) -> {"spot", "panel"?, "window"?}
 
-    chat    centre-bottom: you sent her something in the last CHAT_WINDOW_S,
-            or she is thinking or speaking
-    coding  top-right: the context watcher is on (Settings, CONTEXT_WATCHER) and a
-            code editor is the window in front, so she doesn't cover the terminal
-    corner  bottom-right, the rest of the time
+    chat      centre-bottom: you sent her something in the last CHAT_WINDOW_S,
+              or she is thinking or speaking
+    terminal  beside VS Code's (or Cursor's) terminal: the context watcher is on,
+              the editor is in front and its panel is showing the Terminal tab.
+              Carries the panel's and the window's rectangles (physical px,
+              modules/editor_layout.py); the island puts her just outside the
+              window next to the panel, or inside the panel's right end when
+              the window fills the screen
+    coding    top-right: the context watcher is on and a code editor is in
+              front (any other editor, or no terminal showing)
+    corner    bottom-right, the rest of the time
 
-The Island bridge polls this every POLL_S and pushes `pet_place {spot}` when it
-changes; `pet_get` answers {spot, enabled}. The window title is read only while
-the context watcher is on and never leaves this module: only the spot name is
-sent. LUMI_PET=0 turns the pet off.
+The Island bridge polls this every POLL_S and pushes `pet_place` when it
+changes; `pet_get` answers {spot, enabled, panel?, window?}. The window title
+is read only while the context watcher is on and never leaves this module:
+only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off.
 """
 
 from __future__ import annotations
@@ -33,21 +40,27 @@ EDITORS = ("visual studio code", "cursor", "pycharm", "intellij idea", "webstorm
            "windsurf", "rider", "clion", "goland")
 
 
+# Editors built on VS Code's workbench: their terminal can be found (editor_layout).
+WORKBENCH_EDITORS = ("visual studio code", "cursor", "windsurf")
+
+
 def enabled() -> bool:
     return os.environ.get("LUMI_PET", "1").strip() not in ("0", "false", "off", "no")
 
 
-def is_code_editor(title: str) -> bool:
-    """True when the title is an editor's window (the app name is its last part)."""
+def editor_app(title: str) -> str:
+    """The app name at the end of the title, lower case ("" when there's no title)."""
     t = str(title or "").strip().lower()
-    if not t:
-        return False
     for sep in (" - ", " — ", " – "):
         if sep in t:
             t = t.rsplit(sep, 1)[1]
             break
-    t = t.strip().lstrip("●•* ").strip()
-    return t in EDITORS
+    return t.strip().lstrip("●•* ").strip()
+
+
+def is_code_editor(title: str) -> bool:
+    """True when the title is an editor's window (the app name is its last part)."""
+    return editor_app(title) in EDITORS
 
 
 def chatting(signals, now: Optional[float] = None) -> bool:
@@ -85,13 +98,36 @@ def current_spot(signals, title_fn: Optional[Callable[[], str]] = None,
     return spot_for(title, watcher_on=on, chatting=chatting(signals, now))
 
 
+def current_place(signals, title_fn: Optional[Callable[[], str]] = None,
+                  watcher: Optional[bool] = None, now: Optional[float] = None,
+                  layout_fn: Optional[Callable[[], Optional[dict]]] = None) -> dict:
+    """current_spot, plus the terminal's place while a VS Code-style editor shows it."""
+    on = watcher_on() if watcher is None else watcher
+    title = ""
+    if on:
+        if title_fn is None:
+            from modules.context_watcher import foreground_title as title_fn
+        title = title_fn()
+    spot = spot_for(title, watcher_on=on, chatting=chatting(signals, now))
+    if spot == "coding" and editor_app(title) in WORKBENCH_EDITORS:
+        if layout_fn is None:
+            from modules import editor_layout
+
+            def layout_fn():
+                return editor_layout.terminal_place(editor_layout.foreground_hwnd())
+        place = layout_fn()
+        if place:
+            return {"spot": "terminal", "panel": place["panel"], "window": place["window"]}
+    return {"spot": spot}
+
+
 def install(signals, reg, send, push, start: bool = True) -> None:
     """Register pet_get and, with `start`, the poller that pushes pet_place."""
-    state = {"spot": "corner"}
+    state = {"place": {"spot": "corner"}}
 
     async def pet_get(ws, data):
         await send(ws, {"type": "pet_place", "id": data.get("id"),
-                        "spot": state["spot"], "enabled": enabled()})
+                        **state["place"], "enabled": enabled()})
 
     reg("pet_get", pet_get)
     if not (start and enabled()):
@@ -100,10 +136,10 @@ def install(signals, reg, send, push, start: bool = True) -> None:
     def poll():
         while not getattr(signals, "terminate", False):
             try:
-                spot = current_spot(signals)
-                if spot != state["spot"]:
-                    state["spot"] = spot
-                    push({"type": "pet_place", "spot": spot, "enabled": True})
+                place = current_place(signals)
+                if place != state["place"]:
+                    state["place"] = place
+                    push({"type": "pet_place", **place, "enabled": True})
             except Exception:
                 pass
             time.sleep(POLL_S)
