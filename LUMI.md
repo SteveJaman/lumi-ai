@@ -96,7 +96,7 @@ CODE_HEAVY, and each role below answers its category, kept loaded for its `keep_
 Format: `- role: model — keep_alive`. A role that's missing, or a model that isn't
 installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns this off.
 
-- Mouth: gurubot/TopicalStorm-uncensored — 10m
+- Mouth: qwen2.5:7b-instruct — 10m
 - Researcher: qwen2.5:7b-instruct — 5m
 - Professor: qwen3:14b — 5m
 - Coder: qwen2.5-coder:7b — 5m

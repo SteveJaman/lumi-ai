@@ -7,7 +7,7 @@ its `## Model` tiers.
 
 | Category | Role | Model | keep_alive |
 |---|---|---|---|
-| CASUAL | Mouth | `gurubot/TopicalStorm-uncensored` | 10m |
+| CASUAL | Mouth | `qwen2.5:7b-instruct` (the same model as the Researcher, so one copy in VRAM; it keeps to the facts better than the old role-play model, `gurubot/TopicalStorm-uncensored`, which made up an office life) | 10m |
 | RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
 | REASONING | Professor | `qwen3:14b` (thinking on; 9.3 GB, spills a little to RAM) | 5m |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
