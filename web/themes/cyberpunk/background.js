@@ -33,22 +33,42 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
              c: Math.random() < 0.5 ? P.car : P.primary, s: rnd(0.6, 1.3) };
   }
 
+  // The skyline is built for one size (bw x bh) and drawn scaled to the current one, so while
+  // Island animates its window open or closed the city only stretches. Once the size has held
+  // still for a moment and has grown well past the built size, it's rebuilt sharp, once.
+  let bw = 0, bh = 0, settle = 0;
+  function build() {
+    bw = W; bh = H;
+    layers = [skyline(0), skyline(0.6)];
+  }
   function resize(w, h) {
+    const fx = w / W, fy = h / H;
     W = w; H = h;
     sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#02030a'); sky.addColorStop(0.6, '#0a0b22'); sky.addColorStop(1, '#2a0b33');
-    layers = [skyline(0), skyline(0.6)];
-    cars = Array.from({ length: small ? 3 : (options.cars || 8) }, car);
-    cars.forEach((c) => { c.x = rnd(0, W); });
-    drops = Array.from({ length: small ? 30 : (options.rain || 110) },
-                       () => ({ x: rnd(0, W), y: rnd(0, H), v: rnd(500, 900), l: rnd(8, 18) }));
+    if (!layers.length) {
+      build();
+      cars = Array.from({ length: small ? 3 : (options.cars || 8) }, car);
+      cars.forEach((c) => { c.x = rnd(0, W); });
+      drops = Array.from({ length: small ? 30 : (options.rain || 110) },
+                         () => ({ x: rnd(0, W), y: rnd(0, H), v: rnd(500, 900), l: rnd(8, 18) }));
+      return;
+    }
+    for (const c of cars) { c.x *= fx; c.y *= fy; }
+    for (const d of drops) { d.x *= fx; d.y *= fy; }
+    clearTimeout(settle);
+    settle = setTimeout(() => { if (W > bw * 1.5 || H > bh * 1.5) build(); }, 400);
   }
 
   return {
     resize,
+    destroy() { clearTimeout(settle); },
     frame(t, dt, w, h) {
       if (w !== W || h !== H || !sky) resize(w, h);
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.scale(W / bw, H / bh);                       // the skyline was built at bw x bh
+      const H0 = H; H = bh;
       layers.forEach((bs, li) => {
         const fill = li === 0 ? '#0b1026' : '#05070f';
         for (const b of bs) {
@@ -67,6 +87,8 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
           }
         }
       });
+      H = H0;
+      ctx.restore();
       ctx.globalCompositeOperation = 'lighter';
       for (const c of cars) {
         c.x += c.v * dt;

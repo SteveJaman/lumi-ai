@@ -13,10 +13,16 @@ LumiThemes.registerBackground('sakura', (canvas, ctx, { palette, options, surfac
              sway: rnd(0, 6.28), col: Math.random() < 0.7 ? P.petal : P.petal2, a: rnd(0.55, 0.95) };
   }
   function resize(w, h) {
+    const fx = w / W, fy = h / H;
     W = w; H = h;
     sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#0b0614'); sky.addColorStop(0.55, P.bg || '#120a1c'); sky.addColorStop(1, '#2a1033');
-    petals.length = 0; bokeh.length = 0;
+    // made once; later resizes (Island animates its size as it opens and collapses) only stretch
+    // what's there, so nothing jumps
+    if (petals.length) {
+      for (const o of [...petals, ...bokeh]) { o.x *= fx; o.y *= fy; }
+      return;
+    }
     for (let i = 0; i < nPetals; i++) petals.push(petal(false));
     for (let i = 0; i < nBokeh; i++) bokeh.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(20, 90) * (W / 1600 + 0.4),
                                                  vx: rnd(-6, 6), vy: rnd(-4, 4), c: [P.primary, P.secondary, P.accent][i % 3],
