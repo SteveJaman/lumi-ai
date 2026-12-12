@@ -88,6 +88,9 @@ html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::before,
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::after { display: none !important; }
 html[data-ds][data-surface="web"] #app-shell :is(.act-card, .rh-card, .jb-card, .cp-card) { padding: 20px 24px !important; }
+/* Models and Pipeline sections become cards above but had no padding of their own, so their
+   titles sat on the card's edge. (Settings cards pad their rows instead.) */
+html[data-ds][data-surface="web"] #app-shell :is(.models-section, .pl-web) { padding: 18px 24px 22px !important; }
 
 /* ── Shell grid: sidebar | page (Quick tools live in the sidebar, so there's no top bar) ── */
 @media (min-width: 761px) {
