@@ -5,6 +5,7 @@ Run just these:
     C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py -q
 """
 import asyncio
+import time
 import json
 import sqlite3
 from types import SimpleNamespace
@@ -250,3 +251,163 @@ def test_prompter_routes_duet_for_the_host_only():
     assert "from_host" in block and "duet_agent.command" in block
     main = open("main.py", encoding="utf-8").read()
     assert "duet.attach(prompter)" in main and "DuetAgent(signals" in main
+
+
+# ----- the Tasks drawer: take over, snapshot, actions, routes, Island ----------------------------
+@pytest.fixture
+def guard(monkeypatch):
+    calls = []
+    monkeypatch.setattr(duet, "_browser_guard", calls.append)
+    return calls
+
+
+def _running(agent):
+    t = agent.store.add("research ramen")
+    agent.store.update(t["id"], status="running")
+    agent.current = t["id"]
+    return t["id"]
+
+
+def test_take_over_pauses_lifts_the_guard_and_hand_back_resumes(agent, guard):
+    tid = _running(agent)
+    assert agent.take_over(tid)
+    assert agent.takeover == tid and agent._why_waiting(tid) == "paused" and guard[-1] == ""
+    assert not agent.take_over(999)
+    assert agent.hand_back(tid)
+    assert agent.takeover is None and agent._why_waiting(tid) in (None, "Gaming Mode is on")
+    assert guard[-1] == duet.GUARD_REASON
+    notes = [s["summary"] for s in agent.store.steps(tid)]
+    assert notes == ["you took over the browser", "you handed the browser back"]
+    assert "handed it back" in agent.store.take_steer(tid)[0]     # she's told to look again
+    assert not agent.hand_back(tid)
+
+
+def test_only_the_running_task_can_be_taken_over(agent, guard):
+    t = agent.store.add("queued one")
+    assert not agent.take_over(t["id"])
+    assert guard == []
+
+
+def test_runner_budget_does_not_count_waiting(store):
+    waits = iter([0.2, 0.0])
+    r = duet.Runner(store, store.add("x"), None, None, None, lambda: time.sleep(next(waits)))
+    start = r.clock()
+    r._wait()
+    r._wait()
+    assert r.waited >= 0.2 and r.clock() - start < 0.1
+
+
+def test_snapshot_and_actions(agent, guard):
+    tid = _running(agent)
+    agent.store.log_step(tid, "tool", "web_search", {"query": "ramen"}, "allow", "1. Ramen Ya")
+    snap = duet.snapshot(agent)
+    assert snap["enabled"] and snap["current"] == tid and snap["selected"]["id"] == tid
+    assert snap["selected"]["steps"][0]["tool"] == "web_search"
+    assert "web_search" in snap["read_only"] and "browser" in snap
+    assert duet.act({"action": "add", "text": "second task"}, agent) == (True, "Queued #2.")
+    assert duet.act({"action": "steer", "id": tid, "text": "near campus"}, agent)[0]
+    assert duet.act({"action": "take_over", "id": tid}, agent)[0] and agent.takeover == tid
+    assert duet.act({"action": "hand_back", "id": tid}, agent)[0] and agent.takeover is None
+    assert duet.act({"action": "pause", "id": 2}, agent)[0]
+    assert duet.act({"action": "rule", "tool": "web_search", "decision": "deny"}, agent)[0]
+    ok, why = duet.act({"action": "rule", "tool": "run_command", "decision": "allow"}, agent)
+    assert not ok and "always asks" in why
+    assert duet.act({"action": "rm -rf"}, agent) == (False, "Unknown action.")
+    assert not duet.act({"action": "pause", "id": "x"}, agent)[0]
+    snap = duet.snapshot(agent, 2)
+    assert snap["selected"]["id"] == 2 and snap["rules"] == {"web_search": "deny"}
+
+
+def test_finished_while_taken_over_says_so(agent, guard, monkeypatch):
+    tid = _running(agent)
+    agent.takeover = tid
+
+    class Done:
+        def __init__(self, *a, **kw):
+            pass
+
+        async def run(self):
+            return {"ok": True, "reason": "task_complete", "text": "Ramen Ya.", "steps": 2}
+
+    monkeypatch.setattr(agent, "_chat_fn", lambda: None)
+    agent.run_task(agent.store.get(tid), runner_cls=Done)
+    assert agent.takeover is None and guard[0] == duet.GUARD_REASON and guard[-1] == ""
+    assert "before you took over" in agent.store.steps(tid)[-1]["summary"]
+
+
+def test_tasks_routes(monkeypatch, live_lumi, agent):
+    monkeypatch.setattr(duet, "_agent", agent)
+    monkeypatch.setattr(duet, "_browser_guard", lambda why: None)
+
+    async def scenario(live):
+        assert (await live.local.get("/api/duet")).status == 401
+        csrf = await live.register()
+        snap = await (await live.local.get("/api/duet")).json()
+        assert snap["enabled"] and snap["tasks"] == []
+        hdr = {"Origin": "http://127.0.0.1:5000"}
+        r = await live.local.post("/api/duet/action", json={"action": "add", "text": "find ramen"}, headers=hdr)
+        assert r.status == 403 and agent.store.list() == []              # no CSRF token
+        r = await live.local.post("/api/duet/action", json={"action": "add", "text": "find ramen"},
+                                  headers={**hdr, "X-CSRF-Token": csrf})
+        assert r.status == 200 and (await r.json())["message"] == "Queued #1."
+        r = await live.local.post("/api/duet/action", json={"action": "take_over", "id": 1},
+                                  headers={**hdr, "X-CSRF-Token": csrf})
+        assert r.status == 400                                            # queued, not running
+        assert (await live.remote.get("/api/duet")).status in (401, 403)  # never over the tunnel
+    live_lumi(scenario)
+
+
+def test_island_handlers(monkeypatch, agent):
+    from modules import hitl_server, lumi_browser
+    handlers, sent = {}, []
+    monkeypatch.setattr(hitl_server, "register_handler", lambda name, fn: handlers.__setitem__(name, fn))
+
+    async def send(ws, payload):
+        sent.append(payload)
+    monkeypatch.setattr(hitl_server, "send", send)
+    monkeypatch.setattr(duet, "_agent", agent)
+    monkeypatch.setattr(duet, "_browser_guard", lambda why: None)
+    b = lumi_browser.LumiBrowser()
+    b.frame, b.frame_seq = b"\xff\xd8jpg", 4
+    inputs = []
+    b.user_input = lambda ev: inputs.append(ev) or "ok"
+    monkeypatch.setattr(lumi_browser, "browser", lambda: b)
+    remote_ws, local_ws = object(), object()
+    monkeypatch.setattr(hitl_server._server, "_remote_clients", {remote_ws}, raising=False)
+    duet.install_island()
+    assert set(handlers) == {"duet_state", "duet_action", "duet_frame", "duet_input"}
+    run = lambda name, ws, data: asyncio.run(handlers[name](ws, data))   # noqa: E731
+
+    run("duet_action", local_ws, {"id": 1, "action": "add", "text": "find ramen"})
+    assert sent[-1] == {"type": "duet_ack", "id": 1, "ok": True, "message": "Queued #1."}
+    run("duet_state", remote_ws, {"id": 2})
+    assert sent[-1]["type"] == "duet_state" and sent[-1]["tasks"][0]["goal"] == "find ramen"
+    run("duet_frame", local_ws, {"id": 3, "seq": -1})
+    assert sent[-1]["seq"] == 4 and sent[-1]["jpeg"]
+    run("duet_frame", local_ws, {"id": 4, "seq": 4})
+    assert "jpeg" not in sent[-1]                                         # nothing new
+    run("duet_frame", remote_ws, {"id": 5})
+    assert "only on this PC" in sent[-1]["error"]
+    run("duet_input", local_ws, {"id": 6, "event": {"type": "click", "x": 1, "y": 2}})
+    assert sent[-1]["ok"] is False and inputs == []                       # take over first
+    tid = _running(agent)
+    agent.take_over(tid)
+    run("duet_input", remote_ws, {"id": 7, "event": {"type": "click", "x": 1, "y": 2}})
+    assert sent[-1]["ok"] is False and inputs == []
+    run("duet_input", local_ws, {"id": 8, "event": {"type": "click", "x": 1, "y": 2}})
+    assert sent[-1]["ok"] is True and inputs == [{"type": "click", "x": 1, "y": 2}]
+
+
+def test_web_and_island_wire_the_drawer():
+    app = open("web/app.js", encoding="utf-8").read()
+    assert "renderTasksPage" in app and "id: 'tasks'" in app
+    page = open("web/tasks_page.js", encoding="utf-8").read()
+    for route in ("/api/duet", "/api/duet/action", "/api/browser/frame", "/api/browser/input"):
+        assert route in page
+    html = open("island/src/index.html", encoding="utf-8").read()
+    js = open("island/src/island.js", encoding="utf-8").read()
+    assert 'data-app="tasks"' in html and 'id="app-tasks"' in html
+    for msg in ("duet_state", "duet_action", "duet_frame", "duet_input", "duet_update"):
+        assert msg in js
+    assert "duet_agent.register(r, self)" in open("modules/socketIO.py", encoding="utf-8").read()
+    assert "duet_agent.install_island()" in open("modules/prompter.py", encoding="utf-8").read()

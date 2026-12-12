@@ -759,6 +759,8 @@ class SocketIOServer:
         job_tracker.register(r, self)           # /api/jobs* (host-only job tracker)
         from modules import lumi_browser
         lumi_browser.register(r, self)          # /api/browser* (host-only live view of Lumi's browser)
+        from modules import duet_agent
+        duet_agent.register(r, self)            # /api/duet* (host-only Tasks page: background tasks)
         from modules import voices
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import robinhood

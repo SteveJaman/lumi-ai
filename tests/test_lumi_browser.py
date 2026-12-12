@@ -126,3 +126,62 @@ def test_live_view_routes(monkeypatch, live_lumi):
         r = await live.remote.get("/api/browser/frame")
         assert r.status in (401, 403)                               # never over the tunnel
     live_lumi(scenario)
+
+
+# ----- read-only guard and watcher-driven streaming (Lumi Duet) ---------------------------------
+def test_guard_lets_only_reads_out():
+    for m in ("GET", "get", "HEAD", "OPTIONS", None):
+        assert LB.request_allowed_when_guarded(m)
+    for m in ("POST", "PUT", "DELETE", "PATCH"):
+        assert not LB.request_allowed_when_guarded(m)
+
+
+class _Req:
+    def __init__(self, method, url="https://shop.example/checkout", nav=True):
+        self.method, self.url, self._nav = method, url, nav
+        self.resource_type = "document"
+
+    def is_navigation_request(self):
+        return self._nav
+
+
+class _Route:
+    def __init__(self, req):
+        self.request, self.done = req, None
+
+    async def abort(self, why):
+        self.done = ("abort", why)
+
+    async def continue_(self):
+        self.done = ("continue",)
+
+
+def test_guard_blocks_form_posts_while_lumi_works_alone():
+    import asyncio
+    b = LB.LumiBrowser()
+    post = _Route(_Req("POST"))
+    asyncio.run(b._filter_request(post))
+    assert post.done == ("continue",)                     # no guard: the page works as usual
+    b.set_guard("a background task is using the browser")
+    post, get = _Route(_Req("POST")), _Route(_Req("GET"))
+    asyncio.run(b._filter_request(post))
+    asyncio.run(b._filter_request(get))
+    assert post.done[0] == "abort" and get.done == ("continue",)
+    assert b.guard_blocks == 1 and "blocked a POST" in b.log[-1]["text"]
+    assert b.state()["guard"]
+    b.set_guard("")
+    assert not b.state()["guard"] and "guard off" in b.log[-1]["text"]
+
+
+def test_live_view_streams_only_while_watched(monkeypatch):
+    import asyncio
+    b = LB.LumiBrowser()
+    assert not b.watching()
+    b.watch()
+    assert b.watching()
+    monkeypatch.setattr(LB.time, "time", lambda: b.last_watch + LB.WATCH_GRACE_S + 1)
+    assert not b.watching()
+    b.page = type("P", (), {"screenshot": None})()
+    asyncio.run(b._snapshot())                             # nobody watching: no screenshot taken
+    assert b.frame is None and b.frame_seq == 0
+    assert 2 <= LB.CAST_FPS <= 4

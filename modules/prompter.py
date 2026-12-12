@@ -4245,6 +4245,8 @@ class Prompter:
         from modules import ui_routes, knowledge
         ui_routes.install_island_handlers()     # theme + cloud escalation switch
         knowledge.install_island_handlers(self.signals)    # drag-and-drop learning
+        from modules import duet_agent
+        duet_agent.install_island()             # Tasks tab: background tasks, live browser
         while not self.signals.terminate:
             if self.signals.new_message and not self.signals.AI_thinking and not self.signals.AI_speaking:
                 self.signals.AI_thinking = True

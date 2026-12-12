@@ -37,6 +37,8 @@ VIEWPORT = {"width": 1280, "height": 800}
 NAV_TIMEOUT_MS = 30000
 CALL_TIMEOUT_S = 90
 IDLE_CLOSE_S = 15 * 60
+WATCH_GRACE_S = 5             # the live view keeps streaming this long after the last poll
+CAST_FPS = 4                  # at most this many frames a second (Chromium paints at 60)
 MAX_TEXT = 6000
 BING = "https://www.bing.com/search"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -147,6 +149,12 @@ class LumiBrowser:
         self.log = collections.deque(maxlen=40)
         self.last_used = 0.0
         self.blocked = False               # the page is a bot check
+        # Read-only guard (Lumi Duet): while a background task drives the browser alone, any
+        # request that isn't GET/HEAD/OPTIONS is blocked, so no form is ever submitted.
+        self.guard = ""                    # why the guard is on ("" = off)
+        self.guard_blocks = 0
+        # The live view streams only while someone watches (web Browser/Tasks page, Island).
+        self.last_watch = 0.0
 
     # ---- loop on its own thread ----
     def _ensure_loop(self):
@@ -166,6 +174,7 @@ class LumiBrowser:
             ready.wait(5)
             self._loop = loop
             loop.call_soon_threadsafe(lambda: loop.create_task(self._idle_watch()))
+            loop.call_soon_threadsafe(lambda: loop.create_task(self._cast_watch()))
             return loop
 
     def _call(self, coro_fn, *args, timeout=CALL_TIMEOUT_S):
@@ -202,6 +211,37 @@ class LumiBrowser:
             if self.context is not None and not self.busy and time.time() - self.last_used > IDLE_CLOSE_S:
                 self._note("closed after being idle")
                 await self._close()
+
+    def watching(self) -> bool:
+        return time.time() - self.last_watch < WATCH_GRACE_S
+
+    def watch(self):
+        """Someone is looking at the live view (called by each poll). Starts the stream if the
+        browser is open; it stops WATCH_GRACE_S after the last poll."""
+        self.last_watch = time.time()
+        loop = self._loop
+        if loop is not None and self.context is not None and self._cdp is None:
+            try:
+                asyncio.run_coroutine_threadsafe(self._start_screencast(), loop)
+            except RuntimeError:
+                pass
+
+    async def _cast_watch(self):
+        while True:
+            await asyncio.sleep(1)
+            try:
+                if self._cdp is not None and not self.watching():
+                    await self._stop_screencast()
+            except Exception:
+                pass
+
+    def set_guard(self, why: str):
+        """Turn the read-only guard on (why) or off ("")."""
+        if why and not self.guard:
+            self._note(f"read-only: {why}")
+        elif not why and self.guard:
+            self._note("read-only guard off")
+        self.guard = why or ""
 
     # ---- launch / close ----
     async def _open(self):
@@ -242,9 +282,16 @@ class LumiBrowser:
 
     async def _filter_request(self, route):
         try:
-            host = urlparse(route.request.url).hostname or ""
-            scheme = urlparse(route.request.url).scheme
+            req = route.request
+            host = urlparse(req.url).hostname or ""
+            scheme = urlparse(req.url).scheme
             if scheme in ("http", "https", "ws", "wss") and not host_allowed(host):
+                await route.abort("blockedbyclient")
+                return
+            if self.guard and not request_allowed_when_guarded(req.method):
+                self.guard_blocks += 1
+                if req.is_navigation_request() or req.resource_type in ("document", "form"):
+                    self._note(f"blocked a {req.method} to {host} (read-only while Lumi works alone)")
                 await route.abort("blockedbyclient")
                 return
         except Exception:
@@ -267,17 +314,30 @@ class LumiBrowser:
 
     # ---- live view ----
     async def _start_screencast(self):
-        if self._cdp is not None:
+        """Stream frames, at most about CAST_FPS a second, only while someone watches."""
+        if self._cdp is not None or self.context is None or self.page is None or not self.watching():
             return
         try:
             self._cdp = await self.context.new_cdp_session(self.page)
             self._cdp.on("Page.screencastFrame", self._on_frame)
             await self._cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 60,
                                                           "maxWidth": VIEWPORT["width"],
-                                                          "maxHeight": VIEWPORT["height"]})
+                                                          "maxHeight": VIEWPORT["height"],
+                                                          "everyNthFrame": max(1, 60 // CAST_FPS)})
+            await self._snapshot()
         except Exception as e:
             self._cdp = None
             self._note(f"live view unavailable ({type(e).__name__})")
+
+    async def _stop_screencast(self):
+        cdp, self._cdp = self._cdp, None
+        if cdp is None:
+            return
+        try:
+            await cdp.send("Page.stopScreencast")
+            await cdp.detach()
+        except Exception:
+            pass
 
     def _on_frame(self, params):
         try:
@@ -296,7 +356,10 @@ class LumiBrowser:
             pass
 
     async def _snapshot(self):
-        """A frame even when nothing moved (the screencast only sends changes)."""
+        """A frame even when nothing moved (the screencast only sends changes). None while
+        nobody watches."""
+        if not self.watching():
+            return
         try:
             self.frame = await self.page.screenshot(type="jpeg", quality=60)
             self.frame_seq += 1
@@ -501,7 +564,8 @@ class LumiBrowser:
     def state(self) -> Dict[str, Any]:
         return {"open": self.context is not None, "url": self.url, "title": self.title,
                 "busy": self.busy, "seq": self.frame_seq, "blocked": self.blocked,
-                "viewport": VIEWPORT, "log": list(self.log)[-20:]}
+                "viewport": VIEWPORT, "log": list(self.log)[-20:], "guard": self.guard,
+                "streaming": self._cdp is not None}
 
     def shutdown(self):
         if self._loop is None:
@@ -510,6 +574,11 @@ class LumiBrowser:
             asyncio.run_coroutine_threadsafe(self._close(), self._loop).result(15)
         except Exception:
             pass
+
+
+def request_allowed_when_guarded(method: str) -> bool:
+    """Under the read-only guard only reads go out: GET, HEAD, OPTIONS."""
+    return (method or "GET").upper() in ("GET", "HEAD", "OPTIONS")
 
 
 def _dead(e) -> bool:
@@ -609,13 +678,19 @@ def register(router, server) -> None:
         return None
 
     async def get_state(request):
-        return gate(request) or web.json_response(browser().state())
+        err = gate(request)
+        if err:
+            return err
+        b = browser()
+        b.watch()
+        return web.json_response(b.state())
 
     async def get_frame(request):
         err = gate(request)
         if err:
             return err
         b = browser()
+        b.watch()
         if not b.frame:
             return web.Response(status=204)
         return web.Response(body=b.frame, content_type="image/jpeg",

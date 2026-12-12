@@ -17,7 +17,7 @@
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
-export const SIDE_DEFAULT = ['chat', 'dashboard', 'claude', 'workspace', 'browser', 'jobs'];
+export const SIDE_DEFAULT = ['chat', 'dashboard', 'claude', 'workspace', 'browser', 'tasks', 'jobs'];
 export const DOCK_DEFAULT = ['ask-claude', 'browser', 'screenshots'];   // short; add more from its More
 export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
 const DOCK_RENAMED = { claude: 'ask-claude' };    // the dock's Ask Claude used to be "claude"

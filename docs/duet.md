@@ -10,7 +10,34 @@ up as a notice on the dashboard and on Lumi Island.
     !duet steer 3 only nonstop  a note she gets with her next step
     !duet pause 3 · resume 3 · cancel 3
 
-Only you (the host) can give her tasks.
+Only you (the host) can give her tasks. You can also give them on the **Tasks** page of the web
+app or the **Tasks** tab of Lumi Island.
+
+## The Tasks page and the Tasks tab
+
+Both show your tasks, what she did step by step (and which standing rule let each step through),
+her result, and **her browser live** while a task uses it. The web page is in the sidebar (on this
+PC only); the Island tab is the checklist icon.
+
+- **Pause / Resume**: she stops before her next step.
+- **Steer**: a note she gets with her next step ("only nonstop flights"). On Island, type it in the
+  box while a task is running; start with `+` to queue a new task instead.
+- **Take over**: she pauses and the browser is yours. Click, scroll and type in the picture (on
+  Island, the box types into her page). Use it for a login, a bot check or anything she must not
+  do. **Hand back** and she carries on, told to look at the page again first.
+- **Cancel**.
+- **Standing rules** (web page): pick allow / ask first / deny for each tool.
+
+The picture streams only while the page or tab is open, about 3 frames a second, and stops a few
+seconds after you close it. The live browser and Take over work only on this PC, not over the
+remote Island or the tunnel.
+
+### Read-only while she works alone
+
+While a task drives her browser by itself, every request that isn't a read (`POST`, `PUT`,
+`DELETE` and the like) is blocked, so no form is ever sent even if a page tries. The page and the
+Island tab say "Read-only: no forms can be sent". Take over lifts it until you hand back; it's off
+when no task is running.
 
 ## What she can and can't do
 
@@ -38,7 +65,8 @@ so in her result.
 A task waits while **Gaming Mode** is on and while she's answering you, so it never competes with
 you or a game for the GPU. It uses the daily model from `LUMI.md` (`qwen3.5:9b`) and lets it unload
 2 minutes after its last step. Tasks run one at a time. A task still running when Lumi stops starts
-over at the next boot.
+over at the next boot. A task gets up to 40 steps and 30 minutes of work; time spent waiting
+(paused, Gaming Mode, Take over) doesn't count.
 
 ## Storage
 
@@ -51,14 +79,12 @@ None of these are committed. `LUMI_DUET=0` turns the worker off.
 
 ## Not yet
 
-- The Tasks / Duet drawer on Lumi Island and the web app, with her browser live (2–4 frames a
-  second while the drawer is open), **Pause**, **Steer** and **Take Over** buttons.
 - The morning / evening brief and the check-in when you come back.
 - Channels in the chat sidebar.
 
 ## Tests
 
-    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py -q
+    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py -q
 
 They include a sample background research task: a fake model searches, reads a page, asks to
 save a report (approved, then declined) and finishes.

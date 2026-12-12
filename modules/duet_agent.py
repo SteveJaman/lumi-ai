@@ -56,6 +56,11 @@ TOOL_NAMES = ("web_search", "browse_url", "browser_read", "browser_scroll", "bro
               "recall_memory", "search_library")
 REPORT_TOOL = "save_report"
 APPROVAL_TIMEOUT_S = 15 * 60
+# Background research only reads, and the harness doesn't count reading as progress: give it
+# more room before "stagnant", with a step cap and a time budget that doesn't count waiting.
+STAGNATION_CYCLES = 12
+MAX_STEPS = 40
+TIME_BUDGET_S = 30 * 60
 POLL_S = 3.0
 KEEP_ALIVE = "2m"
 
@@ -75,6 +80,18 @@ SAVE_REPORT_SCHEMA = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "title": {"type": "string"}, "content": {"type": "string"}},
         "required": ["title", "content"]}}}
+
+
+GUARD_REASON = "a background task is using the browser"
+
+
+def _browser_guard(why: str):
+    """Lumi's browser blocks every request that isn't a read while a task drives it alone."""
+    try:
+        from modules import lumi_browser
+        lumi_browser.browser().set_guard(why)
+    except Exception:
+        pass
 
 
 def enabled() -> bool:
@@ -309,9 +326,17 @@ class Runner:
         self.gate = gate                     # blocks while paused / gaming / busy; raises Cancelled
         self.on_event = on_event or (lambda kind, data: None)
         self.tasks_dir = tasks_dir
+        self.waited = 0.0                    # seconds spent paused (not counted in the budget)
 
     def _wait(self):
-        self.gate()
+        t0 = time.monotonic()
+        try:
+            self.gate()
+        finally:
+            self.waited += time.monotonic() - t0
+
+    def clock(self) -> float:
+        return time.monotonic() - self.waited
 
     def _with_steer(self, result: str) -> str:
         notes = self.store.take_steer(self.task["id"])
@@ -373,13 +398,17 @@ class Runner:
         harness = AgentHarness(self.chat, self.dispatch, tools=self.tool_schemas(),
                                store=TaskStore(dag), recover_fn=recover, failure_fn=failed,
                                mutating_tools={REPORT_TOOL}, tasks_dir=self.tasks_dir,
-                               session_id=f"duet{tid}-{time.strftime('%H%M%S')}")
+                               session_id=f"duet{tid}-{time.strftime('%H%M%S')}",
+                               stagnation_cycles=STAGNATION_CYCLES, max_safety_steps=MAX_STEPS,
+                               time_budget_s=TIME_BUDGET_S, clock=self.clock)
         harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
         system = SYSTEM_PROMPT.format(host=_host())
         res = await harness.run(self.task["goal"], [{"role": "system", "content": system}])
         done = res.termination_reason in ("task_complete", "turn_complete")
-        return {"ok": done, "reason": res.termination_reason, "text": (res.final_text or "").strip(),
-                "steps": res.steps}
+        text = (res.final_text or "").strip()
+        if not re.search(r"\w", text):
+            text = ""                        # "..." and the like: nothing to show
+        return {"ok": done, "reason": res.termination_reason, "text": text, "steps": res.steps}
 
     async def _report_call(self, args):
         """save_report goes through the same rules (ask first) and then writes the file."""
@@ -426,6 +455,8 @@ class DuetAgent(Module):
         self._store = store
         self.prompter = None
         self.current: Optional[int] = None
+        self.takeover: Optional[int] = None   # the task whose browser you've taken over
+        self.tasks_dir = TASKS_DIR            # harness logs, DAGs, tool outputs
         self._paused = set()
         self._cancel = set()
         self._wake = threading.Event()
@@ -479,6 +510,32 @@ class DuetAgent(Module):
         self._event("cancelled", self.store.get(tid))
         return True
 
+    def take_over(self, tid: int) -> bool:
+        """You drive her browser: the task pauses and the read-only guard lifts until you hand
+        it back. Logins, bot checks and anything else she mustn't do are yours."""
+        t = self.store.get(tid)
+        if not t or t["status"] != "running" or self.current != tid:
+            return False
+        self._paused.add(tid)
+        self.takeover = tid
+        _browser_guard("")
+        self.store.log_step(tid, "note", summary="you took over the browser")
+        self._notice(tid, "attention", "You have the browser. Hand it back when you're done.")
+        self._event("takeover", {"id": tid})
+        return True
+
+    def hand_back(self, tid: int) -> bool:
+        if self.takeover != tid:
+            return False
+        self.takeover = None
+        _browser_guard(GUARD_REASON if self.current == tid else "")
+        self.store.log_step(tid, "note", summary="you handed the browser back")
+        self.store.add_steer(tid, "I took over the browser for a moment and handed it back; "
+                                  "check what's open now (browser_read) before going on.")
+        self.resume(tid)
+        self._event("handback", {"id": tid})
+        return True
+
     def steer(self, tid: int, text: str) -> bool:
         t = self.store.get(tid)
         if not t or t["status"] not in ("queued", "running", "paused") or not text.strip():
@@ -526,6 +583,11 @@ class DuetAgent(Module):
                 b("duet_update", {"kind": kind, "task": data})
             except Exception:
                 pass
+        try:                                   # Lumi Island
+            from modules import hitl_server
+            hitl_server.broadcast_threadsafe({"type": "duet_update", "kind": kind})
+        except Exception:
+            pass
 
     def _notice(self, tid: int, kind: str, body: str):
         try:
@@ -569,10 +631,15 @@ class DuetAgent(Module):
         self.store.update(tid, status="running", started=time.time(), error=None)
         self._event("started", self.store.get(tid))
         self._notice(tid, "running", "Working on it")
+        _browser_guard(GUARD_REASON)
         runner = runner_cls(self.store, task, self._chat_fn(), self._tool_fn(tid), self._approve,
-                            self._gate_for(tid), on_event=lambda k, d: self._on_step(tid, k, d))
+                            self._gate_for(tid), on_event=lambda k, d: self._on_step(tid, k, d),
+                            tasks_dir=self.tasks_dir)
         try:
             out = asyncio.run(runner.run())
+            if self.takeover == tid:
+                self.store.log_step(tid, "note", summary="she finished with what she had before "
+                                                         "you took over; the browser is free")
             status = "done" if out["ok"] else "failed"
             self.store.update(tid, status=status, finished=time.time(), result=out["text"],
                               error=None if out["ok"] else out["reason"])
@@ -588,8 +655,11 @@ class DuetAgent(Module):
             self.store.update(tid, status="failed", finished=time.time(), error=f"{type(e).__name__}: {e}")
             self._notice(tid, "error", f"Failed: {type(e).__name__}")
         finally:
+            _browser_guard("")
             self._cancel.discard(tid)
             self._paused.discard(tid)
+            if self.takeover == tid:
+                self.takeover = None
             self.current = None
             self._event("finished", self.store.get(tid))
 
@@ -689,3 +759,187 @@ def command(arg: str, agent: Optional[DuetAgent] = None) -> str:
     except ValueError as e:
         return str(e)
     return f"Queued #{t['id']}. I'll work on it in the background and let you know when it's done."
+
+
+# ----------------------------------------------------------------------------------------------
+# The Tasks drawer (web Tasks page, Lumi Island): one snapshot, one set of actions
+# ----------------------------------------------------------------------------------------------
+def _public(t: dict) -> dict:
+    if not t:
+        return {}
+    keep = ("id", "goal", "channel", "status", "created", "started", "finished", "result", "error")
+    out = {k: t.get(k) for k in keep}
+    out["steering"] = len(json.loads(t.get("steer") or "[]"))
+    return out
+
+
+def snapshot(agent: Optional[DuetAgent] = None, task_id: Optional[int] = None) -> dict:
+    """What the drawer shows: recent tasks, the one picked (else the running one) with its
+    steps, the standing rules and the browser's state."""
+    agent = agent or _agent
+    if agent is None:
+        return {"enabled": False, "tasks": []}
+    tasks = agent.store.list(20)
+    pick = task_id or agent.current or (tasks[0]["id"] if tasks else None)
+    sel = agent.store.get(pick) if pick else None
+    out = {"enabled": True, "tasks": [_public(t) for t in tasks], "current": agent.current,
+           "takeover": agent.takeover, "paused": sorted(agent._paused), "selected": None,
+           "rules": agent.store.rules(), "read_only": sorted(READ_ONLY)}
+    if sel:
+        out["selected"] = {**_public(sel), "steps": [
+            {k: st[k] for k in ("time", "kind", "tool", "decision", "summary", "ok")}
+            for st in agent.store.steps(sel["id"], 60)]}
+        if sel["status"] in ("done", "failed") and not sel["surfaced"]:
+            agent.store.update(sel["id"], surfaced=1)
+    try:
+        from modules import lumi_browser
+        b = lumi_browser.browser()
+        out["browser"] = {"open": b.context is not None, "url": b.url, "title": b.title,
+                          "busy": b.busy, "seq": b.frame_seq, "guard": b.guard,
+                          "blocked": b.blocked, "viewport": lumi_browser.VIEWPORT}
+    except Exception:
+        out["browser"] = None
+    return out
+
+
+ACTIONS = ("add", "pause", "resume", "cancel", "steer", "take_over", "hand_back", "rule")
+
+
+def act(data: dict, agent: Optional[DuetAgent] = None) -> tuple:
+    """(ok, message) for one drawer action: {"action", "id", "text", "tool", "decision"}."""
+    agent = agent or _agent
+    if agent is None:
+        return False, "Background tasks are off (LUMI_DUET=0)."
+    action = str(data.get("action") or "")
+    if action not in ACTIONS:
+        return False, "Unknown action."
+    if action == "add":
+        try:
+            t = agent.add(str(data.get("text") or ""), str(data.get("channel") or "general"))
+        except ValueError as e:
+            return False, str(e)
+        return True, f"Queued #{t['id']}."
+    if action == "rule":
+        tool = str(data.get("tool") or "")
+        decision = data.get("decision")
+        try:
+            agent.store.set_rule(tool, None if decision in (None, "", "reset") else str(decision))
+        except ValueError as e:
+            return False, str(e)
+        return True, f"{tool}: {decide(tool, agent.store.rules())}."
+    try:
+        tid = int(data.get("id"))
+    except (TypeError, ValueError):
+        return False, "Which task?"
+    if action == "steer":
+        ok = agent.steer(tid, str(data.get("text") or "")[:500])
+        return ok, ("She'll get your note with her next step." if ok
+                    else "That task isn't running or queued, or the note is empty.")
+    ok = getattr(agent, action)(tid)
+    words = {"pause": "Paused", "resume": "Resumed", "cancel": "Cancelling",
+             "take_over": "The browser is yours", "hand_back": "Handed back"}
+    return ok, (f"{words[action]}." if ok else f"Can't {action.replace('_', ' ')} #{tid} now.")
+
+
+def register(router, server) -> None:
+    """/api/duet: the Tasks page. Same gate as the Browser page: logged in, on this PC;
+    actions need the CSRF token."""
+    from aiohttp import web
+    from modules.socketIO import _json_error
+
+    def gate(request):
+        if not server._current_user(request):
+            return _json_error(401, "Not logged in.")
+        if not server._is_local(request):
+            return _json_error(403, "Background tasks can only be managed on this PC.")
+        return None
+
+    async def get_state(request):
+        err = gate(request)
+        if err:
+            return err
+        try:
+            tid = int(request.query.get("task") or 0) or None
+        except ValueError:
+            tid = None
+        loop = asyncio.get_running_loop()
+        return web.json_response(await loop.run_in_executor(None, snapshot, None, tid))
+
+    async def post_action(request):
+        err = gate(request)
+        if err:
+            return err
+        if not server._origin_ok(request):
+            return _json_error(403, "Bad origin.")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        ok, why = server._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, why)
+        loop = asyncio.get_running_loop()
+        ok, msg = await loop.run_in_executor(None, act, body)
+        if not ok:
+            return _json_error(400, msg)
+        return web.json_response({"ok": True, "message": msg})
+
+    router.add_get("/api/duet", get_state)
+    router.add_post("/api/duet/action", post_action)
+
+
+def install_island() -> None:
+    """Lumi Island's Tasks tab: duet_state, duet_action, and, from an Island on this PC only,
+    duet_frame (the live browser, pulled while the tab is open) and duet_input (Take Over)."""
+    import base64
+    from modules import hitl_server
+
+    def is_remote(ws) -> bool:
+        return ws in getattr(hitl_server._server, "_remote_clients", ())
+
+    async def state(ws, data):
+        try:
+            tid = int(data.get("task") or 0) or None
+        except (TypeError, ValueError):
+            tid = None
+        snap = await asyncio.get_running_loop().run_in_executor(None, snapshot, None, tid)
+        await hitl_server.send(ws, {"type": "duet_state", "id": data.get("id"), **snap})
+
+    async def action(ws, data):
+        ok, msg = await asyncio.get_running_loop().run_in_executor(None, act, data)
+        await hitl_server.send(ws, {"type": "duet_ack", "id": data.get("id"), "ok": ok, "message": msg})
+
+    async def frame(ws, data):
+        base = {"type": "duet_frame", "id": data.get("id")}
+        if is_remote(ws):
+            return await hitl_server.send(ws, {**base, "error": "The live browser shows only on this PC."})
+        from modules import lumi_browser
+        b = lumi_browser.browser()
+        b.watch()
+        seq = b.frame_seq
+        if not b.frame or str(seq) == str(data.get("seq")):
+            return await hitl_server.send(ws, {**base, "seq": seq})
+        await hitl_server.send(ws, {**base, "seq": seq,
+                                    "jpeg": base64.b64encode(b.frame).decode("ascii")})
+
+    async def user_input(ws, data):
+        base = {"type": "duet_ack", "id": data.get("id")}
+        agent = _agent
+        if is_remote(ws):
+            return await hitl_server.send(ws, {**base, "ok": False, "message": "Only on this PC."})
+        if agent is None or agent.takeover is None:
+            return await hitl_server.send(ws, {**base, "ok": False,
+                                               "message": "Take over the task first."})
+        from modules import lumi_browser
+        ev = data.get("event") if isinstance(data.get("event"), dict) else {}
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, lumi_browser.browser().user_input, ev)
+        except lumi_browser.BrowserError as e:
+            return await hitl_server.send(ws, {**base, "ok": False, "message": str(e)})
+        await hitl_server.send(ws, {**base, "ok": True})
+
+    hitl_server.register_handler("duet_state", state)
+    hitl_server.register_handler("duet_action", action)
+    hitl_server.register_handler("duet_frame", frame)
+    hitl_server.register_handler("duet_input", user_input)

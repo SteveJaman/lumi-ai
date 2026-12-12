@@ -20,6 +20,7 @@ import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderBrowserPage } from './browser_page.js';
+import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
@@ -184,6 +185,7 @@ const ICONS = {
   briefcase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
   claude: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2L18 18M6 18l2.8-2.8M15.2 8.8L18 6"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
+  tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
   globe:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>',
   voice:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>',
   persona:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
@@ -250,6 +252,7 @@ const NAV = [
   { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: 'Tools' },
   { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true },
   { id: 'browser',      label: 'Browser',      icon: 'globe',     hostOnly: true },
+  { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
   { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
   { id: 'robinhood',    label: 'Robinhood',    icon: 'chart',     group: 'Tools' },
   { id: 'games',        label: 'Games',        icon: 'gamepad',   hostOnly: true, group: 'Tools' },
@@ -1097,6 +1100,7 @@ function render() {
     case 'persona':      return renderPersona(main);
     case 'voice':        return renderVoicesPage(main, { api });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
+    case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'models':       return renderModels(main);
     case 'integrations': return renderIntegrations(main);
     case 'stream':       return renderStream(main);

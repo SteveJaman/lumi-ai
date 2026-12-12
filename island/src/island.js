@@ -200,6 +200,9 @@
       case 'activity_update':                      // modules/activity_feed.py
         setActivity(msg);
         break;
+      case 'duet_update':                          // modules/duet_agent.py: a task moved on
+        if (app === 'tasks') tasksRefresh();
+        break;
       case 'job_update': {                         // modules/job_tracker.py: an application changed status
         const icon = { accepted: '🎉', interviewing: '📅', rejected: '✕', ghosted: '👻' }[msg.status] || '💼';
         const kind = { accepted: 'ok', interviewing: 'ok', rejected: 'error', ghosted: 'warn' }[msg.status] || 'ok';
@@ -291,6 +294,7 @@
     if (name === 'hub') { renderHub(); loadShortcuts(); }
     if (name === 'media') mediaOpen(); else mediaClose();
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
+    if (name === 'tasks') tasksOpen(); else tasksClose();
   }
   function openApp(name) { setApp(name); setState(queue.length ? 'approval' : 'open'); }
 
@@ -1101,6 +1105,153 @@
     } catch (e) { wait.remove(); claudeMsg('sys', e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`); }
     claudeBusy = false;
   }
+  // ── Tasks (Lumi Duet, modules/duet_agent.py) ────────────────────
+  // While this tab is open: the task list every 1.5 s and her browser about 3 frames a second
+  // (pulled, so nothing streams when the tab is closed). Take over: she pauses, the read-only
+  // guard lifts, and clicks and the wheel on the picture go to her browser until you hand it back.
+  let dtSnap = null, dtPick = null, dtStateTimer = null, dtFrameTimer = null, dtSeq = -1, dtOpen = false;
+  const DT_WORD = { queued: 'queued', running: 'working', paused: 'paused', done: 'done', failed: 'stopped', cancelled: 'cancelled' };
+  const dtTime = (t) => (t ? new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+  function dtMine() { return !!(dtSnap && dtSnap.selected && dtSnap.takeover === dtSnap.selected.id); }
+  function tasksOpen() {
+    if (dtOpen) return;
+    dtOpen = true;
+    tasksRefresh();
+    dtStateTimer = setInterval(tasksRefresh, 1500);
+    dtFrameLoop();
+  }
+  function tasksClose() {
+    dtOpen = false;
+    clearInterval(dtStateTimer); clearTimeout(dtFrameTimer);
+    dtStateTimer = dtFrameTimer = null;
+  }
+  async function tasksRefresh() {
+    try {
+      dtSnap = await req('duet_state', dtPick ? { task: dtPick } : {});
+      tasksRender();
+    } catch (e) { $('dt-status').textContent = e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`; }
+  }
+  function tasksRender() {
+    const s = dtSnap;
+    if (!s || !s.enabled) { $('dt-status').textContent = 'Background tasks are off (LUMI_DUET=0).'; return; }
+    const sel = $('dt-sel');
+    const t = s.selected;
+    const opts = s.tasks.map((x) => `${x.id}|${x.status}|${x.goal}`).join('\n');
+    if (sel.dataset.k !== opts) {
+      sel.dataset.k = opts;
+      sel.textContent = '';
+      if (!s.tasks.length) sel.append(new Option('No tasks yet', ''));
+      for (const x of s.tasks) sel.append(new Option(`#${x.id} [${DT_WORD[x.status] || x.status}] ${x.goal}`, String(x.id)));
+    }
+    if (t) sel.value = String(t.id);
+    const mine = dtMine();
+    const live = t && ['queued', 'running', 'paused'].includes(t.status);
+    const paused = t && (t.status === 'paused' || (s.paused || []).includes(t.id));
+    $('dt-pause').hidden = !live || mine;
+    $('dt-pause').textContent = paused ? 'Resume' : 'Pause';
+    $('dt-take').hidden = !(t && t.status === 'running' && s.current === t.id);
+    $('dt-take').textContent = mine ? 'Hand back' : 'Take over';
+    $('dt-take').classList.toggle('on', mine);
+    $('dt-cancel').hidden = !live;
+    const bits = t ? [DT_WORD[t.status] || t.status] : [];
+    if (t && t.started) bits.push(`started ${dtTime(t.started)}`);
+    if (t && t.finished) bits.push(`finished ${dtTime(t.finished)}`);
+    if (mine) bits.push('you have the browser');
+    $('dt-status').textContent = t ? bits.join(' · ') : 'Give Lumi a task below; she works on it in the background.';
+    const b = s.browser;
+    $('dt-live').classList.toggle('mine', mine);
+    $('dt-live').hidden = !(t && (t.status === 'running' || mine));   // a finished task: room for the result
+    $('dt-lock').className = 'dt-lock' + (mine ? ' mine' : '');
+    $('dt-lock').textContent = mine ? 'Yours: click and scroll in the picture'
+      : (b && b.guard ? 'Read-only: no forms can be sent' : (b && (b.busy || b.title)) || '');
+    const result = t && (t.result || (t.error ? `Stopped: ${t.error.replace(/_/g, ' ')}` : ''));
+    $('dt-result').hidden = !result;
+    $('dt-result').textContent = result || '';
+    const list = $('dt-steps');
+    list.textContent = '';
+    for (const st of (t ? t.steps : []).slice(-8).reverse()) {
+      const li = document.createElement('li');
+      const kind = st.kind === 'note' ? 'note' : (st.decision || '');
+      li.className = kind + (st.ok ? '' : ' bad');
+      const tag = document.createElement('b'); tag.textContent = kind;
+      const txt = document.createElement('span');
+      txt.textContent = st.tool ? `${st.tool}: ${st.summary}` : st.summary;
+      txt.title = txt.textContent;
+      li.append(tag, txt);
+      list.append(li);
+    }
+    $('dt-input').placeholder = mine ? 'Type into her page (Enter sends it with Enter)' : live ? 'Steer her (a note for her next step), or start with + for a new task' : 'Give Lumi a background task…';
+  }
+  async function dtFrameLoop() {
+    if (!dtOpen) return;
+    const t = dtSnap && dtSnap.selected;
+    const want = state === 'open' && !document.hidden && t && (t.status === 'running' || dtMine());
+    if (want) {
+      try {
+        const f = await req('duet_frame', { seq: dtSeq });
+        if (f.jpeg) {
+          dtSeq = f.seq;
+          $('dt-img').src = `data:image/jpeg;base64,${f.jpeg}`;
+          $('dt-img').hidden = false; $('dt-empty').hidden = true;
+        } else if (f.error) { $('dt-empty').textContent = f.error; }
+      } catch (_) { /* next pull */ }
+    }
+    if (dtOpen) dtFrameTimer = setTimeout(dtFrameLoop, want ? 330 : 1000);
+  }
+  async function dtAct(data) {
+    try {
+      const r = await req('duet_action', data);
+      $('dt-status').textContent = r.message || '';
+      tasksRefresh();
+      return r.ok;
+    } catch (e) { $('dt-status').textContent = `Error: ${e.message}`; return false; }
+  }
+  $('dt-sel').addEventListener('change', () => {
+    dtPick = Number($('dt-sel').value) || null;
+    dtSeq = -1; $('dt-img').hidden = true; $('dt-empty').hidden = false;
+    tasksRefresh();
+  });
+  $('dt-pause').addEventListener('click', () => dtAct({ action: $('dt-pause').textContent === 'Resume' ? 'resume' : 'pause', id: dtSnap.selected.id }));
+  $('dt-take').addEventListener('click', () => dtAct({ action: dtMine() ? 'hand_back' : 'take_over', id: dtSnap.selected.id }));
+  $('dt-cancel').addEventListener('click', () => dtAct({ action: 'cancel', id: dtSnap.selected.id }));
+  $('dt-composer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let text = $('dt-input').value.trim();
+    if (!text) return;
+    const t = dtSnap && dtSnap.selected;
+    const live = t && ['queued', 'running', 'paused'].includes(t.status);
+    let ok;
+    if (dtMine()) {                                // you have the browser: type into the page
+      dtInput({ type: 'text', text });
+      dtInput({ type: 'key', key: 'Enter' });
+      ok = true;
+    } else if (live && !text.startsWith('+')) ok = await dtAct({ action: 'steer', id: t.id, text });
+    else {
+      text = text.replace(/^\+\s*/, '');
+      ok = await dtAct({ action: 'add', text });
+      if (ok) dtPick = null;
+    }
+    if (ok) $('dt-input').value = '';
+  });
+  $('dt-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('dt-composer').requestSubmit(); }
+  });
+  function dtInput(ev) { if (dtMine()) req('duet_input', { event: ev }).catch(() => {}); }
+  $('dt-img').addEventListener('click', (e) => {
+    if (!dtMine()) return;
+    const vp = (dtSnap.browser && dtSnap.browser.viewport) || { width: 1280, height: 800 };
+    const r = e.currentTarget.getBoundingClientRect();
+    const k = Math.min(r.width / vp.width, r.height / vp.height);
+    const x = (e.clientX - r.left - (r.width - vp.width * k) / 2) / k;
+    const y = (e.clientY - r.top - (r.height - vp.height * k) / 2) / k;
+    if (x >= 0 && y >= 0 && x <= vp.width && y <= vp.height) dtInput({ type: 'click', x: Math.round(x), y: Math.round(y) });
+  });
+  $('dt-live').addEventListener('wheel', (e) => {
+    if (!dtMine()) return;
+    e.preventDefault();
+    dtInput({ type: 'scroll', dy: Math.round(e.deltaY) });
+  }, { passive: false });
+
   $('cl-composer').addEventListener('submit', (e) => {
     e.preventDefault();
     const t = $('cl-input').value.trim(); $('cl-input').value = '';
