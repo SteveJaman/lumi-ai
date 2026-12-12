@@ -24,7 +24,15 @@
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": null,
+  "background": {
+    "script": "background.js",
+    "fps": 30,
+    "maxDpr": 1.25,
+    "options": {
+      "petals": 34,
+      "bokeh": 9
+    }
+  },
   "cursor": "sparkle",
   "room": {
     "tint": "#FF7AC8",

@@ -460,8 +460,6 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 .focus-result { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
 .focus-result[hidden] { display: none; }
 .set-hotkey { margin-top: 14px; }
-.set-pet { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; cursor: pointer; }
-.set-pet input { width: 16px; height: 16px; accent-color: var(--ice); }
 
 /* Pipeline: click a Lumi for her card (pipeline.js openInspect) */
 .lumi-pl-inspect { position: absolute; z-index: 4; width: 230px; max-width: calc(100% - 8px); pointer-events: auto; padding: 10px 12px;

@@ -5,7 +5,8 @@
 // (modules/island_manager.py).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -129,6 +130,15 @@ const PET_MARGIN: f64 = 24.0;
 const GLIDE_MS: u64 = 900;
 const FRAME_MS: u64 = 16;
 static GLIDE: AtomicU64 = AtomicU64::new(0); // bumped per move; an older glide stops
+// Moving her yourself: the window ignores the mouse except over her (PET_HIT, the
+// face's rectangle in CSS px, from pet.js). Once you've pressed and moved 4 px,
+// pet.js calls pet_drag_begin and the window follows the cursor; on release
+// (pet_drag_end) the island hears "pet-pinned" [x, y] and keeps her there.
+// (An OS window drag doesn't start on this never-focused window.)
+static PET_HIT: Mutex<Option<[f64; 4]>> = Mutex::new(None);
+static PET_DRAG_FROM: Mutex<Option<(i32, i32)>> = Mutex::new(None); // window minus cursor
+static PET_DRAGGING: AtomicBool = AtomicBool::new(false);
+const HOVER_MS: u64 = 50;
 
 /// CSS `cubic-bezier(0.25, 1, 0.5, 1)`: progress at time fraction `x` (0..1).
 fn ease(x: f64) -> f64 {
@@ -200,6 +210,91 @@ fn pet_target(window: &WebviewWindow, spot: &str) -> Result<PhysicalPosition<i32
     Ok(PhysicalPosition::new(x.round() as i32, y.round() as i32))
 }
 
+/// Where you dropped her, if it's still on a screen (a monitor may have gone).
+fn pinned_at(window: &WebviewWindow, at: &Option<Vec<i32>>) -> Option<PhysicalPosition<i32>> {
+    match at.as_deref() {
+        Some([x, y]) => screen_at(window, *x + 20, *y + 20).map(|_| PhysicalPosition::new(*x, *y)),
+        _ => None,
+    }
+}
+
+/// Is the cursor (physical px) over her? `hit` is the face in CSS px inside the window.
+fn over_pet(cursor: (f64, f64), win: (f64, f64), scale: f64, hit: [f64; 4]) -> bool {
+    let (x, y) = ((cursor.0 - win.0) / scale, (cursor.1 - win.1) / scale);
+    x >= hit[0] && x <= hit[2] && y >= hit[1] && y <= hit[3]
+}
+
+#[tauri::command]
+fn pet_hit(rect: Vec<f64>) -> Result<(), String> {
+    match rect.as_slice() {
+        [l, t, r, b] if r > l && b > t && rect.iter().all(|v| v.is_finite()) => {
+            *PET_HIT.lock().map_err(|e| e.to_string())? = Some([*l, *t, *r, *b]);
+            Ok(())
+        }
+        _ => Err("bad rect".into()),
+    }
+}
+
+/// Is the left mouse button down right now? (Ends a drag even if the page never
+/// hears the release.)
+#[cfg(windows)]
+fn left_button_down() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(key: i32) -> i16;
+    }
+    // VK_LBUTTON; the high bit is "down now". Swapped buttons are physical-left here.
+    unsafe { GetAsyncKeyState(0x01) as u16 & 0x8000 != 0 }
+}
+
+#[cfg(not(windows))]
+fn left_button_down() -> bool {
+    true
+}
+
+#[tauri::command]
+fn pet_drag_begin(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("pet").ok_or("no pet window")?;
+    GLIDE.fetch_add(1, Ordering::SeqCst); // stop any glide under the cursor
+    let at = window.outer_position().map_err(|e| e.to_string())?;
+    let c = app.cursor_position().map_err(|e| e.to_string())?;
+    let offset = (at.x - c.x.round() as i32, at.y - c.y.round() as i32);
+    *PET_DRAG_FROM.lock().map_err(|e| e.to_string())? = Some(offset);
+    if PET_DRAGGING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already following
+    }
+    // Follow the real cursor (the page's own screen coordinates go stale once its
+    // window moves) until pet_drag_end.
+    std::thread::spawn(move || {
+        while PET_DRAGGING.load(Ordering::SeqCst) {
+            if !left_button_down() {
+                let _ = pet_drag_end(app.clone()); // let go where the page didn't see it
+                break;
+            }
+            let off = PET_DRAG_FROM.lock().ok().and_then(|o| *o);
+            if let (Some((ox, oy)), Ok(c)) = (off, app.cursor_position()) {
+                let _ = window.set_position(PhysicalPosition::new(c.x.round() as i32 + ox, c.y.round() as i32 + oy));
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn pet_drag_end(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("pet").ok_or("no pet window")?;
+    let was = PET_DRAG_FROM.lock().map_err(|e| e.to_string())?.take();
+    PET_DRAGGING.store(false, Ordering::SeqCst);
+    if was.is_some() {
+        let at = window.outer_position().map_err(|e| e.to_string())?;
+        let _ = app.emit_to("island", "pet-pinned", [at.x, at.y]);
+        let _ = app.emit_to("pet", "pet-pinned", [at.x, at.y]);
+    }
+    let _ = app.emit_to("pet", "pet-dropped", ());
+    Ok(())
+}
+
 #[tauri::command]
 fn pet_move(
     app: AppHandle,
@@ -207,8 +302,13 @@ fn pet_move(
     instant: bool,
     panel: Option<Vec<i32>>,
     window_rect: Option<Vec<i32>>,
+    at: Option<Vec<i32>>,
 ) -> Result<(), String> {
     let window = app.get_webview_window("pet").ok_or("no pet window")?;
+    if PET_DRAGGING.load(Ordering::SeqCst) {
+        return Ok(()); // you're holding her: don't pull her away
+    }
+    let pinned = if spot == "pinned" { pinned_at(&window, &at) } else { None };
     let beside = match (spot.as_str(), rect4(&panel), rect4(&window_rect)) {
         ("terminal", Some(p), Some(w)) => {
             screen_at(&window, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2).map(|(work, scale)| {
@@ -221,9 +321,9 @@ fn pet_move(
         }
         _ => None,
     };
-    let to = match beside {
+    let to = match pinned.or(beside) {
         Some(pos) => pos,
-        None => pet_target(&window, if spot == "terminal" { "coding" } else { &spot })?,
+        None => pet_target(&window, if spot == "terminal" || spot == "pinned" { "coding" } else { &spot })?,
     };
     let id = GLIDE.fetch_add(1, Ordering::SeqCst) + 1;
     let from = window.outer_position().unwrap_or(to);
@@ -259,7 +359,6 @@ fn pet_move(
 fn pet_show(app: AppHandle, show: bool) -> Result<(), String> {
     let window = app.get_webview_window("pet").ok_or("no pet window")?;
     if show {
-        let _ = window.set_ignore_cursor_events(true);
         window.show().map_err(|e| e.to_string())
     } else {
         window.hide().map_err(|e| e.to_string())
@@ -325,7 +424,16 @@ fn open_external_url(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{beside_panel, check_external_url, ease};
+    use super::{beside_panel, check_external_url, ease, over_pet};
+
+    #[test]
+    fn cursor_over_her_face() {
+        let hit = [30.0, 84.0, 150.0, 204.0]; // the face in CSS px
+        // window at (1700, 800), scale 1.25: the face spans x 1737.5..1887.5, y 905..1055
+        assert!(over_pet((1800.0, 1000.0), (1700.0, 800.0), 1.25, hit));
+        assert!(!over_pet((1720.0, 1000.0), (1700.0, 800.0), 1.25, hit)); // left of her
+        assert!(!over_pet((1800.0, 850.0), (1700.0, 800.0), 1.25, hit)); // the bubble area
+    }
 
     #[test]
     fn beside_the_terminal() {
@@ -392,7 +500,10 @@ fn main() {
             read_capture_file,
             open_external_url,
             pet_move,
-            pet_show
+            pet_show,
+            pet_hit,
+            pet_drag_begin,
+            pet_drag_end
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("island") {
@@ -403,6 +514,25 @@ fn main() {
             if let Some(pet) = app.get_webview_window("pet") {
                 let _ = pet.set_size(LogicalSize::new(PET_W, PET_H));
                 let _ = pet.set_ignore_cursor_events(true);
+                // Click-through except over her: follow the cursor a few times a second.
+                let (handle, pet) = (app.handle().clone(), pet.clone());
+                std::thread::spawn(move || {
+                    let mut grabbable = false;
+                    loop {
+                        std::thread::sleep(Duration::from_millis(HOVER_MS));
+                        let hit = PET_HIT.lock().ok().and_then(|h| *h);
+                        let over = match (pet.is_visible(), hit, handle.cursor_position(), pet.outer_position(), pet.scale_factor()) {
+                            (Ok(true), Some(hit), Ok(c), Ok(w), Ok(scale)) => {
+                                PET_DRAGGING.load(Ordering::SeqCst)
+                                    || over_pet((c.x, c.y), (w.x as f64, w.y as f64), scale, hit)
+                            }
+                            _ => false,
+                        };
+                        if over != grabbable && pet.set_ignore_cursor_events(!over).is_ok() {
+                            grabbable = over;
+                        }
+                    }
+                });
             }
             // The default key right away; the page re-registers the saved one.
             if let Err(e) = set_capture_shortcut(app.handle().clone(), String::new()) {

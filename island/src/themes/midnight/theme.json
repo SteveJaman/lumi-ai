@@ -22,7 +22,12 @@
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": null,
+  "background": {
+    "script": "background.js",
+    "fps": 30,
+    "maxDpr": 1.25,
+    "options": {}
+  },
   "cursor": null,
   "room": {
     "tint": "#2DD4BF",

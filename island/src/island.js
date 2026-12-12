@@ -77,10 +77,14 @@
   let conn = 'connecting';         // connecting | online | offline
   let lumiState = 'idle';          // idle | thinking | tool_use | speaking
   let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
-  // The desktop pet (pet.html): on unless turned off in settings; Lumi may refuse it (LUMI_PET=0).
-  const PET_KEY = 'lumi-island-pet';
-  const pet = { on: true, allowed: true, spot: 'corner', panel: null, window: null, shown: null };
-  try { pet.on = localStorage.getItem(PET_KEY) !== 'off'; } catch (_) {}
+  // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
+  // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
+  const PIN_KEY = 'lumi-island-pet-pin';
+  const pet = { allowed: true, spot: 'corner', panel: null, window: null, shown: null, pin: null };
+  try {
+    const p = JSON.parse(localStorage.getItem(PIN_KEY) || 'null');
+    if (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) pet.pin = p;
+  } catch (_) {}
   let gaming = false;
   let queue = [];                  // pending approvals
   let home = { snapshot: null, today: null };
@@ -133,15 +137,23 @@
   // that PC's screen, not this one).
   const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function petApi() { const t = window.__TAURI__; return t && t.core && t.event ? t : null; }
-  function petWanted() { return pet.on && pet.allowed && !remote && conn === 'online' && !gaming; }
+  function petWanted() { return pet.allowed && !remote && conn === 'online' && !gaming; }
   function petMove(instant) {
     const t = petApi();
     if (t && pet.shown) t.core.invoke('pet_move', {
-      spot: pet.spot, instant: !!instant || reduceMotion.matches,
+      spot: pet.pin ? 'pinned' : pet.spot, instant: !!instant || reduceMotion.matches,
       panel: pet.panel, windowRect: pet.window,       // only for "terminal": beside VS Code's terminal
+      at: pet.pin,                                    // only for "pinned": where you dropped her
     }).catch(() => {});
   }
   function petSync() {
+    const sw = $('pet-on');
+    if (sw) {
+      sw.checked = pet.allowed;
+      sw.disabled = remote || conn !== 'online';
+      $('pet-sub').textContent = remote ? 'Only on the PC running Lumi'
+        : pet.pin ? 'Pinned. Double-click her to let her roam' : 'On your desktop. Drag her to pin her';
+    }
     const t = petApi();
     if (!t) return;
     const want = petWanted();
@@ -1770,13 +1782,34 @@
     $('hotkey-msg').textContent = r.text;
     $('hotkey-msg').classList.toggle('bad', !r.ok);
   });
-  $('set-pet').addEventListener('change', () => {
-    pet.on = $('set-pet').checked;
-    store.set(PET_KEY, pet.on ? 'on' : 'off');
+  // Floating Lumi: the switch is Lumi's (desktop_pet.set_enabled), so the web app shows the same.
+  $('pet-on').addEventListener('change', async (e) => {
+    const want = e.target.checked;
+    e.target.disabled = true;
+    try {
+      const r = await req('pet_set', { enabled: want });
+      if (r.error) throw new Error(r.error);
+      pet.allowed = r.active !== false && want;
+    } catch (_) { /* unchanged: petSync puts the switch back */ }
     petSync();
   });
+  // Dragged (main.rs pet_drag, then the window settles): she stays there. Double-click: roam again.
+  if (window.__TAURI__ && window.__TAURI__.event) {
+    window.__TAURI__.event.listen('pet-pinned', (e) => {
+      const p = e.payload;
+      if (!Array.isArray(p) || p.length !== 2) return;
+      pet.pin = p.map(Math.round);
+      store.set(PIN_KEY, JSON.stringify(pet.pin));
+      petSync();
+    });
+    window.__TAURI__.event.listen('pet-unpin', () => {
+      pet.pin = null;
+      try { localStorage.removeItem(PIN_KEY); } catch (_) {}
+      petSync();
+      petMove(false);
+    });
+  }
   $('gear').addEventListener('click', () => {
-    $('set-pet').checked = pet.on;
     $('set-hotkey').value = store.get(HOTKEY_KEY, '');
     $('hotkey-msg').textContent = ''; $('hotkey-msg').classList.remove('bad');
   });

@@ -359,3 +359,91 @@ def test_hook_sends_success_only_for_the_program_that_failed():
     ps1 = (Path(__file__).resolve().parent.parent / "scripts" / "lumi_terminal_hook.ps1").read_text(encoding="utf-8")
     assert "@{ ok = $true; program = $name }" in ps1
     assert "$hook.Failed -eq $name" in ps1
+
+
+# ── the Floating Lumi switch ──────────────────────────────────────
+
+import asyncio
+import json as _json
+
+
+@pytest.fixture
+def pet_file(tmp_path, monkeypatch):
+    path = tmp_path / "pet_settings.json"
+    monkeypatch.setattr(desktop_pet, "SETTINGS_PATH", str(path))
+    monkeypatch.delenv("LUMI_PET", raising=False)
+    pushed = []
+    monkeypatch.setattr(desktop_pet, "_push_ref", {"push": pushed.append, "place": {"spot": "coding"}})
+    return path, pushed
+
+
+def test_the_switch_is_on_until_turned_off_and_is_saved(pet_file):
+    path, pushed = pet_file
+    assert desktop_pet.turned_on() and desktop_pet.enabled()
+    assert desktop_pet.set_enabled(False) == {"enabled": False, "active": False}
+    assert _json.loads(path.read_text()) == {"enabled": False}
+    assert not desktop_pet.enabled()
+    assert pushed[-1] == {"type": "pet_place", "spot": "coding", "enabled": False}   # islands hear it at once
+    desktop_pet.set_enabled(True)
+    assert desktop_pet.enabled() and pushed[-1]["enabled"] is True
+
+
+def test_lumi_pet_0_still_wins(pet_file, monkeypatch):
+    monkeypatch.setenv("LUMI_PET", "0")
+    assert desktop_pet.set_enabled(True) == {"enabled": True, "active": False}
+
+
+def test_switch_refuses_anything_but_true_or_false(pet_file):
+    for bad in ("true", 1, None):
+        with pytest.raises(ValueError):
+            desktop_pet.set_enabled(bad)
+
+
+def test_island_switch_works_only_from_this_pc(pet_file, monkeypatch):
+    handlers, sent = {}, []
+
+    async def send(ws, msg):
+        sent.append(msg)
+    desktop_pet.install(types.SimpleNamespace(terminate=True), lambda t, fn: handlers.__setitem__(t, fn),
+                        send, lambda m: None, start=False)
+    monkeypatch.setattr(desktop_pet, "_is_remote", lambda ws: ws == "surface")
+    asyncio.run(handlers["pet_set"]("surface", {"id": 1, "enabled": False}))
+    assert "error" in sent[-1] and desktop_pet.turned_on()
+    asyncio.run(handlers["pet_set"]("local", {"id": 2, "enabled": False}))
+    assert sent[-1]["active"] is False and not desktop_pet.turned_on()
+
+
+def test_web_settings_show_and_change_the_switch(pet_file):
+    from modules import settings_manager
+    assert settings_manager.get_general()["desktop_pet"] is True
+    assert settings_manager.save_general({"desktop_pet": False}) == (True, None)
+    assert settings_manager.get_general()["desktop_pet"] is False
+    ok, err = settings_manager.save_general({"desktop_pet": "no"})
+    assert not ok and "true or false" in err
+
+
+def test_switch_lives_on_island_home_and_dragging_is_wired():
+    root = Path(__file__).resolve().parent.parent / "island" / "src"
+    html = (root / "index.html").read_text(encoding="utf-8")
+    island = (root / "island.js").read_text(encoding="utf-8")
+    pet = (root / "pet.js").read_text(encoding="utf-8")
+    assert 'id="pet-on"' in html and 'id="set-pet"' not in html
+    assert "req('pet_set'" in island and "'pet-pinned'" in island and "'pet-unpin'" in island
+    page = (root / "pet.html").read_text(encoding="utf-8")
+    assert 'draggable="false"' in page and "'dragstart'" in pet   # never drags her picture out as a file
+    assert "invoke('pet_drag_begin')" in pet and "setPointerCapture" in pet and "invoke('pet_hit'" in pet and "'dblclick'" in pet
+    web = (Path(__file__).resolve().parent.parent / "web" / "app.js").read_text(encoding="utf-8")
+    assert "buildDesktopPetField(data)" in web and "desktop_pet: input.checked" in web
+
+
+def test_every_theme_has_an_animated_background():
+    themes = Path(__file__).resolve().parent.parent / "web" / "themes"
+    ids = [t["id"] for t in _json.loads((themes / "index.json").read_text(encoding="utf-8"))["themes"]]
+    assert len(ids) == 9
+    for tid in ids:
+        m = _json.loads((themes / tid / "theme.json").read_text(encoding="utf-8"))
+        assert m["background"] and m["background"]["script"] == "background.js", tid
+        js = (themes / tid / "background.js").read_text(encoding="utf-8")
+        assert f"registerBackground('{tid}'" in js, tid
+        island = themes.parent.parent / "island" / "src" / "themes" / tid / "background.js"
+        assert island.read_text(encoding="utf-8") == js, f"{tid}: run scripts/sync_themes.py"

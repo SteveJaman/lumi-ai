@@ -29,6 +29,8 @@
     sports: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>'),
     tool: SVG('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/>'),
     failed: SVG('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
+    pin: SVG('<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'),
+    roam: SVG('<path d="M4 12h16M14 6l6 6-6 6"/>'),
     cheer: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   };
   const REACT_MS = 5000;     // how long a reaction to a terminal command stays up
@@ -67,7 +69,7 @@
     clearTimeout(pendingTimer); clearTimeout(reactTimer);
     pet.dataset.state = state;
     pet.classList.add('busy');
-    pet.classList.remove('shake', 'hop'); void pet.offsetWidth; pet.classList.add(motion);
+    pet.classList.remove('shake', 'hop'); void pet.offsetWidth; if (motion) pet.classList.add(motion);
     $('face').src = `stickers/${face}.webp`;
     $('ico').innerHTML = icon;
     $('lbl').textContent = line;
@@ -105,6 +107,60 @@
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
   }
   pet.classList.add('settled');
+
+  // ── Moving her yourself ────────────────────────────────────────
+  // The window lets clicks through except over her (main.rs checks the cursor
+  // against this rectangle). Press and drag her: the OS moves the window, and
+  // where you drop her is where she stays (main.rs emits pet-pinned to the
+  // island). Double-click her: she goes back to roaming.
+  const face = $('face');
+  const core = window.__TAURI__ && window.__TAURI__.core;
+  function reportHit() {
+    const r = face.getBoundingClientRect();
+    if (core) core.invoke('pet_hit', { rect: [r.left, r.top, r.right, r.bottom] }).catch(() => {});
+  }
+  window.addEventListener('resize', reportHit);
+  face.addEventListener('load', reportHit);
+  reportHit();
+  // Dragging: past 4 px the window follows the real cursor (moved by Island
+  // itself, since this page's screen coordinates go stale once the window moves);
+  // letting go pins her there.
+  let press = null;
+  face.addEventListener('dragstart', (e) => e.preventDefault());   // never drag the picture out as a file
+  face.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    press = { x: e.screenX, y: e.screenY, dragging: false };
+    face.setPointerCapture(e.pointerId);
+  });
+  face.addEventListener('pointermove', (e) => {
+    if (!press || press.dragging) return;
+    if (Math.hypot(e.screenX - press.x, e.screenY - press.y) < 4) return;   // a click, not a drag yet
+    press.dragging = true;
+    pet.classList.add('held');
+    if (core) core.invoke('pet_drag_begin').catch(() => {});
+  });
+  function release() {
+    if (press && press.dragging && core) core.invoke('pet_drag_end').catch(() => {});
+    press = null;
+    pet.classList.remove('held');
+  }
+  face.addEventListener('pointerup', release);
+  // Moving the window under the pointer cancels it and drops capture mid-drag, so
+  // once she's being dragged only letting go ends it (Island watches the button).
+  face.addEventListener('pointercancel', () => { if (press && !press.dragging) release(); });
+  if (ev) ev.listen('pet-dropped', () => { press = null; pet.classList.remove('held'); });
+  face.addEventListener('dblclick', () => {
+    if (ev) ev.emitTo('island', 'pet-unpin').catch(() => {});
+    show('note', '', 'wave', ICONS.roam, 'Back to roaming');
+  });
+  if (ev) {
+    ev.listen('pet-pinned', () => {
+      pet.classList.remove('held');
+      show('note', '', 'happy', ICONS.pin, 'I’ll stay here');
+    });
+  }
+
   // For the browser preview: pet.html?state=tool_use&kind=search&label=Searching%20the%20web
   const q = new URLSearchParams(location.search);
   if (q.get('cheer')) react({ kind: 'recovered', program: q.get('program'), tries: Number(q.get('cheer')) });

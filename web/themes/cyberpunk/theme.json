@@ -16,7 +16,8 @@
     "surface": "#0E1530",
     "text": "#E6F1FF",
     "muted": "#93A4CF",
-    "danger": "#F43F9E"
+    "danger": "#F43F9E",
+    "car": "#F0ABFC"
   },
   "fonts": {
     "display": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace",
@@ -24,7 +25,15 @@
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": null,
+  "background": {
+    "script": "background.js",
+    "fps": 30,
+    "maxDpr": 1.25,
+    "options": {
+      "cars": 6,
+      "rain": 90
+    }
+  },
   "cursor": null,
   "room": {
     "tint": "#22D3EE",

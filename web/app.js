@@ -6789,6 +6789,7 @@ function renderAiTab(panel, data) {
       settingsSaveRow('Applies from the next turn; no restart needed.'),
     ]),
     settingsGroup('What Lumi notices', null, [buildContextWatcherField(data)]),
+    settingsGroup('On your desktop', null, [buildDesktopPetField(data)]),
     settingsGroup('Running now', null, [info]),
   );
 }
@@ -6832,6 +6833,52 @@ function buildContextWatcherField(data) {
       });
       _settingsState.general = res.general;
       input.checked = !!res.general.context_watcher;
+    } catch (e) {
+      input.checked = !input.checked;
+      alert(`Couldn't change this setting: ${e.message}`);
+    } finally {
+      input.disabled = false;
+    }
+  });
+  return wrap;
+}
+
+// Floating Lumi (modules/desktop_pet.py): the same switch as on Island Home,
+// saved on this PC and pushed to Island at once. PUT {values: {desktop_pet}}.
+function buildDesktopPetField(data) {
+  const wrap = document.createElement('div');
+  wrap.className = 'settings-field settings-toggle';
+  const text = document.createElement('div');
+  const lbl = document.createElement('div');
+  lbl.className = 'settings-label';
+  lbl.id = 'desktop-pet-label';
+  lbl.textContent = 'Floating Lumi';
+  const h = document.createElement('div');
+  h.className = 'settings-field-help';
+  h.id = 'desktop-pet-help';
+  h.textContent = 'Lumi floats on your desktop (with Lumi Island running) and shows when ' +
+    'she’s thinking or using a tool. Drag her anywhere to pin her there; ' +
+    'double-click her to let her roam again.';
+  text.append(lbl, h);
+  const sw = document.createElement('label');
+  sw.className = 'switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = data.desktop_pet !== false;
+  input.setAttribute('aria-labelledby', 'desktop-pet-label');
+  input.setAttribute('aria-describedby', 'desktop-pet-help');
+  const knob = document.createElement('span');
+  knob.className = 'switch-slider';
+  sw.append(input, knob);
+  wrap.append(text, sw);
+  input.addEventListener('change', async () => {
+    input.disabled = true;
+    try {
+      const res = await api('/api/settings/general', {
+        method: 'PUT', csrf: true, body: { values: { desktop_pet: input.checked } },
+      });
+      _settingsState.general = res.general;
+      input.checked = res.general.desktop_pet !== false;
     } catch (e) {
       input.checked = !input.checked;
       alert(`Couldn't change this setting: ${e.message}`);

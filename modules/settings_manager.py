@@ -150,7 +150,13 @@ def get_general() -> Dict[str, Any]:
         "platform": platform.platform(),
         # read live: the Settings switch changes it without a restart
         "context_watcher": bool(getattr(constants, "CONTEXT_WATCHER", False)),
+        "desktop_pet": _desktop_pet_on(),
     }
+
+
+def _desktop_pet_on() -> bool:
+    from modules import desktop_pet
+    return desktop_pet.turned_on()
 
 
 def save_general(values: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
@@ -191,6 +197,14 @@ def save_general(values: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
             return False, "context_watcher must be true or false."
         if on != bool(getattr(constants, "CONTEXT_WATCHER", False)):
             patch["CONTEXT_WATCHER"] = on
+
+    if "desktop_pet" in values:
+        # Floating Lumi (modules/desktop_pet.py): saved in data/tasks/pet_settings.json
+        # and pushed to every island at once, the same switch as on Island Home.
+        if not isinstance(values["desktop_pet"], bool):
+            return False, "desktop_pet must be true or false."
+        from modules import desktop_pet
+        desktop_pet.set_enabled(values["desktop_pet"])
 
     if not patch:
         return True, None

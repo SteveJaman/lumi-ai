@@ -21,11 +21,13 @@ changes; `pet_get` answers {spot, enabled, panel?, window?}. A failed terminal
 command (`terminal_failed`, from the Event API) pushes `pet_react`; when that
 program then succeeds (`terminal_recovered`) she cheers. The window title
 is read only while the context watcher is on and never leaves this module:
-only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off.
+only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off; so does the Floating Lumi switch (set_enabled,
+`pet_set` from Island Home, `desktop_pet` in web Settings > General).
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
@@ -47,8 +49,43 @@ EDITORS = ("visual studio code", "cursor", "pycharm", "intellij idea", "webstorm
 WORKBENCH_EDITORS = ("visual studio code", "cursor", "windsurf")
 
 
-def enabled() -> bool:
+SETTINGS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             "data", "tasks", "pet_settings.json")
+_settings_lock = threading.Lock()
+_push_ref: dict = {"push": None, "place": None}
+
+
+def env_allows() -> bool:
     return os.environ.get("LUMI_PET", "1").strip() not in ("0", "false", "off", "no")
+
+
+def turned_on() -> bool:
+    """The Floating Lumi switch (web Settings and Island Home), saved in pet_settings.json."""
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
+            return json.load(f).get("enabled", True) is not False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def enabled() -> bool:
+    return env_allows() and turned_on()
+
+
+def set_enabled(on) -> dict:
+    """Flip the Floating Lumi switch and tell every island at once."""
+    if not isinstance(on, bool):
+        raise ValueError("enabled must be true or false")
+    with _settings_lock:
+        os.makedirs(os.path.dirname(SETTINGS_PATH), exist_ok=True)
+        tmp = SETTINGS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"enabled": on}, f)
+        os.replace(tmp, SETTINGS_PATH)
+    push = _push_ref["push"]
+    if push is not None:
+        push({"type": "pet_place", **(_push_ref["place"] or {"spot": "corner"}), "enabled": enabled()})
+    return {"enabled": on, "active": enabled()}
 
 
 def editor_app(title: str) -> str:
@@ -191,26 +228,51 @@ def terminal_recovered(program, now: Optional[float] = None) -> dict:
     return {"reacted": True, "tries": tries}
 
 
+def _is_remote(ws) -> bool:
+    try:
+        from modules import hitl_server
+        return ws in getattr(hitl_server._server, "_remote_clients", ())
+    except Exception:
+        return False
+
+
 def install(signals, reg, send, push, start: bool = True) -> None:
     """Register pet_get and, with `start`, the poller that pushes pet_place."""
     state = {"place": {"spot": "corner"}}
     _react["push"] = push
+    _push_ref["push"] = push
+    _push_ref["place"] = state["place"]
 
     async def pet_get(ws, data):
         await send(ws, {"type": "pet_place", "id": data.get("id"),
                         **state["place"], "enabled": enabled()})
 
+    async def pet_set(ws, data):
+        # The switch on Island Home. Only this PC's island: a remote one (another
+        # device over Tailscale) can't turn the desktop pet on or off here.
+        reply = {"type": "pet_set", "id": data.get("id")}
+        if _is_remote(ws):
+            await send(ws, {**reply, "error": "Only Lumi Island on this PC can change this."})
+            return
+        try:
+            await send(ws, {**reply, **set_enabled(data.get("enabled"))})
+        except ValueError as e:
+            await send(ws, {**reply, "error": str(e)})
+
     reg("pet_get", pet_get)
-    if not (start and enabled()):
+    reg("pet_set", pet_set)
+    if not (start and env_allows()):
         return
 
     def poll():
         while not getattr(signals, "terminate", False):
             try:
-                place = current_place(signals)
-                if place != state["place"]:
-                    state["place"] = place
-                    push({"type": "pet_place", **place, "enabled": True})
+                if turned_on():                       # switched off: no title or layout reads
+                    place = current_place(signals)
+                    if place != state["place"]:
+                        state["place"] = place
+                        _push_ref["place"] = place
+                        push({"type": "pet_place", **place, "enabled": True})
             except Exception:
                 pass
             time.sleep(POLL_S)

@@ -46,13 +46,34 @@ This reading doesn't switch VS Code into its screen reader mode (checked with
 taskbar stays clear. `pet.css` adds a slight bob once she's there. With
 reduced motion she moves at once, without the bob or the spin.
 
+## Moving her yourself
+
+Drag her anywhere: press on her and move. She stays where you let go, saying "I'll
+stay here", and the island keeps that spot (`localStorage` `lumi-island-pet-pin`)
+across restarts, as long as it is still on a screen. Double-click her to let her
+roam again.
+
+The window is click-through except over her face: `pet.js` reports the face's
+rectangle (`pet_hit`), and a thread in `main.rs` turns click-through off only while
+the cursor is over it, so the rest of the window never takes a click. Once you've
+pressed and moved 4 px, `pet_drag_begin` makes the window follow the real cursor
+(the page's own screen coordinates go stale once its window moves) until the left
+button is up; then `pet-pinned` [x, y] goes to the island, which sends `pet_place`
+spot `pinned` with `at`. Her picture is never draggable, so it can't be dropped on
+the desktop as a file.
+
 ## Off switches
 
-- Island settings (the gear): "Floating Lumi on the desktop".
-- `LUMI_PET=0` on Lumi's side.
+- Island Home, Lumi's brain card: "Floating Lumi" (`pet_set`, only from Island on
+  this PC).
+- Web app, Settings, General, "On your desktop": "Floating Lumi" (`desktop_pet`
+  in `/api/settings/general`).
+- Both save `data/tasks/pet_settings.json` (`{"enabled": bool}`, on by default) and
+  tell every island at once.
+- `LUMI_PET=0` on Lumi's side wins over both.
 
 She also hides in Gaming Mode, while Island is offline, and on an island paired
-to another PC. The window is click-through, so she never takes a click.
+to another PC.
 
 ## When a terminal command fails
 

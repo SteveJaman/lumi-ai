@@ -33,7 +33,9 @@ html, body {
   margin-left: -35px; border-radius: 50%;
   background: rgba(0, 0, 0, 0.28); filter: blur(3px);
 }
+.face { cursor: grab; -webkit-user-drag: none; user-select: none; }  /* moving her must never drag the picture out as a file */
 .pet.settled .face { animation: bob 3.2s ease-in-out infinite; }
+.pet.held .face { cursor: grabbing; animation: none; transform: scale(1.06); }
 .pet.settled .shadow { animation: shadow 3.2s ease-in-out infinite; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.7; } }

@@ -1,5 +1,11 @@
 # Lumi themes
 
+Every theme has an animated background (`background.js`): Clean drifting colour
+clouds, Midnight aurora and stars, Sakura petals and bokeh, Idol bubbles and stars,
+Arena neon beams and embers, Café a light shaft with dust and steam, Pixel a pixel
+starfield, Cyberpunk its skyline with cars and rain. Each draws translucent layers
+only, at 30 fps at most, and holds one still frame with reduced motion.
+
 Each folder here is a theme for the web app **and** Lumi Island. `web/themes/` is the
 source; `python scripts/sync_themes.py` copies it (and `theme-engine.js`,
 `pipeline.js`) into `island/src/` so the island bundles the same files.
