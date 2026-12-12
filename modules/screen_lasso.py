@@ -4,9 +4,15 @@ Press the hotkey (Alt+Shift+C; LUMI_LASSO_HOTKEY in pynput form changes it). The
 the mouse is captured with mss and shown frozen, dimmed, in a borderless topmost window. Drag a
 loop around what you mean; Esc or a right click cancels. On release the window closes, the loop's
 bounding box (16 px padding) is cropped from the capture, and the crop goes to the local vision
-model with "Analyze what I circled on my screen and answer or solve it concisely." Her answer is
-streamed into the chat (web and Island show it) and spoken sentence by sentence, with
-<thought>/<think> blocks and [emotion] tags taken out first.
+model. Her answer is streamed into the chat (web and Island show it) and spoken sentence by
+sentence, with <thought>/<think> blocks and [emotion] tags taken out first.
+
+Spoken follow-up: after the loop, a small preview of the crop shows for 2 s with a mic pill.
+Click the pill, still hold the hotkey when you let go of the mouse, or press it again, and the
+next thing you say (MicInput's Whisper, handed over through signals.voice_capture, so it never
+becomes a chat turn) is the question. Otherwise, or if the mic is off or you say nothing for 12 s,
+the question is "Analyze what I circled on my screen and answer or solve it concisely.".
+Esc in the preview cancels.
 
 Privacy: the capture and both crops (clean, and annotated with your loop) stay in memory and are
 dropped after the answer; nothing is written to disk. The model's output goes through the same
@@ -48,6 +54,9 @@ MAX_SIDE = 1280               # crops larger than this are scaled down for the m
 NUM_PREDICT = 400
 LINE = (34, 211, 238)         # cyan, the loop on the annotated crop and the overlay
 SOURCE = "lasso"
+PREVIEW_S = 2.0               # how long the preview waits before asking the default question
+LISTEN_S = 12.0               # how long it waits for a spoken question once listening
+THUMB = (300, 200)
 
 
 def enabled() -> bool:
@@ -224,7 +233,8 @@ def answer(signals, image, points, question: str = DEFAULT_QUESTION, ask_fn=ask)
     except Exception:
         safe = bool
     signals.history.append({"role": "user", "source": SOURCE,
-                            "content": f"(circled part of my screen) {question}"})
+                            "content": f"(circled part of my screen) {question}",
+                            **({} if question == DEFAULT_QUESTION else {"spoken": True})})
     out = _Answer(signals, safe)
     try:
         ask_fn(jpeg(clean), question, out.feed)
@@ -250,6 +260,176 @@ def answer(signals, image, points, question: str = DEFAULT_QUESTION, ask_fn=ask)
         pass
     print(f"\033[90m[Lasso] answered about a {box[2] - box[0]}x{box[3] - box[1]} crop\033[0m")
     return shown
+
+
+# ----------------------------------------------------------------------------------------------
+# Spoken follow-up
+# ----------------------------------------------------------------------------------------------
+def mic_available(signals) -> bool:
+    """MicInput's recorder is up and not muted (it hands over the next transcript; no second
+    Whisper)."""
+    return bool(getattr(signals, "mic_ready", False)) and not getattr(signals, "mic_muted", False)
+
+
+class Listen:
+    """Takes the next thing said into the mic (MicInput calls signals.voice_capture once)."""
+
+    def __init__(self, signals):
+        self.signals = signals
+        self.text = None
+        self.done = threading.Event()
+        signals.voice_capture = self._got
+
+    def _got(self, text):
+        self.text = (text or "").strip()
+        self.done.set()
+
+    def close(self):
+        if getattr(self.signals, "voice_capture", None) == self._got:
+            self.signals.voice_capture = None
+
+
+def question_from(spoken: Optional[str]) -> str:
+    """The spoken follow-up as the question, or the default when nothing usable was said."""
+    spoken = re.sub(r"\s+", " ", spoken or "").strip()
+    return spoken[:500] if len(spoken) >= 2 else DEFAULT_QUESTION
+
+
+_VK = {"alt": 0x12, "alt_l": 0xA4, "alt_r": 0xA5, "alt_gr": 0xA5, "shift": 0x10, "shift_l": 0xA0,
+       "shift_r": 0xA1, "ctrl": 0x11, "ctrl_l": 0xA2, "ctrl_r": 0xA3, "cmd": 0x5B, "cmd_l": 0x5B,
+       "cmd_r": 0x5C, "space": 0x20}
+
+
+def hotkey_vks(keys: str) -> list:
+    """Windows virtual-key codes for a pynput hotkey string, e.g. "<alt>+<shift>+c"."""
+    out = []
+    for part in keys.lower().split("+"):
+        part = part.strip()
+        if part.startswith("<") and part.endswith(">"):
+            vk = _VK.get(part[1:-1])
+            if vk is None:
+                return []
+            out.append(vk)
+        elif len(part) == 1:
+            out.append(ord(part.upper()))
+        else:
+            return []
+    return out
+
+
+def hotkey_held(keys: Optional[str] = None, state=None) -> bool:
+    """True while every key of the hotkey is down."""
+    vks = hotkey_vks(keys or hotkey())
+    if not vks:
+        return False
+    if state is None:
+        try:
+            import win32api
+            state = win32api.GetAsyncKeyState
+        except Exception:
+            return False
+    return all(state(vk) & 0x8000 for vk in vks)
+
+
+CANCELLED = object()
+
+
+def _free_tk():
+    """Free the closed window's Tk objects now, on this thread. Left to the garbage collector they
+    can be freed on another thread, and Tcl then kills the whole process ("Tcl_AsyncDelete: async
+    handler deleted by the wrong thread")."""
+    import gc
+    gc.collect()
+
+
+def follow_up(signals, annotated, box, monitor, again: Optional[threading.Event] = None,
+              held=hotkey_held):
+    """The small preview next to what was circled. Returns the question to ask, or CANCELLED."""
+    import tkinter as tk
+    from PIL import ImageTk
+
+    mic = mic_available(signals)
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    root.configure(bg="#22d3ee")
+    frame = tk.Frame(root, bg="#0b1b2e", padx=10, pady=10)
+    frame.pack(padx=1, pady=1)
+    thumb = annotated.copy()
+    thumb.thumbnail(THUMB)
+    photo = ImageTk.PhotoImage(thumb)
+    tk.Label(frame, image=photo, bg="#0b1b2e", bd=0).pack()
+    pill = tk.Label(frame, text="\U0001F3A4  Ask by voice" if mic else "\U0001F3A4  Mic is off",
+                    bg="#22d3ee" if mic else "#334155", fg="#04121f" if mic else "#94a3b8",
+                    font=("Segoe UI", 11, "bold"), padx=14, pady=6, cursor="hand2" if mic else "")
+    pill.pack(pady=(10, 4), fill="x")
+    status = tk.Label(frame, text="", bg="#0b1b2e", fg="#9fb3c8", font=("Segoe UI", 9))
+    status.pack()
+
+    # Next to the crop: right of it if there's room, else left, else under it.
+    root.update_idletasks()
+    w, h = root.winfo_reqwidth(), root.winfo_reqheight()
+    l, t, r, b = box
+    mx, my, mw, mh = monitor["left"], monitor["top"], monitor["width"], monitor["height"]
+    if r + 12 + w <= mw:
+        x, y = r + 12, t
+    elif l - 12 - w >= 0:
+        x, y = l - 12 - w, t
+    else:
+        x, y = l, b + 12
+    x = max(0, min(mw - w, x))
+    y = max(0, min(mh - h, y))
+    root.geometry(f"+{mx + int(x)}+{my + int(y)}")
+
+    st = {"mode": "wait", "t0": time.monotonic(), "listen": None, "result": None}
+
+    def finish(result):
+        st["result"] = result
+        if st["listen"]:
+            st["listen"].close()
+        root.destroy()
+
+    def listen():
+        if not mic or st["mode"] != "wait":
+            return
+        st.update(mode="listen", t0=time.monotonic(), listen=Listen(signals))
+        pill.configure(text="\u25CF  Listening\u2026 say your question", bg="#f43f5e", fg="white")
+        status.configure(text="Click to skip  \u00B7  Esc to cancel")
+
+    def click(_e=None):
+        if st["mode"] == "wait":
+            listen()
+        elif st["mode"] == "listen":
+            finish(DEFAULT_QUESTION)
+
+    def tick():
+        if st["result"] is not None:
+            return
+        now = time.monotonic() - st["t0"]
+        if st["mode"] == "wait":
+            if mic and ((again is not None and again.is_set()) or held()):
+                listen()
+            elif now >= PREVIEW_S:
+                return finish(DEFAULT_QUESTION)
+            else:
+                status.configure(text=f"Asking in {max(1, round(PREVIEW_S - now))}s  \u00B7  Esc to cancel")
+        elif st["mode"] == "listen":
+            got = st["listen"]
+            if got.done.is_set():
+                return finish(question_from(got.text))
+            if now >= LISTEN_S:
+                return finish(DEFAULT_QUESTION)
+        root.after(50, tick)
+
+    pill.bind("<Button-1>", click)
+    root.bind("<Escape>", lambda _e: finish(CANCELLED))
+    root.after(10, lambda: (root.lift(), root.focus_force()))
+    root.after(0, tick)
+    root.mainloop()
+    result = st["result"] if st["result"] is not None else CANCELLED
+    del root, frame, pill, status, photo, st
+    _free_tk()
+    return result
 
 
 # ----------------------------------------------------------------------------------------------
@@ -336,7 +516,10 @@ def draw_loop(image, monitor) -> Optional[list]:
     root.bind("<Escape>", cancel)
     root.after(10, lambda: (root.lift(), root.focus_force()))
     root.mainloop()
-    return state["result"]
+    result = state["result"]
+    del root, canvas, photo, state
+    _free_tk()
+    return result
 
 
 class ScreenLasso(Module):
@@ -345,10 +528,13 @@ class ScreenLasso(Module):
     def __init__(self, signals, enabled=True):
         super().__init__(signals, enabled)
         self._busy = threading.Lock()
+        self._again = threading.Event()      # the hotkey pressed again while the preview is up
 
     def trigger(self):
         if not self._busy.acquire(blocking=False):
+            self._again.set()                # busy: in the preview this starts listening
             return
+        self._again.clear()
         threading.Thread(target=self._run_once, name="screen-lasso", daemon=True).start()
 
     def _run_once(self):
@@ -358,8 +544,13 @@ class ScreenLasso(Module):
             print(f"\033[90m[Lasso] captured {image.size[0]}x{image.size[1]} in "
                   f"{(time.perf_counter() - t0) * 1000:.0f} ms\033[0m")
             points = draw_loop(image, mon)
-            if points:
-                answer(self.signals, image, points)
+            cut = crop(image, points) if points else None
+            if cut is None:
+                return
+            self._again.clear()
+            question = follow_up(self.signals, cut[1], cut[2], mon, self._again)
+            if question is not CANCELLED:
+                answer(self.signals, image, points, question)
         except Exception as e:
             print(f"\033[91m[Lasso] {type(e).__name__}: {e}\033[0m")
         finally:

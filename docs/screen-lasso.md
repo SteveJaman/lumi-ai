@@ -4,7 +4,22 @@ Circle anything on your screen and Lumi answers about it, out loud and in the ch
 
 1. Press **Alt+Shift+C**. The monitor under your mouse freezes, dimmed, with a hint at the top.
 2. Drag a loop around what you mean: a math problem, an error, a word, a chart.
-3. Let go. The overlay closes and Lumi answers in a few sentences. **Esc** or a right click cancels.
+3. Let go. The overlay closes and a small preview of what you circled shows next to it for
+   2 seconds. Lumi then answers in a few sentences. **Esc** or a right click cancels.
+
+## Asking by voice
+
+To ask your own question instead of "Analyze what I circled on my screen and answer or solve it
+concisely.", do one of these while the preview is up:
+
+- click **🎤 Ask by voice** on the preview,
+- keep holding **Alt+Shift+C** while you let go of the mouse, or
+- press **Alt+Shift+C** again.
+
+The pill turns red ("Listening… say your question") and the next thing you say is the question,
+e.g. "is this right?" or "translate this". It uses the same microphone and Whisper as talking to
+her, so what you say there doesn't also become a chat message. Click the pill again to skip, Esc to
+cancel. With the mic off (or muted with `\`), or after 12 s of silence, she asks the default question.
 
 Her answer appears in the web chat and on Lumi Island, and she says it sentence by sentence.
 Your message shows as "(circled part of my screen) …" so the chat keeps the thread.
@@ -29,11 +44,6 @@ Lumi uses the screen-look model (`qwen2.5vl`). Crops larger than 1280 px are sca
 | `LUMI_LASSO=0` | Turns the hotkey off |
 | `LUMI_LASSO_HOTKEY` | Another hotkey, in pynput form, e.g. `<ctrl>+<alt>+l` |
 | `LUMI_LASSO_MODEL` | Another vision model from Ollama |
-
-## Not yet
-
-- A spoken follow-up question (hold the hotkey or a mic pill on the crop). Today every lasso
-  asks "Analyze what I circled on my screen and answer or solve it concisely."
 
 ## Code and tests
 

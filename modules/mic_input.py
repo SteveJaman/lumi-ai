@@ -166,6 +166,7 @@ class MicInput(Module):
             self._last_toggle_time = now
 
         self.is_listening = not self.is_listening
+        self.signals.mic_muted = not self.is_listening      # read by the screen lasso's follow-up
         state = "unmuted" if self.is_listening else "muted"
         hub_emit(self.signals, "mic", f"Microphone {state}")
 
@@ -240,6 +241,19 @@ class MicInput(Module):
         finally:
             if barge is not None:
                 barge.reset()
+
+    def _hand_to_capture(self, text):
+        """A one-shot listener (signals.voice_capture, e.g. the screen lasso's spoken
+        follow-up) takes the next thing you say instead of the chat. True if it took it."""
+        grab = getattr(self.signals, "voice_capture", None)
+        if not callable(grab):
+            return False
+        self.signals.voice_capture = None
+        try:
+            grab(text)
+        except Exception as e:
+            print(f"\033[91m[Mic Input] voice capture failed: {e}\033[0m")
+        return True
 
     def _shutdown_watchdog(self):
         """Watches signals.terminate and shuts down the recorder to unblock
@@ -338,6 +352,9 @@ class MicInput(Module):
                     if spoken_text and spoken_text.strip():
                         cleaned_text = spoken_text.strip()
                         if self._screen_transcript(cleaned_text):
+                            continue
+                        if self._hand_to_capture(cleaned_text):
+                            print(f"\n\033[90m[Mic Input] follow-up question: {cleaned_text}\033[0m")
                             continue
                         print(f"\nAnthony (Voice): {cleaned_text}")
 

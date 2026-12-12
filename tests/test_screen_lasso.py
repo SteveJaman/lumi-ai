@@ -148,3 +148,76 @@ def test_one_lasso_at_a_time(monkeypatch):
 def test_default_hotkey_is_one_pynput_accepts():
     from pynput import keyboard
     assert len(keyboard.HotKey.parse(sl.HOTKEY)) == 3
+
+
+# ----- spoken follow-up -------------------------------------------------------------------------
+def test_listen_takes_the_next_transcript_once():
+    s = SimpleNamespace()
+    got = sl.Listen(s)
+    assert callable(s.voice_capture)
+    s.voice_capture("  what does this error mean? ")
+    assert got.done.is_set() and got.text == "what does this error mean?"
+    got.close()
+    assert s.voice_capture is None
+
+
+def test_listen_close_leaves_someone_elses_listener():
+    s = SimpleNamespace()
+    got = sl.Listen(s)
+    other = lambda t: None                       # noqa: E731
+    s.voice_capture = other
+    got.close()
+    assert s.voice_capture is other
+
+
+def test_mic_must_be_up_and_unmuted():
+    assert sl.mic_available(SimpleNamespace(mic_ready=True))
+    assert not sl.mic_available(SimpleNamespace(mic_ready=True, mic_muted=True))
+    assert not sl.mic_available(SimpleNamespace())
+
+
+def test_question_from_speech_or_default():
+    assert sl.question_from("  translate   this ") == "translate this"
+    assert sl.question_from("") == sl.DEFAULT_QUESTION
+    assert sl.question_from(None) == sl.DEFAULT_QUESTION
+    assert sl.question_from("a") == sl.DEFAULT_QUESTION
+
+
+def test_hotkey_held_reads_every_key():
+    assert sl.hotkey_vks("<alt>+<shift>+c") == [0x12, 0x10, ord("C")]
+    assert sl.hotkey_vks("<ctrl>+<alt>+l") == [0x11, 0x12, ord("L")]
+    assert sl.hotkey_vks("<f13>") == []
+    down = {0x12, 0x10, ord("C")}
+    assert sl.hotkey_held("<alt>+<shift>+c", state=lambda vk: 0x8000 if vk in down else 0)
+    assert not sl.hotkey_held("<alt>+<shift>+c", state=lambda vk: 0x8000 if vk != 0x10 else 0)
+
+
+def test_mic_hands_the_next_transcript_to_a_listener():
+    from modules.mic_input import MicInput
+    mic = MicInput.__new__(MicInput)
+    mic.signals = SimpleNamespace(voice_capture=None)
+    assert mic._hand_to_capture("hello") is False          # nobody listening: a chat turn
+    heard = []
+    mic.signals.voice_capture = heard.append
+    assert mic._hand_to_capture("solve it") is True
+    assert heard == ["solve it"] and mic.signals.voice_capture is None
+    assert mic._hand_to_capture("next one") is False       # one shot
+
+
+def test_spoken_question_is_asked_and_marked():
+    s = _signals()
+    asked = []
+    sl.answer(s, Image.new("RGB", (1000, 800)), LOOP, "translate this",
+              ask_fn=lambda j, q, on: (asked.append(q), on("It says hello.")))
+    assert asked == ["translate this"]
+    assert s.history[0]["content"] == "(circled part of my screen) translate this"
+    assert s.history[0]["spoken"] is True
+
+
+def test_pressing_the_hotkey_again_while_busy_flags_listening(monkeypatch):
+    lasso = sl.ScreenLasso(SimpleNamespace(terminate=False), enabled=True)
+    monkeypatch.setattr(sl.threading, "Thread", lambda **kw: SimpleNamespace(start=lambda: None))
+    lasso.trigger()
+    assert not lasso._again.is_set()
+    lasso.trigger()
+    assert lasso._again.is_set()
