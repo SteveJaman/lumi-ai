@@ -26,35 +26,60 @@
 <header class="nav">
   <a class="brand" href="#top"><img src="icon-192.png" alt=""><span>Project Lumi</span></a>
   <nav>
+    <a href="#meet">Meet Lumi</a>
     <a href="#features">Features</a>
-    <a href="#moods">Moods</a>
     <a href="#privacy">Privacy</a>
     <a href="#install">Download</a>
-    <a href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener">Docs</a>
-    <a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">GitHub</a>
-    <a href="https://discord.gg/by3EZ8uAdx" rel="noopener">Discord</a>
+    <a href="#links">Links</a>
   </nav>
   <a class="btn btn-sm" href="try/">Try Lumi</a>
 </header>
 
 <main id="top">
-  <section class="hero">
-    <span class="pill" id="ver">Open source · runs on your own PC</span>
-    <h1>Project <em>Lumi</em></h1>
-    <p class="lead">An AI companion who lives on your computer. She talks with you out loud, moves an avatar,
-      remembers what matters, plays games with you and gets real work done, with your own models.</p>
-    <div class="cta">
-      <a class="btn" href="try/">Try live</a>
-      <a class="btn ghost" href="#install">Download</a>
-      <a class="btn ghost" href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/install-and-updates.md" rel="noopener">Get started</a>
-      <a class="btn ghost" href="https://discord.gg/by3EZ8uAdx" rel="noopener">Join the Discord</a>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <a class="pill" id="ver" href="#release">Open source · runs on your own PC</a>
+      <h1 id="hero-title" class="wordmark" aria-label="Project Lumi">
+        <span class="wm-project" aria-hidden="true">Project</span>
+        <span class="wm-name" aria-hidden="true">Lum<span class="wm-i">ı<svg class="wm-halo" viewBox="0 0 64 22"><ellipse cx="32" cy="11" rx="27" ry="6.5"/></svg></span></span>
+      </h1>
+      <p class="tagline">The AI companion who lives on your PC.</p>
+      <p class="lead">She talks with you out loud, moves an avatar, remembers what matters, plays games with you
+        and gets real work done, with your own models.</p>
+      <div class="cta">
+        <a class="btn" href="try/">Try her live</a>
+        <a class="btn ghost" href="#install">Download</a>
+        <a class="btn ghost" href="https://discord.gg/by3EZ8uAdx" rel="noopener">Join the Discord</a>
+      </div>
     </div>
-    <div class="stage">
-      <img class="banner" src="art/banner-wide.webp" alt="Lumi lounging over a city skyline" width="1153" height="275">
-      <div class="bubble b1"><img src="art/mood-smug.webp" alt=""> you're up late again.</div>
-      <div class="bubble b2">play my study playlist?</div>
-      <div class="bubble b3"><img src="art/mood-happy.webp" alt=""> done. lo-fi, low volume.</div>
+    <figure class="hero-lumi">
+      <span class="hero-ring" aria-hidden="true"></span>
+      <img class="hero-fig" src="art/lumi-hero.webp" alt="Lumi, reaching out a hand" width="360" height="968" fetchpriority="high">
+      <figcaption class="say" aria-live="polite"><img id="say-mood" src="art/mood-smug.webp" alt=""><span id="say-text">you're up late again.</span></figcaption>
+    </figure>
+  </section>
+
+  <section id="live" class="block live">
+    <div class="live-copy">
+      <h2>She's already on your desktop</h2>
+      <p class="sub">Lumi Island waits at the top of your screen. Ask her something, hand her a job to do in the
+        background, and approve anything she wants to change.</p>
+      <ul class="ticks">
+        <li>Background tasks run while you keep working, and you can watch her browser.</li>
+        <li>Writing files, running commands and sending mail always ask you first.</li>
+        <li>A morning and evening brief collects what she finished for you.</li>
+      </ul>
     </div>
+    <div class="island" aria-hidden="true">
+      <div class="isl-head">
+        <img src="art/mood-happy.webp" alt="">
+        <div><b>LUMI</b><span id="isl-status">Here with you</span></div>
+        <i class="isl-tabs"><u></u><u></u><u class="on"></u><u></u><u></u></i>
+      </div>
+      <div class="isl-log" id="isl-log"></div>
+    </div>
+    <p class="sr-only">An example: you ask Lumi to find cheap ramen near campus; she researches it in the background,
+      reports three places, asks before saving them to a note, and saves it when you allow.</p>
   </section>
 
   <section id="features" class="block">
@@ -78,25 +103,33 @@
     </div>
   </section>
 
-  <section id="moods" class="block split">
-    <div>
-      <h2>Moods you can see</h2>
-      <p class="sub">Her mood is real state. It tints the chat, moves the avatar and picks the sticker she sends.
-        You can send them back from the sticker picker in chat.</p>
-      <div class="stickers">
-        <figure><img src="art/mood-happy.webp" alt=""><figcaption>happy</figcaption></figure>
-        <figure><img src="art/mood-smug.webp" alt=""><figcaption>smug</figcaption></figure>
-        <figure><img src="art/mood-curious.webp" alt=""><figcaption>curious</figcaption></figure>
-        <figure><img src="art/mood-thinking.webp" alt=""><figcaption>thinking</figcaption></figure>
-        <figure><img src="art/mood-annoyed.webp" alt=""><figcaption>annoyed</figcaption></figure>
-        <figure><img src="art/mood-sleepy.webp" alt=""><figcaption>sleepy</figcaption></figure>
-        <figure><img src="art/mood-flustered.webp" alt=""><figcaption>flustered</figcaption></figure>
-        <figure><img src="art/mood-laughing.webp" alt=""><figcaption>laughing</figcaption></figure>
+  <section id="meet" class="block meet-lumi">
+    <figure class="meet-fig">
+      <img src="art/lumi-profile.webp" alt="Lumi, full body, in her white jacket with a halo and ice wings" width="301" height="779" loading="lazy">
+    </figure>
+    <div class="profile">
+      <h2>Meet Lumi</h2>
+      <p class="bio">Teasing, effortlessly cool, and quietly the one making sure you ate today. She acts like you'd be
+        lost without her, and she's usually right.</p>
+      <dl class="facts">
+        <div><dt>Lives</dt><dd>On your PC, and on a small island at the top of your screen</dd></div>
+        <div><dt>Thinks with</dt><dd>Your own models through Ollama, or a cloud model when you choose</dd></div>
+        <div><dt>Motif</dt><dd>A halo, ice wings and white three-cornered lilies</dd></div>
+        <div><dt>Colors</dt><dd class="swatches"><i style="--c:#D6D8E2" title="silver"></i><i style="--c:#8FD3C8" title="mint"></i><i style="--c:#C2F5F7" title="ice"></i><i style="--c:#F0DCD6" title="blush"></i></dd></div>
+      </dl>
+      <h3>Moods you can see</h3>
+      <p class="muted-p">Her mood is real state: it tints the chat, moves the avatar and picks the sticker she sends. Tap one.</p>
+      <div class="moods" role="group" aria-label="Her moods">
+        <button type="button" class="mood" data-line="yay. you remembered to eat."><img src="art/mood-happy.webp" alt=""><span>happy</span></button>
+        <button type="button" class="mood" data-line="told you that would break."><img src="art/mood-smug.webp" alt=""><span>smug</span></button>
+        <button type="button" class="mood" data-line="ooh. what are you building now?"><img src="art/mood-curious.webp" alt=""><span>curious</span></button>
+        <button type="button" class="mood" data-line="give me a second, i'm reading."><img src="art/mood-thinking.webp" alt=""><span>thinking</span></button>
+        <button type="button" class="mood" data-line="you closed it without saving. again."><img src="art/mood-annoyed.webp" alt=""><span>annoyed</span></button>
+        <button type="button" class="mood" data-line="it's 2 a.m. i'll remember it. go to bed."><img src="art/mood-sleepy.webp" alt=""><span>sleepy</span></button>
+        <button type="button" class="mood" data-line="i-it's not like i waited up for you."><img src="art/mood-flustered.webp" alt=""><span>flustered</span></button>
+        <button type="button" class="mood" data-line="final_final2.docx? really?"><img src="art/mood-laughing.webp" alt=""><span>laughing</span></button>
       </div>
-    </div>
-    <div class="meet">
-      <img src="art/lumi-standing.webp" alt="Lumi standing, full body" loading="lazy">
-      <div class="swatches"><i style="--c:#D6D8E2"></i><i style="--c:#8FD3C8"></i><i style="--c:#C2F5F7"></i><i style="--c:#F0DCD6"></i></div>
+      <p class="mood-line" id="mood-line" aria-live="polite">“told you that would break.”</p>
     </div>
   </section>
 
@@ -124,17 +157,23 @@
     </div>
   </section>
 
-  <section id="community" class="block community">
-    <img src="art/chibi-phone.webp" alt="" loading="lazy" width="168" height="149">
-    <div>
-      <h2>Hang out in Lumi's Lounge</h2>
-      <p class="sub">Our Discord server: chat with Lumi herself, get help with setup, share builds and fan art,
-        and hear about new releases first.</p>
-      <div class="cta left">
-        <a class="btn" href="https://discord.gg/by3EZ8uAdx" rel="noopener">Join Lumi's Lounge</a>
-        <a class="btn ghost" href="https://github.com/SteveJaman/lumi-ai" rel="noopener">Star on GitHub</a>
+  <section id="release" class="block">
+    <article class="release">
+      <img class="release-art" src="art/chibi-loading.webp" alt="" loading="lazy" width="334" height="248">
+      <div>
+        <p class="release-kicker" id="rel-kicker">Latest release</p>
+        <h2 id="rel-name">Lumi v0.11.0</h2>
+        <ul class="ticks" id="rel-notes">
+          <li>LumiSetup.exe, a one-click installer for Windows</li>
+          <li>Install scripts for macOS and Linux that start her at login</li>
+          <li>She checks for updates, waits until you're idle, and tells you what changed</li>
+        </ul>
+        <div class="cta left">
+          <a class="btn" id="rel-link" href="https://github.com/SteveJaman/lumi-ai/releases/latest" rel="noopener">See the release</a>
+          <a class="btn ghost" href="#install">Install her</a>
+        </div>
       </div>
-    </div>
+    </article>
   </section>
 
   <section id="install" class="block">
@@ -172,6 +211,19 @@
       </div>
     </div>
   </section>
+
+  <section id="links" class="block">
+    <h2>Find Lumi</h2>
+    <p class="sub">Everywhere she lives online.</p>
+    <div class="hub">
+      <a class="tile" href="try/"><img src="art/mood-happy.webp" alt=""><b>Try her in your browser</b><span>No install; pick your own brain</span></a>
+      <a class="tile" href="https://discord.gg/by3EZ8uAdx" rel="noopener"><img src="art/chibi-phone.webp" alt=""><b>Lumi's Lounge</b><span>Discord: chat with her, get help, share fan art</span></a>
+      <a class="tile" href="https://github.com/SteveJaman/lumi-ai" rel="noopener"><img src="art/chibi-approve.webp" alt=""><b>Source on GitHub</b><span>MIT licensed; stars welcome</span></a>
+      <a class="tile" href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener"><img src="art/scene-library.webp" alt=""><b>Docs</b><span>Setup, features and how she works</span></a>
+      <a class="tile" href="https://github.com/SteveJaman/lumi-ai/releases" rel="noopener"><img src="art/lumi-winter.webp" alt=""><b>All releases</b><span>Every version and what changed</span></a>
+      <a class="tile" href="https://stevejaman.github.io" rel="author noopener"><img src="art/mood-curious.webp" alt=""><b>Anthony Nguyen</b><span>The developer who built her</span></a>
+    </div>
+  </section>
 </main>
 
 <footer class="foot">
@@ -192,11 +244,90 @@
       });
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
     const watch = (el, d) => { el.classList.add('reveal'); if (d) el.style.setProperty('--d', `${d}s`); io.observe(el); };
-    document.querySelectorAll('.block h2, .block .sub, .split > div, .meet, .community').forEach((el) => watch(el, 0));
-    document.querySelectorAll('.features, .grid, .stickers').forEach((grid) => {
+    document.querySelectorAll('.block > h2, .block > .sub, .split > div, .live-copy, .island, .meet-fig, .profile, .release').forEach((el) => watch(el, 0));
+    document.querySelectorAll('.features, .grid, .hub').forEach((grid) => {
       [...grid.children].forEach((el, i) => watch(el, Math.min(i, 7) * 0.08));
     });
   }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (id) => document.getElementById(id);
+
+  // The hero: Lumi says something new every few seconds, with the sticker to match.
+  const lines = [
+    ['smug', "you're up late again."], ['happy', 'done. lo-fi, low volume.'],
+    ['thinking', 'found three ramen places near campus. want the cheap one?'], ['curious', 'what are you building now?'],
+    ['sleepy', "i'll remember that. go to bed."], ['laughing', 'you named it final_final2? really?'],
+  ];
+  let li = 0;
+  const say = document.querySelector('.say');
+  setInterval(() => {
+    if (document.hidden) return;
+    li = (li + 1) % lines.length;
+    say.classList.add('swap');
+    setTimeout(() => {
+      $('say-mood').src = `art/mood-${lines[li][0]}.webp`; $('say-text').textContent = lines[li][1];
+      say.classList.remove('swap');
+    }, calm ? 0 : 260);
+  }, 4200);
+
+  // Meet Lumi: each mood sticker changes her line.
+  document.querySelectorAll('.mood').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('.mood').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      $('mood-line').textContent = `“${b.dataset.line}”`;
+    };
+  });
+  document.querySelector('.mood:nth-child(2)').setAttribute('aria-pressed', 'true');
+
+  // The Island scene: one real exchange, played when it scrolls into view, then again.
+  const log = $('isl-log'), status = $('isl-status');
+  const wait = (ms) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 400) : ms));
+  const add = (cls, html) => { const d = document.createElement('div'); d.className = `isl-m ${cls}`; d.innerHTML = html; log.appendChild(d); return d; };
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  async function scene() {
+    for (;;) {
+      log.replaceChildren(); status.textContent = 'Here with you';
+      await wait(700);
+      add('you', esc('can you find cheap ramen near campus?'));
+      await wait(900); status.textContent = 'Thinking…';
+      const dots = add('her typing', '<i></i><i></i><i></i>');
+      await wait(1300); dots.remove(); status.textContent = 'Here with you';
+      add('her', esc("on it. i'll look while you study."));
+      await wait(700);
+      const task = add('task', '<span class="t-dot"></span><b>Task 1</b> researching ramen near campus');
+      await wait(2600);
+      task.classList.add('done'); task.innerHTML = '<span class="t-dot"></span><b>Task 1</b> done · 3 places found';
+      await wait(800);
+      add('her', esc('three spots. the cheapest is $9 a bowl and open late.'));
+      await wait(1200);
+      const card = add('ask', '<b>Save to notes/ramen.md?</b><span>Lumi wants to write a file.</span><div><em class="allow">Allow</em><em>Deny</em></div>');
+      await wait(1600);
+      card.classList.add('allowed');
+      await wait(700);
+      add('her', esc("saved. you're welcome."));
+      await wait(4200);
+    }
+  }
+  if ('IntersectionObserver' in window) {
+    const seen = new IntersectionObserver((e) => { if (e[0].isIntersecting) { seen.disconnect(); scene(); } }, { threshold: 0.3 });
+    seen.observe(document.querySelector('.island'));
+  } else scene();
+
+  // The release card: the newest release's name and first notes from GitHub (the card's own text if that fails).
+  // One request for the newest release serves this card and the Setup.exe button below.
+  const latest = fetch('https://api.github.com/repos/SteveJaman/lumi-ai/releases/latest')
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  latest
+    .then((rel) => {
+      if (!rel || !rel.tag_name) return;
+      $('rel-name').textContent = `Lumi ${rel.tag_name}`;
+      if (rel.published_at) $('rel-kicker').textContent = `Latest release · ${new Date(rel.published_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`;
+      if (rel.html_url) $('rel-link').href = rel.html_url;
+      const notes = (rel.body || '').split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => l.slice(2).replace(/[*_`]/g, '')).slice(0, 4);
+      if (notes.length) $('rel-notes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+    })
+    .catch(() => {});
+
   const ua = navigator.userAgent;
   const id = /iPhone|iPad|iPod|Android/.test(ua) ? 'ios' : /Mac|Linux|X11/.test(ua) ? 'mac' : 'win';
   document.getElementById(id).classList.add('mine');
@@ -207,8 +338,7 @@
     };
   });
   // Show the Setup.exe button once the newest release carries it.
-  fetch('https://api.github.com/repos/SteveJaman/lumi-ai/releases/latest')
-    .then((r) => (r.ok ? r.json() : null))
+  latest
     .then((rel) => {
       if (!rel || !(rel.assets || []).some((a) => a.name === 'LumiSetup.exe')) return;
       document.getElementById('setup-exe').hidden = false;
