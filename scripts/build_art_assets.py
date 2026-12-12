@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "branding", "Lumi_Separated_Art_Assets")
@@ -72,8 +72,100 @@ DISCORD = {
 }
 
 
+def _pieces(alpha: Image.Image) -> list[list[tuple[int, int, int]]]:
+    """Separate pieces of a 0/255 mask (8-neighbour), each as (row, x0, x1) runs."""
+    w, h = alpha.size
+    data = alpha.tobytes()
+    parent: list[int] = []
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    runs: list[tuple[int, int, int]] = []
+    prev: list[int] = []  # run ids on the row above
+    for y in range(h):
+        row = data[y * w:(y + 1) * w]
+        cur: list[int] = []
+        x = row.find(255)
+        while x != -1:
+            end = row.find(0, x)
+            end = w if end == -1 else end
+            rid = len(runs)
+            runs.append((y, x, end))
+            parent.append(rid)
+            for pid in prev:  # touching, corners included
+                _, px0, px1 = runs[pid]
+                if px0 <= end and px1 >= x:
+                    ra, rb = find(rid), find(pid)
+                    if ra != rb:
+                        parent[ra] = rb
+            cur.append(rid)
+            x = row.find(255, end)
+        prev = cur
+    groups: dict[int, list[tuple[int, int, int]]] = {}
+    for rid, run in enumerate(runs):
+        groups.setdefault(find(rid), []).append(run)
+    return list(groups.values())
+
+
+def _strays(im: Image.Image, margin: int = 12, share: float = 0.03,
+            speck: int = 4) -> list[tuple[tuple[int, int, int, int], list]]:
+    """(box, runs) of each leftover from neighbouring art on the source sheets.
+
+    A leftover is a separate piece of the picture that is small (under `share`
+    of the main piece) and sits within `margin` px of the edge, where the sheet
+    was cut, or is a speck of `speck` px or less anywhere. A "?", "zzz" or
+    sparkle drawn beside Lumi is bigger than that, so it stays.
+    """
+    alpha = im.getchannel("A").point(lambda v: 255 if v > 8 else 0)
+    w, h = alpha.size
+    pieces = _pieces(alpha)
+    if len(pieces) < 2:
+        return []
+    sizes = [sum(x1 - x0 for _, x0, x1 in p) for p in pieces]
+    main = max(sizes)
+    out = []
+    for size, runs in zip(sizes, pieces):
+        if size == main:
+            continue
+        box = (min(r[1] for r in runs), min(r[0] for r in runs),
+               max(r[2] for r in runs), max(r[0] for r in runs) + 1)
+        x0, y0, x1, y1 = box
+        near_edge = x0 <= margin or y0 <= margin or x1 >= w - margin or y1 >= h - margin
+        if size <= speck or (size < main * share and near_edge):
+            out.append((box, runs))
+    return out
+
+
+def stray_pieces(im: Image.Image) -> list[tuple[int, int, int, int]]:
+    """Boxes of the leftovers `clean` would clear (empty when the picture is clean)."""
+    return [box for box, _ in _strays(im.convert("RGBA"))]
+
+
+def clean(im: Image.Image) -> Image.Image:
+    """Clear leftovers from neighbouring art, keeping the canvas size."""
+    im = im.convert("RGBA")
+    strays = _strays(im)
+    if strays:
+        drop = Image.new("L", im.size, 0)
+        draw = ImageDraw.Draw(drop)
+        for _box, runs in strays:
+            for y, x0, x1 in runs:
+                draw.line([(x0, y), (x1 - 1, y)], fill=255)
+        # and the faint fringe around each piece
+        drop = drop.filter(ImageFilter.MaxFilter(3))
+        alpha = im.getchannel("A")
+        alpha.paste(0, (0, 0), drop)
+        im.putalpha(alpha)
+    return im
+
+
 def _fit(im: Image.Image, size: int, pad: int) -> Image.Image:
     """Trim transparent edges, scale to fit a square canvas with padding, centre it."""
+    im = clean(im)
     im = im.crop(im.getbbox())
     box = size - 2 * pad
     scale = min(box / im.width, box / im.height)
@@ -91,7 +183,7 @@ def main() -> None:
         os.makedirs(d, exist_ok=True)
 
     for rel, name in SITE_ART.items():
-        im = Image.open(os.path.join(SRC, rel)).convert("RGBA")
+        im = clean(Image.open(os.path.join(SRC, rel)))
         im.save(os.path.join(site, f"{name}.webp"), "WEBP", quality=90, method=6)
     for name, art in CHAT_STICKERS.items():
         Image.open(os.path.join(site, f"{art}.webp")).save(
