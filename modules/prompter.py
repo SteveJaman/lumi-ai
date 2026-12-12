@@ -3119,18 +3119,30 @@ class Prompter:
         and reading is Research, pages are Browser, tasks are Plan, writing and
         commands are Build, games and the avatar are Operate), then whoever runs
         this turn (Chat, or Plan in agent mode) reads the result."""
-        own_card = (name == claude_code.TOOL_NAME or name in workspace_hub.TOOL_NAMES
-                    or name in EVERYDAY_TOOL_NAMES)
-        if own_card:
-            return await self._run_tool(name, arguments)
-        agent = agent_tracker.agent_for_tool(name)
-        agent_tracker.update(agent, "executing", task=f"Running {name}", progress=50)
+        # The Island and the desktop pet show which tool is running
+        # (lumi_status "tool_use"); every mode's tool calls pass through here.
+        self._set_tool(name)
         try:
-            return await self._run_tool(name, arguments)
+            own_card = (name == claude_code.TOOL_NAME or name in workspace_hub.TOOL_NAMES
+                        or name in EVERYDAY_TOOL_NAMES)
+            if own_card:
+                return await self._run_tool(name, arguments)
+            agent = agent_tracker.agent_for_tool(name)
+            agent_tracker.update(agent, "executing", task=f"Running {name}", progress=50)
+            try:
+                return await self._run_tool(name, arguments)
+            finally:
+                if agent != self._driver:
+                    agent_tracker.settle(agent)
+                agent_tracker.update(self._driver, "thinking", task="Reading the result", progress=None)
         finally:
-            if agent != self._driver:
-                agent_tracker.settle(agent)
-            agent_tracker.update(self._driver, "thinking", task="Reading the result", progress=None)
+            self._set_tool("")
+
+    def _set_tool(self, name):
+        try:
+            self.signals.AI_tool = name
+        except Exception:
+            pass  # a signals stand-in without the flag
 
     async def _run_tool(self, name, arguments):
         loop = asyncio.get_running_loop()

@@ -7,8 +7,9 @@ from modules.log_hub import emit as hub_emit
 
 
 # Flags whose changes are pushed to listeners (the HITL server forwards
-# them to the Island as lumi_status, so it never has to poll).
-_WATCHED_FLAGS = ("AI_thinking", "AI_speaking")
+# them to the Island as lumi_status, so it never has to poll). AI_tool is the
+# name of the tool running right now ("" when none).
+_WATCHED_FLAGS = ("AI_thinking", "AI_speaking", "AI_tool")
 
 
 class _History(list):
@@ -91,6 +92,7 @@ class Signals:
         self.new_message = False
         self.AI_thinking = False
         self.AI_speaking = False
+        self.AI_tool = ""
         self.system_ready = False
 
         self.last_message_time = 0

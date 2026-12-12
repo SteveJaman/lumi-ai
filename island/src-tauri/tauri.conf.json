@@ -25,6 +25,25 @@
         "resizable": false,
         "focus": false,
         "dragDropEnabled": false
+      },
+      {
+        "label": "pet",
+        "title": "Lumi",
+        "url": "pet.html",
+        "width": 180,
+        "height": 210,
+        "x": 0,
+        "y": 0,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
