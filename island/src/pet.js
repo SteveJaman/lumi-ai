@@ -29,8 +29,9 @@
     sports: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>'),
     tool: SVG('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/>'),
     failed: SVG('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
+    cheer: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   };
-  const REACT_MS = 5000;     // how long a reaction to a failed command stays up
+  const REACT_MS = 5000;     // how long a reaction to a terminal command stays up
   const MIN_SHOW_MS = 700;   // a quick tool still shows long enough to read
 
   let shownAt = 0, pendingTimer = null;
@@ -40,6 +41,7 @@
   // A command failed in your terminal. Drier the more in a row; she always
   // says which program and, when known, the exit code (so it isn't colour only).
   function react(r) {
+    if (r.kind === 'recovered') return cheer(r);
     const streak = Math.max(1, Number(r.streak) || 1);
     const prog = String(r.program || '').slice(0, 32) || 'That';
     const code = Number.isInteger(r.exit) ? ` (exit ${r.exit})` : '';
@@ -48,14 +50,29 @@
       : `${prog} failed${code}`;
     const face = streak >= 3 ? 'annoyed' : streak === 2 ? 'smug' : 'curious';
     clearTimeout(pendingTimer); clearTimeout(reactTimer);
-    pet.dataset.state = 'react';
+    show('react', 'shake', face, ICONS.failed, line);
+  }
+
+  // The program that kept failing just worked. Bigger the more tries it took.
+  function cheer(r) {
+    const tries = Math.max(1, Number(r.tries) || 1);
+    const prog = String(r.program || '').slice(0, 32) || 'It';
+    const line = tries >= 3 ? `Finally! ${prog} passed`
+      : tries === 2 ? `${prog} works now!`
+      : `${prog} passed!`;
+    show('cheer', 'hop', tries >= 3 ? 'laughing' : 'happy', ICONS.cheer, line);
+  }
+
+  function show(state, motion, face, icon, line) {
+    clearTimeout(pendingTimer); clearTimeout(reactTimer);
+    pet.dataset.state = state;
     pet.classList.add('busy');
-    pet.classList.remove('shake'); void pet.offsetWidth; pet.classList.add('shake');
+    pet.classList.remove('shake', 'hop'); void pet.offsetWidth; pet.classList.add(motion);
     $('face').src = `stickers/${face}.webp`;
-    $('ico').innerHTML = ICONS.failed;
+    $('ico').innerHTML = icon;
     $('lbl').textContent = line;
     reactUntil = Date.now() + REACT_MS;
-    reactTimer = setTimeout(() => { reactUntil = 0; pet.classList.remove('shake'); apply(lastState); }, REACT_MS);
+    reactTimer = setTimeout(() => { reactUntil = 0; pet.classList.remove('shake', 'hop'); apply(lastState); }, REACT_MS);
   }
 
   function apply(st) {
@@ -90,6 +107,7 @@
   pet.classList.add('settled');
   // For the browser preview: pet.html?state=tool_use&kind=search&label=Searching%20the%20web
   const q = new URLSearchParams(location.search);
-  if (q.get('react')) react({ program: q.get('program'), exit: Number(q.get('exit')), streak: Number(q.get('react')) });
+  if (q.get('cheer')) react({ kind: 'recovered', program: q.get('program'), tries: Number(q.get('cheer')) });
+  else if (q.get('react')) react({ program: q.get('program'), exit: Number(q.get('exit')), streak: Number(q.get('react')) });
   else if (q.get('state')) onState({ state: q.get('state'), tool: q.get('kind') ? { kind: q.get('kind'), label: q.get('label') || 'Using a tool' } : null });
 })();

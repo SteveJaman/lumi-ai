@@ -227,7 +227,8 @@ import pytest
 @pytest.fixture
 def pushed(monkeypatch):
     out = []
-    monkeypatch.setattr(desktop_pet, "_react", {"push": out.append, "last": 0.0, "shown": 0.0, "streak": 0})
+    monkeypatch.setattr(desktop_pet, "_react", {"push": out.append, "last": 0.0, "shown": 0.0,
+                                                "streak": 0, "failed": {}})
     monkeypatch.delenv("LUMI_PET", raising=False)
     return out
 
@@ -287,7 +288,9 @@ def test_island_and_pet_handle_the_reaction():
     pet = (root / "pet.js").read_text(encoding="utf-8")
     assert "case 'pet_react':" in island and "'pet-react'" in island
     assert "ev.listen('pet-react'" in pet and "failed" in pet
-    assert ".pet.shake .face { animation: none; }" in (root / "pet.css").read_text(encoding="utf-8").replace(",\n  ", ", ")
+    css = (root / "pet.css").read_text(encoding="utf-8").replace(",\n  ", ", ")
+    assert ".pet.shake .face, .pet.hop .face { animation: none; }" in css
+    assert "kind === 'recovered'" in pet and "ICONS.cheer" in pet
 
 
 # ── the PowerShell hook and its installer ─────────────────────────
@@ -316,3 +319,43 @@ def test_hook_sends_only_the_program_and_exit_code():
     assert "http://127.0.0.1:5057/terminal" in ps1
     assert "UploadStringTaskAsync" in ps1                       # never waits for Lumi
     assert "'Stopped'" in ps1
+
+
+# ── cheering when it works again ──────────────────────────────────
+
+def test_she_cheers_when_the_failing_program_succeeds(pushed):
+    desktop_pet.terminal_failed(1, "pytest", now=1000)
+    desktop_pet.terminal_failed(1, "pytest", now=1010)
+    assert desktop_pet.terminal_recovered("pytest", now=1020) == {"reacted": True, "tries": 2}
+    assert pushed[-1] == {"type": "pet_react", "kind": "recovered", "program": "pytest", "tries": 2}
+    # the streak starts over, and a second success isn't cheered again
+    desktop_pet.terminal_failed(1, "npm", now=1030)
+    assert pushed[-1]["streak"] == 1
+    assert desktop_pet.terminal_recovered("pytest", now=1040)["reacted"] is False
+
+
+def test_no_cheer_without_a_recent_failure(pushed):
+    assert desktop_pet.terminal_recovered("git", now=1000)["reacted"] is False
+    desktop_pet.terminal_failed(1, "git", now=1000)
+    pushed.clear()
+    assert desktop_pet.terminal_recovered("npm", now=1001)["reacted"] is False      # another program
+    assert desktop_pet.terminal_recovered("git", now=1000 + desktop_pet.RECOVER_WINDOW_S + 1)["reacted"] is False
+    assert desktop_pet.terminal_recovered("", now=1002)["reacted"] is False
+    assert pushed == []
+
+
+def test_a_cheer_right_after_a_failure_still_shows(pushed):
+    desktop_pet.terminal_failed(1, "make", now=1000)
+    assert desktop_pet.terminal_recovered("make", now=1000.5)["reacted"] is True
+
+
+def test_only_recent_failures_are_remembered(pushed):
+    for i in range(30):
+        desktop_pet.terminal_failed(1, f"tool{i}", now=1000 + i * 4)
+    assert len(desktop_pet._react["failed"]) == 20 and "tool29" in desktop_pet._react["failed"]
+
+
+def test_hook_sends_success_only_for_the_program_that_failed():
+    ps1 = (Path(__file__).resolve().parent.parent / "scripts" / "lumi_terminal_hook.ps1").read_text(encoding="utf-8")
+    assert "@{ ok = $true; program = $name }" in ps1
+    assert "$hook.Failed -eq $name" in ps1

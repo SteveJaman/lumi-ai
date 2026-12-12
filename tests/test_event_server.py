@@ -160,10 +160,13 @@ def test_clear_notice():
 def test_terminal_failure_reaches_the_pet(server, monkeypatch):
     from modules import desktop_pet
     seen = []
-    monkeypatch.setattr(desktop_pet, "_react", {"push": seen.append, "last": 0.0, "shown": 0.0, "streak": 0})
+    monkeypatch.setattr(desktop_pet, "_react", {"push": seen.append, "last": 0.0, "shown": 0.0,
+                                                "streak": 0, "failed": {}})
     monkeypatch.delenv("LUMI_PET", raising=False)
     status, res = _req(server, "POST", "/terminal", {"exit": 1, "program": "pytest"})
     assert status == 200 and res["item"]["reacted"] is True
     assert seen[0]["type"] == "pet_react" and seen[0]["program"] == "pytest"
     assert _req(server, "POST", "/terminal", {"exit": "1", "program": "x"})[0] == 400
     assert _req(server, "POST", "/terminal", {"exit": 1}, {"Origin": "https://evil.example"})[0] == 403
+    status, res = _req(server, "POST", "/terminal", {"ok": True, "program": "pytest"})
+    assert status == 200 and res["item"]["reacted"] is True and seen[-1]["kind"] == "recovered"

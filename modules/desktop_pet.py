@@ -18,7 +18,8 @@ Where the desktop pet (Lumi Island's floating Lumi, island/src/pet.html) sits.
 
 The Island bridge polls this every POLL_S and pushes `pet_place` when it
 changes; `pet_get` answers {spot, enabled, panel?, window?}. A failed terminal
-command (`terminal_failed`, from the Event API) pushes `pet_react`. The window title
+command (`terminal_failed`, from the Event API) pushes `pet_react`; when that
+program then succeeds (`terminal_recovered`) she cheers. The window title
 is read only while the context watcher is on and never leaves this module:
 only the spot name and the rectangles are sent. LUMI_PET=0 turns the pet off.
 """
@@ -135,7 +136,8 @@ REACT_GAP_S = 3.0          # at most one reaction this often (a script failing i
 STOPPED_CODES = frozenset({130, -1073741510, 3221225786})
 _PROGRAM_RE = re.compile(r"[^\w.+-]")
 
-_react = {"push": None, "last": 0.0, "shown": 0.0, "streak": 0}
+RECOVER_WINDOW_S = 30 * 60  # she cheers for a program that failed at most this long ago
+_react = {"push": None, "last": 0.0, "shown": 0.0, "streak": 0, "failed": {}}
 
 
 def clean_program(program) -> str:
@@ -156,13 +158,37 @@ def terminal_failed(exit_code, program, now: Optional[float] = None) -> dict:
     st = _react
     st["streak"] = st["streak"] + 1 if now - st["last"] < STREAK_WINDOW_S else 1
     st["last"] = now
+    prog = clean_program(program)
+    failed = st.setdefault("failed", {})
+    if prog:
+        _, tries = failed.get(prog, (0.0, 0))
+        failed[prog] = (now, tries + 1)
+        if len(failed) > 20:                       # keep only the most recent few
+            for old in sorted(failed, key=lambda k: failed[k][0])[:-20]:
+                failed.pop(old, None)
     msg = {"type": "pet_react", "kind": "command_failed", "exit": exit_code,
-           "program": clean_program(program), "streak": st["streak"]}
+           "program": prog, "streak": st["streak"]}
     if st["push"] is None or not enabled() or now - st["shown"] < REACT_GAP_S:
         return {"reacted": False, "streak": st["streak"]}
     st["shown"] = now
     st["push"](msg)
     return {"reacted": True, "streak": st["streak"]}
+
+
+def terminal_recovered(program, now: Optional[float] = None) -> dict:
+    """A program that failed lately just succeeded: push a cheer (pet_react, recovered)."""
+    now = time.time() if now is None else now
+    st = _react
+    prog = clean_program(program)
+    when, tries = st.setdefault("failed", {}).pop(prog, (0.0, 0)) if prog else (0.0, 0)
+    if not tries or now - when > RECOVER_WINDOW_S:
+        return {"reacted": False, "reason": "no recent failure"}
+    st["streak"] = 0
+    if st["push"] is None or not enabled():
+        return {"reacted": False}
+    st["shown"] = now
+    st["push"]({"type": "pet_react", "kind": "recovered", "program": prog, "tries": tries})
+    return {"reacted": True, "tries": tries}
 
 
 def install(signals, reg, send, push, start: bool = True) -> None:

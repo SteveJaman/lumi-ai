@@ -3,7 +3,9 @@
 # Dot-sourced from your PowerShell profile (scripts/install_terminal_hook.py adds
 # or removes the line). After a command fails it posts the exit code and the
 # program's bare name to Lumi's local Event API (127.0.0.1:5057/terminal),
-# never the rest of the command line, and only when the command failed.
+# never the rest of the command line, and only when the command failed, or
+# when the program that last failed then succeeds (so she can cheer).
+# Successes of anything else are never sent.
 # Fire and forget: the prompt never waits for Lumi, and nothing happens if
 # she isn't running. Ctrl+C isn't a failure.
 #
@@ -20,12 +22,13 @@ $global:__LumiHook = @{
     Inner    = $null
     Depth    = 0
     LastId   = 0
+    Failed   = ''          # the program that last failed, until it succeeds
     Url      = 'http://127.0.0.1:5057/terminal'
 }
 $global:__LumiHook.Inner = $global:__LumiHook.Original
 $global:__LumiHook.LastId = [int](Get-History -Count 1 | ForEach-Object Id)
 
-function global:__LumiReport($line, $code) {
+function global:__LumiProgram($line) {
     # The program: the first command in the line, by name only.
     $name = ''
     try {
@@ -33,18 +36,37 @@ function global:__LumiReport($line, $code) {
             Where-Object Type -eq 'Command' | Select-Object -First 1
         if ($tok) { $name = [string]$tok.Content }
     } catch {}
+    $name
+}
+
+function global:__LumiSend($body) {
+    try {
+        $wc = New-Object System.Net.WebClient
+        $wc.Headers['Content-Type'] = 'application/json'
+        $null = $wc.UploadStringTaskAsync($global:__LumiHook.Url, $body)
+    } catch {}
+}
+
+function global:__LumiReport($line, $code, $ok) {
+    $name = __LumiProgram $line
+    $hook = $global:__LumiHook
+    if ($ok) {
+        # Only the program that last failed, succeeding now.
+        $name = if ($name) { [System.IO.Path]::GetFileName($name) } else { '' }
+        if ($name -and $hook.Failed -eq $name) {
+            $hook.Failed = ''
+            __LumiSend (@{ ok = $true; program = $name } | ConvertTo-Json -Compress)
+        }
+        return
+    }
     $exit = $null
     if ($name) {
         $cmd = Get-Command $name -ErrorAction Ignore | Select-Object -First 1
         if ($cmd -and $cmd.CommandType -eq 'Application') { $exit = $code }
         $name = [System.IO.Path]::GetFileName($name)
     }
-    $body = @{ exit = $exit; program = $name } | ConvertTo-Json -Compress
-    try {
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers['Content-Type'] = 'application/json'
-        $null = $wc.UploadStringTaskAsync($global:__LumiHook.Url, $body)
-    } catch {}
+    $hook.Failed = $name
+    __LumiSend (@{ exit = $exit; program = $name } | ConvertTo-Json -Compress)
 }
 
 function global:__LumiPrompt {
@@ -70,7 +92,9 @@ function global:__LumiPrompt {
         $h = Get-History -Count 1
         if ($h -and $h.Id -ne $hook.LastId) {
             $hook.LastId = $h.Id
-            if (-not $ok -and "$($h.ExecutionStatus)" -ne 'Stopped') { __LumiReport $h.CommandLine $code }
+            if ("$($h.ExecutionStatus)" -ne 'Stopped' -and ($hook.Failed -or -not $ok)) {
+                __LumiReport $h.CommandLine $code $ok
+            }
         }
     } catch {}
 

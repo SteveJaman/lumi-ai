@@ -69,11 +69,18 @@ shakes and says it, with a different sticker as the failures pile up:
 | 2 | "pytest again (exit 1)?" | smug |
 | 3+ | "3 in a row. Breathe." | annoyed |
 
+When the program that failed then succeeds (within 30 min), the hook sends
+`{"ok": true, "program"}` once and she cheers with a hop and a mint outline:
+"pytest passed!", "pytest works now!" after two tries, "Finally! pytest
+passed" with her laughing sticker after three or more. The streak starts over.
+Successes of any other program are never sent, so a `cd` in between doesn't
+count and doesn't make her cheer.
+
 Ctrl+C (exit 130 or 0xC000013A, or a stopped cmdlet) isn't a failure. She
 reacts at most every 3 s, so a looping script doesn't make her shake
 nonstop; the streak still counts every failure. The reaction stays for 5 s,
-then she goes back to what she was showing. The shake is off with reduced
-motion. `LUMI_PET=0` turns it off with the pet.
+then she goes back to what she was showing. The shake and the hop are off with
+reduced motion. `LUMI_PET=0` turns it off with the pet.
 
 VS Code's shell integration wraps the prompt after your profile loads; the
 hook puts itself back on the outside at the first prompt, so it still sees
