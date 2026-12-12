@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The island window calls only Lumi Island's own commands (fit, island_token, island_ws_url, set_capture_shortcut, read_capture_file, open_external_url), which main.rs registers; no plugin permissions beyond core.",
-  "windows": ["island"],
-  "permissions": ["core:default"]
+  "description": "The island and pet windows call only Lumi Island's own commands (fit, island_token, island_ws_url, set_capture_shortcut, read_capture_file, open_external_url, pet_move, pet_show), which main.rs registers; no plugin permissions beyond core.",
+  "windows": [
+    "island",
+    "pet"
+  ],
+  "permissions": [
+    "core:default"
+  ]
 }

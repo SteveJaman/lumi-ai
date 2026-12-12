@@ -5,7 +5,9 @@
 // (modules/island_manager.py).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// Resize the window to `width` x `height` (logical px), centred at the
@@ -113,6 +115,105 @@ fn read_capture_file(path: String) -> Result<tauri::ipc::Response, String> {
     std::fs::read(p).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
+// ── Desktop pet ───────────────────────────────────────────────────────
+// A second small window ("pet", pet.html): Lumi floating on the desktop with a
+// bubble showing what she's doing. It never takes clicks (click-through), so
+// it can't cover anything you need. Lumi's bridge says where it belongs
+// (modules/desktop_pet.py: corner / coding / chat); the island page passes
+// that on with `pet_move`, which glides the window there on a worker thread
+// so neither the UI thread nor the page waits on it.
+
+const PET_W: f64 = 180.0;
+const PET_H: f64 = 210.0;
+const PET_MARGIN: f64 = 24.0;
+const GLIDE_MS: u64 = 900;
+const FRAME_MS: u64 = 16;
+static GLIDE: AtomicU64 = AtomicU64::new(0); // bumped per move; an older glide stops
+
+/// CSS `cubic-bezier(0.25, 1, 0.5, 1)`: progress at time fraction `x` (0..1).
+fn ease(x: f64) -> f64 {
+    let (x1, y1, x2, y2) = (0.25, 1.0, 0.5, 1.0);
+    let bez = |t: f64, a: f64, b: f64| {
+        let u = 1.0 - t;
+        3.0 * u * u * t * a + 3.0 * u * t * t * b + t * t * t
+    };
+    let x = x.clamp(0.0, 1.0);
+    // x(t) only rises, so bisection finds the t for this x
+    let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
+    for _ in 0..40 {
+        let mid = (lo + hi) / 2.0;
+        if bez(mid, x1, x2) < x { lo = mid } else { hi = mid }
+    }
+    bez((lo + hi) / 2.0, y1, y2)
+}
+
+/// Top-left corner (physical px) of `spot` in the primary screen's work area
+/// (the screen minus the taskbar).
+fn pet_target(window: &WebviewWindow, spot: &str) -> Result<PhysicalPosition<i32>, String> {
+    let monitor = window
+        .primary_monitor()
+        .map_err(|e| e.to_string())?
+        .or(window.current_monitor().map_err(|e| e.to_string())?)
+        .ok_or("no monitor")?;
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area();
+    let (ax, ay) = (area.position.x as f64, area.position.y as f64);
+    let (aw, ah) = (area.size.width as f64, area.size.height as f64);
+    let (w, h, m) = (PET_W * scale, PET_H * scale, PET_MARGIN * scale);
+    let (x, y) = match spot {
+        // top-right, below the island's row so the two never overlap
+        "coding" => (ax + aw - w - m, ay + m + 48.0 * scale),
+        "chat" => (ax + (aw - w) / 2.0, ay + ah - h - m),
+        _ => (ax + aw - w - m, ay + ah - h - m),
+    };
+    Ok(PhysicalPosition::new(x.round() as i32, y.round() as i32))
+}
+
+#[tauri::command]
+fn pet_move(app: AppHandle, spot: String, instant: bool) -> Result<(), String> {
+    let window = app.get_webview_window("pet").ok_or("no pet window")?;
+    let to = pet_target(&window, &spot)?;
+    let id = GLIDE.fetch_add(1, Ordering::SeqCst) + 1;
+    let from = window.outer_position().unwrap_or(to);
+    if instant || from == to {
+        window.set_position(to).map_err(|e| e.to_string())?;
+        let _ = app.emit_to("pet", "pet-arrived", spot);
+        return Ok(());
+    }
+    let _ = app.emit_to("pet", "pet-moving", spot.clone());
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        let total = Duration::from_millis(GLIDE_MS);
+        loop {
+            if GLIDE.load(Ordering::SeqCst) != id {
+                return; // a newer move took over
+            }
+            let t = start.elapsed().as_secs_f64() / total.as_secs_f64();
+            let e = ease(t);
+            let x = from.x as f64 + (to.x - from.x) as f64 * e;
+            let y = from.y as f64 + (to.y - from.y) as f64 * e;
+            let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+            if t >= 1.0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(FRAME_MS));
+        }
+        let _ = app.emit_to("pet", "pet-arrived", spot);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn pet_show(app: AppHandle, show: bool) -> Result<(), String> {
+    let window = app.get_webview_window("pet").ok_or("no pet window")?;
+    if show {
+        let _ = window.set_ignore_cursor_events(true);
+        window.show().map_err(|e| e.to_string())
+    } else {
+        window.hide().map_err(|e| e.to_string())
+    }
+}
+
 // ── Hub shortcuts ─────────────────────────────────────────────────────
 // Open a link in the user's default browser (never inside the island).
 // Only plain http(s) URLs: a page that went wrong can't use this to start a
@@ -172,7 +273,21 @@ fn open_external_url(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::check_external_url;
+    use super::{check_external_url, ease};
+
+    #[test]
+    fn glide_eases_out() {
+        assert!(ease(0.0).abs() < 1e-6);
+        assert!((ease(1.0) - 1.0).abs() < 1e-6);
+        // fast start, gentle landing: well past halfway at a quarter of the time
+        assert!(ease(0.25) > 0.6);
+        let mut last = 0.0;
+        for i in 1..=20 {
+            let v = ease(i as f64 / 20.0);
+            assert!(v >= last - 1e-9 && v <= 1.0 + 1e-9);
+            last = v;
+        }
+    }
 
     #[test]
     fn accepts_web_links() {
@@ -208,13 +323,19 @@ fn main() {
             island_ws_url,
             set_capture_shortcut,
             read_capture_file,
-            open_external_url
+            open_external_url,
+            pet_move,
+            pet_show
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("island") {
                 // The window keeps the island's widest size (island.js WIN_W) and
                 // only its height changes, so re-centring never shifts the island.
                 let _ = fit(window, 480.0, 8.0);
+            }
+            if let Some(pet) = app.get_webview_window("pet") {
+                let _ = pet.set_size(LogicalSize::new(PET_W, PET_H));
+                let _ = pet.set_ignore_cursor_events(true);
             }
             // The default key right away; the page re-registers the saved one.
             if let Err(e) = set_capture_shortcut(app.handle().clone(), String::new()) {

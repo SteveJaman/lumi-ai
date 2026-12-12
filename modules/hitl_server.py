@@ -79,6 +79,7 @@ class HITLServer:
         self._terminal_lock: Optional[asyncio.Lock] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._status = "idle"
+        self._status_msg = {"type": "lumi_status", "state": "idle"}
         self._token: Optional[str] = None
         self._remote_site: Optional[web.TCPSite] = None     # the Tailscale listener, when turned on
         self._remote_host: Optional[str] = None
@@ -193,7 +194,8 @@ class HITLServer:
         self._loop = asyncio.get_running_loop()
         if signals is not None:
             signals.on_state_change = self._on_signals
-            self._status = self._status_of(signals)
+            self._status_msg = self.status_message(signals)
+            self._status = self._status_msg["state"]
         app = web.Application()
         app.router.add_get(HITL_PATH, self._ws_handler)
         runner = web.AppRunner(app, access_log=None)
@@ -283,7 +285,7 @@ class HITLServer:
             return ws
         self._clients.add(ws)
         await self._safe_send(ws, {**self._hello_payload(), "remote": remote})
-        await self._safe_send(ws, {"type": "lumi_status", "state": self._status})
+        await self._safe_send(ws, dict(self._status_msg))
         await self._safe_send(ws, {"type": "agent_update", "agents": agent_tracker.snapshot()})
 
         # A client that connects while requests are already waiting
@@ -423,26 +425,39 @@ class HITLServer:
             self._clients.discard(ws)
             return False
 
-    # ── live status (idle / thinking / speaking) ─────────────────────
+    # ── live status (idle / thinking / tool_use / speaking) ──────────
 
     @staticmethod
     def _status_of(signals) -> str:
         if getattr(signals, "AI_speaking", False):
             return "speaking"
+        if getattr(signals, "AI_tool", ""):
+            return "tool_use"
         if getattr(signals, "AI_thinking", False):
             return "thinking"
         return "idle"
 
+    @classmethod
+    def status_message(cls, signals) -> dict:
+        """The lumi_status push: {state} plus, while a tool runs, {tool: {tool, kind, label}}
+        (modules/tool_status.py; the tool's name only, never its arguments)."""
+        state = cls._status_of(signals)
+        msg = {"type": "lumi_status", "state": state}
+        if state == "tool_use":
+            from modules import tool_status
+            msg["tool"] = tool_status.describe(getattr(signals, "AI_tool", ""))
+        return msg
+
     def _on_signals(self, signals) -> None:
         """Called from whichever thread flipped a flag; hop to our loop."""
-        state = self._status_of(signals)
-        if state == self._status or self._loop is None:
+        msg = self.status_message(signals)
+        if msg == self._status_msg or self._loop is None:
             return
-        self._status = state
+        self._status_msg = msg
+        self._status = msg["state"]
         try:
             self._loop.call_soon_threadsafe(
-                lambda: asyncio.ensure_future(
-                    self._broadcast({"type": "lumi_status", "state": state})))
+                lambda: asyncio.ensure_future(self._broadcast(dict(msg))))
         except RuntimeError:
             pass  # loop closed during shutdown
 

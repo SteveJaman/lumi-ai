@@ -39,15 +39,19 @@ that is echoed back:
                                       kind: playlist (yours only, Spotify's rule) | album | liked
     media_next                     -> media_next {current, queue, devices}
                                       Media tab (modules/media_bridge.py: Spotify only)
+    pet_get                        -> pet_place {spot, enabled}
+                                      where the desktop pet sits (modules/desktop_pet.py)
     quick_note {text, kind?}       -> quick_note {ok, kind} | {ok: false, error}
                                       Hub's idea / homework / grocery box: a long-term memory
                                       labelled with its kind (guessed from the text if absent)
 
 Server -> client (pushed, never polled):
-    lumi_status {state}            idle / thinking / speaking
+    lumi_status {state, tool?}     idle / thinking / tool_use / speaking; tool = {tool, kind, label}
+                                   (modules/tool_status.py) while one runs, never its arguments
     lumi_mode {gaming}             Gaming Mode toggled
     chat_message {message}         a message was added to the chat
     chat_reset                     the chat was wiped or rewritten
+    pet_place {spot, enabled}      the desktop pet should move (corner / coding / chat)
     snapshot {snapshot}            next event + unread changed
     prefs {prefs}                  12/24 h, units or weather city changed in the web client
     shortcuts_update {shortcuts}   a shortcut was added or removed (any island, the web API)
@@ -454,6 +458,11 @@ def install(signals, server=None, info=None) -> None:
     reg("shortcut_add", shortcut_add)
     reg("shortcut_delete", shortcut_delete)
     reg("quick_note", quick_note)
+
+    # The desktop pet's spot (modules/desktop_pet.py); the poller runs only in
+    # production (tests pass their own server).
+    from modules import desktop_pet
+    desktop_pet.install(signals, reg, send, push, start=server is None)
 
     def on_history(kind, start, msgs):
         if kind == "reset":

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lumi</title>
+  <link rel="stylesheet" href="pet.css">
+</head>
+<body>
+  <!-- The desktop pet: Lumi floating on the desktop. Click-through; the island
+       page (island.js) tells it what she's doing and where to go. -->
+  <div id="pet" class="pet" data-state="idle">
+    <div id="bubble" class="bubble" role="status" aria-live="polite">
+      <span id="ico" class="ico" aria-hidden="true"></span>
+      <span id="lbl" class="lbl"></span>
+    </div>
+    <div class="body">
+      <img id="face" class="face" src="stickers/happy.webp" alt="Lumi">
+      <div class="shadow" aria-hidden="true"></div>
+    </div>
+  </div>
+  <script src="pet.js"></script>
+</body>
+</html>

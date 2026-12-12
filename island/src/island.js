@@ -22,7 +22,7 @@
   // frame on every hover. The width morph is all CSS inside this fixed window.
   const WIN_W = Math.max(...Object.values(SIZES).map(([w]) => w));
   const STATUS_TEXT = {
-    idle: 'Here with you', thinking: 'Thinking…', speaking: 'Speaking…',
+    idle: 'Here with you', thinking: 'Thinking…', tool_use: 'Using a tool…', speaking: 'Speaking…',
     gaming: 'Gaming mode', offline: 'Offline', connecting: 'Connecting…',
   };
   const DANGER = /^(run_command|run_in_terminal|write_file|delete_file|send_email|delete_event)$/;
@@ -75,7 +75,12 @@
 
   let ws = null, ready = false, retry = 500, reconnectTimer = null, lastClose = 0;
   let conn = 'connecting';         // connecting | online | offline
-  let lumiState = 'idle';          // idle | thinking | speaking
+  let lumiState = 'idle';          // idle | thinking | tool_use | speaking
+  let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
+  // The desktop pet (pet.html): on unless turned off in settings; Lumi may refuse it (LUMI_PET=0).
+  const PET_KEY = 'lumi-island-pet';
+  const pet = { on: true, allowed: true, spot: 'corner', shown: null };
+  try { pet.on = localStorage.getItem(PET_KEY) !== 'off'; } catch (_) {}
   let gaming = false;
   let queue = [];                  // pending approvals
   let home = { snapshot: null, today: null };
@@ -113,9 +118,44 @@
     island.dataset.status = s;
     const authFailed = conn === 'offline' && lastClose === 4401;
     $('status').textContent = authFailed ? (remote ? 'Pairing code rejected' : 'Restart from Lumi settings')
-      : conn === 'offline' && remote ? `Can't reach ${remote.host}` : STATUS_TEXT[s];
+      : conn === 'offline' && remote ? `Can't reach ${remote.host}`
+      : s === 'tool_use' && lumiTool ? `${lumiTool.label}…` : STATUS_TEXT[s];
     updateTyping();
     syncVideo();
+    petSync();
+  }
+
+  // ── Desktop pet ────────────────────────────────────────────────
+  // A second, click-through window (pet.html, main.rs pet_*). This page owns the
+  // socket, so it forwards Lumi's state to the pet and moves it when Lumi's
+  // bridge says (pet_place: corner / coding / chat). Hidden in Gaming Mode, when
+  // offline, and when this island is paired to another PC (the spot is about
+  // that PC's screen, not this one).
+  const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function petApi() { const t = window.__TAURI__; return t && t.core && t.event ? t : null; }
+  function petWanted() { return pet.on && pet.allowed && !remote && conn === 'online' && !gaming; }
+  function petMove(instant) {
+    const t = petApi();
+    if (t && pet.shown) t.core.invoke('pet_move', { spot: pet.spot, instant: !!instant || reduceMotion.matches }).catch(() => {});
+  }
+  function petSync() {
+    const t = petApi();
+    if (!t) return;
+    const want = petWanted();
+    if (want !== pet.shown) {
+      pet.shown = want;
+      t.core.invoke('pet_show', { show: want }).catch(() => {});
+      if (want) petMove(true);                    // appear in place, glide from then on
+    }
+    if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
+  }
+  function petPlace(msg) {
+    if (!msg) return;
+    pet.allowed = msg.enabled !== false;
+    const moved = msg.spot && msg.spot !== pet.spot;
+    if (msg.spot) pet.spot = msg.spot;
+    petSync();
+    if (moved) petMove(false);
   }
 
   function syncVideo() {
@@ -188,6 +228,7 @@
         ready = true; retry = 500; lastClose = 0; conn = 'online';
         gaming = !!msg.gaming;
         render(); loadHome(); loadChat(); loadUiState(); briefLoad();
+        req('pet_get').then(petPlace).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -240,7 +281,10 @@
         if (msg.source !== 'island' && !focus.running) feed(msg.ok ? `Lumi learned ${msg.file} · ${msg.chunks} passages` : `Couldn't learn ${msg.file}: ${msg.error}`, 1, msg.ok ? 'ok' : 'error');
         break;
       case 'lumi_status':
-        if (STATUS_TEXT[msg.state]) { lumiState = msg.state; render(); }
+        if (STATUS_TEXT[msg.state]) { lumiState = msg.state; lumiTool = msg.tool || null; render(); }
+        break;
+      case 'pet_place':
+        petPlace(msg);
         break;
       case 'agent_update':
         agents = msg.agents || agents; renderPipeline();
@@ -764,7 +808,7 @@
   function updateTyping() {
     const el = $('msgs');
     const has = el.querySelector('.typing');
-    const want = lumiState === 'thinking' && conn === 'online';
+    const want = (lumiState === 'thinking' || lumiState === 'tool_use') && conn === 'online';
     if (want && !has) {
       const row = document.createElement('div');
       row.className = 'm assistant typing pop';
@@ -1719,7 +1763,13 @@
     $('hotkey-msg').textContent = r.text;
     $('hotkey-msg').classList.toggle('bad', !r.ok);
   });
+  $('set-pet').addEventListener('change', () => {
+    pet.on = $('set-pet').checked;
+    store.set(PET_KEY, pet.on ? 'on' : 'off');
+    petSync();
+  });
   $('gear').addEventListener('click', () => {
+    $('set-pet').checked = pet.on;
     $('set-hotkey').value = store.get(HOTKEY_KEY, '');
     $('hotkey-msg').textContent = ''; $('hotkey-msg').classList.remove('bad');
   });

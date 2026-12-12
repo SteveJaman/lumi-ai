@@ -401,3 +401,42 @@ def test_shape_passes_on_a_real_sticker_only():
     assert m == {"n": 3, "role": "user", "content": "hi\n*sends a happy Lumi sticker*", "sticker": "happy"}
     assert "sticker" not in island_bridge.shape(4, {"role": "user", "content": "hi", "sticker": "../../etc"})
     assert "sticker" not in island_bridge.shape(5, {"role": "assistant", "content": "[happy] hello"})
+
+
+# ── thinking / tool_use states and the desktop pet ────────────────
+
+def test_tool_use_status_names_the_tool_kind_but_never_its_arguments():
+    async def t():
+        async with Env() as e:
+            ws = await e.connect()
+            assert (await recv(ws, "lumi_status"))["state"] == "idle"
+            e.sig.AI_thinking = True
+            assert (await recv(ws, "lumi_status"))["state"] == "thinking"
+            e.sig.AI_tool = "web_search"
+            msg = await recv(ws, "lumi_status")
+            assert msg["state"] == "tool_use"
+            assert msg["tool"] == {"tool": "web_search", "kind": "search", "label": "Searching the web"}
+            e.sig.AI_tool = "media_search_and_play"
+            assert (await recv(ws, "lumi_status"))["tool"]["kind"] == "music"
+            e.sig.AI_tool = ""
+            back = await recv(ws, "lumi_status")
+            assert back == {"type": "lumi_status", "state": "thinking"}
+            e.sig.AI_thinking = False
+            assert (await recv(ws, "lumi_status"))["state"] == "idle"
+            # a client that connects mid-tool hears it straight away
+            e.sig.AI_thinking, e.sig.AI_tool = True, "read_file"
+            ws2 = await e.connect()
+            assert (await recv(ws2, "lumi_status"))["tool"]["kind"] == "file"
+    run(t())
+
+
+def test_pet_get_answers_the_spot(monkeypatch):
+    monkeypatch.delenv("LUMI_PET", raising=False)
+    async def t():
+        async with Env() as e:
+            ws = await e.connect()
+            await recv(ws, "hello_ok")
+            await ws.send_json({"type": "pet_get", "id": 7})
+            msg = await recv(ws, "pet_place")
+            assert msg["id"] == 7 and msg["spot"] == "corner" and msg["enabled"] is True
+    run(t())
