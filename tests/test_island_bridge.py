@@ -393,3 +393,11 @@ def test_changing_a_setting_in_the_web_app_reaches_an_open_island_at_once():
             push = await recv(ws, "prefs")
             assert push["prefs"]["time_format"] == "24h"
     run(t())
+
+
+def test_shape_passes_on_a_real_sticker_only():
+    from modules import island_bridge
+    m = island_bridge.shape(3, {"role": "user", "content": "hi\n*sends a happy Lumi sticker*", "sticker": "happy"})
+    assert m == {"n": 3, "role": "user", "content": "hi\n*sends a happy Lumi sticker*", "sticker": "happy"}
+    assert "sticker" not in island_bridge.shape(4, {"role": "user", "content": "hi", "sticker": "../../etc"})
+    assert "sticker" not in island_bridge.shape(5, {"role": "assistant", "content": "[happy] hello"})

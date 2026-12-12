@@ -156,6 +156,30 @@ html, body { pointer-events: none; }
 /* A message that arrives live pops in; a reload of the whole chat doesn't. */
 .m.pop { animation: pop-in .3s cubic-bezier(.16, 1, .3, 1) backwards; transform-origin: bottom left; }
 .m.user.pop { transform-origin: bottom right; }
+/* Messenger rows (island.js bubble): Lumi on the left with her picture and name (mood after it),
+   you on the right with no picture; a run from one sender shares one picture, name and tail;
+   stickers stand on their own. Themes with their own bubble shape (cyberpunk, sakura) keep it:
+   their clip-path also hides the tail. */
+.m { max-width: 86%; align-items: flex-start; }
+.m.user { flex-direction: row; }
+.m.assistant > img { width: 28px; height: 28px; }
+.mb { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.m.user .mb { align-items: flex-end; }
+.nm { display: flex; align-items: baseline; gap: 5px; padding-left: 3px; font-size: 11px; font-weight: 600; color: var(--mute); }
+.nm .md { font-weight: 400; opacity: .8; }
+.bub { position: relative; border-radius: 14px; }
+.m.user .bub { border-radius: 14px; }
+.bub .tail { position: absolute; top: 9px; width: 9px; height: 9px; transform: rotate(45deg); background: inherit;
+  border: 1px solid; border-color: inherit; pointer-events: none; }
+/* only the outer half of the turned square shows, so a see-through bubble isn't tinted twice */
+.m.assistant .bub .tail { left: -5.5px; border-top-color: transparent; border-right-color: transparent; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.m.user .bub .tail { right: -5.5px; border-bottom-color: transparent; border-left-color: transparent; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.m.assistant + .m.assistant, .m.user + .m.user { margin-top: -4px; }
+.m.assistant + .m.assistant > img { visibility: hidden; height: 0; }
+.m.assistant + .m.assistant .nm { display: none; }
+.m.assistant + .m.assistant .tail, .m.user + .m.user .tail { display: none; }
+/* beats the avatar rule (.m img) */
+.m .mb img.stk { display: block; width: 96px; height: 96px; margin: 0; object-fit: contain; border: 0; border-radius: 0; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(4px) scale(.9); } }
 .empty-chat { margin: auto; color: var(--mute); text-align: center; font-size: 12px; }
 

@@ -7,7 +7,7 @@ that is echoed back:
     get_home                       -> home {snapshot, state, prefs}
     get_weather {refresh}          -> weather {weather} | {error, code}
     get_calendar {start, end}      -> calendar {events, at} | {error, code}
-    get_chat {limit}               -> chat {messages: [{n, role, content}]}
+    get_chat {limit}               -> chat {messages: [{n, role, content, sticker?}]}
     chat_send {text}               -> chat_ack {ok} | error
     quick_capture {kind, text|url} -> quick_capture {ok, kind, name} | {ok: false, error}
                                       kind "text": a long-term memory (memory.API.create_memory,
@@ -65,7 +65,7 @@ import re
 import time
 from urllib.parse import urlparse
 
-from modules import hitl_server, home_info
+from modules import hitl_server, home_info, stickers
 from modules.workspace_hub import NotConnected, ProviderError
 
 MAX_CHAT_CHARS = 4000
@@ -143,7 +143,11 @@ def visible(msg) -> bool:
 
 
 def shape(n: int, msg: dict) -> dict:
-    return {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
+    out = {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
+    sticker = stickers.clean_sticker(msg.get("sticker"))
+    if sticker:                                      # the sticker you sent, drawn on its own like the web chat
+        out["sticker"] = sticker
+    return out
 
 
 def _first_sentence(text: str, limit: int = 160) -> str:

@@ -627,24 +627,81 @@
   const TAGS = /\[[A-Za-z_ ]{2,24}\]\s*/g;                 // [happy], [sighing]: Lumi's emotion tags
   const LONG = 420;
 
-  function shownText(m) {
-    let t = m.content.replace(TAGS, '').trim();
-    if (m.role === 'user' && t.length > LONG) t = t.slice(0, 260).trimEnd() + '…  (long message)';
-    return t || '…';
+  // Stickers, as in the web chat (web/app.js keeps the same lists): yours come from the message,
+  // Lumi's from her mood, always when she answers one of yours, else on about a third of replies.
+  const STICKER_NAMES = new Set(['happy', 'laughing', 'smug', 'curious', 'thinking', 'annoyed', 'sleepy',
+    'flustered', 'wave', 'lost', 'brb', 'yes-or-no']);
+  const MOOD_STICKERS = {
+    happy: 'happy', delighted: 'happy', excited: 'happy', grateful: 'happy',
+    hopeful: 'happy', optimistic: 'happy', moved: 'happy',
+    laughing: 'laughing', chuckling: 'laughing',
+    confident: 'smug', proud: 'smug', sarcastic: 'smug', satisfied: 'smug',
+    curious: 'curious', surprised: 'curious', confused: 'curious', uncertain: 'curious',
+    doubtful: 'thinking', determined: 'thinking',
+    angry: 'annoyed', frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
+    contemptuous: 'annoyed', disgusted: 'annoyed',
+    bored: 'sleepy', yawning: 'sleepy', snoring: 'sleepy', relaxed: 'sleepy',
+    embarrassed: 'flustered', nervous: 'flustered', ashamed: 'flustered',
+  };
+  const STICKER_LINE = /\s*\*sends an? [a-z -]+ Lumi sticker\*\s*$/i;   // the line a sticker adds for Lumi
+  function stickerHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
   }
+  const moodTags = (m) => [...m.content.matchAll(/\[([A-Za-z_ ]{2,24})\]/g)].map((x) => x[1].trim().toLowerCase());
+  function stickerFor(m, tags) {
+    if (m.role === 'user') return STICKER_NAMES.has(m.sticker) ? m.sticker : null;
+    let pick = null;
+    for (const t of tags) if (MOOD_STICKERS[t]) pick = MOOD_STICKERS[t];
+    const i = msgs.indexOf(m);
+    const prev = i > 0 ? msgs[i - 1] : null;
+    if (prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker)) return pick || prev.sticker;
+    if (!pick) return null;
+    return stickerHash(m.content) % 3 === 0 ? pick : null;
+  }
+
+  function shownText(m, sticker) {
+    let t = m.content.replace(TAGS, '').trim();
+    if (m.role === 'user' && sticker) t = t.replace(STICKER_LINE, '').trim();
+    if (m.role === 'user' && t.length > LONG) t = t.slice(0, 260).trimEnd() + '…  (long message)';
+    return t || (sticker ? '' : '…');
+  }
+  // A messenger row: Lumi on the left with her picture and name (her mood after it), you on the
+  // right; a run from one sender shares one picture, name and tail (island.css, .m + .m).
   function bubble(m) {
     const row = document.createElement('div');
     row.className = `m ${m.role}`;
     row.dataset.n = m.n;
+    const tags = moodTags(m);
+    const body = document.createElement('div');
+    body.className = 'mb';
     if (m.role === 'assistant') {
       const img = document.createElement('img');
       img.src = 'lumi_poster.jpg'; img.alt = ''; img.draggable = false;
       row.append(img);
+      const name = document.createElement('div');
+      name.className = 'nm';
+      name.textContent = 'Lumi';
+      if (tags.length) name.append(span('md', tags[0]));
+      body.append(name);
     }
-    const b = document.createElement('div');
-    b.className = 'bub';
-    b.textContent = shownText(m);
-    row.append(b);
+    const sticker = stickerFor(m, tags);
+    const text = shownText(m, sticker);
+    if (text) {
+      const b = document.createElement('div');
+      b.className = 'bub';
+      const tail = document.createElement('i');
+      tail.className = 'tail'; tail.setAttribute('aria-hidden', 'true');
+      b.append(tail, document.createTextNode(text));
+      body.append(b);
+    }
+    if (sticker) {
+      const st = document.createElement('img');
+      st.className = 'stk'; st.src = `stickers/${sticker}.webp`; st.alt = `${sticker} sticker`; st.draggable = false;
+      body.append(st);
+    }
+    row.append(body);
     return row;
   }
   const nearBottom = () => { const el = $('msgs'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
@@ -712,9 +769,11 @@
       const row = document.createElement('div');
       row.className = 'm assistant typing pop';
       const img = document.createElement('img'); img.src = 'lumi_poster.jpg'; img.alt = '';
+      const body = document.createElement('div'); body.className = 'mb';
       const b = document.createElement('div'); b.className = 'bub';
       b.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
-      row.append(img, b);
+      body.append(b);
+      row.append(img, body);
       el.append(row);
       scrollMsgs(false);
     } else if (!want && has) has.remove();

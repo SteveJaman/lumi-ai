@@ -72,6 +72,8 @@ def test_island_ships_the_same_theme_files():
     assert same(cmp), "run python scripts/sync_themes.py"
     for f in ("theme-engine.js", "pipeline.js"):
         assert filecmp.cmp(os.path.join(ROOT, "web", f), os.path.join(ROOT, "island", "src", f), shallow=False), f
+    st = filecmp.dircmp(os.path.join(ROOT, "web", "stickers"), os.path.join(ROOT, "island", "src", "stickers"))
+    assert same(st), "run python scripts/sync_themes.py (stickers)"
 
 
 def test_engine_caps_fps_and_pauses_when_hidden():
