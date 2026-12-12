@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Anthony Nguyen">
+<link rel="author" href="https://stevejaman.github.io">
 <title>Project Lumi: an AI companion who lives on your computer</title>
 <meta name="description" content="Lumi is an open-source AI companion that runs on your own PC: voice, an avatar, memory, agents and tools. Try her in your browser, then install her.">
 <meta name="theme-color" content="#070B14">
@@ -173,11 +175,28 @@
 </main>
 
 <footer class="foot">
-  <span><img src="art/mood-sleepy.webp" alt="" width="28" height="28"> Project Lumi is a personal open-source project. MIT licensed.</span>
+  <span><img src="art/mood-sleepy.webp" alt="" width="28" height="28"> Project Lumi is a personal open-source project, designed and built by <a href="https://stevejaman.github.io" rel="author noopener">Anthony Nguyen</a>. MIT licensed.</span>
   <span><a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">Source on GitHub</a> · <a href="https://discord.gg/by3EZ8uAdx" rel="noopener">Discord</a> · <a href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener">Docs</a> · <a href="https://github.com/SteveJaman/lumi-ai/blob/main/SECURITY.md" rel="noopener">Security</a></span>
 </footer>
 
 <script>
+  // Scroll reveals: sections and cards fade up as they come into view, cards in a grid one after another.
+  // Without this script (or with reduced motion) nothing is hidden.
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const el = e.target; io.unobserve(el); el.classList.add('in');
+        // Once it's in place, hand the element back to its own hover transitions.
+        setTimeout(() => { el.classList.remove('reveal', 'in'); el.style.removeProperty('--d'); }, 900 + (parseFloat(el.style.getPropertyValue('--d')) || 0) * 1000);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    const watch = (el, d) => { el.classList.add('reveal'); if (d) el.style.setProperty('--d', `${d}s`); io.observe(el); };
+    document.querySelectorAll('.block h2, .block .sub, .split > div, .meet, .community').forEach((el) => watch(el, 0));
+    document.querySelectorAll('.features, .grid, .stickers').forEach((grid) => {
+      [...grid.children].forEach((el, i) => watch(el, Math.min(i, 7) * 0.08));
+    });
+  }
   const ua = navigator.userAgent;
   const id = /iPhone|iPad|iPod|Android/.test(ua) ? 'ios' : /Mac|Linux|X11/.test(ua) ? 'mac' : 'win';
   document.getElementById(id).classList.add('mine');

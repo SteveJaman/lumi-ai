@@ -26,7 +26,8 @@ function render() {
   }
   for (const it of items) {
     const row = document.createElement('div');
-    row.className = `notice notice-${it.kind}`;
+    row.className = `notice notice-${it.kind}` + (it.fresh ? ' notice-new' : '');   // only a new one fades in
+    it.fresh = false;
     const k = document.createElement('div');
     k.className = 'notice-kind';
     k.textContent = label(it.kind);
@@ -39,7 +40,7 @@ function render() {
 }
 
 function push(kind, text) {
-  items.unshift({ kind, text, at: Date.now() });
+  items.unshift({ kind, text, at: Date.now(), fresh: true });
   items.length = Math.min(items.length, MAX_ITEMS);
   if (button) button.dataset.count = String(items.length);
   render();

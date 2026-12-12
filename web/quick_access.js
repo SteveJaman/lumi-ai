@@ -11,7 +11,7 @@ const STYLE = `
 .qa-drawer { position:fixed; top:0; right:0; bottom:0; width:min(440px, 100vw); z-index:900;
   display:flex; flex-direction:column; background:var(--bg-elev); color:var(--text);
   border-left:1px solid var(--border); box-shadow:0 12px 40px rgba(0,0,0,.25);
-  transform:translateX(100%); transition:transform .18s ease; }
+  transform:translateX(100%); transition:transform .34s cubic-bezier(.22, 1.2, .36, 1); }
 .qa-drawer.open { transform:none; }
 .qa-drawer[hidden] { display:none; }
 .qa-head { display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -25,7 +25,9 @@ const STYLE = `
 .qa-body .qa-flash { box-shadow:0 0 0 2px var(--accent); transition:box-shadow .3s ease; }
 .qa-scrim { position:fixed; inset:0; z-index:899; background:rgba(0,0,0,.18); }
 .qa-scrim[hidden] { display:none; }
-@media (prefers-reduced-motion: reduce) { .qa-drawer { transition:none; } }
+.qa-scrim:not([hidden]) { animation:qa-fade .25s ease; }
+@keyframes qa-fade { from { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .qa-drawer { transition:none; } .qa-scrim:not([hidden]) { animation:none; } }
 `;
 
 let ctx = null;
