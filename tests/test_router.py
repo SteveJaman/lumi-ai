@@ -38,7 +38,7 @@ def ollama(monkeypatch):
 
 
 def test_the_three_examples_reach_their_models(ollama):
-    assert R.route("Hello").model == "gurubot/TopicalStorm-uncensored"
+    assert R.route("Hello").model == "qwen2.5:7b-instruct"
     assert R.route("Write a Python script").model == "qwen2.5-coder:7b"
     assert R.route("Prove the Riemann hypothesis").model == R.DEFAULT_ROSTER["REASONING"].model
     calls, _ = ollama
@@ -125,7 +125,7 @@ def _prompter(monkeypatch, text):
 
 
 @pytest.mark.parametrize("category,model,keep_alive,think", [
-    ("CASUAL", "gurubot/TopicalStorm-uncensored", "10m", False),
+    ("CASUAL", "qwen2.5:7b-instruct", "10m", False),
     ("RESEARCH", "qwen2.5:7b-instruct", "5m", False),
     ("REASONING", "qwen3:14b", "5m", True),
     ("CODE_LIGHT", "qwen2.5-coder:7b", "5m", False),
@@ -204,7 +204,7 @@ def test_the_heartbeat_speaks_with_the_mouth_so_the_old_chat_model_never_loads(m
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
-    assert h._model_for_decision() == ("gurubot/TopicalStorm-uncensored", "10m")
+    assert h._model_for_decision() == ("qwen2.5:7b-instruct", "10m")
 
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")                  # roster off: as before
     assert h._model_for_decision()[0] == h.decision_model
