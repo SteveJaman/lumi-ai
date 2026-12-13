@@ -88,3 +88,12 @@ def test_stream_drops_the_label_and_stops_at_the_users_line():
     assert p.said and p.said[0].startswith("[sighing] Hey")
     assert "nothing much" not in s.spoken
     assert p.signals.history[-1]["content"].startswith("[sighing] Hey.")
+
+
+def test_an_ellipsis_does_not_cut_the_sentence_off():
+    from modules.prompter import SENTENCE_SPLIT_PATTERN, limit_sentences
+    said = "It fits your image. Anyways, how about something more... interesting? Like you. Or not."
+    assert limit_sentences(said, 2) == "It fits your image. Anyways, how about something more... interesting?"
+    # Streaming: nothing after the dots yet, so it isn't a sentence end until the next word shows.
+    assert len(SENTENCE_SPLIT_PATTERN.split("how about something more... ")) == 1
+    assert len(SENTENCE_SPLIT_PATTERN.split("Wait... What?")) == 2

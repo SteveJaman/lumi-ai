@@ -62,7 +62,9 @@ from modules import model_router, agent_tracker, hybrid_mode
 from modules import router as roster_router
 from modules.harness import config as harness_config
 
-SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])\s+')
+# An ellipsis mid-thought ("something more... interesting?") doesn't end a sentence; at the end
+# of a streamed piece it waits for the next word to tell.
+SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])(?!(?<=\.\.)\s*(?:[a-z]|$))\s+')
 
 
 def _image_attachments(msg) -> list:
@@ -555,7 +557,7 @@ def _her_names():
 
 
 def _own_label():
-    return re.compile(rf"(^|\n)([ \t]*(?:\[[^\]\n]{{1,40}}\][ \t]*)*)(?:{_her_names()})[ \t]*:[ \t]*", re.I)
+    return re.compile(rf"(^|\n)([ \t]*(?:\[[^\]\n]{{1,40}}\][ \t]*)*)(?:{_her_names()}|Lux|Shadow Lumi)[ \t]*:[ \t]*", re.I)
 
 
 def _other_speaker():
@@ -639,7 +641,7 @@ _PAST_QUERY = re.compile(
     r"were you (born|made|created))\b", re.I)
 BACKSTORY_TURNS = 3
 
-# Replies are one or two sentences, the way a person talks, unless the turn
+# Replies are a few sentences, the way a person talks, unless the turn
 # asks for more: a story, an explanation, how or why something works, or
 # her past. Casual turns are cut off after CASUAL_SENTENCES.
 _LONG_ASK = re.compile(
@@ -647,8 +649,8 @@ _LONG_ASK = re.compile(
     r"in detail|elaborate|go on|keep going|continue|and then|what happened|"
     r"how (do|does|did|would|can|could|is|are)|why (do|does|did|is|are|would)|"
     r"teach me|summar\w*|step by step)\b", re.I)
-CASUAL_SENTENCES = 2
-CASUAL_REPLY_CAP = 160
+CASUAL_SENTENCES = 3
+CASUAL_REPLY_CAP = 240
 
 
 def limit_sentences(text, n):
@@ -691,7 +693,8 @@ class _SpokenStream:
         # Emotion tags are left to _extract_and_apply_emotions, which reads the whole reply.
         self._sd = _stage_directions.StageSplitter()
         # A reply written as the user is held back once and asked again (see feed).
-        self.check_slip = True
+        from modules import shadow
+        self.check_slip = not shadow.active()     # Lux talks about Lumi by name
         self.role_slip = False
 
     @property
@@ -786,6 +789,14 @@ class _SpokenStream:
             self.entry["content"] = shown
 
 
+def _reply_entry(content, hers):
+    """A finished reply's history entry. hers: Lux wrote it, so every chat keeps her name on it."""
+    entry = {"role": "assistant", "content": content}
+    if hers:
+        entry["speaker"] = "shadow"
+    return entry
+
+
 def _label_duo_message(expanded, msg):
     """The other half's lines reach the model as something said to it, not as its own words
     (otherwise Lumi starts talking like Lux, or the other way round). Returns the role."""
@@ -794,7 +805,7 @@ def _label_duo_message(expanded, msg):
     from modules import shadow
     mine = shadow.active()
     theirs = (msg.get("speaker") == "shadow") != mine
-    if theirs and msg.get("source") in ("duo", "shadow"):
+    if theirs and (msg.get("source") in ("duo", "shadow") or msg.get("speaker") == "shadow"):
         name = "Lumi" if mine else "Lux"
         expanded["role"] = "user"
         expanded["content"] = f"({name}, your other half, said: {msg.get('content', '')})"
@@ -2095,7 +2106,7 @@ class Prompter:
         if pending_user is not None:
             messages.append({"role": "user", "content": pending_user})
 
-        # One or two sentences unless the turn asks for more (_LONG_ASK, or
+        # A few sentences unless the turn asks for more (_LONG_ASK, or
         # her past). The model doesn't keep to that on its own, so a casual
         # reply stops after CASUAL_SENTENCES. Replies are streamed, so a
         # long one starts speaking as soon as its first sentence is
@@ -2217,8 +2228,11 @@ class Prompter:
         from modules import duo, shadow
         if shadow.duo_on() and duo.addressed_to_shadow(latest_user_text):
             # Said to her: she answers instead of Lumi (modules/duo.py).
-            return await asyncio.get_running_loop().run_in_executor(
+            line = await asyncio.get_running_loop().run_in_executor(
                 None, duo.shadow_turn, self.signals, req["model"])
+            if line:
+                self._reply_posted = True
+                return line
         reply = await self._run_chat_request(req, latest_user_text, tier)
         try:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
@@ -5025,9 +5039,14 @@ class Prompter:
                     else:
                         mode_tag = f"{GRAY}[chat{RESET}{GRAY}]{RESET}"
 
-                    print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {mode_tag} ", end="", flush=True)
+                    # Lux's takeover is for chat turns; agent mode and event reactions stay Lumi.
+                    from modules import shadow
+                    hers = not use_agent and not is_sdk_event and shadow.active()
+                    name = "Lux" if hers else AI_NAME
+                    print(f"\n{BOLD}{MAGENTA}{name}:{RESET} {mode_tag} ", end="", flush=True)
 
                     self._live_stream = None
+                    self._reply_posted = False
                     self._spoken_override = None      # a Claude Code handoff sets a short spoken line
                     self._driver = "plan" if use_agent else "chat"   # Pipeline: who reads tool results
                     try:
@@ -5043,6 +5062,11 @@ class Prompter:
                         agent_tracker.update(self._driver, "error", task=f"{type(e).__name__}: {e}")
                         raise
                     agent_tracker.settle(self._driver)      # idle again, unless the turn ended in an error
+                    if self._reply_posted:                  # Duo: Lux answered; it's already in the chat
+                        print()
+                        self.signals.last_message_time = time.time()
+                        self.signals.AI_thinking = False
+                        continue
 
                     display_reply = _clean_reply(raw_reply)
                     spoken_override = getattr(self, "_spoken_override", None)
@@ -5052,6 +5076,7 @@ class Prompter:
                     # Everything below (TTS, SDK, Discord, history) uses the
                     # cleaned text; the raw reply had invented tags in it.
                     raw_reply = display_reply or "..."
+                    hers = hers and not spoken_override     # a Claude Code answer isn't her
 
                     print(display_reply)
                     print("\n")
@@ -5107,14 +5132,14 @@ class Prompter:
                             # next instead of being stuck behind her reply.
                             from modules.tts import INTERRUPT_NOTE, insert_before_new_user
                             insert_before_new_user(self.signals.history, [
-                                {"role": "assistant", "content": raw_reply},
+                                _reply_entry(raw_reply, hers),
                                 {"role": "system", "content": INTERRUPT_NOTE,
                                  "hidden": True, "source": "interrupt"}], keep=self._turn_entry)
                             self.signals.interrupt_pending = False
                             if self.signals.history and self.signals.history[-1].get("role") == "user":
                                 self.signals.new_message = True
                         else:
-                            self.signals.history.append({"role": "assistant", "content": raw_reply})
+                            self.signals.history.append(_reply_entry(raw_reply, hers))
 
                         if len(self.signals.history) > 20:
                             self.signals.history = self.signals.history[-20:]

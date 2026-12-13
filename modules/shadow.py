@@ -224,7 +224,7 @@ def should_interject(state: Dict[str, Any], now: float, roll: float, gaming: boo
 def clean_line(text: str) -> str:
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     t = re.sub(r"^\s*(lux|shadow\s*lumi|shadow)\s*:\s*", "", t, flags=re.I).strip().strip('"\u201c\u201d')
-    first = re.split(r"(?<=[.!?])\s+", " ".join(t.split()))[0] if t else ""
+    first = re.split(r"(?<=[.!?])(?!(?<=\.\.)\s+[a-z])\s+", " ".join(t.split()))[0] if t else ""
     words = first.split()
     return " ".join(words[:MAX_WORDS]) if words else ""
 

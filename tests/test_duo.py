@@ -108,3 +108,28 @@ def test_clients_have_the_switch():
     assert 'id="duo-bar"' in app and "setupDuoBar()" in app and "from-shadow" in app
     assert "lumi-stage-part" in (ROOT / "web" / "stage_page.js").read_text(encoding="utf-8")
     assert 'id="duo-seg"' in (ROOT / "island" / "src" / "index.html").read_text(encoding="utf-8")
+
+
+def test_her_finished_reply_keeps_her_name(sig):
+    from modules.prompter import _clean_reply, _label_duo_message, _reply_entry
+    entry = _reply_entry("mean is my middle name.", True)
+    assert island_bridge.shape(1, entry)["speaker"] == "shadow"
+    assert "speaker" not in _reply_entry("hi.", False)
+    assert _clean_reply("Lux: fine.") == "fine."
+    shadow.set_mode("lumi")                              # back to Lumi: the line stays hers, not Lumi's own
+    assert _label_duo_message(dict(entry), entry) == "user"
+
+
+def test_addressed_reply_is_posted_once(sig, monkeypatch):
+    import asyncio
+    from modules.prompter import Prompter
+
+    async def look(text):
+        return None, None
+    me = types.SimpleNamespace(
+        signals=sig, _route_and_look_up=look, _note_route=lambda req: None, _code_heavy_reason=lambda t: None,
+        conversational_request=lambda t, tier=None: {"tier": None, "model": "m"}, _reply_posted=False)
+    monkeypatch.setattr(duo, "say", lambda *a, **k: "you rang?")
+    out = asyncio.run(Prompter.run_conversational(me, "lux, you there?"))
+    assert out == "you rang?" and me._reply_posted
+    assert [m["content"] for m in sig.history if m.get("speaker") == "shadow"] == ["you rang?"]
