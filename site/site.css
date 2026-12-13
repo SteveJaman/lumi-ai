@@ -114,12 +114,19 @@ ol { padding-left: 20px; }
 .duo-m.shadow b { color: #FF8098; }
 .duo-m.me { align-self: flex-end; border-color: var(--line-hi); border-radius: 14px 4px 14px 14px; }
 .duo-m.me b { color: var(--mute); }
-.lux-meet { grid-template-columns: .7fr 1.3fr; margin-top: 40px; }
-.lux-fig { justify-self: center; width: auto; max-width: 100%; max-height: 520px; }
-.lux-meet p { color: var(--dim); }
-.lux-stickers { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+/* Lumi on the left, Lux on the right, their chat between them. */
+.cast { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "lumi chat lux"; gap: 24px; align-items: end; margin-top: 28px; }
+.cast-one { grid-area: lumi; margin: 0; text-align: center; }
+.cast-one.lux { grid-area: lux; }
+.cast .duo { grid-area: chat; align-self: center; }
+.cast-one img { display: block; width: 100%; height: 420px; object-fit: contain; object-position: bottom; }
+.cast-one figcaption { margin-top: 12px; color: var(--dim); font-size: 14px; }
+.cast-one b { display: block; font: 700 18px var(--display); color: var(--accent); }
+.cast-one.lux b { color: #FF8098; }
+.lux-strip { margin-top: 40px; text-align: center; }
+.lux-strip p { margin: 0 0 12px; color: var(--dim); }
+.lux-stickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .lux-stickers img { width: 92px; height: 92px; object-fit: contain; }
-.lux-scene { display: block; width: 100%; max-width: 420px; height: auto; border-radius: var(--r); }
 .ticks { list-style: none; padding: 0; margin: 18px 0 0; }
 .ticks li { position: relative; padding-left: 28px; margin: 10px 0; color: var(--dim); }
 .ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
@@ -256,7 +263,9 @@ ol { padding-left: 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 @media (max-width: 900px) {
-  .features, .split, .split.lux-meet { grid-template-columns: 1fr; }
+  .features, .split { grid-template-columns: 1fr; }
+  .cast { grid-template-columns: 1fr 1fr; grid-template-areas: "lumi lux" "chat chat"; gap: 16px; }
+  .cast-one img { height: 260px; }
   .feat { grid-template-columns: 112px 1fr; }
   .feat img { width: 112px; }
   .nav nav { display: none; }

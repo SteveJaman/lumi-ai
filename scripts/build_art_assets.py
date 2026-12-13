@@ -98,8 +98,6 @@ LUX_CHIBIS = {
 }
 LUX_SITE_ART = {
     "full body sprites/Lux_FullBody_Arms_Crossed.png": "lux-standing",
-    "scene/Lux_Scene_Hugging_Lumi.png": "lux-and-lumi",
-    "scene/Lux_Scene_Finger_To_Lip.png": "lux-face",
 }
 LUX_SITE_MOODS = ("happy", "smug", "annoyed", "flustered", "gaming", "sleepy")
 AVATAR_FROM = "scene/Lux_Scene_Finger_To_Lip.png"
