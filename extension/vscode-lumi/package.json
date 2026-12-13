@@ -1,0 +1,24 @@
+{
+  "name": "lumi-fix",
+  "displayName": "Lumi: Ask Lumi to fix",
+  "description": "Send one error to your local Lumi and review her proposed fix as a diff. Nothing changes until you click Apply.",
+  "version": "0.1.0",
+  "publisher": "lumi-local",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Linters", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "lumi.fixAtCursor", "title": "Ask Lumi to fix the problem here", "category": "Lumi" }
+    ],
+    "configuration": {
+      "title": "Lumi",
+      "properties": {
+        "lumi.port": { "type": "number", "default": 5057, "description": "Port of Lumi's local Event API (127.0.0.1 only)." },
+        "lumi.contextLines": { "type": "number", "default": 12, "minimum": 2, "maximum": 60, "description": "Lines sent above and below the problem." }
+      }
+    }
+  }
+}

@@ -14,7 +14,8 @@
   const LEAVE_MS = 450;
   const BLUR_CLOSE_MS = 1500;
   const SIZES = { hidden: [200, 8], peek: [330, 58], open: [480, 590], approval: [440, 310],
-                  capture: [440, 96], flash: [330, 46] };   // Quick Capture bar; a notice line
+                  capture: [440, 96], flash: [330, 46],     // Quick Capture bar; a notice line
+                  karaoke: [440, 104] };                    // lyrics while she sings (modules/karaoke.py)
   const HUB_OPEN_H = 640;          // the Hub grows the open island a little (Rust fit allows up to 700)
   // The window keeps one width (the widest state) and only its height changes.
   // Tauri resizes and then re-centres a window in two separate steps; with the
@@ -80,7 +81,7 @@
   // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
   // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
   const PIN_KEY = 'lumi-island-pet-pin';
-  const pet = { allowed: true, spot: 'corner', panel: null, window: null, shown: null, pin: null };
+  const pet = { allowed: true, spot: 'corner', panel: null, window: null, shown: null, pin: null, shadow: false };
   try {
     const p = JSON.parse(localStorage.getItem(PIN_KEY) || 'null');
     if (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) pet.pin = p;
@@ -108,13 +109,16 @@
     island.className = islandClass(next);
     $('approval').inert = next !== 'approval';
     $('capture').inert = next !== 'capture';
+    $('karaoke').inert = next !== 'karaoke';
     if (!grows) setTimeout(() => { if (state === next) fit(WIN_W, h); }, MORPH_MS);
     syncVideo();
     syncClock();
     if (next === 'open' && app === 'chat') focusComposer();
   }
 
-  function collapse() { setState(queue.length ? 'approval' : hovering ? 'peek' : 'hidden'); }
+  // Where the island rests when nothing is open: an approval first, then the lyrics while she sings.
+  const restState = () => (queue.length ? 'approval' : kara.on ? 'karaoke' : hovering ? 'peek' : 'hidden');
+  function collapse() { setState(restState()); }
 
   // ── Status, video ──────────────────────────────────────────────
   function render() {
@@ -163,7 +167,68 @@
       if (want) petMove(true);                    // appear in place, glide from then on
     }
     if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
+    if (want) t.event.emitTo('pet', 'pet-shadow', { active: !!pet.shadow }).catch(() => {});
   }
+  // Shadow Lumi (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
+  function shadowSync(msg) {
+    if (msg && typeof msg.active === 'boolean') pet.shadow = msg.active;
+    const shadowOn = !!pet.shadow;
+    document.documentElement.classList.toggle('shadow', shadowOn);
+    const sw = $('shadow-on');
+    if (sw) {
+      sw.checked = shadowOn;
+      sw.disabled = remote || conn !== 'online';
+      $('shadow-sub').textContent = remote ? 'Only on the PC running Lumi'
+        : shadowOn ? 'She has the mic. Lumi is in the basement' : 'Her chaotic other half, same model';
+    }
+    const t = petApi();
+    if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});
+  }
+
+  // ── Karaoke ──────────────────────────────────────────────────
+  // karaoke_start {title, lines: [{t, text, words: [{t, w}]}], at (epoch ms), duration};
+  // the highlight is timed here from `at`, so nothing streams per word.
+  const kara = { on: false, lines: [], at: 0, dur: 0, line: -2, raf: 0 };
+  function karaLineEl(el, line, now) {
+    el.textContent = '';
+    if (!line) return;
+    if (!line.words || !line.words.length) { el.textContent = line.text; return; }
+    line.words.forEach((w) => {
+      const s = document.createElement('span');
+      s.textContent = w.w + ' ';
+      s.dataset.t = w.t;
+      el.appendChild(s);
+    });
+  }
+  function karaTick() {
+    if (!kara.on) return;
+    const now = (Date.now() - kara.at) / 1000;
+    let i = -1;
+    while (i + 1 < kara.lines.length && kara.lines[i + 1].t <= now) i++;
+    if (i !== kara.line) {
+      kara.line = i;
+      karaLineEl($('kara-now'), kara.lines[i], now);
+      karaLineEl($('kara-next'), kara.lines[i + 1], now);
+      if (i < 0 && !kara.lines.length) $('kara-now').textContent = 'No lyric file for this one.';
+    }
+    $('kara-now').querySelectorAll('span').forEach((s) => s.classList.toggle('sung', +s.dataset.t <= now));
+    if (kara.dur) $('kara-prog').style.transform = `scaleX(${Math.min(1, Math.max(0, now / kara.dur))})`;
+    kara.raf = requestAnimationFrame(karaTick);
+  }
+  function karaStart(msg) {
+    cancelAnimationFrame(kara.raf);
+    Object.assign(kara, { on: true, lines: Array.isArray(msg.lines) ? msg.lines : [], at: +msg.at || Date.now(),
+                          dur: +msg.duration || 0, line: -2 });
+    $('kara-title').textContent = msg.title || 'Karaoke';
+    if (state === 'hidden' || state === 'peek' || state === 'flash') setState('karaoke');
+    karaTick();
+  }
+  function karaStop() {
+    kara.on = false;
+    cancelAnimationFrame(kara.raf);
+    if (state === 'karaoke') setState(restState());
+  }
+
   function petPlace(msg) {
     if (!msg) return;
     pet.allowed = msg.enabled !== false;
@@ -245,6 +310,7 @@
         gaming = !!msg.gaming;
         render(); loadHome(); loadChat(); loadUiState(); briefLoad();
         req('pet_get').then(petPlace).catch(() => {});
+        req('shadow_get').then(shadowSync).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -301,6 +367,15 @@
         break;
       case 'pet_place':
         petPlace(msg);
+        break;
+      case 'karaoke_start':
+        karaStart(msg);
+        break;
+      case 'karaoke_stop':
+        karaStop();
+        break;
+      case 'shadow_state':
+        if (!msg.id) shadowSync(msg);              // replies to our own requests resolve req()
         break;
       case 'pet_react':                            // a terminal command failed (desktop_pet.terminal_failed)
         if (pet.shown && petApi()) petApi().event.emitTo('pet', 'pet-react', msg).catch(() => {});
@@ -520,16 +595,16 @@
   $('collapse').addEventListener('click', collapse);
   // A click on the sliver or on the peek card (not one of its buttons) opens it.
   island.addEventListener('click', (e) => {
-    if ((state === 'hidden' || state === 'peek') && !e.target.closest('button, input, select, textarea, a')) openApp(app);
+    if ((state === 'hidden' || state === 'peek' || state === 'karaoke') && !e.target.closest('button, input, select, textarea, a')) openApp(app);
   });
 
   island.addEventListener('mouseenter', () => {
     hovering = true; clearTimeout(leaveTimer);
-    if (state === 'hidden') setState('peek');
+    if (state === 'hidden') setState('peek');     // the lyrics stay up while she sings
   });
   island.addEventListener('mouseleave', () => {
     hovering = false; clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) setState('hidden'); }, LEAVE_MS);
+    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) setState(restState()); }, LEAVE_MS);
   });
   // An open island stays put while you work in it; it tucks away on Esc, the
   // collapse button, or once you click back into your game.
@@ -1619,7 +1694,7 @@
     if (state !== 'open') setState('flash');
     noticeTimer = setTimeout(() => {
       n.className = 'notice';
-      if (state === 'flash') setState(hovering ? 'peek' : 'hidden');
+      if (state === 'flash') setState(restState());
     }, NOTICE_MS);
   }
 
@@ -1783,6 +1858,16 @@
     $('hotkey-msg').classList.toggle('bad', !r.ok);
   });
   // Floating Lumi: the switch is Lumi's (desktop_pet.set_enabled), so the web app shows the same.
+  $('shadow-on').addEventListener('change', async (e) => {
+    const want = e.target.checked;
+    e.target.disabled = true;
+    try {
+      const r = await req('shadow_set', { active: want });
+      if (r.error) throw new Error(r.error);
+      pet.shadow = !!r.active;
+    } catch (_) { /* unchanged: shadowSync puts the switch back */ }
+    shadowSync();
+  });
   $('pet-on').addEventListener('change', async (e) => {
     const want = e.target.checked;
     e.target.disabled = true;

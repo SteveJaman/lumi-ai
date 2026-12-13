@@ -43,6 +43,9 @@ class ClientCommand:
     ACTIONS_FORCE       = "actions/force"
     ACTION_RESULT       = "action/result"
     PONG                = "pong"
+    # Additive (optional for clients): {"event", "context"?, "priority"?} for in-character
+    # commentary, one line per game every 20 s (modules/game_events.py).
+    GAME_EVENT          = "game/event"
 
 
 # ─── Server → Client commands ─────────────────────────────────────
@@ -53,6 +56,7 @@ class ServerCommand:
     PING             = "ping"
     ERROR            = "error"
     ACTIONS_REGISTERED = "actions/registered"
+    GAME_EVENT_OK    = "game/event_ok"
     # {"enabled": bool, "wake": bool}: Lumi's Gaming Mode. Sent on connect
     # and on every toggle; wake=True also when an order arrives for a
     # sleeping game agent. Clients that don't care ignore it.

@@ -164,9 +164,16 @@ def handle_terminal(body: dict) -> dict:
         raise BadRequest(str(e))
 
 
+def handle_ide_diagnostic(body: dict) -> dict:
+    """The VS Code extension asks for a fix (modules/ide_bridge.py); poll GET /ide/fix/<id>."""
+    from modules import ide_bridge
+    return ide_bridge.submit(body)
+
+
 ROUTES = {"/notify": handle_notify, "/progress": handle_progress, "/event": handle_event,
           "/hook/claude": handle_claude_hook, "/hook/claude/permission": handle_claude_permission,
-          "/hook/codex": handle_codex, "/browser": handle_browser, "/terminal": handle_terminal}
+          "/hook/codex": handle_codex, "/browser": handle_browser, "/terminal": handle_terminal,
+          "/ide/diagnostic": handle_ide_diagnostic}
 # Routes whose answer is the raw result (a Claude Code hook prints it), not {"ok", "item"}.
 RAW_ROUTES = {"/hook/claude/permission"}
 
@@ -207,18 +214,34 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _drain(self) -> None:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return
+        if 0 < n <= MAX_BODY:
+            self.rfile.read(n)
+
     def do_GET(self):
         refused = check_request("GET", self.path, self.headers)
         if refused:
             return self._reply(refused[0], {"ok": False, "error": refused[1]})
-        if self.path.split("?")[0] == "/health":
+        path = self.path.split("?")[0]
+        if path == "/health":
             return self._reply(200, {"ok": True, "service": "lumi-events"})
+        if path.startswith("/ide/fix/"):
+            from modules import ide_bridge
+            fix = ide_bridge.result(path[len("/ide/fix/"):])
+            if fix is None:
+                return self._reply(404, {"ok": False, "error": "no such fix (expired?)"})
+            return self._reply(200, {"ok": True, "item": fix})
         self._reply(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
         path = self.path.split("?")[0]
         refused = check_request("POST", path, self.headers)
         if refused:
+            self._drain()           # unread bytes make Windows reset the socket before the reply lands
             return self._reply(refused[0], {"ok": False, "error": refused[1]})
         try:
             length = int(self.headers.get("Content-Length") or 0)

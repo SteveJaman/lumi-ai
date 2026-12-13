@@ -1549,6 +1549,16 @@ class VtubeStudio(Module):
             },
         ))
 
+    async def color_tint(self, rgb):
+        """Tint the whole model (Shadow Lumi: red), or back to normal with rgb None."""
+        rgb = rgb or {"r": 255, "g": 255, "b": 255}
+        await self.send_request(self.vts.vts_request.BaseRequest(
+            "ColorTintRequest",
+            {"colorTint": {"colorR": int(rgb["r"]), "colorG": int(rgb["g"]), "colorB": int(rgb["b"]),
+                           "colorA": 255, "mixWithSceneLightingColor": 1},
+             "artMeshMatcher": {"tintAll": True}},
+        ))
+
     async def send_request(self, request):
         """Send one request. Returns {} on an API error or a dropped
         connection (which also starts a reconnect)."""
@@ -1639,6 +1649,8 @@ class VtubeStudio(Module):
                 hub_emit(self.signals, "vts",
                          f"set_expression '{state_name}' → {'on' if actual else 'off'}"
                          f"{' (fired)' if changed else ' (already there)'}")
+        elif a == "color_tint":
+            await self.color_tint(d)
         elif a == "set_emotion":
             await self.set_emotion(d)
         elif a == "clear_expression":
@@ -1727,6 +1739,12 @@ class VtubeStudio(Module):
             if not self.outer.enabled:
                 return
             self.outer.queue.put(self.outer.Action("move_model", mode))
+
+        def color_tint(self, rgb):
+            """{r, g, b} tints the model; None resets it (Shadow Lumi)."""
+            if not self.outer.enabled:
+                return
+            self.outer.queue.put(self.outer.Action("color_tint", rgb))
 
         def list_positions(self):
             return list(VTUBE_MODEL_POSITIONS.keys())

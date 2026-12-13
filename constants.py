@@ -953,6 +953,14 @@ def get_chat_system_prompt(host_name=None, agent=False):
     take the room."""
     if host_name is None:
         host_name = HOST.name
+    if not agent:
+        # Shadow Lumi (!shadow_on, modules/shadow.py): same model, her own persona.
+        try:
+            from modules import shadow
+            if shadow.active():
+                return shadow.persona_prompt(host_name)
+        except Exception:
+            pass
     if _PROMPT_CACHE["host"] != host_name or not _PROMPT_CACHE["prompt"]:
         get_system_prompt(host_name)
     key = "agent" if agent else "chat"

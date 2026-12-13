@@ -450,6 +450,18 @@ class Memory(Module):
         )
 
     def get_prompt_injection(self):
+        """Facts from ChromaDB, then one line on the recent rhythm (modules/temporal_memory.py)."""
+        inj = self._fact_injection()
+        try:
+            from modules import temporal_memory
+            line = temporal_memory.prompt_line(self.signals.history)
+        except Exception:
+            line = ""
+        if line:
+            inj.text = (inj.text + "\n" + line) if inj.text else line
+        return inj
+
+    def _fact_injection(self):
         query = ""
 
         for message in self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]:

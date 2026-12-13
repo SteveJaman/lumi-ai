@@ -28,6 +28,13 @@ os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
 # Nor do memory and library searches embed with nomic-embed-text through Ollama
 # (modules/rag); tests/test_rag.py passes a fake embedder instead.
 os.environ.setdefault("LUMI_RAG_VECTORS", "0")
+# Temporal rhythm buffer (modules/temporal_memory.py) writes data/tasks/: off in tests.
+os.environ.setdefault("LUMI_TEMPORAL", "0")
+# Shadow Lumi (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
+os.environ.setdefault("LUMI_SHADOW", "0")
+os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
+# Streamer Mode (modules/streamer_mode.py): no chat readers in tests.
+os.environ.setdefault("LUMI_STREAMER", "0")
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"

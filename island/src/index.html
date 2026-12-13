@@ -102,6 +102,8 @@
             <input id="hybrid" type="checkbox" class="brain-switch" disabled></label>
           <label class="brain-row"><span>Floating Lumi<small id="pet-sub">On your desktop. Drag her to pin her</small></span>
             <input id="pet-on" type="checkbox" class="brain-switch" disabled></label>
+          <label class="brain-row"><span>Shadow Lumi<small id="shadow-sub">Her chaotic other half, same model</small></span>
+            <input id="shadow-on" type="checkbox" class="brain-switch" disabled></label>
           <div class="brain-row">
             <span>Theme<small><label class="brain-sync"><input id="theme-sync" type="checkbox"> Sync with Desktop</label></small></span>
             <select id="theme-pick" aria-label="Theme"></select>
@@ -374,6 +376,13 @@
     </main>
 
     <!-- Quick Capture: opened by the global hotkey; a link, text, or a file path -->
+    <!-- Karaoke (modules/karaoke.py): the line she's singing, word by word, and the next one. -->
+    <section id="karaoke" class="kara" aria-label="Karaoke" aria-live="off" inert>
+      <div class="kara-top"><span class="kara-note" aria-hidden="true">♪</span><span id="kara-title" class="kara-title"></span><i class="kara-bar"><b id="kara-prog"></b></i></div>
+      <p id="kara-now" class="kara-now"></p>
+      <p id="kara-next" class="kara-next"></p>
+    </section>
+
     <section id="capture" class="qc" role="dialog" aria-label="Quick Capture" inert>
       <form id="qc-form" class="qc-form" autocomplete="off">
         <input id="qc-input" class="qc-input" maxlength="2000" placeholder="Capture for Lumi…" aria-label="Capture for Lumi" spellcheck="false">
