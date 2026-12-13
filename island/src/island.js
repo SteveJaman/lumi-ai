@@ -167,7 +167,19 @@
       if (want) petMove(true);                    // appear in place, glide from then on
     }
     if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
-    if (want) t.event.emitTo('pet', 'pet-shadow', { active: !!pet.shadow }).catch(() => {});
+    if (want) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux(), quiet: true }).catch(() => {});
+  }
+  // In Duo the pet is whoever is talking, then the other sister once she's done (pet_speaker);
+  // otherwise it follows the Lumi / Lux switch.
+  function petIsLux() {
+    return pet.duoMode === 'duo' && pet.duoFace ? pet.duoFace === 'shadow' : !!pet.shadow;
+  }
+  function petSpeaker(msg) {
+    if (pet.duoMode !== 'duo') { pet.duoFace = null; return; }
+    const who = msg.speaker === 'shadow' ? 'shadow' : 'lumi';
+    pet.duoFace = msg.done ? (who === 'shadow' ? 'lumi' : 'shadow') : who;
+    const t = petApi();
+    if (t && pet.shown) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux(), quiet: true }).catch(() => {});
   }
   // Lux (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
   function shadowSync(msg) {
@@ -175,6 +187,7 @@
     const shadowOn = !!pet.shadow;
     document.documentElement.classList.toggle('shadow', shadowOn);
     if (msg && msg.mode) pet.duoMode = msg.mode;
+    if (pet.duoMode !== 'duo') pet.duoFace = null;
     document.querySelectorAll('#duo-seg button').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.mode === (pet.duoMode || 'lumi'))));
     const sw = $('shadow-on');
@@ -185,7 +198,7 @@
         : shadowOn ? 'She has the mic. Lumi is in the basement' : 'Her bratty little sister, same model';
     }
     const t = petApi();
-    if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});
+    if (t) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux() }).catch(() => {});
   }
 
   // ── Stage (modules/stage.py): the Streamer Mode switch and the Karaoke shelf ──
@@ -413,6 +426,9 @@
         break;
       case 'pet_place':
         petPlace(msg);
+        break;
+      case 'pet_speaker':                          // Duo: who is talking (desktop_pet.speaker)
+        petSpeaker(msg);
         break;
       case 'karaoke_start':
         karaStart(msg);

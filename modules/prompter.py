@@ -669,6 +669,12 @@ def limit_sentences(text, n):
     return " ".join(s.strip() for s in out if s.strip())
 
 
+def _end_duo_exchange():
+    from modules import duo
+    if duo.running():
+        duo.stop()
+
+
 class _SpokenStream:
     """Speaks a reply sentence by sentence while the model is still writing
     it, and shows it growing in the chat, so a long answer starts as fast
@@ -2215,6 +2221,7 @@ class Prompter:
                              model=req["tier"] or model_router.DEFAULT_TIER, model_name=req["model"])
 
     async def run_conversational(self, latest_user_text):
+        _end_duo_exchange()        # Duo: your message ends their exchange before anything else
         # A speculative turn (modules/speculative.py, off by default) that
         # this message's final transcript accepted takes over the turn.
         if speculative.enabled():

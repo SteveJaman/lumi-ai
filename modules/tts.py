@@ -544,6 +544,7 @@ class TTS:
             audio_bytes = _scale_wav(audio_bytes, volume)
         if not backchannel:
             self._remember_spoken(message)
+            self._pet_speaker(message)
             self.signals.sio_queue.put(("current_message", message))
             self.subtitles.show(message, _wav_duration(audio_bytes, message))
 
@@ -684,6 +685,7 @@ class TTS:
         Browser tabs get the whole clip once it has downloaded (download
         loop); this path isn't used while she's in Discord voice."""
         self._remember_spoken(message)
+        self._pet_speaker(message)
         self.signals.sio_queue.put(("current_message", message))
         self.subtitles.show(message, max(1.0, len(message or "") / 15.0))
 
@@ -847,7 +849,24 @@ class TTS:
     def audio_started(self):
         self.signals.AI_speaking = True
 
+    def _pet_speaker(self, message):
+        """The floating pet shows who is saying this line (Duo: Lumi or Lux)."""
+        try:
+            from modules import desktop_pet, shadow
+            who = getattr(message, "speaker", "") or ("shadow" if shadow.active() else "lumi")
+            self._speaking_as = who
+            desktop_pet.speaker(who, done=False)
+        except Exception:
+            pass
+
     def audio_ended(self):
+        try:
+            who = getattr(self, "_speaking_as", "")
+            if who:
+                from modules import desktop_pet
+                desktop_pet.speaker(who, done=True)   # Duo: the pet turns to the other one
+        except Exception:
+            pass
         self.last_audio_end = time.time()       # backchannels keep their distance from her speech
         self.signals.last_message_time = time.time()
         self.signals.AI_speaking = False
@@ -932,9 +951,13 @@ class TTS:
                     # A line can carry its own voice (modules/shadow.py VoiceLine); the
                     # downloads run one at a time on this thread, so a plain attribute will do.
                     self._voice_override = getattr(message, "reference_id", "") or ""
+                    speaker = getattr(message, "speaker", "") or ""
                     # Last gate for everything she says: replies, the
                     # heartbeat, game reactions (modules/speech_filter.py).
                     message = strip_slurs(message) if message else message
+                    if message and speaker:                 # still Lux's line (the floating pet follows it)
+                        from modules.shadow import voice_line
+                        message = voice_line(message, self._voice_override, speaker)
                     if message:
                         # A barge-in during the request makes its answer
                         # stale: dropped instead of played.

@@ -462,3 +462,29 @@ def test_lux_class_does_not_pick_up_the_ground_shadow_blur():
     js = open(os.path.join(ISLAND, "src", "pet.js"), encoding="utf-8").read()
     css = open(os.path.join(ISLAND, "src", "pet.css"), encoding="utf-8").read()
     assert "classList.toggle('shadow'" not in js and ".pet.shadow" not in css and ".pet.lux" in css
+
+
+# ── Duo: the pet is whoever is talking, then the other sister ──
+def test_the_pet_hears_who_is_talking_and_when_she_is_done(pushed):
+    assert desktop_pet.speaker("shadow")
+    assert desktop_pet.speaker("shadow", done=True)
+    assert not desktop_pet.speaker("someone else")
+    assert pushed == [{"type": "pet_speaker", "speaker": "shadow", "done": False},
+                      {"type": "pet_speaker", "speaker": "shadow", "done": True}]
+
+
+def test_tts_tells_the_pet_who_says_each_line(pushed, monkeypatch):
+    from modules import shadow, tts
+    monkeypatch.setattr(shadow, "active", lambda: False)
+    t = tts.TTS.__new__(tts.TTS)
+    t._pet_speaker(shadow.voice_line("as if.", "ref", "shadow"))
+    t.audio_ended.__func__  # exists
+    t._pet_speaker("Hello.")                          # a plain line is Lumi's
+    assert [p["speaker"] for p in pushed] == ["shadow", "lumi"]
+
+
+def test_the_island_swaps_the_pet_per_speaker_in_duo():
+    src = Path(__file__).resolve().parents[1].joinpath("island", "src", "island.js").read_text(encoding="utf-8")
+    assert "case 'pet_speaker':" in src and "msg.done ? (who === 'shadow' ? 'lumi' : 'shadow') : who" in src
+    pet = Path(__file__).resolve().parents[1].joinpath("island", "src", "pet.js").read_text(encoding="utf-8")
+    assert "if (!quiet) show(" in pet                 # a hand-over swaps without a bubble

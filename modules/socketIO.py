@@ -1223,6 +1223,9 @@ class SocketIOServer:
 
         text = (body.get("text") or "").strip()
         attachments = body.get("attachments") or []
+        if text:
+            from modules import duo
+            duo.user_activity()    # Duo: they stop before their next line; your message is next
         # A sticker from the chat's picker (modules/stickers.py) goes with the message,
         # like Discord: stored after its words as words the model reads, plus the name
         # the chat draws. Commands go alone.

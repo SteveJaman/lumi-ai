@@ -264,6 +264,8 @@ def install(signals, server=None, info=None) -> None:
         if now - state["last_send"] < MIN_SEND_GAP_S:
             return await send(ws, {**base, "ok": False, "error": "Slow down a little."})
         state["last_send"] = now
+        from modules import duo
+        duo.user_activity()        # Duo: they stop before their next line; your message is next
         # Same as typing in the web client on this PC: a host message.
         signals.history.append({"role": "user", "content": text[:MAX_CHAT_CHARS], "from_host": True})
         signals.new_message = True

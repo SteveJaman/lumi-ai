@@ -30,7 +30,9 @@ NAMES = {"lumi": "Lumi", "shadow": "Lux"}
 COMEBACK_CHANCE = 0.5
 BANTER_LINES = 6
 MAX_WORDS = 45
-_ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay)[\s,]+)?(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|will|tell|you)\b)",
+_ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay|well|so|um+|uh+|oh|and|but|alright|now)[\s,]+){0,2}"
+                        r"(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|"
+                        r"could|would|will|tell|you|your|please|pls|explain|say|talk|give|show|is|did)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
 _active = {"n": 0}                # conversations running now
@@ -166,7 +168,7 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
             tail = clean(sent["buf"], speaker, host, room_manager.SNIPE)
             if tail:
                 on_sentence(tail)
-        if turn == room_manager.SNIPE and _is_filler(line):
+        if turn in (room_manager.SNIPE, room_manager.REPLY) and _is_filler(line):
             # "Sure, sure sure." is her catchphrase, not a snipe: ask once for a real line.
             retry = messages + [{"role": "assistant", "content": line},
                                 {"role": "user", "content": "That's filler. Give the actual comeback: one sentence "
@@ -295,6 +297,16 @@ def _wait_quiet(signals, alive: Callable[[], bool], limit_s: float = 60.0) -> bo
     return alive()
 
 
+def _pause(seconds: float, alive: Callable[[], bool]) -> bool:
+    """A beat between lines; False if the conversation ended meanwhile."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if not alive():
+            return False
+        time.sleep(0.05)
+    return alive()
+
+
 def _monologue(signals, speaker, model, instruction, chat_fn, target, alive):
     """A monologue streams: each sentence is shown and spoken as it's written, and the other one
     hears the first sentence at once (room_manager.ROOM.heard)."""
@@ -342,12 +354,15 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
     i = 0
     while i < len(turns):
         speaker, instruction, *forced = turns[i]
-        if stream and room.locked:
-            break                                  # wound down: their turn is over until you speak
+        if stream and (room.locked or room.wraps_up_early() or room.over_budget()):
+            break                                  # wound down (or the counter is full): your turn
         room.banter_budget = (len(turns) - i) if banter else None
         overlapped = False
-        if room.waits_for_full_line():
+        if stream or room.waits_for_full_line():
+            # On stream nobody talks over the other: the last line is heard to the end, then a beat.
             if not _wait_quiet(signals, alive):
+                break
+            if stream and not _pause(room.line_gap(), alive):
                 break
         else:
             overlapped = _busy(signals)
@@ -367,6 +382,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
         if not line or not alive():
             break
         room.note_line(speaker, line, turn, overlapped=overlapped)
+        room.note_extra()
         said += 1
         if not banter and not stream and room.grant_clapback(speaker, line, turn, target):
             other = "lumi" if speaker == "shadow" else "shadow"
@@ -394,6 +410,8 @@ def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = N
     if not shadow.duo_on() or not text or text == "..." or text.startswith("Something went wrong"):
         return False
     host = _host()
+    if stream_on() and not room_manager.ROOM.may_chime_in():
+        return False                               # the hidden counter: Lumi's reply stands alone this time
     turns = [("shadow", f"Jump in on what Lumi just told {host}: disagree, mock it, or add your own take.")]
     if stream_on():
         turns += _back_and_forth("lumi", room_manager.WIND_DOWN_AFTER)   # stops itself once wound down
@@ -425,21 +443,49 @@ def _last_user_text(signals) -> str:
     return ""
 
 
+_LONG_ASK = re.compile(r"\b(stor(y|ies)|backstory|lore|past|history|origin|explain\w*|tell me (more|about|everything)|"
+                       r"describe|what happened|how (did|do|does) you)\b", re.I)
+
+
 def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: bool = False) -> str:
-    """The message was for her: she answers instead of Lumi."""
+    """The message was for her: she answers instead of Lumi. A real question gets a real answer
+    (a reply, or a monologue for her story), never a grunt."""
     stop()
     room = room_manager.ROOM
-    turn = room.decide_turn_type("shadow")
-    if turn == room_manager.BACKCHANNEL:
-        turn = room_manager.SNIPE                  # they asked her: more than a grunt
-    line = say("shadow", signals, model, f"{_host()} is talking to you. Answer them.", chat_fn,
+    asked = _last_user_text(signals)
+    host = _host()
+    if _LONG_ASK.search(asked):
+        turn = room_manager.MONOLOGUE
+    elif asked.strip().endswith("?"):
+        turn = room_manager.REPLY
+    else:
+        turn = room.decide_turn_type("shadow")
+        if turn == room_manager.BACKCHANNEL:
+            turn = room_manager.SNIPE              # they asked her: more than a grunt
+    instruction = f"{host} is talking to you: \"{asked[:300]}\". Answer what they asked, yourself."
+    if re.search(r"\b(backstory|lore|past|history|origin|where (did )?you come from)\b", asked, re.I):
+        lore = shadow.lore_block(host)
+        if lore:
+            instruction = f"{lore}\n\n{instruction}"
+    if turn == room_manager.MONOLOGUE:
+        line = _monologue(signals, "shadow", model, instruction, chat_fn, "User", lambda: True)
+        if line:
+            room.note_line("shadow", line, turn)
+            room.note_extra()
+            return line
+        return ""
+    line = say("shadow", signals, model, instruction, chat_fn,
                turn=turn, target="User")           # no reply delay: Lux answers at once
     if line:
         post(signals, "shadow", line)
         room.note_line("shadow", line, turn)
+        room.note_extra()
         about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None
         if stream_on():
-            # The stream keeps going: Lumi answers her, and so on until it winds down.
+            # Lumi answers her when you set them against each other, else only sometimes; the
+            # hidden counter and the wind-down end it.
+            if not about and random.random() >= room_manager.CONTINUE_CHANCE:
+                return line
             first = ("lumi", clapback_instruction("Lux", line), room_manager.SNIPE, "Lux") if about else \
                     ("lumi", f"Jump in on what Lux just told {_host()}.")
             _spawn((signals, model, [first] + _back_and_forth("shadow", room_manager.WIND_DOWN_AFTER),
