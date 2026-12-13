@@ -112,3 +112,11 @@ only):
 
     python scripts/install_terminal_hook.py
     python scripts/install_terminal_hook.py --remove
+
+## When Lux is on
+
+Switching to **Lux** (the chat's Lumi / Duo / Lux switch, `!lux_on`, or Island Home) turns the
+floating pet into her: Lux's own stickers in place of Lumi's, a red glow and bubble edge, and
+her own lines when a command fails or passes ("pytest again? lol"). The swap plays a short
+spin-pop and a "My turn now" / "I'm back" bubble (no animation with reduced motion). Duo keeps
+Lumi on the desktop. Preview it in a browser with `pet.html?lux=1`.

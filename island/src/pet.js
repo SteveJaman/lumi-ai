@@ -39,6 +39,27 @@
   let shownAt = 0, pendingTimer = null;
   let lastState = { state: 'idle' };
   let reactUntil = 0, reactTimer = null;
+  // Lux on (modules/shadow.py): the pet is her, with her own stickers and lines.
+  let lux = false, faceName = 'happy';
+  const LUX_FACES = { wave: 'happy' };   // her set has no wave
+  function setFace(name) {
+    faceName = name;
+    const img = $('face');
+    img.src = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
+    img.alt = lux ? 'Lux' : 'Lumi';
+  }
+  let heardLux = false;   // the first message just says who is on: no swap animation or bubble
+  function setLux(on) {
+    const first = !heardLux;
+    heardLux = true;
+    if (on === lux) return;
+    lux = on;
+    pet.classList.toggle('shadow', lux);
+    setFace(faceName);
+    if (first) return;
+    pet.classList.remove('swap'); void pet.offsetWidth; pet.classList.add('swap');
+    show('note', '', lux ? 'smug' : 'happy', ICONS.roam, lux ? 'My turn now' : 'I\u2019m back');
+  }
 
   // A command failed in your terminal. Drier the more in a row; she always
   // says which program and, when known, the exit code (so it isn't colour only).
@@ -47,9 +68,9 @@
     const streak = Math.max(1, Number(r.streak) || 1);
     const prog = String(r.program || '').slice(0, 32) || 'That';
     const code = Number.isInteger(r.exit) ? ` (exit ${r.exit})` : '';
-    const line = streak >= 3 ? `${streak} in a row. Breathe.`
-      : streak === 2 ? `${prog} again${code}?`
-      : `${prog} failed${code}`;
+    const line = lux
+      ? (streak >= 3 ? `${streak} in a row. I'm telling.` : streak === 2 ? `${prog} again${code}? lol` : `${prog} failed${code}, ha`)
+      : (streak >= 3 ? `${streak} in a row. Breathe.` : streak === 2 ? `${prog} again${code}?` : `${prog} failed${code}`);
     const face = streak >= 3 ? 'annoyed' : streak === 2 ? 'smug' : 'curious';
     clearTimeout(pendingTimer); clearTimeout(reactTimer);
     show('react', 'shake', face, ICONS.failed, line);
@@ -59,9 +80,9 @@
   function cheer(r) {
     const tries = Math.max(1, Number(r.tries) || 1);
     const prog = String(r.program || '').slice(0, 32) || 'It';
-    const line = tries >= 3 ? `Finally! ${prog} passed`
-      : tries === 2 ? `${prog} works now!`
-      : `${prog} passed!`;
+    const line = lux
+      ? (tries >= 3 ? `Finally. I helped.` : `${prog} works. Obviously.`)
+      : (tries >= 3 ? `Finally! ${prog} passed` : tries === 2 ? `${prog} works now!` : `${prog} passed!`);
     show('cheer', 'hop', tries >= 3 ? 'laughing' : 'happy', ICONS.cheer, line);
   }
 
@@ -70,7 +91,7 @@
     pet.dataset.state = state;
     pet.classList.add('busy');
     pet.classList.remove('shake', 'hop'); void pet.offsetWidth; if (motion) pet.classList.add(motion);
-    $('face').src = `stickers/${face}.webp`;
+    setFace(face);
     $('ico').innerHTML = icon;
     $('lbl').textContent = line;
     reactUntil = Date.now() + REACT_MS;
@@ -82,7 +103,7 @@
     const busy = state === 'thinking' || state === 'tool_use';
     pet.dataset.state = state;
     pet.classList.toggle('busy', busy);
-    $('face').src = busy ? 'stickers/thinking.webp' : 'stickers/happy.webp';
+    setFace(busy ? 'thinking' : 'happy');
     if (!busy) { $('lbl').textContent = ''; return; }   // the bubble fades out
     const tool = state === 'tool_use' && st.tool ? st.tool : null;
     $('ico').innerHTML = tool ? (ICONS[tool.kind] || ICONS.tool) : ICONS.thinking;
@@ -105,9 +126,10 @@
     ev.listen('pet-react', (e) => react(e.payload || {}));
     ev.listen('pet-moving', () => pet.classList.remove('settled'));
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
-    ev.listen('pet-shadow', (e) => pet.classList.toggle('shadow', !!(e.payload && e.payload.active)));   // Lux
+    ev.listen('pet-shadow', (e) => setLux(!!(e.payload && e.payload.active)));   // Lux
   }
   pet.classList.add('settled');
+  $('face').addEventListener('animationend', (e) => { if (e.animationName === 'swap') pet.classList.remove('swap'); });
 
   // ── Moving her yourself ────────────────────────────────────────
   // The window lets clicks through except over her (main.rs checks the cursor
@@ -164,6 +186,7 @@
 
   // For the browser preview: pet.html?state=tool_use&kind=search&label=Searching%20the%20web
   const q = new URLSearchParams(location.search);
+  if (q.get('lux')) { lux = true; pet.classList.add('shadow'); setFace(faceName); }
   if (q.get('cheer')) react({ kind: 'recovered', program: q.get('program'), tries: Number(q.get('cheer')) });
   else if (q.get('react')) react({ program: q.get('program'), exit: Number(q.get('exit')), streak: Number(q.get('react')) });
   else if (q.get('state')) onState({ state: q.get('state'), tool: q.get('kind') ? { kind: q.get('kind'), label: q.get('label') || 'Using a tool' } : null });

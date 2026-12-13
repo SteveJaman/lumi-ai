@@ -447,3 +447,11 @@ def test_every_theme_has_an_animated_background():
         assert f"registerBackground('{tid}'" in js, tid
         island = themes.parent.parent / "island" / "src" / "themes" / tid / "background.js"
         assert island.read_text(encoding="utf-8") == js, f"{tid}: run scripts/sync_themes.py"
+
+
+def test_pet_becomes_lux_with_her_own_stickers():
+    js = open(os.path.join(ISLAND, "src", "pet.js"), encoding="utf-8").read()
+    css = open(os.path.join(ISLAND, "src", "pet.css"), encoding="utf-8").read()
+    assert "stickers/lux-" in js and "setLux(" in js and "hue-rotate" not in css
+    for name in ("happy", "thinking", "smug", "annoyed", "curious", "laughing"):
+        assert os.path.isfile(os.path.join(ISLAND, "src", "stickers", f"lux-{name}.webp")), name
