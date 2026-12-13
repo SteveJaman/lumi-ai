@@ -2114,6 +2114,11 @@ class Prompter:
         # written; its cap only stops runaway generation, and a sentence it
         # cuts off is dropped.
         long_ok = bool(_LONG_ASK.search(latest_user_text or "")) or getattr(self, "_backstory_now", False)
+        from modules import shadow as _shadow
+        if _shadow.duo_on() and messages and messages[0].get("role") == "system":
+            # Duo: who this reply is aimed at (modules/room_manager.py). You just spoke, so you.
+            from modules import room_manager
+            messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{room_manager.target_line('User')}"}
         if long_ok:
             reply_cap = 700 if use_fast else 1400
         else:
@@ -2226,15 +2231,26 @@ class Prompter:
                                                    lead=heavy and "This looks like a big code job.")
             if handed is not None:
                 return handed
-        from modules import duo, shadow
-        if shadow.duo_on() and duo.addressed_to_shadow(latest_user_text):
+        from modules import duo, room_manager, shadow
+        duo_room = shadow.duo_on()
+        if duo_room:
+            room_manager.ROOM.note_line("user", latest_user_text)
+        if duo_room and duo.addressed_to_shadow(latest_user_text):
             # Said to her: she answers instead of Lumi (modules/duo.py).
             line = await asyncio.get_running_loop().run_in_executor(
                 None, duo.shadow_turn, self.signals, req["model"])
             if line:
                 self._reply_posted = True
                 return line
+        if duo_room:
+            # VAD skip: right after a monologue Lumi takes a beat before answering (LUMI.md
+            # ## Duo Pacing); Lux, above, never waits.
+            pause = room_manager.ROOM.reply_delay("lumi")
+            if pause:
+                await asyncio.sleep(pause)
         reply = await self._run_chat_request(req, latest_user_text, tier)
+        if duo_room and isinstance(reply, str):
+            room_manager.ROOM.note_main_reply(reply, bool(req.get("max_sentences") is None))
         try:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
         except Exception as e:

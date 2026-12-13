@@ -20,6 +20,31 @@ Each has her own name, avatar colour and bubble, and speaks in her own voice (pi
 beside the switch), one after the other. Every extra line is one short call on the model already
 loaded. `!duo` is host only. Code: `modules/duo.py`.
 
+## Pacing: snipes, speeches and who waits
+
+Duo lines aren't all the same length any more (`modules/room_manager.py`). Before each line the
+room picks a turn type:
+
+| Type | Length | When |
+|---|---|---|
+| Snipe | one sentence | the room is heated (insults, "no, you", quick short lines), or right after the other one's speech, to answer its ending |
+| Monologue | three to six sentences | two lines left in a `!duo` talk and no speech in the last minute; Lumi's own long answers (a story, an explanation) count too |
+| Reply | one or two sentences | the line before was a question for her |
+| Backchannel | one to three words | 30% of the rest ("mm", "ugh, fine") |
+
+The room also keeps a pace. After a monologue it's **reflective**: the next one waits until the
+speech has been spoken to the end, and Lumi takes 500-800 ms before answering you. Three snipes
+in a row make it **rapid**: the next snipe is written while the last is still being spoken. A
+line written over the other one's voice like that makes it **chaotic**. A Duo monologue streams:
+each sentence is spoken as soon as it's written, and the other one hears the first sentence at
+once. Lux never waits before answering you.
+
+Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Target: Lumi]` or
+`[Target: Lux]`: you right after you speak; after Lumi, Lux snipes at her (60%) or turns to you.
+
+The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
+and `LUX.md` (0). That section is left out of Lux's prompt.
+
 ## Her art and stickers
 
 Lux has her own avatar and 17 stickers, built by `python scripts/build_art_assets.py` from

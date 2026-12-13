@@ -121,3 +121,10 @@ commented out until the model has these hotkeys:
 - neko_mode: ToggleNekoEarsAndTail @ ctrl+shift+2
 - duckling: ToggleDuckling @ ctrl+shift+3
 -->
+
+## Duo Pacing
+
+How long Lumi waits after you go quiet before answering in Duo (modules/room_manager.py). It only
+applies right after a monologue (REFLECTIVE pacing); otherwise she answers at once.
+
+- skip_threshold_ms: 500-800

@@ -164,6 +164,7 @@ def persona_prompt(host_name: str) -> str:
             text = f.read()
     except OSError:
         text = "You are Lux, Lumi's bratty little sister. Keep it playful."
+    text = re.sub(r"(?ms)^##\s+Duo Pacing\s*$.*?(?=^##\s|\Z)", "", text)   # settings, not persona
     return (text.replace("{host}", host_name or "the user").strip()
             + f"\n\nYou are talking with {host_name}. Messages from them are labelled as theirs; "
               "reply only as Lux, in first person.")

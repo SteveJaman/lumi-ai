@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from modules import duo, gaming_mode, island_bridge, shadow, stage
+from modules import duo, gaming_mode, island_bridge, room_manager, shadow, stage
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,6 +20,11 @@ def sig(tmp_path, monkeypatch):
     monkeypatch.setenv("LUMI_SHADOW", "1")
     monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
     shadow.set_mode("duo")
+    monkeypatch.setattr(room_manager, "ROOM", room_manager.RoomState())
+    # These tests are about who speaks when; every line is a plain reply here
+    # (turn types and pacing: tests/test_duo_pacing.py).
+    monkeypatch.setattr(room_manager.RoomState, "decide_turn_type",
+                        lambda self, speaker, roll=None, now=None: room_manager.REPLY)
     s = types.SimpleNamespace(history=[{"role": "user", "content": "hi both"}], tts_queue=queue.Queue(),
                               AI_speaking=False, speech_epoch=0, save_history=lambda: None)
     s.tts_queue.empty = lambda: True             # nothing drains the queue in a test
