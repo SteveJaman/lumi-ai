@@ -1090,7 +1090,7 @@ function updateTypingIndicator() {
   const avatar = document.createElement('div');
   avatar.className = 'msg-avatar';
   const img = document.createElement('img');
-  img.src = '/web/Lumi.png';
+  img.src = chatMode === 'shadow' ? '/web/Lux.png' : '/web/Lumi-avatar.png';
   img.alt = '';
   img.onerror = () => { img.remove(); avatar.textContent = '◆'; };
   avatar.appendChild(img);
@@ -1387,9 +1387,11 @@ const DUO_PLACEHOLDERS = {
   shadow: 'Message Lux — Enter to send',
 };
 
+let chatMode = 'lumi';            // who's in the chat (lumi / duo / shadow): the typing face follows it
 function drawDuoBar(shadow) {
   const bar = $('#duo-bar');
   if (!bar || !shadow) return;
+  chatMode = shadow.mode;
   bar.hidden = false;
   bar.dataset.mode = shadow.mode;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === shadow.mode)));
@@ -1659,7 +1661,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
     const avatar = document.createElement('div');
     avatar.className = 'msg-avatar';
     const img = document.createElement('img');
-    img.src = fromShadow ? '/web/Lux.png' : '/web/Lumi.png';
+    img.src = fromShadow ? '/web/Lux.png' : '/web/Lumi-avatar.png';
     img.alt = '';
     img.onerror = () => {
       img.remove();

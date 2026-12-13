@@ -873,7 +873,7 @@
     body.className = 'mb';
     if (m.role === 'assistant') {
       const img = document.createElement('img');
-      img.src = m.speaker === 'shadow' ? 'lux.png' : 'lumi_poster.jpg'; img.alt = ''; img.draggable = false;
+      img.src = m.speaker === 'shadow' ? 'lux.png' : 'lumi-avatar.png'; img.alt = ''; img.draggable = false;
       row.append(img);
       const name = document.createElement('div');
       name.className = 'nm';
@@ -964,7 +964,8 @@
     if (want && !has) {
       const row = document.createElement('div');
       row.className = 'm assistant typing pop';
-      const img = document.createElement('img'); img.src = 'lumi_poster.jpg'; img.alt = '';
+      const img = document.createElement('img'); img.alt = '';
+      img.src = document.documentElement.classList.contains('shadow') ? 'lux.png' : 'lumi-avatar.png';
       const body = document.createElement('div'); body.className = 'mb';
       const b = document.createElement('div'); b.className = 'bub';
       b.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));

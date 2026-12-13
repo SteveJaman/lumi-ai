@@ -173,3 +173,10 @@ def _never_launch_lumis_browser(monkeypatch):
     async def no_browser(self):
         raise lumi_browser.BrowserError("test run: Lumi's browser is not started in tests")
     monkeypatch.setattr(lumi_browser.LumiBrowser, "_open", no_browser)
+
+
+@pytest.fixture(autouse=True)
+def _own_pet_settings(tmp_path, monkeypatch):
+    """Tests never read or write your Floating Lumi switch (data/tasks/pet_settings.json)."""
+    from modules import desktop_pet
+    monkeypatch.setattr(desktop_pet, "SETTINGS_PATH", str(tmp_path / "pet_settings.json"))

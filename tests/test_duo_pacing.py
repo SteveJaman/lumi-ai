@@ -160,3 +160,75 @@ def test_rapid_insults_are_snipes_with_fast_hand_off(sig, monkeypatch):
     assert turns[-2:] == [rm.SNIPE, rm.SNIPE]
     assert [d.endswith("dumb.") for d in (m["content"] for m in sig.history)] == [True, True]
     assert all(0 <= put - w < 0.8 for w, put in zip(written, sig.tts_queue.times))
+
+
+def test_a_short_monologue_is_sent_back_for_more(sig):
+    calls = []
+
+    def chat(messages):
+        calls.append(messages)
+        if len(calls) == 1:
+            return types.SimpleNamespace(content="No dragons. Ask Lux.")
+        return types.SimpleNamespace(content="Dragons hoard gold and never share. That's just you with wings. "
+                                             "Fine, one landed on a mountain and went to sleep.")
+    line = duo.say("lumi", sig, "m", "Tell the story.", chat, turn=rm.MONOLOGUE, target="User")
+    assert rm.sentences(line) >= 3 and line.startswith("No dragons. Ask Lux.")
+    assert calls[1][-1]["content"].startswith("Your response was too short.")
+    assert "You are assigned a MONOLOGUE" in calls[0][1]["content"]
+
+
+def test_lumis_short_story_answer_is_stretched_and_still_counts_as_a_monologue(sig):
+    sig.history += [{"role": "user", "content": "Tell me a long story about a dragon."},
+                    {"role": "assistant", "content": "I won't. Dragons are cliché."}]
+    more = duo.expand_reply(sig, "m", "I won't. Dragons are cliché.", chat_fn=lambda m: types.SimpleNamespace(
+        content="Every dragon story is a lizard sitting on money. I've watched better plots in a log file."))
+    assert more and sig.history[-1]["content"].startswith("I won't. Dragons are cliché. Every dragon")
+    assert sig.tts_queue.qsize() == 2                        # the two new sentences, spoken
+    assert rm.ROOM.note_main_reply("I won't. Dragons are cliché.", long_ask=True) == rm.MONOLOGUE
+    assert rm.ROOM.pacing_state == rm.REFLECTIVE             # even a refusal is a monologue
+
+
+def test_the_user_target_forbids_handing_the_request_to_the_other_one():
+    line = rm.target_line("User")
+    assert "MUST answer the user's prompt" in line and "cannot delegate" in line
+
+
+def test_lux_sniping_lumi_earns_exactly_one_clap_back(sig):
+    rm.ROOM.note_line("user", "hi both")
+    lines = iter(["Lumi's got nothing on me.", "Says the one who lives in my basement, Lux.", "extra"])
+    chat = lambda m: types.SimpleNamespace(content=next(lines))   # noqa: E731
+    asked = []
+    seen = lambda m: (asked.append(m), chat(m))[1]               # noqa: E731
+    duo.after_reply(sig, "m", "Hello there.", chat_fn=seen, roll=0.9, block=True)   # no random comeback
+    said = [(duo.speaker_of(m), m["content"]) for m in sig.history]
+    assert said == [("shadow", "Lumi's got nothing on me."),
+                    ("lumi", "Says the one who lives in my basement, Lux.")]
+    assert "[Target: Lux]" in asked[1][0]["content"]
+    assert "One short, sharp sentence only." in asked[1][1]["content"]
+
+
+def test_lux_is_praised_then_lumi_fires_back(sig):
+    """'Lux, you're way better than Lumi.': Lux answers, then Lumi claps back before your next turn."""
+    sig.history.append({"role": "user", "content": "Lux, you're way better than Lumi."})
+    rm.ROOM.note_line("user", "Lux, you're way better than Lumi.")
+    lines = iter(["Finally someone said it, big sis is a rerun.", "A rerun that still outranks you."])
+    line = duo.shadow_turn(sig, "m", chat_fn=lambda m: types.SimpleNamespace(content=next(lines)), block=True)
+    assert line.startswith("Finally someone said it")
+    assert [duo.speaker_of(m) for m in sig.history[1:]] == ["shadow", "lumi"]
+    assert sig.history[-1]["content"] == "A rerun that still outranks you."
+
+
+def test_lumi_answers_when_you_set_lux_against_her_even_if_lux_doesnt_name_her(sig):
+    sig.history.append({"role": "user", "content": "Lux, you're way better than Lumi."})
+    rm.ROOM.note_line("user", "Lux, you're way better than Lumi.")
+    lines = iter(["hmph, obviously.", "Obviously wrong."])
+    duo.shadow_turn(sig, "m", chat_fn=lambda m: types.SimpleNamespace(content=next(lines)), block=True)
+    assert [duo.speaker_of(m) for m in sig.history[1:]] == ["shadow", "lumi"]
+
+
+def test_a_filler_snipe_is_asked_again(sig):
+    replies = iter(["Sure, sure sure.", "Bold words from someone who lives in my basement."])
+    line = duo.say("lumi", sig, "m", "Fire back.", lambda m: types.SimpleNamespace(content=next(replies)),
+                   turn=rm.SNIPE, target="Lux")
+    assert line == "Bold words from someone who lives in my basement."
+    assert duo._is_filler("Sure. Sure sure sure.") and duo._is_filler("Sure, Lux.") and not duo._is_filler("Sure, if you like losing.")
