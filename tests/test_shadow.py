@@ -112,7 +112,7 @@ def test_island_has_the_switch_and_the_look():
     js = (src / "island.js").read_text(encoding="utf-8")
     assert "req('shadow_set'" in js and "req('shadow_get')" in js and "'pet-shadow'" in js
     assert "html.shadow" in (src / "island.css").read_text(encoding="utf-8")
-    assert ".pet.shadow" in (src / "pet.css").read_text(encoding="utf-8")
+    assert ".pet.lux" in (src / "pet.css").read_text(encoding="utf-8")
 
 
 def test_lux_has_her_own_past_and_lumi_knows_about_her():

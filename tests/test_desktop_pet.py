@@ -455,3 +455,10 @@ def test_pet_becomes_lux_with_her_own_stickers():
     assert "stickers/lux-" in js and "setLux(" in js and "hue-rotate" not in css
     for name in ("happy", "thinking", "smug", "annoyed", "curious", "laughing"):
         assert os.path.isfile(os.path.join(ISLAND, "src", "stickers", f"lux-{name}.webp")), name
+
+
+def test_lux_class_does_not_pick_up_the_ground_shadow_blur():
+    # ".shadow" is the blurred ground shadow; the pet's Lux class must be something else.
+    js = open(os.path.join(ISLAND, "src", "pet.js"), encoding="utf-8").read()
+    css = open(os.path.join(ISLAND, "src", "pet.css"), encoding="utf-8").read()
+    assert "classList.toggle('shadow'" not in js and ".pet.shadow" not in css and ".pet.lux" in css

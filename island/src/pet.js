@@ -54,7 +54,7 @@
     heardLux = true;
     if (on === lux) return;
     lux = on;
-    pet.classList.toggle('shadow', lux);
+    pet.classList.toggle('lux', lux);
     setFace(faceName);
     if (first) return;
     pet.classList.remove('swap'); void pet.offsetWidth; pet.classList.add('swap');
@@ -186,7 +186,7 @@
 
   // For the browser preview: pet.html?state=tool_use&kind=search&label=Searching%20the%20web
   const q = new URLSearchParams(location.search);
-  if (q.get('lux')) { lux = true; pet.classList.add('shadow'); setFace(faceName); }
+  if (q.get('lux')) { lux = true; pet.classList.add('lux'); setFace(faceName); }
   if (q.get('cheer')) react({ kind: 'recovered', program: q.get('program'), tries: Number(q.get('cheer')) });
   else if (q.get('react')) react({ program: q.get('program'), exit: Number(q.get('exit')), streak: Number(q.get('react')) });
   else if (q.get('state')) onState({ state: q.get('state'), tool: q.get('kind') ? { kind: q.get('kind'), label: q.get('label') || 'Using a tool' } : null });

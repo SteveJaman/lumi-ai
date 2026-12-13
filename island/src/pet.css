@@ -102,10 +102,10 @@ html, body {
 }
 
 /* Lux (modules/shadow.py): her own stickers (pet.js), a red glow and a red-edged bubble. */
-.pet.shadow .face { filter: drop-shadow(0 0 8px rgba(255, 77, 94, 0.45)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
-.pet.shadow[data-state="thinking"] .face,
-.pet.shadow[data-state="tool_use"] .face { filter: drop-shadow(0 0 12px rgba(255, 77, 94, 0.7)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
-.pet.shadow .bubble { border-color: rgba(255, 107, 122, 0.55); }
+.pet.lux .face { filter: drop-shadow(0 0 8px rgba(255, 77, 94, 0.45)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+.pet.lux[data-state="thinking"] .face,
+.pet.lux[data-state="tool_use"] .face { filter: drop-shadow(0 0 12px rgba(255, 77, 94, 0.7)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+.pet.lux .bubble { border-color: rgba(255, 107, 122, 0.55); }
 /* The swap: a quick spin-pop as one sister takes over from the other. */
 .pet.swap .face { animation: swap 420ms var(--ease-float, ease-out); }
 @keyframes swap { 0% { transform: scale(0.6) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.08) rotate(3deg); opacity: 1; } 100% { transform: none; } }
