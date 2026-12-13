@@ -210,6 +210,24 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
     host = _host()
     messages = _messages(speaker, signals, instruction, turn, target)
     sent = {"n": 0, "buf": ""}
+    _thinking(signals, speaker)
+    try:
+        return _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent)
+    finally:
+        _thinking(signals, "")
+
+
+def _thinking(signals, speaker: str) -> None:
+    """signals.duo_thinking: who is writing a Duo line right now (lumi_status "thinking" with her
+    speaker, so the floating pet and the chats show her thinking)."""
+    try:
+        if getattr(signals, "duo_thinking", "") != speaker:
+            signals.duo_thinking = speaker
+    except Exception:
+        pass
+
+
+def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent) -> str:
 
     def on_text(piece: str) -> None:              # stream: pass on each complete sentence
         if on_sentence is None:
@@ -248,7 +266,21 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
                                                             "that answers what was said, no \"sure\"."}]
             better = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = better if better and not _is_filler(better) else line
-        if turn == room_manager.MONOLOGUE and line and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE:
+        if turn in (room_manager.SNIPE, room_manager.REPLY) and line and copies_recent(line, signals):
+            # The small model parrots her sister's line back; ask once for her own, else say nothing.
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": "That repeats a line already said. Answer it in your "
+                                                            "own words with something new."}]
+            again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = again if again and not copies_recent(again, signals) and not _is_filler(again) else ""
+        if (turn == room_manager.REPLY and line and stream_on() and not _is_filler(line)
+                and len(line.split()) < room_manager.SHORT_REPLY_WORDS):
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": room_manager.TOO_SHORT_REPLY}]
+            more = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = more if more and len(more.split()) > len(line.split()) and not _is_filler(more) else line
+        if (turn == room_manager.MONOLOGUE and line
+                and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE_RETRY):
             more = _expand(messages, line, speaker, chat_fn)
             for sentence in _split(more):
                 if on_sentence:
@@ -265,6 +297,24 @@ _FILLER = re.compile(r"^(?:\W*(?:sure|whatever|ok(?:ay)?|fine|mhm|m+hm|yeah|uh-?
 
 def _is_filler(line: str) -> bool:
     return bool(_FILLER.match(line or ""))
+
+
+def _plain(text: str) -> str:
+    text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower()
+    return " ".join(re.findall(r"[a-z0-9']+", text))
+
+
+def copies_recent(line: str, signals, n: int = 4) -> bool:
+    """True when `line` is (nearly) one of the last n chat lines said back."""
+    import difflib
+    mine = _plain(line)
+    if len(mine.split()) < 5:                    # "No, you're dumb." is a comeback, not a copy
+        return False
+    for m in list(getattr(signals, "history", []) or [])[-n:]:
+        theirs = _plain(m.get("content"))
+        if theirs and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
+            return True
+    return False
 
 
 def _split(text: str) -> list:
@@ -458,7 +508,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
                 post(signals, speaker, line, to=target)
         if not line or not alive():
             break
-        room.note_line(speaker, line, turn, overlapped=overlapped)
+        room.note_line(speaker, line, turn, overlapped=overlapped, target=target)
         room.note_extra()
         said += 1
         if not banter and not stream and room.grant_clapback(speaker, line, turn, target):

@@ -50,8 +50,9 @@ def test_dead_air_waits_twenty_seconds_then_a_minute_once_wound_down():
     assert not r.dead_air_due(now=1025)
     for i in range(rm.WIND_DOWN_AFTER):
         r.note_line("lumi" if i % 2 else "shadow", "ha.", rm.SNIPE, now=1030 + i)
+    last = 1030 + rm.WIND_DOWN_AFTER - 1
     assert r.locked and r.desire_to_speak == 0.0
-    assert not r.dead_air_due(now=1032 + 59) and r.dead_air_due(now=1032 + 60)
+    assert not r.dead_air_due(now=last + 59) and r.dead_air_due(now=last + 60)
     for _ in range(rm.MAX_UNANSWERED):
         r.start_fill(now=0)
     assert not r.dead_air_due(now=99999)               # you've ignored two: they wait for you
@@ -59,14 +60,23 @@ def test_dead_air_waits_twenty_seconds_then_a_minute_once_wound_down():
     assert r.unanswered == 0 and not r.locked and r.desire_to_speak == 1.0
 
 
-def test_most_exchanges_stop_after_two_lines():
+def test_an_unprovoked_exchange_may_end_but_a_shot_always_gets_answered():
     r = rm.RoomState()
     r.note_line("user", "hi")
-    r.note_line("lumi", "Hi.", rm.REPLY)
-    assert not r.wraps_up_early(roll=0.0)              # one line: never stops there
-    r.note_line("shadow", "Ugh, hi.", rm.SNIPE)
-    assert not r.wraps_up_early(roll=0.1)              # 40%: a closer comes
-    assert r.wraps_up_early(roll=0.9) and r.locked     # 60%: that was it
+    r.note_line("lumi", "Hi.", rm.REPLY, target="User")
+    assert not r.wraps_up_early(roll=0.99)             # one line: never stops there
+    r.note_line("shadow", "Ugh, hi to you too.", rm.SNIPE, target="User")
+    assert not r.wraps_up_early(roll=0.5)              # 70%: it keeps going
+    assert r.wraps_up_early(roll=0.9) and r.locked     # 30%: that was it
+    r = rm.RoomState()
+    r.note_line("user", "hi")
+    r.note_line("lumi", "Hi.", rm.REPLY, target="User")
+    for i in range(rm.CLAPBACKS):                      # shots at each other: always answered
+        who = "shadow" if i % 2 == 0 else "lumi"
+        r.note_line(who, "you're wrong.", rm.SNIPE, target="Lumi" if who == "shadow" else "Lux")
+        assert not r.wraps_up_early(roll=0.99)
+    r.note_line("shadow", "you're wrong.", rm.SNIPE, target="Lumi")
+    assert r.locked or r.wraps_up_early(roll=0.99)     # out of clap-backs: it can end
 
 
 def test_targets_are_half_you_half_her_and_topics_follow_pivots():
@@ -115,33 +125,39 @@ def _shirt(sig):
     sig.history.append({"role": "assistant", "content": "That shirt looks like a loading screen."})
 
 
-def test_your_shirt_gets_roasted_and_lux_piles_on_then_its_your_turn(sig):
-    """Most of the time: Lumi roasts it, Lux jabs, done (Neuro-and-Evil sized)."""
+def test_lux_jabs_and_unprovoked_it_can_end_there(sig, monkeypatch):
+    """Lumi roasts the shirt, Lux jabs at you; nobody was provoked, so it may end there."""
     _shirt(sig)
+    monkeypatch.setattr(rm.RoomState, "decide_target", lambda self, speaker, roll=None: "User")
     asked = []
-    chat = scripted(["A loading screen would at least finish, Lumi.", "unused"], asked)
+    chat = scripted(["A loading screen would at least finish loading.", "unused"], asked)
     duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
     assert [duo.speaker_of(m) for m in sig.history[2:]] == ["shadow"]
-    assert len(asked) == 1 and rm.ROOM.locked
+    assert len(asked) == 1 and rm.ROOM.locked          # random 0.9: past the 70%
     first = asked[0][0]["content"]
     assert "[Current Topic:" in first and "new shirt" in first and "You are on a stream." in first
     assert "Never repeat a joke" in first
 
 
-def test_sometimes_lumi_gets_the_last_word_aimed_at_you(sig, monkeypatch):
+def test_they_trade_two_snipes_each_then_hand_it_back_to_you(sig, monkeypatch):
+    """Ask a question: Lumi answers, then Lux and Lumi trade two snipes each, the last aimed at you."""
     _shirt(sig)
-    monkeypatch.setattr(rm.random, "random", lambda: 0.1)    # the 40%: a closer comes
+    monkeypatch.setattr(rm.RoomState, "decide_target",
+                        lambda self, speaker, roll=None: "Lumi" if speaker == "shadow" else "Lux")
     asked = []
     chat = scripted(["A loading screen would at least finish, Lumi.",
-                     "Anthony, tell her mine won. Also, burn the shirt.", "unused"], asked)
+                     "Says the girl whose outfit is a bug report, Lux.",
+                     "At least my bugs are on purpose, big sis.",
+                     "Anthony, settle this: my roast won. Also, burn the shirt.", "unused"], asked)
     duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
-    assert [duo.speaker_of(m) for m in sig.history[2:]] == ["shadow", "lumi"]
-    assert len(asked) == 2 and rm.ROOM.locked and rm.ROOM.desire_to_speak == 0.0
+    assert [duo.speaker_of(m) for m in sig.history[2:]] == ["shadow", "lumi", "shadow", "lumi"]
+    assert len(asked) == 4 and rm.ROOM.locked and rm.ROOM.desire_to_speak == 0.0
     assert "[Target: User]" in asked[-1][0]["content"]
     assert "winding down. Deliver a final punchline" in asked[-1][1]["content"]
 
 
-def test_dead_air_is_an_opener_and_an_answer(sig):
+def test_dead_air_is_an_opener_and_an_answer(sig, monkeypatch):
+    monkeypatch.setattr(rm.RoomState, "decide_target", lambda self, speaker, roll=None: "User")
     rm.ROOM.start_fill()
     asked = []
     chat = scripted(["Anthony, you went quiet. Speaking of quiet, let's talk about your plants.",
@@ -154,6 +170,17 @@ def test_dead_air_is_an_opener_and_an_answer(sig):
     assert rm.ROOM.current_topic == "your plants"
 
 
+def test_a_very_short_reply_is_asked_once_for_a_little_more(sig):
+    asked = []
+    line = duo.say("lumi", sig, "m", "Answer.", scripted(["Nah.", "Nah, because your shirt is louder than you are."],
+                                                         asked), turn=rm.REPLY, target="User")
+    assert line == "Nah, because your shirt is louder than you are." and len(asked) == 2
+    asked = []
+    line = duo.say("lumi", sig, "m", "Answer.", scripted(["It's fine, honestly, it suits you.", "unused"], asked),
+                   turn=rm.REPLY, target="User")
+    assert line == "It's fine, honestly, it suits you." and len(asked) == 1     # concise is allowed
+
+
 def test_a_message_that_starts_with_filler_still_reaches_lux():
     assert duo.addressed_to_shadow("well Lux please tell me more about your backstory")
     assert duo.addressed_to_shadow("so lux what do you think")
@@ -164,10 +191,10 @@ def test_a_message_that_starts_with_filler_still_reaches_lux():
 def test_typing_stops_their_next_line(sig):
     rm.ROOM.start_fill()
     asked = []
-    chat = scripted(["So, Lux.", "What do you want now?", "Nothing."], asked,
+    chat = scripted(["So, Lux, what's your excuse today?", "What do you want now?", "Nothing."], asked,
                     on_call=lambda n: duo.user_activity() if n == 2 else None)   # you start typing
     duo.dead_air(sig, "m", chat_fn=chat, roll=0.1)
-    assert [m["content"] for m in sig.history] == ["So, Lux."]
+    assert [m["content"] for m in sig.history] == ["So, Lux, what's your excuse today?"]
     assert len(asked) == 2 and not duo.running()
 
 
@@ -309,3 +336,16 @@ def test_lumi_reads_lux_as_lux_and_you_as_you(sig):
     out = dict(you)
     _label_duo_message(out, you)
     assert out["content"] == "(Anthony, to Lux:) lux, be nice"
+
+
+def test_a_line_that_parrots_her_sister_is_redone_or_dropped(sig):
+    sig.history.append({"role": "assistant", "content": "[excited] oh please, balanced pineapple is just a myth.",
+                        "source": "duo", "speaker": "shadow", "to": "lumi"})
+    asked = []
+    line = duo.say("lumi", sig, "m", "Answer Lux.", scripted(["Oh please, balanced pineapple is just a myth.",
+                                                              "Says the girl who puts ketchup on rice, Lux."], asked),
+                   turn=rm.SNIPE, target="Lux")
+    assert line == "Says the girl who puts ketchup on rice, Lux." and len(asked) == 2
+    line = duo.say("lumi", sig, "m", "Answer Lux.", scripted(["Oh please, balanced pineapple is just a myth."] * 2),
+                   turn=rm.SNIPE, target="Lux")
+    assert line == ""                                  # a second copy: she says nothing

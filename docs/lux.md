@@ -39,13 +39,19 @@ line written over the other one's voice like that makes it **chaotic**. A Duo mo
 each sentence is spoken as soon as it's written, and the other one hears the first sentence at
 once. Lux never waits before answering you.
 
-Turn types are enforced, not just asked for. A monologue that comes back under three sentences
-is sent back once ("Your response was too short…") and the extra sentences are added and spoken;
+Turn types are guided more than policed. A snipe is "one quick, snarky sentence" (35 words at
+most), a reply 1-3 sentences (60 words), a monologue up to six sentences (180 words). A
+monologue that comes back as a single sentence is sent back once ("Your response was too
+short…") and the extra sentences are added and spoken; in the stream room a reply under five
+words is asked once for a little more. Anything longer stands: concise is fine. A line that
+repeats one just said (the small model parrots her sister) is asked for again once, then
+dropped;
 that goes for Lumi's own answer to a story or explanation too, and a refusal still counts as her
 monologue, so Lux still snipes its ending. A snipe that's only filler ("Sure, sure sure.") is asked
 for again. When one sister takes a shot at the other (aimed at her, or naming her), or you set
 them against each other ("Lux, you're way better than Lumi"), the other one gets one snipe back
-before it's your turn again: one clap-back per message from you.
+before it's your turn again: up to three clap-backs per message from you
+(`room_manager.CLAPBACKS`), so they can trade a couple of snipes each.
 
 Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Target: Lumi]` or
 `[Target: Lux]`: you right after you speak (and then she must answer you herself, never hand your request to her sister); after Lumi, Lux snipes at her (60%) or turns to you.
@@ -74,10 +80,11 @@ not Anthony, said to you: ...)" and yours "(Anthony, to Lux:) ...".
 In Duo they act like two streamers with one viewer (you). It's on by default;
 `LUMI_DUO_STREAM=0` turns it off and Duo goes back to a line or two after each reply.
 
-- **Short exchanges, Neuro-and-Evil sized.** After your message Lumi answers and Lux may jump
-  in. Most of the time that's it; 40% of the time a third line closes it (a punchline aimed at
-  you). Three lines without you at most, then they wait.
-- **A hidden counter and cooldowns.** At most 5 extra lines (Lux chiming in, comebacks, dead
+- **Exchanges, Neuro-and-Evil sized.** After your message Lumi answers and Lux may jump in,
+  then they bounce off each other. A shot at the other sister always gets answered (up to
+  three times); otherwise each line past the second has a 70% chance of another. Five lines
+  without you at most, the last a punchline aimed at you, then they wait.
+- **A hidden counter and cooldowns.** At most 8 extra lines (Lux chiming in, comebacks, dead
   air) in any minute. After Lux has said something, she doesn't chime in on Lumi's next reply
   for 15 seconds, so quick messages from you get Lumi alone. Every line waits for the last one
   to be spoken to the end, then a 1-2 second beat: nobody talks over anybody. None of this is

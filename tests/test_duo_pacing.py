@@ -112,7 +112,7 @@ def test_story_is_a_monologue_and_lux_snipes_the_ending_after_it_is_spoken(sig, 
     assert duo.after_reply(sig, "m", story, chat_fn=chat, roll=0.9, block=True)
     assert asked["at"] >= done_speaking["at"]                # waited for the whole monologue
     assert "It never left." in asked["msgs"][1]["content"]   # with its ending in front of her
-    assert "One short, sharp sentence only." in asked["msgs"][1]["content"]
+    assert "One quick, snarky sentence." in asked["msgs"][1]["content"]
     assert sig.history[-1] == {"role": "assistant", "content": "It never left because it's lazy.",
                                "source": "duo", "speaker": "shadow", "to": "user"}
 
@@ -169,11 +169,11 @@ def test_a_short_monologue_is_sent_back_for_more(sig):
     def chat(messages):
         calls.append(messages)
         if len(calls) == 1:
-            return types.SimpleNamespace(content="No dragons. Ask Lux.")
+            return types.SimpleNamespace(content="No dragons, ask Lux.")
         return types.SimpleNamespace(content="Dragons hoard gold and never share. That's just you with wings. "
                                              "Fine, one landed on a mountain and went to sleep.")
     line = duo.say("lumi", sig, "m", "Tell the story.", chat, turn=rm.MONOLOGUE, target="User")
-    assert rm.sentences(line) >= 3 and line.startswith("No dragons. Ask Lux.")
+    assert rm.sentences(line) >= 3 and line.startswith("No dragons, ask Lux.")
     assert calls[1][-1]["content"].startswith("Your response was too short.")
     assert "You are assigned a MONOLOGUE" in calls[0][1]["content"]
 
@@ -194,18 +194,21 @@ def test_the_user_target_forbids_handing_the_request_to_the_other_one():
     assert "MUST answer the user's prompt" in line and "cannot delegate" in line
 
 
-def test_lux_sniping_lumi_earns_exactly_one_clap_back(sig):
+def test_lux_sniping_lumi_earns_clap_backs_until_they_run_out(sig):
     rm.ROOM.note_line("user", "hi both")
-    lines = iter(["Lumi's got nothing on me.", "Says the one who lives in my basement, Lux.", "extra"])
+    lines = iter(["Lumi's got nothing on me.", "Says the one who lives in my basement, Lux.",
+                  "My basement has better wifi than your brain, Lumi.", "Cute, but it is still my basement, Lux.", "extra"])
     chat = lambda m: types.SimpleNamespace(content=next(lines))   # noqa: E731
     asked = []
     seen = lambda m: (asked.append(m), chat(m))[1]               # noqa: E731
     duo.after_reply(sig, "m", "Hello there.", chat_fn=seen, roll=0.9, block=True)   # no random comeback
     said = [(duo.speaker_of(m), m["content"]) for m in sig.history]
     assert said == [("shadow", "Lumi's got nothing on me."),
-                    ("lumi", "Says the one who lives in my basement, Lux.")]
+                    ("lumi", "Says the one who lives in my basement, Lux."),
+                    ("shadow", "My basement has better wifi than your brain, Lumi."),
+                    ("lumi", "Cute, but it is still my basement, Lux.")]      # CLAPBACKS = 3 answers, then you
     assert "[Target: Lux]" in asked[1][0]["content"]
-    assert "One short, sharp sentence only." in asked[1][1]["content"]
+    assert "One quick, snarky sentence." in asked[1][1]["content"]
 
 
 def test_lux_is_praised_then_lumi_fires_back(sig):

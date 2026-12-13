@@ -109,7 +109,7 @@ def test_ai_tool_is_a_watched_flag():
 
 def test_status_message_priorities():
     s = types.SimpleNamespace(AI_speaking=False, AI_thinking=True, AI_tool="")
-    assert HITLServer.status_message(s) == {"type": "lumi_status", "state": "thinking"}
+    assert HITLServer.status_message(s) == {"type": "lumi_status", "state": "thinking", "speaker": "lumi"}
     s.AI_tool = "calculate"
     assert HITLServer.status_message(s)["tool"]["kind"] == "math"
     s.AI_speaking = True
