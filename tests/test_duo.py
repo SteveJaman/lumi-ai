@@ -1,4 +1,4 @@
-"""Duo (modules/duo.py): Lumi and Shadow Lumi in one conversation."""
+"""Duo (modules/duo.py): Lumi and Lux in one conversation."""
 
 import asyncio
 import queue
@@ -46,12 +46,12 @@ def test_modes_are_exclusive(sig):
 
 
 def test_shadow_answers_lumi_and_lumi_may_come_back(sig):
-    chat, seen = fake_chat(["Shadow Lumi: how sweet. disgusting.", "Lumi: go back to your basement."])
+    chat, seen = fake_chat(["Lux: how sweet. disgusting.", "Lumi: go back to your basement."])
     assert duo.after_reply(sig, "m", "Hi! Good to see you.", chat_fn=chat, roll=0.0, block=True)
     said = sig.history[1:]
     assert [(m.get("speaker"), m["content"]) for m in said] == [
         ("shadow", "how sweet. disgusting."), (None, "go back to your basement.")]
-    assert "Shadow Lumi: how sweet." in seen[1][1]["content"]          # Lumi heard what was said
+    assert "Lux: how sweet." in seen[1][1]["content"]          # Lumi heard what was said
     first, second = sig.tts_queue.get(), sig.tts_queue.get()
     assert first.speaker == "shadow" and not hasattr(second, "speaker")
 
@@ -79,13 +79,13 @@ def test_banter_takes_turns_and_switches_to_duo(sig):
 
 
 def test_addressing_cleaning_and_labels(sig):
-    assert duo.addressed_to_shadow("shadow, what do you think?") and duo.addressed_to_shadow("Hey Shadow Lumi!")
+    assert duo.addressed_to_shadow("shadow, what do you think?") and duo.addressed_to_shadow("Hey Lux!") and duo.addressed_to_shadow("Hey Shadow Lumi!")
     assert not duo.addressed_to_shadow("shadows look nice today") and not duo.addressed_to_shadow("hi lumi")
-    assert duo.clean("Lumi: Fine.\nShadow Lumi: no it isn't", "lumi", "Ant") == "Fine."
+    assert duo.clean("Lumi: Fine.\nLux: no it isn't", "lumi", "Ant") == "Fine."
     from modules.prompter import _label_duo_message
     msg = {"role": "assistant", "content": "mwahaha", "source": "duo", "speaker": "shadow"}
     expanded = dict(msg)
-    assert _label_duo_message(expanded, msg) == "user" and "Shadow Lumi, your other half" in expanded["content"]
+    assert _label_duo_message(expanded, msg) == "user" and "Lux, your other half" in expanded["content"]
     assert island_bridge.shape(1, msg)["speaker"] == "shadow"
 
 

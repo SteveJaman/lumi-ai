@@ -258,8 +258,8 @@ Full reference: [../sdk/examples/minecraft/README.md](../sdk/examples/minecraft/
 | Stage says the singing tools need installing | Follow the steps in [karaoke.md](karaoke.md); they live in `~/lumi-singing` |
 | "The graphics card ran out of memory" | Close games and other GPU apps, then add the song again |
 | A song plays with no words | Put an `.lrc` with the same name beside it |
-| Shadow sounds like Lumi | Pick her voice next to the chat switch |
-| No Lumi / Duo / Shadow switch | It only shows for the host on this PC; reload the page |
+| Lux sounds like Lumi | Pick her voice next to the chat switch |
+| No Lumi / Duo / Lux switch | It only shows for the host on this PC; reload the page |
 
 ## Viewing Live Logs
 

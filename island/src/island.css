@@ -878,7 +878,7 @@ button.brief-item:hover { border-color: var(--line-hi); border-left-color: var(-
 .chan:hover { color: var(--text); background: rgba(92, 242, 210, 0.08); }
 .chan[aria-pressed="true"] { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, transparent); background: rgba(92, 242, 210, 0.08); }
 
-/* Shadow Lumi (modules/shadow.py): red-dark accents over whichever theme is on. */
+/* Lux (modules/shadow.py): red-dark accents over whichever theme is on. */
 html.shadow {
   --teal: #FF4D5E !important; --ice: #FF8A8A !important; --violet: #C2335A !important;
   --pink: #FF3D7F !important; --accent: #FF4D5E !important;
@@ -914,7 +914,7 @@ html .island.peek .tab[aria-selected="true"]::after {
   border-radius: 50%; background: var(--teal);
 }
 
-/* Lumi / Duo / Shadow in the chat tab (modules/duo.py) */
+/* Lumi / Duo / Lux in the chat tab (modules/duo.py) */
 .duo-seg { display: flex; gap: 2px; align-self: flex-start; flex: none; margin: 2px 0 6px; padding: 2px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; }
 .duo-seg button { border: 0; background: transparent; color: inherit; opacity: .65; font: inherit; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; cursor: pointer; }
 .duo-seg button[aria-pressed="true"] { opacity: 1; background: var(--teal); color: #06121a; }

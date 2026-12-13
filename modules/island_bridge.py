@@ -149,7 +149,7 @@ def visible(msg) -> bool:
 def shape(n: int, msg: dict) -> dict:
     out = {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
     if msg.get("speaker") == "shadow" and msg["role"] == "assistant":
-        out["speaker"] = "shadow"                    # drawn as Shadow Lumi (modules/duo.py)
+        out["speaker"] = "shadow"                    # drawn as Lux (modules/duo.py)
     sticker = stickers.clean_sticker(msg.get("sticker"))
     if sticker:                                      # the sticker you sent, drawn on its own like the web chat
         out["sticker"] = sticker
@@ -466,7 +466,7 @@ def install(signals, server=None, info=None) -> None:
     from modules import desktop_pet
     desktop_pet.install(signals, reg, send, push, start=server is None)
 
-    # Shadow Lumi's toggle and look (modules/shadow.py).
+    # Lux's toggle and look (modules/shadow.py).
     from modules import shadow
     shadow.install(reg, send, push)
     # Karaoke lyrics in sync (modules/karaoke.py): karaoke_start / karaoke_stop.

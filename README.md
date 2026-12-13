@@ -106,7 +106,7 @@ to keep a 14B local model on track.
 - [ ] Full-body VRM motion
 
 **Stage**
-- [x] Shadow Lumi, her other half: alone, or talking with Lumi in the same chat
+- [x] Lux, her other half: alone, or talking with Lumi in the same chat
 - [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
 - [x] Comments on your games through the SDK
 
@@ -134,7 +134,7 @@ to keep a 14B local model on track.
 | Change her persona and settings | [configuration.md](docs/configuration.md) |
 | Know what she may and may not do | [security.md](docs/security.md) |
 | Fix something | [troubleshooting.md](docs/troubleshooting.md), [known-limitations.md](docs/known-limitations.md) |
-| Run a duo chat, karaoke or a stream | [shadow-lumi.md](docs/shadow-lumi.md), [karaoke.md](docs/karaoke.md), [streamer-mode.md](docs/streamer-mode.md) |
+| Run a duo chat, karaoke or a stream | [lux.md](docs/lux.md), [karaoke.md](docs/karaoke.md), [streamer-mode.md](docs/streamer-mode.md) |
 | Fix code from VS Code, or give her background tasks | [vscode-bridge.md](docs/vscode-bridge.md), [duet.md](docs/duet.md) |
 | Build a plugin | [sdk/README.md](sdk/README.md) |
 
@@ -178,8 +178,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 | `!recall <query>` | Search her long-term memory |
 | `!state` | Her mood, traits and current frame |
 | `!voice [name]` | Switch her voice |
-| `!shadow_on` / `!shadow_off` | Swap to Shadow Lumi and back |
-| `!duo <topic>` / `!duo stop` | Lumi and Shadow Lumi talk between themselves |
+| `!lux_on` / `!lux_off` | Swap to Lux and back |
+| `!duo <topic>` / `!duo stop` | Lumi and Lux talk between themselves |
 | `!karaoke [song]` / `!karaoke stop` | List songs, sing one, stop |
 | `!karaoke voice <file>` / `!karaoke add <file>` | Give a voice sample, then a song to re-sing in it |
 | `!stream_on twitch:<channel>` / `!stream_off` | Streamer Mode |

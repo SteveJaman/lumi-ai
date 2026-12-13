@@ -316,7 +316,7 @@ class TTS:
         Falls back to the active voice (modules/voices.py: the web Voice page, !voice),
         read per sentence so a switch is heard on her next line."""
         override = getattr(self, "_voice_override", "")
-        if override:                               # a line with its own voice (Shadow Lumi)
+        if override:                               # a line with its own voice (Lux)
             return override
         try:
             from modules import shadow

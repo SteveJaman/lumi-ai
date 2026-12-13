@@ -169,7 +169,7 @@
     if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
     if (want) t.event.emitTo('pet', 'pet-shadow', { active: !!pet.shadow }).catch(() => {});
   }
-  // Shadow Lumi (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
+  // Lux (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
   function shadowSync(msg) {
     if (msg && typeof msg.active === 'boolean') pet.shadow = msg.active;
     const shadowOn = !!pet.shadow;
@@ -869,7 +869,7 @@
       const name = document.createElement('div');
       name.className = 'nm';
       if (m.speaker === 'shadow') row.classList.add('from-shadow');
-      name.textContent = m.speaker === 'shadow' ? 'Shadow Lumi' : 'Lumi';
+      name.textContent = m.speaker === 'shadow' ? 'Lux' : 'Lumi';
       if (tags.length) name.append(span('md', tags[0]));
       body.append(name);
     }

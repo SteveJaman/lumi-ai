@@ -1,5 +1,5 @@
 /* The Stage page (nav "Stage", host only), in tabs: Karaoke, Stream chat, and what the
- * editor and games send (modules/stage.py, /api/stage). Shadow Lumi is in the chat (app.js).
+ * editor and games send (modules/stage.py, /api/stage). Lux is in the chat (app.js).
  * Everything from the server is written with textContent.
  */
 
@@ -78,7 +78,7 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Stage'),
-    el('div', 'page-sub', 'Karaoke, stream chat, and what your editor and games are telling her. Shadow Lumi lives in the chat.'));
+    el('div', 'page-sub', 'Karaoke, stream chat, and what your editor and games are telling her. Lux lives in the chat.'));
   header.append(titles);
   const body = el('div', 'page-scroll');
   const grid = el('div', 'stg');

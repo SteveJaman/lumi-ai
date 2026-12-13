@@ -105,7 +105,7 @@
     ev.listen('pet-react', (e) => react(e.payload || {}));
     ev.listen('pet-moving', () => pet.classList.remove('settled'));
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
-    ev.listen('pet-shadow', (e) => pet.classList.toggle('shadow', !!(e.payload && e.payload.active)));   // Shadow Lumi
+    ev.listen('pet-shadow', (e) => pet.classList.toggle('shadow', !!(e.payload && e.payload.active)));   // Lux
   }
   pet.classList.add('settled');
 

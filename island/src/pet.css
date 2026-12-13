@@ -101,5 +101,5 @@ html, body {
   .bubble { transition: opacity 200ms linear; transform: none; }
 }
 
-/* Shadow Lumi (modules/shadow.py): a red, darker pet with a faint ember glow. */
+/* Lux (modules/shadow.py): a red, darker pet with a faint ember glow. */
 .pet.shadow .face { filter: saturate(1.25) hue-rotate(-38deg) brightness(0.82) drop-shadow(0 0 10px rgba(255, 60, 80, 0.55)); }

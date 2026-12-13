@@ -157,7 +157,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `diagnostics.py` | Diagnostics: catch what goes wrong anywhere in Lumi and say how to fix it. |
 | `discord_extras.py` | The parts of Lumi's Discord presence that don't need a Discord connection. |
 | `duet_agent.py` | Lumi Duet: background tasks she works on while you're away, behind standing permission rules. |
-| `duo.py` | Duo: Lumi and Shadow Lumi in the same conversation. |
+| `duo.py` | Duo: Lumi and Lux in the same conversation. |
 | `duplex.py` | Full-duplex-style turn taking on top of the cascaded voice pipeline (RealtimeSTT -> LLM -> Fish Audio). |
 | `editor_layout.py` | Where VS Code's (or Cursor's) terminal is on screen, for the desktop pet. |
 | `email_agent.py` | Proactive email & calendar tools (Pipeline card: System). |
@@ -209,7 +209,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `screen_lasso.py` | Circle-to-Ask: circle something on screen and Lumi answers about it. |
 | `screen_tool.py` | The screen look as an agent tool (Phase 5). |
 | `screenshot_shelf.py` | Screenshot Shelf: new screen captures land on the dashboard, one click from Lumi. |
-| `shadow.py` | Shadow Lumi: Lumi's chaotic, villainous other half (SHADOW_LUMI.md). |
+| `shadow.py` | Lux: Lumi's chaotic, villainous other half (LUX.md). |
 | `shortcuts_manager.py` | Shortcuts for the Lumi Island Hub: the user's favourite sites, kept in data/shortcuts.json and opened in the default browser by the island (Rust: open_external_url). |
 | `singing.py` | Songs in her own voice: give her a voice sample once, then a song, and she gets a karaoke track sung in that voice (docs/karaoke.md). |
 | `single_instance.py` | One Lumi at a time. |
@@ -220,7 +220,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `speculative.py` | Speculative turn (SPECULATIVE_TURN_ENABLED, off by default). |
 | `sports.py` | Live scores (after Cove's SportsMonitor): NBA, NFL and college football from ESPN's public scoreboard (no account, no key). |
 | `spotify.py` | Spotify: see what's playing and control playback with your own account. |
-| `stage.py` | Stage: one place the web app (Stage page) and Lumi Island use to see and drive Shadow Lumi, Streamer Mode, Karaoke, and the VS Code / game-event connections. |
+| `stage.py` | Stage: one place the web app (Stage page) and Lumi Island use to see and drive Lux, Streamer Mode, Karaoke, and the VS Code / game-event connections. |
 | `stage_directions.py` | Stage directions in Lumi's reply stream (Phase 4). |
 | `stage_motion.py` | The face motion for Lumi's web Stage (Phase 3): the same motion engine that drives VTube Studio, but with Live2D parameter names and no VTS connection. |
 | `streamer_mode.py` | Streamer Mode: Lumi reads your stream chat (Twitch, YouTube) and banters with it. |

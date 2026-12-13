@@ -28,7 +28,7 @@ in this folder. Pick the doc that matches your question.
 | [live-knowledge.md](live-knowledge.md) | Lookups and news in chat mode |
 | [rag-upgrade.md](rag-upgrade.md) | Hybrid vector and keyword retrieval for memories and the library |
 | [duet.md](duet.md) | Background tasks, standing permission rules, the daily brief and chat channels |
-| [shadow-lumi.md](shadow-lumi.md) | Shadow Lumi, interjections, and the Lumi / Duo / Shadow chat switch |
+| [lux.md](lux.md) | Lux, interjections, and the Lumi / Duo / Lux chat switch |
 | [streamer-mode.md](streamer-mode.md) | Reading Twitch and YouTube chat, what she answers, what viewers can't do |
 | [karaoke.md](karaoke.md) | Singing with synced lyrics, and re-singing songs in a voice sample |
 | [vscode-bridge.md](vscode-bridge.md) | Ask Lumi to fix: the VS Code extension and what it sends |
@@ -55,7 +55,7 @@ in this folder. Pick the doc that matches your question.
 - **Decide what runs locally and what goes to the cloud.** [models.md](models.md#local-and-cloud-routing).
 - **Work on the browser UI.** [`../web/README.md`](../web/README.md) for client conventions, [architecture.md](architecture.md#web-server-modulessocketiopy) for the server side.
 - **Use Lumi from campus or share her with someone.** [remote-access.md](remote-access.md) covers the tunnel, what remote users can do, and Cloudflare Access.
-- **Have Lumi and Shadow Lumi talk.** [shadow-lumi.md](shadow-lumi.md).
+- **Have Lumi and Lux talk.** [lux.md](lux.md).
 - **Teach her a song.** [karaoke.md](karaoke.md).
 - **Write a plugin.** [`../sdk/README.md`](../sdk/README.md) for the protocol, then [`../plugin/README.md`](../plugin/README.md) for the reference plugin.
 - **Let Lumi play Minecraft.** [minecraft.md](minecraft.md) for the whole feature, then [`../sdk/examples/minecraft/README.md`](../sdk/examples/minecraft/README.md) for the bot and [`../plugin/README.md`](../plugin/README.md) for the game agent. Read [security.md](security.md#minecraft-bot-control-api) first.

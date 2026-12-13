@@ -1374,17 +1374,17 @@ function patchLastMessage(msg) {
   updateJumpButton();
 }
 
-// Who is in the chat (modules/duo.py): Lumi, both of them, or Shadow Lumi alone. The bar
+// Who is in the chat (modules/duo.py): Lumi, both of them, or Lux alone. The bar
 // only shows where /api/stage does (the host, on this PC).
 const DUO_NOTES = {
   lumi: 'Just you and Lumi',
-  duo: 'Both reply. Start with "shadow," to ask only her',
-  shadow: 'Shadow Lumi has the mic',
+  duo: 'Both reply. Start with "lux," to ask only her',
+  shadow: 'Lux has the mic',
 };
 const DUO_PLACEHOLDERS = {
   lumi: 'Message Lumi — Enter to send, Shift+Enter for newline',
-  duo: 'Message Lumi and Shadow — Enter to send',
-  shadow: 'Message Shadow Lumi — Enter to send',
+  duo: 'Message Lumi and Lux — Enter to send',
+  shadow: 'Message Lux — Enter to send',
 };
 
 function drawDuoBar(shadow) {
@@ -1427,8 +1427,8 @@ async function setupDuoBar() {
   });
   const select = $('#duo-voice');
   const add = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; select.append(o); };
-  add('', 'Shadow: Lumi’s voice');
-  try { ((await api('/api/voices')).voices || []).forEach((v) => add(v.id, `Shadow: ${v.name || v.id}`)); } catch (_) { /* keeps the one choice */ }
+  add('', 'Lux: Lumi’s voice');
+  try { ((await api('/api/voices')).voices || []).forEach((v) => add(v.id, `Lux: ${v.name || v.id}`)); } catch (_) { /* keeps the one choice */ }
   await loadDuo();
 }
 
@@ -1455,11 +1455,11 @@ async function renderChatView(main) {
           <div class="duo-seg" role="group" aria-label="Who is in the chat">
             <button type="button" data-mode="lumi">Lumi</button>
             <button type="button" data-mode="duo">Duo</button>
-            <button type="button" data-mode="shadow">Shadow</button>
+            <button type="button" data-mode="shadow">Lux</button>
           </div>
           <span class="duo-note" id="duo-note"></span>
           <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
-          <select id="duo-voice" aria-label="Shadow Lumi's voice"></select>
+          <select id="duo-voice" aria-label="Lux's voice"></select>
         </div>
         <div class="chat-scroll-wrap">
           <div class="chat-scroll" id="chat-scroll" aria-live="polite"></div>
@@ -1674,7 +1674,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
   if (role === 'assistant') {
     const name = document.createElement('div');
     name.className = 'msg-name';
-    name.textContent = fromShadow ? 'Shadow Lumi' : 'Lumi';
+    name.textContent = fromShadow ? 'Lux' : 'Lumi';
     if (tags.length) {
       const mood = document.createElement('span');
       mood.className = 'msg-mood';

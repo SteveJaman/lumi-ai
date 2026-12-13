@@ -954,7 +954,7 @@ def get_chat_system_prompt(host_name=None, agent=False):
     if host_name is None:
         host_name = HOST.name
     if not agent:
-        # Shadow Lumi (!shadow_on, modules/shadow.py): same model, her own persona.
+        # Lux (!lux_on, modules/shadow.py): same model, her own persona.
         try:
             from modules import shadow
             if shadow.active():

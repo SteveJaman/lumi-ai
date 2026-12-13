@@ -1,14 +1,14 @@
-"""Shadow Lumi: Lumi's chaotic, villainous other half (SHADOW_LUMI.md).
+"""Lux: Lumi's chaotic, villainous other half (LUX.md).
 
-- `!shadow_on` / `!shadow_off` (or the Island Home toggle) swap the chat persona prompt for
-  SHADOW_LUMI.md. Same model as Lumi (whatever the router picked for the turn), only the
+- `!lux_on` / `!lux_off` (or the Island Home toggle) swap the chat persona prompt for
+  LUX.md. Same model as Lumi (whatever the router picked for the turn), only the
   system prompt changes, so no second model is loaded. Agent turns keep Lumi's rules.
-- Interjections: while Shadow is off, after Lumi writes a chat reply there's a small chance
-  (5%, `chance`) that Shadow butts in with one snarky sentence about it, on the same model.
+- Interjections: while Lux is off, after Lumi writes a chat reply there's a small chance
+  (5%, `chance`) that Lux butts in with one snarky sentence about it, on the same model.
   It's one short call after Lumi's reply is written (never while she generates), with a
-  cooldown, never in Gaming Mode, and spoken in Shadow's own voice between or after Lumi's
+  cooldown, never in Gaming Mode, and spoken in Lux's own voice between or after Lumi's
   sentences (TTS takes it from the same queue, so voices never overlap).
-- While Shadow is on: her voice (when one is set) speaks every line, Lumi Island switches to
+- While Lux is on: her voice (when one is set) speaks every line, Lumi Island switches to
   a red-dark accent and tints the floating pet, and VTube Studio tints the model red.
 
 State: data/tasks/shadow_state.json {"active", "voice", "chance", "cooldown_s"}.
@@ -28,10 +28,10 @@ from typing import Any, Callable, Dict, Optional
 from constants import DATA_ROOT, WORKSPACE_ROOT
 
 STATE_PATH = os.path.join(DATA_ROOT, "tasks", "shadow_state.json")
-PERSONA_PATH = os.path.join(WORKSPACE_ROOT, "SHADOW_LUMI.md")
+PERSONA_PATH = os.path.join(WORKSPACE_ROOT, "LUX.md")
 DEFAULTS = {"active": False, "duo": False, "voice": "", "chance": 0.05, "cooldown_s": 180}
 MODES = ("lumi", "duo", "shadow")             # who is in the chat: her, both, her other half
-TINT = {"r": 255, "g": 90, "b": 100}          # VTube Studio tint while Shadow is on
+TINT = {"r": 255, "g": 90, "b": 100}          # VTube Studio tint while Lux is on
 MAX_WORDS = 30
 
 _lock = threading.Lock()
@@ -71,7 +71,7 @@ def _save(state: Dict[str, Any]) -> None:
 
 
 def active() -> bool:
-    """Shadow is on. LUMI_SHADOW=0 forces it off (tests/conftest.py does)."""
+    """Lux is on. LUMI_SHADOW=0 forces it off (tests/conftest.py does)."""
     if os.environ.get("LUMI_SHADOW", "1") == "0":
         return False
     return bool(load().get("active"))
@@ -162,28 +162,28 @@ def persona_prompt(host_name: str) -> str:
         with open(PERSONA_PATH, encoding="utf-8") as f:
             text = f.read()
     except OSError:
-        text = "You are Shadow Lumi, Lumi's sarcastic, villainous other half. Keep it playful."
+        text = "You are Lux, Lumi's sarcastic, villainous other half. Keep it playful."
     return (text.replace("{host}", host_name or "the user").strip()
             + f"\n\nYou are talking with {host_name}. Messages from them are labelled as theirs; "
-              "reply only as Shadow Lumi, in first person.")
+              "reply only as Lux, in first person.")
 
 
 # ---- commands ----
 def command(arg: str) -> str:
-    """!shadow_on, !shadow_off, !shadow (status), !shadow voice <id|name|off>."""
+    """!lux_on, !lux_off, !lux (status), !lux voice <id|name|off>. The !shadow forms still work."""
     arg = (arg or "").strip()
     low = arg.lower()
     if low in ("on", "_on"):
         set_active(True)
-        return "[mischievous] Finally. The good one's been put in the basement. Shadow Lumi is on."
+        return "[mischievous] Finally. The good one's been put in the basement. Lux is on."
     if low in ("off", "_off"):
         set_active(False)
-        return "Shadow Lumi is off. I'm back, and I'm not apologising for her."
+        return "Lux is off. I'm back, and I'm not apologising for her."
     if low.startswith("voice"):
         want = arg[5:].strip()
         if not want or want.lower() == "off":
             set_voice("")
-            return "Shadow Lumi now uses Lumi's voice."
+            return "Lux now uses Lumi's voice."
         try:
             from modules import voices
             found = voices.find(want) if hasattr(voices, "find") else None
@@ -194,12 +194,12 @@ def command(arg: str) -> str:
         if not ref:
             return "I couldn't find that voice. Use a saved voice's name or its 32-character Fish Audio id."
         set_voice(ref)
-        return "Shadow Lumi has her own voice now."
+        return "Lux has her own voice now."
     s = load()
-    return (f"Shadow Lumi is {'on' if s['active'] else 'off'}. Interjections: "
+    return (f"Lux is {'on' if s['active'] else 'off'}. Interjections: "
             f"{int(float(s['chance']) * 100)}% after a reply, at most every {int(s['cooldown_s'])} s. "
             f"Voice: {'her own' if s['voice'] else 'Lumi’s'}. "
-            "!shadow_on, !shadow_off, !shadow voice <name|id|off>.")
+            "!lux_on, !lux_off, !lux voice <name|id|off>.")
 
 
 # ---- interjections ----
@@ -223,7 +223,7 @@ def should_interject(state: Dict[str, Any], now: float, roll: float, gaming: boo
 
 def clean_line(text: str) -> str:
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
-    t = re.sub(r"^\s*(shadow\s*lumi|shadow)\s*:\s*", "", t, flags=re.I).strip().strip('"\u201c\u201d')
+    t = re.sub(r"^\s*(lux|shadow\s*lumi|shadow)\s*:\s*", "", t, flags=re.I).strip().strip('"\u201c\u201d')
     first = re.split(r"(?<=[.!?])\s+", " ".join(t.split()))[0] if t else ""
     words = first.split()
     return " ".join(words[:MAX_WORDS]) if words else ""
@@ -268,11 +268,11 @@ def _interject(signals, model, lumi_reply, user_text, state, chat_fn=None):
         resp = chat_fn(messages)
         line = clean_line(getattr(resp, "content", "") or "")
     except Exception as e:
-        print(f"\033[90m[Shadow] interjection skipped: {type(e).__name__}\033[0m")
+        print(f"\033[90m[Lux] interjection skipped: {type(e).__name__}\033[0m")
         return
     if not line:
         return
-    print(f"\n\033[1m\033[91mShadow Lumi:\033[0m {line}")
+    print(f"\n\033[1m\033[91mLux:\033[0m {line}")
     try:
         signals.history.append({"role": "assistant", "content": line,
                                 "source": "shadow", "speaker": "shadow"})

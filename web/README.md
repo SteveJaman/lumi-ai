@@ -68,7 +68,7 @@ or in `style.css`.
 | `ds_shell.js` | Design system shell |
 | `studio.css` | STUDIO style layer |
 
-The chat view (in `app.js`) has the **Lumi / Duo / Shadow** switch: Duo puts both of them in the
+The chat view (in `app.js`) has the **Lumi / Duo / Lux** switch: Duo puts both of them in the
 conversation, each with her own name and bubble (`modules/duo.py`).
 
 ## Architecture

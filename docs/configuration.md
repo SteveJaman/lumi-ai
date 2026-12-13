@@ -79,7 +79,7 @@ All optional. `0` turns a feature off.
 |---|---|
 | `YOUTUBE_API_KEY` | Lets Streamer Mode read YouTube live chat |
 | `LUMI_STREAMER` | Streamer Mode |
-| `LUMI_SHADOW` / `LUMI_SHADOW_INTERJECT` | Shadow Lumi (and Duo) / her random one-liners |
+| `LUMI_SHADOW` / `LUMI_SHADOW_INTERJECT` | Lux (and Duo) / her random one-liners |
 | `LUMI_TEMPORAL` | The recent-rhythm line in the chat prompt |
 | `LUMI_SONGS_DIR` | Karaoke song folder (default `Documents\Lumi Songs`) |
 | `LUMI_SINGING_DIR` | Singing tools (default `~/lumi-singing`, see [karaoke.md](karaoke.md)) |

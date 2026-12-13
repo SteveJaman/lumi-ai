@@ -1550,7 +1550,7 @@ class VtubeStudio(Module):
         ))
 
     async def color_tint(self, rgb):
-        """Tint the whole model (Shadow Lumi: red), or back to normal with rgb None."""
+        """Tint the whole model (Lux: red), or back to normal with rgb None."""
         rgb = rgb or {"r": 255, "g": 255, "b": 255}
         await self.send_request(self.vts.vts_request.BaseRequest(
             "ColorTintRequest",
@@ -1741,7 +1741,7 @@ class VtubeStudio(Module):
             self.outer.queue.put(self.outer.Action("move_model", mode))
 
         def color_tint(self, rgb):
-            """{r, g, b} tints the model; None resets it (Shadow Lumi)."""
+            """{r, g, b} tints the model; None resets it (Lux)."""
             if not self.outer.enabled:
                 return
             self.outer.queue.put(self.outer.Action("color_tint", rgb))

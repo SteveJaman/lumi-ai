@@ -4825,7 +4825,7 @@ html:root .chat-scroll .msg-sticker { display: block; width: 150px; height: 150p
   html:root .chat-scroll .msg-sticker { width: 120px; height: 120px; }
 }
 
-/* ── Who is in the chat: Lumi / Duo / Shadow (modules/duo.py) ───────────── */
+/* ── Who is in the chat: Lumi / Duo / Lux (modules/duo.py) ───────────── */
 .duo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 14px 0; position: relative; z-index: 2; }
 .duo-bar[hidden] { display: none; }
 .duo-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: var(--bg-elev); }

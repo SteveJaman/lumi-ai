@@ -174,7 +174,7 @@ connection that session already opened.
   reach the prompter, so they can't run a command, a tool or agent mode.
 - **Host only.** The Stage routes (including voice and song uploads) need a login, the same origin and a
   CSRF token, and aren't on the remote allowlist. Island changes are refused from remote islands.
-  `!duo`, `!karaoke`, `!shadow_*` and `!stream_*` are host only.
+  `!duo`, `!karaoke`, `!lux_*` and `!stream_*` are host only.
 - **Voices.** Use a singing voice sample only if it is yours or you have permission; don't copy a real
   singer or streamer. Uploads stay on this PC under `~/lumi-singing`.
 - **Third-party code.** The singing tools (Seed-VC, GPL-3.0, archived; Demucs) are installed by you,

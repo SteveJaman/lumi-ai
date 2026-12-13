@@ -140,11 +140,11 @@ COMMANDS = {
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
     },
-    "Shadow Lumi": {
-        "!shadow_on": "Swap to Shadow Lumi: chaotic, villainous, same model (SHADOW_LUMI.md)",
-        "!shadow_off": "Back to Lumi",
-        "!duo <topic>": "Lumi and Shadow Lumi talk it over between themselves; !duo stop",
-        "!shadow": "Status; !shadow voice <name|id|off> gives Shadow her own Fish Audio voice",
+    "Lux": {
+        "!lux_on": "Swap to Lux: chaotic, villainous, same model (LUX.md)",
+        "!lux_off": "Back to Lumi",
+        "!duo <topic>": "Lumi and Lux talk it over between themselves; !duo stop",
+        "!lux": "Status; !lux voice <name|id|off> gives Lux her own Fish Audio voice",
     },
     "Streamer Mode": {
         "!stream_on [twitch:<channel>] [youtube:<video>]": "Read stream chat (read only) and banter with one message every 5 s; chat never runs commands or tools",
@@ -788,14 +788,14 @@ class _SpokenStream:
 
 def _label_duo_message(expanded, msg):
     """The other half's lines reach the model as something said to it, not as its own words
-    (otherwise Lumi starts talking like Shadow, or the other way round). Returns the role."""
+    (otherwise Lumi starts talking like Lux, or the other way round). Returns the role."""
     if msg.get("role") != "assistant":
         return expanded.get("role")
     from modules import shadow
     mine = shadow.active()
     theirs = (msg.get("speaker") == "shadow") != mine
     if theirs and msg.get("source") in ("duo", "shadow"):
-        name = "Lumi" if mine else "Shadow Lumi"
+        name = "Lumi" if mine else "Lux"
         expanded["role"] = "user"
         expanded["content"] = f"({name}, your other half, said: {msg.get('content', '')})"
     return expanded["role"]
@@ -1679,7 +1679,7 @@ class Prompter:
     def __init__(self, signals, modules=None):
         self.signals = signals
         self.modules = modules if modules is not None else []
-        try:                                   # Shadow Lumi: interjections, VTube Studio tint
+        try:                                   # Lux: interjections, VTube Studio tint
             from modules import shadow, stage
             shadow.bind(signals, self.modules)
             stage.bind(signals, self.modules)          # web Stage page + Island: karaoke needs TTS
@@ -2224,7 +2224,7 @@ class Prompter:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
         except Exception as e:
             print(f"[Duo] skipped: {type(e).__name__}: {e}")
-        # Shadow Lumi may butt in (5%, cooldown, same model; modules/shadow.py). Never raises.
+        # Lux may butt in (5%, cooldown, same model; modules/shadow.py). Never raises.
         try:
             from modules import shadow
             shadow.maybe_interject(self.signals, req["model"], reply if isinstance(reply, str) else "",
@@ -4809,13 +4809,13 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
-                    # !shadow_on / !shadow_off / !shadow ...: Shadow Lumi (modules/shadow.py), host only
-                    if stripped_lower in ("!shadow", "!shadow_on", "!shadow_off") or stripped_lower.startswith("!shadow "):
+                    # !lux_on / !lux_off / !shadow ...: Lux (modules/shadow.py), host only
+                    if re.match(r"!(shadow|lux)(_on|_off)?( |$)", stripped_lower):
                         from modules import shadow
                         if not self.signals.history[-1].get("from_host"):
                             reply = "Only the host can let her out."
                         else:
-                            reply = shadow.command(stripped[len("!shadow"):])
+                            reply = shadow.command(re.sub(r"^!(shadow|lux)", "", stripped, flags=re.I))
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self._push_to_tts(reply)
@@ -4846,7 +4846,7 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
-                    # !duo [topic | stop]: Lumi and Shadow Lumi talk (modules/duo.py), host only
+                    # !duo [topic | stop]: Lumi and Lux talk (modules/duo.py), host only
                     if stripped_lower == "!duo" or stripped_lower.startswith("!duo "):
                         from modules import duo
                         if not self.signals.history[-1].get("from_host"):

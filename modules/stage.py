@@ -1,5 +1,5 @@
-"""Stage: one place the web app (Stage page) and Lumi Island use to see and drive Shadow
-Lumi, Streamer Mode, Karaoke, and the VS Code / game-event connections.
+"""Stage: one place the web app (Stage page) and Lumi Island use to see and drive Lux,
+Streamer Mode, Karaoke, and the VS Code / game-event connections.
 
 Web: `GET /api/stage`, `POST /api/stage/shadow` {active?, voice?}, `POST /api/stage/stream`
 {on, twitch?, youtube?}, `POST /api/stage/karaoke` {song} or {stop: true}, and multipart
@@ -63,8 +63,8 @@ def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None,
         msg = shadow.command("_on" if active else "_off")
     if mode is not None:
         shadow.set_mode(mode)
-        msg = {"lumi": "Just Lumi.", "duo": "Lumi and Shadow Lumi are both here.",
-               "shadow": "Shadow Lumi has the mic."}[mode]
+        msg = {"lumi": "Just Lumi.", "duo": "Lumi and Lux are both here.",
+               "shadow": "Lux has the mic."}[mode]
     return msg or "Nothing changed."
 
 

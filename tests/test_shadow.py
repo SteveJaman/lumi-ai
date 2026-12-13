@@ -1,4 +1,4 @@
-"""Shadow Lumi (modules/shadow.py, SHADOW_LUMI.md)."""
+"""Lux (modules/shadow.py, LUX.md)."""
 
 import asyncio
 import queue
@@ -29,7 +29,7 @@ def test_commands_switch_and_save(state):
     assert "is on" in shadow.command("_on") and shadow.active()
     assert state[-1] == {"type": "shadow_state", "active": True, "voice": False, "mode": "shadow"}
     assert "off" in shadow.command("_off") and not shadow.active()
-    assert "Shadow Lumi is off" in shadow.command("")
+    assert "Lux is off" in shadow.command("")
     assert "own voice" in shadow.command("voice " + "a" * 32) and shadow.voice_id() == "a" * 32
     assert "couldn't find" in shadow.command("voice nobody-by-that-name")
     assert "Lumi's voice" in shadow.command("voice off") and shadow.voice_id() == ""
@@ -40,7 +40,7 @@ def test_chat_prompt_swaps_but_agent_prompt_does_not(state):
     lumi = constants.get_chat_system_prompt()
     shadow.set_active(True)
     swapped = constants.get_chat_system_prompt()
-    assert swapped.startswith("# Shadow Lumi") and "{host}" not in swapped
+    assert swapped.startswith("# Lux") and "{host}" not in swapped
     assert "never actually hurt" in swapped                    # the act has limits
     assert constants.get_chat_system_prompt(agent=True) != swapped
     shadow.set_active(False)
@@ -71,7 +71,7 @@ def test_interjection_speaks_in_her_own_voice_on_the_same_model(state):
 
     def chat(messages):
         seen.append(messages)
-        return LLMResponse(content='Shadow Lumi: "Oh look, the good one is being helpful again. Gross." And more.')
+        return LLMResponse(content='Lux: "Oh look, the good one is being helpful again. Gross." And more.')
 
     started = shadow.maybe_interject(signals, "qwen2.5:7b-instruct", "Here's your recipe.", "recipe?",
                                      chat_fn=chat, roll=0.0, now=10_000, block=True)
@@ -79,7 +79,7 @@ def test_interjection_speaks_in_her_own_voice_on_the_same_model(state):
     line = signals.tts_queue.get_nowait()
     assert line == "Oh look, the good one is being helpful again." and line.reference_id == "b" * 32
     assert signals.history[-1]["source"] == "shadow" and signals.history[-1]["speaker"] == "shadow"
-    assert "Shadow Lumi" in seen[0][0]["content"]
+    assert "Lux" in seen[0][0]["content"]
     assert not shadow.maybe_interject(signals, "m", "Something went wrong talking to my own model", "x",
                                       chat_fn=chat, roll=0.0, now=99_999)
 

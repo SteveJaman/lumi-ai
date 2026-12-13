@@ -1,6 +1,6 @@
-"""Duo: Lumi and Shadow Lumi in the same conversation.
+"""Duo: Lumi and Lux in the same conversation.
 
-In Duo mode (the chat's Lumi / Duo / Shadow switch) Shadow answers after every chat reply,
+In Duo mode (the chat's Lumi / Duo / Lux switch) Lux answers after every chat reply,
 and Lumi sometimes comes back at her; a message that starts with her name goes to her alone.
 `!duo <topic>` lets the two of them talk it out. Every line is one short call on the model
 already in use, shown in chat under its speaker and spoken in that speaker's voice, one after
@@ -18,11 +18,11 @@ from typing import Any, Callable, Dict, List, Optional
 
 from modules import shadow
 
-NAMES = {"lumi": "Lumi", "shadow": "Shadow Lumi"}
+NAMES = {"lumi": "Lumi", "shadow": "Lux"}
 COMEBACK_CHANCE = 0.5
 BANTER_LINES = 6
 MAX_WORDS = 45
-_ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay)[\s,]+)?(?:shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|will|tell|you)\b)",
+_ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay)[\s,]+)?(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|will|tell|you)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
 _lock = threading.Lock()
@@ -44,7 +44,7 @@ def transcript(history: List[Dict[str, Any]], host: str, n: int = 10) -> str:
                 or m.get("source") in ("command", "sdk_event", "watchdog_event", "announce_event", "stream")):
             continue
         who = host if role == "user" else NAMES[speaker_of(m)]
-        text = re.sub(r"^\[Shadow Lumi\]\s*", "", text).strip()
+        text = re.sub(r"^\[(?:Shadow Lumi|Lux)\]\s*", "", text).strip()
         if text:
             lines.append(f"{who}: {text[:400]}")
     return "\n".join(lines[-n:])
@@ -66,9 +66,9 @@ def persona(speaker: str, host: str) -> str:
 def clean(text: str, speaker: str, host: str) -> str:
     """One speaker's line: no thinking, no name label, nothing written for someone else."""
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
-    own = r"shadow(?:\s+lumi)?" if speaker == "shadow" else r"lumi"
+    own = r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "shadow" else r"lumi"
     t = re.sub(rf"^\s*\**{own}\**\s*:\s*", "", t, flags=re.I)
-    others = [re.escape(host), r"shadow(?:\s+lumi)?" if speaker == "lumi" else r"lumi"]
+    others = [re.escape(host), r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "lumi" else r"lumi"]
     t = re.split(rf"(?:^|\n)\s*\**(?:{'|'.join(others)})\**\s*:", t, flags=re.I)[0]
     t = " ".join(t.split()).strip('"“” ')
     kept, words = [], 0
@@ -173,14 +173,14 @@ def _spawn(args, block: bool) -> None:
 
 def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = None,
                 roll: Optional[float] = None, block: bool = False) -> bool:
-    """Lumi has answered: Shadow gets her say, and Lumi may come back at her."""
+    """Lumi has answered: Lux gets her say, and Lumi may come back at her."""
     text = (reply or "").strip()
     if not shadow.duo_on() or not text or text == "..." or text.startswith("Something went wrong"):
         return False
     host = _host()
     turns = [("shadow", f"Jump in on what Lumi just told {host}: disagree, mock it, or add your own take.")]
     if (random.random() if roll is None else roll) < COMEBACK_CHANCE:
-        turns.append(("lumi", "Answer Shadow Lumi back."))
+        turns.append(("lumi", "Answer Lux back."))
     _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
     return True
 
@@ -205,11 +205,11 @@ def banter(signals, model: str, topic: str = "", lines: int = BANTER_LINES,
     if gaming_mode.is_enabled():
         return "Gaming Mode is on, so we'll keep it down."
     if os.environ.get("LUMI_SHADOW", "1") == "0":
-        return "Shadow Lumi is switched off on this PC."
+        return "Lux is switched off on this PC."
     if not shadow.duo_on():
         shadow.set_mode("duo")
     about = f"about: {topic[:200]}" if topic else "about whatever was just being discussed, or pick something"
-    turns = [("lumi", f"Start a conversation with Shadow Lumi {about}.")]
+    turns = [("lumi", f"Start a conversation with Lux {about}.")]
     for i in range(1, max(2, lines)):
         who = "shadow" if i % 2 else "lumi"
         other = NAMES["lumi" if who == "shadow" else "shadow"]

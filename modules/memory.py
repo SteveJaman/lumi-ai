@@ -592,7 +592,7 @@ class Memory(Module):
                     if message.get("role") == "user":
                         role = message.get("speaker") or HOST.name
                     else:
-                        role = "Shadow Lumi" if message.get("speaker") == "shadow" else AI_NAME
+                        role = "Lux" if message.get("speaker") == "shadow" else AI_NAME
                     chat_section += f"{role}: {message.get('content', '')}\n"
 
                 prompt = REFLECTION_PROMPT.replace(
