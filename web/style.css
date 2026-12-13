@@ -4824,3 +4824,27 @@ html:root .chat-scroll .msg-sticker { display: block; width: 150px; height: 150p
   html:root .chat-scroll .msg.assistant .msg-avatar { width: 32px; height: 32px; }
   html:root .chat-scroll .msg-sticker { width: 120px; height: 120px; }
 }
+
+/* ── Who is in the chat: Lumi / Duo / Shadow (modules/duo.py) ───────────── */
+.duo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 14px 0; position: relative; z-index: 2; }
+.duo-bar[hidden] { display: none; }
+.duo-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: var(--bg-elev); }
+.duo-seg button { border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 14px; border-radius: 999px; cursor: pointer; }
+.duo-seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.duo-bar[data-mode="shadow"] .duo-seg button[aria-pressed="true"] { background: #ff4d5e; color: #fff; }
+.duo-bar[data-mode="duo"] .duo-seg button[aria-pressed="true"] { background: linear-gradient(90deg, var(--accent), #ff4d5e); color: #fff; }
+.duo-note { font-size: 12px; color: var(--text-dim); flex: 1; min-width: 0; }
+.duo-talk, .duo-bar select { font: inherit; font-size: 12px; color: var(--text); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; max-width: 220px; }
+/* her other half: red, and never merged into Lumi's run of bubbles (or Lumi's into hers) */
+html:root .chat-scroll .msg.from-shadow .msg-avatar { border-color: #ff4d5e !important; box-shadow: 0 0 12px rgba(255, 77, 94, .45) !important; }
+.msg.from-shadow .msg-avatar img { filter: hue-rotate(150deg) saturate(1.6) brightness(.95); }
+.msg.from-shadow .msg-name { color: #ff6b7a; }
+html:root .chat-scroll .msg.from-shadow .msg-bubble { border-color: rgba(255, 77, 94, .55) !important; box-shadow: 0 0 0 1px rgba(255, 77, 94, .12), 0 4px 18px rgba(255, 77, 94, .12) !important; }
+html:root .chat-scroll .msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow,
+html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) { margin-top: 0; }
+html:root .chat-scroll .msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow .msg-avatar,
+html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) .msg-avatar { visibility: visible; height: 38px; }
+.msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow .msg-name,
+.msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) .msg-name { display: flex; }
+.msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow .msg-tail,
+.msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) .msg-tail { display: block; }

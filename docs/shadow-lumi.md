@@ -3,10 +3,25 @@
 Lumi's other half: chaotic, villainous as a bit, sarcastic, a little unhinged. Her persona is
 `SHADOW_LUMI.md` at the repo root; edit it freely (`{host}` becomes your name).
 
+## Duo: both of them in one chat
+
+The switch above the chat (**Lumi / Duo / Shadow**, also on Lumi Island's chat tab) decides who
+is there. In **Duo**:
+
+- You message them both; Lumi answers, Shadow answers after her, and about half the time Lumi
+  comes back once more.
+- Start a message with her name ("shadow, rate my code") and only she answers.
+- **Let them talk** (or `!duo <topic>`) has the two of them go back and forth for six lines.
+  Speaking or typing cuts in; `!duo stop` ends it.
+
+Each has her own name, avatar colour and bubble, and speaks in her own voice (pick Shadow's
+beside the switch), one after the other. Every extra line is one short call on the model already
+loaded. `!duo` is host only. Code: `modules/duo.py`.
+
 ## Turning her on
 
 - `!shadow_on` / `!shadow_off` in chat, the **Shadow Lumi** switch on Lumi Island's Home
-  (only the Island on the PC running Lumi can flip it), or the web app's **Stage** page
+  (only the Island on the PC running Lumi can flip it), or the switch above the web chat
   (host only), which also picks her voice from your saved voices.
 - `!shadow` shows the status. `!shadow voice <saved voice name | Fish Audio id | off>` gives
   her her own voice; until then she uses Lumi's.

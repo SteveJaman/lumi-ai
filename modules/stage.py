@@ -39,7 +39,7 @@ def status() -> Dict[str, Any]:
     s = streamer_mode.load_settings()
     jobs = sorted(ide_bridge._jobs.items(), key=lambda kv: kv[1]["created"])[-5:]
     return {
-        "shadow": {"active": shadow.active(), "voice": shadow.voice_id(),
+        "shadow": {"mode": shadow.mode(), "active": shadow.active(), "voice": shadow.voice_id(),
                    "chance": shadow.load().get("chance"), "cooldown_s": shadow.load().get("cooldown_s")},
         "stream": {"active": bool(s["active"]) and streamer_mode.env_allows(), "twitch": s["twitch"],
                    "youtube": s["youtube"], "recent": _recent("stream")},
@@ -51,7 +51,8 @@ def status() -> Dict[str, Any]:
     }
 
 
-def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None) -> str:
+def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None,
+               mode: Optional[str] = None) -> str:
     from modules import shadow
     msg = ""
     if voice is not None:
@@ -60,6 +61,10 @@ def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None) -> st
         if not isinstance(active, bool):
             raise ValueError("active must be true or false.")
         msg = shadow.command("_on" if active else "_off")
+    if mode is not None:
+        shadow.set_mode(mode)
+        msg = {"lumi": "Just Lumi.", "duo": "Lumi and Shadow Lumi are both here.",
+               "shadow": "Shadow Lumi has the mic."}[mode]
     return msg or "Nothing changed."
 
 
@@ -176,7 +181,7 @@ def register(router, server) -> None:
     router.add_post("/api/stage/voice", upload("voice"))
     router.add_post("/api/stage/song", upload("song"))
     router.add_get("/api/stage", get_status)
-    router.add_post("/api/stage/shadow", post(lambda b: set_shadow(b.get("active"), b.get("voice"))))
+    router.add_post("/api/stage/shadow", post(lambda b: set_shadow(b.get("active"), b.get("voice"), b.get("mode"))))
     router.add_post("/api/stage/stream", post(lambda b: set_stream(bool(b.get("on")), str(b.get("twitch") or ""),
                                                                    str(b.get("youtube") or ""))))
     router.add_post("/api/stage/karaoke", post(lambda b: karaoke_stop() if b.get("stop")

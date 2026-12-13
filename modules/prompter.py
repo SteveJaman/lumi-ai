@@ -143,6 +143,7 @@ COMMANDS = {
     "Shadow Lumi": {
         "!shadow_on": "Swap to Shadow Lumi: chaotic, villainous, same model (SHADOW_LUMI.md)",
         "!shadow_off": "Back to Lumi",
+        "!duo <topic>": "Lumi and Shadow Lumi talk it over between themselves; !duo stop",
         "!shadow": "Status; !shadow voice <name|id|off> gives Shadow her own Fish Audio voice",
     },
     "Streamer Mode": {
@@ -777,9 +778,27 @@ class _SpokenStream:
             return
         if self.entry is None:
             self.entry = {"role": "assistant", "content": shown, "streaming": True}
+            from modules import shadow
+            if shadow.active():                        # her takeover: the chat shows it's her
+                self.entry["speaker"] = "shadow"
             self.prompter.signals.history.append(self.entry)
         else:
             self.entry["content"] = shown
+
+
+def _label_duo_message(expanded, msg):
+    """The other half's lines reach the model as something said to it, not as its own words
+    (otherwise Lumi starts talking like Shadow, or the other way round). Returns the role."""
+    if msg.get("role") != "assistant":
+        return expanded.get("role")
+    from modules import shadow
+    mine = shadow.active()
+    theirs = (msg.get("speaker") == "shadow") != mine
+    if theirs and msg.get("source") in ("duo", "shadow"):
+        name = "Lumi" if mine else "Shadow Lumi"
+        expanded["role"] = "user"
+        expanded["content"] = f"({name}, your other half, said: {msg.get('content', '')})"
+    return expanded["role"]
 
 
 def _shape_short(text, max_words=20):
@@ -2065,6 +2084,7 @@ class Prompter:
                 role = "user"
             expanded["role"] = role
             _label_bridge_message(expanded, msg)
+            role = _label_duo_message(expanded, msg)
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
                 # An earlier reply written as the user ("Hey Lumi, ...") would teach the
@@ -2194,7 +2214,16 @@ class Prompter:
                                                    lead=heavy and "This looks like a big code job.")
             if handed is not None:
                 return handed
+        from modules import duo, shadow
+        if shadow.duo_on() and duo.addressed_to_shadow(latest_user_text):
+            # Said to her: she answers instead of Lumi (modules/duo.py).
+            return await asyncio.get_running_loop().run_in_executor(
+                None, duo.shadow_turn, self.signals, req["model"])
         reply = await self._run_chat_request(req, latest_user_text, tier)
+        try:
+            duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
+        except Exception as e:
+            print(f"[Duo] skipped: {type(e).__name__}: {e}")
         # Shadow Lumi may butt in (5%, cooldown, same model; modules/shadow.py). Never raises.
         try:
             from modules import shadow
@@ -4814,6 +4843,21 @@ class Prompter:
                             reply = karaoke.command(stripped[len("!karaoke"):], self.signals, self.modules)
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !duo [topic | stop]: Lumi and Shadow Lumi talk (modules/duo.py), host only
+                    if stripped_lower == "!duo" or stripped_lower.startswith("!duo "):
+                        from modules import duo
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can set those two off."
+                        else:
+                            topic = stripped[len("!duo"):].strip()
+                            model = self.conversational_request(topic or "hi")["model"]
+                            reply = duo.banter(self.signals, model, topic)
+                        if reply:
+                            print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                            self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False
                         continue
 

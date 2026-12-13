@@ -148,6 +148,8 @@ def visible(msg) -> bool:
 
 def shape(n: int, msg: dict) -> dict:
     out = {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
+    if msg.get("speaker") == "shadow" and msg["role"] == "assistant":
+        out["speaker"] = "shadow"                    # drawn as Shadow Lumi (modules/duo.py)
     sticker = stickers.clean_sticker(msg.get("sticker"))
     if sticker:                                      # the sticker you sent, drawn on its own like the web chat
         out["sticker"] = sticker

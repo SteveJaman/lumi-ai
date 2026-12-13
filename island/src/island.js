@@ -174,6 +174,9 @@
     if (msg && typeof msg.active === 'boolean') pet.shadow = msg.active;
     const shadowOn = !!pet.shadow;
     document.documentElement.classList.toggle('shadow', shadowOn);
+    if (msg && msg.mode) pet.duoMode = msg.mode;
+    document.querySelectorAll('#duo-seg button').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.mode === (pet.duoMode || 'lumi'))));
     const sw = $('shadow-on');
     if (sw) {
       sw.checked = shadowOn;
@@ -865,7 +868,8 @@
       row.append(img);
       const name = document.createElement('div');
       name.className = 'nm';
-      name.textContent = 'Lumi';
+      if (m.speaker === 'shadow') row.classList.add('from-shadow');
+      name.textContent = m.speaker === 'shadow' ? 'Shadow Lumi' : 'Lumi';
       if (tags.length) name.append(span('md', tags[0]));
       body.append(name);
     }
@@ -1912,6 +1916,15 @@
       stageSync(r);
       if (r.message) feed(r.message, 1, 'ok');
     } catch (err) { feed(`Streamer Mode: ${err.message}`, 1, 'error'); stageSync(); }
+  });
+  $('duo-seg').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    try {
+      const r = await req('shadow_set', { mode: b.dataset.mode });
+      if (r.error) throw new Error(r.error);
+      shadowSync(r);
+    } catch (err) { feed(err.message || 'Couldn’t switch', 0, 'warn'); }
   });
   $('shadow-on').addEventListener('change', async (e) => {
     const want = e.target.checked;

@@ -1,12 +1,16 @@
-/* The Stage page (nav "Stage", host only): Shadow Lumi, Streamer Mode, Karaoke, and what the
- * VS Code bridge and games have been sending (modules/stage.py, /api/stage).
+/* The Stage page (nav "Stage", host only), in tabs: Karaoke, Stream chat, and what the
+ * editor and games send (modules/stage.py, /api/stage). Shadow Lumi is in the chat (app.js).
  * Everything from the server is written with textContent.
  */
 
 const CSS = `
+.stg-tabs { display:flex; gap:4px; margin-bottom:14px; border-bottom:1px solid var(--border); }
+.stg-tab { border:0; background:transparent; color:var(--text-dim); font:inherit; font-size:13px; font-weight:600; padding:8px 14px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.stg-tab[aria-selected="true"] { color:var(--text); border-bottom-color:var(--accent); }
+.stg-card[hidden] { display:none; }
+.stg.one { grid-template-columns:minmax(0, 720px); }
 .stg { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start; }
 .stg-card { border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--bg-elev); display:flex; flex-direction:column; gap:10px; min-width:0; }
-.stg-card.shadow-on { border-color:#ff4d5e; box-shadow:0 0 0 1px rgba(255,77,94,.25), 0 8px 30px rgba(255,77,94,.08); }
 .stg-top { display:flex; align-items:center; gap:12px; }
 .stg-top h3 { margin:0; font-size:15px; flex:1; }
 .stg-sub { color:var(--text-dim); font-size:12px; line-height:1.45; margin:0; }
@@ -74,7 +78,7 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Stage'),
-    el('div', 'page-sub', 'Shadow Lumi, stream chat, karaoke, and what your editor and games are telling her.'));
+    el('div', 'page-sub', 'Karaoke, stream chat, and what your editor and games are telling her. Shadow Lumi lives in the chat.'));
   header.append(titles);
   const body = el('div', 'page-scroll');
   const grid = el('div', 'stg');
@@ -82,12 +86,36 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   page.append(header, body);
   main.append(page);
 
-  const cards = { shadow: el('section', 'stg-card'), stream: el('section', 'stg-card'),
-                  karaoke: el('section', 'stg-card'), links: el('section', 'stg-card') };
-  grid.append(cards.shadow, cards.karaoke, cards.stream, cards.links);
+  const cards = { karaoke: el('section', 'stg-card'), teach: el('section', 'stg-card'),
+                  stream: el('section', 'stg-card'), links: el('section', 'stg-card') };
+  // One part at a time: singing, stream chat, or what your editor and games send her.
+  const PARTS = [['karaoke', 'Karaoke', ['karaoke', 'teach']], ['stream', 'Stream chat', ['stream']],
+                 ['links', 'Editor and games', ['links']]];
+  const tabs = el('div', 'stg-tabs');
+  tabs.setAttribute('role', 'tablist');
+  let part = 'karaoke';
+  try { part = localStorage.getItem('lumi-stage-part') || part; } catch (_) { /* first tab */ }
+  if (!PARTS.some((p) => p[0] === part)) part = 'karaoke';
+  function showPart(id) {
+    part = id;
+    try { localStorage.setItem('lumi-stage-part', id); } catch (_) { /* not remembered */ }
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.part === id)));
+    PARTS.forEach(([key, , names]) => names.forEach((n) => { cards[n].hidden = key !== id; }));
+    grid.classList.toggle('one', PARTS.find((p) => p[0] === id)[2].length === 1);
+  }
+  PARTS.forEach(([id, label]) => {
+    const b = el('button', 'stg-tab', label);
+    b.type = 'button';
+    b.dataset.part = id;
+    b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => showPart(id));
+    tabs.append(b);
+  });
+  grid.append(cards.karaoke, cards.teach, cards.stream, cards.links);
+  body.insertBefore(tabs, grid);
+  showPart(part);
 
   let st = null;
-  let voices = [];
   let busy = false;
   const kara = { raf: 0, line: -2, key: '' };
 
@@ -132,7 +160,7 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
         if (!res.ok) throw new Error(r.error || `Upload failed (${res.status}).`);
         st = r.stage;
         draw();
-        const m = cards.karaoke.querySelector('.stg-msg');
+        const m = cards.teach.querySelector('.stg-msg');
         if (m) m.textContent = r.message;
       } catch (e) {
         msgEl.className = 'stg-msg err';
@@ -145,36 +173,6 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
     const wrap = el('span');
     wrap.append(b, input);
     return wrap;
-  }
-
-  // ---------------- Shadow Lumi ----------------
-  function drawShadow() {
-    const s = st.shadow;
-    const c = cards.shadow;
-    c.replaceChildren();
-    c.classList.toggle('shadow-on', !!s.active);
-    const top = el('div', 'stg-top');
-    const t = sw(s.active, 'Shadow Lumi');
-    top.append(el('h3', '', 'Shadow Lumi'), t.wrap);
-    const msg = el('div', 'stg-msg');
-    t.input.addEventListener('change', () => post('/api/stage/shadow', { active: t.input.checked }, msg));
-    const sub = el('p', 'stg-sub', s.active
-      ? 'She has the mic: chaotic, villainous, same model. Lumi Island and the floating pet turn red.'
-      : `Lumi's other half. While she's off, she butts in after about ${Math.round((s.chance || 0) * 100)}% of replies (at most every ${Math.round((s.cooldown_s || 0) / 60)} min).`);
-    const row = el('div', 'stg-row');
-    const sel = el('select');
-    sel.setAttribute('aria-label', 'Shadow Lumi voice');
-    const own = el('option', '', "Lumi's voice");
-    own.value = '';
-    sel.append(own);
-    voices.forEach((v) => { const o = el('option', '', v.name || v.id); o.value = v.id; sel.append(o); });
-    if (s.voice && !voices.some((v) => v.id === s.voice)) {
-      const o = el('option', '', s.voice); o.value = s.voice; sel.append(o);
-    }
-    sel.value = s.voice || '';
-    sel.addEventListener('change', () => post('/api/stage/shadow', { voice: sel.value }, msg));
-    row.append(el('label', '', 'Her voice'), sel);
-    c.append(top, sub, row, msg);
   }
 
   // ---------------- Streamer Mode ----------------
@@ -276,7 +274,20 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
       b.addEventListener('click', () => post('/api/stage/karaoke', { song: s.title }, msg));
       li.append(b);
       return li;
-    }, 'No songs yet. Put an audio file and its .lrc in the folder above.'));
+    }, 'No songs yet. Teach her one, or put an audio file and its .lrc in the folder above.'));
+    c.append(msg);
+    if (k.playing) karaTick();
+    drawTeach(k);
+  }
+
+  // ---------------- Teach her a song ----------------
+  function drawTeach(k) {
+    const c = cards.teach;
+    c.replaceChildren();
+    const top = el('div', 'stg-top');
+    top.append(el('h3', '', 'Teach her a song'));
+    c.append(top);
+    const msg = el('div', 'stg-msg');
     const sing = k.singing || { jobs: [] };
     c.append(el('p', 'stg-sub', !sing.installed
       ? 'To have her sing songs in your own voice, the singing tools need installing (docs/karaoke.md).'
@@ -298,7 +309,6 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
       }, ''));
     }
     c.append(msg);
-    if (k.playing) karaTick();
   }
 
   // ---------------- Connections ----------------
@@ -325,7 +335,6 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   function draw() {
     const k = st.karaoke;
     const playingKey = JSON.stringify([k.playing && [k.playing.title, k.playing.at], k.songs, k.singing]);
-    drawShadow();
     drawStream();
     if (playingKey !== kara.key || !cards.karaoke.childElementCount) { kara.key = playingKey; drawKaraoke(); }
     drawLinks();
@@ -340,7 +349,6 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
     }
   }
 
-  try { voices = ((await api('/api/voices')) || {}).voices || []; } catch (_) { voices = []; }
   await load();
   const timer = setInterval(() => {
     if (!document.hidden && !busy && !document.activeElement?.closest?.('.stg input, .stg select')) load();

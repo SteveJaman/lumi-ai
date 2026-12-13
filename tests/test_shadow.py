@@ -27,7 +27,7 @@ def state(tmp_path, monkeypatch):
 
 def test_commands_switch_and_save(state):
     assert "is on" in shadow.command("_on") and shadow.active()
-    assert state[-1] == {"type": "shadow_state", "active": True, "voice": False}
+    assert state[-1] == {"type": "shadow_state", "active": True, "voice": False, "mode": "shadow"}
     assert "off" in shadow.command("_off") and not shadow.active()
     assert "Shadow Lumi is off" in shadow.command("")
     assert "own voice" in shadow.command("voice " + "a" * 32) and shadow.voice_id() == "a" * 32
@@ -78,7 +78,7 @@ def test_interjection_speaks_in_her_own_voice_on_the_same_model(state):
     assert started
     line = signals.tts_queue.get_nowait()
     assert line == "Oh look, the good one is being helpful again." and line.reference_id == "b" * 32
-    assert signals.history[-1]["source"] == "shadow" and signals.history[-1]["content"].startswith("[Shadow Lumi]")
+    assert signals.history[-1]["source"] == "shadow" and signals.history[-1]["speaker"] == "shadow"
     assert "Shadow Lumi" in seen[0][0]["content"]
     assert not shadow.maybe_interject(signals, "m", "Something went wrong talking to my own model", "x",
                                       chat_fn=chat, roll=0.0, now=99_999)
@@ -103,7 +103,7 @@ def test_island_switch_is_this_pc_only(state, monkeypatch):
     asyncio.run(handlers["shadow_set"]("pc", {"id": 2, "active": True}))
     assert sent[-1]["active"] is True and shadow.active()
     asyncio.run(handlers["shadow_get"]("phone", {"id": 3}))
-    assert sent[-1] == {"type": "shadow_state", "active": True, "voice": False, "id": 3}
+    assert sent[-1] == {"type": "shadow_state", "active": True, "voice": False, "mode": "shadow", "id": 3}
 
 
 def test_island_has_the_switch_and_the_look():

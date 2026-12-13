@@ -1374,6 +1374,64 @@ function patchLastMessage(msg) {
   updateJumpButton();
 }
 
+// Who is in the chat (modules/duo.py): Lumi, both of them, or Shadow Lumi alone. The bar
+// only shows where /api/stage does (the host, on this PC).
+const DUO_NOTES = {
+  lumi: 'Just you and Lumi',
+  duo: 'Both reply. Start with "shadow," to ask only her',
+  shadow: 'Shadow Lumi has the mic',
+};
+const DUO_PLACEHOLDERS = {
+  lumi: 'Message Lumi — Enter to send, Shift+Enter for newline',
+  duo: 'Message Lumi and Shadow — Enter to send',
+  shadow: 'Message Shadow Lumi — Enter to send',
+};
+
+function drawDuoBar(shadow) {
+  const bar = $('#duo-bar');
+  if (!bar || !shadow) return;
+  bar.hidden = false;
+  bar.dataset.mode = shadow.mode;
+  bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === shadow.mode)));
+  $('#duo-note').textContent = DUO_NOTES[shadow.mode] || '';
+  $('#duo-talk').hidden = shadow.mode !== 'duo';
+  $('#duo-voice').hidden = shadow.mode === 'lumi';
+  $('#duo-voice').value = shadow.voice || '';
+  const input = $('#chat-input');
+  if (input) input.placeholder = DUO_PLACEHOLDERS[shadow.mode] || DUO_PLACEHOLDERS.lumi;
+}
+
+async function loadDuo() {
+  try { drawDuoBar((await api('/api/stage')).shadow); } catch (_) { const bar = $('#duo-bar'); if (bar) bar.hidden = true; }
+}
+
+async function setDuo(body) {
+  try {
+    drawDuoBar((await api('/api/stage/shadow', { method: 'POST', body, csrf: true })).stage.shadow);
+  } catch (e) {
+    const note = $('#duo-note');
+    if (note) note.textContent = (e && e.message) || 'Couldn’t switch';
+  }
+}
+
+async function setupDuoBar() {
+  const bar = $('#duo-bar');
+  if (!bar) return;
+  bar.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setDuo({ mode: b.dataset.mode })));
+  $('#duo-voice').addEventListener('change', (e) => setDuo({ voice: e.target.value }));
+  $('#duo-talk').addEventListener('click', () => {
+    const input = $('#chat-input');
+    const topic = input.value.trim();
+    input.value = `!duo ${topic}`.trim();
+    $('#chat-send').click();
+  });
+  const select = $('#duo-voice');
+  const add = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; select.append(o); };
+  add('', 'Shadow: Lumi’s voice');
+  try { ((await api('/api/voices')).voices || []).forEach((v) => add(v.id, `Shadow: ${v.name || v.id}`)); } catch (_) { /* keeps the one choice */ }
+  await loadDuo();
+}
+
 async function renderChatView(main) {
   main.innerHTML = `
     <div class="page">
@@ -1393,6 +1451,16 @@ async function renderChatView(main) {
         </div>
 
         <nav class="chat-channels" id="chat-channels" aria-label="Chat channels"></nav>
+        <div class="duo-bar" id="duo-bar" hidden>
+          <div class="duo-seg" role="group" aria-label="Who is in the chat">
+            <button type="button" data-mode="lumi">Lumi</button>
+            <button type="button" data-mode="duo">Duo</button>
+            <button type="button" data-mode="shadow">Shadow</button>
+          </div>
+          <span class="duo-note" id="duo-note"></span>
+          <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
+          <select id="duo-voice" aria-label="Shadow Lumi's voice"></select>
+        </div>
         <div class="chat-scroll-wrap">
           <div class="chat-scroll" id="chat-scroll" aria-live="polite"></div>
           <button class="chat-jump is-away" id="chat-jump" type="button"
@@ -1435,6 +1503,7 @@ async function renderChatView(main) {
 
 
   $('#chat-host').textContent = `as ${state.host?.name || ''}`;
+  setupDuoBar();
   updateAgentChip();
   updateThinkingChip();
   updateTypingIndicator();
@@ -1580,7 +1649,8 @@ function syncMoodFromLatest() {
 function buildChatMessage(msg, { animate = true } = {}) {
   const role = msg.role || 'assistant';
   const div = document.createElement('div');
-  div.className = `msg ${role}` + (animate ? '' : ' msg-static');
+  const fromShadow = role === 'assistant' && msg.speaker === 'shadow';
+  div.className = `msg ${role}` + (animate ? '' : ' msg-static') + (fromShadow ? ' from-shadow' : '');
 
   const raw = String(msg.content || '');
   const tags = extractTags(raw);
@@ -1604,7 +1674,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
   if (role === 'assistant') {
     const name = document.createElement('div');
     name.className = 'msg-name';
-    name.textContent = 'Lumi';
+    name.textContent = fromShadow ? 'Shadow Lumi' : 'Lumi';
     if (tags.length) {
       const mood = document.createElement('span');
       mood.className = 'msg-mood';

@@ -102,7 +102,8 @@ def test_clients_are_wired():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     assert "renderStagePage" in app and "id: 'stage'" in app and "  stage:" in app
     page = (ROOT / "web" / "stage_page.js").read_text(encoding="utf-8")
-    assert "/api/stage/shadow" in page and "/api/stage/stream" in page and "/api/stage/karaoke" in page
+    assert "/api/stage/stream" in page and "/api/stage/karaoke" in page
+    assert "/api/stage/shadow" in app                                      # Shadow is in the chat now
     assert "innerHTML" not in page.replace("main.innerHTML = ''", "")      # server text via textContent only
     html = (ROOT / "island" / "src" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "island" / "src" / "island.js").read_text(encoding="utf-8")

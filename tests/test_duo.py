@@ -1,0 +1,110 @@
+"""Duo (modules/duo.py): Lumi and Shadow Lumi in one conversation."""
+
+import asyncio
+import queue
+import types
+from pathlib import Path
+
+import pytest
+
+from modules import duo, gaming_mode, island_bridge, shadow, stage
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def sig(tmp_path, monkeypatch):
+    monkeypatch.setattr(shadow, "STATE_PATH", str(tmp_path / "shadow_state.json"))
+    monkeypatch.setitem(shadow._hooks, "push", None)
+    monkeypatch.setitem(shadow._hooks, "vts", None)
+    monkeypatch.setenv("LUMI_SHADOW", "1")
+    monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
+    shadow.set_mode("duo")
+    s = types.SimpleNamespace(history=[{"role": "user", "content": "hi both"}], tts_queue=queue.Queue(),
+                              AI_speaking=False, speech_epoch=0, save_history=lambda: None)
+    s.tts_queue.empty = lambda: True             # nothing drains the queue in a test
+    return s
+
+
+def fake_chat(lines):
+    it = iter(lines)
+    seen = []
+
+    def chat(messages):
+        seen.append(messages)
+        return types.SimpleNamespace(content=next(it))
+    return chat, seen
+
+
+def test_modes_are_exclusive(sig):
+    assert shadow.mode() == "duo" and not shadow.active()
+    shadow.set_active(True)
+    assert shadow.mode() == "shadow" and not shadow.duo_on()
+    assert stage.set_shadow(mode="lumi") == "Just Lumi." and shadow.mode() == "lumi"
+    with pytest.raises(ValueError):
+        shadow.set_mode("both")
+
+
+def test_shadow_answers_lumi_and_lumi_may_come_back(sig):
+    chat, seen = fake_chat(["Shadow Lumi: how sweet. disgusting.", "Lumi: go back to your basement."])
+    assert duo.after_reply(sig, "m", "Hi! Good to see you.", chat_fn=chat, roll=0.0, block=True)
+    said = sig.history[1:]
+    assert [(m.get("speaker"), m["content"]) for m in said] == [
+        ("shadow", "how sweet. disgusting."), (None, "go back to your basement.")]
+    assert "Shadow Lumi: how sweet." in seen[1][1]["content"]          # Lumi heard what was said
+    first, second = sig.tts_queue.get(), sig.tts_queue.get()
+    assert first.speaker == "shadow" and not hasattr(second, "speaker")
+
+
+def test_off_outside_duo_and_stops_when_you_speak(sig):
+    chat, _ = fake_chat(["one", "two", "three"])
+    shadow.set_mode("lumi")
+    assert not duo.after_reply(sig, "m", "Hello.", chat_fn=chat, block=True)
+    shadow.set_mode("duo")
+
+    def interrupting(messages):
+        sig.history.append({"role": "user", "content": "wait"})
+        return types.SimpleNamespace(content="a late line")
+    duo.after_reply(sig, "m", "Hello.", chat_fn=interrupting, roll=0.9, block=True)
+    assert [m["content"] for m in sig.history if m["role"] == "assistant"] == []
+
+
+def test_banter_takes_turns_and_switches_to_duo(sig):
+    shadow.set_mode("lumi")
+    chat, _ = fake_chat([f"line {i}." for i in range(4)])
+    assert duo.banter(sig, "m", "cats", lines=4, chat_fn=chat, block=True) == ""
+    assert shadow.mode() == "duo"
+    assert [duo.speaker_of(m) for m in sig.history[1:]] == ["lumi", "shadow", "lumi", "shadow"]
+    assert duo.banter(sig, "m", "stop") == "Alright, break it up."
+
+
+def test_addressing_cleaning_and_labels(sig):
+    assert duo.addressed_to_shadow("shadow, what do you think?") and duo.addressed_to_shadow("Hey Shadow Lumi!")
+    assert not duo.addressed_to_shadow("shadows look nice today") and not duo.addressed_to_shadow("hi lumi")
+    assert duo.clean("Lumi: Fine.\nShadow Lumi: no it isn't", "lumi", "Ant") == "Fine."
+    from modules.prompter import _label_duo_message
+    msg = {"role": "assistant", "content": "mwahaha", "source": "duo", "speaker": "shadow"}
+    expanded = dict(msg)
+    assert _label_duo_message(expanded, msg) == "user" and "Shadow Lumi, your other half" in expanded["content"]
+    assert island_bridge.shape(1, msg)["speaker"] == "shadow"
+
+
+def test_shadow_turn_and_island_mode(sig, monkeypatch):
+    chat, _ = fake_chat(["you rang?"])
+    assert duo.shadow_turn(sig, "m", chat_fn=chat) == "you rang?"
+    assert sig.history[-1]["speaker"] == "shadow"
+    handlers, sent = {}, []
+
+    async def send(ws, m):
+        sent.append(m)
+    shadow.install(lambda n, f: handlers.__setitem__(n, f), send, None)
+    monkeypatch.setattr(shadow, "_is_remote", lambda ws: False)
+    asyncio.run(handlers["shadow_set"]("pc", {"id": 1, "mode": "shadow"}))
+    assert sent[-1]["mode"] == "shadow" and shadow.active()
+
+
+def test_clients_have_the_switch():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    assert 'id="duo-bar"' in app and "setupDuoBar()" in app and "from-shadow" in app
+    assert "lumi-stage-part" in (ROOT / "web" / "stage_page.js").read_text(encoding="utf-8")
+    assert 'id="duo-seg"' in (ROOT / "island" / "src" / "index.html").read_text(encoding="utf-8")

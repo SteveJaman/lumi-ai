@@ -29,7 +29,8 @@ from constants import DATA_ROOT, WORKSPACE_ROOT
 
 STATE_PATH = os.path.join(DATA_ROOT, "tasks", "shadow_state.json")
 PERSONA_PATH = os.path.join(WORKSPACE_ROOT, "SHADOW_LUMI.md")
-DEFAULTS = {"active": False, "voice": "", "chance": 0.05, "cooldown_s": 180}
+DEFAULTS = {"active": False, "duo": False, "voice": "", "chance": 0.05, "cooldown_s": 180}
+MODES = ("lumi", "duo", "shadow")             # who is in the chat: her, both, her other half
 TINT = {"r": 255, "g": 90, "b": 100}          # VTube Studio tint while Shadow is on
 MAX_WORDS = 30
 
@@ -76,13 +77,25 @@ def active() -> bool:
     return bool(load().get("active"))
 
 
+def duo_on() -> bool:
+    """Both of them in the chat (modules/duo.py)."""
+    if os.environ.get("LUMI_SHADOW", "1") == "0":
+        return False
+    s = load()
+    return bool(s.get("duo")) and not s.get("active")
+
+
+def mode() -> str:
+    return "shadow" if active() else "duo" if duo_on() else "lumi"
+
+
 def voice_id() -> str:
     return str(load().get("voice") or "")
 
 
 def state_message() -> Dict[str, Any]:
     s = load()
-    return {"type": "shadow_state", "active": bool(s["active"]), "voice": bool(s["voice"])}
+    return {"type": "shadow_state", "active": bool(s["active"]), "voice": bool(s["voice"]), "mode": mode()}
 
 
 def set_active(on: bool) -> Dict[str, Any]:
@@ -91,8 +104,21 @@ def set_active(on: bool) -> Dict[str, Any]:
     with _lock:
         s = load()
         s["active"] = on
+        if on:
+            s["duo"] = False
         _save(s)
     _apply_look(on)
+    return state_message()
+
+
+def set_mode(name: str) -> Dict[str, Any]:
+    if name not in MODES:
+        raise ValueError("mode must be lumi, duo or shadow.")
+    with _lock:
+        s = load()
+        s["active"], s["duo"] = name == "shadow", name == "duo"
+        _save(s)
+    _apply_look(name == "shadow")
     return state_message()
 
 
@@ -188,7 +214,7 @@ def _gaming(signals) -> bool:
 def should_interject(state: Dict[str, Any], now: float, roll: float, gaming: bool, cloud: bool) -> bool:
     if os.environ.get("LUMI_SHADOW_INTERJECT", "1") == "0":
         return False
-    if state.get("active") or gaming or cloud:
+    if state.get("active") or state.get("duo") or gaming or cloud:
         return False
     if now - _last_interjection["at"] < float(state.get("cooldown_s") or 0):
         return False
@@ -248,7 +274,7 @@ def _interject(signals, model, lumi_reply, user_text, state, chat_fn=None):
         return
     print(f"\n\033[1m\033[91mShadow Lumi:\033[0m {line}")
     try:
-        signals.history.append({"role": "assistant", "content": f"[Shadow Lumi] {line}",
+        signals.history.append({"role": "assistant", "content": line,
                                 "source": "shadow", "speaker": "shadow"})
     except Exception:
         pass
@@ -279,7 +305,8 @@ def install(reg, send, push) -> None:
             await send(ws, {**reply, "error": "Only Lumi Island on this PC can change this."})
             return
         try:
-            await send(ws, {**reply, **set_active(data.get("active"))})
+            state = set_mode(data["mode"]) if "mode" in data else set_active(data.get("active"))
+            await send(ws, {**reply, **state})
         except ValueError as e:
             await send(ws, {**reply, "error": str(e)})
 
