@@ -53,6 +53,28 @@ Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Ta
 The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
 and `LUX.md` (0). That section is left out of Lux's prompt.
 
+## The stream room
+
+In Duo they act like two streamers with one viewer (you). It's on by default;
+`LUMI_DUO_STREAM=0` turns it off and Duo goes back to a line or two after each reply.
+
+- **They keep going.** After your message, Lumi answers and the two of them go back and forth
+  for up to four lines in all. The fourth is a closing punchline aimed at you, then they wait.
+- **Dead air.** Ten seconds without anyone talking and one of them starts: about what just
+  happened, or a new topic. After a wound-down exchange the wait is thirty seconds. If you
+  ignore three in a row, they wait for you.
+- **They look at you.** Once the other sister has spoken, a line is aimed at you half the time
+  and at her the rest. The prompt tells them to use you to back them up, or as a prop.
+- **One topic.** `[Current Topic: ...]` is what you last said, or what one of them explicitly
+  pivoted to ("let's talk about..."). They must stay on it or pivot out loud.
+- **You come first.** Typing in the web or Island chat, or starting to talk into the mic, stops
+  them before their next line. Talking over a line that's playing is a barge-in, which stops it.
+  Nothing starts while you type, while either of them is speaking, in Gaming Mode or in Do Not
+  Disturb. The heartbeat's unprompted lines are off while the stream room is on, so the two
+  don't both fill the silence.
+- In the stream room a bare grunt ("mmhm", "ehh?") is never a whole line: they're asked once
+  for a real one.
+
 ## Her art and stickers
 
 Lux has her own avatar and 17 stickers, built by `python scripts/build_art_assets.py` from

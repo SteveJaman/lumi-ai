@@ -180,6 +180,11 @@ class MicInput(Module):
             return
         self._recording = True
         self._last_partial = self._stable_sent = ""
+        try:
+            from modules import duo
+            duo.user_activity()             # Duo: no new line from them while you talk
+        except Exception:
+            pass
         channel = getattr(self, "backchannel", None)
         if channel is not None:
             channel.on_utterance_start()

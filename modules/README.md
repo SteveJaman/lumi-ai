@@ -158,7 +158,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `discord_extras.py` | The parts of Lumi's Discord presence that don't need a Discord connection. |
 | `duet_agent.py` | Lumi Duet: background tasks she works on while you're away, behind standing permission rules. |
 | `duo.py` | Duo: Lumi and Lux in the same conversation. |
-| `room_manager.py` | Duo pacing: turn types (snipe, monologue, reply, backchannel), the room's pace, reply delays, `[Target: ...]`. |
+| `room_manager.py` | Duo pacing: turn types (snipe, monologue, reply, backchannel), the room's pace, reply delays, `[Target: ...]`; the stream room's topic, wind-down lock and dead-air monitor. |
 | `duplex.py` | Full-duplex-style turn taking on top of the cascaded voice pipeline (RealtimeSTT -> LLM -> Fish Audio). |
 | `editor_layout.py` | Where VS Code's (or Cursor's) terminal is on screen, for the desktop pet. |
 | `email_agent.py` | Proactive email & calendar tools (Pipeline card: System). |

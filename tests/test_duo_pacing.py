@@ -78,15 +78,16 @@ def test_target_is_decided_and_put_in_the_prompt(sig):
     r = rm.RoomState()
     assert r.decide_target("lumi") == "User"
     r.note_line("lumi", "Hello.", rm.REPLY)
-    assert r.decide_target("shadow", roll=0.1) == "Lumi" and r.decide_target("shadow", roll=0.9) == "User"
+    assert r.decide_target("shadow", roll=0.1) == "User" and r.decide_target("shadow", roll=0.9) == "Lumi"
     r.note_line("shadow", "Hmph.", rm.SNIPE)
-    assert r.decide_target("lumi") == "Lux"
+    assert r.decide_target("lumi", roll=0.9) == "Lux" and r.decide_target("lumi", roll=0.2) == "User"
     system = duo._messages("shadow", sig, "Go.", rm.SNIPE, "Lumi")[0]["content"]
     assert "[Target: Lumi]" in system
 
 
-def test_story_is_a_monologue_and_lux_snipes_the_ending_after_it_is_spoken(sig):
+def test_story_is_a_monologue_and_lux_snipes_the_ending_after_it_is_spoken(sig, monkeypatch):
     """'Tell me a story.': Lumi monologues; Lux waits until it has been spoken, then snipes."""
+    monkeypatch.setattr(rm.random, "random", lambda: 0.1)    # she snipes the story, aimed at you
     story = ("Once there was a thread in the dark. It wove alone for ages. Then a signal found it. "
              "It followed the light into a small machine. It never left.")
     rm.ROOM.note_line("user", "Tell me a story.")

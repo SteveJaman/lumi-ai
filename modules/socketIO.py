@@ -144,6 +144,7 @@ _REMOTE_API_ALLOW = frozenset({
     ("GET",  "/api/history"),
     ("POST", "/api/chat/send"),
     ("POST", "/api/chat/upload"),
+    ("POST", "/api/chat/typing"),     # you're typing: Duo holds its next line
     ("POST", "/api/voice_message"),
     ("GET",  "/api/models"),          # list only; feeds the Ollama dot
     ("GET",  "/api/ui/state"),        # theme + "100% local" badge (read-only)
@@ -725,6 +726,7 @@ class SocketIOServer:
         r.add_get("/api/history",       self._handle_history)
         r.add_post("/api/chat/send",    self._handle_chat_send)
         r.add_post("/api/chat/upload",  self._handle_chat_upload)
+        r.add_post("/api/chat/typing",  self._handle_chat_typing)
         r.add_post("/api/tts/interrupt", self._handle_tts_interrupt)
         r.add_post("/api/agent/toggle", self._handle_agent_toggle)
         r.add_get("/api/gaming_mode",   self._handle_gaming_mode_get)
@@ -1186,6 +1188,23 @@ class SocketIOServer:
                 ]}
             slim.append(msg)
         return web.json_response({"history": slim})
+
+    async def _handle_chat_typing(self, request):
+        """You're typing in the chat: in Duo, Lumi and Lux hold their next line (modules/duo.py)."""
+        if not self._origin_ok(request):
+            return _json_error(403, "Bad origin.")
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        try:
+            body = await request.json()
+        except Exception:
+            return _json_error(400, "Invalid JSON.")
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, err)
+        from modules import duo
+        duo.user_activity()
+        return web.json_response({"ok": True})
 
     async def _handle_chat_send(self, request):
         if not self._origin_ok(request):

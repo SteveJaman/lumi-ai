@@ -1533,9 +1533,15 @@ async function renderChatView(main) {
       sendChat();
     }
   });
+  let typingSentAt = 0;
   input.addEventListener('input', () => {
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+    // In Duo, typing holds Lumi and Lux's next line (at most one ping every 2 s).
+    if (chatMode !== 'lumi' && input.value.trim() && Date.now() - typingSentAt > 2000) {
+      typingSentAt = Date.now();
+      api('/api/chat/typing', { method: 'POST', body: {}, csrf: true }).catch(() => {});
+    }
   });
 
   $('#chat-attach').addEventListener('click', () => {

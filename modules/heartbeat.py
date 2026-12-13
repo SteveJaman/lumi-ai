@@ -305,6 +305,9 @@ class Heartbeat(Module):
         # Gaming Mode and Do-Not-Disturb: no unprompted speech at all (proactive.py).
         if gaming_mode.is_enabled() or getattr(self.signals, "do_not_disturb", False):
             return False, "gaming mode or do not disturb"
+        from modules import duo, shadow
+        if duo.stream_on() and shadow.duo_on():
+            return False, "duo stream room fills the silence"
 
         user_age = self._seconds_since_user_message()
         if self._is_user_active():

@@ -10,12 +10,19 @@
 - Reply delay before answering you ("VAD skip"): each persona's `skip_threshold_ms` in the
   `## Duo Pacing` section of LUMI.md and LUX.md (Lumi 500-800 ms, only while REFLECTIVE; Lux 0).
 - Target: who a line is aimed at (User, Lumi or Lux), shown to the model as `[Target: ...]`.
+  After the other sister has spoken it's 50/50: you, or her.
+- The stream room: `current_topic` (shown as `[Current Topic: ...]`; set by what you said, or by
+  an explicit pivot), `ai_streak` (lines since you last spoke; `desire_to_speak` falls to 0 at
+  WIND_DOWN_AFTER, the last of those lines is a closing punchline, then the room is locked), and
+  dead air: dead_air_monitor() starts a proactive exchange after DEAD_AIR_S of silence, or
+  RELOCK_S once locked, never while you type or talk, and at most MAX_UNANSWERED times in a row.
 
-Nothing here calls a model. State lives in memory for this run only.
+Nothing here calls a model (dead_air_monitor only calls back). State lives in memory for this run only.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 import random
 import re
@@ -40,6 +47,33 @@ TOO_SHORT = ("Your response was too short. Expand on your thought to at least 3 
 MIN_MONOLOGUE = 3
 CLAPBACKS = 1          # direct clap-backs allowed per message from you: Lux snipes Lumi, Lumi snipes back, then you
 LIMITS = {BACKCHANNEL: (1, 3), SNIPE: (1, 25), MONOLOGUE: (6, 140), REPLY: (2, 45)}
+
+# ---- the stream room ----
+DEAD_AIR_S = 10.0       # nobody has said anything for this long: one of them starts talking
+RELOCK_S = 30.0         # after a wound-down exchange, this much quiet before the next
+WIND_DOWN_AFTER = 4     # lines between them without you: the last one is a closing punchline
+TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
+MAX_UNANSWERED = 3      # dead-air exchanges in a row you didn't answer: then they wait for you
+USER_SHARE = 0.5        # after the other sister spoke: aim at you half the time, at her the rest
+STREAM_TEXT = ("You are on a stream. Look at {host} (the user) to validate your point, or use them as a prop: "
+               "ask them to back you up, or point at their reaction as proof you're right. Say it in your own "
+               "words, about the actual topic; never reuse a stock line.")
+DEAD_AIR_TEXT = ("The user ({host}) is quiet. You are live on stream. Talk to {other} about what just "
+                 "happened, or bring up a new topic to keep the stream entertaining: name something specific "
+                 "(a thing {host} did or said, a game, food, a hot take), not small talk. Now and then pull "
+                 "{host} back in by calling out their silence, in your own words.")
+WIND_DOWN_TEXT = "The conversation is winding down. Deliver a final punchline and wait for {host} to speak."
+# Explicit pivots first ("Speaking of X, let's talk about Y" is about Y).
+_PIVOTS = [re.compile(p + r"\s+([^.!?]{3,80})", re.I) for p in (
+    r"let'?s talk about", r"changing the subject[:,]?", r"new topic[:,]?", r"more importantly[:,]?", r"speaking of")]
+
+
+def pivot_topic(text: str) -> str:
+    for pat in _PIVOTS:
+        m = pat.search(text or "")
+        if m:
+            return m.group(1).strip(" ,;:")
+    return ""
 
 _INSULT = re.compile(r"\b(dumb|stupid|idiot|shut up|loser|lame|cringe|clown|baby|whatever|liar|wrong|"
                      r"no fair|ugh|hmph|you wish)\b", re.I)
@@ -89,6 +123,12 @@ class RoomState:
         self.last_turn = ""
         self.heard = {"lumi": "", "shadow": ""}   # what each has heard of the other's line so far
         self.clapbacks = 0              # direct clap-backs since you last spoke
+        self.current_topic = ""
+        self.ai_streak = 0              # their lines since you last spoke
+        self.locked = False             # wound down: they wait for you (or RELOCK_S of quiet)
+        self.last_activity = time.time()
+        self.user_active_at = 0.0       # you typed or started talking
+        self.unanswered = 0             # dead-air exchanges since you last spoke
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
@@ -98,9 +138,22 @@ class RoomState:
         with self.lock:
             self.heat = min(1.0, self.heat * 0.6 + hostility(text))
             self.last_speaker, self.last_text, self.last_turn = speaker, text or "", turn
+            self.last_activity = now
             if speaker == "user":
                 self.clapbacks = 0
+                self.ai_streak, self.locked, self.unanswered = 0, False, 0
+                self.user_active_at = 0.0          # sent: you're not typing any more
+                if (text or "").strip():
+                    self.current_topic = f'what the user just said: "{" ".join(text.split())[:120]}"'
                 return
+            self.ai_streak += 1
+            if self.ai_streak >= WIND_DOWN_AFTER:
+                self.locked = True
+            pivot = pivot_topic(text)
+            if pivot:
+                self.current_topic = pivot
+            elif not self.current_topic and (text or "").strip():
+                self.current_topic = f"what {NAMES[speaker]} brought up: {' '.join(text.split())[:100]}"
             if turn == MONOLOGUE:
                 self.last_monologue_at = now
                 self.snipe_streak = 0
@@ -134,15 +187,47 @@ class RoomState:
                                 roll=roll)
 
     def decide_target(self, speaker: str, roll: Optional[float] = None) -> str:
-        """User after you spoke; after the other sister, Lux snipes at her (60%) or claims you."""
+        """User right after you spoke; after the other sister, a stream's attention span: you
+        (USER_SHARE of the time) or her."""
         last = self.last_speaker
-        if last in ("", "user"):
+        if last in ("", "user") or last == speaker:
             return "User"
-        if last == speaker:
-            return "User"
-        if speaker == "shadow":
-            return "Lumi" if (random.random() if roll is None else roll) < 0.6 else "User"
-        return "Lux"
+        other = "Lux" if speaker == "lumi" else "Lumi"
+        return "User" if (random.random() if roll is None else roll) < USER_SHARE else other
+
+    # ---- the stream room ----
+    @property
+    def desire_to_speak(self) -> float:
+        """1.0 right after you speak, falling to 0 after WIND_DOWN_AFTER lines between them."""
+        return max(0.0, 1.0 - self.ai_streak / WIND_DOWN_AFTER)
+
+    def winding_down(self) -> bool:
+        """The next line is the last before they wait for you: a closing punchline."""
+        return self.ai_streak >= WIND_DOWN_AFTER - 1
+
+    def note_user_activity(self, now: Optional[float] = None) -> None:
+        """You're typing or started talking: nobody starts a new line for a while."""
+        now = time.time() if now is None else now
+        with self.lock:
+            self.user_active_at = self.last_activity = now
+
+    def user_active(self, now: Optional[float] = None) -> bool:
+        return (time.time() if now is None else now) - self.user_active_at < TYPING_HOLD_S
+
+    def dead_air_due(self, now: Optional[float] = None) -> bool:
+        """DEAD_AIR_S of silence (RELOCK_S once they've wound down), you're not typing or
+        talking, and you haven't ignored MAX_UNANSWERED of these in a row."""
+        now = time.time() if now is None else now
+        if self.user_active(now) or self.unanswered >= MAX_UNANSWERED:
+            return False
+        return now - self.last_activity >= (RELOCK_S if self.locked else DEAD_AIR_S)
+
+    def start_fill(self, now: Optional[float] = None) -> None:
+        """A dead-air exchange begins: a fresh WIND_DOWN_AFTER lines."""
+        with self.lock:
+            self.unanswered += 1
+            self.ai_streak, self.locked = 0, False
+            self.last_activity = time.time() if now is None else now
 
     def grant_clapback(self, speaker: str, line: str, turn: str, target: str, about_other: bool = False) -> bool:
         """Ping-pong: a snipe aimed at the other sister earns her one snipe back (CLAPBACKS per
@@ -194,6 +279,27 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
     if _is_question_to(last_message, speaker, last_speaker):
         return REPLY
     return BACKCHANNEL if (random.random() if roll is None else roll) < 0.3 else SNIPE
+
+
+def topic_line(topic: str) -> str:
+    return (f"[Current Topic: {topic}] You must respond to the current topic. If you change the topic, "
+            f"you must explicitly pivot (e.g. \"Forget the dragon, let's talk about...\").")
+
+
+async def dead_air_monitor(signals, ready, on_dead_air, tick: float = 1.0, room: Optional["RoomState"] = None) -> None:
+    """Background task: when the room has been quiet long enough (RoomState.dead_air_due) and
+    ready(signals) says nothing else is going on, start a proactive exchange (on_dead_air(signals),
+    run off the event loop). Stops with signals.terminate."""
+    loop = asyncio.get_running_loop()
+    while not getattr(signals, "terminate", False):
+        await asyncio.sleep(tick)
+        r = room or ROOM
+        try:
+            if r.dead_air_due() and ready(signals):
+                r.start_fill()
+                await loop.run_in_executor(None, on_dead_air, signals)
+        except Exception as e:
+            print(f"\033[90m[Duo] dead air: {type(e).__name__}: {e}\033[0m")
 
 
 def target_line(target: str) -> str:

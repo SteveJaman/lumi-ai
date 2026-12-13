@@ -7,6 +7,12 @@ already in use, shown in chat under its speaker and spoken in that speaker's voi
 the other. Each line has a turn type (a 1-3 word backchannel, a one-sentence snipe, a 3-6
 sentence monologue that streams sentence by sentence, or a normal reply) and a target, and the
 room's pace decides who waits for whom (modules/room_manager.py). A new message from you, barge-in, `!duo stop` or leaving Duo ends it.
+
+The stream room (LUMI_DUO_STREAM, on by default): they act like two streamers with one viewer.
+After your message they keep going for up to room_manager.WIND_DOWN_AFTER lines, aimed at you
+half the time, on the current topic, the last one a closing punchline; ten seconds of dead air
+(thirty once they've wound down) starts a new exchange (DuoStream, room_manager.dead_air_monitor).
+Typing or starting to talk stops them before their next line.
 """
 
 from __future__ import annotations
@@ -27,7 +33,17 @@ MAX_WORDS = 45
 _ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay)[\s,]+)?(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|will|tell|you)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
+_active = {"n": 0}                # conversations running now
 _lock = threading.Lock()
+
+
+def stream_on() -> bool:
+    """The stream room: long exchanges, dead-air filler, topic anchor (LUMI_DUO_STREAM=0 turns it off)."""
+    return os.environ.get("LUMI_DUO_STREAM", "1") != "0"
+
+
+def running() -> bool:
+    return _active["n"] > 0
 
 
 def addressed_to_shadow(text: str) -> bool:
@@ -102,6 +118,10 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
     system = persona(speaker, host)
     if target:
         system += "\n\n" + room_manager.target_line(target)
+    if stream_on():
+        system += "\n" + room_manager.STREAM_TEXT.format(host=host)
+        if room_manager.ROOM.current_topic:
+            system += "\n" + room_manager.topic_line(room_manager.ROOM.current_topic)
     ask = room_manager.TURN_TEXT.get(turn, room_manager.TURN_TEXT[room_manager.REPLY])
     return [{"role": "system", "content": system},
             {"role": "user", "content": f"The conversation so far:\n{transcript(list(signals.history), host)}\n\n"
@@ -165,7 +185,7 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
         return ""
 
 
-_FILLER = re.compile(r"^(?:\W*(?:sure|whatever|ok(?:ay)?|fine|mhm|yeah|uh-?huh|right|lux|lumi|big sis)\W*)+$", re.I)
+_FILLER = re.compile(r"^(?:\W*(?:sure|whatever|ok(?:ay)?|fine|mhm|m+hm|yeah|uh-?huh|right|e+h+|huh|hmph|oh|what|lux|lumi|big sis)\W*)+$", re.I)
 
 
 def _is_filler(line: str) -> bool:
@@ -305,13 +325,25 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
     """turns: [(speaker, instruction)]. Each turn gets a type (room_manager.decide_turn_type) and a
     target; REFLECTIVE pacing waits for the last line to be spoken to the end, RAPID writes the next
     snipe while the last one is still playing. Returns how many lines were said."""
+    _active["n"] += 1
+    try:
+        return _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter)
+    finally:
+        _active["n"] -= 1
+        room_manager.ROOM.banter_budget = None
+
+
+def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter) -> int:
     said = 0
     room = room_manager.ROOM
-    alive = lambda: _alive(signals, ticket, epoch, users)   # noqa: E731
+    alive = lambda: _alive(signals, ticket, epoch, users) and not room.user_active()   # noqa: E731
+    stream = stream_on() and not banter
     turns = list(turns)
     i = 0
     while i < len(turns):
         speaker, instruction, *forced = turns[i]
+        if stream and room.locked:
+            break                                  # wound down: their turn is over until you speak
         room.banter_budget = (len(turns) - i) if banter else None
         overlapped = False
         if room.waits_for_full_line():
@@ -319,8 +351,13 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
                 break
         else:
             overlapped = _busy(signals)
-        turn = forced[0] if forced else room.decide_turn_type(speaker)
-        target = forced[1] if len(forced) > 1 else room.decide_target(speaker)
+        turn = forced[0] if forced and forced[0] else room.decide_turn_type(speaker)
+        target = forced[1] if len(forced) > 1 and forced[1] else room.decide_target(speaker)
+        if stream and turn == room_manager.BACKCHANNEL:
+            turn = room_manager.SNIPE              # on stream a grunt kills the momentum: a real line
+        if stream and room.winding_down():
+            instruction = f"{instruction} {room_manager.WIND_DOWN_TEXT.format(host=_host())}"
+            turn, target = room_manager.SNIPE, "User"
         if turn == room_manager.MONOLOGUE:
             line = _monologue(signals, speaker, model, instruction, chat_fn, target, alive)
         else:
@@ -331,7 +368,7 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
             break
         room.note_line(speaker, line, turn, overlapped=overlapped)
         said += 1
-        if not banter and room.grant_clapback(speaker, line, turn, target):
+        if not banter and not stream and room.grant_clapback(speaker, line, turn, target):
             other = "lumi" if speaker == "shadow" else "shadow"
             back = (other, clapback_instruction(NAMES[speaker], line), room_manager.SNIPE, NAMES[speaker])
             if i + 1 < len(turns) and turns[i + 1][0] == other:
@@ -340,7 +377,6 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
                 turns.insert(i + 1, back)
             del turns[i + 2:]                      # then it's your turn
         i += 1
-    room.banter_budget = None
     return said
 
 
@@ -359,10 +395,22 @@ def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = N
         return False
     host = _host()
     turns = [("shadow", f"Jump in on what Lumi just told {host}: disagree, mock it, or add your own take.")]
-    if (random.random() if roll is None else roll) < COMEBACK_CHANCE:
+    if stream_on():
+        turns += _back_and_forth("lumi", room_manager.WIND_DOWN_AFTER)   # stops itself once wound down
+    elif (random.random() if roll is None else roll) < COMEBACK_CHANCE:
         turns.append(("lumi", "Answer Lux back."))
     _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
     return True
+
+
+def _back_and_forth(first: str, n: int) -> list:
+    """n more turns, alternating from `first`, each answering the last line."""
+    out, who = [], first
+    for _ in range(n):
+        other = NAMES["lumi" if who == "shadow" else "shadow"]
+        out.append((who, f"Answer {other}: argue, one-up, or turn it on {_host()}."))
+        who = "lumi" if who == "shadow" else "shadow"
+    return out
 
 
 def clapback_instruction(name: str, line: str) -> str:
@@ -390,7 +438,13 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
         post(signals, "shadow", line)
         room.note_line("shadow", line, turn)
         about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None
-        if room.grant_clapback("shadow", line, turn, "User", about_other=about):
+        if stream_on():
+            # The stream keeps going: Lumi answers her, and so on until it winds down.
+            first = ("lumi", clapback_instruction("Lux", line), room_manager.SNIPE, "Lux") if about else \
+                    ("lumi", f"Jump in on what Lux just told {_host()}.")
+            _spawn((signals, model, [first] + _back_and_forth("shadow", room_manager.WIND_DOWN_AFTER),
+                    _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
+        elif room.grant_clapback("shadow", line, turn, "User", about_other=about):
             # She took a shot at Lumi: Lumi gets one straight back once Lux has been heard.
             _spawn((signals, model, [("lumi", clapback_instruction("Lux", line), room_manager.SNIPE, "Lux")],
                     _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
@@ -421,3 +475,63 @@ def banter(signals, model: str, topic: str = "", lines: int = BANTER_LINES,
     _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block,
            banter=True)
     return ""
+
+
+# ---- the stream room: dead air ----
+def ready_for_dead_air(signals) -> bool:
+    """Nothing else is going on: Duo on, the stream room on, nobody speaking, typing or writing,
+    no exchange running, not Gaming Mode or Do Not Disturb, Lux not switched off."""
+    from modules import gaming_mode
+    return (stream_on() and shadow.duo_on() and os.environ.get("LUMI_SHADOW", "1") != "0"
+            and not running() and not _busy(signals)
+            and not getattr(signals, "AI_thinking", False) and not getattr(signals, "human_speaking", False)
+            and not getattr(signals, "do_not_disturb", False) and not gaming_mode.is_enabled()
+            and not room_manager.ROOM.user_active())
+
+
+def _dead_air_model() -> str:
+    try:
+        from modules import router
+        m = router.mouth()
+        if m is not None:
+            return m.model
+    except Exception:
+        pass
+    from constants import FAST_MODEL_ENABLED, FAST_MODEL_NAME, MODEL_NAME
+    return FAST_MODEL_NAME if FAST_MODEL_ENABLED else MODEL_NAME
+
+
+def dead_air(signals, model: Optional[str] = None, chat_fn: Optional[Callable] = None,
+             roll: Optional[float] = None, block: bool = True) -> None:
+    """Nobody has spoken for a while: one of them starts talking (to her sister, or pulling you
+    back in), and they go back and forth until it winds down."""
+    r = random.random() if roll is None else roll
+    first = "lumi" if r < 0.5 else "shadow"
+    other = "shadow" if first == "lumi" else "lumi"
+    host = _host()
+    target = "User" if (r * 2) % 1 < room_manager.USER_SHARE else NAMES[other]
+    opener = (first, room_manager.DEAD_AIR_TEXT.format(host=host, other=NAMES[other]), room_manager.REPLY, target)
+    turns = [opener] + _back_and_forth(other, room_manager.WIND_DOWN_AFTER)
+    print(f"\033[90m[Duo] dead air: {NAMES[first]} starts talking\033[0m")
+    _spawn((signals, model or _dead_air_model(), turns, _start(), getattr(signals, "speech_epoch", 0),
+            _users(signals), chat_fn), block)
+
+
+def user_activity(signals=None) -> None:
+    """You're typing or started talking: no new line from them (the one playing finishes;
+    talking over it is a barge-in, which stops it)."""
+    room_manager.ROOM.note_user_activity()
+    if running():
+        stop()
+
+
+from modules.module import Module  # noqa: E402
+
+
+class DuoStream(Module):
+    """Runs room_manager.dead_air_monitor: the stream room's dead-air filler."""
+
+    async def run(self):
+        if not self.enabled or not stream_on():
+            return
+        await room_manager.dead_air_monitor(self.signals, ready_for_dead_air, lambda s: dead_air(s))
