@@ -433,7 +433,7 @@ class HITLServer:
             return "speaking"
         if getattr(signals, "AI_tool", ""):
             return "tool_use"
-        if getattr(signals, "AI_thinking", False):
+        if getattr(signals, "AI_thinking", False) or getattr(signals, "duo_thinking", ""):
             return "thinking"
         return "idle"
 
@@ -446,6 +446,16 @@ class HITLServer:
         if state == "tool_use":
             from modules import tool_status
             msg["tool"] = tool_status.describe(getattr(signals, "AI_tool", ""))
+        if state == "thinking":
+            # Who is thinking: Lux or Lumi writing a Duo line, else whoever answers you.
+            who = getattr(signals, "duo_thinking", "")
+            if not who:
+                try:
+                    from modules import shadow
+                    who = "shadow" if shadow.active() else "lumi"
+                except Exception:
+                    who = "lumi"
+            msg["speaker"] = who
         return msg
 
     def _on_signals(self, signals) -> None:

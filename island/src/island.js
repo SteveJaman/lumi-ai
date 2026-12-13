@@ -77,6 +77,7 @@
   let ws = null, ready = false, retry = 500, reconnectTimer = null, lastClose = 0;
   let conn = 'connecting';         // connecting | online | offline
   let lumiState = 'idle';          // idle | thinking | tool_use | speaking
+  let thinker = null;              // who is thinking ("lumi" / "shadow"), from lumi_status
   let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
   // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
   // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
@@ -422,7 +423,12 @@
         if (msg.source !== 'island' && !focus.running) feed(msg.ok ? `Lumi learned ${msg.file} · ${msg.chunks} passages` : `Couldn't learn ${msg.file}: ${msg.error}`, 1, msg.ok ? 'ok' : 'error');
         break;
       case 'lumi_status':
-        if (STATUS_TEXT[msg.state]) { lumiState = msg.state; lumiTool = msg.tool || null; render(); }
+        if (STATUS_TEXT[msg.state]) {
+          lumiState = msg.state; lumiTool = msg.tool || null;
+          thinker = msg.state === 'thinking' ? (msg.speaker || null) : null;
+          if (thinker) petSpeaker({ speaker: thinker, done: false });   // Duo: her face, thinking
+          render();
+        }
         break;
       case 'pet_place':
         petPlace(msg);
@@ -977,11 +983,14 @@
     const el = $('msgs');
     const has = el.querySelector('.typing');
     const want = (lumiState === 'thinking' || lumiState === 'tool_use') && conn === 'online';
+    const face = (thinker ? thinker === 'shadow' : document.documentElement.classList.contains('shadow'))
+      ? 'lux.png' : 'lumi-avatar.png';
+    if (want && has) { const im = has.querySelector('img'); if (im && !im.src.endsWith(face)) im.src = face; }
     if (want && !has) {
       const row = document.createElement('div');
       row.className = 'm assistant typing pop';
       const img = document.createElement('img'); img.alt = '';
-      img.src = document.documentElement.classList.contains('shadow') ? 'lux.png' : 'lumi-avatar.png';
+      img.src = face;
       const body = document.createElement('div'); body.className = 'mb';
       const b = document.createElement('div'); b.className = 'bub';
       b.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));

@@ -38,27 +38,33 @@ NAMES = {"user": "User", "lumi": "Lumi", "shadow": "Lux"}
 # How each turn type is asked for, and how much of a reply is kept (sentences, words).
 TURN_TEXT = {
     BACKCHANNEL: "React in one to three words only, like \"mm\", \"oh?\", \"ha, fair\" or \"ugh, fine\".",
-    SNIPE: "One short, sharp sentence only.",
+    SNIPE: "One quick, snarky sentence. Feel free to interrupt or talk over the other sister.",
     MONOLOGUE: ("You are assigned a MONOLOGUE. You MUST write between 3 and 6 sentences. Even if you are "
                 "refusing the user's request, you must explain WHY in a rambling, 3-6 sentence monologue."),
-    REPLY: "One or two short sentences, only your line.",
+    REPLY: "Reply naturally. You can use 1 to 3 sentences depending on how much you have to say. Only your line.",
 }
 TOO_SHORT = ("Your response was too short. Expand on your thought to at least 3 sentences. "
              "Carry on from where you stopped; don't repeat what you already said.")
+TOO_SHORT_REPLY = ("That was very short. Say a little more: a sentence or two, in your own voice. "
+                   "Don't repeat what you said.")
 MIN_MONOLOGUE = 3
-CLAPBACKS = 1          # direct clap-backs allowed per message from you: Lux snipes Lumi, Lumi snipes back, then you
-LIMITS = {BACKCHANNEL: (1, 3), SNIPE: (1, 25), MONOLOGUE: (6, 140), REPLY: (2, 45)}
+CLAPBACKS = 3          # direct clap-backs per message from you: they can argue a few rounds before it's your turn
+# (max sentences, max words) kept of each turn type. REPLY keeps 3 sentences, matching its prompt.
+LIMITS = {BACKCHANNEL: (1, 3), SNIPE: (1, 35), MONOLOGUE: (6, 180), REPLY: (3, 60)}
+SHORT_REPLY_WORDS = 5  # a REPLY under this many words is asked once for a little more; anything longer stands
+MIN_MONOLOGUE_RETRY = 2  # a MONOLOGUE is sent back only when it's a single sentence
 
 # ---- the stream room ----
-# Neuro-and-Evil sized: a reply, maybe a jab back, sometimes a closer, then it's your turn.
+# Neuro-and-Evil sized: a reply, then they bounce off each other for a few lines, then it's
+# your turn. A shot at the other sister always earns an answer (CLAPBACKS a message from you).
 DEAD_AIR_S = 20.0       # nobody has said anything for this long: one of them starts talking
 RELOCK_S = 60.0         # after a wound-down exchange, this much quiet before the next
-WIND_DOWN_AFTER = 3     # lines without you at most (counting Lumi's reply): the last is a closer
-CONTINUE_CHANCE = 0.4   # after two lines, the chance a third (the closer) comes at all
+WIND_DOWN_AFTER = 5     # lines without you at most (Lumi's reply + two each): the last is a closer
+CONTINUE_CHANCE = 0.7   # past two lines, the chance each next one comes when nobody was provoked
 TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
 MAX_UNANSWERED = 2      # dead-air exchanges in a row you didn't answer: then they wait for you
 # The hidden counter (never shown to the model or the chat): no rapid fire.
-MAX_LINES_PER_MIN = 5   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
+MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
 LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
 CHIME_COOLDOWN_S = 15.0 # after an exchange, this long before Lux chimes in on Lumi's reply again
 USER_SHARE = 0.5        # after the other sister spoke: aim at you half the time, at her the rest
@@ -130,6 +136,7 @@ class RoomState:
         self.last_speaker = ""          # "user", "lumi" or "shadow"
         self.last_text = ""
         self.last_turn = ""
+        self.last_target = ""           # who the last line was aimed at ("User", "Lumi", "Lux")
         self.heard = {"lumi": "", "shadow": ""}   # what each has heard of the other's line so far
         self.clapbacks = 0              # direct clap-backs since you last spoke
         self.current_topic = ""
@@ -142,12 +149,13 @@ class RoomState:
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
-                  now: Optional[float] = None) -> None:
+                  now: Optional[float] = None, target: str = "") -> None:
         """A line was said (by "user", "lumi" or "shadow") with this turn type."""
         now = time.time() if now is None else now
         with self.lock:
             self.heat = min(1.0, self.heat * 0.6 + hostility(text))
             self.last_speaker, self.last_text, self.last_turn = speaker, text or "", turn
+            self.last_target = target
             self.last_activity = now
             if speaker == "user":
                 self.clapbacks = 0
@@ -235,10 +243,17 @@ class RoomState:
         return (rng or random).uniform(*LINE_GAP_S)
 
     def wraps_up_early(self, roll: Optional[float] = None) -> bool:
-        """After two lines without you, most exchanges just end there (1 - CONTINUE_CHANCE):
-        the room locks and waits for you."""
+        """Past two lines without you an exchange may end (1 - CONTINUE_CHANCE each line): the
+        room locks and waits for you. Not while the last line was a shot at the other sister and
+        clap-backs are left (CLAPBACKS): she gets to answer it."""
         if self.ai_streak < 2 or self.locked:
             return False
+        if self.last_speaker in ("lumi", "shadow") and self.clapbacks < CLAPBACKS:
+            other = "shadow" if self.last_speaker == "lumi" else "lumi"
+            if aims_at(self.last_text, self.last_target, other):
+                with self.lock:
+                    self.clapbacks += 1
+                return False
         if (random.random() if roll is None else roll) < CONTINUE_CHANCE:
             return False
         with self.lock:

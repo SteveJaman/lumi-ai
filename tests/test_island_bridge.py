@@ -420,7 +420,7 @@ def test_tool_use_status_names_the_tool_kind_but_never_its_arguments():
             assert (await recv(ws, "lumi_status"))["tool"]["kind"] == "music"
             e.sig.AI_tool = ""
             back = await recv(ws, "lumi_status")
-            assert back == {"type": "lumi_status", "state": "thinking"}
+            assert back == {"type": "lumi_status", "state": "thinking", "speaker": "lumi"}
             e.sig.AI_thinking = False
             assert (await recv(ws, "lumi_status"))["state"] == "idle"
             # a client that connects mid-tool hears it straight away

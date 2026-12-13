@@ -46,7 +46,8 @@ that is echoed back:
                                       labelled with its kind (guessed from the text if absent)
 
 Server -> client (pushed, never polled):
-    lumi_status {state, tool?}     idle / thinking / tool_use / speaking; tool = {tool, kind, label}
+    lumi_status {state, tool?, speaker?}  idle / thinking / tool_use / speaking; tool = {tool, kind, label};
+                                   speaker ("lumi" / "shadow") while thinking: who is writing
                                    (modules/tool_status.py) while one runs, never its arguments
     lumi_mode {gaming}             Gaming Mode toggled
     chat_message {message}         a message was added to the chat

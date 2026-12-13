@@ -117,7 +117,10 @@ only):
 
 In Duo the pet is whoever is talking: Lux while her line plays, Lumi while hers does, and when
 one finishes it turns to the other sister. That's a quick swap with no bubble. Each line tells
-the pet who is speaking (`desktop_pet.speaker`, Island `pet_speaker`).
+the pet who is speaking (`desktop_pet.speaker`, Island `pet_speaker`). While one of them is
+writing her line the pet shows her face with the "Thinking…" bubble, and the Island chat's
+typing dots carry her avatar: `lumi_status` "thinking" names the `speaker`, from
+`signals.duo_thinking` (set by `duo.say`).
 
 ## When Lux is on
 
