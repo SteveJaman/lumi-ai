@@ -158,6 +158,7 @@ def test_a_message_that_starts_with_filler_still_reaches_lux():
     assert duo.addressed_to_shadow("well Lux please tell me more about your backstory")
     assert duo.addressed_to_shadow("so lux what do you think")
     assert not duo.addressed_to_shadow("Lumi, tell Lux hi") and not duo.addressed_to_shadow("luxury cars rule")
+    assert not duo.addressed_to_shadow("Lux is right") and duo.said_to({"role": "user", "content": "Lux is right"}) != "shadow"
 
 
 def test_typing_stops_their_next_line(sig):
@@ -253,3 +254,58 @@ def test_lines_wait_for_the_last_one_to_be_spoken_then_a_beat(sig, monkeypatch):
         return types.SimpleNamespace(content="Hello yourself, Lumi.")
     duo.after_reply(sig, "m", "Hello.", chat_fn=chat, block=True)
     assert asked_at and asked_at[0] - ended["at"] >= 0.29   # heard to the end, then a beat
+
+
+# ── who said what, to whom ──
+def _talk():
+    return [{"role": "user", "content": "hey both, how's it going?"},
+            {"role": "assistant", "content": "Fine. You look tired."},
+            {"role": "assistant", "content": "she's lying, she's bored.", "source": "duo", "speaker": "shadow",
+             "to": "lumi"},
+            {"role": "user", "content": "well Lux, what's your backstory?"},
+            {"role": "assistant", "content": "Long story.", "source": "duo", "speaker": "shadow", "to": "user"}]
+
+
+def test_every_line_is_attributed_to_a_speaker_and_an_addressee(sig):
+    a = duo.attributed(_talk())
+    assert [(x["by"], x["to"]) for x in a] == [("user", "both"), ("lumi", "user"), ("shadow", "lumi"),
+                                               ("user", "shadow"), ("shadow", "user")]
+
+
+def test_each_sister_sees_the_chat_from_her_own_side(sig):
+    lumi = duo.transcript(_talk(), "Anthony", viewer="lumi").splitlines()
+    assert lumi[0] == "Anthony (to both of you): hey both, how's it going?"
+    assert lumi[1] == "You (to Anthony): Fine. You look tired."
+    assert lumi[2] == "Lux (to you): she's lying, she's bored."
+    lux = duo.transcript(_talk(), "Anthony", viewer="shadow").splitlines()
+    assert lux[2] == "You (to Lumi): she's lying, she's bored." and lux[3].startswith("Anthony (to you):")
+
+
+def test_the_last_line_note_names_the_real_speaker(sig):
+    h = _talk()[:3]
+    note = duo.last_line_note(h, "Anthony", "lumi")
+    assert note.startswith("The last line was said by Lux, to you.") and "not Anthony" in note
+    assert duo.last_line_note(h, "Anthony", "shadow") == "The last line was yours."
+
+
+def test_duo_lines_keep_who_they_were_for(sig):
+    rm.ROOM.note_line("user", "hi")
+    rm.ROOM.note_main_reply("Hi.", long_ask=False)
+    sig.history += [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hi."}]
+    asked = []
+    duo.after_reply(sig, "m", "Hi.", chat_fn=scripted(["Ugh, Lumi, stop being nice."], asked), block=True)
+    assert sig.history[-1]["to"] in ("user", "lumi")
+    assert "Lumi said it, not Anthony" in asked[0][1]["content"] or "said by Lumi" in asked[0][1]["content"]
+    assert "only the lines labelled Anthony are from Anthony" in asked[0][0]["content"]
+
+
+def test_lumi_reads_lux_as_lux_and_you_as_you(sig):
+    from modules.prompter import _label_duo_message
+    lux = {"role": "assistant", "content": "she's bored.", "source": "duo", "speaker": "shadow", "to": "lumi"}
+    out = dict(lux)
+    assert _label_duo_message(out, lux) == "user"
+    assert out["content"] == "(Lux, your little sister, not Anthony, said to you: she's bored.)"
+    you = {"role": "user", "content": "lux, be nice"}
+    out = dict(you)
+    _label_duo_message(out, you)
+    assert out["content"] == "(Anthony, to Lux:) lux, be nice"

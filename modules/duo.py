@@ -32,7 +32,7 @@ BANTER_LINES = 6
 MAX_WORDS = 45
 _ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay|well|so|um+|uh+|oh|and|but|alright|now)[\s,]+){0,2}"
                         r"(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|"
-                        r"could|would|will|tell|you|your|please|pls|explain|say|talk|give|show|is|did)\b)",
+                        r"could|would|will|tell|you|your|please|pls|explain|say|talk|give|show)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
 _active = {"n": 0}                # conversations running now
@@ -56,18 +56,88 @@ def speaker_of(msg: Dict[str, Any]) -> str:
     return "shadow" if msg.get("speaker") == "shadow" else "lumi"
 
 
-def transcript(history: List[Dict[str, Any]], host: str, n: int = 10) -> str:
-    lines = []
+# ---- who said what, to whom ----
+# Every chat line in Duo is attributed before either sister sees it: "user", "lumi" or
+# "shadow" said it, to "user", "lumi", "shadow" or "both". Duo lines store their addressee
+# (entry["to"], from the turn's target); your messages are read for a name; Lumi's own replies
+# are to you. Each sister then sees the conversation from her own side ("You (to Lux)",
+# "Lux (to you)", "Anthony (to both of you)"), so she never takes her sister for you.
+_TARGET_KEY = {"User": "user", "Lumi": "lumi", "Lux": "shadow"}
+_SKIP_SOURCES = ("command", "sdk_event", "watchdog_event", "announce_event", "stream")
+
+
+def said_by(msg: Dict[str, Any]) -> str:
+    """"user", "lumi" or "shadow" ("" for lines that aren't part of the conversation)."""
+    role = msg.get("role")
+    if role == "user":
+        return "user"
+    if role == "assistant":
+        return speaker_of(msg)
+    return ""
+
+
+def said_to(msg: Dict[str, Any]) -> str:
+    """Who a line was for: "user", "lumi", "shadow" or "both"."""
+    to = msg.get("to")
+    if to in ("user", "lumi", "shadow", "both"):
+        return to
+    if msg.get("role") == "user":
+        text = str(msg.get("content") or "")
+        if addressed_to_shadow(text):
+            return "shadow"
+        names = {n for n, pat in (("lumi", r"\blumi\b"), ("shadow", r"\blux\b")) if re.search(pat, text, re.I)}
+        if names == {"lumi"} and re.match(r"^\s*(?:\w+[\s,]+){0,2}lumi\b", text, re.I):
+            return "lumi"
+        return "both" if shadow.duo_on() or len(names) > 1 else "lumi"
+    return "user"                                   # her replies to you, unless stored otherwise
+
+
+def _name(key: str, host: str, viewer: str = "") -> str:
+    if viewer and key == viewer:
+        return "you"
+    if key == "both":
+        return "both of you" if viewer else "both of them"
+    return host if key == "user" else NAMES.get(key, key)
+
+
+def attributed(history: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """The conversation as {by, to, text}, oldest first."""
+    out = []
     for m in history:
-        role, text = m.get("role"), m.get("content")
-        if (role not in ("user", "assistant") or m.get("hidden") or not isinstance(text, str)
-                or m.get("source") in ("command", "sdk_event", "watchdog_event", "announce_event", "stream")):
+        text = m.get("content")
+        by = said_by(m)
+        if not by or m.get("hidden") or not isinstance(text, str) or m.get("source") in _SKIP_SOURCES:
             continue
-        who = host if role == "user" else NAMES[speaker_of(m)]
         text = re.sub(r"^\[(?:Shadow Lumi|Lux)\]\s*", "", text).strip()
         if text:
-            lines.append(f"{who}: {text[:400]}")
-    return "\n".join(lines[-n:])
+            out.append({"by": by, "to": said_to(m), "text": text})
+    return out
+
+
+def transcript(history: List[Dict[str, Any]], host: str, n: int = 10, viewer: str = "") -> str:
+    """The last n lines, each labelled with who said it and to whom; from `viewer`'s side
+    ("You (to Lux): ...") when given."""
+    lines = []
+    for a in attributed(history)[-n:]:
+        who = "You" if viewer and a["by"] == viewer else _name(a["by"], host)
+        lines.append(f"{who} (to {_name(a['to'], host, viewer)}): {a['text'][:400]}")
+    return "\n".join(lines)
+
+
+def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str:
+    """One line on who spoke last and to whom, so she answers the right person."""
+    lines = attributed(history)
+    if not lines:
+        return ""
+    last = lines[-1]
+    if last["by"] == viewer:
+        return "The last line was yours."
+    by = _name(last["by"], host)
+    to = _name(last["to"], host, viewer)
+    note = f"The last line was said by {by}, to {to}."
+    if last["by"] != "user":
+        note += f" {by} said it, not {host}: answer {by} as {by}."
+    return note
 
 
 def persona(speaker: str, host: str) -> str:
@@ -80,7 +150,9 @@ def persona(speaker: str, host: str) -> str:
     return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} ({'your big sister' if speaker == 'shadow' else 'your little sister'}, a "
             f"separate voice). Speak only your own line as {NAMES[speaker]}. Never write {other}'s or "
             f"{host}'s lines. Talk to {other} directly, as \"you\": when the topic is which of you, "
-            f"it means you and {other}, not {host}. Call {host} by name or \"they\".")
+            f"it means you and {other}, not {host}. Call {host} by name or \"they\". Every line below is "
+            f"labelled with who said it and to whom; only the lines labelled {host} are from {host}. "
+            f"Never take {other} for {host} or answer {other}'s words as if {host} said them.")
 
 
 def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
@@ -117,6 +189,7 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -> list:
     host = _host()
+    history = list(signals.history)
     system = persona(speaker, host)
     if target:
         system += "\n\n" + room_manager.target_line(target)
@@ -126,8 +199,8 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
             system += "\n" + room_manager.topic_line(room_manager.ROOM.current_topic)
     ask = room_manager.TURN_TEXT.get(turn, room_manager.TURN_TEXT[room_manager.REPLY])
     return [{"role": "system", "content": system},
-            {"role": "user", "content": f"The conversation so far:\n{transcript(list(signals.history), host)}\n\n"
-                                        f"{instruction} {ask}"}]
+            {"role": "user", "content": f"The conversation so far:\n{transcript(history, host, viewer=speaker)}\n\n"
+                                        f"{last_line_note(history, host, speaker)}\n{instruction} {ask}"}]
 
 
 def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[Callable] = None,
@@ -248,10 +321,14 @@ def _speak(signals, speaker: str, line: str) -> None:
         q.put(shadow.voice_line(line, shadow.voice_id()) if speaker == "shadow" else line)
 
 
-def post(signals, speaker: str, line: str, speak: bool = True) -> dict:
+def post(signals, speaker: str, line: str, speak: bool = True, to: str = "") -> dict:
+    """to: the turn's target ("User", "Lumi", "Lux"), kept on the entry so later turns know
+    who the line was for."""
     color = "\033[91m" if speaker == "shadow" else "\033[95m"
     print(f"\n\033[1m{color}{NAMES[speaker]}:\033[0m {line}")
     entry = {"role": "assistant", "content": line, "source": "duo"}
+    if to in _TARGET_KEY:
+        entry["to"] = _TARGET_KEY[to]
     if speaker == "shadow":
         entry["speaker"] = "shadow"
     signals.history.append(entry)
@@ -317,7 +394,7 @@ def _monologue(signals, speaker, model, instruction, chat_fn, target, alive):
         if not alive():
             return
         if state["entry"] is None:
-            state["entry"] = post(signals, speaker, sentence)
+            state["entry"] = post(signals, speaker, sentence, to=target)
             room_manager.ROOM.hear(other, sentence)
         else:
             state["entry"]["content"] = f"{state['entry']['content']} {sentence}"
@@ -378,7 +455,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
         else:
             line = say(speaker, signals, model, instruction, chat_fn, turn=turn, target=target)
             if line and alive():
-                post(signals, speaker, line)
+                post(signals, speaker, line, to=target)
         if not line or not alive():
             break
         room.note_line(speaker, line, turn, overlapped=overlapped)
@@ -477,7 +554,7 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
     line = say("shadow", signals, model, instruction, chat_fn,
                turn=turn, target="User")           # no reply delay: Lux answers at once
     if line:
-        post(signals, "shadow", line)
+        post(signals, "shadow", line, to="User")
         room.note_line("shadow", line, turn)
         room.note_extra()
         about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None

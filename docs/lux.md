@@ -53,6 +53,22 @@ Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Ta
 The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
 and `LUX.md` (0). That section is left out of Lux's prompt.
 
+## Who said what
+
+With three of you in one chat, every line is attributed before either sister sees it
+(`duo.attributed`): who said it (you, Lumi or Lux) and who it was for. Duo lines keep their
+target on the chat entry (`to`). Your messages are read for a name ("Lux, ..." is to her; no
+name in Duo is to both of them). Lumi's own replies are to you. Each sister sees the
+conversation from her side:
+
+    Anthony (to both of you): what are you two arguing about?
+    You (to Anthony): A technical discussion.
+    Lux (to you): she's lying, she's bored.
+
+She also gets a note on who spoke last and to whom ("The last line was said by Lux, to you.
+Lux said it, not Anthony"). In Lumi's own replies, Lux's lines read "(Lux, your little sister,
+not Anthony, said to you: ...)" and yours "(Anthony, to Lux:) ...".
+
 ## The stream room
 
 In Duo they act like two streamers with one viewer (you). It's on by default;
