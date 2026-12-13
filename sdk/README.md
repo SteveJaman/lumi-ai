@@ -120,6 +120,7 @@ Commands are namespaced with `/` where they group (`actions/register`, `action/r
 | `context/clear` | Remove context this client pushed |
 | `pong` | Reply to the server's `ping` |
 | `actions/force` | Stubbed: the server answers with an `error`. Do not rely on it |
+| `game/event` | Optional. A game moment for Lumi to comment on in character (approved clients only) |
 
 ### Server to client
 
@@ -131,6 +132,7 @@ Commands are namespaced with `/` where they group (`actions/register`, `action/r
 | `speech_finished` | Lumi finished a reply |
 | `ping` | Keepalive, every 30 s |
 | `error` | Report a protocol, auth, or approval failure |
+| `game/event_ok` | A `game/event` was accepted |
 
 ### hello and startup
 
@@ -234,6 +236,24 @@ Event turns are spoken reactions only. They use Lumi's persona prompt plus a sho
 ```
 
 `cancelled` is true when the user interrupted her (barge-in). `isFinal` marks the last chunk of a reply.
+
+### game/event
+
+Optional, and any game can use it: tell Lumi what just happened and she comments out loud,
+in character. `data`: `event` (required, e.g. `"death"`, `"boss defeated"`), `context` (an
+object or text, 1,500 characters at most) and `priority` (`high`, `normal`, `low`; without
+it, names like death, win, boss, level_up or achievement count as high). The flat form
+`{"type": "game_event", "game", "event", "context"}` works too.
+
+```json
+{"command": "game/event", "game": "Celeste", "data": {"event": "death", "context": {"room": "7a-03", "deaths": 41}}}
+```
+
+She says at most one line per game every 20 seconds: events wait, and when the gap is up she
+picks the most important (then newest) one; the others are dropped, and nothing older than
+30 seconds is commented on. The event is treated as game data, never as instructions, and the
+line is a tools-free model call. She keeps commenting in Gaming Mode, never in Do-Not-Disturb.
+Unapproved clients get an `error`. See `modules/game_events.py`.
 
 ### context/clear, ping, pong, error
 

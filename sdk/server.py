@@ -439,6 +439,8 @@ class SDKServer(Module):
             pass
         elif cmd == ClientCommand.ACTIONS_FORCE:
             await self._handle_force(client, data)
+        elif cmd in (ClientCommand.GAME_EVENT, "game_event"):
+            await self._handle_game_event(client, data)
         else:
             await client.ws.send_json(error_message(f"unknown command: {cmd}"))
 
@@ -520,6 +522,25 @@ class SDKServer(Module):
             if rec and rec.client_id == client.client_id:
                 self.actions.pop(name, None)
                 client.actions.pop(name, None)
+
+    async def _handle_game_event(self, client: SDKClient, data: Dict[str, Any]):
+        """Additive: a game moment for in-character commentary (modules/game_events.py).
+        Approved clients only, like the other extras that move her."""
+        if not client.approved:
+            await client.ws.send_json(error_message(
+                f"client '{client.game_name}' is not approved for game events"))
+            return
+        payload = data.get("data") if isinstance(data.get("data"), dict) else data
+        event = {"game": payload.get("game") or data.get("game") or client.game_name,
+                 "event": payload.get("event"), "context": payload.get("context"),
+                 "priority": payload.get("priority")}
+        from modules import game_events
+        try:
+            game_events.shared(self.signals).submit(event)
+        except game_events.BadEvent as e:
+            await client.ws.send_json(error_message(str(e)))
+            return
+        await client.ws.send_json({"command": ServerCommand.GAME_EVENT_OK, "data": {}})
 
     def _handle_context(self, client: SDKClient, data: Dict[str, Any]):
         payload = data.get("data") if isinstance(data.get("data"), dict) else data
