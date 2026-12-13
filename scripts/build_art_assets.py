@@ -140,7 +140,7 @@ def _lux_chibi(stem: str, side: int = 360) -> Image.Image:
 
 
 # Lumi's chat avatar, framed like Lux's: a close-up of her face from one of her scenes.
-LUMI_AVATAR_FROM = ("Scenes/Lumi_Sheet2_10_Scene_Hologram_Checklist.png", (95, 15, 275, 195))
+LUMI_AVATAR_FROM = ("Scenes/Lumi_Sheet2_10_Scene_Hologram_Checklist.png", (122, 12, 302, 192))
 
 
 def build_lumi_avatar() -> None:
