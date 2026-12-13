@@ -39,8 +39,16 @@ line written over the other one's voice like that makes it **chaotic**. A Duo mo
 each sentence is spoken as soon as it's written, and the other one hears the first sentence at
 once. Lux never waits before answering you.
 
+Turn types are enforced, not just asked for. A monologue that comes back under three sentences
+is sent back once ("Your response was too short…") and the extra sentences are added and spoken;
+that goes for Lumi's own answer to a story or explanation too, and a refusal still counts as her
+monologue, so Lux still snipes its ending. A snipe that's only filler ("Sure, sure sure.") is asked
+for again. When one sister takes a shot at the other (aimed at her, or naming her), or you set
+them against each other ("Lux, you're way better than Lumi"), the other one gets one snipe back
+before it's your turn again: one clap-back per message from you.
+
 Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Target: Lumi]` or
-`[Target: Lux]`: you right after you speak; after Lumi, Lux snipes at her (60%) or turns to you.
+`[Target: Lux]`: you right after you speak (and then she must answer you herself, never hand your request to her sister); after Lumi, Lux snipes at her (60%) or turns to you.
 
 The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
 and `LUX.md` (0). That section is left out of Lux's prompt.

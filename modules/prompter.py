@@ -2118,7 +2118,10 @@ class Prompter:
         if _shadow.duo_on() and messages and messages[0].get("role") == "system":
             # Duo: who this reply is aimed at (modules/room_manager.py). You just spoke, so you.
             from modules import room_manager
-            messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{room_manager.target_line('User')}"}
+            extra = room_manager.target_line("User")
+            if long_ok:                    # a story / explanation: she owes a monologue, even a refusal
+                extra += "\n" + room_manager.TURN_TEXT[room_manager.MONOLOGUE]
+            messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
         if long_ok:
             reply_cap = 700 if use_fast else 1400
         else:
@@ -2250,7 +2253,13 @@ class Prompter:
                 await asyncio.sleep(pause)
         reply = await self._run_chat_request(req, latest_user_text, tier)
         if duo_room and isinstance(reply, str):
-            room_manager.ROOM.note_main_reply(reply, bool(req.get("max_sentences") is None))
+            long_ask = req.get("max_sentences") is None
+            if long_ask and reply.strip():
+                # An assigned monologue under three sentences: ask once more for the rest.
+                more = await asyncio.get_running_loop().run_in_executor(
+                    None, duo.expand_reply, self.signals, req["model"], reply)
+                reply = f"{reply} {more}".strip() if more else reply
+            room_manager.ROOM.note_main_reply(reply, long_ask)
         try:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
         except Exception as e:

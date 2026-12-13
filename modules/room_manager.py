@@ -31,9 +31,14 @@ NAMES = {"user": "User", "lumi": "Lumi", "shadow": "Lux"}
 TURN_TEXT = {
     BACKCHANNEL: "React in one to three words only, like \"mm\", \"oh?\", \"ha, fair\" or \"ugh, fine\".",
     SNIPE: "One short, sharp sentence only.",
-    MONOLOGUE: "Take the floor: three to six sentences, a real little speech or story with an ending.",
+    MONOLOGUE: ("You are assigned a MONOLOGUE. You MUST write between 3 and 6 sentences. Even if you are "
+                "refusing the user's request, you must explain WHY in a rambling, 3-6 sentence monologue."),
     REPLY: "One or two short sentences, only your line.",
 }
+TOO_SHORT = ("Your response was too short. Expand on your thought to at least 3 sentences. "
+             "Carry on from where you stopped; don't repeat what you already said.")
+MIN_MONOLOGUE = 3
+CLAPBACKS = 1          # direct clap-backs allowed per message from you: Lux snipes Lumi, Lumi snipes back, then you
 LIMITS = {BACKCHANNEL: (1, 3), SNIPE: (1, 25), MONOLOGUE: (6, 140), REPLY: (2, 45)}
 
 _INSULT = re.compile(r"\b(dumb|stupid|idiot|shut up|loser|lame|cringe|clown|baby|whatever|liar|wrong|"
@@ -49,6 +54,19 @@ def hostility(text: str) -> float:
     h += 0.1 if "!" in t else 0.0
     h += 0.15 if 0 < len(t.split()) < 8 else 0.0
     return h
+
+
+_OTHER_WORDS = {"lumi": r"\b(lumi|big sis|sis|nee-?nee|the good one|voidwright)\b",
+                "shadow": r"\b(lux|little sis(ter)?|the brat|the baby)\b"}
+
+
+def aims_at(line: str, target: str, other: str) -> bool:
+    """The line is a shot at `other` ("lumi" or "shadow"): aimed at her, or naming her."""
+    return target == NAMES[other] or bool(re.search(_OTHER_WORDS[other], line or "", re.I))
+
+
+def sentences(text: str) -> int:
+    return _sentences(text)
 
 
 def _sentences(text: str) -> int:
@@ -70,6 +88,7 @@ class RoomState:
         self.last_text = ""
         self.last_turn = ""
         self.heard = {"lumi": "", "shadow": ""}   # what each has heard of the other's line so far
+        self.clapbacks = 0              # direct clap-backs since you last spoke
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
@@ -80,6 +99,7 @@ class RoomState:
             self.heat = min(1.0, self.heat * 0.6 + hostility(text))
             self.last_speaker, self.last_text, self.last_turn = speaker, text or "", turn
             if speaker == "user":
+                self.clapbacks = 0
                 return
             if turn == MONOLOGUE:
                 self.last_monologue_at = now
@@ -94,9 +114,9 @@ class RoomState:
                 self.pacing_state = CHAOTIC if overlapped else NORMAL
 
     def note_main_reply(self, text: str, long_ask: bool) -> str:
-        """Lumi's own answer to you: a monologue when the turn asked for one and got three or more
-        sentences, else a reply. Returns the turn type."""
-        turn = MONOLOGUE if long_ask and _sentences(text) >= 3 else REPLY
+        """Lumi's own answer to you: a monologue whenever the turn asked for one (a story, an
+        explanation), even one she refused at length; else a reply. Returns the turn type."""
+        turn = MONOLOGUE if long_ask else REPLY
         self.note_line("lumi", text, turn)
         return turn
 
@@ -123,6 +143,19 @@ class RoomState:
         if speaker == "shadow":
             return "Lumi" if (random.random() if roll is None else roll) < 0.6 else "User"
         return "Lux"
+
+    def grant_clapback(self, speaker: str, line: str, turn: str, target: str, about_other: bool = False) -> bool:
+        """Ping-pong: a snipe aimed at the other sister earns her one snipe back (CLAPBACKS per
+        message from you), so "Lux snipes Lumi -> Lumi snipes Lux -> your turn". about_other: you
+        were talking about the other sister ("Lux, you're better than Lumi"), so she answers too."""
+        if speaker not in ("lumi", "shadow") or turn not in (SNIPE, REPLY):
+            return False
+        other = "lumi" if speaker == "shadow" else "shadow"
+        with self.lock:
+            if self.clapbacks >= CLAPBACKS or not (about_other or aims_at(line, target, other)):
+                return False
+            self.clapbacks += 1
+            return True
 
     def waits_for_full_line(self) -> bool:
         """REFLECTIVE: the next speaker waits until the monologue has been spoken to the end.
@@ -164,8 +197,11 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
 
 
 def target_line(target: str) -> str:
-    who = {"User": "the person you're talking with", "Lumi": "Lumi", "Lux": "Lux"}.get(target, target)
-    return f"[Target: {target}] Aim this line at {who}."
+    if target == "User":
+        return ("[Target: User] If the target is User, you MUST answer the user's prompt. You may use the "
+                "other AI as an insult, but you cannot delegate the user's request to the other AI unless "
+                "explicitly told to.")
+    return f"[Target: {target}] Aim this line at {target}, directly, as \"you\"."
 
 
 # ---- per-persona reply delay (LUMI.md / LUX.md `## Duo Pacing`) ----

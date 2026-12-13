@@ -146,10 +146,78 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
             tail = clean(sent["buf"], speaker, host, room_manager.SNIPE)
             if tail:
                 on_sentence(tail)
+        if turn == room_manager.SNIPE and _is_filler(line):
+            # "Sure, sure sure." is her catchphrase, not a snipe: ask once for a real line.
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": "That's filler. Give the actual comeback: one sentence "
+                                                            "that answers what was said, no \"sure\"."}]
+            better = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = better if better and not _is_filler(better) else line
+        if turn == room_manager.MONOLOGUE and line and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE:
+            more = _expand(messages, line, speaker, chat_fn)
+            for sentence in _split(more):
+                if on_sentence:
+                    on_sentence(sentence)
+            line = f"{line} {more}".strip() if more else line
         return line
     except Exception as e:
         print(f"\033[90m[Duo] {NAMES[speaker]} had nothing: {type(e).__name__}: {e}\033[0m")
         return ""
+
+
+_FILLER = re.compile(r"^(?:\W*(?:sure|whatever|ok(?:ay)?|fine|mhm|yeah|uh-?huh|right|lux|lumi|big sis)\W*)+$", re.I)
+
+
+def _is_filler(line: str) -> bool:
+    return bool(_FILLER.match(line or ""))
+
+
+def _split(text: str) -> list:
+    return [s for s in _SENTENCE_END.split((text or "").strip()) if s.strip()]
+
+
+def _expand(messages: list, line: str, speaker: str, chat_fn: Callable) -> str:
+    """An assigned monologue came back under three sentences: ask once more for the rest
+    (room_manager.TOO_SHORT). Returns only the new sentences."""
+    need = room_manager.MIN_MONOLOGUE - room_manager.sentences(line)
+    msgs = messages + [{"role": "assistant", "content": line},
+                       {"role": "user", "content": room_manager.TOO_SHORT}]
+    try:
+        more = getattr(chat_fn(msgs), "content", "") or ""
+    except Exception as e:
+        print(f"\033[90m[Duo] couldn't stretch the monologue: {type(e).__name__}\033[0m")
+        return ""
+    more = clean(more, speaker, _host(), room_manager.MONOLOGUE)
+    said = {s.strip().lower() for s in _split(line)}
+    kept = [s for s in _split(more) if s.strip().lower() not in said]     # no repeats
+    room = room_manager.LIMITS[room_manager.MONOLOGUE][0] - room_manager.sentences(line)
+    return " ".join(kept[:max(need, room)])
+
+
+def expand_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = None) -> str:
+    """Lumi's own answer to a story/explain ask in Duo came back under three sentences: get the
+    rest, add it to her chat message and speak it. Returns the added text ('' if none)."""
+    if room_manager.sentences(reply) >= room_manager.MIN_MONOLOGUE:
+        return ""
+    if chat_fn is None:
+        from modules.llm_providers import chat_sync
+        chat_fn = lambda m: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
+                                      options={"temperature": 0.9, "num_predict": 260})
+    messages = _messages("lumi", signals, "Answer the user's last message.", room_manager.MONOLOGUE, "User")
+    more = _expand(messages, reply, "lumi", chat_fn)
+    if not more:
+        return ""
+    for m in reversed(list(signals.history)):
+        if m.get("role") == "assistant" and m.get("speaker") != "shadow":
+            m["content"] = f"{m['content']} {more}".strip()
+            break
+    save = getattr(signals, "save_history", None)
+    if save:
+        save()
+    for sentence in _split(more):
+        _speak(signals, "lumi", sentence)
+    print(f"\033[90m[Duo] Lumi's monologue was short; she went on: {more}\033[0m")
+    return more
 
 
 def _speak(signals, speaker: str, line: str) -> None:
@@ -240,7 +308,10 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
     said = 0
     room = room_manager.ROOM
     alive = lambda: _alive(signals, ticket, epoch, users)   # noqa: E731
-    for i, (speaker, instruction) in enumerate(turns):
+    turns = list(turns)
+    i = 0
+    while i < len(turns):
+        speaker, instruction, *forced = turns[i]
         room.banter_budget = (len(turns) - i) if banter else None
         overlapped = False
         if room.waits_for_full_line():
@@ -248,8 +319,8 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
                 break
         else:
             overlapped = _busy(signals)
-        turn = room.decide_turn_type(speaker)
-        target = room.decide_target(speaker)
+        turn = forced[0] if forced else room.decide_turn_type(speaker)
+        target = forced[1] if len(forced) > 1 else room.decide_target(speaker)
         if turn == room_manager.MONOLOGUE:
             line = _monologue(signals, speaker, model, instruction, chat_fn, target, alive)
         else:
@@ -260,6 +331,15 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
             break
         room.note_line(speaker, line, turn, overlapped=overlapped)
         said += 1
+        if not banter and room.grant_clapback(speaker, line, turn, target):
+            other = "lumi" if speaker == "shadow" else "shadow"
+            back = (other, clapback_instruction(NAMES[speaker], line), room_manager.SNIPE, NAMES[speaker])
+            if i + 1 < len(turns) and turns[i + 1][0] == other:
+                turns[i + 1] = back                # her turn was coming anyway: make it the clap-back
+            else:
+                turns.insert(i + 1, back)
+            del turns[i + 2:]                      # then it's your turn
+        i += 1
     room.banter_budget = None
     return said
 
@@ -285,7 +365,19 @@ def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = N
     return True
 
 
-def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None) -> str:
+def clapback_instruction(name: str, line: str) -> str:
+    return (f"{name} just took a shot at you: \"{line[:200]}\". Fire straight back at her with a cutting "
+            f"comeback about what she actually said. Not \"sure\" or \"whatever\": a real line.")
+
+
+def _last_user_text(signals) -> str:
+    for m in reversed(list(signals.history)):
+        if m.get("role") == "user":
+            return str(m.get("content") or "")
+    return ""
+
+
+def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: bool = False) -> str:
     """The message was for her: she answers instead of Lumi."""
     stop()
     room = room_manager.ROOM
@@ -297,6 +389,11 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None) -> str:
     if line:
         post(signals, "shadow", line)
         room.note_line("shadow", line, turn)
+        about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None
+        if room.grant_clapback("shadow", line, turn, "User", about_other=about):
+            # She took a shot at Lumi: Lumi gets one straight back once Lux has been heard.
+            _spawn((signals, model, [("lumi", clapback_instruction("Lux", line), room_manager.SNIPE, "Lux")],
+                    _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
     return line
 
 

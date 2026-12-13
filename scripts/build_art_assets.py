@@ -4,6 +4,7 @@ Source: assets/branding/Lumi_Separated_Art_Assets/ (the full-size PNGs).
 Lux's come from assets/branding/Lux_Separated_Art_Assets/.
 Writes:
   web/Lux.png, island/src/lux.png       her chat avatar
+  web/Lumi-avatar.png, island/src/lumi-avatar.png   Lumi's, framed the same way
   site/art/*.webp                       website and README pictures
   web/stickers/*.webp                   chat stickers (names match modules/stickers.py)
   assets/branding/discord/stickers/     320 x 320 PNG Discord stickers
@@ -136,6 +137,17 @@ def _lux_chibi(stem: str, side: int = 360) -> Image.Image:
     pad = Image.new("RGBA", (out.width + 8, out.height + 8), (0, 0, 0, 0))
     pad.alpha_composite(out, (4, 4))
     return pad
+
+
+# Lumi's chat avatar, framed like Lux's: a close-up of her face from one of her scenes.
+LUMI_AVATAR_FROM = ("Scenes/Lumi_Sheet2_10_Scene_Hologram_Checklist.png", (95, 15, 275, 195))
+
+
+def build_lumi_avatar() -> None:
+    rel, box = LUMI_AVATAR_FROM
+    face = Image.open(os.path.join(SRC, rel)).convert("RGBA").crop(box).resize((256, 256), Image.LANCZOS)
+    for out in (os.path.join(ROOT, "web", "Lumi-avatar.png"), os.path.join(ROOT, "island", "src", "lumi-avatar.png")):
+        face.save(out, optimize=True)
 
 
 def build_lux(site: str, chat: str, disc: str) -> int:
@@ -278,6 +290,7 @@ def main() -> None:
         _fit(im, 320, 6).save(os.path.join(disc, "stickers", f"{name}.png"), optimize=True)
         _fit(im, 128, 2).save(os.path.join(disc, "emoji", f"{name}.png"), optimize=True)
     lux = build_lux(site, chat, disc)
+    build_lumi_avatar()
     print(f"{len(SITE_ART)} site pictures, {len(CHAT_STICKERS)} chat stickers, "
           f"{len(DISCORD)} Discord stickers and emoji; {lux} of each for Lux")
 
