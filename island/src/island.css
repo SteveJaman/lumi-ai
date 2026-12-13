@@ -920,7 +920,7 @@ html .island.peek .tab[aria-selected="true"]::after {
 .duo-seg button[aria-pressed="true"] { opacity: 1; background: var(--teal); color: #06121a; }
 .duo-seg button[data-mode="shadow"][aria-pressed="true"] { background: #ff4d5e; color: #fff; }
 .duo-seg button[data-mode="duo"][aria-pressed="true"] { background: linear-gradient(90deg, var(--teal), #ff4d5e); }
-.m.assistant.from-shadow > img { border-color: #ff4d5e; filter: hue-rotate(150deg) saturate(1.6); }
+.m.assistant.from-shadow > img { border-color: #ff4d5e; }
 .m.from-shadow .nm { color: #ff6b7a; }
 .m.from-shadow .bub { border-color: rgba(255,77,94,.55); }
 .m.assistant:not(.from-shadow) + .m.assistant.from-shadow, .m.assistant.from-shadow + .m.assistant:not(.from-shadow) { margin-top: 0; }

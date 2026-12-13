@@ -1150,9 +1150,10 @@ class DiscordClient(Module):
         if self.bot and not self.bot.is_closed():
             await self.bot.close()
 
-    def send_to_discord(self, text, user_id=None):
+    def send_to_discord(self, text, user_id=None, speaker=None):
         """Send her reply where the message came from: a reply to it (with a mood reaction),
-        or the /ask follow-up. Mood tags come off the text; the reaction carries the mood."""
+        or the /ask follow-up. Mood tags come off the text; the reaction carries the mood.
+        speaker "shadow" is Lux: her server emoji (lux_<mood>) if it has them, and now and then her sticker."""
         if not self.bot or not text:
             return
         payload_text = str(text)
@@ -1165,6 +1166,8 @@ class DiscordClient(Module):
                 self._last_mood = mood
             chunks = dx.split_message(dx.for_discord(payload_text))
             emoji = dx.reaction_for(mood)
+            lux = speaker == "shadow"
+            sticker = dx.lux_sticker_file(mood, payload_text) if lux else None
             try:
                 inter = route.get("interaction")
                 if inter is not None:
@@ -1187,6 +1190,10 @@ class DiscordClient(Module):
                         original = await channel.fetch_message(message_id)
                     except Exception:
                         original = None
+                if lux:                              # her own emoji, once uploaded to the server
+                    emojis = getattr(getattr(channel, "guild", None), "emojis", None) or ()
+                    own = next((e for e in emojis if e.name == dx.lux_art(mood)), None)
+                    emoji = own or emoji
                 for i, chunk in enumerate(chunks):
                     if i == 0 and original is not None:
                         await original.reply(chunk)
@@ -1194,6 +1201,11 @@ class DiscordClient(Module):
                         await channel.send(f"<@{user_id}> {chunk}")
                     else:
                         await channel.send(chunk)
+                if sticker:
+                    try:
+                        await channel.send(file=discord.File(sticker))
+                    except Exception:                # no permission to attach files
+                        pass
                 if emoji and original is not None:
                     try:
                         await original.add_reaction(emoji)

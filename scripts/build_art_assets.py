@@ -1,7 +1,9 @@
 """Rebuild Lumi's web art, chat stickers and Discord pack from the source art.
 
 Source: assets/branding/Lumi_Separated_Art_Assets/ (the full-size PNGs).
+Lux's come from assets/branding/Lux_Separated_Art_Assets/.
 Writes:
+  web/Lux.png, island/src/lux.png       her chat avatar
   site/art/*.webp                       website and README pictures
   web/stickers/*.webp                   chat stickers (names match modules/stickers.py)
   assets/branding/discord/stickers/     320 x 320 PNG Discord stickers
@@ -70,6 +72,65 @@ DISCORD = {
     "Sheet2_04_Chibi_Annoyed_Glare": "lumi_glare",
     "Sheet2_07_Chibi_Thinking_Dots": "lumi_hmm",
 }
+
+
+# ---- Lux (modules/shadow.py): the same kinds of pictures from her own art ----
+LUX_SRC = os.path.join(ROOT, "assets", "branding", "Lux_Separated_Art_Assets")
+# sticker name -> chibi; web/stickers/lux-<name>.webp and the Discord lux_<name>.png
+LUX_CHIBIS = {
+    "happy": "09_Plush_Hug",
+    "laughing": "03_Excited",
+    "smug": "13_Unimpressed_Chat",
+    "curious": "04_Confused",
+    "thinking": "16_Thinking_Question",
+    "annoyed": "11_Angry_Pout",
+    "sleepy": "15_Sleepy_Plush",
+    "flustered": "12_Flustered_Hearts",
+    "lost": "08_Question",
+    "angry": "01_Angry",
+    "frustrated": "05_Frustrated",
+    "surprised": "06_Surprised",
+    "shocked": "14_Shocked",
+    "gaming": "07_Gaming",
+    "cold": "10_Scarf_Cold",
+    "brb": "02_Sleepy_Plush",
+    "scarf": "17_Scarf_Standing",
+}
+LUX_SITE_ART = {
+    "full body sprites/Lux_FullBody_Arms_Crossed.png": "lux-standing",
+    "scene/Lux_Scene_Hugging_Lumi.png": "lux-and-lumi",
+    "scene/Lux_Scene_Finger_To_Lip.png": "lux-face",
+}
+LUX_SITE_MOODS = ("happy", "smug", "annoyed", "flustered", "gaming", "sleepy")
+AVATAR_FROM = "scene/Lux_Scene_Finger_To_Lip.png"
+
+
+def _lux_chibi(stem: str) -> Image.Image:
+    """A Lux chibi with room around it. Her cut-outs are tight, so without the margin `clean`
+    would take the hearts and "!!" at the edges for leftovers of a neighbouring picture."""
+    im = Image.open(os.path.join(LUX_SRC, "chibi stickers", f"Lux_Chibi_{stem}.png")).convert("RGBA")
+    room = Image.new("RGBA", (im.width + 40, im.height + 40), (0, 0, 0, 0))
+    room.alpha_composite(im, (20, 20))
+    return clean(room)
+
+
+def build_lux(site: str, chat: str, disc: str) -> int:
+    for name, stem in LUX_CHIBIS.items():
+        im = _lux_chibi(stem)
+        im.save(os.path.join(chat, f"lux-{name}.webp"), "WEBP", quality=90, method=6)
+        _fit(im, 320, 6).save(os.path.join(disc, "stickers", f"lux_{name}.png"), optimize=True)
+        _fit(im, 128, 2).save(os.path.join(disc, "emoji", f"lux_{name}.png"), optimize=True)
+    for rel, name in LUX_SITE_ART.items():
+        clean(Image.open(os.path.join(LUX_SRC, rel))).save(os.path.join(site, f"{name}.webp"), "WEBP", quality=90, method=6)
+    for name in LUX_SITE_MOODS:
+        _lux_chibi(LUX_CHIBIS[name]).save(os.path.join(site, f"lux-mood-{name}.webp"), "WEBP", quality=90, method=6)
+    face = Image.open(os.path.join(LUX_SRC, AVATAR_FROM)).convert("RGBA")
+    side = int(min(face.size) * 0.82)
+    left, top = (face.width - side) // 2, int(face.height * 0.08)
+    face = face.crop((left, top, left + side, top + side)).resize((256, 256), Image.LANCZOS)
+    for out in (os.path.join(ROOT, "web", "Lux.png"), os.path.join(ROOT, "island", "src", "lux.png")):
+        face.save(out, optimize=True)
+    return len(LUX_CHIBIS)
 
 
 def _pieces(alpha: Image.Image) -> list[list[tuple[int, int, int]]]:
@@ -192,8 +253,9 @@ def main() -> None:
         im = Image.open(os.path.join(SRC, "Chibi_Stickers", f"Lumi_{stem}.png")).convert("RGBA")
         _fit(im, 320, 6).save(os.path.join(disc, "stickers", f"{name}.png"), optimize=True)
         _fit(im, 128, 2).save(os.path.join(disc, "emoji", f"{name}.png"), optimize=True)
+    lux = build_lux(site, chat, disc)
     print(f"{len(SITE_ART)} site pictures, {len(CHAT_STICKERS)} chat stickers, "
-          f"{len(DISCORD)} Discord stickers and emoji")
+          f"{len(DISCORD)} Discord stickers and emoji; {lux} of each for Lux")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ modules/discordClient.py uses these; keeping them here lets them be tested witho
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 from typing import Iterable, List, Optional, Tuple
 
@@ -38,6 +40,9 @@ MOOD_EMOJI = {
 _STATUS_WORD = {"smug": "smug", "sarcastic": "a bit smug", "bored": "bored", "sleepy": "sleepy",
                 "yawning": "sleepy", "chuckling": "giggly", "laughing": "giggly"}
 
+_STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "assets", "branding", "discord", "stickers")
+
 _TAG = re.compile(r"\[([^\]\n]{1,40})\]")
 _KNOWN = set(MOOD_EMOJI) | {"break", "long-break", "emphasis", "in a hurry tone", "screaming",
                              "panting", "groaning", "snoring", "clear throat", "guilty", "ashamed",
@@ -58,6 +63,37 @@ def mood_of(text: str) -> Optional[str]:
 
 def reaction_for(tag: Optional[str]) -> Optional[str]:
     return MOOD_EMOJI.get((tag or "").lower())
+
+
+# Lux's pictures (assets/branding/discord, "lux_<mood>"): the mood tags that have one.
+_LUX_MOODS = {
+    "happy": ("happy", "delighted", "excited", "grateful", "hopeful", "optimistic", "moved"),
+    "laughing": ("laughing", "chuckling"),
+    "smug": ("confident", "proud", "sarcastic", "satisfied", "smug"),
+    "curious": ("curious", "surprised", "confused", "uncertain"),
+    "thinking": ("doubtful", "determined"),
+    "annoyed": ("angry", "frustrated", "upset", "disdainful", "contemptuous", "disgusted", "annoyed"),
+    "sleepy": ("bored", "yawning", "snoring", "relaxed", "sleepy"),
+    "flustered": ("embarrassed", "nervous", "ashamed"),
+}
+
+
+def lux_art(tag: Optional[str]) -> Optional[str]:
+    """The name of Lux's picture for a mood tag ("lux_smug"), or None."""
+    for name, tags in _LUX_MOODS.items():
+        if (tag or "").lower() in tags:
+            return f"lux_{name}"
+    return None
+
+
+def lux_sticker_file(tag: Optional[str], reply: str) -> Optional[str]:
+    """The sticker picture to send with one of her replies: about one tagged reply in three,
+    chosen by the text itself (as the web chat does)."""
+    name = lux_art(tag)
+    if not name or hashlib.sha1((reply or "").encode("utf-8")).digest()[0] % 3:
+        return None
+    path = os.path.join(_STICKER_DIR, f"{name}.png")
+    return path if os.path.isfile(path) else None
 
 
 def for_discord(text: str) -> str:

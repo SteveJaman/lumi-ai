@@ -10,6 +10,14 @@ the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`.
 
 `server-icon.png` (512 × 512) is the server icon: chibi Lumi on a mint glow, made to read as a circle.
 
+## Lux
+
+`lux_<name>.png` in both folders is the same set for Lux, from
+`../Lux_Separated_Art_Assets/`: happy, laughing, smug, curious, thinking, annoyed, sleepy,
+flustered, lost, angry, frustrated, surprised, shocked, gaming, cold, brb and scarf. Upload the
+emoji with their file names: when Lux answers in Discord she reacts with `lux_<mood>` if the
+server has it. Her stickers don't need uploading for her to send them (she attaches the picture).
+
 ## Upload
 
 1. In Discord, open the server menu, then **Server Settings**.

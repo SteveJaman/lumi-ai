@@ -1659,7 +1659,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
     const avatar = document.createElement('div');
     avatar.className = 'msg-avatar';
     const img = document.createElement('img');
-    img.src = '/web/Lumi.png';
+    img.src = fromShadow ? '/web/Lux.png' : '/web/Lumi.png';
     img.alt = '';
     img.onerror = () => {
       img.remove();
@@ -1774,14 +1774,26 @@ const STICKERS = {
   happy: 'happy', laughing: 'laughing', smug: 'smug', curious: 'curious',
   thinking: 'thinking', annoyed: 'annoyed', sleepy: 'sleepy', flustered: 'flustered',
   wave: 'waving', lost: 'confused', brb: 'be-right-back', 'yes-or-no': 'yes-or-no',
+  'lux-happy': 'happy', 'lux-laughing': 'laughing', 'lux-smug': 'smug', 'lux-curious': 'curious',
+  'lux-thinking': 'thinking', 'lux-annoyed': 'annoyed', 'lux-sleepy': 'sleepy', 'lux-flustered': 'flustered',
+  'lux-lost': 'confused', 'lux-angry': 'angry', 'lux-frustrated': 'frustrated', 'lux-surprised': 'surprised',
+  'lux-shocked': 'shocked', 'lux-gaming': 'gaming', 'lux-cold': 'cold', 'lux-brb': 'be-right-back',
+  'lux-scarf': 'bundled-up',
 };
+// The same mood in whoever's set is speaking: "happy" <-> "lux-happy".
+function stickerOf(name, lux) {
+  const plain = name.replace(/^lux-/, '');
+  if (lux) return STICKER_NAMES.has(`lux-${plain}`) ? `lux-${plain}` : name;
+  return STICKER_NAMES.has(plain) ? plain : name;
+}
 const STICKER_NAMES = new Set(Object.keys(STICKERS));
 
 // The sticker waiting in the composer until Send (one per message, like Discord).
 let _chatSticker = null;
 
 // Same text the server stores (modules/stickers.py message_with_sticker).
-function stickerLine(name) { return `*sends a ${STICKERS[name]} Lumi sticker*`; }
+function stickerWho(name) { return name.startsWith('lux-') ? 'Lux' : 'Lumi'; }
+function stickerLine(name) { return `*sends a ${STICKERS[name]} ${stickerWho(name)} sticker*`; }
 function messageWithSticker(text, name) {
   return text ? `${text}\n${stickerLine(name)}` : stickerLine(name);
 }
@@ -1820,15 +1832,16 @@ function _stickerHash(str) {
 // sticker with one; otherwise about one tagged reply in three gets one. The
 // choice comes from the reply's own text, so a redraw never changes it.
 function lumiStickerFor(msg, tags) {
-  if ((msg.role || 'assistant') !== 'assistant' || msg.streaming || msg.source) return null;
+  const lux = msg.speaker === 'shadow';
+  if ((msg.role || 'assistant') !== 'assistant' || msg.streaming || (msg.source && !lux)) return null;
   let pick = null;
   for (const t of tags) if (MOOD_STICKERS[t]) pick = MOOD_STICKERS[t];
   const i = state.history.indexOf(msg);
   const prev = i > 0 ? state.history[i - 1] : null;
   const answersSticker = !!(prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker));
-  if (answersSticker) return pick || prev.sticker;
+  if (answersSticker) return stickerOf(pick || prev.sticker, lux);
   if (!pick) return null;
-  return _stickerHash(String(msg.content || '')) % 3 === 0 ? pick : null;
+  return _stickerHash(String(msg.content || '')) % 3 === 0 ? stickerOf(pick, lux) : null;
 }
 
 function setupStickerPicker() {
@@ -1836,12 +1849,17 @@ function setupStickerPicker() {
   const box = $('#sticker-picker');
   if (!btn || !box) return;
   box.innerHTML = '';
+  let who = '';
   for (const [name, label] of Object.entries(STICKERS)) {
+    if (stickerWho(name) !== who) {
+      who = stickerWho(name);
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'sticker-set', textContent: who }));
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'sticker-option';
     b.setAttribute('role', 'menuitem');
-    b.title = label;
+    b.title = `${who}: ${label}`;
     b.innerHTML = `<img src="/web/stickers/${name}.webp" alt="${label}" loading="lazy">`;
     b.addEventListener('click', () => { close(); stageSticker(name); });
     box.appendChild(b);

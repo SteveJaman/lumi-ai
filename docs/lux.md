@@ -18,6 +18,16 @@ Each has her own name, avatar colour and bubble, and speaks in her own voice (pi
 beside the switch), one after the other. Every extra line is one short call on the model already
 loaded. `!duo` is host only. Code: `modules/duo.py`.
 
+## Her art and stickers
+
+Lux has her own avatar and 17 stickers, built by `python scripts/build_art_assets.py` from
+`assets/branding/Lux_Separated_Art_Assets/`.
+
+- **Chat (web and Island):** her messages use her face, and a tagged reply sometimes carries her
+  sticker. The web picker has a Lumi set and a Lux set.
+- **Discord:** her replies sometimes attach her sticker. If the server has emoji named
+  `lux_<mood>` (upload them from `assets/branding/discord/emoji/`), she reacts with those.
+
 ## Turning her on
 
 - `!lux_on` / `!lux_off` in chat, the **Lux** switch on Lumi Island's Home

@@ -5109,7 +5109,8 @@ class Prompter:
                             elif module.__class__.__name__ == "DiscordClient":
                                 user_id = getattr(self.signals, 'last_discord_user_id', None)
                                 if user_id:
-                                    module.send_to_discord(raw_reply, user_id=user_id)
+                                    module.send_to_discord(raw_reply, user_id=user_id,
+                                                           **({"speaker": "shadow"} if hers else {}))
                                     self.signals.last_discord_user_id = None
 
                         if hasattr(self.signals, "self_model"):

@@ -100,3 +100,19 @@ def test_web_chat_stages_stickers_instead_of_sending_them():
     assert "stageSticker(name)" in js
     # The page builds the same text the server stores, so the next poll matches.
     assert "`${text}\\n${stickerLine(name)}`" in js
+
+
+def test_lux_has_her_own_set():
+    assert sticker_text("lux-smug") == "*sends a smug Lux sticker*"
+    assert clean_sticker("lux-gaming") == "lux-gaming"
+    from modules import discord_extras as dx
+    assert dx.lux_art("sarcastic") == "lux_smug" and dx.lux_art("nothing") is None
+    sent = [dx.lux_sticker_file("happy", f"line {i}") for i in range(30)]
+    assert any(sent) and not all(sent)              # now and then, not every reply
+    for name in STICKERS:
+        if name.startswith("lux-"):
+            stem = name.replace("-", "_", 1)
+            for kind in ("stickers", "emoji"):
+                assert os.path.isfile(os.path.join(ROOT, "assets", "branding", "discord", kind, f"{stem}.png")), stem
+    island = open(os.path.join(ROOT, "island", "src", "island.js"), encoding="utf-8").read()
+    assert all(f"'{name}'" in island for name in STICKERS if name.startswith("lux-"))

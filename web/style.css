@@ -1211,6 +1211,9 @@ html[data-theme="dark"] .msg.user .msg-avatar {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
 }
 .sticker-picker[hidden] { display: none; }
+/* Two sets (Lumi, Lux): each under its name, and the picker scrolls. */
+.sticker-picker { max-height: min(380px, 55vh); overflow-y: auto; }
+.sticker-set { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--text-muted, inherit); padding: 2px 4px; }
 .sticker-option {
   width: 76px;
   height: 76px;
@@ -4837,7 +4840,6 @@ html:root .chat-scroll .msg-sticker { display: block; width: 150px; height: 150p
 .duo-talk, .duo-bar select { font: inherit; font-size: 12px; color: var(--text); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; max-width: 220px; }
 /* her other half: red, and never merged into Lumi's run of bubbles (or Lumi's into hers) */
 html:root .chat-scroll .msg.from-shadow .msg-avatar { border-color: #ff4d5e !important; box-shadow: 0 0 12px rgba(255, 77, 94, .45) !important; }
-.msg.from-shadow .msg-avatar img { filter: hue-rotate(150deg) saturate(1.6) brightness(.95); }
 .msg.from-shadow .msg-name { color: #ff6b7a; }
 html:root .chat-scroll .msg.from-shadow .msg-bubble { border-color: rgba(255, 77, 94, .55) !important; box-shadow: 0 0 0 1px rgba(255, 77, 94, .12), 0 4px 18px rgba(255, 77, 94, .12) !important; }
 html:root .chat-scroll .msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow,

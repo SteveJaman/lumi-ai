@@ -1,4 +1,4 @@
-"""Chat stickers: the Lumi sticker set shared by the web chat and the server.
+"""Chat stickers: the Lumi and Lux sticker sets ("lux-..." names are hers) shared by the web chat and the server.
 
 A sticker rides along with a message, the way Discord and iMessage do it: it waits
 in the composer and goes out with your words when you press Send. It is stored as an
@@ -24,6 +24,23 @@ STICKERS: dict[str, str] = {
     "lost": "confused",
     "brb": "be-right-back",
     "yes-or-no": "yes-or-no",
+    "lux-happy": "happy",
+    "lux-laughing": "laughing",
+    "lux-smug": "smug",
+    "lux-curious": "curious",
+    "lux-thinking": "thinking",
+    "lux-annoyed": "annoyed",
+    "lux-sleepy": "sleepy",
+    "lux-flustered": "flustered",
+    "lux-lost": "confused",
+    "lux-angry": "angry",
+    "lux-frustrated": "frustrated",
+    "lux-surprised": "surprised",
+    "lux-shocked": "shocked",
+    "lux-gaming": "gaming",
+    "lux-cold": "cold",
+    "lux-brb": "be-right-back",
+    "lux-scarf": "bundled-up",
 }
 
 
@@ -37,7 +54,8 @@ def clean_sticker(value) -> str | None:
 
 def sticker_text(name: str) -> str:
     """The message text stored for a sticker, e.g. ``*sends a happy Lumi sticker*``."""
-    return f"*sends a {STICKERS[name]} Lumi sticker*"
+    who = "Lux" if name.startswith("lux-") else "Lumi"
+    return f"*sends a {STICKERS[name]} {who} sticker*"
 
 
 def message_with_sticker(text: str, name: str) -> str:

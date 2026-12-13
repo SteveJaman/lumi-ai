@@ -816,7 +816,15 @@
   // Stickers, as in the web chat (web/app.js keeps the same lists): yours come from the message,
   // Lumi's from her mood, always when she answers one of yours, else on about a third of replies.
   const STICKER_NAMES = new Set(['happy', 'laughing', 'smug', 'curious', 'thinking', 'annoyed', 'sleepy',
-    'flustered', 'wave', 'lost', 'brb', 'yes-or-no']);
+    'flustered', 'wave', 'lost', 'brb', 'yes-or-no',
+    'lux-happy', 'lux-laughing', 'lux-smug', 'lux-curious', 'lux-thinking', 'lux-annoyed',
+    'lux-sleepy', 'lux-flustered', 'lux-lost', 'lux-angry', 'lux-frustrated', 'lux-surprised',
+    'lux-shocked', 'lux-gaming', 'lux-cold', 'lux-brb', 'lux-scarf']);
+  function stickerOf(name, lux) {                        // the same mood in the speaker's set
+    const plain = name.replace(/^lux-/, '');
+    if (lux) return STICKER_NAMES.has(`lux-${plain}`) ? `lux-${plain}` : name;
+    return STICKER_NAMES.has(plain) ? plain : name;
+  }
   const MOOD_STICKERS = {
     happy: 'happy', delighted: 'happy', excited: 'happy', grateful: 'happy',
     hopeful: 'happy', optimistic: 'happy', moved: 'happy',
@@ -829,7 +837,7 @@
     bored: 'sleepy', yawning: 'sleepy', snoring: 'sleepy', relaxed: 'sleepy',
     embarrassed: 'flustered', nervous: 'flustered', ashamed: 'flustered',
   };
-  const STICKER_LINE = /\s*\*sends an? [a-z -]+ Lumi sticker\*\s*$/i;   // the line a sticker adds for Lumi
+  const STICKER_LINE = /\s*\*sends an? [a-z -]+ (?:Lumi|Lux) sticker\*\s*$/i;   // the line a sticker adds for Lumi
   function stickerHash(str) {
     let h = 2166136261;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -842,9 +850,10 @@
     for (const t of tags) if (MOOD_STICKERS[t]) pick = MOOD_STICKERS[t];
     const i = msgs.indexOf(m);
     const prev = i > 0 ? msgs[i - 1] : null;
-    if (prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker)) return pick || prev.sticker;
+    const lux = m.speaker === 'shadow';
+    if (prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker)) return stickerOf(pick || prev.sticker, lux);
     if (!pick) return null;
-    return stickerHash(m.content) % 3 === 0 ? pick : null;
+    return stickerHash(m.content) % 3 === 0 ? stickerOf(pick, lux) : null;
   }
 
   function shownText(m, sticker) {
@@ -864,7 +873,7 @@
     body.className = 'mb';
     if (m.role === 'assistant') {
       const img = document.createElement('img');
-      img.src = 'lumi_poster.jpg'; img.alt = ''; img.draggable = false;
+      img.src = m.speaker === 'shadow' ? 'lux.png' : 'lumi_poster.jpg'; img.alt = ''; img.draggable = false;
       row.append(img);
       const name = document.createElement('div');
       name.className = 'nm';
