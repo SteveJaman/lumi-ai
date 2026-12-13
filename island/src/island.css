@@ -63,10 +63,11 @@ html, body { pointer-events: none; }
 .island.approval { width: 440px; height: 310px; border-radius: 0 0 26px 26px; border-color: color-mix(in srgb, var(--pink) 55%, var(--line-hi)); }
 .island.capture  { width: 440px; height: 96px;  border-radius: 0 0 22px 22px; border-color: color-mix(in srgb, var(--teal) 55%, var(--line-hi)); }
 .island.flash    { width: 330px; height: 46px;  border-radius: 0 0 22px 22px; }
+.island.karaoke  { width: 440px; height: 104px; border-radius: 0 0 24px 24px; border-color: color-mix(in srgb, var(--pink) 50%, var(--line-hi)); }
 
 /* Parts fade per state */
-.hdr, .apps, .ask, .qc, .notice { opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s linear 150ms, height var(--dur) var(--ease); }
-.peek .hdr, .open .hdr, .open .apps, .approval .ask, .capture .qc, .flash .notice, .open .notice.on { opacity: 1; visibility: visible; transition: opacity 200ms linear 100ms, visibility 0s, height var(--dur) var(--ease); }
+.hdr, .apps, .ask, .qc, .notice, .kara { opacity: 0; visibility: hidden; transition: opacity 150ms linear, visibility 0s linear 150ms, height var(--dur) var(--ease); }
+.peek .hdr, .open .hdr, .open .apps, .approval .ask, .capture .qc, .flash .notice, .open .notice.on, .karaoke .kara { opacity: 1; visibility: visible; transition: opacity 200ms linear 100ms, visibility 0s, height var(--dur) var(--ease); }
 
 /* ── Header ──────────────────────────────────────────────────── */
 
@@ -884,3 +885,16 @@ html.shadow {
   --line: rgba(255, 77, 94, 0.18) !important; --line-hi: rgba(255, 77, 94, 0.36) !important;
   --bg: rgba(16, 6, 10, 0.94) !important;
 }
+
+/* Karaoke (modules/karaoke.py): the sung words fill in, the next line waits below. */
+.kara { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 20px 12px; pointer-events: none; }
+.kara-top { display: flex; align-items: center; gap: 8px; color: var(--mute); font: 600 10px var(--display); letter-spacing: 0.12em; }
+.kara-note { color: var(--pink); font-size: 13px; }
+.kara-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kara-bar { flex: none; width: 70px; height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.kara-bar b { display: block; height: 100%; background: var(--pink); transform: scaleX(0); transform-origin: left; }
+.kara-now { margin: 0; font: 600 17px/1.25 var(--display); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kara-now span { transition: color 120ms linear; }
+.kara-now span.sung { color: var(--text); text-shadow: 0 0 12px color-mix(in srgb, var(--pink) 55%, transparent); }
+.kara-next { margin: 0; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .kara-now span { transition: none; } }

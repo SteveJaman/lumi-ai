@@ -467,6 +467,9 @@ def install(signals, server=None, info=None) -> None:
     # Shadow Lumi's toggle and look (modules/shadow.py).
     from modules import shadow
     shadow.install(reg, send, push)
+    # Karaoke lyrics in sync (modules/karaoke.py): karaoke_start / karaoke_stop.
+    from modules import karaoke
+    karaoke.install(push)
 
     def on_history(kind, start, msgs):
         if kind == "reset":

@@ -14,7 +14,8 @@
   const LEAVE_MS = 450;
   const BLUR_CLOSE_MS = 1500;
   const SIZES = { hidden: [200, 8], peek: [330, 58], open: [480, 590], approval: [440, 310],
-                  capture: [440, 96], flash: [330, 46] };   // Quick Capture bar; a notice line
+                  capture: [440, 96], flash: [330, 46],     // Quick Capture bar; a notice line
+                  karaoke: [440, 104] };                    // lyrics while she sings (modules/karaoke.py)
   const HUB_OPEN_H = 640;          // the Hub grows the open island a little (Rust fit allows up to 700)
   // The window keeps one width (the widest state) and only its height changes.
   // Tauri resizes and then re-centres a window in two separate steps; with the
@@ -108,13 +109,16 @@
     island.className = islandClass(next);
     $('approval').inert = next !== 'approval';
     $('capture').inert = next !== 'capture';
+    $('karaoke').inert = next !== 'karaoke';
     if (!grows) setTimeout(() => { if (state === next) fit(WIN_W, h); }, MORPH_MS);
     syncVideo();
     syncClock();
     if (next === 'open' && app === 'chat') focusComposer();
   }
 
-  function collapse() { setState(queue.length ? 'approval' : hovering ? 'peek' : 'hidden'); }
+  // Where the island rests when nothing is open: an approval first, then the lyrics while she sings.
+  const restState = () => (queue.length ? 'approval' : kara.on ? 'karaoke' : hovering ? 'peek' : 'hidden');
+  function collapse() { setState(restState()); }
 
   // ── Status, video ──────────────────────────────────────────────
   function render() {
@@ -179,6 +183,50 @@
     }
     const t = petApi();
     if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});
+  }
+
+  // ── Karaoke ──────────────────────────────────────────────────
+  // karaoke_start {title, lines: [{t, text, words: [{t, w}]}], at (epoch ms), duration};
+  // the highlight is timed here from `at`, so nothing streams per word.
+  const kara = { on: false, lines: [], at: 0, dur: 0, line: -2, raf: 0 };
+  function karaLineEl(el, line, now) {
+    el.textContent = '';
+    if (!line) return;
+    if (!line.words || !line.words.length) { el.textContent = line.text; return; }
+    line.words.forEach((w) => {
+      const s = document.createElement('span');
+      s.textContent = w.w + ' ';
+      s.dataset.t = w.t;
+      el.appendChild(s);
+    });
+  }
+  function karaTick() {
+    if (!kara.on) return;
+    const now = (Date.now() - kara.at) / 1000;
+    let i = -1;
+    while (i + 1 < kara.lines.length && kara.lines[i + 1].t <= now) i++;
+    if (i !== kara.line) {
+      kara.line = i;
+      karaLineEl($('kara-now'), kara.lines[i], now);
+      karaLineEl($('kara-next'), kara.lines[i + 1], now);
+      if (i < 0 && !kara.lines.length) $('kara-now').textContent = 'No lyric file for this one.';
+    }
+    $('kara-now').querySelectorAll('span').forEach((s) => s.classList.toggle('sung', +s.dataset.t <= now));
+    if (kara.dur) $('kara-prog').style.transform = `scaleX(${Math.min(1, Math.max(0, now / kara.dur))})`;
+    kara.raf = requestAnimationFrame(karaTick);
+  }
+  function karaStart(msg) {
+    cancelAnimationFrame(kara.raf);
+    Object.assign(kara, { on: true, lines: Array.isArray(msg.lines) ? msg.lines : [], at: +msg.at || Date.now(),
+                          dur: +msg.duration || 0, line: -2 });
+    $('kara-title').textContent = msg.title || 'Karaoke';
+    if (state === 'hidden' || state === 'peek' || state === 'flash') setState('karaoke');
+    karaTick();
+  }
+  function karaStop() {
+    kara.on = false;
+    cancelAnimationFrame(kara.raf);
+    if (state === 'karaoke') setState(restState());
   }
 
   function petPlace(msg) {
@@ -319,6 +367,12 @@
         break;
       case 'pet_place':
         petPlace(msg);
+        break;
+      case 'karaoke_start':
+        karaStart(msg);
+        break;
+      case 'karaoke_stop':
+        karaStop();
         break;
       case 'shadow_state':
         if (!msg.id) shadowSync(msg);              // replies to our own requests resolve req()
@@ -541,16 +595,16 @@
   $('collapse').addEventListener('click', collapse);
   // A click on the sliver or on the peek card (not one of its buttons) opens it.
   island.addEventListener('click', (e) => {
-    if ((state === 'hidden' || state === 'peek') && !e.target.closest('button, input, select, textarea, a')) openApp(app);
+    if ((state === 'hidden' || state === 'peek' || state === 'karaoke') && !e.target.closest('button, input, select, textarea, a')) openApp(app);
   });
 
   island.addEventListener('mouseenter', () => {
     hovering = true; clearTimeout(leaveTimer);
-    if (state === 'hidden') setState('peek');
+    if (state === 'hidden') setState('peek');     // the lyrics stay up while she sings
   });
   island.addEventListener('mouseleave', () => {
     hovering = false; clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) setState('hidden'); }, LEAVE_MS);
+    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) setState(restState()); }, LEAVE_MS);
   });
   // An open island stays put while you work in it; it tucks away on Esc, the
   // collapse button, or once you click back into your game.
@@ -1640,7 +1694,7 @@
     if (state !== 'open') setState('flash');
     noticeTimer = setTimeout(() => {
       n.className = 'notice';
-      if (state === 'flash') setState(hovering ? 'peek' : 'hidden');
+      if (state === 'flash') setState(restState());
     }, NOTICE_MS);
   }
 
