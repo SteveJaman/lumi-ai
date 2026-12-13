@@ -37,6 +37,40 @@ web/
 only module script the SPA loads, so nearly every frontend change happens there
 or in `style.css`.
 
+### Other pages and scripts
+
+| File | What it is |
+|---|---|
+| `stage_page.js` | Stage page: Karaoke (and Teach her a song), Stream chat, Editor and games |
+| `tasks_page.js` | Tasks page: background tasks and watching her browser |
+| `voices_page.js` | Voice page: Fish Audio voices |
+| `browser_page.js` | Browser page: her headless browser, live |
+| `jobs_page.js` | Jobs page |
+| `robinhood_page.js` | Robinhood page (read only) |
+| `claude_page.js` | Claude page |
+| `claude_ui.js` | Shared Claude panel pieces |
+| `activity.js` | Agent activity feed and Quick Claude panel |
+| `workspace.js` | Google Calendar, Gmail and student mail |
+| `spotify.js` | Spotify |
+| `sp-player.js` | Mini Spotify player |
+| `pipeline.js` | Pixel office (shared with the Island) |
+| `quick_access.js` | Quick access drawer |
+| `notices.js` | Notices panel |
+| `profile.js` | Your profile |
+| `display.js` | Clock, units and weather city |
+| `places.js` | What the sidebar and quick dock can open |
+| `pin_lists.js` | Arranging pinned pages and tools |
+| `island_remote.js` | Remote Island settings |
+| `live2d-stage.js` | Live2D avatar |
+| `vrm-stage.js` | VRM avatar |
+| `lumi-ui.js` | UI extras and theme engine hookup |
+| `theme-engine.js` | Theme engine (shared with the Island) |
+| `ds_shell.js` | Design system shell |
+| `studio.css` | STUDIO style layer |
+
+The chat view (in `app.js`) has the **Lumi / Duo / Shadow** switch: Duo puts both of them in the
+conversation, each with her own name and bubble (`modules/duo.py`).
+
 ## Architecture
 
 ```text

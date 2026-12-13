@@ -20,7 +20,7 @@ re-sings them in the sample's voice (same melody and timing, shifted by whole oc
 ranges differ), the two are mixed, and faster-whisper times the lyrics. The result is saved as
 `<song> (Lumi voice).flac` + `.lrc` in the songs folder.
 
-- **Stage page:** *Add voice sample*, then *Add a song*. Progress shows in the Karaoke card.
+- **Stage page → Karaoke → Teach her a song:** *Add voice sample*, then *Add a song*. Progress shows there.
 - **Chat (host only):** `!karaoke voice <audio file>`, `!karaoke add <audio file>`.
 - **Sample:** 10 to 30 seconds of one voice with no music or effects (singing works best; the
   first 25 seconds are used). Use your own voice or one you have permission to use.

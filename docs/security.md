@@ -168,6 +168,18 @@ Known gaps, tracked in [known-limitations.md](known-limitations.md):
 signs you out), and revoking a session does not disconnect a socket.io
 connection that session already opened.
 
+## Stage, streaming and singing
+
+- **Stream chat is untrusted.** Viewer messages go to one tools-free call, wrapped as data. They never
+  reach the prompter, so they can't run a command, a tool or agent mode.
+- **Host only.** The Stage routes (including voice and song uploads) need a login, the same origin and a
+  CSRF token, and aren't on the remote allowlist. Island changes are refused from remote islands.
+  `!duo`, `!karaoke`, `!shadow_*` and `!stream_*` are host only.
+- **Voices.** Use a singing voice sample only if it is yours or you have permission; don't copy a real
+  singer or streamer. Uploads stay on this PC under `~/lumi-singing`.
+- **Third-party code.** The singing tools (Seed-VC, GPL-3.0, archived; Demucs) are installed by you,
+  run in their own environment and aren't part of this repository.
+
 ## Operating safely
 
 - **Keep agent mode off** when Lumi is reading material you do not

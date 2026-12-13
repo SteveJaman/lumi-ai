@@ -124,6 +124,133 @@ Small shared pieces.
 | `stt.py` | Earlier speech-to-text helper | legacy |
 | `customPrompt.py` | Earlier prompt customization helper | legacy |
 
+## Added since the groupings above
+
+Newer files, each with the first line of its docstring. Read the docstring before editing.
+
+| File | What it does |
+|---|---|
+| `activity_feed.py` | Agent Activity Feed: one place that knows what Lumi's agent is doing right now. |
+| `activity_wiring.py` | Boot-time wiring for the Cove-style features: the local Event API, the Island's copy of the Agent Activity Feed, the Screenshot Shelf watcher, the calendar badge and the… |
+| `agent_tracker.py` | Agent tracker: what each of Lumi's agents is doing right now, for the Pipeline view (web app and Lumi Island). |
+| `audio_route.py` | Where Lumi's voice goes, and whether the PC mic listens, in PC + Discord ("both") mode. |
+| `autonomous_agent.py` | Autonomous tasks (`!auto <goal>`): Lumi works through a goal unsupervised. |
+| `avatar_stage.py` | The VRM avatar for the web Stage (Phase 3). |
+| `avatar_touch.py` | Touch reactions for Lumi's avatar and desktop pet (Phase 3). |
+| `backchannel.py` | Backchannels: Lumi's short "mm-hm"s while you're still talking. |
+| `calendar_awareness.py` | Calendar awareness: Lumi knows what's next on your calendar from a local .ics file. |
+| `cf_access.py` | Cloudflare Access identity for remote requests. |
+| `chat_channels.py` | Chat channels (Lumi Duet): #general, #research, #coding and #gaming, each with its own chat history, while her long-term memory (ChromaDB) and her mood stay the same in… |
+| `chat_vision.py` | Screen vision in chat mode (no !agent_on needed). |
+| `claude_bridge.py` | Claude bridge: lets Claude Desktop (or Claude Code) talk to Lumi on your Claude plan. |
+| `claude_chat.py` | Quick Claude: chat with your installed Claude Code from Lumi's web app, the Island, or her chat. |
+| `claude_code.py` | Claude Code as a tool for Lumi: she hands a coding task to your installed Claude Code CLI (`claude -p`, headless) and gets the answer back. |
+| `claude_handoff.py` | Hand a hard task to Claude Code when the Claude API can't take it. |
+| `claude_hooks.py` | Claude Code on this PC, live in Lumi's activity feed (after Cove's AgentBridge). |
+| `claude_router.py` | Claude smart router: send each request to the cheapest Claude tier that can do it. |
+| `context_watcher.py` | Foreground window awareness (Phase 5). |
+| `cove_routes.py` | Web routes for the dashboard's Cove-style cards (host only: none is on the remote allowlist). |
+| `curiosity.py` | Idle curiosity (Phase 5): while you're away, Lumi may read up on something and keep one or two notes for later. |
+| `daily_brief.py` | Daily brief and check-in (Lumi Duet): a morning brief, an evening brief, and a "welcome back" when you return to the PC after a while away. |
+| `deal_finder.py` | Read-only local deal finder. |
+| `desktop_pet.py` | Where the desktop pet (Lumi Island's floating Lumi, island/src/pet.html) sits. |
+| `diagnostics.py` | Diagnostics: catch what goes wrong anywhere in Lumi and say how to fix it. |
+| `discord_extras.py` | The parts of Lumi's Discord presence that don't need a Discord connection. |
+| `duet_agent.py` | Lumi Duet: background tasks she works on while you're away, behind standing permission rules. |
+| `duo.py` | Duo: Lumi and Shadow Lumi in the same conversation. |
+| `duplex.py` | Full-duplex-style turn taking on top of the cascaded voice pipeline (RealtimeSTT -> LLM -> Fish Audio). |
+| `editor_layout.py` | Where VS Code's (or Cursor's) terminal is on screen, for the desktop pet. |
+| `email_agent.py` | Proactive email & calendar tools (Pipeline card: System). |
+| `event_server.py` | Local Event API: scripts on this PC tell Lumi what they're doing. |
+| `everyday_common.py` | Shared plumbing for the "Everyday Life" tool branches (email_agent, finance_agent, meeting_agent, windows_agent). |
+| `file_shelf.py` | The shelf (after Cove's ShelfStore, ClipboardMonitor, FileBrowser and FileConverter). |
+| `finance_agent.py` | Finance & shopping tools (Pipeline card: System). |
+| `fl_studio_tools.py` | FL Studio for Lumi: four music tools that drive the FL Studio MCP server (Zierax/fl-studio-mcp, id "fl-studio" in config/mcp_servers.json). |
+| `game_events.py` | Game events: any game can tell Lumi what's happening and she comments in character. |
+| `gaming_mode.py` | Gaming Mode: keep Lumi light while a AAA game is running. |
+| `github_ci.py` | GitHub Actions and Claude's cloud sessions (after Cove's GitHubActions, CIActions and CloudSessions). |
+| `hitl_server.py` | Human-in-the-loop approval server. |
+| `holodex.py` | Holodex on the dashboard: who you follow is live or about to go live (replaces the Sports card). |
+| `home_info.py` | Home info: display preferences and the weather, for Lumi Island's Home tab (and anything else that wants them). |
+| `hybrid_mode.py` | Hybrid AI routing: 100% local, or local with cloud escalation for hard prompts. |
+| `ide_bridge.py` | VS Code bridge: the Lumi extension (extension/vscode-lumi/) sends one diagnostic with the lines around it; Lumi asks her coder model for a minimal fix and hands it back. |
+| `island_bridge.py` | Lumi Island bridge: the island's mini-apps (Home, Chat, Calendar) over the same authenticated socket as tool approvals (modules/hitl_server.py). |
+| `island_manager.py` | Island manager: starts and stops Lumi Island (island/, a Tauri app) for the Settings switch, so it never needs its own terminal. |
+| `island_remote.py` | Remote Lumi Island: let an island on another device (your Surface, over Tailscale) connect to this PC. |
+| `job_apply.py` | The application form filler: Lumi opens a job's application page in a browser window you can see, fills in what it knows (your contact details, links, education, resume… |
+| `job_kits.py` | Application kits: Claude (through the Claude Code CLI, no API key) writes a tailored resume and cover letter for one tracked application, from your real resume and the… |
+| `job_search.py` | Job search for the job tracker (modules/job_tracker.py): read a resume, pull openings from public job boards, and score each one against the resume. |
+| `job_tracker.py` | Job tracker: your resume -> matching openings -> a tracker that follows each application by itself. |
+| `karaoke.py` | Karaoke: `!karaoke <song>` plays a rendered song from Documents\Lumi Songs and shows its lyrics in sync on Lumi Island. |
+| `knowledge.py` | Drag-and-drop knowledge base: drop a file on the web app or an island and Lumi learns it. |
+| `live_knowledge.py` | Live knowledge for chat mode: Lumi looks things up on her own and knows today's news. |
+| `lumi_browser.py` | Lumi's own browser: one headless Chromium that she drives, streamed live to the web app. |
+| `mcp_client.py` | MCP client: Lumi uses tools from external Model Context Protocol servers. |
+| `mcp_routes.py` | Web routes for MCP servers (modules/mcp_client.py). |
+| `media_bridge.py` | Media bridge: Spotify's "now playing" for Lumi Island's Media tab and the web sidebar. |
+| `meeting_agent.py` | Meeting intelligence tools (Pipeline card: Main). |
+| `minecraft_actions.py` | The Minecraft agent's action surface, compact and in a stable order. |
+| `minecraft_governor.py` | Action governor for the Minecraft agent. |
+| `minecraft_social.py` | Lumi's social side in Minecraft (used by plugin/minecraft_bot.py). |
+| `model_router.py` | Model router: sort a prompt into a tier before Lumi answers it. |
+| `model_tiers.py` | The deep model tier: a bigger model for the reasoning-heavy step of an agent run (the harness Plan subagent, which builds the task DAG). |
+| `mood_engine.py` | Lumi's mood: a few numbers that persist across restarts and bend how she talks (Phase 4). |
+| `mood_sync.py` | Lumi's mood, live, to every open UI: the web app (any page, over socket.io) and every Lumi Island (over the approval server's WebSocket), through ui_sync |
+| `notification_mirror.py` | Other apps' notifications in Lumi's feed (after Cove's NotificationMirror). |
+| `obs_control.py` | OBS control over obs-websocket v5 (OBS 28+ ships it built in). |
+| `phone_relay.py` | Phone notifications through ntfy (opt-in): Lumi pings your phone when you're away. |
+| `proactive.py` | When Lumi may speak without being spoken to (Phase 4). |
+| `quick_math.py` | Exact arithmetic without a model: Lumi's calculator. |
+| `quick_timer.py` | Quick timers (after Cove's QuickTimer): "set a 10 minute timer for the pasta". |
+| `researcher.py` | The Researcher: what Lumi answers a RESEARCH message from (modules/router.py sorts it). |
+| `robinhood.py` | Robinhood, read only: each Lumi user signs in to their own Robinhood (OAuth) and Lumi shows what Robinhood's agent MCP server lets it read: accounts, positions… |
+| `router.py` | Intent router for the multi-model roster: which model answers this chat message? |
+| `screen_context.py` | On-demand screen look (Phase 5): capture_screen_context. |
+| `screen_lasso.py` | Circle-to-Ask: circle something on screen and Lumi answers about it. |
+| `screen_tool.py` | The screen look as an agent tool (Phase 5). |
+| `screenshot_shelf.py` | Screenshot Shelf: new screen captures land on the dashboard, one click from Lumi. |
+| `shadow.py` | Shadow Lumi: Lumi's chaotic, villainous other half (SHADOW_LUMI.md). |
+| `shortcuts_manager.py` | Shortcuts for the Lumi Island Hub: the user's favourite sites, kept in data/shortcuts.json and opened in the default browser by the island (Rust: open_external_url). |
+| `singing.py` | Songs in her own voice: give her a voice sample once, then a song, and she gets a karaoke track sung in that voice (docs/karaoke.md). |
+| `single_instance.py` | One Lumi at a time. |
+| `skills_manager.py` | Procedural memory: learned workflows in data/skills/*.md. |
+| `song_analyzer.py` | Lumi listens to a song: music_analyze reads an audio file and reports its tempo, key, the chord loop of each section and the section layout, as a plan music_compose can… |
+| `song_composer.py` | Lumi composes whole songs: music_compose turns a short song plan into a multi-track MIDI arrangement and opens it in FL Studio. |
+| `song_generator.py` | Lumi makes finished songs, Suno-style: music_generate turns a style prompt and lyrics into a rendered song (vocals and instruments, as audio) with ACE-Step 1.5, a local… |
+| `speculative.py` | Speculative turn (SPECULATIVE_TURN_ENABLED, off by default). |
+| `sports.py` | Live scores (after Cove's SportsMonitor): NBA, NFL and college football from ESPN's public scoreboard (no account, no key). |
+| `spotify.py` | Spotify: see what's playing and control playback with your own account. |
+| `stage.py` | Stage: one place the web app (Stage page) and Lumi Island use to see and drive Shadow Lumi, Streamer Mode, Karaoke, and the VS Code / game-event connections. |
+| `stage_directions.py` | Stage directions in Lumi's reply stream (Phase 4). |
+| `stage_motion.py` | The face motion for Lumi's web Stage (Phase 3): the same motion engine that drives VTube Studio, but with Live2D parameter names and no VTS connection. |
+| `streamer_mode.py` | Streamer Mode: Lumi reads your stream chat (Twitch, YouTube) and banters with it. |
+| `subtitles.py` | Live subtitles for OBS. |
+| `synthv_project.py` | Synthesizer V songs for sing_song (modules/vocaloid_tools.py, app "synthv"): the .svp project file, the installed voices, and the editor to open it in. |
+| `system_status.py` | The PC's privacy dot and battery (after Cove's MediaUseMonitor and BatteryMonitor). |
+| `temporal_memory.py` | Temporal context ("Reservoir"): the rhythm of the last few exchanges, not just facts. |
+| `theme_store.py` | The UI theme shared by the web app and every Lumi Island. |
+| `thinking_level.py` | How hard Lumi thinks: low, medium or high. |
+| `tool_status.py` | What Lumi is doing with a tool, in a form the Island and the desktop pet can show: a kind (which icon) and a short label (the words beside it). |
+| `trading_scanner.py` | Preview-only trade signal scanner on top of the read-only Robinhood connection (modules/robinhood.py). |
+| `tunnel.py` | Cloudflare quick tunnel manager. |
+| `ui_routes.py` | Shared UI state for the web app and the islands: theme and hybrid (cloud escalation) switch. |
+| `ui_sync.py` | One place that tells every open UI (web app tabs over socket.io, Lumi Islands over the approval server's WebSocket) that shared state changed |
+| `updater.py` | Self-updates for installed copies of Lumi: every release installs itself when Lumi is idle. |
+| `user_profile.py` | Your profile: a photo, a bio, your birthday and the things you'd like Lumi to know, so she can talk to you as you rather than as "the user". |
+| `vocaloid_tools.py` | Lumi sings, through the VOCALOID6 Editor or Synthesizer V: one tool, sing_song, writes the melody and lyrics as a project with an installed voice and opens it in the… |
+| `voices.py` | Fish Audio voices for Lumi: a saved list, one of them active, switched live. |
+| `vts_motion.py` | Motion engine for Lumi's VTube Studio avatar: everything that decides *what* the face does, with no VTS connection. |
+| `vts_personality_animator.py` | Attitude layer for Lumi's avatar: her persistent mood (modules/mood_engine.py) shows in how she holds her face between and during sentences. |
+| `vts_toggle_manager.py` | Accessory toggles for Lumi's VTube Studio model (hat, jacket, a frog hat you add later...). |
+| `watchdog_agent.py` | Proactive Watchdog (Pipeline card: System). |
+| `web_search.py` | Web search for Lumi: Bing, loaded in a headless Playwright Firefox. |
+| `windows_agent.py` | Contextual desktop tools (Pipeline card: System). |
+| `workspace.py` | Split-view workspace: the web client's right-hand pane (Browser, Terminal, Files tabs). |
+| `workspace_hub.py` | Workspace hub: Google Calendar + Gmail and KSU student mail for Lumi. |
+| `workspace_routes.py` | /api/workspace/* routes for the web client (Integrations → Accounts and the Workspace view). |
+| `harness/` | The long-running agent loop: tasks, hooks, context, subagents, workflows (see `CLAUDE.md`) |
+| `rag/` | Hybrid vector and keyword retrieval (`docs/rag-upgrade.md`) |
+
 ## Turn flow
 
 How a user message moves through this folder. The full diagram, with the tool and background layers, is in [`../docs/architecture.md`](../docs/architecture.md).

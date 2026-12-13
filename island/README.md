@@ -55,6 +55,16 @@ Behaviour is inspired by [coucou](https://github.com/Louis-CFM/coucou) (MIT).
 No coucou name, mascot, art or sounds are used. The face video is cropped
 from Lumi's own artwork (`assets/branding/`).
 
+## Shadow, stream and karaoke
+
+- **Chat tab:** a **Lumi / Duo / Shadow** switch. Shadow Lumi's messages have a red avatar and bubble.
+- **Home:** switches for Shadow Lumi and **Streamer Mode** (channels are set on the web Stage page).
+- **Media → Karaoke:** your songs with a Sing button, and Stop while she's singing. The lyrics light
+  up in time.
+
+Only the Island on the PC running Lumi can change these. When the island is only peeking, the header
+keeps Home, Media, Chat and the app you have open.
+
 ## Weather
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (free, no account or

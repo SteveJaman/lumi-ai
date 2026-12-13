@@ -71,6 +71,19 @@ Only Gemini has built-in defaults; other providers are unthrottled unless
 you set a value. Daily usage is tracked in `.rate_usage.json` next to
 `.env`. See [models.md](models.md#local-and-cloud-routing).
 
+### Feature keys
+
+All optional. `0` turns a feature off.
+
+| Key | What it does |
+|---|---|
+| `YOUTUBE_API_KEY` | Lets Streamer Mode read YouTube live chat |
+| `LUMI_STREAMER` | Streamer Mode |
+| `LUMI_SHADOW` / `LUMI_SHADOW_INTERJECT` | Shadow Lumi (and Duo) / her random one-liners |
+| `LUMI_TEMPORAL` | The recent-rhythm line in the chat prompt |
+| `LUMI_SONGS_DIR` | Karaoke song folder (default `Documents\Lumi Songs`) |
+| `LUMI_SINGING_DIR` | Singing tools (default `~/lumi-singing`, see [karaoke.md](karaoke.md)) |
+
 ### Writing rules
 
 `.env` is written by an atomic, comment-preserving editor:

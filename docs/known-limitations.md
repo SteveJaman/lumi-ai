@@ -214,6 +214,15 @@ architectural.
 * **One bot per `bot.js`.** Each process controls one account, and two
   processes need different `BOT_CONTROL_PORT` values.
 
+## Singing and Duo
+
+- Converting a song takes a while (about 100 s for a 60 s song on an RTX 2080 Ti) and unloads Ollama's
+  models, so the next reply is slow. It doesn't run in Gaming Mode.
+- Transcribed lyrics have mistakes. An `.lrc` beside the source song is used instead.
+- The result only sounds as good as the voice sample; a sung, clean sample works best.
+- Seed-VC is no longer maintained.
+- Duo banter on a small local model can repeat itself or mix up who said what.
+
 ## Model Behavior
 
 * **Model pickiness on tool call format.** Small models occasionally

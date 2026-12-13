@@ -1018,6 +1018,12 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 | `persona_editor.py` | Comment-preserving YAML round-trip |
 | `tts.py` | Fish Audio HTTP client, per-language references |
 | `mic_input.py` | Microphone with VAD, barge-in, hotkey mute |
+| `shadow.py`, `duo.py` | Shadow Lumi, and the two of them taking turns in one chat |
+| `karaoke.py`, `singing.py` | Songs with synced lyrics; re-singing a song in a voice sample (a separate environment) |
+| `streamer_mode.py` | Read-only Twitch / YouTube chat, answered by a tools-free call |
+| `stage.py` | Web and Island controls for the four rows above |
+| `ide_bridge.py`, `game_events.py` | VS Code fixes; game commentary over the SDK |
+| `duet_agent.py` | Background tasks behind standing permission rules |
 
 ## Design principles
 

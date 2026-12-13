@@ -105,6 +105,15 @@ ol { padding-left: 20px; }
 
 .split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
 .split > div > p { color: var(--dim); }
+
+/* The duo chat example: Lumi in mint, Shadow Lumi in red. */
+.duo { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--elev); border: 1px solid var(--line); border-radius: var(--r); }
+.duo-m { max-width: 82%; margin: 0; padding: 10px 14px; color: var(--text); font-size: 15px; background: var(--inset); border: 1px solid rgba(92, 242, 210, .35); border-radius: 4px 14px 14px 14px; }
+.duo-m b { display: block; font: 700 13px var(--display); color: var(--accent); }
+.duo-m.shadow { border-color: rgba(255, 92, 122, .45); }
+.duo-m.shadow b { color: #FF8098; }
+.duo-m.me { align-self: flex-end; border-color: var(--line-hi); border-radius: 14px 4px 14px 14px; }
+.duo-m.me b { color: var(--mute); }
 .ticks { list-style: none; padding: 0; margin: 18px 0 0; }
 .ticks li { position: relative; padding-left: 28px; margin: 10px 0; color: var(--dim); }
 .ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }

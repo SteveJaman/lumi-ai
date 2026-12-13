@@ -24,6 +24,15 @@ iteration against real use, not new subsystems.
 ================================================================
   Reverse chronological. What shipped, when, and why.
 
+  2026-12-12
+    - Duo: Lumi and Shadow Lumi talk in the same chat (Lumi / Duo /
+      Shadow switch, "shadow, ..." for her alone, !duo <topic>).
+    - Songs in a voice sample: Demucs + Seed-VC in a separate
+      environment, saved to the karaoke folder with timed lyrics.
+    - Web Stage page (karaoke, stream chat, editor and games) and
+      Island controls; a roomier Island hover.
+    - Shadow Lumi, Streamer Mode, karaoke, the VS Code bridge, game
+      events and the recent-rhythm line.
   2026-10-29
     - Talked Minecraft orders need her name ("Lumi, collect wood") and
       are only sent while the Minecraft AI switch is on and the agent

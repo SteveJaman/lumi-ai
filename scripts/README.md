@@ -14,6 +14,37 @@ Standalone utilities for Lumi. `main.py` does not import or run any of them. Run
 | `setup_skin.py` | Installs Lumi's Minecraft skin for the CustomSkinLoader mod, so `LumiBot` stops showing up as Steve. See [setup_skin.py](#setup_skinpy) | `python scripts/setup_skin.py --dry-run` |
 | `reset_lumi_history.ps1` | Clears chat history and session state | `.\scripts\reset_lumi_history.ps1` |
 
+## More scripts
+
+`sing_convert.py` is run by Lumi with the singing environment's Python, not by hand.
+
+| Script | Purpose |
+|---|---|
+| `acestep_generate.py` | Make one song with ACE-Step 1.5. |
+| `build_art_assets.py` | Rebuild Lumi's web art, chat stickers and Discord pack from the source art. |
+| `generate_sprites.py` | Generate Lumi's Pipeline sprite sheets with an image model, then cut them into clean RPG-Maker-style walk sheets. |
+| `harness_live_check.py` | Live check of the agent harness with the model in LUMI.md (## Model). |
+| `install_claude_hooks.py` | Connect Claude Code to Lumi: add Lumi's hooks to ~/.claude/settings.json. |
+| `install_lumi_service.py` | Start Lumi's watchdog (scripts/lumi_service.py) when you sign in, hidden, so Lumi runs whenever the computer is on and comes back after a restart or a night switched off. |
+| `install_terminal_hook.py` | Add (or remove) Lumi's terminal hook in your PowerShell profile, so the desktop pet reacts when a command fails (scripts/lumi_terminal_hook.ps1). |
+| `lumi-notify.cmd` | Post a notice to her activity feed |
+| `lumi-progress.cmd` | Post a progress bar to her activity feed |
+| `lumi-run.cmd` | Run a command with a live timer in her feed |
+| `lumi_claude_hook.py` | Claude Code hook -> Lumi (127.0.0.1:5057). |
+| `lumi_codex_notify.py` | Codex -> Lumi. |
+| `lumi_events.py` | Send a notice or a progress update to Lumi's local Event API (127.0.0.1:5057). |
+| `lumi_mcp.py` | Lumi as a tool for Claude Desktop (and Claude Code): a small MCP server over stdio. |
+| `lumi_open.py` | Open Lumi: start her watchdog if she isn't running, wait for the web app, open it in the browser. |
+| `lumi_pixel_art.py` | Lumi as chibi pixel art, placed by hand pixel by pixel (the grids below), after her character sheet (assets/branding/lumi_png_samples/Lumi_Character_Sheet.png): split… |
+| `lumi_run.py` | Run a command with a live timer in Lumi's activity feed, then a done / error notice. |
+| `lumi_service.py` | Keep Lumi running 24/7: start main.py, and start it again if it stops. |
+| `lumi_terminal_hook.ps1` | Lets the desktop pet react to a failed command |
+| `rag_eval.py` | Measure retrieval: recall@5, MRR and time per query for each way of searching. |
+| `release.py` | Publish a Lumi release: installed copies (from the website) pick it up and update themselves. |
+| `setup_tailscale.py` | Reach Lumi from your phone and other devices over your private Tailscale network. |
+| `sing_convert.py` | Turn a song into a karaoke track sung in a sampled voice. |
+| `sync_themes.py` | Copy the shared front-end files from web/ into the island so both ship the same |
+
 ## setup_skin.py
 
 Run it once after installing the CustomSkinLoader mod (Fabric 1.19 build) in

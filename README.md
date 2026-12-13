@@ -94,6 +94,7 @@ to keep a 14B local model on track.
 - [x] Full-duplex-style turn taking ("mm-hm", barge-in, echo ignore)
 - [x] Discord voice with DAVE end-to-end encryption, in pure Python
 - [x] Chat stickers for both of you
+- [x] Karaoke with synced lyrics, and songs re-sung in a voice sample you give her
 
 </td></tr>
 <tr><td valign="top">
@@ -104,6 +105,11 @@ to keep a 14B local model on track.
 - [x] Lumi Island, an always-on-top desktop companion
 - [ ] Full-body VRM motion
 
+**Stage**
+- [x] Shadow Lumi, her other half: alone, or talking with Lumi in the same chat
+- [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
+- [x] Comments on your games through the SDK
+
 </td><td valign="top">
 
 **Hands**
@@ -112,6 +118,8 @@ to keep a 14B local model on track.
 - [x] Job tracker that follows your applications (never submits)
 - [x] Read-only Robinhood view (never trades)
 - [x] Minecraft bot, external SDK for your own plugins
+- [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
+- [x] Background tasks while you're away, and a daily brief
 
 </td></tr>
 </table>
@@ -126,6 +134,8 @@ to keep a 14B local model on track.
 | Change her persona and settings | [configuration.md](docs/configuration.md) |
 | Know what she may and may not do | [security.md](docs/security.md) |
 | Fix something | [troubleshooting.md](docs/troubleshooting.md), [known-limitations.md](docs/known-limitations.md) |
+| Run a duo chat, karaoke or a stream | [shadow-lumi.md](docs/shadow-lumi.md), [karaoke.md](docs/karaoke.md), [streamer-mode.md](docs/streamer-mode.md) |
+| Fix code from VS Code, or give her background tasks | [vscode-bridge.md](docs/vscode-bridge.md), [duet.md](docs/duet.md) |
 | Build a plugin | [sdk/README.md](sdk/README.md) |
 
 The full index is [docs/README.md](docs/README.md).
@@ -168,6 +178,11 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 | `!recall <query>` | Search her long-term memory |
 | `!state` | Her mood, traits and current frame |
 | `!voice [name]` | Switch her voice |
+| `!shadow_on` / `!shadow_off` | Swap to Shadow Lumi and back |
+| `!duo <topic>` / `!duo stop` | Lumi and Shadow Lumi talk between themselves |
+| `!karaoke [song]` / `!karaoke stop` | List songs, sing one, stop |
+| `!karaoke voice <file>` / `!karaoke add <file>` | Give a voice sample, then a song to re-sing in it |
+| `!stream_on twitch:<channel>` / `!stream_off` | Streamer Mode |
 | `!list` | Every command |
 
 ## Credits
