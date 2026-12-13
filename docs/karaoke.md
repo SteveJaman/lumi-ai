@@ -12,6 +12,46 @@ lit up in time on Lumi Island.
 The web app's **Stage** page lists your songs with a Sing button and shows the lyrics live
 while she sings; on Lumi Island, Media → **Karaoke** lists them too.
 
+## Her own voice: re-sing a song from a voice sample
+
+Give her a voice sample once, then any song with vocals, and she gets a karaoke track sung in
+that voice: Demucs splits the vocals from the music, [Seed-VC](https://github.com/Plachtaa/seed-vc)
+re-sings them in the sample's voice (same melody and timing, shifted by whole octaves if the
+ranges differ), the two are mixed, and faster-whisper times the lyrics. The result is saved as
+`<song> (Lumi voice).flac` + `.lrc` in the songs folder.
+
+- **Stage page:** *Add voice sample*, then *Add a song*. Progress shows in the Karaoke card.
+- **Chat (host only):** `!karaoke voice <audio file>`, `!karaoke add <audio file>`.
+- **Sample:** 10 to 30 seconds of one voice with no music or effects (singing works best; the
+  first 25 seconds are used). Use your own voice or one you have permission to use.
+- **Lyrics:** an `.lrc`/`.json` beside the source file is used as is; otherwise the words are
+  transcribed from the original singer and may be wrong in places. Edit the `.lrc` to fix them.
+- **GPU:** Ollama's loaded models are released first (they reload on your next message), and
+  nothing converts in Gaming Mode. One song at a time, a few minutes each.
+
+### Installing the singing tools (once, about 5.5 GB)
+
+They live outside Lumi's environment, in `~/lumi-singing` (`LUMI_SINGING_DIR`):
+
+```powershell
+git clone https://github.com/Plachtaa/seed-vc.git $HOME\lumi-singing\seed-vc
+```
+
+```powershell
+py -3.10 -m venv $HOME\lumi-singing\venv
+```
+
+```powershell
+& "$HOME\lumi-singing\venv\Scripts\python.exe" -m pip install torch==2.4.0 torchaudio==2.4.0 torchvision==0.19.0 --index-url https://download.pytorch.org/whl/cu121
+```
+
+```powershell
+& "$HOME\lumi-singing\venv\Scripts\python.exe" -m pip install demucs==4.0.1 scipy==1.13.1 librosa==0.10.2 "huggingface-hub>=0.28.1,<1" munch==4.0.0 einops==0.8.0 descript-audio-codec==1.0.0 transformers==4.46.3 soundfile==0.12.1 numpy==1.26.4 hydra-core==1.3.2 pyyaml pydub==0.25.1 python-dotenv accelerate faster-whisper
+```
+
+The models download from Hugging Face on the first song. Seed-VC is GPL-3.0 and was archived
+in April 2025, so it gets no more fixes. Code: `modules/singing.py`, `scripts/sing_convert.py`.
+
 ## Songs
 
 A song is an audio file (`.flac`, `.wav`, `.ogg`, `.mp3`), e.g. exported from Synthesizer V or

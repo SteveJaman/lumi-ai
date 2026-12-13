@@ -1166,7 +1166,7 @@ function render() {
     case 'memory':       return renderMemory(main);
     case 'persona':      return renderPersona(main);
     case 'voice':        return renderVoicesPage(main, { api });
-    case 'stage':        return renderStagePage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
+    case 'stage':        return renderStagePage(main, { api, csrf: () => state.csrf || '', setTeardown: fn => { _pageTeardown = fn; } });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'models':       return renderModels(main);

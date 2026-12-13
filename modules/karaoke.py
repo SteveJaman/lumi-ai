@@ -211,8 +211,15 @@ def stop(signals, modules) -> bool:
 
 
 def command(arg: str, signals, modules) -> str:
-    """!karaoke (list), !karaoke <song>, !karaoke stop."""
+    """!karaoke (list), <song>, stop, voice <audio file>, add <audio file>."""
     arg = (arg or "").strip()
+    head, _, rest = arg.partition(" ")
+    if head.lower() in ("add", "voice") and rest.strip():
+        from modules import singing
+        try:
+            return singing.add(rest) if head.lower() == "add" else singing.set_voice(rest)
+        except ValueError as e:
+            return str(e)
     songs = list_songs()
     if arg.lower() in ("stop", "off"):
         return "Stopped. Hold your applause." if stop(signals, modules) else "I'm not singing anything."

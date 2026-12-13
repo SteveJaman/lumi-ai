@@ -67,7 +67,7 @@ function listOf(items, render, empty) {
   return ul;
 }
 
-export async function renderStagePage(main, { api, setTeardown }) {
+export async function renderStagePage(main, { api, setTeardown, csrf }) {
   injectStyle();
   main.innerHTML = '';
   const page = el('div', 'page');
@@ -108,6 +108,43 @@ export async function renderStagePage(main, { api, setTeardown }) {
     } finally {
       busy = false;
     }
+  }
+
+  // A file button that uploads to the Stage (a voice sample, or a song to sing in it).
+  function uploadButton(label, path, msgEl) {
+    const input = el('input');
+    input.type = 'file';
+    input.accept = '.mp3,.wav,.flac,.ogg,.m4a,audio/*';
+    input.hidden = true;
+    const b = el('button', 'btn btn-sm', label);
+    b.addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file || busy) return;
+      busy = true;
+      msgEl.className = 'stg-msg';
+      msgEl.textContent = `Uploading ${file.name}…`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() }, body: fd });
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(r.error || `Upload failed (${res.status}).`);
+        st = r.stage;
+        draw();
+        const m = cards.karaoke.querySelector('.stg-msg');
+        if (m) m.textContent = r.message;
+      } catch (e) {
+        msgEl.className = 'stg-msg err';
+        msgEl.textContent = e.message;
+      } finally {
+        busy = false;
+        input.value = '';
+      }
+    });
+    const wrap = el('span');
+    wrap.append(b, input);
+    return wrap;
   }
 
   // ---------------- Shadow Lumi ----------------
@@ -239,7 +276,28 @@ export async function renderStagePage(main, { api, setTeardown }) {
       b.addEventListener('click', () => post('/api/stage/karaoke', { song: s.title }, msg));
       li.append(b);
       return li;
-    }, 'No songs yet. Put an audio file and its .lrc in the folder above.'), msg);
+    }, 'No songs yet. Put an audio file and its .lrc in the folder above.'));
+    const sing = k.singing || { jobs: [] };
+    c.append(el('p', 'stg-sub', !sing.installed
+      ? 'To have her sing songs in your own voice, the singing tools need installing (docs/karaoke.md).'
+      : sing.voice
+        ? 'Add a song and she learns it in your voice sample. It takes a few minutes.'
+        : 'First add a voice sample: 10 to 30 seconds of one voice, no music. Use your own, or one you have permission for.'));
+    if (sing.installed) {
+      const acts = el('div', 'stg-acts');
+      acts.append(uploadButton(sing.voice ? 'Replace voice sample' : 'Add voice sample', '/api/stage/voice', msg));
+      if (sing.voice) acts.append(uploadButton('Add a song', '/api/stage/song', msg));
+      c.append(acts);
+    }
+    if (sing.jobs.length) {
+      c.append(listOf(sing.jobs, (j) => {
+        const li = el('li');
+        li.append(el('span', 'who', j.title), el('span', 'txt', j.message), el('span', 'tag', j.stage));
+        li.title = j.message;
+        return li;
+      }, ''));
+    }
+    c.append(msg);
     if (k.playing) karaTick();
   }
 
@@ -265,7 +323,8 @@ export async function renderStagePage(main, { api, setTeardown }) {
   }
 
   function draw() {
-    const playingKey = st.karaoke.playing ? `${st.karaoke.playing.title}@${st.karaoke.playing.at}` : '';
+    const k = st.karaoke;
+    const playingKey = JSON.stringify([k.playing && [k.playing.title, k.playing.at], k.songs, k.singing]);
     drawShadow();
     drawStream();
     if (playingKey !== kara.key || !cards.karaoke.childElementCount) { kara.key = playingKey; drawKaraoke(); }
