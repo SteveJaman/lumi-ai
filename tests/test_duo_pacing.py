@@ -114,7 +114,7 @@ def test_story_is_a_monologue_and_lux_snipes_the_ending_after_it_is_spoken(sig, 
     assert "It never left." in asked["msgs"][1]["content"]   # with its ending in front of her
     assert "One short, sharp sentence only." in asked["msgs"][1]["content"]
     assert sig.history[-1] == {"role": "assistant", "content": "It never left because it's lazy.",
-                               "source": "duo", "speaker": "shadow"}
+                               "source": "duo", "speaker": "shadow", "to": "user"}
 
 
 def test_a_duo_monologue_streams_sentence_by_sentence(sig):

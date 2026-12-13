@@ -53,20 +53,47 @@ Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Ta
 The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
 and `LUX.md` (0). That section is left out of Lux's prompt.
 
+## Who said what
+
+With three of you in one chat, every line is attributed before either sister sees it
+(`duo.attributed`): who said it (you, Lumi or Lux) and who it was for. Duo lines keep their
+target on the chat entry (`to`). Your messages are read for a name ("Lux, ..." is to her; no
+name in Duo is to both of them). Lumi's own replies are to you. Each sister sees the
+conversation from her side:
+
+    Anthony (to both of you): what are you two arguing about?
+    You (to Anthony): A technical discussion.
+    Lux (to you): she's lying, she's bored.
+
+She also gets a note on who spoke last and to whom ("The last line was said by Lux, to you.
+Lux said it, not Anthony"). In Lumi's own replies, Lux's lines read "(Lux, your little sister,
+not Anthony, said to you: ...)" and yours "(Anthony, to Lux:) ...".
+
 ## The stream room
 
 In Duo they act like two streamers with one viewer (you). It's on by default;
 `LUMI_DUO_STREAM=0` turns it off and Duo goes back to a line or two after each reply.
 
-- **They keep going.** After your message, Lumi answers and the two of them go back and forth
-  for up to four lines in all. The fourth is a closing punchline aimed at you, then they wait.
-- **Dead air.** Ten seconds without anyone talking and one of them starts: about what just
-  happened, or a new topic. After a wound-down exchange the wait is thirty seconds. If you
-  ignore three in a row, they wait for you.
+- **Short exchanges, Neuro-and-Evil sized.** After your message Lumi answers and Lux may jump
+  in. Most of the time that's it; 40% of the time a third line closes it (a punchline aimed at
+  you). Three lines without you at most, then they wait.
+- **A hidden counter and cooldowns.** At most 5 extra lines (Lux chiming in, comebacks, dead
+  air) in any minute. After Lux has said something, she doesn't chime in on Lumi's next reply
+  for 15 seconds, so quick messages from you get Lumi alone. Every line waits for the last one
+  to be spoken to the end, then a 1-2 second beat: nobody talks over anybody. None of this is
+  shown to the model or in the chat (`room_manager.MAX_LINES_PER_MIN`, `CHIME_COOLDOWN_S`,
+  `LINE_GAP_S`).
+- **Dead air.** Twenty seconds without anyone talking and one of them starts, about what just
+  happened or a new topic, and the other may answer. After a wound-down exchange the wait is a
+  minute. If you ignore two in a row, they wait for you.
+- **Asking Lux.** A message to her goes to her even after a filler word ("well Lux, ...",
+  "so lux what..."). A real question gets a real answer, and her backstory comes from her lore
+  (`LUX_LORE.md`). Your message ends whatever they were in the middle of.
 - **They look at you.** Once the other sister has spoken, a line is aimed at you half the time
   and at her the rest. The prompt tells them to use you to back them up, or as a prop.
 - **One topic.** `[Current Topic: ...]` is what you last said, or what one of them explicitly
-  pivoted to ("let's talk about..."). They must stay on it or pivot out loud.
+  pivoted to ("let's talk about..."). They must stay on it or pivot out loud, and never repeat a
+  joke or point already made.
 - **You come first.** Typing in the web or Island chat, or starting to talk into the mic, stops
   them before their next line. Talking over a line that's playing is a barge-in, which stops it.
   Nothing starts while you type, while either of them is speaking, in Gaming Mode or in Do Not

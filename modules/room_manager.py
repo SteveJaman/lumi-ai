@@ -23,6 +23,7 @@ Nothing here calls a model (dead_air_monitor only calls back). State lives in me
 from __future__ import annotations
 
 import asyncio
+import collections
 import os
 import random
 import re
@@ -49,15 +50,23 @@ CLAPBACKS = 1          # direct clap-backs allowed per message from you: Lux sni
 LIMITS = {BACKCHANNEL: (1, 3), SNIPE: (1, 25), MONOLOGUE: (6, 140), REPLY: (2, 45)}
 
 # ---- the stream room ----
-DEAD_AIR_S = 10.0       # nobody has said anything for this long: one of them starts talking
-RELOCK_S = 30.0         # after a wound-down exchange, this much quiet before the next
-WIND_DOWN_AFTER = 4     # lines between them without you: the last one is a closing punchline
+# Neuro-and-Evil sized: a reply, maybe a jab back, sometimes a closer, then it's your turn.
+DEAD_AIR_S = 20.0       # nobody has said anything for this long: one of them starts talking
+RELOCK_S = 60.0         # after a wound-down exchange, this much quiet before the next
+WIND_DOWN_AFTER = 3     # lines without you at most (counting Lumi's reply): the last is a closer
+CONTINUE_CHANCE = 0.4   # after two lines, the chance a third (the closer) comes at all
 TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
-MAX_UNANSWERED = 3      # dead-air exchanges in a row you didn't answer: then they wait for you
+MAX_UNANSWERED = 2      # dead-air exchanges in a row you didn't answer: then they wait for you
+# The hidden counter (never shown to the model or the chat): no rapid fire.
+MAX_LINES_PER_MIN = 5   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
+LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
+CHIME_COOLDOWN_S = 15.0 # after an exchange, this long before Lux chimes in on Lumi's reply again
 USER_SHARE = 0.5        # after the other sister spoke: aim at you half the time, at her the rest
 STREAM_TEXT = ("You are on a stream. Look at {host} (the user) to validate your point, or use them as a prop: "
                "ask them to back you up, or point at their reaction as proof you're right. Say it in your own "
-               "words, about the actual topic; never reuse a stock line.")
+               "words, about the actual topic; never reuse a stock line. Keep it short and punchy, like a "
+               "streamer: one quick line, not a speech. Never repeat a joke, word or point already made "
+               "above; if the bit is used up, drop it or move on.")
 DEAD_AIR_TEXT = ("The user ({host}) is quiet. You are live on stream. Talk to {other} about what just "
                  "happened, or bring up a new topic to keep the stream entertaining: name something specific "
                  "(a thing {host} did or said, a game, food, a hot take), not small talk. Now and then pull "
@@ -129,6 +138,7 @@ class RoomState:
         self.last_activity = time.time()
         self.user_active_at = 0.0       # you typed or started talking
         self.unanswered = 0             # dead-air exchanges since you last spoke
+        self.extra_said = collections.deque(maxlen=50)   # when each extra line was said (the counter)
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
@@ -201,6 +211,40 @@ class RoomState:
         """1.0 right after you speak, falling to 0 after WIND_DOWN_AFTER lines between them."""
         return max(0.0, 1.0 - self.ai_streak / WIND_DOWN_AFTER)
 
+    # ---- the hidden counter ----
+    def note_extra(self, now: Optional[float] = None) -> None:
+        """An extra line was said (not Lumi's own reply to you)."""
+        with self.lock:
+            self.extra_said.append(time.time() if now is None else now)
+
+    def extras_in(self, window_s: float = 60.0, now: Optional[float] = None) -> int:
+        now = time.time() if now is None else now
+        return sum(1 for t in list(self.extra_said) if now - t < window_s)
+
+    def over_budget(self, now: Optional[float] = None) -> bool:
+        """MAX_LINES_PER_MIN extra lines in the last minute: no more for now."""
+        return self.extras_in(60.0, now) >= MAX_LINES_PER_MIN
+
+    def may_chime_in(self, now: Optional[float] = None) -> bool:
+        """Lux may jump in on Lumi's reply: under budget and CHIME_COOLDOWN_S since the last extra line."""
+        now = time.time() if now is None else now
+        last = self.extra_said[-1] if self.extra_said else 0.0
+        return not self.over_budget(now) and now - last >= CHIME_COOLDOWN_S
+
+    def line_gap(self, rng: Optional[random.Random] = None) -> float:
+        return (rng or random).uniform(*LINE_GAP_S)
+
+    def wraps_up_early(self, roll: Optional[float] = None) -> bool:
+        """After two lines without you, most exchanges just end there (1 - CONTINUE_CHANCE):
+        the room locks and waits for you."""
+        if self.ai_streak < 2 or self.locked:
+            return False
+        if (random.random() if roll is None else roll) < CONTINUE_CHANCE:
+            return False
+        with self.lock:
+            self.locked = True
+        return True
+
     def winding_down(self) -> bool:
         """The next line is the last before they wait for you: a closing punchline."""
         return self.ai_streak >= WIND_DOWN_AFTER - 1
@@ -218,7 +262,7 @@ class RoomState:
         """DEAD_AIR_S of silence (RELOCK_S once they've wound down), you're not typing or
         talking, and you haven't ignored MAX_UNANSWERED of these in a row."""
         now = time.time() if now is None else now
-        if self.user_active(now) or self.unanswered >= MAX_UNANSWERED:
+        if self.user_active(now) or self.unanswered >= MAX_UNANSWERED or self.over_budget(now):
             return False
         return now - self.last_activity >= (RELOCK_S if self.locked else DEAD_AIR_S)
 
@@ -283,7 +327,7 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
 
 def topic_line(topic: str) -> str:
     return (f"[Current Topic: {topic}] You must respond to the current topic. If you change the topic, "
-            f"you must explicitly pivot (e.g. \"Forget the dragon, let's talk about...\").")
+            f"you must say so out loud first, naming both the old topic and the new one in your own words.")
 
 
 async def dead_air_monitor(signals, ready, on_dead_air, tick: float = 1.0, room: Optional["RoomState"] = None) -> None:

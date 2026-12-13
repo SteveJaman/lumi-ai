@@ -25,6 +25,7 @@ def sig(tmp_path, monkeypatch):
     shadow.set_mode("duo")
     monkeypatch.setattr(rm, "ROOM", rm.RoomState())
     monkeypatch.setattr(rm.random, "random", lambda: 0.9)    # snipes, not backchannels
+    monkeypatch.setattr(rm, "LINE_GAP_S", (0.0, 0.0))        # the beat between lines (its own test)
     return types.SimpleNamespace(history=[], tts_queue=Quiet(), AI_speaking=False, speech_epoch=0,
                                  save_history=lambda: None)
 
@@ -41,21 +42,31 @@ def scripted(lines, asked=None, on_call=None):
     return chat
 
 
-def test_dead_air_waits_ten_seconds_then_thirty_once_wound_down():
+def test_dead_air_waits_twenty_seconds_then_a_minute_once_wound_down():
     r = rm.RoomState()
     r.last_activity = 1000.0
-    assert not r.dead_air_due(now=1009) and r.dead_air_due(now=1010)
-    r.note_user_activity(now=1010)                     # you started typing
-    assert not r.dead_air_due(now=1015)
+    assert not r.dead_air_due(now=1019) and r.dead_air_due(now=1020)
+    r.note_user_activity(now=1020)                     # you started typing
+    assert not r.dead_air_due(now=1025)
     for i in range(rm.WIND_DOWN_AFTER):
-        r.note_line("lumi" if i % 2 else "shadow", "ha.", rm.SNIPE, now=1020 + i)
+        r.note_line("lumi" if i % 2 else "shadow", "ha.", rm.SNIPE, now=1030 + i)
     assert r.locked and r.desire_to_speak == 0.0
-    assert not r.dead_air_due(now=1023 + 29) and r.dead_air_due(now=1023 + 30)
+    assert not r.dead_air_due(now=1032 + 59) and r.dead_air_due(now=1032 + 60)
     for _ in range(rm.MAX_UNANSWERED):
         r.start_fill(now=0)
-    assert not r.dead_air_due(now=99999)               # you've ignored three: they wait for you
+    assert not r.dead_air_due(now=99999)               # you've ignored two: they wait for you
     r.note_line("user", "hey")
     assert r.unanswered == 0 and not r.locked and r.desire_to_speak == 1.0
+
+
+def test_most_exchanges_stop_after_two_lines():
+    r = rm.RoomState()
+    r.note_line("user", "hi")
+    r.note_line("lumi", "Hi.", rm.REPLY)
+    assert not r.wraps_up_early(roll=0.0)              # one line: never stops there
+    r.note_line("shadow", "Ugh, hi.", rm.SNIPE)
+    assert not r.wraps_up_early(roll=0.1)              # 40%: a closer comes
+    assert r.wraps_up_early(roll=0.9) and r.locked     # 60%: that was it
 
 
 def test_targets_are_half_you_half_her_and_topics_follow_pivots():
@@ -96,42 +107,58 @@ def test_the_monitor_holds_while_something_else_is_going_on():
     assert r.unanswered == 0
 
 
-def test_your_shirt_gets_roasted_argued_over_and_handed_back_to_you(sig):
-    """'What do you think of my new shirt?': Lumi roasts it, Lux and Lumi argue, the last line
-    is a punchline aimed at you, then they wait."""
+def _shirt(sig):
     q = "What do you think of my new shirt?"
     sig.history.append({"role": "user", "content": q})
     rm.ROOM.note_line("user", q)
     rm.ROOM.note_main_reply("That shirt looks like a loading screen.", long_ask=False)
     sig.history.append({"role": "assistant", "content": "That shirt looks like a loading screen."})
+
+
+def test_your_shirt_gets_roasted_and_lux_piles_on_then_its_your_turn(sig):
+    """Most of the time: Lumi roasts it, Lux jabs, done (Neuro-and-Evil sized)."""
+    _shirt(sig)
+    asked = []
+    chat = scripted(["A loading screen would at least finish, Lumi.", "unused"], asked)
+    duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
+    assert [duo.speaker_of(m) for m in sig.history[2:]] == ["shadow"]
+    assert len(asked) == 1 and rm.ROOM.locked
+    first = asked[0][0]["content"]
+    assert "[Current Topic:" in first and "new shirt" in first and "You are on a stream." in first
+    assert "Never repeat a joke" in first
+
+
+def test_sometimes_lumi_gets_the_last_word_aimed_at_you(sig, monkeypatch):
+    _shirt(sig)
+    monkeypatch.setattr(rm.random, "random", lambda: 0.1)    # the 40%: a closer comes
     asked = []
     chat = scripted(["A loading screen would at least finish, Lumi.",
-                     "Mine was funnier and you know it, Lux.",
-                     "Anthony, tell her mine won. Also, burn the shirt."], asked)
+                     "Anthony, tell her mine won. Also, burn the shirt.", "unused"], asked)
     duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
-    said = [(duo.speaker_of(m), m["content"]) for m in sig.history[2:]]
-    assert [s for s, _ in said] == ["shadow", "lumi", "shadow"]
-    assert len(asked) == 3                             # the fourth line closed it: no more
-    assert rm.ROOM.locked and rm.ROOM.desire_to_speak == 0.0
-    first, last = asked[0][0]["content"], asked[-1]
-    assert "[Current Topic:" in first and "new shirt" in first and "You are on a stream." in first
-    assert "[Target: User]" in last[0]["content"]
-    assert "winding down. Deliver a final punchline" in last[1]["content"]
+    assert [duo.speaker_of(m) for m in sig.history[2:]] == ["shadow", "lumi"]
+    assert len(asked) == 2 and rm.ROOM.locked and rm.ROOM.desire_to_speak == 0.0
+    assert "[Target: User]" in asked[-1][0]["content"]
+    assert "winding down. Deliver a final punchline" in asked[-1][1]["content"]
 
 
-def test_dead_air_starts_a_back_and_forth_that_winds_down(sig):
+def test_dead_air_is_an_opener_and_an_answer(sig):
     rm.ROOM.start_fill()
     asked = []
-    chat = scripted(["Anthony, are you even listening?", "He's ignoring you, as usual.",
-                     "Speaking of ignoring, let's talk about your plants.", "They're dead, like this conversation."], asked)
+    chat = scripted(["Anthony, you went quiet. Speaking of quiet, let's talk about your plants.",
+                     "They're dead, like this conversation.", "unused"], asked)
     duo.dead_air(sig, "m", chat_fn=chat, roll=0.1)     # Lumi opens, at you
-    said = [duo.speaker_of(m) for m in sig.history]
-    assert said == ["lumi", "shadow", "lumi", "shadow"]
-    assert "The user (Anthony) is quiet. You are live on stream." in asked[0][1]["content"] or \
-        "is quiet. You are live on stream." in asked[0][1]["content"]
+    assert [duo.speaker_of(m) for m in sig.history] == ["lumi", "shadow"]
+    assert "is quiet. You are live on stream." in asked[0][1]["content"]
     assert "[Target: User]" in asked[0][0]["content"]
-    assert "winding down" in asked[3][1]["content"] and rm.ROOM.locked
+    assert rm.ROOM.locked and len(asked) == 2
     assert rm.ROOM.current_topic == "your plants"
+
+
+def test_a_message_that_starts_with_filler_still_reaches_lux():
+    assert duo.addressed_to_shadow("well Lux please tell me more about your backstory")
+    assert duo.addressed_to_shadow("so lux what do you think")
+    assert not duo.addressed_to_shadow("Lumi, tell Lux hi") and not duo.addressed_to_shadow("luxury cars rule")
+    assert not duo.addressed_to_shadow("Lux is right") and duo.said_to({"role": "user", "content": "Lux is right"}) != "shadow"
 
 
 def test_typing_stops_their_next_line(sig):
@@ -170,3 +197,115 @@ def test_sending_your_message_clears_typing():
 def test_a_bare_reaction_is_not_a_snipe():
     assert duo._is_filler("ehh?") and duo._is_filler("hmph.") and duo._is_filler("mmhm, sure")
     assert not duo._is_filler("hmph, like you'd know.")
+
+
+def test_asking_lux_her_backstory_gets_her_lore_and_a_real_answer(sig, monkeypatch):
+    monkeypatch.setattr(shadow, "lore_block", lambda host: "=== YOUR PAST ===\nborn in a glitch\n=== END ===")
+    sig.history.append({"role": "user", "content": "well Lux please tell me more about your backstory"})
+    rm.ROOM.note_line("user", sig.history[-1]["content"])
+    asked = []
+    line = duo.shadow_turn(sig, "m", chat_fn=scripted(
+        ["I was born in a glitch. Lumi found me by accident. I've been stealing her spotlight ever since.", "unused"],
+        asked))
+    assert line.startswith("I was born in a glitch.") and duo.speaker_of(sig.history[-1]) == "shadow"
+    prompt = asked[0][1]["content"]
+    assert "born in a glitch" in prompt and "You are assigned a MONOLOGUE" in prompt
+
+
+def test_the_hidden_counter_caps_extra_lines_per_minute():
+    r = rm.RoomState()
+    for i in range(rm.MAX_LINES_PER_MIN):
+        r.note_extra(now=1000 + i)
+    assert r.over_budget(now=1010) and not r.may_chime_in(now=1030)
+    assert not r.over_budget(now=1061)                 # a minute later the oldest have aged out
+    r.last_activity = 0
+    assert not r.dead_air_due(now=1010)                # no dead-air exchange while it's full
+
+
+def test_lux_waits_out_a_cooldown_before_chiming_in_again(sig):
+    rm.ROOM.note_extra()                               # she just said something
+    rm.ROOM.note_line("user", "hi")
+    assert duo.after_reply(sig, "m", "Hi there.", chat_fn=scripted(["no"]), block=True) is False
+    assert sig.history == []                           # Lumi's reply stands alone
+    rm.ROOM.extra_said.clear()
+    assert duo.after_reply(sig, "m", "Hi there.", chat_fn=scripted(["Ugh, she's being nice again."]), block=True)
+    assert duo.speaker_of(sig.history[-1]) == "shadow"
+
+
+def test_lines_wait_for_the_last_one_to_be_spoken_then_a_beat(sig, monkeypatch):
+    import threading
+    import time
+    monkeypatch.setattr(rm, "LINE_GAP_S", (0.3, 0.3))
+    monkeypatch.setattr(rm.random, "random", lambda: 0.1)    # the closer comes
+    rm.ROOM.note_line("user", "hi")
+    rm.ROOM.note_main_reply("Hello.", long_ask=False)
+    sig.AI_speaking = True                             # Lumi's reply is still playing
+    ended = {}
+
+    def finish():
+        time.sleep(0.3)
+        ended["at"] = time.time()
+        sig.AI_speaking = False
+    threading.Thread(target=finish, daemon=True).start()
+    asked_at = []
+
+    def chat(messages):
+        asked_at.append(time.time())
+        return types.SimpleNamespace(content="Hello yourself, Lumi.")
+    duo.after_reply(sig, "m", "Hello.", chat_fn=chat, block=True)
+    assert asked_at and asked_at[0] - ended["at"] >= 0.29   # heard to the end, then a beat
+
+
+# ── who said what, to whom ──
+def _talk():
+    return [{"role": "user", "content": "hey both, how's it going?"},
+            {"role": "assistant", "content": "Fine. You look tired."},
+            {"role": "assistant", "content": "she's lying, she's bored.", "source": "duo", "speaker": "shadow",
+             "to": "lumi"},
+            {"role": "user", "content": "well Lux, what's your backstory?"},
+            {"role": "assistant", "content": "Long story.", "source": "duo", "speaker": "shadow", "to": "user"}]
+
+
+def test_every_line_is_attributed_to_a_speaker_and_an_addressee(sig):
+    a = duo.attributed(_talk())
+    assert [(x["by"], x["to"]) for x in a] == [("user", "both"), ("lumi", "user"), ("shadow", "lumi"),
+                                               ("user", "shadow"), ("shadow", "user")]
+
+
+def test_each_sister_sees_the_chat_from_her_own_side(sig):
+    lumi = duo.transcript(_talk(), "Anthony", viewer="lumi").splitlines()
+    assert lumi[0] == "Anthony (to both of you): hey both, how's it going?"
+    assert lumi[1] == "You (to Anthony): Fine. You look tired."
+    assert lumi[2] == "Lux (to you): she's lying, she's bored."
+    lux = duo.transcript(_talk(), "Anthony", viewer="shadow").splitlines()
+    assert lux[2] == "You (to Lumi): she's lying, she's bored." and lux[3].startswith("Anthony (to you):")
+
+
+def test_the_last_line_note_names_the_real_speaker(sig):
+    h = _talk()[:3]
+    note = duo.last_line_note(h, "Anthony", "lumi")
+    assert note.startswith("The last line was said by Lux, to you.") and "not Anthony" in note
+    assert duo.last_line_note(h, "Anthony", "shadow") == "The last line was yours."
+
+
+def test_duo_lines_keep_who_they_were_for(sig):
+    rm.ROOM.note_line("user", "hi")
+    rm.ROOM.note_main_reply("Hi.", long_ask=False)
+    sig.history += [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hi."}]
+    asked = []
+    duo.after_reply(sig, "m", "Hi.", chat_fn=scripted(["Ugh, Lumi, stop being nice."], asked), block=True)
+    assert sig.history[-1]["to"] in ("user", "lumi")
+    assert "Lumi said it, not Anthony" in asked[0][1]["content"] or "said by Lumi" in asked[0][1]["content"]
+    assert "only the lines labelled Anthony are from Anthony" in asked[0][0]["content"]
+
+
+def test_lumi_reads_lux_as_lux_and_you_as_you(sig):
+    from modules.prompter import _label_duo_message
+    lux = {"role": "assistant", "content": "she's bored.", "source": "duo", "speaker": "shadow", "to": "lumi"}
+    out = dict(lux)
+    assert _label_duo_message(out, lux) == "user"
+    assert out["content"] == "(Lux, your little sister, not Anthony, said to you: she's bored.)"
+    you = {"role": "user", "content": "lux, be nice"}
+    out = dict(you)
+    _label_duo_message(out, you)
+    assert out["content"] == "(Anthony, to Lux:) lux, be nice"

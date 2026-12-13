@@ -113,6 +113,12 @@ only):
     python scripts/install_terminal_hook.py
     python scripts/install_terminal_hook.py --remove
 
+## In Duo
+
+In Duo the pet is whoever is talking: Lux while her line plays, Lumi while hers does, and when
+one finishes it turns to the other sister. That's a quick swap with no bubble. Each line tells
+the pet who is speaking (`desktop_pet.speaker`, Island `pet_speaker`).
+
 ## When Lux is on
 
 Switching to **Lux** (the chat's Lumi / Duo / Lux switch, `!lux_on`, or Island Home) turns the

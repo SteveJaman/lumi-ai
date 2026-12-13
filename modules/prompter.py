@@ -669,6 +669,12 @@ def limit_sentences(text, n):
     return " ".join(s.strip() for s in out if s.strip())
 
 
+def _end_duo_exchange():
+    from modules import duo
+    if duo.running():
+        duo.stop()
+
+
 class _SpokenStream:
     """Speaks a reply sentence by sentence while the model is still writing
     it, and shows it growing in the chat, so a long answer starts as fast
@@ -800,16 +806,26 @@ def _reply_entry(content, hers):
 def _label_duo_message(expanded, msg):
     """Her sister's lines reach the model as something said to it, not as its own words
     (otherwise Lumi starts talking like Lux, or the other way round). Returns the role."""
-    if msg.get("role") != "assistant":
-        return expanded.get("role")
     from modules import shadow
+    if msg.get("role") != "assistant":
+        if msg.get("role") == "user" and shadow.duo_on() and isinstance(expanded.get("content"), str):
+            # Duo: three people talk here, so your lines say they're yours (duo.said_to).
+            from modules import duo
+            to = {"shadow": "to Lux", "both": "to both of you"}.get(duo.said_to(msg), "to you")
+            expanded["content"] = f"({duo._host()}, {to}:) {expanded['content']}"
+        return expanded.get("role")
     mine = shadow.active()
     theirs = (msg.get("speaker") == "shadow") != mine
     if theirs and (msg.get("source") in ("duo", "shadow") or msg.get("speaker") == "shadow"):
+        from modules import duo
         name = "Lumi" if mine else "Lux"
         expanded["role"] = "user"
         relation = "your big sister" if mine else "your little sister"
-        expanded["content"] = f"({name}, {relation}, said: {msg.get('content', '')})"
+        to_key = msg.get("to") or "user"
+        me = "shadow" if mine else "lumi"
+        to = "you" if to_key == me else "both of you" if to_key == "both" else duo._host()
+        expanded["content"] = (f"({name}, {relation}, not {duo._host()}, said to {to}: "
+                               f"{msg.get('content', '')})")
     return expanded["role"]
 
 
@@ -2215,6 +2231,7 @@ class Prompter:
                              model=req["tier"] or model_router.DEFAULT_TIER, model_name=req["model"])
 
     async def run_conversational(self, latest_user_text):
+        _end_duo_exchange()        # Duo: your message ends their exchange before anything else
         # A speculative turn (modules/speculative.py, off by default) that
         # this message's final transcript accepted takes over the turn.
         if speculative.enabled():

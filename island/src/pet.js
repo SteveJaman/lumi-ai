@@ -49,7 +49,8 @@
     img.alt = lux ? 'Lux' : 'Lumi';
   }
   let heardLux = false;   // the first message just says who is on: no swap animation or bubble
-  function setLux(on) {
+  // quiet: a Duo hand-over (one sister finished, the other's turn): the swap, no bubble.
+  function setLux(on, quiet) {
     const first = !heardLux;
     heardLux = true;
     if (on === lux) return;
@@ -58,7 +59,7 @@
     setFace(faceName);
     if (first) return;
     pet.classList.remove('swap'); void pet.offsetWidth; pet.classList.add('swap');
-    show('note', '', lux ? 'smug' : 'happy', ICONS.roam, lux ? 'My turn now' : 'I\u2019m back');
+    if (!quiet) show('note', '', lux ? 'smug' : 'happy', ICONS.roam, lux ? 'My turn now' : 'I\u2019m back');
   }
 
   // A command failed in your terminal. Drier the more in a row; she always
@@ -126,7 +127,7 @@
     ev.listen('pet-react', (e) => react(e.payload || {}));
     ev.listen('pet-moving', () => pet.classList.remove('settled'));
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
-    ev.listen('pet-shadow', (e) => setLux(!!(e.payload && e.payload.active)));   // Lux
+    ev.listen('pet-shadow', (e) => setLux(!!(e.payload && e.payload.active), !!(e.payload && e.payload.quiet)));   // Lux
   }
   pet.classList.add('settled');
   $('face').addEventListener('animationend', (e) => { if (e.animationName === 'swap') pet.classList.remove('swap'); });

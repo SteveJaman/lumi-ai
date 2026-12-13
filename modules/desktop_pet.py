@@ -184,6 +184,17 @@ def clean_program(program) -> str:
     return _PROGRAM_RE.sub("", p)[:32]
 
 
+def speaker(who: str, done: bool = False) -> bool:
+    """Who is talking ("lumi" or "shadow"), or who just finished (done): pushes pet_speaker so in
+    Duo the pet shows whoever is speaking, then the other sister once she's done. False if
+    nothing was sent (no Island, or Floating Lumi off)."""
+    push = _react.get("push")
+    if push is None or who not in ("lumi", "shadow") or not enabled():
+        return False
+    push({"type": "pet_speaker", "speaker": who, "done": bool(done)})
+    return True
+
+
 def terminal_failed(exit_code, program, now: Optional[float] = None) -> dict:
     """A command failed in your terminal: count the streak and push pet_react."""
     now = time.time() if now is None else now
