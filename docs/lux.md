@@ -23,7 +23,14 @@ loaded. `!duo` is host only. Code: `modules/duo.py`.
 ## Her art and stickers
 
 Lux has her own avatar and 17 stickers, built by `python scripts/build_art_assets.py` from
-`assets/branding/Lux_Separated_Art_Assets/`.
+`assets/branding/Lux_Separated_Art_Assets/`. The build puts each one on an even white sticker
+border like Lumi's (the source cut-outs have a ragged edge).
+
+Her look, written into `LUX.md` so she describes herself the way the art shows her: crimson twin
+tails with an X clip, cat ears, a crooked pink halo, one pink eye and one amber, pink crystal
+wings, and an oversized black "ALLIUM" jacket over a white shirt and red tie. Lumi's own look
+(silver-white hair with a mint streak, ice-blue eyes, a mint halo, ice wings and a white
+"ALLIUM" jacket) is in `config/lumi.yaml` under `appearance`.
 
 - **Chat (web and Island):** her messages use her face, and a tagged reply sometimes carries her
   sticker. The web picker has a Lumi set and a Lux set.

@@ -435,7 +435,7 @@ def _text(value):
 # Quick Facts Block (Phase 10.20)
 # -------------------------------------------------------
 # Small models attend mostly to the beginning and end of a long
-# system prompt. Persona facts like "favorite color: Dusty violet"
+# system prompt. Persona facts like "favorite color: Mint"
 # sit in the middle of the YAML dump and get missed. This block
 # pulls the critical facts up to the top of the prompt in a short,
 # unambiguous list. When asked about any of these, the model answers

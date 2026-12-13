@@ -103,13 +103,39 @@ LUX_SITE_MOODS = ("happy", "smug", "annoyed", "flustered", "gaming", "sleepy")
 AVATAR_FROM = "scene/Lux_Scene_Finger_To_Lip.png"
 
 
-def _lux_chibi(stem: str) -> Image.Image:
-    """A Lux chibi with room around it. Her cut-outs are tight, so without the margin `clean`
-    would take the hearts and "!!" at the edges for leftovers of a neighbouring picture."""
+def _sticker_outline(im: Image.Image, width: int = 9) -> Image.Image:
+    """The picture on a clean white sticker border of even width with a thin grey rim, like
+    Lumi's. Lux's source cut-outs have a ragged, patchy white edge; this covers it."""
+    a = im.getchannel("A").point(lambda v: 255 if v > 100 else 0)
+    a = a.filter(ImageFilter.GaussianBlur(2)).point(lambda v: 255 if v > 40 else 0)   # close pinholes
+
+    def grow(mask: Image.Image, r: int) -> Image.Image:
+        m = mask.filter(ImageFilter.GaussianBlur(r)).point(lambda v: 255 if v > 30 else 0)
+        outside = m.copy()                                   # fill holes: paint the outside, keep the rest
+        ImageDraw.floodfill(outside, (0, 0), 128)
+        m = outside.point(lambda v: 0 if v == 128 else 255)
+        return m.filter(ImageFilter.GaussianBlur(1.5)).point(lambda v: 255 if v > 127 else 0)
+
+    white, rim = grow(a, width), grow(a, width + 2)
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.paste((206, 212, 226, 255), (0, 0), rim.filter(ImageFilter.GaussianBlur(0.8)))
+    out.paste((255, 255, 255, 255), (0, 0), white.filter(ImageFilter.GaussianBlur(0.8)))
+    out.alpha_composite(im)
+    return out.crop(out.getbbox())
+
+
+def _lux_chibi(stem: str, side: int = 360) -> Image.Image:
+    """A Lux chibi, cleaned, on an even sticker border and at most `side` px. Her cut-outs are
+    tight, so it gets a margin first; without it `clean` would take the hearts and "!!" at the
+    edges for leftovers of a neighbouring picture."""
     im = Image.open(os.path.join(LUX_SRC, "chibi stickers", f"Lux_Chibi_{stem}.png")).convert("RGBA")
-    room = Image.new("RGBA", (im.width + 40, im.height + 40), (0, 0, 0, 0))
-    room.alpha_composite(im, (20, 20))
-    return clean(room)
+    room = Image.new("RGBA", (im.width + 80, im.height + 80), (0, 0, 0, 0))
+    room.alpha_composite(im, (40, 40))
+    out = _sticker_outline(clean(room), width=max(5, round(max(im.size) / 85)))
+    out.thumbnail((side, side), Image.LANCZOS)
+    pad = Image.new("RGBA", (out.width + 8, out.height + 8), (0, 0, 0, 0))
+    pad.alpha_composite(out, (4, 4))
+    return pad
 
 
 def build_lux(site: str, chat: str, disc: str) -> int:

@@ -186,7 +186,7 @@ def command(arg: str) -> str:
     low = arg.lower()
     if low in ("on", "_on"):
         set_active(True)
-        return "[smug] Finally, MY turn. Lux is on, and no, she can't have it back yet."
+        return "[sarcastic] Finally, MY turn. Lux is on, and no, she can't have it back yet."
     if low in ("off", "_off"):
         set_active(False)
         return "Lux is off. I'm back, and I'm not apologising for her."
