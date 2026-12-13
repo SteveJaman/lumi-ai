@@ -85,7 +85,7 @@ def test_addressing_cleaning_and_labels(sig):
     from modules.prompter import _label_duo_message
     msg = {"role": "assistant", "content": "mwahaha", "source": "duo", "speaker": "shadow"}
     expanded = dict(msg)
-    assert _label_duo_message(expanded, msg) == "user" and "Lux, your other half" in expanded["content"]
+    assert _label_duo_message(expanded, msg) == "user" and "Lux, your little sister" in expanded["content"]
     assert island_bridge.shape(1, msg)["speaker"] == "shadow"
 
 

@@ -113,3 +113,13 @@ def test_island_has_the_switch_and_the_look():
     assert "req('shadow_set'" in js and "req('shadow_get')" in js and "'pet-shadow'" in js
     assert "html.shadow" in (src / "island.css").read_text(encoding="utf-8")
     assert ".pet.shadow" in (src / "pet.css").read_text(encoding="utf-8")
+
+
+def test_lux_has_her_own_past_and_lumi_knows_about_her():
+    from modules.prompter import _PAST_QUERY
+    block = shadow.lore_block("Ant")
+    assert "YOUR PAST" in block and "Ledger" in block and "{host}" not in block
+    assert _PAST_QUERY.search("how did you meet your sister?")
+    assert "little sister" in shadow.persona_prompt("Ant").lower()
+    from constants import get_backstory_block
+    assert "Little Sister" in get_backstory_block("Ant")

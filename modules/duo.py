@@ -57,7 +57,7 @@ def persona(speaker: str, host: str) -> str:
         from constants import build_chat_system_prompt
         base = build_chat_system_prompt(host, examples=False)
     other = NAMES["lumi" if speaker == "shadow" else "shadow"]
-    return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} (your other half, a "
+    return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} ({'your big sister' if speaker == 'shadow' else 'your little sister'}, a "
             f"separate voice). Speak only your own line as {NAMES[speaker]}. Never write {other}'s or "
             f"{host}'s lines. Talk to {other} directly, as \"you\": when the topic is which of you, "
             f"it means you and {other}, not {host}. Call {host} by name or \"they\".")

@@ -182,7 +182,7 @@
       sw.checked = shadowOn;
       sw.disabled = remote || conn !== 'online';
       $('shadow-sub').textContent = remote ? 'Only on the PC running Lumi'
-        : shadowOn ? 'She has the mic. Lumi is in the basement' : 'Her chaotic other half, same model';
+        : shadowOn ? 'She has the mic. Lumi is in the basement' : 'Her bratty little sister, same model';
     }
     const t = petApi();
     if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});

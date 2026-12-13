@@ -209,7 +209,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `screen_lasso.py` | Circle-to-Ask: circle something on screen and Lumi answers about it. |
 | `screen_tool.py` | The screen look as an agent tool (Phase 5). |
 | `screenshot_shelf.py` | Screenshot Shelf: new screen captures land on the dashboard, one click from Lumi. |
-| `shadow.py` | Lux: Lumi's chaotic, villainous other half (LUX.md). |
+| `shadow.py` | Lux: Lumi's bratty little sister (LUX.md, LUX_LORE.md). |
 | `shortcuts_manager.py` | Shortcuts for the Lumi Island Hub: the user's favourite sites, kept in data/shortcuts.json and opened in the default browser by the island (Rust: open_external_url). |
 | `singing.py` | Songs in her own voice: give her a voice sample once, then a song, and she gets a karaoke track sung in that voice (docs/karaoke.md). |
 | `single_instance.py` | One Lumi at a time. |

@@ -106,7 +106,7 @@ to keep a 14B local model on track.
 - [ ] Full-body VRM motion
 
 **Stage**
-- [x] Lux, her other half: alone, or talking with Lumi in the same chat
+- [x] Lux, her bratty little sister: alone, or talking with Lumi in the same chat
 - [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
 - [x] Comments on your games through the SDK
 

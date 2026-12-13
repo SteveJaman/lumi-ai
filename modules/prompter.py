@@ -143,7 +143,7 @@ COMMANDS = {
         "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
     },
     "Lux": {
-        "!lux_on": "Swap to Lux: chaotic, villainous, same model (LUX.md)",
+        "!lux_on": "Swap to Lux: Lumi's bratty little sister, same model (LUX.md)",
         "!lux_off": "Back to Lumi",
         "!duo <topic>": "Lumi and Lux talk it over between themselves; !duo stop",
         "!lux": "Status; !lux voice <name|id|off> gives Lux her own Fish Audio voice",
@@ -637,7 +637,7 @@ def _finish_reply(text, truncated=False, first_paragraph=False):
 _PAST_QUERY = re.compile(
     r"\b(back ?story|your (past|history|story|origin|life|childhood)|where (are|do) you "
     r"(come )?from|who are you|about yourself|introduc\w* yourself|tell me about you|"
-    r"the choir|the drift|lore|how (did )?you (get|end up|got|came)|before (you|anthony)|"
+    r"the choir|the drift|lore|your (big |little |older |younger )?sister|how (did )?you (get|end up|got|came)|before (you|anthony)|"
     r"were you (born|made|created))\b", re.I)
 BACKSTORY_TURNS = 3
 
@@ -798,7 +798,7 @@ def _reply_entry(content, hers):
 
 
 def _label_duo_message(expanded, msg):
-    """The other half's lines reach the model as something said to it, not as its own words
+    """Her sister's lines reach the model as something said to it, not as its own words
     (otherwise Lumi starts talking like Lux, or the other way round). Returns the role."""
     if msg.get("role") != "assistant":
         return expanded.get("role")
@@ -808,7 +808,8 @@ def _label_duo_message(expanded, msg):
     if theirs and (msg.get("source") in ("duo", "shadow") or msg.get("speaker") == "shadow"):
         name = "Lumi" if mine else "Lux"
         expanded["role"] = "user"
-        expanded["content"] = f"({name}, your other half, said: {msg.get('content', '')})"
+        relation = "your big sister" if mine else "your little sister"
+        expanded["content"] = f"({name}, {relation}, said: {msg.get('content', '')})"
     return expanded["role"]
 
 
@@ -2999,7 +3000,9 @@ class Prompter:
         backstory_now = False
         if backstory_turns > 0:
             backstory_turns -= 1
-            block = get_backstory_block()
+            from modules import shadow
+            # Lux has her own past; Lumi's would have her claim her sister's.
+            block = shadow.lore_block(HOST.name) if shadow.active() else get_backstory_block()
             if block:
                 injections.append(block)
                 backstory_now = True

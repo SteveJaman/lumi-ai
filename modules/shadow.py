@@ -1,4 +1,4 @@
-"""Lux: Lumi's chaotic, villainous other half (LUX.md).
+"""Lux: Lumi's bratty little sister (LUX.md, her past in LUX_LORE.md).
 
 - `!lux_on` / `!lux_off` (or the Island Home toggle) swap the chat persona prompt for
   LUX.md. Same model as Lumi (whatever the router picked for the turn), only the
@@ -29,6 +29,7 @@ from constants import DATA_ROOT, WORKSPACE_ROOT
 
 STATE_PATH = os.path.join(DATA_ROOT, "tasks", "shadow_state.json")
 PERSONA_PATH = os.path.join(WORKSPACE_ROOT, "LUX.md")
+LORE_PATH = os.path.join(WORKSPACE_ROOT, "LUX_LORE.md")
 DEFAULTS = {"active": False, "duo": False, "voice": "", "chance": 0.05, "cooldown_s": 180}
 MODES = ("lumi", "duo", "shadow")             # who is in the chat: her, both, her other half
 TINT = {"r": 255, "g": 90, "b": 100}          # VTube Studio tint while Lux is on
@@ -162,10 +163,20 @@ def persona_prompt(host_name: str) -> str:
         with open(PERSONA_PATH, encoding="utf-8") as f:
             text = f.read()
     except OSError:
-        text = "You are Lux, Lumi's sarcastic, villainous other half. Keep it playful."
+        text = "You are Lux, Lumi's bratty little sister. Keep it playful."
     return (text.replace("{host}", host_name or "the user").strip()
             + f"\n\nYou are talking with {host_name}. Messages from them are labelled as theirs; "
               "reply only as Lux, in first person.")
+
+
+def lore_block(host_name: str) -> str:
+    """Her past, for turns about it (the chat prompt leaves it out to stay small)."""
+    try:
+        with open(LORE_PATH, encoding="utf-8") as f:
+            body = f.read().replace("{host}", host_name or "the user").strip()
+    except OSError:
+        return ""
+    return f"=== YOUR PAST (facts about you; tell it in your own words) ===\n{body}\n=== END YOUR PAST ===" if body else ""
 
 
 # ---- commands ----
@@ -175,7 +186,7 @@ def command(arg: str) -> str:
     low = arg.lower()
     if low in ("on", "_on"):
         set_active(True)
-        return "[mischievous] Finally. The good one's been put in the basement. Lux is on."
+        return "[smug] Finally, MY turn. Lux is on, and no, she can't have it back yet."
     if low in ("off", "_off"):
         set_active(False)
         return "Lux is off. I'm back, and I'm not apologising for her."
@@ -256,7 +267,7 @@ def _interject(signals, model, lumi_reply, user_text, state, chat_fn=None):
     messages = [
         {"role": "system", "content": persona_prompt(host)},
         {"role": "user", "content": (
-            f"{host} said: {user_text[:300]}\nLumi (the good one) answered: {lumi_reply[:500]}\n\n"
+            f"{host} said: {user_text[:300]}\nYour big sister Lumi answered: {lumi_reply[:500]}\n\n"
             "Butt in with ONE short snarky sentence about that, to Lumi or to "
             f"{host}. Only the sentence, no name label.")},
     ]

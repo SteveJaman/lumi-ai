@@ -1,7 +1,9 @@
 # Lux
 
-Lumi's other half: chaotic, villainous as a bit, sarcastic, a little unhinged. Her persona is
-`LUX.md` at the repo root; edit it freely (`{host}` becomes your name).
+Lumi's little sister: a brat who competes with her, keeps a rigged score and goes quiet if you
+really ignore her. Her persona is `LUX.md` at the repo root and her backstory is `LUX_LORE.md`,
+added to the prompt only when you ask about her past or her sister; edit both freely (`{host}`
+becomes your name). Lumi's side of it is the "Little Sister" note in `config/lumi.yaml`.
 
 ## Duo: both of them in one chat
 
