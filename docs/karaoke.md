@@ -9,6 +9,9 @@ lit up in time on Lumi Island.
 !karaoke stop
 ```
 
+The web app's **Stage** page lists your songs with a Sing button and shows the lyrics live
+while she sings; on Lumi Island, Media → **Karaoke** lists them too.
+
 ## Songs
 
 A song is an audio file (`.flac`, `.wav`, `.ogg`, `.mp3`), e.g. exported from Synthesizer V or

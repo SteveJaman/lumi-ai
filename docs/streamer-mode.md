@@ -9,6 +9,10 @@ nothing a viewer types can make her run a command, a tool or agent mode.
 !stream
 ```
 
+Or use the web app's **Stage** page (host only): type the channel and/or live link and flip the
+switch; it also lists her recent replies. Once channels are saved, the **Streamer Mode** switch
+on Lumi Island's Home turns it on and off.
+
 Either source is optional; what you set is remembered in `data/tasks/stream_settings.json`,
 so a later `!stream_on` reuses it.
 

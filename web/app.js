@@ -19,6 +19,7 @@ import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
+import { renderStagePage } from './stage_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
@@ -179,6 +180,7 @@ function fingerprint(value) {
 }
 
 const ICONS = {
+  stage:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 3.7 4 .6-2.9 2.8.7 4L12 12.2 8.4 14.1l.7-4-2.9-2.8 4-.6z"/><path d="M12 15v6M8 21h8"/></svg>',
   pipeline:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>',
   chat:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   chart:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
@@ -257,6 +259,7 @@ const NAV = [
   { id: 'robinhood',    label: 'Robinhood',    icon: 'chart',     group: 'Tools' },
   { id: 'games',        label: 'Games',        icon: 'gamepad',   hostOnly: true, group: 'Tools' },
   { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream', group: 'Tools' },
+  { id: 'stage',        label: 'Stage',        icon: 'stage',     hostOnly: true },
   { id: 'persona',      label: 'Persona',      icon: 'persona',   hostOnly: true, group: 'Lumi' },
   { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
@@ -1163,6 +1166,7 @@ function render() {
     case 'memory':       return renderMemory(main);
     case 'persona':      return renderPersona(main);
     case 'voice':        return renderVoicesPage(main, { api });
+    case 'stage':        return renderStagePage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'models':       return renderModels(main);

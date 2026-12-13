@@ -470,6 +470,9 @@ def install(signals, server=None, info=None) -> None:
     # Karaoke lyrics in sync (modules/karaoke.py): karaoke_start / karaoke_stop.
     from modules import karaoke
     karaoke.install(push)
+    # Stage controls (modules/stage.py): Streamer Mode switch, karaoke songs.
+    from modules import stage
+    stage.install(reg, send)
 
     def on_history(kind, start, msgs):
         if kind == "reset":

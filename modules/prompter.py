@@ -1661,8 +1661,9 @@ class Prompter:
         self.signals = signals
         self.modules = modules if modules is not None else []
         try:                                   # Shadow Lumi: interjections, VTube Studio tint
-            from modules import shadow
+            from modules import shadow, stage
             shadow.bind(signals, self.modules)
+            stage.bind(signals, self.modules)          # web Stage page + Island: karaoke needs TTS
         except Exception:
             pass
         self.mood_manager = MoodManager("default")

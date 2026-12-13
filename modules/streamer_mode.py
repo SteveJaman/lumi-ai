@@ -403,6 +403,31 @@ class StreamerMode(Module):
 _instance: Dict[str, Optional[StreamerMode]] = {"m": None}
 
 
+def turn_on(twitch: Optional[str] = None, youtube: Optional[str] = None) -> str:
+    """Start reading chat. A channel/video given (even an empty string from a form, which is
+    ignored) replaces the saved one; None keeps it. The web Stage page and !stream_on use this."""
+    s = load_settings()
+    if twitch is not None and twitch.strip():
+        ch = parse_channel(twitch)
+        if not ch:
+            return "That isn't a Twitch channel name."
+        s["twitch"] = ch
+    if youtube is not None and youtube.strip():
+        vid = parse_video(youtube)
+        if not vid:
+            return "That isn't a YouTube video id or link."
+        s["youtube"] = vid
+    if not (s["twitch"] or s["youtube"]):
+        return "Tell me where: !stream_on twitch:<channel> youtube:<live video link>."
+    s["active"] = True
+    save_settings(s)
+    m = _instance.get("m")
+    notes = m.start_readers(s) if m else []
+    where = ", ".join(notes) or "your stream"
+    return (f"Streamer Mode is on: reading {where}. Chat can talk to me, not command me. "
+            "I answer one message every 5 seconds at most.")
+
+
 def command(arg: str) -> str:
     """!stream_on [twitch:<channel>] [youtube:<video>], !stream_off, !stream (status)."""
     words = (arg or "").strip().split()
@@ -416,28 +441,16 @@ def command(arg: str) -> str:
             m.stop_readers()
         return "Streamer Mode is off. I'm not reading chat anymore."
     if head in ("_on", "on"):
+        twitch = youtube = None
         for w in words[1:]:
             k, _, v = w.partition(":")
             if k.lower() == "twitch":
-                ch = parse_channel(v)
-                if not ch:
-                    return "That isn't a Twitch channel name."
-                s["twitch"] = ch
+                twitch = v
             elif k.lower() in ("youtube", "yt"):
-                vid = parse_video(v)
-                if not vid:
-                    return "That isn't a YouTube video id or link."
-                s["youtube"] = vid
+                youtube = v
             else:
                 return "Use !stream_on twitch:<channel> and/or youtube:<video id or link>."
-        if not (s["twitch"] or s["youtube"]):
-            return "Tell me where: !stream_on twitch:<channel> youtube:<live video link>."
-        s["active"] = True
-        save_settings(s)
-        notes = m.start_readers(s) if m else []
-        where = ", ".join(notes) or "your stream"
-        return (f"Streamer Mode is on: reading {where}. Chat can talk to me, not command me. "
-                "I answer one message every 5 seconds at most.")
+        return turn_on(twitch, youtube)
     where = ", ".join(x for x in (s["twitch"] and f"twitch.tv/{s['twitch']}",
                                   s["youtube"] and f"YouTube {s['youtube']}") if x) or "nothing set"
     return (f"Streamer Mode is {'on' if s['active'] else 'off'} ({where}). "

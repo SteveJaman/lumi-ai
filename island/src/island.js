@@ -185,6 +185,48 @@
     if (t) t.event.emitTo('pet', 'pet-shadow', { active: shadowOn }).catch(() => {});
   }
 
+  // ── Stage (modules/stage.py): the Streamer Mode switch and the Karaoke shelf ──
+  let stage = null;
+  function stageSync(msg) {
+    if (msg && msg.stream) stage = msg;
+    const sw = $('stream-on');
+    if (!sw) return;
+    const s = stage && stage.stream;
+    const where = s ? [s.twitch && `twitch.tv/${s.twitch}`, s.youtube && 'YouTube'].filter(Boolean).join(' + ') : '';
+    sw.checked = !!(s && s.active);
+    sw.disabled = remote || conn !== 'online' || !where;
+    $('stream-sub').textContent = remote ? 'Only on the PC running Lumi'
+      : !where ? 'Set channels on the web Stage page first'
+      : s.active ? `Reading ${where} chat` : `Off. Reads ${where}`;
+    if (mx.shelf === 'karaoke' && !$('mx-search').value.trim()) drawKaraokeShelf();
+  }
+  function drawKaraokeShelf() {
+    const ul = $('mx-lib-list');
+    const k = stage && stage.karaoke;
+    if (!k) return emptyLine(ul, online() ? 'Loading songs…' : 'Lumi is offline.');
+    ul.replaceChildren();
+    if (k.playing) {
+      const stop = row({ title: `Singing ${k.playing.title}`, subtitle: 'Tap to stop' },
+        [['Stop', '■', () => stageCmd('karaoke_stop')]]);
+      stop.classList.add('mx-row-feature');
+      ul.append(stop);
+    }
+    for (const s of k.songs || []) {
+      ul.append(row({ title: s.title, subtitle: s.lyrics ? 'Lyrics' : 'No lyrics' },
+        k.playing ? [] : [['Sing', '▶', () => stageCmd('karaoke_play', { song: s.title })]]));
+    }
+    if (!ul.children.length) emptyLine(ul, 'No songs yet. Add audio and an .lrc to Documents\\Lumi Songs.');
+  }
+  async function stageCmd(type, data = {}) {
+    try {
+      const r = await req(type, data, 20000);
+      if (r.error) throw new Error(r.error);
+      stageSync(r);
+      if (r.message) feed(r.message, 1, 'ok');
+    } catch (e) { feed(`Couldn’t: ${e.message}`, 1, 'error'); }
+    setTimeout(() => req('stage_get').then(stageSync).catch(() => {}), 1500);   // the song starts a moment later
+  }
+
   // ── Karaoke ──────────────────────────────────────────────────
   // karaoke_start {title, lines: [{t, text, words: [{t, w}]}], at (epoch ms), duration};
   // the highlight is timed here from `at`, so nothing streams per word.
@@ -311,6 +353,7 @@
         render(); loadHome(); loadChat(); loadUiState(); briefLoad();
         req('pet_get').then(petPlace).catch(() => {});
         req('shadow_get').then(shadowSync).catch(() => {});
+        req('stage_get').then(stageSync).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -370,9 +413,11 @@
         break;
       case 'karaoke_start':
         karaStart(msg);
+        req('stage_get').then(stageSync).catch(() => {});
         break;
       case 'karaoke_stop':
         karaStop();
+        req('stage_get').then(stageSync).catch(() => {});
         break;
       case 'shadow_state':
         if (!msg.id) shadowSync(msg);              // replies to our own requests resolve req()
@@ -1858,6 +1903,16 @@
     $('hotkey-msg').classList.toggle('bad', !r.ok);
   });
   // Floating Lumi: the switch is Lumi's (desktop_pet.set_enabled), so the web app shows the same.
+  $('stream-on').addEventListener('change', async (e) => {
+    const want = e.target.checked;
+    e.target.disabled = true;
+    try {
+      const r = await req('stream_set', { on: want }, 20000);
+      if (r.error) throw new Error(r.error);
+      stageSync(r);
+      if (r.message) feed(r.message, 1, 'ok');
+    } catch (err) { feed(`Streamer Mode: ${err.message}`, 1, 'error'); stageSync(); }
+  });
   $('shadow-on').addEventListener('change', async (e) => {
     const want = e.target.checked;
     e.target.disabled = true;
@@ -2433,6 +2488,10 @@
     const ul = $('mx-lib-list');
     if (!online()) return emptyLine(ul, 'Lumi is offline.');
     const q = $('mx-search').value.trim();
+    if (mx.shelf === 'karaoke' && !q) {
+      drawKaraokeShelf();
+      return req('stage_get').then(stageSync).catch(() => {});
+    }
     if (!mx.lib || q) emptyLine(ul, q ? 'Searching…' : 'Loading your library…');
     try {
       const r = await req('media_library', { q }, 20000);
@@ -2443,6 +2502,7 @@
     } catch (e) { emptyLine(ul, `Couldn’t load: ${e.message}`); }
   }
   function drawLibrary(results) {
+    if (!results && mx.shelf === 'karaoke') return loadLibrary();
     const ul = $('mx-lib-list');
     const items = results || (mx.lib && mx.lib[mx.shelf]) || [];
     ul.replaceChildren();

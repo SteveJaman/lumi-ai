@@ -1,0 +1,290 @@
+/* The Stage page (nav "Stage", host only): Shadow Lumi, Streamer Mode, Karaoke, and what the
+ * VS Code bridge and games have been sending (modules/stage.py, /api/stage).
+ * Everything from the server is written with textContent.
+ */
+
+const CSS = `
+.stg { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start; }
+.stg-card { border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--bg-elev); display:flex; flex-direction:column; gap:10px; min-width:0; }
+.stg-card.shadow-on { border-color:#ff4d5e; box-shadow:0 0 0 1px rgba(255,77,94,.25), 0 8px 30px rgba(255,77,94,.08); }
+.stg-top { display:flex; align-items:center; gap:12px; }
+.stg-top h3 { margin:0; font-size:15px; flex:1; }
+.stg-sub { color:var(--text-dim); font-size:12px; line-height:1.45; margin:0; }
+.stg-row { display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; align-items:center; font-size:13px; }
+.stg-row label { color:var(--text-dim); }
+.stg input[type=text], .stg select { font:inherit; font-size:13px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; min-width:0; width:100%; }
+.stg-acts { display:flex; gap:8px; flex-wrap:wrap; }
+.stg-msg { font-size:12px; color:var(--text-dim); min-height:16px; }
+.stg-msg.err { color:#e5534b; }
+.stg-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.stg-list li { border:1px solid var(--border); border-radius:10px; padding:7px 10px; font-size:13px; display:flex; gap:8px; align-items:center; min-width:0; }
+.stg-list .who { color:var(--accent); font-weight:600; flex:none; max-width:35%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stg-list .txt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stg-list .tag { font-size:11px; color:var(--text-dim); flex:none; }
+.stg-empty { color:var(--text-dim); font-size:12px; }
+.stg-kara { border-radius:10px; padding:12px 14px; background:linear-gradient(135deg, rgba(255,113,196,.10), rgba(127,227,255,.06)); border:1px solid rgba(255,113,196,.35); }
+.stg-kara-title { font-size:12px; color:var(--text-dim); display:flex; gap:8px; align-items:center; }
+.stg-kara-bar { flex:1; height:3px; border-radius:3px; background:var(--border); overflow:hidden; }
+.stg-kara-bar b { display:block; height:100%; background:#ff71c4; transform-origin:left; transform:scaleX(0); }
+.stg-kara-now { font-size:20px; font-weight:700; margin:8px 0 2px; color:var(--text-dim); min-height:26px; }
+.stg-kara-now span.sung { color:var(--text); text-shadow:0 0 14px rgba(255,113,196,.45); }
+.stg-kara-next { font-size:13px; color:var(--text-dim); min-height:18px; }
+.stg-mono { font-family:var(--mono, monospace); font-size:11px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 1100px) { .stg { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion: reduce) { .stg-kara-now span { transition:none; } }
+`;
+
+function injectStyle() {
+  if (document.getElementById('stg-style')) return;
+  const s = document.createElement('style');
+  s.id = 'stg-style';
+  s.textContent = CSS;
+  document.head.appendChild(s);
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+
+function sw(checked, label) {
+  const wrap = el('label', 'switch');
+  wrap.title = label;
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = !!checked;
+  input.setAttribute('aria-label', label);
+  wrap.append(input, el('span', 'switch-slider'));
+  return { wrap, input };
+}
+
+function listOf(items, render, empty) {
+  if (!items || !items.length) return el('div', 'stg-empty', empty);
+  const ul = el('ul', 'stg-list');
+  items.forEach((it) => ul.append(render(it)));
+  return ul;
+}
+
+export async function renderStagePage(main, { api, setTeardown }) {
+  injectStyle();
+  main.innerHTML = '';
+  const page = el('div', 'page');
+  const header = el('div', 'page-header');
+  const titles = el('div');
+  titles.append(el('div', 'page-title', 'Stage'),
+    el('div', 'page-sub', 'Shadow Lumi, stream chat, karaoke, and what your editor and games are telling her.'));
+  header.append(titles);
+  const body = el('div', 'page-scroll');
+  const grid = el('div', 'stg');
+  body.append(grid);
+  page.append(header, body);
+  main.append(page);
+
+  const cards = { shadow: el('section', 'stg-card'), stream: el('section', 'stg-card'),
+                  karaoke: el('section', 'stg-card'), links: el('section', 'stg-card') };
+  grid.append(cards.shadow, cards.karaoke, cards.stream, cards.links);
+
+  let st = null;
+  let voices = [];
+  let busy = false;
+  const kara = { raf: 0, line: -2, key: '' };
+
+  async function post(path, payload, msgEl) {
+    if (busy) return;
+    busy = true;
+    msgEl.className = 'stg-msg';
+    msgEl.textContent = 'Working…';
+    try {
+      const r = await api(path, { method: 'POST', body: payload, csrf: true });
+      st = r.stage;
+      draw();
+      const m = cards[path.split('/').pop()].querySelector('.stg-msg');   // the redrawn card's line
+      if (m) m.textContent = r.message || 'Done.';
+    } catch (e) {
+      msgEl.className = 'stg-msg err';
+      msgEl.textContent = e.message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------------- Shadow Lumi ----------------
+  function drawShadow() {
+    const s = st.shadow;
+    const c = cards.shadow;
+    c.replaceChildren();
+    c.classList.toggle('shadow-on', !!s.active);
+    const top = el('div', 'stg-top');
+    const t = sw(s.active, 'Shadow Lumi');
+    top.append(el('h3', '', 'Shadow Lumi'), t.wrap);
+    const msg = el('div', 'stg-msg');
+    t.input.addEventListener('change', () => post('/api/stage/shadow', { active: t.input.checked }, msg));
+    const sub = el('p', 'stg-sub', s.active
+      ? 'She has the mic: chaotic, villainous, same model. Lumi Island and the floating pet turn red.'
+      : `Lumi's other half. While she's off, she butts in after about ${Math.round((s.chance || 0) * 100)}% of replies (at most every ${Math.round((s.cooldown_s || 0) / 60)} min).`);
+    const row = el('div', 'stg-row');
+    const sel = el('select');
+    sel.setAttribute('aria-label', 'Shadow Lumi voice');
+    const own = el('option', '', "Lumi's voice");
+    own.value = '';
+    sel.append(own);
+    voices.forEach((v) => { const o = el('option', '', v.name || v.id); o.value = v.id; sel.append(o); });
+    if (s.voice && !voices.some((v) => v.id === s.voice)) {
+      const o = el('option', '', s.voice); o.value = s.voice; sel.append(o);
+    }
+    sel.value = s.voice || '';
+    sel.addEventListener('change', () => post('/api/stage/shadow', { voice: sel.value }, msg));
+    row.append(el('label', '', 'Her voice'), sel);
+    c.append(top, sub, row, msg);
+  }
+
+  // ---------------- Streamer Mode ----------------
+  function drawStream() {
+    const s = st.stream;
+    const c = cards.stream;
+    const keep = c.querySelector('[data-k=twitch]');
+    const typed = keep ? { twitch: keep.value, youtube: c.querySelector('[data-k=youtube]').value } : null;
+    c.replaceChildren();
+    const top = el('div', 'stg-top');
+    const t = sw(s.active, 'Streamer Mode');
+    top.append(el('h3', '', 'Stream chat'), t.wrap);
+    const sub = el('p', 'stg-sub',
+      'Read only. She answers one chat message every 5 seconds at most; chat can talk to her, never run commands or tools. YouTube needs YOUTUBE_API_KEY in .env.');
+    const mk = (key, label, ph, val) => {
+      const row = el('div', 'stg-row');
+      const inp = el('input');
+      inp.type = 'text'; inp.placeholder = ph; inp.dataset.k = key; inp.value = val || '';
+      inp.setAttribute('aria-label', label); inp.spellcheck = false;
+      row.append(el('label', '', label), inp);
+      return [row, inp];
+    };
+    const [r1, tw] = mk('twitch', 'Twitch channel', 'channel name', typed ? typed.twitch : s.twitch);
+    const [r2, yt] = mk('youtube', 'YouTube live', 'video link or id', typed ? typed.youtube : s.youtube);
+    const msg = el('div', 'stg-msg');
+    t.input.addEventListener('change', () => post('/api/stage/stream',
+      { on: t.input.checked, twitch: tw.value, youtube: yt.value }, msg));
+    const acts = el('div', 'stg-acts');
+    if (s.active) {
+      const upd = el('button', 'btn btn-sm', 'Update channels');
+      upd.addEventListener('click', () => post('/api/stage/stream', { on: true, twitch: tw.value, youtube: yt.value }, msg));
+      acts.append(upd);
+    }
+    c.append(top, sub, r1, r2, acts, msg, el('div', 'stg-sub', 'Her recent replies'),
+      listOf([...(s.recent || [])].reverse(), (m) => {
+        const li = el('li');
+        li.append(el('span', 'who', m.who), el('span', 'txt', m.text), el('span', 'tag', m.platform));
+        return li;
+      }, s.active ? 'Waiting for chat…' : 'Off.'));
+  }
+
+  // ---------------- Karaoke ----------------
+  function karaLine(node, line) {
+    node.replaceChildren();
+    if (!line) return;
+    if (!line.words || !line.words.length) { node.textContent = line.text; return; }
+    line.words.forEach((w) => { const s = el('span', '', w.w + ' '); s.dataset.t = w.t; node.append(s); });
+  }
+  function karaTick() {
+    const p = st && st.karaoke.playing;
+    const nowEl = cards.karaoke.querySelector('.stg-kara-now');
+    if (!p || !nowEl) return;
+    const t = (Date.now() - p.at) / 1000;
+    const lines = p.lines || [];
+    let i = -1;
+    while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
+    if (i !== kara.line) {
+      kara.line = i;
+      karaLine(nowEl, lines[i]);
+      karaLine(cards.karaoke.querySelector('.stg-kara-next'), lines[i + 1]);
+      if (!lines.length) nowEl.textContent = 'No lyric file for this one.';
+    }
+    nowEl.querySelectorAll('span').forEach((s) => s.classList.toggle('sung', +s.dataset.t <= t));
+    const bar = cards.karaoke.querySelector('.stg-kara-bar b');
+    if (bar && p.duration) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, t / p.duration))})`;
+    kara.raf = requestAnimationFrame(karaTick);
+  }
+  function drawKaraoke() {
+    const k = st.karaoke;
+    const c = cards.karaoke;
+    cancelAnimationFrame(kara.raf);
+    kara.line = -2;
+    c.replaceChildren();
+    const top = el('div', 'stg-top');
+    top.append(el('h3', '', 'Karaoke'));
+    const msg = el('div', 'stg-msg');
+    if (k.playing) {
+      const stop = el('button', 'btn btn-sm', 'Stop');
+      stop.addEventListener('click', () => post('/api/stage/karaoke', { stop: true }, msg));
+      top.append(stop);
+    }
+    c.append(top);
+    if (k.playing) {
+      const box = el('div', 'stg-kara');
+      const head = el('div', 'stg-kara-title');
+      const bar = el('i', 'stg-kara-bar'); bar.append(el('b'));
+      head.append(el('span', '', `♪ ${k.playing.title}`), bar);
+      box.append(head, el('div', 'stg-kara-now'), el('div', 'stg-kara-next'));
+      c.append(box);
+    }
+    c.append(el('p', 'stg-sub', 'Songs are audio files with an .lrc (or .json) of the same name beside them. Talking over her stops the song too.'),
+      el('div', 'stg-mono', k.folder));
+    c.append(listOf(k.songs, (s) => {
+      const li = el('li');
+      li.append(el('span', 'txt', s.title), el('span', 'tag', s.lyrics ? 'lyrics' : 'no lyrics'));
+      const b = el('button', 'btn btn-sm', 'Sing');
+      b.disabled = !!k.playing;
+      b.setAttribute('aria-label', `Sing ${s.title}`);
+      b.addEventListener('click', () => post('/api/stage/karaoke', { song: s.title }, msg));
+      li.append(b);
+      return li;
+    }, 'No songs yet. Put an audio file and its .lrc in the folder above.'), msg);
+    if (k.playing) karaTick();
+  }
+
+  // ---------------- Connections ----------------
+  function drawLinks() {
+    const c = cards.links;
+    c.replaceChildren();
+    const top = el('div', 'stg-top');
+    top.append(el('h3', '', 'Editor and games'));
+    c.append(top,
+      el('p', 'stg-sub', 'VS Code: "Ask Lumi to fix" on an error (extension/vscode-lumi, see docs/vscode-bridge.md). Fixes open as a diff; nothing changes until you click Apply.'),
+      listOf(st.ide, (j) => {
+        const li = el('li');
+        li.append(el('span', 'who', `${j.file}:${j.line}`), el('span', 'txt', j.explanation || '…'), el('span', 'tag', j.status));
+        return li;
+      }, 'No fixes asked for yet.'),
+      el('p', 'stg-sub', 'Games: anything that sends game/event through the SDK gets one comment per game every 20 seconds.'),
+      listOf([...(st.games || [])].reverse(), (g) => {
+        const li = el('li');
+        li.append(el('span', 'who', g.who), el('span', 'txt', g.text));
+        return li;
+      }, 'No game moments yet.'));
+  }
+
+  function draw() {
+    const playingKey = st.karaoke.playing ? `${st.karaoke.playing.title}@${st.karaoke.playing.at}` : '';
+    drawShadow();
+    drawStream();
+    if (playingKey !== kara.key || !cards.karaoke.childElementCount) { kara.key = playingKey; drawKaraoke(); }
+    drawLinks();
+  }
+
+  async function load() {
+    try {
+      st = await api('/api/stage');
+      draw();
+    } catch (e) {
+      grid.replaceChildren(el('div', 'stg-msg err', `Couldn't load the Stage: ${e.message}`));
+    }
+  }
+
+  try { voices = ((await api('/api/voices')) || {}).voices || []; } catch (_) { voices = []; }
+  await load();
+  const timer = setInterval(() => {
+    if (!document.hidden && !busy && !document.activeElement?.closest?.('.stg input, .stg select')) load();
+  }, 3000);
+  setTeardown(() => { clearInterval(timer); cancelAnimationFrame(kara.raf); });
+}

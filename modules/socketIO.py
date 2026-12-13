@@ -765,6 +765,8 @@ class SocketIOServer:
         duet_agent.register(r, self)            # /api/duet* (host-only Tasks page: background tasks)
         from modules import chat_channels
         chat_channels.register(r, self)         # /api/channels (chat channels; phone too)
+        from modules import stage
+        stage.register(r, self)                 # /api/stage: Shadow, Streamer Mode, Karaoke (host only)
         from modules import voices
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import robinhood

@@ -30,7 +30,7 @@ _WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")
 _OFFSET = re.compile(r"^\[offset:\s*([+-]?\d+)\]", re.I | re.M)
 
 _hooks: Dict[str, Any] = {"push": None}
-_now: Dict[str, Any] = {"song": None, "epoch": None}
+_now: Dict[str, Any] = {"song": None, "epoch": None, "show": None}
 
 
 def songs_dir() -> str:
@@ -186,14 +186,16 @@ def play(signals, modules, song: Dict[str, Any], decode: Callable = to_wav,
     deadline = clock() + wait_s
     while not getattr(signals, "AI_speaking", False):          # it starts after what she's saying now
         if clock() > deadline or getattr(signals, "speech_epoch", 0) != epoch:
-            _now.update(song=None)
+            _now.update(song=None, show=None)
             return
         time.sleep(0.05)
-    _push({"type": "karaoke_start", "title": song["title"], "lines": lines,
-           "at": int(clock() * 1000), "duration": round(duration, 2)})
+    show = {"type": "karaoke_start", "title": song["title"], "lines": lines,
+            "at": int(clock() * 1000), "duration": round(duration, 2)}
+    _now["show"] = show                      # the web Stage page reads it (modules/stage.py)
+    _push(show)
     while getattr(signals, "AI_speaking", False) and getattr(signals, "speech_epoch", 0) == epoch:
         time.sleep(0.1)
-    _now.update(song=None)
+    _now.update(song=None, show=None)
     _push({"type": "karaoke_stop"})
 
 
@@ -203,7 +205,7 @@ def stop(signals, modules) -> bool:
     tts = _tts(modules)
     if tts is not None:
         tts.interrupt("karaoke")
-    _now.update(song=None)
+    _now.update(song=None, show=None)
     _push({"type": "karaoke_stop"})
     return True
 
@@ -231,7 +233,7 @@ def command(arg: str, signals, modules) -> str:
         try:
             play(signals, modules, song)
         except Exception as e:
-            _now.update(song=None)
+            _now.update(song=None, show=None)
             print(f"[Karaoke] couldn't play {song['title']}: {type(e).__name__}: {e}")
     threading.Thread(target=run, name="karaoke", daemon=True).start()
     extra = "" if song["lyrics"] else " No lyric file for this one, so no words on the Island."

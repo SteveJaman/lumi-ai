@@ -5,8 +5,9 @@ Lumi's other half: chaotic, villainous as a bit, sarcastic, a little unhinged. H
 
 ## Turning her on
 
-- `!shadow_on` / `!shadow_off` in chat, or the **Shadow Lumi** switch on Lumi Island's Home
-  (only the Island on the PC running Lumi can flip it).
+- `!shadow_on` / `!shadow_off` in chat, the **Shadow Lumi** switch on Lumi Island's Home
+  (only the Island on the PC running Lumi can flip it), or the web app's **Stage** page
+  (host only), which also picks her voice from your saved voices.
 - `!shadow` shows the status. `!shadow voice <saved voice name | Fish Audio id | off>` gives
   her her own voice; until then she uses Lumi's.
 

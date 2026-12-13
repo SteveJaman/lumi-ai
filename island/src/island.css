@@ -898,3 +898,18 @@ html.shadow {
 .kara-now span.sung { color: var(--text); text-shadow: 0 0 12px color-mix(in srgb, var(--pink) 55%, transparent); }
 .kara-next { margin: 0; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .kara-now span { transition: none; } }
+
+/* Peek (hover) is 330 wide: the face, her status and every tab didn't fit, so the status
+   vanished and the icons ran together. Peek keeps three quick tabs (Home, Media, Chat) plus
+   the app you last had open, and that one is a quiet teal icon with a dot instead of a
+   filled pill. Open shows every tab as before. */
+html .island.peek .hdr { gap: 8px; }
+html .island.peek .tabs { gap: 4px; }
+html .island.peek .tab:not([data-app="home"]):not([data-app="media"]):not([data-app="chat"]):not([aria-selected="true"]) { display: none; }
+html .island.peek .tab[aria-selected="true"] {
+  color: var(--teal); background: transparent; border-color: transparent; box-shadow: none; position: relative;
+}
+html .island.peek .tab[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--teal);
+}
