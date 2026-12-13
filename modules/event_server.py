@@ -214,6 +214,14 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _drain(self) -> None:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return
+        if 0 < n <= MAX_BODY:
+            self.rfile.read(n)
+
     def do_GET(self):
         refused = check_request("GET", self.path, self.headers)
         if refused:
@@ -233,6 +241,7 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         refused = check_request("POST", path, self.headers)
         if refused:
+            self._drain()           # unread bytes make Windows reset the socket before the reply lands
             return self._reply(refused[0], {"ok": False, "error": refused[1]})
         try:
             length = int(self.headers.get("Content-Length") or 0)
