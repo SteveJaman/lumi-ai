@@ -980,7 +980,15 @@
   const input = $('input');
   const sendBtn = $('send');
   function autoGrow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 96) + 'px'; }
-  input.addEventListener('input', () => { autoGrow(); sendBtn.disabled = !input.value.trim(); });
+  let typingSentAt = 0;
+  input.addEventListener('input', () => {
+    autoGrow(); sendBtn.disabled = !input.value.trim();
+    // Duo: typing holds Lumi and Lux's next line (one ping every 2 s at most).
+    if (input.value.trim() && ws && ready && Date.now() - typingSentAt > 2000) {
+      typingSentAt = Date.now();
+      ws.send(JSON.stringify({ type: 'chat_typing' }));
+    }
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); }
   });

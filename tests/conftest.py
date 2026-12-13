@@ -33,6 +33,7 @@ os.environ.setdefault("LUMI_TEMPORAL", "0")
 # Lux (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
 os.environ.setdefault("LUMI_SHADOW", "0")
 os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
+os.environ.setdefault("LUMI_DUO_STREAM", "0")       # the Duo stream room (tests/test_duo_stream.py turns it on)
 # Streamer Mode (modules/streamer_mode.py): no chat readers in tests.
 os.environ.setdefault("LUMI_STREAMER", "0")
 

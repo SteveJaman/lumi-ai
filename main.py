@@ -29,6 +29,7 @@ from modules.browser_controller import BrowserController
 from modules.prompter import Prompter
 from modules.socketIO import SocketIOServer
 from modules.heartbeat import Heartbeat
+from modules.duo import DuoStream
 from modules.emotional_state import EmotionalStateModule
 from modules.ambient_perception import AmbientPerception
 from modules.watchdog_agent import Watchdog
@@ -294,6 +295,7 @@ def main():
         VtubeStudio(signals, enabled=True),
         BrowserController(signals, enabled=True),
         Heartbeat(signals, enabled=True),
+        DuoStream(signals, enabled=True),       # Duo stream room: dead air starts Lumi and Lux talking
         StreamerMode(signals, enabled=True),    # !stream_on: read-only Twitch / YouTube chat banter
         EmotionalStateModule(signals, enabled=True),
         AmbientPerception(signals, enabled=False),

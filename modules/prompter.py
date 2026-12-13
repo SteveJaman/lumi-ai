@@ -2117,8 +2117,11 @@ class Prompter:
         from modules import shadow as _shadow
         if _shadow.duo_on() and messages and messages[0].get("role") == "system":
             # Duo: who this reply is aimed at (modules/room_manager.py). You just spoke, so you.
-            from modules import room_manager
+            from modules import duo, room_manager
             extra = room_manager.target_line("User")
+            if duo.stream_on():
+                from constants import HOST
+                extra += "\n" + room_manager.STREAM_TEXT.format(host=getattr(HOST, "name", "the user"))
             if long_ok:                    # a story / explanation: she owes a monologue, even a refusal
                 extra += "\n" + room_manager.TURN_TEXT[room_manager.MONOLOGUE]
             messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}

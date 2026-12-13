@@ -250,6 +250,11 @@ def install(signals, server=None, info=None) -> None:
         shown = [shape(i, m) for i, m in enumerate(hist) if visible(m)][-limit:]
         await send(ws, {"type": "chat", "id": data.get("id"), "messages": shown})
 
+    async def chat_typing(ws, data):
+        # You're typing in the Island chat: in Duo, Lumi and Lux hold their next line. No reply.
+        from modules import duo
+        duo.user_activity()
+
     async def chat_send(ws, data):
         text = str(data.get("text") or "").strip()
         base = {"type": "chat_ack", "id": data.get("id")}
@@ -453,6 +458,7 @@ def install(signals, server=None, info=None) -> None:
     reg("get_calendar", calendar)
     reg("get_chat", chat)
     reg("chat_send", chat_send)
+    reg("chat_typing", chat_typing)
     reg("quick_capture", quick_capture)
     reg("heartbeat_set_paused", set_paused)
     reg("focus_summary", focus_summary)
