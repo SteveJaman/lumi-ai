@@ -51,6 +51,7 @@ TOO_SHORT = ("Your response was too short. Expand on your thought to at least 3 
              "Carry on from where you stopped; don't repeat what you already said.")
 TOO_SHORT_REPLY = ("That was very short. Say a little more: a sentence or two, in your own voice. "
                    "Don't repeat what you said.")
+SOLO_HOLD_S = 60.0        # after a message to one of them by name: the other doesn't fill the quiet
 BACKCHANNEL_SHARE = 0.1   # of the turns with no question to answer: a 1-3 word reaction
 SNIPE_SHARE = 0.4         # a one-sentence snipe; the rest (about half) are 1-3 sentence replies
 MIN_MONOLOGUE = 3
@@ -179,6 +180,7 @@ class RoomState:
         self.user_spoke_at = 0.0        # your last message (dead air needs you around: PRESENCE_S)
         self.urge = UrgeScorer()        # each sister's urge to speak
         self.hush_until = 0.0           # you asked them to stop: quiet until then (HUSH_S)
+        self.solo_until = 0.0           # you talked to one of them by name: no dead air until then
         self.quiet_asked = False        # your latest message was a "stop"
 
     # ---- what happened ----
@@ -330,10 +332,14 @@ class RoomState:
             return False                       # asked to stop, or you haven't been here lately
         return True
 
+    def hold_solo(self, now: Optional[float] = None) -> None:
+        """You talked to one of them by name: no dead-air line for SOLO_HOLD_S."""
+        self.solo_until = (time.time() if now is None else now) + SOLO_HOLD_S
+
     def dead_air_due(self, now: Optional[float] = None) -> Optional[str]:
         """Who starts talking now ("lumi" or "shadow"): the one whose urge passed URGE_FIRE,
         if may_fill(). None otherwise."""
-        if not self.may_fill(now) or TURN.held():
+        if not self.may_fill(now) or TURN.held() or (time.time() if now is None else now) < self.solo_until:
             return None
         return self.urge.leader()
 

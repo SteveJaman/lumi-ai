@@ -219,7 +219,8 @@ def test_a_message_that_starts_with_filler_still_reaches_lux():
     assert duo.addressed_to_shadow("well Lux please tell me more about your backstory")
     assert duo.addressed_to_shadow("so lux what do you think")
     assert not duo.addressed_to_shadow("Lumi, tell Lux hi") and not duo.addressed_to_shadow("luxury cars rule")
-    assert not duo.addressed_to_shadow("Lux is right") and duo.said_to({"role": "user", "content": "Lux is right"}) != "shadow"
+    # Only her name in it: the message is hers (one name targets that sister).
+    assert duo.said_to({"role": "user", "content": "Lux is right"}) == "shadow"
 
 
 def test_typing_stops_their_next_line(sig):
@@ -596,3 +597,47 @@ def test_a_question_that_only_echoes_her_sister_is_redone(sig):
     assert duo.say("shadow", sig, "m", "Answer Lumi.", chat, turn=rm.SNIPE, target="Lumi") == \
         "Heirloom? You burned toast last week, big sis."
     assert "Don't hand her words back" in asked[1][-1]["content"]
+
+
+def test_your_message_names_who_answers():
+    assert duo.named("Lux, what do you think?") == "shadow"
+    assert duo.named("what's your favourite food, lux?") == "shadow"
+    assert duo.named("I love Lumi's new hair") == "lumi"
+    assert duo.named("ask shadow lumi about it") == "shadow"
+    assert duo.named("Lumi and Lux, who's taller?") == "both"
+    assert duo.named("what do you two want for dinner") == "both"
+    assert duo.named("how's everyone doing") == ""
+
+
+def _judge(raw):
+    return lambda m: type("R", (), {"content": raw})()
+
+
+def test_both_named_they_judge_who_answers():
+    assert duo.judge("Lux, tell Lumi she's wrong", "m",
+                     _judge('{"lumi": true, "lux": true, "first": "lux"}')) == ["shadow", "lumi"]
+    assert duo.judge("Lumi, is Lux being annoying again?", "m",
+                     _judge('Sure: {"lumi": true, "lux": false, "first": "lumi"}')) == ["lumi"]
+    assert duo.judge("x", "m", _judge('{"lumi": false, "lux": true, "first": "lumi"}')) == ["shadow"]
+    # nothing usable: both answer, the first one named first
+    assert duo.judge("Lux and Lumi, sing", "m", _judge("dunno")) == ["shadow", "lumi"]
+    assert duo.judge("Lumi and Lux, sing", "m", _judge('{"lumi": false, "lux": false}')) == ["lumi", "shadow"]
+
+
+def test_named_alone_nobody_follows_up(sig, monkeypatch):
+    spawned = []
+    monkeypatch.setattr(duo, "_spawn", lambda *a, **k: spawned.append(a))
+    monkeypatch.setattr(duo.room_manager.ROOM, "grant_clapback", lambda *a, **k: True)
+    sig.history.append({"role": "user", "content": "Lux, is Lumi boring?"})
+    line = duo.shadow_turn(sig, "m", lambda m, on_text=None: type("R", (), {"content": "Painfully, yes."})(),
+                           solo=True)
+    assert line == "Painfully, yes." and spawned == []                 # no Lumi clap-back
+
+
+def test_after_one_name_the_other_does_not_fill_the_quiet():
+    room = rm.RoomState()
+    room.user_spoke_at = time.time()
+    room.urge.score.update(shadow=0.95)
+    room.hold_solo()
+    assert room.dead_air_due() is None
+    assert room.dead_air_due(now=time.time() + rm.SOLO_HOLD_S + 1) == "shadow"

@@ -17,6 +17,7 @@ Typing or starting to talk stops them before their next line.
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import re
@@ -53,6 +54,67 @@ def addressed_to_shadow(text: str) -> bool:
     return bool(_ADDRESSED.match(text or ""))
 
 
+# ---- who you're talking to: one name answers alone; both names, they judge ----
+_BOTH = re.compile(r"\b(?:both of you|you both|you two|y'?all|you guys|girls|sisters|ladies)\b", re.I)
+
+
+def named(text: str) -> str:
+    """Who your message names: "lumi", "shadow", "both" (both names, or "you two") or ""."""
+    t = re.sub(r"\b(?:shadow|evil)\s+lumi\b", "lux", text or "", flags=re.I)
+    lumi = re.search(r"\blumi\b", t, re.I) is not None
+    lux = re.search(r"\blux\b", t, re.I) is not None
+    if (lumi and lux) or _BOTH.search(t):
+        return "both"
+    return "lumi" if lumi else "shadow" if lux else ""
+
+
+JUDGE_TEXT = ("{host} said this in a group chat with two AI sisters, Lumi (the older, dry one) and Lux (the "
+              "bratty younger one):\n\"{text}\"\n\nRead the whole sentence: who is being asked, told, "
+              "teased or talked about? Decide who should answer. A question or remark for both of them: both. "
+              "\"Lux, tell Lumi she's wrong\": Lux answers, and Lumi may answer back. Someone only mentioned "
+              "in passing doesn't need to answer.\nAnswer with JSON only: "
+              "{{\"lumi\": true or false, \"lux\": true or false, \"first\": \"lumi\" or \"lux\"}}")
+
+
+def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str]:
+    """Both of them were named: who answers, in order (["lumi", "shadow"], ["shadow"], ...).
+    One short model call reads the sentence; if it fails, both answer, the first one named first."""
+    t = re.sub(r"\b(?:shadow|evil)\s+lumi\b", "lux", text or "", flags=re.I)
+    m_lumi, m_lux = re.search(r"\blumi\b", t, re.I), re.search(r"\blux\b", t, re.I)
+    first_named = "shadow" if m_lux and (not m_lumi or m_lux.start() < m_lumi.start()) else "lumi"
+    fallback = [first_named, "shadow" if first_named == "lumi" else "lumi"]
+    try:
+        if chat_fn is None:
+            from modules.llm_providers import chat_sync
+            chat_fn = lambda m: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
+                                          options={"temperature": 0.0, "num_predict": 40})
+        raw = getattr(chat_fn([{"role": "user", "content": JUDGE_TEXT.format(host=_host(), text=text[:500])}]),
+                      "content", "") or ""
+        got = json.loads(re.search(r"\{.*?\}", raw, re.S).group(0))
+        want = {"lumi": bool(got.get("lumi")), "shadow": bool(got.get("lux"))}
+        if not any(want.values()):
+            return fallback
+        first = "shadow" if str(got.get("first", "")).lower() == "lux" else "lumi"
+        if not want[first]:
+            first = "lumi" if first == "shadow" else "shadow"
+        order = [first] + [k for k in ("lumi", "shadow") if k != first and want[k]]
+        print(f"\033[90m[Duo] both named; {' then '.join(NAMES[k] for k in order)} answer\033[0m")
+        return order
+    except Exception as e:
+        print(f"\033[90m[Duo] couldn't judge who answers ({type(e).__name__}); both do\033[0m")
+        return fallback
+
+
+def second_answer(signals, model: str, speaker: str, asked: str, chat_fn: Optional[Callable] = None,
+                  block: bool = False) -> None:
+    """You named both and both answer: the second one answers you too, after her sister."""
+    other = NAMES["lumi" if speaker == "shadow" else "shadow"]
+    host = _host()
+    turns = [(speaker, f"{host} asked both of you: \"{asked[:300]}\". {other} has answered. Give {host} your "
+                       f"own answer, and react to {other}'s if it fits.", room_manager.REPLY, "User")]
+    _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block)
+
+
 def speaker_of(msg: Dict[str, Any]) -> str:
     return "shadow" if msg.get("speaker") == "shadow" else "lumi"
 
@@ -86,10 +148,10 @@ def said_to(msg: Dict[str, Any]) -> str:
         text = str(msg.get("content") or "")
         if addressed_to_shadow(text):
             return "shadow"
-        names = {n for n, pat in (("lumi", r"\blumi\b"), ("shadow", r"\blux\b")) if re.search(pat, text, re.I)}
-        if names == {"lumi"} and re.match(r"^\s*(?:\w+[\s,]+){0,2}lumi\b", text, re.I):
-            return "lumi"
-        return "both" if shadow.duo_on() or len(names) > 1 else "lumi"
+        who = named(text)                           # one name: hers; both: both
+        if who:
+            return who
+        return "both" if shadow.duo_on() else "lumi"
     return "user"                                   # her replies to you, unless stored otherwise
 
 
@@ -813,9 +875,11 @@ _LONG_ASK = re.compile(r"\b(stor(y|ies)|backstory|lore|past|history|origin|expla
                        r"describe|what happened|how (did|do|does) you)\b", re.I)
 
 
-def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: bool = False) -> str:
+def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: bool = False,
+                solo: bool = False) -> str:
     """The message was for her: she answers instead of Lumi. A real question gets a real answer
-    (a reply, or a monologue for her story), never a grunt."""
+    (a reply, or a monologue for her story), never a grunt. solo: nobody follows up (you named
+    only her, or Lumi answers you next herself)."""
     stop()
     room = room_manager.ROOM
     asked = _last_user_text(signals)
@@ -846,6 +910,8 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
         post(signals, "shadow", line, to="User")
         room.note_line("shadow", line, turn)
         room.note_extra()
+        if solo:
+            return line
         about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None
         if stream_on():
             # Lumi answers her when you set them against each other, else only sometimes; the
