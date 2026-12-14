@@ -277,6 +277,18 @@ def _first_line(text: str) -> str:
     return ""
 
 
+def _short(text: str, cap: int = 110) -> str:
+    """Her first sentence or two, cut at a word (never mid-word)."""
+    text = " ".join((text or "").split())
+    if len(text) <= cap:
+        return text
+    cut = text[:cap]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if end >= 40:
+        return cut[:end + 1]
+    return cut.rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def lumi() -> Dict[str, Any]:
     from constants import AI_NAME, YAML_PATH
     try:
@@ -295,7 +307,7 @@ def lumi() -> Dict[str, Any]:
     if not isinstance(backstory, str):
         backstory = json.dumps(backstory, ensure_ascii=False, indent=1)
     return {"id": "lumi", "name": AI_NAME or "Lumi", "builtin": True, "editable": False,
-            "tagline": _first_line(core)[:LIMITS["tagline"]] or "The big sister. Dry, patient, yours.",
+            "tagline": _short(_first_line(core)) or "The big sister. Dry, patient, yours.",
             "color": "#7ee0c3", "avatar": "/web/Lumi-avatar.png",
             "personality": core, "backstory": backstory.strip(), "voice": ""}
 
