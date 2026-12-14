@@ -283,9 +283,11 @@ class MicInput(Module):
         print("\033[90mMic Input: Initializing local Whisper speech-to-text recorder...\033[0m")
 
         try:
+            from modules import stt_names
             self.recorder = AudioToTextRecorder(
                 model="tiny.en",
                 language="en",
+                initial_prompt=stt_names.initial_prompt(),   # "Lumi, Lux, ..." heard as names
                 spinner=False,
                 device="cpu",
                 compute_type="int8",

@@ -3199,7 +3199,9 @@ class SocketIOServer:
                     with open(tmp, "wb") as f:
                         f.write(blob)
                     model = _get_voice_whisper_model()
-                    segments, _ = model.transcribe(tmp, beam_size=5)
+                    from modules import stt_names
+                    segments, _ = model.transcribe(tmp, beam_size=5, initial_prompt=stt_names.initial_prompt(),
+                                                   hotwords=stt_names.hotwords())
                     text = " ".join(s.text for s in segments).strip()
                 finally:
                     try:

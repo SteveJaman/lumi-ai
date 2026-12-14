@@ -641,3 +641,18 @@ def test_after_one_name_the_other_does_not_fill_the_quiet():
     room.hold_solo()
     assert room.dead_air_due() is None
     assert room.dead_air_due(now=time.time() + rm.SOLO_HOLD_S + 1) == "shadow"
+
+
+def test_named_alone_lumi_answers_you_not_lux():
+    note = duo.addressed_note(["lumi"], "lumi")
+    assert "talking to you, Lumi, and only you" in note and "Don't comment on Lux's last line" in note
+    assert "Lux has already answered" in duo.addressed_note(["shadow", "lumi"], "lumi")
+    assert duo.addressed_note(["lumi", "shadow"], "lumi") == ""      # she goes first: a normal reply
+    assert duo.addressed_note([], "lumi") == ""
+
+
+def test_speech_recognition_is_told_the_names():
+    from modules import stt_names
+    p = stt_names.initial_prompt()
+    assert p.startswith("Lumi, Lux") and p.endswith(".") and len(p) < 60
+    assert "," not in stt_names.hotwords()
