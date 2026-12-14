@@ -572,6 +572,12 @@ def get_usage_snapshot() -> Dict[str, Any]:
 # ===============================================================
 # Retry helper
 # ===============================================================
+class OllamaStreamDropped(requests.ConnectionError):
+    """A streamed Ollama reply ended (disconnect, crash, out of memory) before any text."""
+
+
+STREAM_DROPPED_NOTE = "\n\n(The connection to the model dropped, so this reply may be cut short.)"
+
 _RETRY_STATUSES = (429, 500, 502, 503, 504)
 _RETRY_DELAYS = (2.0, 5.0, 10.0)
 
@@ -752,23 +758,40 @@ class OllamaClient(LLMClient):
             # returning False stops the reply there: closing the
             # connection makes Ollama stop generating.
             parts, calls, data = [], [], {}
+            dropped = ""
             with requests.post(f"{self.base_url}/api/chat", json=payload,
                                timeout=timeout, stream=True) as r:
                 r.raise_for_status()
-                for line in r.iter_lines():
-                    if not line:
-                        continue
-                    chunk = json.loads(line)
-                    msg = chunk.get("message") or {}
-                    piece = msg.get("content") or ""
-                    if piece:
-                        parts.append(piece)
-                        if on_text(piece) is False:
-                            data = {"done_reason": "stopped"}
-                            break
-                    calls.extend(msg.get("tool_calls") or [])
-                    if chunk.get("done"):
-                        data = dict(chunk)
+                try:
+                    for line in r.iter_lines():
+                        if not line:
+                            continue
+                        chunk = json.loads(line)
+                        msg = chunk.get("message") or {}
+                        piece = msg.get("content") or ""
+                        if piece:
+                            parts.append(piece)
+                            if on_text(piece) is False:
+                                data = {"done_reason": "stopped"}
+                                break
+                        calls.extend(msg.get("tool_calls") or [])
+                        if chunk.get("done"):
+                            data = dict(chunk)
+                except (requests.exceptions.ChunkedEncodingError, requests.ConnectionError,
+                        requests.Timeout, ValueError) as e:
+                    dropped = f"{type(e).__name__}: {e}"
+                if not data and not dropped:
+                    dropped = "the stream ended before Ollama said it was done"
+            if dropped:
+                # Ollama restarted, ran out of memory or lost the connection mid-reply. With
+                # nothing written, it's an error the caller already handles; with part of a
+                # reply, keep it (it was already shown and spoken) and say it was cut short.
+                print(f"[Ollama] {model}: reply dropped ({dropped})")
+                if not parts and not calls:
+                    raise OllamaStreamDropped(f"Ollama dropped the reply from {model} before any text "
+                                              f"({dropped})")
+                parts.append(STREAM_DROPPED_NOTE)
+                data = {"done_reason": "dropped"}
             data["message"] = {"role": "assistant", "content": "".join(parts),
                                "tool_calls": calls}
         latency = int((time.time() - t0) * 1000)

@@ -164,6 +164,25 @@ def test_phone_app_files():
         assert 'rel="apple-touch-icon"' in html and 'apple-mobile-web-app-capable' in html
 
 
+
+def test_service_worker_is_served_from_the_root_and_leaves_private_paths_alone():
+    import asyncio
+    import re
+    from modules.socketIO import SocketIOServer
+    resp = asyncio.run(SocketIOServer._handle_service_worker(None, None))
+    assert resp.headers["Service-Worker-Allowed"] == "/"
+    assert resp.headers["Cache-Control"] == "no-cache"
+    assert resp.headers["Content-Type"].startswith("application/javascript")
+    sw = open(os.path.join(ROOT, "web", "sw.js"), encoding="utf-8").read()
+    never = re.search(r"const NEVER = /(.+)/;", sw).group(1).replace("\\/", "/")
+    for path in ("/api/history", "/auth/me", "/socket.io/", "/login", "/setup"):
+        assert re.match(never, path), path
+    for path in ("/", "/web/app.js"):
+        assert not re.match(never, path), path
+    assert "req.method !== 'GET'" in sw and "!res.redirected" in sw
+    app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    assert "navigator.serviceWorker.register('/sw.js', { scope: '/' })" in app
+
 # ── macOS / Linux start at login, and the launcher ─────────────────────
 
 def test_macos_launch_agent(tmp_path, capsys):

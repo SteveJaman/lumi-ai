@@ -2,6 +2,7 @@
   "name": "Lumi",
   "short_name": "Lumi",
   "description": "Your Lumi, from home.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

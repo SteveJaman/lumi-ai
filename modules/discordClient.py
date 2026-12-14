@@ -1285,9 +1285,12 @@ class DiscordClient(Module):
             # along with everything else the app writes at runtime.
             filename = os.path.join(DATA_ROOT, f"temp_discord_audio_{idx}.wav")
 
+            def _write(path=filename, data=audio_bytes):
+                with open(path, "wb") as f:
+                    f.write(data)
             try:
-                with open(filename, "wb") as f:
-                    f.write(audio_bytes)
+                # Off Discord's loop, so a long clip doesn't delay its heartbeat.
+                await asyncio.get_running_loop().run_in_executor(None, _write)
             except Exception as e:
                 hub_emit(self.signals, "discord",
                          f"file write failed: {e}", level="error")

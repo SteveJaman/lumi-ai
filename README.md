@@ -147,6 +147,47 @@ The full index is [docs/README.md](docs/README.md).
 - [Ollama](https://ollama.com) (the installers offer to add it)
 - Optional: VTube Studio, FFmpeg for Discord voice, Node.js 18+ for the Minecraft bot
 
+## Quick start on your PC
+
+1. Install Lumi: the one-line command at the top of this page, or `LumiSetup.exe` from the
+   [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
+2. Install [Ollama](https://ollama.com) if the installer didn't, and pull a model that fits your
+   GPU (`ollama pull qwen3:8b` for 8 to 11 GB; see [models.md](docs/models.md)).
+3. Start Lumi. She opens `http://127.0.0.1:5000/`, where the setup wizard creates your account
+   and asks for optional keys (Fish Audio voice, Spotify, Discord).
+4. Talk to her in the chat, or turn on voice and the mic from the chips above the message box.
+   The Lumi Island (the floating bar and desktop pet) starts with her on Windows.
+
+## On your phone
+
+Lumi stays on your PC; your phone opens her web app over a private link.
+
+1. Install [Tailscale](https://tailscale.com) on the PC and the phone, signed in to the same
+   account.
+2. On the PC: `python scripts/setup_tailscale.py --on`. It prints an address like
+   `https://my-pc.tailnet-name.ts.net`.
+3. Open that address on the phone and sign in. In Safari use **Share → Add to Home Screen**; in
+   Chrome, **Install app**. She then opens full screen like an app.
+4. Tap **🔊 Voice** once to let her speak on the phone (phones only play sound a tap started),
+   and **🎤 Tap to speak** to talk: tap to start, tap again to send. Talking over her stops her.
+
+The microphone needs the HTTPS address above; a plain `http://` LAN address won't get mic
+access. More in [always-on-and-phone.md](docs/always-on-and-phone.md).
+
+## Troubleshooting
+
+| You see | Try |
+|---|---|
+| "Ollama isn't reachable" or no replies | Start Ollama and check `http://127.0.0.1:11434` opens. Lumi uses `127.0.0.1`, not `localhost`. |
+| Out of VRAM, very slow replies, a game stutters | Use a smaller model ([models.md](docs/models.md)), close other GPU apps, or turn on Gaming Mode, which unloads her models while you play. |
+| A reply ends with "the connection to the model dropped" | Ollama restarted or ran out of memory mid-reply. Send the message again; if it keeps happening, use a smaller model. |
+| "… timed out after 60 s" in agent mode | A tool (often a slow web page) didn't answer. She moves on by herself; raise the limits with `LUMI_WEB_TOOL_TIMEOUT_S` / `LUMI_TOOL_TIMEOUT_S` if you need to. |
+| No voice on the phone | Tap **Voice** once (it shows "tap to hear" when the browser blocked sound), and check the phone isn't on silent. |
+| Spotify stopped working | Reconnect it under Integrations → Accounts; Lumi refreshes the token herself, but a revoked one needs a new sign-in. |
+| The avatar check says VTube Studio is closed | Open VTube Studio and allow the Lumi plugin; she carries on without the avatar until then. |
+
+Everything else: [troubleshooting.md](docs/troubleshooting.md).
+
 ## Development
 
 ```bash

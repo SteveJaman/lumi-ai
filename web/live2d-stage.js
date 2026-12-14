@@ -22,6 +22,7 @@
 const VENDOR = '/web/vendor';
 const CORE_SRC = `${VENDOR}/live2dcubismcore.min.js`;   // Live2D's own runtime: a classic script, loaded first
 const FPS = 30;
+const PHONE = window.matchMedia('(pointer: coarse)').matches;
 const FRAME_STALE_MS = 1000;                             // no frame for this long: back to the local idle
 const FLINCH_TAU_S = 0.35;
 // What the reply's flinch channels move on the model (avatar_touch.py), and how far (degrees).
@@ -95,9 +96,9 @@ export async function mount(host, opts = {}) {
   const app = new PIXI.Application({
     view: canvas,
     backgroundAlpha: 0,
-    antialias: true,
+    antialias: !PHONE,                                 // phones: battery first
     autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 1.5),
+    resolution: Math.min(window.devicePixelRatio || 1, PHONE ? 1.25 : 1.5),
     resizeTo: host,
   });
   app.ticker.maxFPS = FPS;
@@ -195,10 +196,17 @@ export async function mount(host, opts = {}) {
     socket.emit('avatar_stage_on');
   }
 
-  const onVis = () => { if (document.hidden) app.ticker.stop(); else app.ticker.start(); };
+  // Draw only while she can be seen: not in a hidden tab, not scrolled off screen.
+  let onScreen = true;
+  const onVis = () => { if (document.hidden || !onScreen) app.ticker.stop(); else app.ticker.start(); };
   document.addEventListener('visibilitychange', onVis);
+  const io = 'IntersectionObserver' in window
+    ? new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; onVis(); })
+    : null;
+  io?.observe(host);
 
   return () => {
+    io?.disconnect();
     document.removeEventListener('visibilitychange', onVis);
     canvas.removeEventListener('pointerdown', onDown);
     canvas.removeEventListener('pointermove', onMove);

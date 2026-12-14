@@ -433,6 +433,35 @@ function renderNav() {
   });
 }
 
+// Phones (the top bar under 761 px): the nav is a drawer behind the ☰ button. Picking a
+// page, tapping outside it or Escape closes it.
+const NAV_DRAWER = window.matchMedia('(max-width: 760px)');
+function setNavDrawer(open) {
+  document.body.classList.toggle('nav-open', !!open);
+  const t = document.getElementById('nav-toggle');
+  if (t) {
+    t.setAttribute('aria-expanded', String(!!open));
+    t.setAttribute('aria-label', open ? 'Close the menu' : 'Open the menu');
+  }
+}
+(function wireNavDrawer() {
+  const t = document.getElementById('nav-toggle');
+  if (!t) return;
+  t.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setNavDrawer(!document.body.classList.contains('nav-open'));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setNavDrawer(false); t.focus(); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!document.body.classList.contains('nav-open')) return;
+    const nav = document.getElementById('nav');
+    if (nav && !nav.contains(e.target)) setNavDrawer(false);
+  });
+  NAV_DRAWER.addEventListener('change', (e) => { if (!e.matches) setNavDrawer(false); });
+})();
+
 function viewFromHash() {
   const id = (location.hash || '').replace(/^#\/?/, '');
   return visibleNav().some(n => n.id === id) ? id : 'chat';
@@ -441,6 +470,7 @@ function viewFromHash() {
 function navigate(view, replace = false) {
   if (!visibleNav().some(n => n.id === view)) view = 'chat';
   state.view = view;
+  setNavDrawer(false);
   if (view !== 'chat') stopChatPolling();
   if (view !== 'stream') stopStreamPolling();
   if (view !== 'games') stopGamePolling();
@@ -2206,8 +2236,33 @@ let _voiceSocket = null;
 let _voiceEnabled = false;
 let _mediaRecorder = null;
 let _mediaChunks = [];
-let _micHeld = false;       // true while the talk button is pressed
+let _micHeld = false;       // true while the talk button is pressed (or tapped on, see _micTap)
 let _micStarting = false;   // true while getUserMedia is pending
+// Phones: a quick tap starts recording and the next tap sends it (holding still works).
+const TOUCH = window.matchMedia('(pointer: coarse)').matches;
+const TAP_MS = 400;
+let _micTap = false;        // recording in tap mode: the next tap stops it
+let _micDownAt = 0;
+function micLabel() { return TOUCH ? '🎤 Tap to speak' : '🎤 Hold to talk'; }
+
+// Phone browsers only play sound a tap started. One AudioContext, resumed on your first
+// tap (or the Voice and mic buttons), plays every clip after that.
+let _audioCtx = null;
+let _soundBlocked = false;
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_audioCtx) _audioCtx = new AC();
+    if (_audioCtx.state === 'suspended') _audioCtx.resume().catch(() => {});
+    const src = _audioCtx.createBufferSource();          // a silent sample: iOS's unlock
+    src.buffer = _audioCtx.createBuffer(1, 1, 22050);
+    src.connect(_audioCtx.destination);
+    src.start(0);
+    if (_soundBlocked) { _soundBlocked = false; updateVoiceButton(); }
+  } catch (_) { /* no Web Audio: the <audio> fallback is used */ }
+}
+['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, unlockAudio, { once: true, capture: true }));
 
 // Preferred recording formats, best first. Chrome/Firefox take webm or
 // ogg; Safari only records mp4. Whisper (via ffmpeg) decodes all three.
@@ -2242,6 +2297,8 @@ function initVoiceControls() {
     try { _voiceEnabled = localStorage.getItem('lumi_voice') === 'on'; } catch {}
     updateVoiceButton();
     ttsBtn.addEventListener('click', () => {
+      unlockAudio();
+      if (_soundBlocked && _voiceEnabled) return;   // that tap was to let sound play
       _voiceEnabled = !_voiceEnabled;
       try { localStorage.setItem('lumi_voice', _voiceEnabled ? 'on' : 'off'); } catch {}
       updateVoiceButton();
@@ -2260,13 +2317,27 @@ function initVoiceControls() {
       // Pointer events cover mouse, touch and pen. Capturing the
       // pointer means a finger sliding off the button still delivers
       // the matching pointerup.
+      micBtn.textContent = micLabel();
+      micBtn.title = TOUCH ? 'Tap to record a voice message, tap again to send'
+                           : 'Hold to record a voice message';
       micBtn.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
+        unlockAudio();
+        if (_micTap) { stopMicRecording(); return; }   // second tap: send it
         micBtn.setPointerCapture?.(e.pointerId);
+        _micDownAt = Date.now();
         startMicRecording();
       });
-      micBtn.addEventListener('pointerup', stopMicRecording);
-      micBtn.addEventListener('pointercancel', stopMicRecording);
+      micBtn.addEventListener('pointerup', () => {
+        if (_micTap) return;
+        if (TOUCH && Date.now() - _micDownAt < TAP_MS) {
+          _micTap = true;                               // a tap, not a hold: keep recording
+          if (_mediaRecorder && _mediaRecorder.state === 'recording') micBtn.textContent = '⏹ Tap to send';
+          return;
+        }
+        stopMicRecording();
+      });
+      micBtn.addEventListener('pointercancel', () => { if (!_micTap) stopMicRecording(); });
       micBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
@@ -2277,7 +2348,7 @@ function initVoiceControls() {
 function updateVoiceButton() {
   const btn = $('#tts-toggle');
   if (!btn) return;
-  btn.textContent = _voiceEnabled ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+  btn.textContent = _voiceEnabled ? (_soundBlocked ? '🔈 Voice: tap to hear' : '🔊 Voice: ON') : '🔇 Voice: OFF';
   btn.classList.toggle('agent', _voiceEnabled);
 }
 
@@ -2333,7 +2404,7 @@ const _ttsPlaying = new Set();
 
 function stopTtsAudio() {
   for (const a of _ttsPlaying) {
-    try { a.pause(); } catch { /* already gone */ }
+    try { a.stop ? a.stop() : a.pause(); } catch { /* already gone */ }
   }
   _ttsPlaying.clear();
 }
@@ -2343,6 +2414,26 @@ function playTtsAudio(b64) {
     const bytes = atob(b64);
     const arr = new Uint8Array(bytes.length);
     for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+    if (_audioCtx && _audioCtx.state === 'running') {
+      // Unlocked by a tap: plays on phones too, and barge-in (stopTtsAudio) stops it.
+      _audioCtx.decodeAudioData(arr.buffer.slice(0)).then((buf) => {
+        const src = _audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(_audioCtx.destination);
+        _ttsPlaying.add(src);
+        src.onended = () => _ttsPlaying.delete(src);
+        src.start(0);
+      }).catch(() => playTtsElement(arr));
+      return;
+    }
+    playTtsElement(arr);
+  } catch (e) {
+    console.warn('audio playback failed', e);
+  }
+}
+
+function playTtsElement(arr) {
+  try {
     const blob = new Blob([arr], { type: 'audio/wav' });
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
@@ -2350,7 +2441,10 @@ function playTtsAudio(b64) {
     const done = () => { _ttsPlaying.delete(audio); URL.revokeObjectURL(url); };
     audio.addEventListener('ended', done);
     audio.addEventListener('pause', done);
-    audio.play().catch(done);
+    audio.play().catch((e) => {
+      done();
+      if (e && e.name === 'NotAllowedError') { _soundBlocked = true; updateVoiceButton(); }   // needs a tap
+    });
   } catch (e) {
     console.warn('audio playback failed', e);
   }
@@ -2372,7 +2466,8 @@ async function startMicRecording() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (e) {
     _micHeld = false;
-    alert('Microphone permission denied.');
+    _micTap = false;
+    alert('Microphone permission denied. Allow the microphone for this site in your browser settings.');
     return;
   } finally {
     _micStarting = false;
@@ -2410,7 +2505,7 @@ async function startMicRecording() {
     const mime = recorder.mimeType || requestedMime || 'audio/webm';
     const blob = new Blob(_mediaChunks, { type: mime });
     _mediaChunks = [];
-    if (blob.size < 1000) return;
+    if (blob.size < 1000) { btn.textContent = micLabel(); return; }   // too short to send
 
     btn.textContent = '🎤 Transcribing…';
     btn.disabled = true;
@@ -2431,18 +2526,19 @@ async function startMicRecording() {
     } catch (e) {
       alert('Voice message failed: ' + e.message);
     } finally {
-      btn.textContent = '🎤 Hold to talk';
+      btn.textContent = micLabel();
       btn.disabled = false;
     }
   });
 
   recorder.start();
-  btn.textContent = '🎤 Recording… (release)';
+  btn.textContent = _micTap ? '⏹ Tap to send' : (TOUCH ? '🎤 Recording…' : '🎤 Recording… (release)');
   btn.classList.add('agent');
 }
 
 function stopMicRecording() {
   _micHeld = false;
+  _micTap = false;
   const btn = $('#mic-toggle');
   if (_mediaRecorder && _mediaRecorder.state === 'recording') {
     _mediaRecorder.stop();
@@ -7587,3 +7683,12 @@ initTheme();   // <-- new line — runs before auth so there's no flash
 (async () => {
   await checkAuth();
 })();
+
+// Installable app (Home Screen, full screen): the service worker at /sw.js. Browsers only
+// allow one over HTTPS (Tailscale Serve) or on this PC.
+if ('serviceWorker' in navigator && (location.protocol === 'https:'
+    || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}

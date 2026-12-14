@@ -1,6 +1,6 @@
 [package]
 name = "lumi-island"
-version = "0.1.0"
+version = "1.0.0"
 description = "Lumi's top-of-screen island"
 edition = "2021"
 

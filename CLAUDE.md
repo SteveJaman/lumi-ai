@@ -113,6 +113,12 @@ Switches (environment, read at call time):
   and `run_in_terminal` while the harness runs. `PreToolUse` hooks still run first and
   can deny. Email, calendar, finance, desktop and Claude Code tools always ask.
 - `LUMI_HARNESS_MAX_STEPS`, `LUMI_HARNESS_TIME_BUDGET_S` — override the safety cap / budget.
+- `LUMI_TOOL_TIMEOUT_S` (default 120), `LUMI_WEB_TOOL_TIMEOUT_S` (default 60, `web_search`,
+  `browse_url`, the browser tools) — deadline on a tool's own work in every mode
+  (`prompter._TimedLoop` around `_run_tool`'s executor calls; approval prompts and Claude Code
+  hand-offs are outside it, `0` turns it off). A timeout comes back as an `Error: …` tool result
+  (a failure for hooks), clears the tool bubble and is logged to `events.log`; the worker
+  thread can't be stopped and finishes in the background.
 
 Local-model compensation: qwen2.5-coder writes tool calls as JSON text, not structured
 `tool_calls`. Both the main loop and subagents run `_recover_text_tool_calls`

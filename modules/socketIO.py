@@ -711,6 +711,7 @@ class SocketIOServer:
 
         # --- Static files ---
         r.add_get("/web/{tail:.*}", self._handle_static)
+        r.add_get("/sw.js", self._handle_service_worker)   # at the root, so it covers the whole app
 
         # --- Setup status (public) ---
         r.add_get("/setup-status", self._handle_setup_status)
@@ -1451,9 +1452,12 @@ class SocketIOServer:
             stored_path = os.path.join(target_dir, stored_name)
             counter += 1
 
-        try:
+        def _write():
             with open(stored_path, "wb") as f:
                 f.write(raw)
+        try:
+            # A big upload written on the web server's loop would stall every other request.
+            await asyncio.get_running_loop().run_in_executor(None, _write)
         except Exception as e:
             return _json_error(500, f"Could not save file: {e}")
 
@@ -3275,6 +3279,18 @@ class SocketIOServer:
         if not os.path.isfile(target):
             raise web.HTTPNotFound()
         return await self._serve_file(target)
+
+    async def _handle_service_worker(self, request):
+        """web/sw.js, from the root: installable on a phone's Home Screen. Never cached, so a
+        new version takes over on the next visit."""
+        path = os.path.join(_WEB_ROOT, "sw.js")
+        if not os.path.isfile(path):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={
+            "Content-Type": "application/javascript; charset=utf-8",
+            "Cache-Control": "no-cache",
+            "Service-Worker-Allowed": "/",
+        })
 
     async def _serve_file(self, path):
         if not os.path.isfile(path):

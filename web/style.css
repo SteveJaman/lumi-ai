@@ -4850,3 +4850,43 @@ html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-sha
 .msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) .msg-name { display: flex; }
 .msg.assistant:not(.from-shadow) + .msg.assistant.from-shadow .msg-tail,
 .msg.assistant.from-shadow + .msg.assistant:not(.from-shadow) .msg-tail { display: block; }
+
+
+/* ── Phones: ☰ drawer and touch-size targets (v1.0) ──────────────────────────
+   Under 761 px the sidebar is a top bar. The nav lives in a drawer behind the ☰
+   button (app.js setNavDrawer); everything you tap is at least 44 × 44 px. */
+.nav-toggle { display: none; }
+@media (max-width: 760px) {
+  .nav-toggle {
+    display: inline-grid; place-items: center; flex: none;
+    width: 44px; height: 44px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text); cursor: pointer;
+  }
+  .nav-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sidebar { position: relative; }
+  .sidebar-footer { margin-left: auto; }
+  .app > .sidebar .nav {
+    display: none;
+    position: fixed; z-index: 60; left: 0; right: 0; top: 66px; bottom: 0;
+    flex-direction: column; gap: 2px; padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bg-elev, var(--bg)); border-top: 1px solid var(--border);
+  }
+  body.nav-open .app > .sidebar .nav { display: flex; }
+  body.nav-open .nav .nav-item, html[data-ds][data-surface="web"] body.nav-open .nav .nav-item { flex-shrink: 0; min-height: 44px !important; padding: 10px 12px !important; }
+  body.nav-open .nav .nav-item span { display: inline; }
+  body.nav-open .nav .nav-pins { display: flex; flex-direction: column; gap: 2px; }
+  body.nav-open .nav .nav-more-list { margin-left: 0; }
+
+  .sidebar-footer .btn-sm, html[data-ds][data-surface="web"] .sidebar-footer .btn-sm, .sidebar-footer .user-me, html[data-ds][data-surface="web"] .sidebar-footer .user-me, .notices-toggle, html[data-ds][data-surface="web"] .notices-toggle, .chat-attach-btn, html[data-ds][data-surface="web"] .chat-attach-btn, #chat-send, html[data-ds][data-surface="web"] #chat-send {
+    min-width: 44px !important; min-height: 44px !important; }
+  .chat-channel, html[data-ds][data-surface="web"] .chat-channel, .duo-seg > button, html[data-ds][data-surface="web"] .duo-seg > button, .duo-talk, html[data-ds][data-surface="web"] .duo-talk, .chat-jump, html[data-ds][data-surface="web"] .chat-jump, .duo-bar select, html[data-ds][data-surface="web"] .duo-bar select { min-height: 44px !important; }
+  /* The mode chips stay on one line and scroll sideways rather than stacking. */
+  .chat-status { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chat-status::-webkit-scrollbar { display: none; }
+  .chat-status .mode-chip, html[data-ds][data-surface="web"] .chat-status .mode-chip { flex: none; min-height: 44px !important; }
+  .msg { max-width: 100%; }
+  /* The round buttons sit above the message box, not on top of Send (a drag still moves the dock). */
+  html[data-ds][data-surface="web"] body .gx-dock, body .gx-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .notices-toggle { bottom: calc(142px + env(safe-area-inset-bottom)); }
+}

@@ -1163,6 +1163,51 @@ def _recover_text_tool_calls(content: str):
     return recovered or []
 
 
+# ── tool deadlines ──
+# A tool that hangs (a page that never loads, a stuck API) must not hold the turn: the
+# work it runs off the loop gets a deadline, then the model reads a timeout error and moves
+# on. Approval prompts are awaited outside it, so your time to answer doesn't count.
+# Python can't stop the worker thread; it finishes (or not) in the background.
+TOOL_TIMEOUT_S = 120.0       # LUMI_TOOL_TIMEOUT_S
+WEB_TOOL_TIMEOUT_S = 60.0    # LUMI_WEB_TOOL_TIMEOUT_S: web_search, browse_url, the browser tools
+
+
+class ToolTimeout(Exception):
+    pass
+
+
+def tool_timeout_s(name: str) -> float:
+    """Seconds a tool may run (0 = no limit)."""
+    web = name in ("web_search", "browse_url") or name in lumi_browser.TOOL_NAMES
+    env, default = ("LUMI_WEB_TOOL_TIMEOUT_S", WEB_TOOL_TIMEOUT_S) if web else ("LUMI_TOOL_TIMEOUT_S", TOOL_TIMEOUT_S)
+    try:
+        return max(0.0, float(os.environ.get(env, default)))
+    except ValueError:
+        return default
+
+
+class _TimedLoop:
+    """The running loop, with a deadline on run_in_executor (one tool call's worth)."""
+
+    def __init__(self, loop, name: str, seconds: float, exempt=()):
+        self._loop, self.name, self.seconds, self.exempt = loop, name, seconds, exempt
+
+    def __getattr__(self, attr):
+        return getattr(self._loop, attr)
+
+    def run_in_executor(self, executor, fn, *args):
+        fut = self._loop.run_in_executor(executor, fn, *args)
+        if not self.seconds or fn in self.exempt:
+            return fut
+        return self._deadline(fut)
+
+    async def _deadline(self, fut):
+        try:
+            return await asyncio.wait_for(fut, self.seconds)
+        except asyncio.TimeoutError:
+            raise ToolTimeout(f"{self.name} timed out after {self.seconds:g} s") from None
+
+
 def _result_looks_like_failure(result) -> bool:
     s = str(result)
     low = s.lower()
@@ -3267,6 +3312,16 @@ class Prompter:
                 if agent != self._driver:
                     agent_tracker.settle(agent)
                 agent_tracker.update(self._driver, "thinking", task="Reading the result", progress=None)
+        except ToolTimeout as e:
+            # "Error: ..." is a failure on every path (harness hooks, legacy loop, chat).
+            print(f"\n{YELLOW}[tool] {e}; moving on{RESET}")
+            try:
+                from modules import log_hub
+                log_hub.emit(self.signals, "TOOL", f"{e} (the call was abandoned)", level="warning")
+            except Exception:
+                pass
+            return (f"Error: {e}. The tool did not answer in time. Don't call it again the same way: "
+                    f"try a different tool or tell the user it timed out.")
         finally:
             self._set_tool("")
 
@@ -3277,7 +3332,9 @@ class Prompter:
             pass  # a signals stand-in without the flag
 
     async def _run_tool(self, name, arguments):
-        loop = asyncio.get_running_loop()
+        # Each executor call below gets the tool's deadline (tool_timeout_s); Claude Code
+        # hand-offs keep their own, longer limit.
+        loop = _TimedLoop(asyncio.get_running_loop(), name, tool_timeout_s(name), exempt=(claude_code.run,))
 
         # ─── SDK action dispatch ───
         # Registered SDK actions are exposed to the model as
