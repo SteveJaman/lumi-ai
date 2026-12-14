@@ -29,14 +29,15 @@ from modules import room_manager, shadow
 NAMES = {"lumi": "Lumi", "shadow": "Lux"}
 COMEBACK_CHANCE = 0.5
 BANTER_LINES = 6
-MAX_WORDS = 45
 _ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay|well|so|um+|uh+|oh|and|but|alright|now)[\s,]+){0,2}"
                         r"(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|"
                         r"could|would|will|tell|you|your|please|pls|explain|say|talk|give|show)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
-_active = {"n": 0}                # conversations running now
+_active = {"n": 0}                # conversations running or waiting for their turn
 _lock = threading.Lock()
+_conv = threading.Lock()          # held by the one conversation that's talking: never two at once
+HANDOFF_WAIT_S = 45.0             # a new one waits this long for a retired one to stop
 
 
 def stream_on() -> bool:
@@ -157,8 +158,8 @@ def persona(speaker: str, host: str) -> str:
 
 def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     """One speaker's line: no thinking, no name label, nothing written for someone else, cut to
-    the turn type's length (room_manager.LIMITS; two sentences / MAX_WORDS by default)."""
-    max_sentences, max_words = room_manager.LIMITS.get(turn, (2, MAX_WORDS))
+    the turn type's length (room_manager.LIMITS; an unknown type gets REPLY's)."""
+    max_sentences, max_words = room_manager.LIMITS.get(turn) or room_manager.LIMITS[room_manager.REPLY]
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     own = r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "shadow" else r"lumi"
     t = re.sub(rf"^\s*\**{own}\**\s*:\s*", "", t, flags=re.I)
@@ -496,13 +497,31 @@ def _monologue(signals, speaker, model, instruction, chat_fn, target, alive):
 def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter: bool = False) -> int:
     """turns: [(speaker, instruction)]. Each turn gets a type (room_manager.decide_turn_type) and a
     target; REFLECTIVE pacing waits for the last line to be spoken to the end, RAPID writes the next
-    snipe while the last one is still playing. Returns how many lines were said."""
-    _active["n"] += 1
+    snipe while the last one is still playing. Returns how many lines were said.
+
+    One conversation talks at a time: a new one retires the older (its ticket) and waits for it to
+    stop (HANDOFF_WAIT_S) before saying anything, and is dropped if it's retired itself meanwhile.
+    The counter, the room's budget and the lock are put back however it ends."""
+    with _lock:
+        _active["n"] += 1
+    got = False
     try:
+        got = _conv.acquire(timeout=HANDOFF_WAIT_S)
+        if not got:
+            print("\033[90m[Duo] the last conversation didn't stop in time; skipped this one\033[0m")
+            return 0
+        if ticket != _run["n"]:
+            return 0                               # a newer one (or stop) came while this one waited
         return _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter)
+    except Exception as e:
+        print(f"\033[91m[Duo] conversation failed: {type(e).__name__}: {e}\033[0m")
+        return 0
     finally:
-        _active["n"] -= 1
+        with _lock:
+            _active["n"] = max(0, _active["n"] - 1)
         room_manager.ROOM.banter_budget = None
+        if got:
+            _conv.release()
 
 
 def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter) -> int:
@@ -559,8 +578,8 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
 def _spawn(args, block: bool, banter: bool = False) -> None:
     t = threading.Thread(target=_converse, args=args, kwargs={"banter": banter}, name="duo", daemon=True)
     t.start()
-    if block:
-        t.join(60)
+    if block:                     # tests; the app never waits on a conversation
+        t.join(HANDOFF_WAIT_S + 120)
 
 
 def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = None,
@@ -671,6 +690,7 @@ def banter(signals, model: str, topic: str = "", lines: int = BANTER_LINES,
         return "Lux is switched off on this PC."
     if not shadow.duo_on():
         shadow.set_mode("duo")
+    busy = running()              # mid-argument: this one waits for that to stop, then starts
     about = f"about: {topic[:200]}" if topic else "about whatever was just being discussed, or pick something"
     turns = [("lumi", f"Start a conversation with Lux {about}.")]
     for i in range(1, max(2, lines)):
@@ -680,7 +700,7 @@ def banter(signals, model: str, topic: str = "", lines: int = BANTER_LINES,
         turns.append((who, f"Reply to what {other} just said and push the conversation {about} further.{ending}"))
     _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block,
            banter=True)
-    return ""
+    return "One second, we're arguing. Starting that next." if busy else ""
 
 
 # ---- the stream room: dead air ----
