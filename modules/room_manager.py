@@ -14,8 +14,12 @@
 - The stream room: `current_topic` (shown as `[Current Topic: ...]`; set by what you said, or by
   an explicit pivot), `ai_streak` (lines since you last spoke; `desire_to_speak` falls to 0 at
   WIND_DOWN_AFTER, the last of those lines is a closing punchline, then the room is locked), and
-  dead air: dead_air_monitor() starts a proactive exchange after DEAD_AIR_S of silence, or
-  RELOCK_S once locked, never while you type or talk, and at most MAX_UNANSWERED times in a row.
+  the urge to speak (UrgeScorer): each sister's score (0..1) rises URGE_RISE a second in quiet
+  (a third as fast once locked), jumps URGE_KEYWORD when you mention one of her interests (her
+  name, Minecraft, Spotify..., LUMI.md / LUX.md `## Interests`), falls URGE_DECAY a second while
+  you type or talk, and goes to 0 when she speaks. dead_air_monitor() lets the one whose urge
+  passes URGE_FIRE start a proactive exchange; never while you type or talk, never after "stop"
+  (HUSH_S), only while you're around (PRESENCE_S), at most MAX_UNANSWERED times in a row.
 
 Nothing here calls a model (dead_air_monitor only calls back). State lives in memory for this run only.
 """
@@ -63,6 +67,30 @@ WIND_DOWN_AFTER = 5     # lines without you at most (Lumi's reply + two each): t
 CONTINUE_CHANCE = 0.7   # past two lines, the chance each next one comes when nobody was provoked
 TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
 MAX_UNANSWERED = 2      # dead-air exchanges in a row you didn't answer: then they wait for you
+PRESENCE_S = 900.0      # dead air only within this long of your last message (and never before one)
+URGE_RISE = 0.05        # each sister's urge to speak grows this much a second while it's quiet
+URGE_KEYWORD = 0.3      # you mentioned one of her interests
+URGE_DECAY = 0.1        # a second, while you're typing or talking
+URGE_FIRE = 0.8         # past this she starts talking on her own
+DEFAULT_INTERESTS = {
+    "lumi": ("lumi", "minecraft", "spotify", "music", "song", "code", "coding", "stars", "space", "book"),
+    "shadow": ("lux", "minecraft", "spotify", "game", "gaming", "win", "winning", "drama", "snack", "ledger"),
+}
+HUSH_S = 300.0          # "stop" / "enough" / "be quiet": no dead air for this long (Lux sits that reply out)
+HUSH_TEXT = ("{host} just asked you both to stop. Acknowledge it in a few words and drop the "
+             "argument; don't keep it going.")
+_QUIET = re.compile(
+    r"^\W*(?:(?:ok(?:ay)?|alright|guys|hey|lumi|lux|both of you|you two|please|ugh|seriously|just)[\s,!.]*)*"
+    r"(?:stop|enough|that'?s enough|quiet|be quiet|shut up|sh+|hush|chill|calm down|knock it off|"
+    r"cut it out|give it a rest|cool it)"
+    r"(?:[\s,!.]*(?:it|now|please|already|talking|arguing|fighting|bickering|both of you|you two|guys|"
+    r"lol|seriously|out))*\W*$", re.I)
+
+
+def wants_quiet(text: str) -> bool:
+    """A short "stop" / "enough" / "be quiet" aimed at them (not "stop the music")."""
+    text = (text or "").strip()
+    return bool(text) and len(text.split()) <= 8 and bool(_QUIET.match(text))
 # The hidden counter (never shown to the model or the chat): no rapid fire.
 MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
 LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
@@ -146,6 +174,10 @@ class RoomState:
         self.user_active_at = 0.0       # you typed or started talking
         self.unanswered = 0             # dead-air exchanges since you last spoke
         self.extra_said = collections.deque(maxlen=50)   # when each extra line was said (the counter)
+        self.user_spoke_at = 0.0        # your last message (dead air needs you around: PRESENCE_S)
+        self.urge = UrgeScorer()        # each sister's urge to speak
+        self.hush_until = 0.0           # you asked them to stop: quiet until then (HUSH_S)
+        self.quiet_asked = False        # your latest message was a "stop"
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
@@ -157,10 +189,16 @@ class RoomState:
             self.last_speaker, self.last_text, self.last_turn = speaker, text or "", turn
             self.last_target = target
             self.last_activity = now
+            self.urge.note_line(speaker, text, now)
             if speaker == "user":
                 self.clapbacks = 0
                 self.ai_streak, self.locked, self.unanswered = 0, False, 0
                 self.user_active_at = 0.0          # sent: you're not typing any more
+                self.user_spoke_at = now
+                self.quiet_asked = wants_quiet(text)
+                if self.quiet_asked:               # "okay, stop": Lumi answers, then they hush
+                    self.hush_until = now + HUSH_S
+                    self.locked = True
                 if (text or "").strip():
                     self.current_topic = f'what the user just said: "{" ".join(text.split())[:120]}"'
                 return
@@ -236,6 +274,8 @@ class RoomState:
     def may_chime_in(self, now: Optional[float] = None) -> bool:
         """Lux may jump in on Lumi's reply: under budget and CHIME_COOLDOWN_S since the last extra line."""
         now = time.time() if now is None else now
+        if self.quiet_asked:                   # your "stop" gets Lumi's short answer only
+            return False
         last = self.extra_said[-1] if self.extra_said else 0.0
         return not self.over_budget(now) and now - last >= CHIME_COOLDOWN_S
 
@@ -273,13 +313,27 @@ class RoomState:
     def user_active(self, now: Optional[float] = None) -> bool:
         return (time.time() if now is None else now) - self.user_active_at < TYPING_HOLD_S
 
-    def dead_air_due(self, now: Optional[float] = None) -> bool:
-        """DEAD_AIR_S of silence (RELOCK_S once they've wound down), you're not typing or
-        talking, and you haven't ignored MAX_UNANSWERED of these in a row."""
+    def tick_urge(self, now: Optional[float] = None) -> None:
+        """Once a second (dead_air_monitor): urges rise in quiet, fall while you type or talk."""
+        now = time.time() if now is None else now
+        self.urge.tick(now, talking=self.user_active(now), slow=self.locked)
+
+    def may_fill(self, now: Optional[float] = None) -> bool:
+        """Nothing stops a proactive line: you're not typing or talking, you haven't ignored
+        MAX_UNANSWERED of these, you didn't say stop, and you've been here lately."""
         now = time.time() if now is None else now
         if self.user_active(now) or self.unanswered >= MAX_UNANSWERED or self.over_budget(now):
             return False
-        return now - self.last_activity >= (RELOCK_S if self.locked else DEAD_AIR_S)
+        if now < self.hush_until or not self.user_spoke_at or now - self.user_spoke_at > PRESENCE_S:
+            return False                       # asked to stop, or you haven't been here lately
+        return True
+
+    def dead_air_due(self, now: Optional[float] = None) -> Optional[str]:
+        """Who starts talking now ("lumi" or "shadow"): the one whose urge passed URGE_FIRE,
+        if may_fill(). None otherwise."""
+        if not self.may_fill(now):
+            return None
+        return self.urge.leader()
 
     def start_fill(self, now: Optional[float] = None) -> None:
         """A dead-air exchange begins: a fresh WIND_DOWN_AFTER lines."""
@@ -345,18 +399,83 @@ def topic_line(topic: str) -> str:
             f"you must say so out loud first, naming both the old topic and the new one in your own words.")
 
 
+class UrgeScorer:
+    """Each sister's urge to speak, 0..1 (see the module notes). Thread-safe."""
+
+    def __init__(self, interests: Optional[dict] = None) -> None:
+        self.lock = threading.Lock()
+        self.score = {"lumi": 0.0, "shadow": 0.0}
+        self.last_tick: Optional[float] = None
+        self._interests = interests
+
+    def interests(self, speaker: str) -> Tuple[str, ...]:
+        if self._interests is not None:
+            return tuple(self._interests.get(speaker, ()))
+        return load_interests(speaker)
+
+    def mentions(self, speaker: str, text: str) -> int:
+        low = (text or "").lower()
+        return sum(1 for w in self.interests(speaker) if re.search(rf"\b{re.escape(w.lower())}s?\b", low))
+
+    def tick(self, now: float, talking: bool = False, slow: bool = False) -> None:
+        with self.lock:
+            dt = 0.0 if self.last_tick is None else max(0.0, min(5.0, now - self.last_tick))
+            self.last_tick = now
+            step = -URGE_DECAY * dt if talking else URGE_RISE * dt * (DEAD_AIR_S / RELOCK_S if slow else 1.0)
+            for k in self.score:
+                self.score[k] = min(1.0, max(0.0, self.score[k] + step))
+
+    def note_line(self, speaker: str, text: str, now: Optional[float] = None) -> None:
+        """You spoke: both start over, plus URGE_KEYWORD for each interest of hers you mentioned.
+        She spoke: hers goes to 0."""
+        with self.lock:
+            if speaker == "user":
+                for k in self.score:
+                    self.score[k] = min(1.0, URGE_KEYWORD * self.mentions(k, text))
+            elif speaker in self.score:
+                self.score[speaker] = 0.0
+
+    def leader(self) -> Optional[str]:
+        with self.lock:
+            who = max(self.score, key=self.score.get)
+            return who if self.score[who] >= URGE_FIRE else None
+
+    def reset(self, speaker: str) -> None:
+        with self.lock:
+            self.score[speaker] = 0.0
+
+
+def load_interests(speaker: str) -> Tuple[str, ...]:
+    """Her interests: the `## Interests` list in LUMI.md / LUX.md (commas or bullets), else defaults."""
+    from constants import WORKSPACE_ROOT
+    path = os.path.join(WORKSPACE_ROOT, "LUX.md" if speaker == "shadow" else "LUMI.md")
+    try:
+        from modules.harness.config import section
+        body = section("Interests", path)
+    except Exception:
+        body = ""
+    words = [w.strip(" -*\t").lower() for w in re.split(r"[,\n]", body or "") if w.strip(" -*\t")]
+    own = "lux" if speaker == "shadow" else "lumi"
+    return tuple(dict.fromkeys([own, *words])) if words else DEFAULT_INTERESTS.get(speaker, (own,))
+
+
 async def dead_air_monitor(signals, ready, on_dead_air, tick: float = 1.0, room: Optional["RoomState"] = None) -> None:
-    """Background task: when the room has been quiet long enough (RoomState.dead_air_due) and
-    ready(signals) says nothing else is going on, start a proactive exchange (on_dead_air(signals),
-    run off the event loop). Stops with signals.terminate."""
+    """Background task, once a tick: the urges move (RoomState.tick_urge); when one sister's
+    passes URGE_FIRE (RoomState.dead_air_due) and ready(signals) says nothing else is going on,
+    she starts a proactive exchange (on_dead_air(signals, first), run off the event loop).
+    Stops with signals.terminate."""
     loop = asyncio.get_running_loop()
     while not getattr(signals, "terminate", False):
         await asyncio.sleep(tick)
         r = room or ROOM
         try:
-            if r.dead_air_due() and ready(signals):
+            r.tick_urge()
+            first = r.dead_air_due()
+            if first and ready(signals):
                 r.start_fill()
-                await loop.run_in_executor(None, on_dead_air, signals)
+                r.urge.reset(first)
+                print(f"\033[90m[Duo] urge to speak: {'Lux' if first == 'shadow' else 'Lumi'} goes first\033[0m")
+                await loop.run_in_executor(None, on_dead_air, signals, first)
         except Exception as e:
             print(f"\033[90m[Duo] dead air: {type(e).__name__}: {e}\033[0m")
 

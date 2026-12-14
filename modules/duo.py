@@ -191,6 +191,15 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
     host = _host()
     history = list(signals.history)
     system = persona(speaker, host)
+    mem = getattr(signals, "memory", None)          # her own memories (and the shared facts)
+    if mem is not None and hasattr(mem, "recall_block"):
+        try:
+            query = "\n".join(str(m.get("content") or "") for m in history[-4:])
+            block = mem.recall_block("lux" if speaker == "shadow" else "lumi", query)
+            if block:
+                system += "\n\n" + block
+        except Exception:
+            pass
     if target:
         system += "\n\n" + room_manager.target_line(target)
     if stream_on():
@@ -273,6 +282,8 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
                                                             "own words with something new."}]
             again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = again if again and not copies_recent(again, signals) and not _is_filler(again) else ""
+        if turn in (room_manager.SNIPE, room_manager.REPLY) and line:
+            line = vary_opener(line, signals, host)
         if (turn == room_manager.REPLY and line and stream_on() and not _is_filler(line)
                 and len(line.split()) < room_manager.SHORT_REPLY_WORDS):
             retry = messages + [{"role": "assistant", "content": line},
@@ -304,17 +315,39 @@ def _plain(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9']+", text))
 
 
-def copies_recent(line: str, signals, n: int = 4) -> bool:
-    """True when `line` is (nearly) one of the last n chat lines said back."""
+def copies_recent(line: str, signals, n: int = 6) -> bool:
+    """True when `line` repeats one of the last n chat lines: the same words again (2+ words),
+    a long line nearly copied, or a line that opens with a recent line and tacks on more."""
     import difflib
     mine = _plain(line)
-    if len(mine.split()) < 5:                    # "No, you're dumb." is a comeback, not a copy
+    words = len(mine.split())
+    if words < 2:
         return False
     for m in list(getattr(signals, "history", []) or [])[-n:]:
         theirs = _plain(m.get("content"))
-        if theirs and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
+        if not theirs:
+            continue
+        if mine == theirs:
+            return True                              # "Lumi's cool and collected?" twice
+        if len(theirs.split()) >= 3 and mine.startswith(theirs):
+            return True                              # her line, then more of the same
+        # "No, you're dumb." answering "You're dumb." is a comeback, not a copy (under 5 words)
+        if words >= 5 and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
             return True
     return False
+
+
+def vary_opener(line: str, signals, host: str) -> str:
+    """Drop a leading "Anthony, " when the last two lines already opened with it, so a run of
+    lines doesn't all start with your name."""
+    m = re.match(rf"^\s*{re.escape(host)}\s*[,!:—-]+\s*(.+)$", line or "", re.S)
+    if not m or not host:
+        return line
+    recent = [x.get("content") or "" for x in list(getattr(signals, "history", []) or [])[-2:]]
+    if len(recent) == 2 and all(re.match(rf"^\W*{re.escape(host)}\b", r, re.I) for r in recent):
+        rest = m.group(1).strip()
+        return rest[:1].upper() + rest[1:] if rest else line
+    return line
 
 
 def _split(text: str) -> list:
@@ -675,11 +708,13 @@ def _dead_air_model() -> str:
 
 
 def dead_air(signals, model: Optional[str] = None, chat_fn: Optional[Callable] = None,
-             roll: Optional[float] = None, block: bool = True) -> None:
-    """Nobody has spoken for a while: one of them starts talking (to her sister, or pulling you
-    back in), and they go back and forth until it winds down."""
+             roll: Optional[float] = None, block: bool = True, first: Optional[str] = None) -> None:
+    """One of them starts talking on her own (the one with the bigger urge to speak, from
+    room_manager's UrgeScorer; a coin flip when not given), to her sister or pulling you back
+    in, and they go back and forth until it winds down."""
     r = random.random() if roll is None else roll
-    first = "lumi" if r < 0.5 else "shadow"
+    if first not in ("lumi", "shadow"):
+        first = "lumi" if r < 0.5 else "shadow"
     other = "shadow" if first == "lumi" else "lumi"
     host = _host()
     target = "User" if (r * 2) % 1 < room_manager.USER_SHARE else NAMES[other]
@@ -707,4 +742,4 @@ class DuoStream(Module):
     async def run(self):
         if not self.enabled or not stream_on():
             return
-        await room_manager.dead_air_monitor(self.signals, ready_for_dead_air, lambda s: dead_air(s))
+        await room_manager.dead_air_monitor(self.signals, ready_for_dead_air, lambda s, first: dead_air(s, first=first))

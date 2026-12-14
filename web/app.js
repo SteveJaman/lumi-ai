@@ -19,6 +19,7 @@ import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
+import { renderPersonasPage, personaAvatar } from './personas_page.js';
 import { renderStagePage } from './stage_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
@@ -190,6 +191,7 @@ const ICONS = {
   tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
   globe:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>',
   voice:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>',
+  personas:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M15.5 14.6c3 .1 6 1.7 6 4.9"/></svg>',
   persona:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   memory:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v1H7a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3h1v1a3 3 0 0 0 6 0v-1h1a3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V6a4 4 0 0 0-4-4h-1V1a3 3 0 0 0-6 0z" /></svg>',
   models:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>',
@@ -260,7 +262,8 @@ const NAV = [
   { id: 'games',        label: 'Games',        icon: 'gamepad',   hostOnly: true, group: 'Tools' },
   { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream', group: 'Tools' },
   { id: 'stage',        label: 'Stage',        icon: 'stage',     hostOnly: true },
-  { id: 'persona',      label: 'Persona',      icon: 'persona',   hostOnly: true, group: 'Lumi' },
+  { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true, group: 'Lumi' },
+  { id: 'persona',      label: 'Lumi profile', icon: 'persona',   hostOnly: true },
   { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
@@ -1194,6 +1197,7 @@ function render() {
     case 'pipeline':     return renderPipeline(main);
     case 'games':        return renderGames(main);
     case 'memory':       return renderMemory(main);
+    case 'personas':     return renderPersonasPage(main, { api, navigate });
     case 'persona':      return renderPersona(main);
     case 'voice':        return renderVoicesPage(main, { api });
     case 'stage':        return renderStagePage(main, { api, csrf: () => state.csrf || '', setTeardown: fn => { _pageTeardown = fn; } });
@@ -1417,29 +1421,68 @@ const DUO_PLACEHOLDERS = {
   shadow: 'Message Lux — Enter to send',
 };
 
-let chatMode = 'lumi';            // who's in the chat (lumi / duo / shadow): the typing face follows it
-function drawDuoBar(shadow) {
+let chatMode = 'lumi';            // who's in the chat (lumi / duo / shadow / a persona id): the typing face follows it
+const PERSONAS = new Map();       // your own personas (modules/personas.py), by id: name, colour
+async function loadPersonas() {
+  try {
+    const res = await api('/api/personas');
+    PERSONAS.clear();
+    (res.personas || []).filter((p) => !p.builtin).forEach((p) => PERSONAS.set(p.id, p));
+    return res;
+  } catch (_) { return null; }
+}
+function drawPersonaButtons(active) {
+  const seg = $('#duo-bar .duo-seg');
+  if (!seg) return;
+  seg.querySelectorAll('[data-persona]').forEach((b) => b.remove());
+  for (const p of PERSONAS.values()) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.persona = p.id;
+    b.textContent = p.name;
+    b.style.setProperty('--persona', p.color || '#9d8cff');
+    b.setAttribute('aria-pressed', String(active === p.id));
+    b.addEventListener('click', () => setPersona(p.id));
+    seg.append(b);
+  }
+}
+async function setPersona(id) {
+  try {
+    const res = await api('/api/personas/active', { method: 'POST', body: { id }, csrf: true });
+    await loadDuo(res);
+  } catch (e) {
+    const note = $('#duo-note');
+    if (note) note.textContent = (e && e.message) || 'Couldn’t switch';
+  }
+}
+function drawDuoBar(shadow, personaMode) {
   const bar = $('#duo-bar');
   if (!bar || !shadow) return;
-  chatMode = shadow.mode;
+  const custom = personaMode && PERSONAS.has(personaMode) ? PERSONAS.get(personaMode) : null;
+  if (custom) shadow = { ...shadow, mode: 'lumi' };
+  chatMode = custom ? custom.id : shadow.mode;
+  drawPersonaButtons(chatMode);
   bar.hidden = false;
   bar.dataset.mode = shadow.mode;
-  bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === shadow.mode)));
-  $('#duo-note').textContent = DUO_NOTES[shadow.mode] || '';
+  bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!custom && b.dataset.mode === shadow.mode)));
+  $('#duo-note').textContent = custom ? `${custom.name} has the chat` : (DUO_NOTES[shadow.mode] || '');
   $('#duo-talk').hidden = shadow.mode !== 'duo';
   $('#duo-voice').hidden = shadow.mode === 'lumi';
   $('#duo-voice').value = shadow.voice || '';
   const input = $('#chat-input');
-  if (input) input.placeholder = DUO_PLACEHOLDERS[shadow.mode] || DUO_PLACEHOLDERS.lumi;
+  if (input) input.placeholder = custom ? `Message ${custom.name} — Enter to send` : (DUO_PLACEHOLDERS[shadow.mode] || DUO_PLACEHOLDERS.lumi);
 }
 
-async function loadDuo() {
-  try { drawDuoBar((await api('/api/stage')).shadow); } catch (_) { const bar = $('#duo-bar'); if (bar) bar.hidden = true; }
+async function loadDuo(known) {
+  const res = known || await loadPersonas();
+  if (known) { PERSONAS.clear(); (known.personas || []).filter((p) => !p.builtin).forEach((p) => PERSONAS.set(p.id, p)); }
+  try { drawDuoBar((await api('/api/stage')).shadow, res && res.active); } catch (_) { const bar = $('#duo-bar'); if (bar) bar.hidden = true; }
 }
 
 async function setDuo(body) {
   try {
-    drawDuoBar((await api('/api/stage/shadow', { method: 'POST', body, csrf: true })).stage.shadow);
+    if (body.mode) { await setPersona(body.mode); return; }   // also turns your persona off
+    drawDuoBar((await api('/api/stage/shadow', { method: 'POST', body, csrf: true })).stage.shadow, chatMode);
   } catch (e) {
     const note = $('#duo-note');
     if (note) note.textContent = (e && e.message) || 'Couldn’t switch';
@@ -1462,6 +1505,8 @@ async function setupDuoBar() {
   add('', 'Lux: Lumi’s voice');
   try { ((await api('/api/voices')).voices || []).forEach((v) => add(v.id, `Lux: ${v.name || v.id}`)); } catch (_) { /* keeps the one choice */ }
   await loadDuo();
+  // Your personas' names and colours arrive after the first draw: redraw their lines.
+  if (state.history.some((m) => m.speaker && m.speaker !== 'shadow')) renderChat();
 }
 
 async function renderChatView(main) {
@@ -1688,7 +1733,9 @@ function buildChatMessage(msg, { animate = true } = {}) {
   const role = msg.role || 'assistant';
   const div = document.createElement('div');
   const fromShadow = role === 'assistant' && msg.speaker === 'shadow';
-  div.className = `msg ${role}` + (animate ? '' : ' msg-static') + (fromShadow ? ' from-shadow' : '');
+  const persona = role === 'assistant' && msg.speaker && !fromShadow ? PERSONAS.get(msg.speaker) || { name: 'Persona', color: '#9d8cff' } : null;
+  div.className = `msg ${role}` + (animate ? '' : ' msg-static') + (fromShadow ? ' from-shadow' : '') + (persona ? ' from-persona' : '');
+  if (persona) div.style.setProperty('--persona', persona.color || '#9d8cff');
 
   const raw = String(msg.content || '');
   const tags = extractTags(raw);
@@ -1696,14 +1743,18 @@ function buildChatMessage(msg, { animate = true } = {}) {
   if (role === 'assistant') {
     const avatar = document.createElement('div');
     avatar.className = 'msg-avatar';
-    const img = document.createElement('img');
-    img.src = fromShadow ? '/web/Lux.png' : '/web/Lumi-avatar.png';
-    img.alt = '';
-    img.onerror = () => {
-      img.remove();
-      avatar.textContent = '◆';
-    };
-    avatar.appendChild(img);
+    if (persona) {
+      avatar.appendChild(personaAvatar({ ...persona, avatar: '' }, 'msg-persona-av'));
+    } else {
+      const img = document.createElement('img');
+      img.src = fromShadow ? '/web/Lux.png' : '/web/Lumi-avatar.png';
+      img.alt = '';
+      img.onerror = () => {
+        img.remove();
+        avatar.textContent = '◆';
+      };
+      avatar.appendChild(img);
+    }
     div.appendChild(avatar);
   }
 
@@ -1712,7 +1763,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
   if (role === 'assistant') {
     const name = document.createElement('div');
     name.className = 'msg-name';
-    name.textContent = fromShadow ? 'Lux' : 'Lumi';
+    name.textContent = persona ? persona.name : fromShadow ? 'Lux' : 'Lumi';
     if (tags.length) {
       const mood = document.createElement('span');
       mood.className = 'msg-mood';
@@ -2672,11 +2723,13 @@ async function renderDashboard(main) {
         <button class="btn btn-sm" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll">
+        <div class="cast" id="dash-cast" role="list" aria-label="Who is in the chat"></div>
         <div id="dash-activity"></div>
       </div>
     </div>
   `;
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
+  drawCast();
 
   if (!state.isLocal) {
     $('#dash-activity').innerHTML = '<div class="empty" style="padding:24px">The live dashboard is on the PC running Lumi.</div>';
@@ -2692,6 +2745,49 @@ async function renderDashboard(main) {
     const prevTeardown = _pageTeardown;
     _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
   }
+}
+
+/* The cast on the dashboard: Lumi, Lux and your personas (modules/personas.py). A tap hands
+   the chat to her and opens it; "+ New" opens the Personas page. Host only (the route is). */
+async function drawCast() {
+  const box = $('#dash-cast');
+  if (!box) return;
+  let res;
+  try { res = await api('/api/personas'); } catch (_) { box.remove(); return; }
+  box.replaceChildren();
+  const card = (p, sub, live, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cast-card' + (live ? ' live' : '');
+    b.style.setProperty('--c', p.color || '');
+    b.setAttribute('role', 'listitem');
+    const text = document.createElement('div');
+    text.style.minWidth = '0';
+    const n = document.createElement('div'); n.className = 'cast-name'; n.textContent = p.name;
+    const t = document.createElement('div'); t.className = 'cast-sub'; t.textContent = sub;
+    text.append(n, t);
+    b.append(personaAvatar(p), text);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const talk = async (id) => {
+    try { await api('/api/personas/active', { method: 'POST', body: { id }, csrf: true }); } catch (_) { /* opens the chat anyway */ }
+    navigate('chat');
+  };
+  for (const p of res.personas || []) {
+    const live = res.active === p.id || (res.active === 'duo' && p.builtin);
+    box.append(card(p, live ? (res.active === 'duo' ? 'In the chat (Duo)' : 'In the chat') : (p.tagline || 'Tap to talk'), live, () => talk(p.id)));
+  }
+  const both = (res.personas || []).filter((p) => p.builtin);
+  if (both.length === 2) {
+    box.append(card({ name: 'Duo', color: '#c48bff', avatar: '' }, res.active === 'duo' ? 'In the chat' : 'Lumi and Lux together', res.active === 'duo', () => talk('duo')));
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'cast-card cast-add';
+  add.textContent = '+ New persona';
+  add.addEventListener('click', () => navigate('personas'));
+  box.append(add);
 }
 
 /* Settings > Advanced > Debug: diagnostics, a few live numbers and the event log (they used to

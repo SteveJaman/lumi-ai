@@ -105,6 +105,48 @@ _MEMORY_INIT_PATH = os.path.join(DATA_ROOT, "memories", "memoryinit.json")
 # collection, which is hardcoded as "neuro_collection" in __init__).
 _LIBRARY_COLLECTION = "library_docs"
 
+# Memory namespaces. Each sister remembers on her own; both read the shared core facts.
+# Lumi's collection keeps its original name, so her memories and the hybrid index aren't
+# rebuilt; it is "lumi_memories" everywhere else in the code.
+LUMI_COLLECTION = "neuro_collection"
+LUX_COLLECTION = "lux_memories"
+SHARED_COLLECTION = "shared_facts"
+PERSONAS = ("lumi", "lux")
+SHARED_PER_TURN = 2          # shared facts added to a turn's memories
+
+
+def persona_of(speaker: str) -> str:
+    """The memory namespace for a history entry's speaker: "lux" for Lux, else "lumi"."""
+    return "lux" if speaker == "shadow" else "lumi"
+
+
+def speaking_persona() -> str:
+    """Whose memories a chat turn reads: Lux's while she has the chat, else Lumi's."""
+    try:
+        from modules import shadow
+        return "lux" if shadow.active() else "lumi"
+    except Exception:
+        return "lumi"
+
+
+def split_by_persona(messages):
+    """The part of a conversation each sister was in: her own lines and what was said to her
+    (to both counts for both). Lux's part is empty unless she said something."""
+    from modules import duo
+    parts = {"lumi": [], "lux": []}
+    for m in messages:
+        if m.get("role") == "user":
+            to = duo.said_to(m)
+            if to in ("lumi", "user", "both"):
+                parts["lumi"].append(m)
+            if to in ("shadow", "both"):
+                parts["lux"].append(m)
+        elif m.get("role") == "assistant":
+            parts[persona_of(m.get("speaker", ""))].append(m)
+    if not any(m.get("role") == "assistant" for m in parts["lux"]):
+        parts["lux"] = []
+    return parts
+
 # Hybrid retrieval (modules/rag, docs/rag-upgrade.md). The passive library block keeps a
 # passage that both searches found, or whose vector is this close: cosine for the
 # nomic-embed-text vectors, Chroma's default distance (as before) until those are built.
@@ -271,8 +313,11 @@ class Memory(Module):
             settings=Settings(anonymized_telemetry=False),
         )
         self.collection = self.chroma_client.get_or_create_collection(
-            name="neuro_collection"
+            name=LUMI_COLLECTION
         )
+        self.lux_collection = self.chroma_client.get_or_create_collection(name=LUX_COLLECTION)
+        self.shared_collection = self.chroma_client.get_or_create_collection(name=SHARED_COLLECTION)
+        self._seed_shared()
 
         # Lazy handle for the library collection. Populated by the
         # first call to API._get_library_collection().
@@ -449,9 +494,108 @@ class Memory(Module):
             + W_RECENCY * recency
         )
 
+    # ---------------------------------------------------------------
+    # Namespaces: Lumi's memories, Lux's, and the shared core facts
+    # ---------------------------------------------------------------
+    def collection_for(self, persona: str):
+        if persona not in PERSONAS:
+            raise ValueError("persona must be lumi or lux.")
+        return self.collection if persona == "lumi" else self.lux_collection
+
+    def _seed_shared(self):
+        """The core facts both of them know: who you are."""
+        try:
+            name = (HOST.name or "").strip()
+            if name:
+                self.shared_collection.upsert(
+                    ids=["host-name"], documents=[f"The user's name is {name}."],
+                    metadatas=[{"type": "core", "user_id": _current_user_id(), "importance": 1.0,
+                                "timestamp": datetime.datetime.now().isoformat(timespec="seconds")}])
+        except Exception as e:
+            print(f"MEMORY: shared facts unavailable: {e}")
+
+    def add_shared_fact(self, fact: str, fact_id: str = "") -> str:
+        """A core fact both sisters read (they never write here themselves)."""
+        fact = (fact or "").strip()
+        if not fact:
+            raise ValueError("Empty fact.")
+        fid = fact_id or str(uuid.uuid4())
+        self.shared_collection.upsert(
+            ids=[fid], documents=[fact],
+            metadatas=[{"type": "core", "user_id": _current_user_id(), "importance": 1.0,
+                        "timestamp": datetime.datetime.now().isoformat(timespec="seconds")}])
+        return fid
+
+    def save_memory(self, fact: str, persona: str = "lumi", importance: float = DEFAULT_IMPORTANCE,
+                    valence=None, memory_type: str = "short-term") -> str:
+        """Store one memory in that sister's own collection. Returns its id."""
+        col = self.collection_for(persona)
+        mid = str(uuid.uuid4())
+        col.upsert(ids=[mid], documents=[fact], metadatas=[{
+            "type": memory_type,
+            "timestamp": datetime.datetime.now().isoformat(timespec="seconds"),
+            "importance": max(0.0, min(1.0, float(importance))),
+            "valence": valence,
+            "session_id": self.session_id,
+            "user_id": _current_user_id(),
+            "persona": persona,
+        }])
+        return mid
+
+    def _query(self, col, query: str, k: int):
+        """Plain Chroma search in one collection for the current user: [(doc, meta, distance)]."""
+        try:
+            total = col.count()
+            if not total or not query.strip():
+                return []
+            res = col.query(query_texts=[query], n_results=min(k, total),
+                            where={"user_id": _current_user_id()})
+        except Exception as e:
+            print(f"MEMORY: query failed: {e}")
+            return []
+        docs = (res.get("documents") or [[]])[0]
+        metas = (res.get("metadatas") or [[]])[0]
+        dists = (res.get("distances") or [[]])[0]
+        return list(zip(docs, metas, dists))
+
+    def recall_memory(self, query: str, persona: str = "lumi", k: int = MEMORY_RECALL_COUNT):
+        """That sister's own memories for a query, then the shared core facts:
+        [{"text", "meta", "distance", "source": persona|"shared"}]."""
+        own = self.collection_for(persona)
+        if persona == "lumi":
+            try:
+                hits = [{"text": h["text"], "meta": h["meta"] or {}, "distance": h["distance"], "source": "lumi"}
+                        for h in self.index.search(query, k=k, fetch=k, user_id=_current_user_id())]
+            except Exception:
+                hits = [{"text": d, "meta": m or {}, "distance": dist, "source": "lumi"}
+                        for d, m, dist in self._query(own, query, k)]
+        else:
+            hits = [{"text": d, "meta": m or {}, "distance": dist, "source": persona}
+                    for d, m, dist in self._query(own, query, k)]
+        shared = [{"text": d, "meta": m or {}, "distance": dist, "source": "shared"}
+                  for d, m, dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
+        return hits + shared
+
+    def recall_block(self, persona: str, query: str) -> str:
+        """Her memories for a prompt, or ""."""
+        name = "Lux" if persona == "lux" else AI_NAME
+        hits = self.recall_memory(query, persona=persona)
+        if not hits:
+            return ""
+        lines = [f"{name} remembers these relevant details:"]
+        lines += [f"- {h['text']}" for h in hits]
+        lines.append("End of memory recall.")
+        return "\n".join(lines)
+
+    def _shared_lines(self, query: str):
+        return [f"- {d}" for d, _m, _dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
+
     def get_prompt_injection(self):
         """Facts from ChromaDB, then one line on the recent rhythm (modules/temporal_memory.py)."""
-        inj = self._fact_injection()
+        if speaking_persona() == "lux":           # Lux has the chat: her own memories only
+            inj = self._lux_injection()
+        else:
+            inj = self._fact_injection()
         try:
             from modules import temporal_memory
             line = temporal_memory.prompt_line(self.signals.history)
@@ -460,6 +604,12 @@ class Memory(Module):
         if line:
             inj.text = (inj.text + "\n" + line) if inj.text else line
         return inj
+
+    def _lux_injection(self):
+        query = "\n".join(str(m.get("content") or "") for m in self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]
+                          if m.get("role") in ("user", "assistant"))
+        self.prompt_injection.text = self.recall_block("lux", query) if query.strip() else ""
+        return self.prompt_injection
 
     def _fact_injection(self):
         query = ""
@@ -542,6 +692,7 @@ class Memory(Module):
 
             lines.append(f"- {doc}{age_hint}")
 
+        lines += [s for s in self._shared_lines(query) if s not in lines]
         lines.append("End of memory recall.")
         self.prompt_injection.text = "\n".join(lines)
         return self.prompt_injection
@@ -587,47 +738,56 @@ class Memory(Module):
                 if len(messages) > 30:
                     messages = messages[-30:]
 
-                chat_section = ""
-                for message in messages:
-                    if message.get("role") == "user":
-                        role = message.get("speaker") or HOST.name
-                    else:
-                        role = "Lux" if message.get("speaker") == "shadow" else AI_NAME
-                    chat_section += f"{role}: {message.get('content', '')}\n"
-
-                prompt = REFLECTION_PROMPT.replace(
-                    "<<CHAT_SECTION>>", chat_section
-                )
-
+                # Each sister reflects on her own part of it, into her own memories.
                 try:
-                    from modules import router as roster_router
-                    model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-                    # Off this module's loop: the model call can take minutes on a busy GPU.
-                    resp: LLMResponse = await asyncio.get_running_loop().run_in_executor(
-                        None, lambda: chat_sync(
-                            model,
-                            [{"role": "user", "content": prompt}],
-                            think=False,
-                            keep_alive=keep_alive,
-                            options={
-                                "temperature": 0.3,
-                                "num_predict": 400,
-                                "num_ctx": 8192,
-                            },
-                        ))
-                    if resp.content:
-                        self._store_extracted_memories(resp.content)
-                except Exception as e:
-                    print(f"MEMORY: Error during reflection query: {e}")
+                    parts = split_by_persona(messages)
+                except Exception:
+                    parts = {"lumi": messages, "lux": []}
+                for persona in PERSONAS:
+                    chat_section = ""
+                    for message in parts[persona]:
+                        if message.get("role") == "user":
+                            role = message.get("speaker") or HOST.name
+                        else:
+                            role = "Lux" if message.get("speaker") == "shadow" else AI_NAME
+                        chat_section += f"{role}: {message.get('content', '')}\n"
+                    if not chat_section:
+                        continue
+
+                    prompt = REFLECTION_PROMPT.replace(
+                        "<<CHAT_SECTION>>", chat_section
+                    )
+
+                    try:
+                        from modules import router as roster_router
+                        model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
+                        # Off this module's loop: the model call can take minutes on a busy GPU.
+                        resp: LLMResponse = await asyncio.get_running_loop().run_in_executor(
+                            None, lambda: chat_sync(
+                                model,
+                                [{"role": "user", "content": prompt}],
+                                think=False,
+                                keep_alive=keep_alive,
+                                options={
+                                    "temperature": 0.3,
+                                    "num_predict": 400,
+                                    "num_ctx": 8192,
+                                },
+                            ))
+                        if resp.content:
+                            self._store_extracted_memories(resp.content, persona=persona)
+                    except Exception as e:
+                        print(f"MEMORY: Error during reflection query: {e}")
 
                 self.processed_count = history_len
                 last_pass_at = now
 
             await asyncio.sleep(5)
 
-    def _store_extracted_memories(self, raw_text):
+    def _store_extracted_memories(self, raw_text, persona="lumi"):
         if not raw_text:
             return
+        target = self.collection_for(persona)
 
         now_iso = datetime.datetime.now().isoformat(timespec="seconds")
         user_id = _current_user_id()
@@ -687,9 +847,11 @@ class Memory(Module):
                 "session_id": self.session_id,
                 "user_id": user_id,
             }
+            if persona != "lumi":
+                metadata["persona"] = persona
 
             try:
-                self.collection.upsert(
+                target.upsert(
                     ids=[str(uuid.uuid4())],
                     documents=[fact],
                     metadatas=[metadata],
@@ -703,7 +865,7 @@ class Memory(Module):
                 from modules.log_hub import emit as hub_emit
                 hub_emit(
                     self.signals, "memory",
-                    f"stored {stored} new memories for '{user_id}' "
+                    f"stored {stored} new {persona} memories for '{user_id}' "
                     f"(session {self.session_id})"
                 )
             except Exception:
@@ -774,7 +936,11 @@ class Memory(Module):
                 ids = res.get("ids") or []
                 if ids:
                     self.outer.collection.delete(ids=ids)
-                print(f"MEMORY: Wiped {len(ids)} memories for '{user_id}'.")
+                lux = getattr(self.outer, "lux_collection", None)      # Lux's own, too
+                lux_ids = (lux.get(where={"user_id": user_id}).get("ids") or []) if lux is not None else []
+                if lux_ids:
+                    lux.delete(ids=lux_ids)
+                print(f"MEMORY: Wiped {len(ids) + len(lux_ids)} memories for '{user_id}'.")
             except Exception as e:
                 print(f"\033[91mMEMORY: wipe failed: {e}\033[0m")
 
@@ -789,6 +955,11 @@ class Memory(Module):
                     name="neuro_collection"
                 )
             )
+            try:
+                self.outer.chroma_client.delete_collection(name=LUX_COLLECTION)
+            except Exception:
+                pass
+            self.outer.lux_collection = self.outer.chroma_client.get_or_create_collection(name=LUX_COLLECTION)
             self._index_changed()
             print("MEMORY: Full collection wiped and reset.")
 

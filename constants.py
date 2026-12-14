@@ -959,6 +959,10 @@ def get_chat_system_prompt(host_name=None, agent=False):
             from modules import shadow
             if shadow.active():
                 return shadow.persona_prompt(host_name)
+            from modules import personas       # one of your own personas (modules/personas.py)
+            mine = personas.active_custom()
+            if mine:
+                return personas.custom_prompt(mine, host_name)
         except Exception:
             pass
     if _PROMPT_CACHE["host"] != host_name or not _PROMPT_CACHE["prompt"]:

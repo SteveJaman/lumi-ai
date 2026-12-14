@@ -699,8 +699,8 @@ class _SpokenStream:
         # Emotion tags are left to _extract_and_apply_emotions, which reads the whole reply.
         self._sd = _stage_directions.StageSplitter()
         # A reply written as the user is held back once and asked again (see feed).
-        from modules import shadow
-        self.check_slip = not shadow.active()     # Lux talks about Lumi by name
+        from modules import personas
+        self.check_slip = not personas.reply_speaker()   # Lux (or yours) talks about Lumi by name
         self.role_slip = False
 
     @property
@@ -787,19 +787,21 @@ class _SpokenStream:
             return
         if self.entry is None:
             self.entry = {"role": "assistant", "content": shown, "streaming": True}
-            from modules import shadow
-            if shadow.active():                        # her takeover: the chat shows it's her
-                self.entry["speaker"] = "shadow"
+            from modules import personas
+            who = personas.reply_speaker()             # Lux's (or your persona's) takeover: the chat shows who
+            if who:
+                self.entry["speaker"] = who
             self.prompter.signals.history.append(self.entry)
         else:
             self.entry["content"] = shown
 
 
 def _reply_entry(content, hers):
-    """A finished reply's history entry. hers: Lux wrote it, so every chat keeps her name on it."""
+    """A finished reply's history entry. hers: who wrote it when not Lumi ("shadow" for Lux, a
+    persona id, or True for Lux), so every chat keeps her name on it."""
     entry = {"role": "assistant", "content": content}
     if hers:
-        entry["speaker"] = "shadow"
+        entry["speaker"] = hers if isinstance(hers, str) else "shadow"
     return entry
 
 
@@ -2183,7 +2185,10 @@ class Prompter:
             if duo.stream_on():
                 from constants import HOST
                 extra += "\n" + room_manager.STREAM_TEXT.format(host=getattr(HOST, "name", "the user"))
-            if long_ok:                    # a story / explanation: she owes a monologue, even a refusal
+            if room_manager.ROOM.quiet_asked:   # "okay, stop": a short acknowledgement, not a comeback
+                from constants import HOST
+                extra += "\n" + room_manager.HUSH_TEXT.format(host=getattr(HOST, "name", "the user"))
+            elif long_ok:                  # a story / explanation: she owes a monologue, even a refusal
                 extra += "\n" + room_manager.TURN_TEXT[room_manager.MONOLOGUE]
             messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
         if long_ok:
@@ -3092,7 +3097,10 @@ class Prompter:
             backstory_turns -= 1
             from modules import shadow
             # Lux has her own past; Lumi's would have her claim her sister's.
-            block = shadow.lore_block(HOST.name) if shadow.active() else get_backstory_block()
+            from modules import personas
+            mine = personas.active_custom()
+            block = (shadow.lore_block(HOST.name) if shadow.active()
+                     else personas.backstory_block(mine, HOST.name) if mine else get_backstory_block())
             if block:
                 injections.append(block)
                 backstory_now = True
@@ -3151,6 +3159,8 @@ class Prompter:
             return
         clean_chunk = self.clean_for_voice(text_chunk)
         if clean_chunk:
+            from modules import heard
+            heard.LOG.pushed(clean_chunk)
             if hasattr(self.signals, 'tts_queue'):
                 self.signals.tts_queue.put(clean_chunk)
             else:
@@ -4511,6 +4521,8 @@ class Prompter:
                     self._turn_epoch = getattr(self.signals, "speech_epoch", 0)
                     self._turn_entry = self.signals.history[-1]
                     self.signals.interrupt_pending = False
+                    from modules import heard
+                    heard.LOG.begin()                 # what you hear of this reply (barge-in)
                     entry = self.signals.history[-1]
                     if not is_sdk_event and entry.get("from_host"):
                         try:
@@ -5145,9 +5157,9 @@ class Prompter:
                         mode_tag = f"{GRAY}[chat{RESET}{GRAY}]{RESET}"
 
                     # Lux's takeover is for chat turns; agent mode and event reactions stay Lumi.
-                    from modules import shadow
-                    hers = not use_agent and not is_sdk_event and shadow.active()
-                    name = "Lux" if hers else AI_NAME
+                    from modules import personas
+                    hers = "" if use_agent or is_sdk_event else personas.reply_speaker()
+                    name = personas.speaker_name(hers, AI_NAME) if hers else AI_NAME
                     print(f"\n{BOLD}{MAGENTA}{name}:{RESET} {mode_tag} ", end="", flush=True)
 
                     self._live_stream = None
@@ -5181,7 +5193,7 @@ class Prompter:
                     # Everything below (TTS, SDK, Discord, history) uses the
                     # cleaned text; the raw reply had invented tags in it.
                     raw_reply = display_reply or "..."
-                    hers = hers and not spoken_override     # a Claude Code answer isn't her
+                    hers = "" if spoken_override else hers  # a Claude Code answer isn't her
 
                     print(display_reply)
                     print("\n")
@@ -5215,7 +5227,7 @@ class Prompter:
                                 user_id = getattr(self.signals, 'last_discord_user_id', None)
                                 if user_id:
                                     module.send_to_discord(raw_reply, user_id=user_id,
-                                                           **({"speaker": "shadow"} if hers else {}))
+                                                           **({"speaker": "shadow"} if hers == "shadow" else {}))
                                     self.signals.last_discord_user_id = None
 
                         if hasattr(self.signals, "self_model"):
@@ -5236,16 +5248,22 @@ class Prompter:
                             # out, then a note saying so, both before anything
                             # the user said since, so that message is answered
                             # next instead of being stuck behind her reply.
+                            from modules import heard
                             from modules.tts import INTERRUPT_NOTE, insert_before_new_user
+                            kept = heard.LOG.cut(raw_reply)     # only the sentences you heard
+                            print(f"\033[90m[barge-in] kept what you heard: {kept[:160]}\033[0m")
                             insert_before_new_user(self.signals.history, [
-                                _reply_entry(raw_reply, hers),
+                                {**_reply_entry(kept, hers), "interrupted": True},
                                 {"role": "system", "content": INTERRUPT_NOTE,
                                  "hidden": True, "source": "interrupt"}], keep=self._turn_entry)
                             self.signals.interrupt_pending = False
                             if self.signals.history and self.signals.history[-1].get("role") == "user":
                                 self.signals.new_message = True
                         else:
-                            self.signals.history.append(_reply_entry(raw_reply, hers))
+                            entry = _reply_entry(raw_reply, hers)
+                            self.signals.history.append(entry)
+                            from modules import heard
+                            heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 
                         if len(self.signals.history) > 20:
                             self.signals.history = self.signals.history[-20:]

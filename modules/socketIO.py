@@ -770,6 +770,8 @@ class SocketIOServer:
         chat_channels.register(r, self)         # /api/channels (chat channels; phone too)
         from modules import stage
         stage.register(r, self)                 # /api/stage: Lux, Streamer Mode, Karaoke (host only)
+        from modules import personas
+        personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)
         from modules import voices
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import robinhood

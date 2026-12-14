@@ -16,6 +16,7 @@ from modules.subtitles import SubtitleWriter
 from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
 from modules import voices
+from modules import heard
 
 # Load environment variables from .env file
 load_dotenv()
@@ -322,6 +323,9 @@ class TTS:
             from modules import shadow
             if shadow.active() and shadow.voice_id():
                 return shadow.voice_id()
+            from modules import personas
+            if personas.voice_for_active():              # one of your personas, with her own voice
+                return personas.voice_for_active()
         except Exception:
             pass
         lang = _detect_language(text)
@@ -565,6 +569,8 @@ class TTS:
                 for module in self.modules:
                     if module.__class__.__name__ == "DiscordClient":
                         module.play_audio_in_voice(audio_bytes)
+            if route == "discord":
+                heard.LOG.played(message)        # no local playback to wait for
 
         # Local Playback
         if route in ["local", "both"]:
@@ -674,6 +680,8 @@ class TTS:
                 print(f"\033[91mTTS Playback Error: {e}\033[0m")
             finally:
                 if not backchannel:
+                    if self.is_playing:                # played to the end, not cut off
+                        heard.LOG.played(message)
                     self.is_playing = False
                     self.audio_ended()
         elif not backchannel:
@@ -745,6 +753,8 @@ class TTS:
         except Exception as e:
             print(f"\033[91mTTS Playback Error: {e}\033[0m")
         finally:
+            if self.is_playing and not stream.cancelled:   # played to the end, not cut off
+                heard.LOG.played(message)
             self.is_playing = False
             self.audio_ended()
 
@@ -803,6 +813,10 @@ class TTS:
                 # Mid-turn: the prompter adds the note after her cut-off reply.
                 self.signals.interrupt_pending = True
             else:
+                # Her reply is already in history: keep only the sentences you heard.
+                cut = heard.LOG.cut_attached()
+                if cut is not None:
+                    print(f"\033[90m[TTS] Kept what you heard: {cut['content'][:120]}\033[0m")
                 # Before what they just said, if it's already in history.
                 insert_before_new_user(self.signals.history, [
                     {"role": "system", "content": INTERRUPT_NOTE, "hidden": True, "source": "interrupt"}])

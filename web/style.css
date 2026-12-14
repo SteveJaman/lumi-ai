@@ -4890,3 +4890,33 @@ html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-sha
   html[data-ds][data-surface="web"] body .gx-dock, body .gx-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .notices-toggle { bottom: calc(142px + env(safe-area-inset-bottom)); }
 }
+
+
+/* ── Your own personas (modules/personas.py): their colour, their own run of bubbles ── */
+html:root .chat-scroll .msg.from-persona .msg-avatar { border-color: var(--persona) !important; box-shadow: 0 0 12px color-mix(in srgb, var(--persona) 45%, transparent) !important; overflow: hidden; }
+.msg-persona-av { width: 100%; height: 100%; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--persona); }
+.msg.from-persona .msg-name { color: var(--persona); }
+html:root .chat-scroll .msg.from-persona .msg-bubble { border-color: color-mix(in srgb, var(--persona) 55%, transparent) !important; }
+html:root .chat-scroll .msg.assistant:not(.from-persona) + .msg.assistant.from-persona,
+html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-persona) { margin-top: 0; }
+html:root .chat-scroll .msg.assistant:not(.from-persona) + .msg.assistant.from-persona .msg-avatar,
+html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-persona) .msg-avatar { visibility: visible; height: 38px; }
+.msg.assistant:not(.from-persona) + .msg.assistant.from-persona .msg-name,
+.msg.assistant.from-persona + .msg.assistant:not(.from-persona) .msg-name { display: flex; }
+.msg.assistant:not(.from-persona) + .msg.assistant.from-persona .msg-tail,
+.msg.assistant.from-persona + .msg.assistant:not(.from-persona) .msg-tail { display: block; }
+.duo-seg button[data-persona][aria-pressed="true"] { background: var(--persona); color: #fff; }
+
+/* ── Dashboard: the cast (Lumi, Lux, yours) ── */
+.cast { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 12px; scroll-snap-type: x proximity; }
+.cast-card { --c: var(--accent); flex: 0 0 auto; width: 190px; scroll-snap-align: start; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; padding: 10px 12px; min-height: 64px; border-radius: 14px;
+  border: 1px solid var(--border); background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, var(--bg-elev)), var(--bg-elev) 65%); }
+.cast-card:hover { border-color: var(--c); }
+.cast-card:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.cast-card.live { border-color: var(--c); box-shadow: inset 0 -3px 0 var(--c); }
+.cast-card .ps-av { width: 44px; height: 44px; font-size: 18px; }
+.cast-name { font-weight: 700; }
+.cast-sub { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-card.cast-add { grid-template-columns: 1fr; text-align: center; border-style: dashed; color: var(--text-dim); background: transparent; }
+.cast-card .ps-av { border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--c); border: 2px solid var(--c); }
