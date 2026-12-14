@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import time
 import requests
 import re
@@ -2310,11 +2311,25 @@ class Prompter:
         duo_room = shadow.duo_on()
         if duo_room:
             room_manager.ROOM.note_line("user", latest_user_text)
-        if duo_room and duo.addressed_to_shadow(latest_user_text):
-            # Said to her: she answers instead of Lumi (modules/duo.py).
+        # Who answers: one name -> only her; both names -> they judge from the sentence
+        # (duo.judge); no name -> Lumi, and Lux may chime in after (duo.after_reply).
+        order = []
+        if duo_room:
+            who = duo.named(latest_user_text)
+            if who == "both":
+                order = await asyncio.get_running_loop().run_in_executor(
+                    None, duo.judge, latest_user_text, req["model"])
+            elif who:
+                order = [who]
+            elif duo.addressed_to_shadow(latest_user_text):   # "shadow, ..." with no name match
+                order = ["shadow"]
+            if len(order) == 1:
+                room_manager.ROOM.hold_solo()     # the other one doesn't fill the quiet either
+        if order and order[0] == "shadow":
+            # Said to her: she answers instead of Lumi (modules/duo.py); nobody follows up.
             line = await asyncio.get_running_loop().run_in_executor(
-                None, duo.shadow_turn, self.signals, req["model"])
-            if line:
+                None, functools.partial(duo.shadow_turn, self.signals, req["model"], solo=True))
+            if line and "lumi" not in order:
                 self._reply_posted = True
                 return line
         if duo_room:
@@ -2332,6 +2347,15 @@ class Prompter:
                     None, duo.expand_reply, self.signals, req["model"], reply)
                 reply = f"{reply} {more}".strip() if more else reply
             room_manager.ROOM.note_main_reply(reply, long_ask)
+        if order:
+            # You named who you were talking to: no chime-in. Both named and both answer: the
+            # second one answers after Lumi.
+            if order == ["lumi", "shadow"] and isinstance(reply, str) and reply.strip():
+                try:
+                    duo.second_answer(self.signals, req["model"], "shadow", latest_user_text)
+                except Exception as e:
+                    print(f"[Duo] skipped: {type(e).__name__}: {e}")
+            return reply
         try:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
         except Exception as e:
