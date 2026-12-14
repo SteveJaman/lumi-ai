@@ -43,20 +43,46 @@ def scripted(lines, asked=None, on_call=None):
     return chat
 
 
-def test_dead_air_waits_twenty_seconds_then_a_minute_once_wound_down():
-    r = rm.RoomState()
-    r.last_activity = r.user_spoke_at = 1000.0         # you were here
-    assert not r.dead_air_due(now=1019) and r.dead_air_due(now=1020)
-    r.note_user_activity(now=1020)                     # you started typing
-    assert not r.dead_air_due(now=1025)
+def _quiet(r, start, seconds):
+    """The monitor's once-a-second tick, `seconds` times from `start`; the last time."""
+    for t in range(start, start + seconds + 1):
+        r.tick_urge(now=t)
+    return start + seconds
+
+
+def test_the_urge_builds_in_quiet_and_fires_past_point_eight():
+    r = rm.RoomState(); r.urge._interests = {"lumi": ("lumi",), "shadow": ("lux",)}
+    r.note_line("user", "hello", now=1000)
+    r.last_activity = 1000
+    t = _quiet(r, 1000, 15)                            # 0.05 a second: 0.75 after 15 s
+    assert r.dead_air_due(now=t) is None
+    t = _quiet(r, t, 1)
+    assert r.dead_air_due(now=t) in ("lumi", "shadow")
+    r.note_user_activity(now=t)                        # you started typing: they hold, and it falls
+    t = _quiet(r, t, 3)
+    assert r.dead_air_due(now=t) is None and max(r.urge.score.values()) < 0.6
     for i in range(rm.WIND_DOWN_AFTER):
-        r.note_line("lumi" if i % 2 else "shadow", "ha.", rm.SNIPE, now=1030 + i)
-    last = 1030 + rm.WIND_DOWN_AFTER - 1
+        r.note_line("lumi" if i % 2 else "shadow", "ha.", rm.SNIPE, now=t + 10 + i)
     assert r.locked and r.desire_to_speak == 0.0
-    assert not r.dead_air_due(now=last + 59) and r.dead_air_due(now=last + 60)
+    t = _quiet(r, t + 20, 40)                          # locked: a third as fast (0.67 after 40 s)
+    assert r.dead_air_due(now=t) is None
+    t = _quiet(r, t, 10)
+    assert r.dead_air_due(now=t)
     for _ in range(rm.MAX_UNANSWERED):
         r.start_fill(now=0)
-    assert not r.dead_air_due(now=99999)               # you've ignored two: they wait for you
+    assert r.dead_air_due(now=t) is None               # you've ignored two: they wait for you
+
+
+def test_mentioning_her_interests_or_name_spikes_her_urge():
+    r = rm.RoomState(); r.urge._interests = {"lumi": ("lumi", "spotify"), "shadow": ("lux", "minecraft")}
+    r.note_line("user", "Lux, wanna play Minecraft later?", now=1000)
+    assert r.urge.score["shadow"] == pytest.approx(0.6) and r.urge.score["lumi"] == 0
+    r.last_activity = 1000
+    t = _quiet(r, 1000, 4)                             # 0.6 + 0.2: she goes first
+    assert r.dead_air_due(now=t) == "shadow"
+    r.note_line("shadow", "Finally, someone with taste.", now=t)
+    assert r.urge.score["shadow"] == 0 and r.dead_air_due(now=t) is None
+    assert rm.load_interests("lumi")[0] == "lumi"
     r.note_line("user", "hey")
     assert r.unanswered == 0 and not r.locked and r.desire_to_speak == 1.0
 
@@ -97,11 +123,13 @@ def test_the_monitor_starts_an_exchange_after_dead_air():
     signals = types.SimpleNamespace(terminate=False)
     started = []
 
-    def on_dead_air(s):
-        started.append(r.unanswered)
+    r.urge.score["shadow"] = 0.95                      # her urge is already past the line
+
+    def on_dead_air(s, first):
+        started.append((r.unanswered, first))
         s.terminate = True
     asyncio.run(asyncio.wait_for(rm.dead_air_monitor(signals, lambda s: True, on_dead_air, tick=0.01, room=r), 5))
-    assert started == [1]
+    assert started == [(1, "shadow")]
 
 
 def test_the_monitor_holds_while_something_else_is_going_on():
@@ -116,7 +144,8 @@ def test_the_monitor_holds_while_something_else_is_going_on():
         if len(checks) >= 3:
             s.terminate = True
         return False                                   # e.g. she's speaking, or you're typing
-    asyncio.run(asyncio.wait_for(rm.dead_air_monitor(signals, ready, lambda s: 1 / 0, tick=0.01, room=r), 5))
+    r.urge.score["lumi"] = 0.95
+    asyncio.run(asyncio.wait_for(rm.dead_air_monitor(signals, ready, lambda s, f: 1 / 0, tick=0.01, room=r), 5))
     assert r.unanswered == 0
 
 
@@ -384,17 +413,17 @@ def test_stop_gets_a_short_answer_then_quiet_for_five_minutes():
     r.note_line("user", "Okay, stop.", now=1000)
     assert r.quiet_asked and r.locked and not r.may_chime_in(now=1001)
     r.last_activity = 1000
-    assert not r.dead_air_due(now=1000 + rm.HUSH_S - 1)
+    assert not r.may_fill(now=1000 + rm.HUSH_S - 1)
     r.note_line("user", "so anyway, about the game", now=1100)  # you talk again: Lux may answer you
     assert not r.quiet_asked and r.may_chime_in(now=1100)
-    assert not r.dead_air_due(now=1100 + rm.DEAD_AIR_S)         # but no dead air until the hush ends
-    assert r.dead_air_due(now=1000 + rm.HUSH_S + 1)
+    assert not r.may_fill(now=1100 + rm.DEAD_AIR_S)             # but no dead air until the hush ends
+    assert r.may_fill(now=1000 + rm.HUSH_S + 1)
 
 
 def test_no_dead_air_until_you_have_said_something_or_long_after():
     r = rm.RoomState()
     r.last_activity = 0.0
-    assert not r.dead_air_due(now=10_000)                        # just started: nobody's there yet
+    assert not r.may_fill(now=10_000)                            # just started: nobody's there yet
     r.note_line("user", "hey", now=10_000)
-    assert r.dead_air_due(now=10_000 + rm.DEAD_AIR_S)
-    assert not r.dead_air_due(now=10_000 + rm.PRESENCE_S + 1)    # you left a while ago
+    assert r.may_fill(now=10_000 + rm.DEAD_AIR_S)
+    assert not r.may_fill(now=10_000 + rm.PRESENCE_S + 1)        # you left a while ago

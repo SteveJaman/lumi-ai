@@ -3159,6 +3159,8 @@ class Prompter:
             return
         clean_chunk = self.clean_for_voice(text_chunk)
         if clean_chunk:
+            from modules import heard
+            heard.LOG.pushed(clean_chunk)
             if hasattr(self.signals, 'tts_queue'):
                 self.signals.tts_queue.put(clean_chunk)
             else:
@@ -4519,6 +4521,8 @@ class Prompter:
                     self._turn_epoch = getattr(self.signals, "speech_epoch", 0)
                     self._turn_entry = self.signals.history[-1]
                     self.signals.interrupt_pending = False
+                    from modules import heard
+                    heard.LOG.begin()                 # what you hear of this reply (barge-in)
                     entry = self.signals.history[-1]
                     if not is_sdk_event and entry.get("from_host"):
                         try:
@@ -5244,16 +5248,22 @@ class Prompter:
                             # out, then a note saying so, both before anything
                             # the user said since, so that message is answered
                             # next instead of being stuck behind her reply.
+                            from modules import heard
                             from modules.tts import INTERRUPT_NOTE, insert_before_new_user
+                            kept = heard.LOG.cut(raw_reply)     # only the sentences you heard
+                            print(f"\033[90m[barge-in] kept what you heard: {kept[:160]}\033[0m")
                             insert_before_new_user(self.signals.history, [
-                                _reply_entry(raw_reply, hers),
+                                {**_reply_entry(kept, hers), "interrupted": True},
                                 {"role": "system", "content": INTERRUPT_NOTE,
                                  "hidden": True, "source": "interrupt"}], keep=self._turn_entry)
                             self.signals.interrupt_pending = False
                             if self.signals.history and self.signals.history[-1].get("role") == "user":
                                 self.signals.new_message = True
                         else:
-                            self.signals.history.append(_reply_entry(raw_reply, hers))
+                            entry = _reply_entry(raw_reply, hers)
+                            self.signals.history.append(entry)
+                            from modules import heard
+                            heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 
                         if len(self.signals.history) > 20:
                             self.signals.history = self.signals.history[-20:]

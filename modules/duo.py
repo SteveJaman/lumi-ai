@@ -191,6 +191,15 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
     host = _host()
     history = list(signals.history)
     system = persona(speaker, host)
+    mem = getattr(signals, "memory", None)          # her own memories (and the shared facts)
+    if mem is not None and hasattr(mem, "recall_block"):
+        try:
+            query = "\n".join(str(m.get("content") or "") for m in history[-4:])
+            block = mem.recall_block("lux" if speaker == "shadow" else "lumi", query)
+            if block:
+                system += "\n\n" + block
+        except Exception:
+            pass
     if target:
         system += "\n\n" + room_manager.target_line(target)
     if stream_on():
@@ -699,11 +708,13 @@ def _dead_air_model() -> str:
 
 
 def dead_air(signals, model: Optional[str] = None, chat_fn: Optional[Callable] = None,
-             roll: Optional[float] = None, block: bool = True) -> None:
-    """Nobody has spoken for a while: one of them starts talking (to her sister, or pulling you
-    back in), and they go back and forth until it winds down."""
+             roll: Optional[float] = None, block: bool = True, first: Optional[str] = None) -> None:
+    """One of them starts talking on her own (the one with the bigger urge to speak, from
+    room_manager's UrgeScorer; a coin flip when not given), to her sister or pulling you back
+    in, and they go back and forth until it winds down."""
     r = random.random() if roll is None else roll
-    first = "lumi" if r < 0.5 else "shadow"
+    if first not in ("lumi", "shadow"):
+        first = "lumi" if r < 0.5 else "shadow"
     other = "shadow" if first == "lumi" else "lumi"
     host = _host()
     target = "User" if (r * 2) % 1 < room_manager.USER_SHARE else NAMES[other]
@@ -731,4 +742,4 @@ class DuoStream(Module):
     async def run(self):
         if not self.enabled or not stream_on():
             return
-        await room_manager.dead_air_monitor(self.signals, ready_for_dead_air, lambda s: dead_air(s))
+        await room_manager.dead_air_monitor(self.signals, ready_for_dead_air, lambda s, first: dead_air(s, first=first))
