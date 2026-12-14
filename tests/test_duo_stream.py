@@ -579,3 +579,20 @@ def test_urges_freeze_while_someone_speaks_and_both_reset(monkeypatch):
     finally:
         rm.TURN._lock.release()
     assert room.dead_air_due() == "lumi"
+
+
+def test_a_question_that_only_echoes_her_sister_is_redone(sig):
+    _said(sig, "lumi", "My beef bulgogi recipe is a secret family heirloom.")
+    assert duo.echoes_last("Lumi's beef bulgogi?", sig, "shadow")
+    assert duo.echoes_last("Your secret family recipe?", sig, "shadow")
+    assert not duo.echoes_last("Since when do you cook anything?", sig, "shadow")
+    assert not duo.echoes_last("Beef bulgogi. Sure.", sig, "shadow")             # not a question
+    asked = []
+
+    def chat(m, on_text=None):
+        asked.append(m)
+        return type("R", (), {"content": "Heirloom? You burned toast last week, big sis." if len(asked) > 1
+                              else "Lumi's beef bulgogi?"})()
+    assert duo.say("shadow", sig, "m", "Answer Lumi.", chat, turn=rm.SNIPE, target="Lumi") == \
+        "Heirloom? You burned toast last week, big sis."
+    assert "Don't hand her words back" in asked[1][-1]["content"]
