@@ -620,8 +620,15 @@ def test_both_named_they_judge_who_answers():
                      _judge('Sure: {"lumi": true, "lux": false, "first": "lumi"}')) == ["lumi"]
     assert duo.judge("x", "m", _judge('{"lumi": false, "lux": true, "first": "lumi"}')) == ["shadow"]
     # nothing usable: both answer, the first one named first
-    assert duo.judge("Lux and Lumi, sing", "m", _judge("dunno")) == ["shadow", "lumi"]
-    assert duo.judge("Lumi and Lux, sing", "m", _judge('{"lumi": false, "lux": false}')) == ["lumi", "shadow"]
+    assert duo.judge("I asked Lux about Lumi", "m", _judge("dunno")) == ["shadow", "lumi"]
+    assert duo.judge("is it Lumi or Lux today", "m", _judge('{"lumi": false, "lux": false}')) == ["lumi", "shadow"]
+
+
+def test_spoken_to_both_they_both_answer_without_judging():
+    never = lambda m: (_ for _ in ()).throw(AssertionError("no judge call"))   # noqa: E731
+    assert duo.judge("Lumi and Lux, who's the better cook?", "m", never) == ["lumi", "shadow"]
+    assert duo.judge("hey Lux, Lumi, dinner?", "m", never) == ["shadow", "lumi"]
+    assert duo.judge("you two, who's taller", "m", never) == ["lumi", "shadow"]
 
 
 def test_named_alone_nobody_follows_up(sig, monkeypatch):
@@ -656,3 +663,10 @@ def test_speech_recognition_is_told_the_names():
     p = stt_names.initial_prompt()
     assert p.startswith("Lumi, Lux") and p.endswith(".") and len(p) < 60
     assert "," not in stt_names.hotwords()
+
+
+def test_passed_on_or_compared_both_answer_without_judging():
+    never = lambda m: (_ for _ in ()).throw(AssertionError("no judge call"))   # noqa: E731
+    assert duo.judge("Lux, tell Lumi she's wrong", "m", never) == ["shadow", "lumi"]
+    assert duo.judge("Lumi, ask Lux what she ate", "m", never) == ["lumi", "shadow"]
+    assert duo.judge("I think Lux cooks better than Lumi", "m", never) == ["shadow", "lumi"]

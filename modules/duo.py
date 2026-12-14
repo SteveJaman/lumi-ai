@@ -70,10 +70,20 @@ def named(text: str) -> str:
 
 JUDGE_TEXT = ("{host} said this in a group chat with two AI sisters, Lumi (the older, dry one) and Lux (the "
               "bratty younger one):\n\"{text}\"\n\nRead the whole sentence: who is being asked, told, "
-              "teased or talked about? Decide who should answer. A question or remark for both of them: both. "
-              "\"Lux, tell Lumi she's wrong\": Lux answers, and Lumi may answer back. Someone only mentioned "
-              "in passing doesn't need to answer.\nAnswer with JSON only: "
+              "teased or talked about? Decide who should answer.\n"
+              "- A question to both of them, or one comparing them (\"who's better at X\"): both answer.\n"
+              "- \"Lux, tell Lumi she's wrong\": Lux answers first, and Lumi answers back.\n"
+              "- \"Lumi, is Lux annoying you?\": only Lumi; Lux is just mentioned.\n"
+              "Answer with JSON only: "
               "{{\"lumi\": true or false, \"lux\": true or false, \"first\": \"lumi\" or \"lux\"}}")
+# "Lumi and Lux, ...", "Lux & Lumi:", "hey you two, ...": spoken to both of them, no judging needed.
+_BOTH_OPENING = re.compile(r"^\s*(?:(?:hey|hi|yo|ok(?:ay)?|so|well|alright)[\s,]+)?(?:"
+                           r"(?:lumi|lux)\s*(?:,|and|&|\+)\s*(?:lumi|lux)|you two|both of you|y'?all|girls|ladies)\b",
+                           re.I)
+# "Lux, tell Lumi ...": the one told answers first, the one it's for answers back.
+_RELAY = re.compile(r"\b(?:tell|ask|remind|warn|say to)\s+(lumi|lux)\b", re.I)
+# "Lux cooks better than Lumi": compared, so both have something to say.
+_COMPARED = re.compile(r"\b(?:lumi|lux)\b.{0,60}\b(?:than|versus|vs\.?)\s+(?:lumi|lux)\b", re.I)
 
 
 def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str]:
@@ -83,6 +93,15 @@ def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str
     m_lumi, m_lux = re.search(r"\blumi\b", t, re.I), re.search(r"\blux\b", t, re.I)
     first_named = "shadow" if m_lux and (not m_lumi or m_lux.start() < m_lumi.start()) else "lumi"
     fallback = [first_named, "shadow" if first_named == "lumi" else "lumi"]
+    relay = _RELAY.search(t)
+    if relay:
+        told = "shadow" if relay.group(1).lower() == "lumi" else "lumi"   # the one asked to pass it on
+        order = [told, "lumi" if told == "shadow" else "shadow"]
+        print(f"\033[90m[Duo] passed on; {' then '.join(NAMES[k] for k in order)} answer\033[0m")
+        return order
+    if _BOTH_OPENING.match(t) or _COMPARED.search(t):
+        print(f"\033[90m[Duo] said to both; {' then '.join(NAMES[k] for k in fallback)} answer\033[0m")
+        return fallback
     try:
         if chat_fn is None:
             from modules.llm_providers import chat_sync
