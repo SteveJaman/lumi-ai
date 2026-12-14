@@ -36,6 +36,23 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.0
+
+Lumi 1.0 is the first release we consider complete. The headline is **Lumi and Lux, together**:
+
+- **Profiles.** Lumi's and Lux's profiles side by side, and your own characters who can take
+  over the chat with their own personality, backstory and voice.
+- **Duo that listens.** Name one sister and only she answers; name both, or compare them, and
+  both answer in turn. One speaks at a time, and each line answers the one before.
+- **Lux talks more.** About half her lines are full replies, and she stops echoing Lumi.
+- **Fewer loops.** No repeated filler or catchphrases, and nobody talks to herself.
+- **Voice.** Speech recognition knows their names, and a reply you cut off keeps only what you heard.
+- **Separate memories** for Lumi and Lux, plus shared facts about you.
+- A hardening pass over the whole codebase, and a web app that works on your phone.
+
+Full notes: [RELEASE_NOTES_v1.0.md](RELEASE_NOTES_v1.0.md) and the
+[v1.0.0 release](https://github.com/SteveJaman/lumi-ai/releases/tag/v1.0.0).
+
 ## What's special about Lumi?
 
 Most AI companions live on someone else's server. Lumi runs on yours. Her brain is a local
@@ -107,6 +124,8 @@ to keep a 14B local model on track.
 
 **Stage**
 - [x] Lux, her bratty little sister: alone, or talking with Lumi in the same chat
+- [x] Duo knows who you're talking to: one name, one answer; both names, both answer
+- [x] Profiles for Lumi and Lux, and your own characters
 - [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
 - [x] Comments on your games through the SDK
 

@@ -47,6 +47,9 @@ jobs:
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
+          # actions/checkout keeps the tag only as a pointer to its commit (the commit's message, not
+          # the tag's): fetch the annotated tag itself so its notes are what the release shows.
+          git fetch --force origin "+refs/tags/$($env:GITHUB_REF_NAME):refs/tags/$($env:GITHUB_REF_NAME)"
           $notes = (git tag -l --format='%(contents)' $env:GITHUB_REF_NAME) -join "`n"
           if (-not $notes) { $notes = "Lumi $env:GITHUB_REF_NAME" }
           @"

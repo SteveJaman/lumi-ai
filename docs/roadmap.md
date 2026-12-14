@@ -24,6 +24,20 @@ iteration against real use, not new subsystems.
 ================================================================
   Reverse chronological. What shipped, when, and why.
 
+  2026-12-14  (v1.0.0)
+    - Lumi 1.0 released: LumiSetup.exe on GitHub, installed copies
+      update themselves.
+    - Duo routing by name: one name, only she answers; both names
+      (or a comparison, or "tell Lumi ...") and both answer; other
+      mixes judged by one short model call. Whisper knows the names.
+    - One sister at a time (turn lock), a 4-line [Name]: transcript,
+      identity lines, Ollama repetition penalties on Duo lines, no
+      filler tics, no self-address, no echo questions; Lux's lines
+      are full replies about half the time.
+    - Profiles page: Lumi / Lux switch, Lux's LUX.md in sections.
+    - Also in 1.0: personas (your own characters), separate memories
+      for Lumi and Lux, barge-in keeps only what you heard, the urge
+      to speak.
   2026-12-12
     - Duo: Lumi and Lux talk in the same chat (Lumi / Duo /
       Lux switch, "lux, ..." for her alone, !duo <topic>).

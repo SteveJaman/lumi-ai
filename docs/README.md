@@ -28,7 +28,7 @@ in this folder. Pick the doc that matches your question.
 | [live-knowledge.md](live-knowledge.md) | Lookups and news in chat mode |
 | [rag-upgrade.md](rag-upgrade.md) | Hybrid vector and keyword retrieval for memories and the library |
 | [duet.md](duet.md) | Background tasks, standing permission rules, the daily brief and chat channels |
-| [lux.md](lux.md) | Lux, interjections, and the Lumi / Duo / Lux chat switch |
+| [lux.md](lux.md) | Lux, her profile, interjections, the Lumi / Duo / Lux chat switch and who answers when you name them |
 | [streamer-mode.md](streamer-mode.md) | Reading Twitch and YouTube chat, what she answers, what viewers can't do |
 | [karaoke.md](karaoke.md) | Singing with synced lyrics, and re-singing songs in a voice sample |
 | [vscode-bridge.md](vscode-bridge.md) | Ask Lumi to fix: the VS Code extension and what it sends |
