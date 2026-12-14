@@ -446,3 +446,42 @@ def test_at_the_new_length_they_keep_going_for_eight_lines(sig, monkeypatch):
     duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
     said = [m for m in sig.history[2:] if duo.speaker_of(m) in ("lumi", "shadow")]
     assert len(said) == rm.WIND_DOWN_AFTER - 1 and rm.ROOM.locked     # Lumi's reply + 7 more
+
+
+# ── voices stay their own: no borrowed phrases, no lines that trail off ──
+def _said(sig, speaker, text):
+    sig.history.append({"role": "assistant", "content": text, "source": "duo", "speaker": speaker})
+
+
+def test_a_borrowed_phrase_or_opener_is_caught(sig):
+    _said(sig, "lumi", "Ehh, like, can't you find anything more exciting than just napping?")
+    assert duo.borrowed("Lumi, can't you find anything more exciting than snacks?", sig, "shadow")
+    assert duo.borrowed("Ehh, like, can't stand you.", sig, "shadow") == "ehh like can't"   # same opener
+    assert not duo.borrowed("Napping is a lifestyle, sis.", sig, "shadow")
+    assert not duo.borrowed("can't you find anything more exciting", sig, "lumi")   # her own line
+    assert not duo.borrowed("I don't know what you mean.", sig, "shadow")         # small words only
+
+
+def test_unfinished_lines_are_trimmed_or_flagged():
+    assert duo.trails_off("ehhh, like, that's so...") and duo.trails_off("Wait—")
+    assert not duo.trails_off("Fine. Whatever.") and not duo.trails_off("Just... a snack, okay?")
+    assert duo.clean("Always downplaying, huh? And then you just...", "lumi", "Anthony", rm.REPLY) == \
+        "Always downplaying, huh?"
+    assert duo.clean("That's so... typical.", "lumi", "Anthony", rm.SNIPE) == "That's so... typical."
+
+
+def test_a_copying_line_is_asked_again_in_her_own_words(sig, monkeypatch):
+    monkeypatch.setattr(rm.RoomState, "decide_target", lambda self, speaker, roll=None: "Lux")
+    _said(sig, "shadow", "Can't you find anything more exciting than napping, big sis?")
+    asked = []
+    chat = scripted(["Can't you find anything more exciting to whine about?",
+                     "I call it pacing myself."], asked)
+    line = duo.say("lumi", sig, "m", "Answer Lux.", chat_fn=chat, turn=rm.SNIPE, target="Lux")
+    assert line == "I call it pacing myself."
+    assert "not yours" in asked[1][-1]["content"]
+    assert "you don't sound like Lux" in asked[0][0]["content"]
+
+
+def test_a_line_that_still_trails_off_is_dropped(sig):
+    chat = scripted(["ehhh, like, that's so...", "and then..."], [])
+    assert duo.say("shadow", sig, "m", "Answer Lumi.", chat_fn=chat, turn=rm.SNIPE) == ""

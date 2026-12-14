@@ -42,7 +42,7 @@ NAMES = {"user": "User", "lumi": "Lumi", "shadow": "Lux"}
 # How each turn type is asked for, and how much of a reply is kept (sentences, words).
 TURN_TEXT = {
     BACKCHANNEL: "React in one to three words only, like \"mm\", \"oh?\", \"ha, fair\" or \"ugh, fine\".",
-    SNIPE: "One quick, snarky sentence. Feel free to interrupt or talk over the other sister.",
+    SNIPE: "One quick, snarky sentence. Finish it, in your own words: cut in fast, but don't trail off.",
     MONOLOGUE: ("You are assigned a MONOLOGUE. You MUST write between 3 and 6 sentences. Even if you are "
                 "refusing the user's request, you must explain WHY in a rambling, 3-6 sentence monologue."),
     REPLY: "Reply naturally. You can use 1 to 3 sentences depending on how much you have to say. Only your line.",

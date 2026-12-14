@@ -141,6 +141,16 @@ def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str
     return note
 
 
+VOICE = {
+    "lumi": ("Your voice: dry, flat, unbothered, short complete sentences. You don't use filler like "
+             "\"ehh\", \"like\" or \"so...\", you don't whine, and you don't sound like Lux."),
+    "shadow": ("Your voice: a bratty little sister, loud, teasing, keeping score. Your words are yours; "
+               "you don't sound like Lumi."),
+}
+OWN_WORDS = ("Never repeat or borrow {other}'s words, phrases, catchphrases or fillers, and never start "
+             "your line the way she started hers. Finish every sentence: no trailing \"...\".")
+
+
 def persona(speaker: str, host: str) -> str:
     if speaker == "shadow":
         base = shadow.persona_prompt(host)
@@ -153,7 +163,8 @@ def persona(speaker: str, host: str) -> str:
             f"{host}'s lines. Talk to {other} directly, as \"you\": when the topic is which of you, "
             f"it means you and {other}, not {host}. Call {host} by name or \"they\". Every line below is "
             f"labelled with who said it and to whom; only the lines labelled {host} are from {host}. "
-            f"Never take {other} for {host} or answer {other}'s words as if {host} said them.")
+            f"Never take {other} for {host} or answer {other}'s words as if {host} said them.\n\n"
+            f"{VOICE[speaker]} {OWN_WORDS.format(other=other)}")
 
 
 def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
@@ -169,13 +180,24 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
     kept, words = [], 0
-    for sentence in re.split(r"(?<=[.!?])\s+", t):
+    for sentence in re.split(r"(?<=[.!?])(?<!\.\.\.)(?<!…)\s+", t):     # "so... typical" is one sentence
         count = len(sentence.split())
         if kept and (words + count > max_words or len(kept) >= max_sentences):
             break
         kept.append(" ".join(sentence.split()[:max_words]))
         words += count
-    return " ".join(k for k in kept if k).strip()
+    kept = [k for k in kept if k]
+    while len(kept) > 1 and trails_off(kept[-1]):     # "...ending on." "And then..." -> the finished part
+        kept.pop()
+    return " ".join(kept).strip()
+
+
+_TRAIL = re.compile(r"(?:\.\.\.|…|—|–|-|,|;|:)\W*$")
+
+
+def trails_off(line: str) -> bool:
+    """The line stops partway: it ends on "...", a dash or a comma, not a finished sentence."""
+    return bool(_TRAIL.search((line or "").strip().strip('"“”*) ')))
 
 
 def _host() -> str:
@@ -276,6 +298,22 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
                                                             "that answers what was said, no \"sure\"."}]
             better = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = better if better and not _is_filler(better) else line
+        spoken_live = turn not in (room_manager.SNIPE, room_manager.REPLY)   # backchannel, or a monologue already spoken
+        if not spoken_live and line and not copies_recent(line, signals) and borrowed(line, signals, speaker):
+            # Her sister's phrase (or her opener) again: ask once for her own words, else cut those sentences.
+            phrase = borrowed(line, signals, speaker)
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": f"\"{phrase}\" is {NAMES['shadow' if speaker == 'lumi' else 'lumi']}'s, "
+                                                            "not yours. Say it again entirely in your own words and your "
+                                                            "own voice, starting differently."}]
+            again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = (again if again and not borrowed(again, signals, speaker) and not _is_filler(again)
+                    else drop_borrowed(line, signals, speaker))
+        if not spoken_live and line and trails_off(line):
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": "You trailed off. Say it as one finished sentence."}]
+            done = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = done if done and not trails_off(done) and not borrowed(done, signals, speaker) else ""
         if turn in (room_manager.SNIPE, room_manager.REPLY) and line and copies_recent(line, signals):
             # The small model parrots her sister's line back; ask once for her own, else say nothing.
             retry = messages + [{"role": "assistant", "content": line},
@@ -314,6 +352,38 @@ def _is_filler(line: str) -> bool:
 def _plain(text: str) -> str:
     text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower()
     return " ".join(re.findall(r"[a-z0-9']+", text))
+
+
+_COMMON = set("""a an the and or but so to of in on at for with is are was were be been it it's its i i'm
+im you you're your me my we us they them he she her his this that that's there here what how why who
+not no do don't does did just like really very too all can't cant can will would could should have has
+had get got go going oh ok okay yeah well um uh""".split())
+
+
+def borrowed(line: str, signals, speaker: str = "", n: int = 6) -> str:
+    """A phrase from one of the last n lines said by someone else that `line` says again: four
+    words in a row (two of them not small words), or the same first three words. "" if none."""
+    words = _plain(line).split()
+    if len(words) < 3:
+        return ""
+    for m in list(getattr(signals, "history", []) or [])[-n:]:
+        if m.get("role") != "assistant" or (speaker and speaker_of(m) == speaker):
+            continue
+        theirs = _plain(m.get("content")).split()
+        if len(theirs) >= 3 and words[:3] == theirs[:3]:
+            return " ".join(words[:3])
+        grams = {tuple(theirs[i:i + 4]) for i in range(len(theirs) - 3)}
+        for i in range(len(words) - 3):
+            g = tuple(words[i:i + 4])
+            if g in grams and sum(w not in _COMMON for w in g) >= 2:
+                return " ".join(g)
+    return ""
+
+
+def drop_borrowed(line: str, signals, speaker: str = "") -> str:
+    """The line without its sentences that borrow someone else's phrase ("" if that's all of it)."""
+    keep = [s for s in _split(line) if not borrowed(s, signals, speaker)]
+    return " ".join(keep).strip()
 
 
 def copies_recent(line: str, signals, n: int = 6) -> bool:
