@@ -1451,9 +1451,12 @@ class SocketIOServer:
             stored_path = os.path.join(target_dir, stored_name)
             counter += 1
 
-        try:
+        def _write():
             with open(stored_path, "wb") as f:
                 f.write(raw)
+        try:
+            # A big upload written on the web server's loop would stall every other request.
+            await asyncio.get_running_loop().run_in_executor(None, _write)
         except Exception as e:
             return _json_error(500, f"Could not save file: {e}")
 

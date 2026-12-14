@@ -12,6 +12,11 @@ from modules.log_hub import emit as hub_emit
 _WATCHED_FLAGS = ("AI_thinking", "AI_speaking", "AI_tool", "duo_thinking")
 
 
+# A safety net: the turn paths keep history at 20 entries, but some writers (Duo lines,
+# uploads, events) append without trimming. Past this many, the oldest are dropped.
+HISTORY_HARD_CAP = 200
+
+
 class _History(list):
     """The chat history. A list, but it tells `signals.on_history_change`
     when messages are added, so the Island can show a reply the moment it
@@ -33,15 +38,28 @@ class _History(list):
             except Exception:
                 pass
 
+    def _over_cap(self) -> bool:
+        """Drop the oldest entries past HISTORY_HARD_CAP; True if any went (indices moved)."""
+        extra = len(self) - HISTORY_HARD_CAP
+        if extra > 0:
+            super().__delitem__(slice(0, extra))
+            return True
+        return False
+
     def append(self, item):
         super().append(item)
-        self._tell("append", len(self) - 1, [item])
+        if self._over_cap():
+            self._tell("reset", 0, [])
+        else:
+            self._tell("append", len(self) - 1, [item])
 
     def extend(self, items):
         items = list(items)
         start = len(self)
         super().extend(items)
-        if items:
+        if self._over_cap():
+            self._tell("reset", 0, [])
+        elif items:
             self._tell("append", start, items)
 
     def insert(self, index, item):

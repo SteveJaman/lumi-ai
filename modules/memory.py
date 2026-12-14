@@ -602,17 +602,19 @@ class Memory(Module):
                 try:
                     from modules import router as roster_router
                     model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-                    resp: LLMResponse = chat_sync(
-                        model,
-                        [{"role": "user", "content": prompt}],
-                        think=False,
-                        keep_alive=keep_alive,
-                        options={
-                            "temperature": 0.3,
-                            "num_predict": 400,
-                            "num_ctx": 8192,
-                        },
-                    )
+                    # Off this module's loop: the model call can take minutes on a busy GPU.
+                    resp: LLMResponse = await asyncio.get_running_loop().run_in_executor(
+                        None, lambda: chat_sync(
+                            model,
+                            [{"role": "user", "content": prompt}],
+                            think=False,
+                            keep_alive=keep_alive,
+                            options={
+                                "temperature": 0.3,
+                                "num_predict": 400,
+                                "num_ctx": 8192,
+                            },
+                        ))
                     if resp.content:
                         self._store_extracted_memories(resp.content)
                 except Exception as e:
