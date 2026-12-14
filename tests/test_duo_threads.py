@@ -66,3 +66,12 @@ def test_word_limits_come_only_from_room_manager():
 def test_longer_banter_and_a_legacy_agent_that_can_run_past_six_steps():
     assert rm.WIND_DOWN_AFTER >= 8
     assert prompter.MAX_AGENT_STEPS >= 50
+
+
+def test_a_conversation_stops_when_lumi_shuts_down(monkeypatch):
+    monkeypatch.setattr(duo.shadow, "duo_on", lambda: True)
+    sig = _sig()
+    t = duo._start()
+    assert duo._alive(sig, t, 0, 0)
+    sig.terminate = True
+    assert not duo._alive(sig, t, 0, 0)
