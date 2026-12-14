@@ -141,14 +141,41 @@ def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str
     return note
 
 
+# Said positively: a small model copies words it's told not to use ("don't say X" primes X).
 VOICE = {
-    "lumi": ("Your voice: dry, flat, unbothered, short complete sentences. You don't use filler like "
-             "\"ehh\", \"like\" or \"so...\", you don't whine, and you don't sound like Lux."),
-    "shadow": ("Your voice: a bratty little sister, loud, teasing, keeping score. Your words are yours; "
-               "you don't sound like Lumi."),
+    "lumi": ("Your voice: dry, flat and unbothered. Plain statements, straight to the point, every "
+             "sentence finished. You sound nothing like Lux."),
+    "shadow": ("Your voice: a bratty little sister, loud, teasing, keeping score. You sound nothing "
+               "like Lumi."),
 }
-OWN_WORDS = ("Never repeat or borrow {other}'s words, phrases, catchphrases or fillers, and never start "
-             "your line the way she started hers. Finish every sentence: no trailing \"...\".")
+OWN_WORDS = ("Use your own words and start your line your own way, not the way {other} or anyone "
+             "before you started theirs. Finish every sentence.")
+
+# Opening fillers. Lux may use them now and then; Lumi never does, and nobody opens the way a
+# recent line did (that's how one "Ehh, like," turned into every line starting with it).
+_TIC = re.compile(r"^\s*((?:(?:e+h+|u+h+|u+m+|ugh|hmph|like|so|well|okay|ok|oh|yeah)[,.!?…-]*\s+)+)", re.I)
+_NOT_LUMI = re.compile(r"^(?:e+h+|u+h+|u+m+|ugh|hmph|like)$")     # Lux's fillers, never Lumi's
+
+
+def opener_tic(line: str) -> str:
+    """The run of filler words a line opens with ("ehh like"), lowercased; "" if none."""
+    m = _TIC.match(line or "")
+    return " ".join(re.findall(r"[a-z]+", m.group(1).lower())) if m else ""
+
+
+def strip_tics(line: str, speaker: str, signals, n: int = 4) -> str:
+    """Drop an opening filler run when it isn't her voice (Lumi) or a recent line opened with it."""
+    tic = opener_tic(line)
+    if not tic:
+        return line
+    recent = [opener_tic(str(m.get("content") or "")) for m in list(getattr(signals, "history", []) or [])[-n:]
+              if m.get("role") == "assistant"]
+    first = tic.split()[0]
+    if (speaker == "lumi" and _NOT_LUMI.match(first)) or any(r and r.split()[0] == first for r in recent):
+        rest = line[_TIC.match(line).end():].lstrip(" ,.-…")
+        if len(rest.split()) >= 2:
+            return rest[:1].upper() + rest[1:]
+    return line
 
 
 def persona(speaker: str, host: str) -> str:
@@ -299,6 +326,8 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             better = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = better if better and not _is_filler(better) else line
         spoken_live = turn not in (room_manager.SNIPE, room_manager.REPLY)   # backchannel, or a monologue already spoken
+        if not spoken_live and line:
+            line = strip_tics(line, speaker, signals)
         if not spoken_live and line and not copies_recent(line, signals) and borrowed(line, signals, speaker):
             # Her sister's phrase (or her opener) again: ask once for her own words, else cut those sentences.
             phrase = borrowed(line, signals, speaker)
@@ -510,7 +539,7 @@ def stop() -> None:
 
 def _alive(signals, ticket: int, epoch: int, users: int) -> bool:
     return (ticket == _run["n"] and shadow.duo_on() and getattr(signals, "speech_epoch", 0) == epoch
-            and _users(signals) <= users)
+            and _users(signals) <= users and not getattr(signals, "terminate", False))   # shutting down: stop
 
 
 def _busy(signals) -> bool:

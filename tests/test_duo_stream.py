@@ -479,9 +479,20 @@ def test_a_copying_line_is_asked_again_in_her_own_words(sig, monkeypatch):
     line = duo.say("lumi", sig, "m", "Answer Lux.", chat_fn=chat, turn=rm.SNIPE, target="Lux")
     assert line == "I call it pacing myself."
     assert "not yours" in asked[1][-1]["content"]
-    assert "you don't sound like Lux" in asked[0][0]["content"]
+    assert "sound nothing like Lux" in asked[0][0]["content"]
 
 
 def test_a_line_that_still_trails_off_is_dropped(sig):
     chat = scripted(["ehhh, like, that's so...", "and then..."], [])
     assert duo.say("shadow", sig, "m", "Answer Lumi.", chat_fn=chat, turn=rm.SNIPE) == ""
+
+
+def test_a_filler_opener_does_not_spread(sig):
+    assert duo.opener_tic("Ehh, like, seriously?") == "ehh like"
+    assert duo.strip_tics("Ehh, like, you're the one who needs to up your game, Lux.", "lumi", sig) == \
+        "You're the one who needs to up your game, Lux."                 # never Lumi's voice
+    assert duo.strip_tics("Hmph, no fair, I was winning.", "shadow", sig) == "Hmph, no fair, I was winning."
+    _said(sig, "lumi", "Ehh, whatever you say.")
+    assert duo.strip_tics("Ehh, like, come on, big sis.", "shadow", sig) == "Come on, big sis."   # opened like that just now
+    assert duo.strip_tics("Ehh?", "lumi", sig) == "Ehh?"                  # nothing left: kept as is
+    assert "ehh" not in duo.persona("lumi", "Anthony").lower()           # no primer in her prompt
