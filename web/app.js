@@ -19,7 +19,7 @@ import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
-import { renderPersonasPage, personaAvatar } from './personas_page.js';
+import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
 import { renderStagePage } from './stage_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
@@ -263,7 +263,7 @@ const NAV = [
   { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream', group: 'Tools' },
   { id: 'stage',        label: 'Stage',        icon: 'stage',     hostOnly: true },
   { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true, group: 'Lumi' },
-  { id: 'persona',      label: 'Lumi profile', icon: 'persona',   hostOnly: true },
+  { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
   { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
@@ -4177,10 +4177,14 @@ async function renderPersona(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Persona Editor</div>
+          <div class="page-title">Profiles</div>
           <div class="page-sub" id="persona-sub">Edit traits, personality, lore, voice, and rules.</div>
+          <div class="duo-seg persona-who" role="tablist" aria-label="Whose profile">
+            <button type="button" role="tab" data-who="lumi">Lumi</button>
+            <button type="button" role="tab" data-who="shadow">Lux</button>
+          </div>
         </div>
-        <div class="row">
+        <div class="row" id="persona-lumi-actions">
           <button class="btn btn-sm" id="persona-reload">Reload from disk</button>
           <button class="btn btn-sm" id="persona-preview">Preview Prompt</button>
           <button class="btn btn-sm" id="persona-revert" disabled>Revert</button>
@@ -4196,6 +4200,26 @@ async function renderPersona(main) {
       </div>
     </div>
   `;
+
+  // Lumi / Lux: Lux's profile (LUX.md in sections) replaces Lumi's editor below.
+  const who = _personaState.who || 'lumi';
+  main.querySelectorAll('[data-who]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.who === who));
+    b.setAttribute('aria-selected', String(b.dataset.who === who));
+    b.addEventListener('click', () => {
+      if (b.dataset.who === (_personaState.who || 'lumi')) return;
+      _personaState.who = b.dataset.who;
+      renderPersona(main);
+    });
+  });
+  if (who === 'shadow') {
+    $('#persona-lumi-actions').hidden = true;
+    $('#persona-sub').textContent = 'Lux: who she is, how she talks, her past and her voice.';
+    let voices = [];
+    try { voices = (await api('/api/voices')).voices || []; } catch (_) { /* Lumi's voice only */ }
+    await renderLuxProfile(main.querySelector('.persona-wrap'), { api, voices });
+    return;
+  }
 
   $('#persona-save').addEventListener('click', savePersona);
   $('#persona-revert').addEventListener('click', revertPersona);

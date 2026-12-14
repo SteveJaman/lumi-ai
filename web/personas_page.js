@@ -239,3 +239,131 @@ export async function renderPersonasPage(main, { api, navigate }) {
 
   await load();
 }
+
+/* Lux's profile (the Lumi profile page's Lux tab): LUX.md in sections, like Lumi's profile.
+ * Overview (the text before the first heading), each "## section", her backstory (LUX_LORE.md)
+ * and voice. Her Duo Pacing settings stay as they are on disk. modules/personas.py. */
+const LUX_CSS = `
+.lux-pf .persona-nav-item { display:flex; align-items:center; gap:6px; }
+.lux-pf .persona-nav-item .lux-dot { width:6px; height:6px; border-radius:50%; background:#ff5a64; opacity:0; }
+.lux-pf .persona-nav-item.dirty .lux-dot { opacity:1; }
+.lux-pf-head { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+.lux-pf-head input { flex:1; font:inherit; font-size:18px; font-weight:700; }
+.lux-pf-help { color:var(--text-dim); font-size:12px; margin:0 0 8px; }
+.lux-pf textarea, html[data-ds][data-surface="web"] .lux-pf textarea { width:100%; min-height:360px !important; height:auto !important;
+  resize:vertical; line-height:1.55; font-family:var(--font-sans); }
+.lux-pf-bar { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+.lux-pf-msg { font-size:13px; color:var(--text-dim); }
+.lux-pf-msg.err { color:#e5534b; }
+.lux-pf pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; }
+`;
+
+export async function renderLuxProfile(wrap, { api, voices = [] }) {
+  if (!document.getElementById('lux-pf-css')) document.head.append(el('style', { id: 'lux-pf-css', textContent: LUX_CSS }));
+  wrap.classList.add('lux-pf');
+  wrap.replaceChildren(el('div', { className: 'empty', style: 'padding:24px', textContent: 'Loading Lux…' }));
+  let data;
+  try { data = await api('/api/personas/shadow/profile'); } catch (e) {
+    wrap.replaceChildren(el('div', { className: 'empty', style: 'padding:24px', textContent: e.message || 'Couldn’t load Lux.' }));
+    return;
+  }
+  let active = 'intro';
+  const dirty = new Set();
+  const side = el('aside', { className: 'persona-sidebar' });
+  const panel = el('div', { className: 'persona-fields' });
+  wrap.replaceChildren(side, el('div', { className: 'persona-main' }, panel));
+
+  const items = () => [
+    { id: 'intro', label: 'Overview' },
+    ...data.sections.map((s, i) => ({ id: `s${i}`, label: s.title || 'Untitled' })),
+    { id: 'backstory', label: 'Backstory' },
+    { id: 'voice', label: 'Voice & pacing' },
+  ];
+
+  function drawSide() {
+    side.replaceChildren();
+    for (const it of items()) {
+      const n = el('div', { className: 'persona-nav-item' + (it.id === active ? ' active' : '') + (dirty.has(it.id) ? ' dirty' : '') },
+        el('span', { textContent: it.label }), el('span', { className: 'lux-dot' }));
+      n.addEventListener('click', () => { active = it.id; drawSide(); drawPanel(); });
+      side.append(n);
+    }
+    const add = el('div', { className: 'persona-nav-item persona-nav-raw', textContent: '+ Add section' });
+    add.addEventListener('click', () => {
+      data.sections.push({ title: 'New section', body: '' });
+      active = `s${data.sections.length - 1}`;
+      dirty.add(active);
+      drawSide(); drawPanel();
+    });
+    side.append(add);
+  }
+
+  const msg = el('span', { className: 'lux-pf-msg', role: 'status' });
+  const say = (t, err = false) => { msg.textContent = t; msg.className = 'lux-pf-msg' + (err ? ' err' : ''); };
+
+  async function save() {
+    try {
+      const res = await api('/api/personas/shadow/profile', { method: 'POST', csrf: true, body: {
+        intro: data.intro, sections: data.sections, backstory: data.backstory, voice: data.voice } });
+      data = await api('/api/personas/shadow/profile');
+      dirty.clear();
+      say(res.message || 'Saved.');
+      drawSide(); drawPanel();
+    } catch (e) { say(e.message, true); }
+  }
+
+  function textBox(value, onInput) {
+    const ta = el('textarea', { value: value || '', spellcheck: true });
+    ta.addEventListener('input', () => { onInput(ta.value); dirty.add(active); drawSide(); });
+    return ta;
+  }
+
+  function drawPanel() {
+    panel.replaceChildren();
+    const bar = el('div', { className: 'lux-pf-bar' });
+    const saveBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Save Lux' });
+    saveBtn.addEventListener('click', save);
+    bar.append(saveBtn);
+    if (active === 'intro') {
+      panel.append(el('h2', { className: 'persona-section-title', textContent: 'Overview' }),
+        el('p', { className: 'lux-pf-help', textContent: 'Who she is, in a few lines. {host} becomes your name.' }),
+        textBox(data.intro, (v) => { data.intro = v; }));
+    } else if (active === 'backstory') {
+      panel.append(el('h2', { className: 'persona-section-title', textContent: 'Backstory' }),
+        el('p', { className: 'lux-pf-help', textContent: 'Her past (LUX_LORE.md). She brings it up when you ask about it.' }),
+        textBox(data.backstory, (v) => { data.backstory = v; }));
+    } else if (active === 'voice') {
+      const sel = el('select');
+      sel.append(el('option', { value: '', textContent: 'Lumi’s voice' }));
+      for (const v of voices) sel.append(el('option', { value: v.id, textContent: v.name || v.id }));
+      if (data.voice && !voices.some((v) => v.id === data.voice)) sel.append(el('option', { value: data.voice, textContent: data.voice }));
+      sel.value = data.voice || '';
+      sel.addEventListener('change', () => { data.voice = sel.value; dirty.add('voice'); drawSide(); });
+      panel.append(el('h2', { className: 'persona-section-title', textContent: 'Voice & pacing' }),
+        el('label', { className: 'lux-pf-help', textContent: 'Her Fish Audio voice (from the Voice page)' }), sel,
+        el('p', { className: 'lux-pf-help', style: 'margin-top:14px', textContent: 'Duo pacing (LUX.md, kept as it is when you save):' }),
+        el('pre', { textContent: data.pacing || '—' }));
+    } else {
+      const i = Number(active.slice(1));
+      const sec = data.sections[i];
+      if (!sec) { active = 'intro'; drawPanel(); return; }
+      const title = el('input', { value: sec.title, maxLength: 80, 'aria-label': 'Section title' });
+      title.addEventListener('input', () => { sec.title = title.value; dirty.add(active); drawSide(); });
+      const del = el('button', { type: 'button', className: 'btn btn-sm', textContent: 'Remove section' });
+      del.addEventListener('click', () => {
+        if (!confirm(`Remove "${sec.title}" from Lux's profile? It's gone once you save.`)) return;
+        data.sections.splice(i, 1);
+        active = 'intro';
+        dirty.add('intro');
+        drawSide(); drawPanel();
+      });
+      panel.append(el('div', { className: 'lux-pf-head' }, title, del),
+        textBox(sec.body, (v) => { sec.body = v; }));
+    }
+    bar.append(msg);
+    panel.append(bar);
+  }
+
+  drawSide();
+  drawPanel();
+}

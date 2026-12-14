@@ -496,3 +496,15 @@ def test_a_filler_opener_does_not_spread(sig):
     assert duo.strip_tics("Ehh, like, come on, big sis.", "shadow", sig) == "Come on, big sis."   # opened like that just now
     assert duo.strip_tics("Ehh?", "lumi", sig) == "Ehh?"                  # nothing left: kept as is
     assert "ehh" not in duo.persona("lumi", "Anthony").lower()           # no primer in her prompt
+
+
+def test_each_line_is_asked_to_build_on_the_one_before(sig):
+    _said(sig, "shadow", "Bet you can't name one fun thing you did today, big sis.")
+    msgs = duo._messages("lumi", sig, "Answer Lux.", rm.SNIPE, "Lux")
+    ask = msgs[1]["content"]
+    assert 'Lux just said: "Bet you can\'t name one fun thing you did today, big sis."' in ask
+    assert "Build on that line" in ask and "one new thing of your own" in ask
+    assert "You are Lumi" in msgs[0]["content"] or "Lumi" in msgs[0]["content"]
+    assert "bratty little sister, loud" not in msgs[0]["content"]          # only her own persona
+    lux = duo._messages("shadow", sig, "Go on.", rm.SNIPE, "Lumi")
+    assert "dry, flat and unbothered" not in lux[0]["content"]
