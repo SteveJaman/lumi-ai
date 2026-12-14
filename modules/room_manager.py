@@ -313,10 +313,10 @@ class RoomState:
     def user_active(self, now: Optional[float] = None) -> bool:
         return (time.time() if now is None else now) - self.user_active_at < TYPING_HOLD_S
 
-    def tick_urge(self, now: Optional[float] = None) -> None:
+    def tick_urge(self, now: Optional[float] = None, frozen: bool = False) -> None:
         """Once a second (dead_air_monitor): urges rise in quiet, fall while you type or talk."""
         now = time.time() if now is None else now
-        self.urge.tick(now, talking=self.user_active(now), slow=self.locked)
+        self.urge.tick(now, talking=self.user_active(now), slow=self.locked, frozen=frozen)
 
     def may_fill(self, now: Optional[float] = None) -> bool:
         """Nothing stops a proactive line: you're not typing or talking, you haven't ignored
@@ -331,7 +331,7 @@ class RoomState:
     def dead_air_due(self, now: Optional[float] = None) -> Optional[str]:
         """Who starts talking now ("lumi" or "shadow"): the one whose urge passed URGE_FIRE,
         if may_fill(). None otherwise."""
-        if not self.may_fill(now):
+        if not self.may_fill(now) or TURN.held():
             return None
         return self.urge.leader()
 
@@ -399,6 +399,38 @@ def topic_line(topic: str) -> str:
             f"you must say so out loud first, naming both the old topic and the new one in your own words.")
 
 
+class TurnLock:
+    """Only one sister is active at a time: held from the start of her line's generation until it
+    has been spoken. While it's held the urges don't move and dead air can't start a line."""
+
+    _NAMES = {"lumi": "Lumi", "shadow": "Lux"}
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.owner = ""
+
+    def acquire(self, speaker: str, timeout: float = 90.0) -> bool:
+        if not self._lock.acquire(timeout=timeout):
+            print(f"\033[90m[Duo] {self._NAMES.get(speaker, speaker)} waited too long for the lock\033[0m")
+            return False
+        self.owner = speaker
+        print(f"\033[90m[Duo] Lock acquired by {self._NAMES.get(speaker, speaker)}\033[0m")
+        return True
+
+    def release(self, speaker: str) -> None:
+        if self.owner != speaker or not self._lock.locked():
+            return
+        self.owner = ""
+        self._lock.release()
+        print(f"\033[90m[Duo] Lock released by {self._NAMES.get(speaker, speaker)}\033[0m")
+
+    def held(self) -> bool:
+        return self._lock.locked()
+
+
+TURN = TurnLock()
+
+
 class UrgeScorer:
     """Each sister's urge to speak, 0..1 (see the module notes). Thread-safe."""
 
@@ -417,10 +449,12 @@ class UrgeScorer:
         low = (text or "").lower()
         return sum(1 for w in self.interests(speaker) if re.search(rf"\b{re.escape(w.lower())}s?\b", low))
 
-    def tick(self, now: float, talking: bool = False, slow: bool = False) -> None:
+    def tick(self, now: float, talking: bool = False, slow: bool = False, frozen: bool = False) -> None:
         with self.lock:
             dt = 0.0 if self.last_tick is None else max(0.0, min(5.0, now - self.last_tick))
             self.last_tick = now
+            if frozen and not talking:
+                return                     # someone is speaking: nobody's urge builds meanwhile
             step = -URGE_DECAY * dt if talking else URGE_RISE * dt * (DEAD_AIR_S / RELOCK_S if slow else 1.0)
             for k in self.score:
                 self.score[k] = min(1.0, max(0.0, self.score[k] + step))
@@ -443,6 +477,11 @@ class UrgeScorer:
     def reset(self, speaker: str) -> None:
         with self.lock:
             self.score[speaker] = 0.0
+
+    def reset_all(self) -> None:
+        with self.lock:
+            for k in self.score:
+                self.score[k] = 0.0
 
 
 def load_interests(speaker: str) -> Tuple[str, ...]:
@@ -469,11 +508,13 @@ async def dead_air_monitor(signals, ready, on_dead_air, tick: float = 1.0, room:
         await asyncio.sleep(tick)
         r = room or ROOM
         try:
-            r.tick_urge()
-            first = r.dead_air_due()
-            if first and ready(signals):
+            # Paused while anyone is generating or speaking (the turn lock, or ready() says busy).
+            busy = TURN.held() or not ready(signals)
+            r.tick_urge(frozen=busy)
+            first = None if busy else r.dead_air_due()
+            if first:
                 r.start_fill()
-                r.urge.reset(first)
+                r.urge.reset_all()         # both: the other one mustn't fire the moment this ends
                 print(f"\033[90m[Duo] urge to speak: {'Lux' if first == 'shadow' else 'Lumi'} goes first\033[0m")
                 await loop.run_in_executor(None, on_dead_air, signals, first)
         except Exception as e:

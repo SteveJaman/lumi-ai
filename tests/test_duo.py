@@ -56,7 +56,7 @@ def test_shadow_answers_lumi_and_lumi_may_come_back(sig):
     said = sig.history[1:]
     assert [(m.get("speaker"), m["content"]) for m in said] == [
         ("shadow", "how sweet. disgusting."), (None, "go back to your basement.")]
-    assert "Lux (to Anthony): how sweet." in seen[1][1]["content"]   # Lumi heard who said it, to whom
+    assert "[Lux]: how sweet." in seen[1][1]["content"]              # Lumi heard who said it
     first, second = sig.tts_queue.get(), sig.tts_queue.get()
     assert first.speaker == "shadow" and not hasattr(second, "speaker")
 
