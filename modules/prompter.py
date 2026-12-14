@@ -76,7 +76,7 @@ def _image_attachments(msg) -> list:
 # LUMI_HARNESS=0). Session agent mode runs modules/harness/, which has no fixed
 # step limit (it stops on task completion, stalls, stagnation, a 200-step safety
 # cap or its time budget).
-MAX_AGENT_STEPS = 6
+MAX_AGENT_STEPS = 50   # legacy one-shot loop only (!agent, LUMI_HARNESS=0); the harness has no step limit
 AGENT_REQUEST_TIMEOUT = 180
 SESSION_CONTINUITY_TURNS = 3
 

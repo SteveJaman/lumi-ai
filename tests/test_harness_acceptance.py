@@ -76,11 +76,11 @@ def _synthetic(n_steps):
 
 def test_ac1_twenty_step_task_not_capped(tmp_path):
     from modules import prompter
-    items = _synthetic(20)
+    items = _synthetic(max(20, prompter.MAX_AGENT_STEPS + 5))   # longer than the legacy loop's limit
     h = _harness(tmp_path, Script(items))
     res = _run(h)
     assert res.termination_reason == "task_complete"
-    assert res.steps == len(items) == 20 > prompter.MAX_AGENT_STEPS
+    assert res.steps == len(items) > prompter.MAX_AGENT_STEPS
 
 
 def test_ac2_kill_and_resume(tmp_path):

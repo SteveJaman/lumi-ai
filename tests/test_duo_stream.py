@@ -172,7 +172,9 @@ def test_lux_jabs_and_unprovoked_it_can_end_there(sig, monkeypatch):
 
 
 def test_they_trade_two_snipes_each_then_hand_it_back_to_you(sig, monkeypatch):
-    """Ask a question: Lumi answers, then Lux and Lumi trade two snipes each, the last aimed at you."""
+    """Ask a question: Lumi answers, then Lux and Lumi trade two snipes each, the last aimed at you
+    (with the wind-down at five lines, as it was)."""
+    monkeypatch.setattr(rm, "WIND_DOWN_AFTER", 5)
     _shirt(sig)
     monkeypatch.setattr(rm.RoomState, "decide_target",
                         lambda self, speaker, roll=None: "Lumi" if speaker == "shadow" else "Lux")
@@ -427,3 +429,20 @@ def test_no_dead_air_until_you_have_said_something_or_long_after():
     r.note_line("user", "hey", now=10_000)
     assert r.may_fill(now=10_000 + rm.DEAD_AIR_S)
     assert not r.may_fill(now=10_000 + rm.PRESENCE_S + 1)        # you left a while ago
+
+
+
+def test_at_the_new_length_they_keep_going_for_eight_lines(sig, monkeypatch):
+    monkeypatch.setattr(rm.RoomState, "decide_target",
+                        lambda self, speaker, roll=None: "Lumi" if speaker == "shadow" else "Lux")
+    monkeypatch.setattr(rm.RoomState, "wraps_up_early", lambda self, roll=None: False)
+    monkeypatch.setattr(rm.RoomState, "over_budget", lambda self, now=None: False)
+    _shirt(sig)
+    lines = ["Your outfit crashed my eyes, sis.", "Mine has a patch note, yours has a recall.",
+             "Big words from a beta build.", "At least I shipped, Lux.", "Shipped broken, you mean.",
+             "Broken is a style choice.", "So is losing, apparently.", "Anthony, end this, she's cheating.",
+             "spare one", "spare two"]  # different enough that none is taken for a copy
+    chat = scripted(lines, [])
+    duo.after_reply(sig, "m", "That shirt looks like a loading screen.", chat_fn=chat, block=True)
+    said = [m for m in sig.history[2:] if duo.speaker_of(m) in ("lumi", "shadow")]
+    assert len(said) == rm.WIND_DOWN_AFTER - 1 and rm.ROOM.locked     # Lumi's reply + 7 more

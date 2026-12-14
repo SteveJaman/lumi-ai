@@ -63,7 +63,7 @@ MIN_MONOLOGUE_RETRY = 2  # a MONOLOGUE is sent back only when it's a single sent
 # your turn. A shot at the other sister always earns an answer (CLAPBACKS a message from you).
 DEAD_AIR_S = 20.0       # nobody has said anything for this long: one of them starts talking
 RELOCK_S = 60.0         # after a wound-down exchange, this much quiet before the next
-WIND_DOWN_AFTER = 5     # lines without you at most (Lumi's reply + two each): the last is a closer
+WIND_DOWN_AFTER = 8     # lines without you at most (Lumi's reply + a few each): the last is a closer
 CONTINUE_CHANCE = 0.7   # past two lines, the chance each next one comes when nobody was provoked
 TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
 MAX_UNANSWERED = 2      # dead-air exchanges in a row you didn't answer: then they wait for you
