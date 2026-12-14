@@ -88,3 +88,10 @@ def test_lux_profile_is_her_file_in_sections_and_saves_back(store):
                 {"intro": "x", "sections": [{"title": "", "body": "y"}]}):
         with pytest.raises(ValueError):
             personas.save_lux_profile(bad)
+
+
+def test_saving_keeps_the_files_own_line_endings(store):
+    (store / "LUX.md").write_bytes(b"# Lux\r\n\r\nYou are Lux.\r\n\r\n## Who you are\r\nLoud.\r\n")
+    personas.save_lux_profile(personas.lux_profile())
+    raw = (store / "LUX.md").read_bytes()
+    assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")

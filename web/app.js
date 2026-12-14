@@ -4213,7 +4213,7 @@ async function renderPersona(main) {
     });
   });
   if (who === 'shadow') {
-    $('#persona-lumi-actions').hidden = true;
+    $('#persona-lumi-actions').style.setProperty('display', 'none', 'important');   // the theme's .row beats [hidden]
     $('#persona-sub').textContent = 'Lux: who she is, how she talks, her past and her voice.';
     let voices = [];
     try { voices = (await api('/api/voices')).voices || []; } catch (_) { /* Lumi's voice only */ }

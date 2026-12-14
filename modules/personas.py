@@ -63,9 +63,15 @@ def _save(data: Dict[str, Any]) -> None:
 
 
 def _write_text(path: str, text: str) -> None:
+    """Atomic write that keeps the file's own line endings (CRLF on a Windows checkout)."""
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            eol = "\r\n" if "\r\n" in f.read() else "\n"
+    except OSError:
+        eol = "\n"
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(text.replace("\r\n", "\n").replace("\n", eol))
     os.replace(tmp, path)
 
 
