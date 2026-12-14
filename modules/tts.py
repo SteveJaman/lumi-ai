@@ -322,6 +322,9 @@ class TTS:
             from modules import shadow
             if shadow.active() and shadow.voice_id():
                 return shadow.voice_id()
+            from modules import personas
+            if personas.voice_for_active():              # one of your personas, with her own voice
+                return personas.voice_for_active()
         except Exception:
             pass
         lang = _detect_language(text)

@@ -63,6 +63,22 @@ WIND_DOWN_AFTER = 5     # lines without you at most (Lumi's reply + two each): t
 CONTINUE_CHANCE = 0.7   # past two lines, the chance each next one comes when nobody was provoked
 TYPING_HOLD_S = 6.0     # you typed or started talking this recently: nobody starts a line
 MAX_UNANSWERED = 2      # dead-air exchanges in a row you didn't answer: then they wait for you
+PRESENCE_S = 900.0      # dead air only within this long of your last message (and never before one)
+HUSH_S = 300.0          # "stop" / "enough" / "be quiet": no dead air for this long (Lux sits that reply out)
+HUSH_TEXT = ("{host} just asked you both to stop. Acknowledge it in a few words and drop the "
+             "argument; don't keep it going.")
+_QUIET = re.compile(
+    r"^\W*(?:(?:ok(?:ay)?|alright|guys|hey|lumi|lux|both of you|you two|please|ugh|seriously|just)[\s,!.]*)*"
+    r"(?:stop|enough|that'?s enough|quiet|be quiet|shut up|sh+|hush|chill|calm down|knock it off|"
+    r"cut it out|give it a rest|cool it)"
+    r"(?:[\s,!.]*(?:it|now|please|already|talking|arguing|fighting|bickering|both of you|you two|guys|"
+    r"lol|seriously|out))*\W*$", re.I)
+
+
+def wants_quiet(text: str) -> bool:
+    """A short "stop" / "enough" / "be quiet" aimed at them (not "stop the music")."""
+    text = (text or "").strip()
+    return bool(text) and len(text.split()) <= 8 and bool(_QUIET.match(text))
 # The hidden counter (never shown to the model or the chat): no rapid fire.
 MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
 LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
@@ -146,6 +162,9 @@ class RoomState:
         self.user_active_at = 0.0       # you typed or started talking
         self.unanswered = 0             # dead-air exchanges since you last spoke
         self.extra_said = collections.deque(maxlen=50)   # when each extra line was said (the counter)
+        self.user_spoke_at = 0.0        # your last message (dead air needs you around: PRESENCE_S)
+        self.hush_until = 0.0           # you asked them to stop: quiet until then (HUSH_S)
+        self.quiet_asked = False        # your latest message was a "stop"
 
     # ---- what happened ----
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
@@ -161,6 +180,11 @@ class RoomState:
                 self.clapbacks = 0
                 self.ai_streak, self.locked, self.unanswered = 0, False, 0
                 self.user_active_at = 0.0          # sent: you're not typing any more
+                self.user_spoke_at = now
+                self.quiet_asked = wants_quiet(text)
+                if self.quiet_asked:               # "okay, stop": Lumi answers, then they hush
+                    self.hush_until = now + HUSH_S
+                    self.locked = True
                 if (text or "").strip():
                     self.current_topic = f'what the user just said: "{" ".join(text.split())[:120]}"'
                 return
@@ -236,6 +260,8 @@ class RoomState:
     def may_chime_in(self, now: Optional[float] = None) -> bool:
         """Lux may jump in on Lumi's reply: under budget and CHIME_COOLDOWN_S since the last extra line."""
         now = time.time() if now is None else now
+        if self.quiet_asked:                   # your "stop" gets Lumi's short answer only
+            return False
         last = self.extra_said[-1] if self.extra_said else 0.0
         return not self.over_budget(now) and now - last >= CHIME_COOLDOWN_S
 
@@ -279,6 +305,8 @@ class RoomState:
         now = time.time() if now is None else now
         if self.user_active(now) or self.unanswered >= MAX_UNANSWERED or self.over_budget(now):
             return False
+        if now < self.hush_until or not self.user_spoke_at or now - self.user_spoke_at > PRESENCE_S:
+            return False                       # asked to stop, or you haven't been here lately
         return now - self.last_activity >= (RELOCK_S if self.locked else DEAD_AIR_S)
 
     def start_fill(self, now: Optional[float] = None) -> None:

@@ -1,0 +1,237 @@
+/* Personas (nav "Personas", host only): who is in Lumi's chat (modules/personas.py).
+ * Lumi (her profile; the full editor is the Persona page), Lux (LUX.md + LUX_LORE.md) and
+ * personas you add: name, tagline, accent colour, personality, backstory and voice.
+ * "Talk to her" hands the chat to that persona; Duo is Lumi and Lux together.
+ * Everything from the server is written with textContent or as input values.
+ */
+
+const CSS = `
+.ps { display:grid; grid-template-columns:minmax(220px, 300px) minmax(0, 1fr); gap:16px; align-items:start; }
+.ps-list { display:flex; flex-direction:column; gap:8px; }
+.ps-card { --c: var(--accent); display:grid; grid-template-columns:48px minmax(0,1fr); gap:10px; align-items:center;
+  text-align:left; font:inherit; color:var(--text); background:var(--bg-elev); border:1px solid var(--border);
+  border-radius:14px; padding:10px 12px; cursor:pointer; position:relative; min-height:68px; }
+.ps-card:hover { border-color:color-mix(in srgb, var(--c) 55%, var(--border)); }
+.ps-card.sel { border-color:var(--c); box-shadow:inset 3px 0 0 var(--c); }
+.ps-card:focus-visible { outline:2px solid var(--c); outline-offset:2px; }
+.ps-av { width:48px; height:48px; border-radius:50%; object-fit:cover; display:grid; place-items:center;
+  font-weight:800; font-size:20px; color:#fff; background:var(--c); border:2px solid var(--c); }
+.ps-name { font-weight:700; display:flex; align-items:center; gap:6px; }
+.ps-tag { color:var(--text-dim); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ps-live { font-size:10px; font-weight:800; color:var(--c); border:1px solid var(--c); border-radius:999px; padding:0 6px; }
+.ps-new { border-style:dashed; justify-content:center; grid-template-columns:1fr; text-align:center; color:var(--text-dim); }
+.ps-detail { border:1px solid var(--border); border-radius:16px; background:var(--bg-elev); overflow:hidden; }
+.ps-hero { --c: var(--accent); display:grid; grid-template-columns:88px minmax(0,1fr) auto; gap:16px; align-items:center;
+  padding:18px 20px; background:linear-gradient(120deg, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%);
+  border-bottom:1px solid var(--border); }
+.ps-hero .ps-av { width:88px; height:88px; font-size:36px; }
+.ps-hero h2 { margin:0; font-size:24px; }
+.ps-hero p { margin:4px 0 0; color:var(--text-dim); }
+.ps-form { display:flex; flex-direction:column; gap:14px; padding:18px 20px; }
+.ps-form label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:var(--text-dim); }
+.ps-form input, .ps-form textarea, .ps-form select { font:inherit; font-size:14px; font-weight:400; color:var(--text);
+  background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:8px 10px; min-width:0; }
+.ps-form textarea { min-height:160px; resize:vertical; line-height:1.5; }
+.ps-form .ps-ro { white-space:pre-wrap; font-weight:400; font-size:14px; color:var(--text); background:var(--bg);
+  border:1px solid var(--border); border-radius:10px; padding:10px 12px; max-height:260px; overflow:auto; }
+.ps-row { display:grid; grid-template-columns:minmax(0,1fr) 120px; gap:12px; }
+.ps-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ps-hint { color:var(--text-dim); font-size:12px; font-weight:400; }
+.ps-msg { font-size:13px; }
+.ps-msg.err { color:#e5534b; }
+@media (max-width: 760px) {
+  .ps { grid-template-columns:1fr; }
+  .ps-hero { grid-template-columns:64px minmax(0,1fr); }
+  .ps-hero .ps-av { width:64px; height:64px; font-size:26px; }
+  .ps-hero .ps-acts { grid-column:1 / -1; }
+  .ps-row { grid-template-columns:1fr; }
+}
+`;
+
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  kids.flat().forEach((k) => k != null && n.append(k));
+  return n;
+};
+
+export function personaAvatar(p, cls = 'ps-av') {
+  if (p.avatar) {
+    const img = el('img', { className: cls, src: p.avatar, alt: '' });
+    img.style.setProperty('--c', p.color || '');
+    img.onerror = () => img.replaceWith(personaAvatar({ ...p, avatar: '' }, cls));
+    return img;
+  }
+  const d = el('div', { className: cls, textContent: (p.name || '?').trim().charAt(0).toUpperCase() });
+  d.setAttribute('aria-hidden', 'true');
+  return d;
+}
+
+export async function renderPersonasPage(main, { api, navigate }) {
+  if (!document.getElementById('ps-css')) document.head.append(el('style', { id: 'ps-css', textContent: CSS }));
+  main.innerHTML = '';
+  const page = el('div', { className: 'page' });
+  const header = el('div', { className: 'page-header' },
+    el('div', {},
+      el('div', { className: 'page-title', textContent: 'Personas' }),
+      el('div', { className: 'page-sub', textContent: 'Lumi, her sister Lux, and anyone you add. Pick who answers in the chat.' })));
+  const body = el('div', { className: 'page-scroll' });
+  const wrap = el('div', { className: 'ps' });
+  const list = el('div', { className: 'ps-list', role: 'list' });
+  const detail = el('div', { className: 'ps-detail' });
+  wrap.append(list, detail);
+  body.append(wrap);
+  page.append(header, body);
+  main.append(page);
+
+  let data = { personas: [], active: 'lumi' };
+  let voices = [];
+  let selected = 'lumi';
+  try { voices = (await api('/api/voices')).voices || []; } catch (_) { /* no voices yet */ }
+
+  async function load() {
+    try { data = await api('/api/personas'); } catch (e) {
+      detail.replaceChildren(el('div', { className: 'empty', style: 'padding:24px', textContent: e.message || 'Couldn’t load personas.' }));
+      return;
+    }
+    draw();
+  }
+
+  async function send(path, method, payload) {
+    const res = await api(path, { method, body: payload, csrf: true });
+    data = res;
+    return res.message;
+  }
+
+  function draw() {
+    list.replaceChildren();
+    for (const p of data.personas) {
+      const live = data.active === p.id || (data.active === 'duo' && (p.id === 'lumi' || p.id === 'shadow'));
+      const card = el('button', { type: 'button', className: 'ps-card' + (p.id === selected ? ' sel' : '') },
+        personaAvatar(p),
+        el('div', { style: 'min-width:0' },
+          el('div', { className: 'ps-name' }, p.name, live ? el('span', { className: 'ps-live', textContent: data.active === 'duo' ? 'duo' : 'live' }) : null),
+          el('div', { className: 'ps-tag', textContent: p.tagline || 'No tagline yet' })));
+      card.style.setProperty('--c', p.color);
+      card.setAttribute('role', 'listitem');
+      card.addEventListener('click', () => { selected = p.id; draw(); });
+      list.append(card);
+    }
+    if (data.personas.filter((p) => !p.builtin).length < (data.limits?.max_custom ?? 24)) {
+      const add = el('button', { type: 'button', className: 'ps-card ps-new' + (selected === 'new' ? ' sel' : ''), textContent: '+ New persona' });
+      add.addEventListener('click', () => { selected = 'new'; draw(); });
+      list.append(add);
+    }
+    const p = selected === 'new' ? null : data.personas.find((x) => x.id === selected) || data.personas[0];
+    if (p) selected = p.id;
+    drawDetail(p);
+  }
+
+  function voiceSelect(value, firstLabel) {
+    const s = el('select');
+    s.append(el('option', { value: '', textContent: firstLabel }));
+    for (const v of voices) s.append(el('option', { value: v.id, textContent: v.name || v.id }));
+    if (value && !voices.some((v) => v.id === value)) s.append(el('option', { value, textContent: value }));
+    s.value = value || '';
+    return s;
+  }
+
+  function drawDetail(p) {
+    const isNew = !p;
+    const draft = p || { id: 'new', name: '', tagline: '', color: '#9d8cff', personality: '', backstory: '', voice: '', editable: true };
+    const msg = el('span', { className: 'ps-msg', role: 'status' });
+    const say = (text, err = false) => { msg.textContent = text; msg.className = 'ps-msg' + (err ? ' err' : ''); };
+
+    const heroActs = el('div', { className: 'ps-acts' });
+    if (!isNew) {
+      const live = data.active === draft.id;
+      const talk = el('button', { type: 'button', className: 'btn btn-primary', textContent: live ? 'In the chat' : 'Talk to her', disabled: live });
+      talk.addEventListener('click', async () => {
+        try { say(await send('/api/personas/active', 'POST', { id: draft.id })); draw(); } catch (e) { say(e.message, true); }
+      });
+      heroActs.append(talk);
+      if (draft.id === 'lumi' || draft.id === 'shadow') {
+        const duo = el('button', { type: 'button', className: 'btn', textContent: data.active === 'duo' ? 'Duo is on' : 'Both (Duo)', disabled: data.active === 'duo' });
+        duo.addEventListener('click', async () => {
+          try { say(await send('/api/personas/active', 'POST', { id: 'duo' })); draw(); } catch (e) { say(e.message, true); }
+        });
+        heroActs.append(duo);
+      }
+      const chat = el('button', { type: 'button', className: 'btn', textContent: 'Open chat' });
+      chat.addEventListener('click', () => navigate('chat'));
+      heroActs.append(chat);
+    }
+    const hero = el('div', { className: 'ps-hero' },
+      personaAvatar(draft),
+      el('div', { style: 'min-width:0' },
+        el('h2', { textContent: isNew ? 'New persona' : draft.name }),
+        el('p', { textContent: isNew ? 'Give her a name and a personality. She answers in the chat when you pick her.' : (draft.tagline || '') })),
+      heroActs);
+    hero.style.setProperty('--c', draft.color);
+
+    const form = el('form', { className: 'ps-form' });
+    form.addEventListener('submit', (e) => e.preventDefault());
+
+    if (!draft.editable) {                      // Lumi: read only here, the Persona page edits her
+      form.append(
+        el('label', {}, 'Personality', el('div', { className: 'ps-ro', textContent: draft.personality || '—' })),
+        el('label', {}, 'Backstory', el('div', { className: 'ps-ro', textContent: draft.backstory || '—' })));
+      const edit = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Edit Lumi’s full profile' });
+      edit.addEventListener('click', () => navigate('persona'));
+      form.append(el('div', { className: 'ps-acts' }, edit, msg));
+      detail.replaceChildren(hero, form);
+      return;
+    }
+
+    const custom = isNew || !draft.builtin;
+    const inputs = {};
+    if (custom) {
+      inputs.name = el('input', { value: draft.name, maxLength: data.limits?.name ?? 40, required: true, placeholder: 'Nova' });
+      inputs.color = el('input', { type: 'color', value: draft.color || '#9d8cff' });
+      inputs.color.addEventListener('input', () => { hero.style.setProperty('--c', inputs.color.value); });
+      form.append(
+        el('div', { className: 'ps-row' }, el('label', {}, 'Name', inputs.name), el('label', {}, 'Accent', inputs.color)));
+      inputs.tagline = el('input', { value: draft.tagline || '', maxLength: data.limits?.tagline ?? 140, placeholder: 'One line: who she is' });
+      form.append(el('label', {}, 'Tagline', inputs.tagline));
+    }
+    inputs.personality = el('textarea', { value: draft.personality || '', maxLength: data.limits?.personality ?? 8000,
+      placeholder: 'How she talks, what she cares about, what she never does. Write {host} for your name.' });
+    inputs.backstory = el('textarea', { value: draft.backstory || '', maxLength: data.limits?.backstory ?? 8000,
+      placeholder: 'Where she comes from. She brings it up when you ask about her past.' });
+    inputs.voice = voiceSelect(draft.voice, draft.id === 'shadow' ? 'Lumi’s voice' : 'Lumi’s voice (default)');
+    form.append(
+      el('label', {}, 'Personality', el('span', { className: 'ps-hint', textContent: 'Her system prompt. {host} becomes your name.' }), inputs.personality),
+      el('label', {}, 'Backstory', inputs.backstory),
+      el('label', {}, 'Voice', el('span', { className: 'ps-hint', textContent: 'Fish Audio voices from the Voice page.' }), inputs.voice));
+
+    const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: isNew ? 'Add persona' : 'Save' });
+    const acts = el('div', { className: 'ps-acts' }, save);
+    save.addEventListener('click', async () => {
+      const payload = {};
+      for (const [k, input] of Object.entries(inputs)) payload[k] = input.value;
+      save.disabled = true;
+      try {
+        if (isNew) {
+          say(await send('/api/personas', 'POST', payload));
+          const made = data.personas.filter((x) => !x.builtin).find((x) => x.name === payload.name.trim());
+          if (made) selected = made.id;
+        } else {
+          say(await send(`/api/personas/${encodeURIComponent(draft.id)}`, 'POST', payload));
+        }
+        draw();
+      } catch (e) { say(e.message, true); save.disabled = false; }
+    });
+    if (custom && !isNew) {
+      const del = el('button', { type: 'button', className: 'btn btn-danger', textContent: 'Delete' });
+      del.addEventListener('click', async () => {
+        if (!confirm(`Delete ${draft.name}? Her personality and backstory are removed.`)) return;
+        try { await send(`/api/personas/${encodeURIComponent(draft.id)}`, 'DELETE', {}); selected = 'lumi'; draw(); } catch (e) { say(e.message, true); }
+      });
+      acts.append(del);
+    }
+    acts.append(msg);
+    form.append(acts);
+    detail.replaceChildren(hero, form);
+  }
+
+  await load();
+}

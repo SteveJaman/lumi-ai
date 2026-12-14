@@ -2,6 +2,7 @@
 
 import asyncio
 import queue
+import time
 import types
 
 import pytest
@@ -44,7 +45,7 @@ def scripted(lines, asked=None, on_call=None):
 
 def test_dead_air_waits_twenty_seconds_then_a_minute_once_wound_down():
     r = rm.RoomState()
-    r.last_activity = 1000.0
+    r.last_activity = r.user_spoke_at = 1000.0         # you were here
     assert not r.dead_air_due(now=1019) and r.dead_air_due(now=1020)
     r.note_user_activity(now=1020)                     # you started typing
     assert not r.dead_air_due(now=1025)
@@ -92,6 +93,7 @@ def test_targets_are_half_you_half_her_and_topics_follow_pivots():
 def test_the_monitor_starts_an_exchange_after_dead_air():
     r = rm.RoomState()
     r.last_activity = 0.0
+    r.user_spoke_at = time.time()                      # you said something a moment ago
     signals = types.SimpleNamespace(terminate=False)
     started = []
 
@@ -105,6 +107,7 @@ def test_the_monitor_starts_an_exchange_after_dead_air():
 def test_the_monitor_holds_while_something_else_is_going_on():
     r = rm.RoomState()
     r.last_activity = 0.0
+    r.user_spoke_at = time.time()                      # you said something a moment ago
     signals = types.SimpleNamespace(terminate=False)
     checks = []
 
@@ -349,3 +352,49 @@ def test_a_line_that_parrots_her_sister_is_redone_or_dropped(sig):
     line = duo.say("lumi", sig, "m", "Answer Lux.", scripted(["Oh please, balanced pineapple is just a myth."] * 2),
                    turn=rm.SNIPE, target="Lux")
     assert line == ""                                  # a second copy: she says nothing
+
+
+
+# ── repeats, name openers, "stop", and no chatter before you've spoken ──
+def test_a_short_line_said_again_or_a_line_that_opens_with_one_is_a_copy(sig):
+    sig.history.append({"role": "assistant", "content": 'Lumi\'s "cool and collected"?',
+                        "source": "duo", "speaker": "shadow"})
+    assert duo.copies_recent('Lumi\'s "cool and collected"?', sig)
+    assert duo.copies_recent('Lumi\'s "cool and collected"? I\'m the one who knows entropy.', sig)
+    assert not duo.copies_recent("Cool? I'm freezing your ego out.", sig)
+    sig.history.append({"role": "assistant", "content": "You're dumb.", "source": "duo", "speaker": "lumi"})
+    assert not duo.copies_recent("No, you're dumb.", sig)          # a comeback, not a copy
+
+
+def test_a_third_line_in_a_row_drops_your_name_from_the_front(sig):
+    sig.history += [{"role": "assistant", "content": "Anthony, you're the worst."},
+                    {"role": "assistant", "content": "Anthony, you owe me a win."}]
+    assert duo.vary_opener("Anthony, you're the worst backup singer.", sig, "Anthony") == \
+        "You're the worst backup singer."
+    sig.history.append({"role": "assistant", "content": "Fine."})
+    assert duo.vary_opener("Anthony, pick a side.", sig, "Anthony") == "Anthony, pick a side."
+
+
+def test_stop_gets_a_short_answer_then_quiet_for_five_minutes():
+    for text in ("Okay, stop.", "stop", "enough", "guys, be quiet", "Lumi, chill", "shut up both of you"):
+        assert rm.wants_quiet(text), text
+    for text in ("stop the music", "don't stop now, tell me more", "what's the best way to stop a leak?"):
+        assert not rm.wants_quiet(text), text
+    r = rm.RoomState()
+    r.note_line("user", "Okay, stop.", now=1000)
+    assert r.quiet_asked and r.locked and not r.may_chime_in(now=1001)
+    r.last_activity = 1000
+    assert not r.dead_air_due(now=1000 + rm.HUSH_S - 1)
+    r.note_line("user", "so anyway, about the game", now=1100)  # you talk again: Lux may answer you
+    assert not r.quiet_asked and r.may_chime_in(now=1100)
+    assert not r.dead_air_due(now=1100 + rm.DEAD_AIR_S)         # but no dead air until the hush ends
+    assert r.dead_air_due(now=1000 + rm.HUSH_S + 1)
+
+
+def test_no_dead_air_until_you_have_said_something_or_long_after():
+    r = rm.RoomState()
+    r.last_activity = 0.0
+    assert not r.dead_air_due(now=10_000)                        # just started: nobody's there yet
+    r.note_line("user", "hey", now=10_000)
+    assert r.dead_air_due(now=10_000 + rm.DEAD_AIR_S)
+    assert not r.dead_air_due(now=10_000 + rm.PRESENCE_S + 1)    # you left a while ago

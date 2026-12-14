@@ -273,6 +273,8 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
                                                             "own words with something new."}]
             again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = again if again and not copies_recent(again, signals) and not _is_filler(again) else ""
+        if turn in (room_manager.SNIPE, room_manager.REPLY) and line:
+            line = vary_opener(line, signals, host)
         if (turn == room_manager.REPLY and line and stream_on() and not _is_filler(line)
                 and len(line.split()) < room_manager.SHORT_REPLY_WORDS):
             retry = messages + [{"role": "assistant", "content": line},
@@ -304,17 +306,39 @@ def _plain(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9']+", text))
 
 
-def copies_recent(line: str, signals, n: int = 4) -> bool:
-    """True when `line` is (nearly) one of the last n chat lines said back."""
+def copies_recent(line: str, signals, n: int = 6) -> bool:
+    """True when `line` repeats one of the last n chat lines: the same words again (2+ words),
+    a long line nearly copied, or a line that opens with a recent line and tacks on more."""
     import difflib
     mine = _plain(line)
-    if len(mine.split()) < 5:                    # "No, you're dumb." is a comeback, not a copy
+    words = len(mine.split())
+    if words < 2:
         return False
     for m in list(getattr(signals, "history", []) or [])[-n:]:
         theirs = _plain(m.get("content"))
-        if theirs and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
+        if not theirs:
+            continue
+        if mine == theirs:
+            return True                              # "Lumi's cool and collected?" twice
+        if len(theirs.split()) >= 3 and mine.startswith(theirs):
+            return True                              # her line, then more of the same
+        # "No, you're dumb." answering "You're dumb." is a comeback, not a copy (under 5 words)
+        if words >= 5 and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
             return True
     return False
+
+
+def vary_opener(line: str, signals, host: str) -> str:
+    """Drop a leading "Anthony, " when the last two lines already opened with it, so a run of
+    lines doesn't all start with your name."""
+    m = re.match(rf"^\s*{re.escape(host)}\s*[,!:—-]+\s*(.+)$", line or "", re.S)
+    if not m or not host:
+        return line
+    recent = [x.get("content") or "" for x in list(getattr(signals, "history", []) or [])[-2:]]
+    if len(recent) == 2 and all(re.match(rf"^\W*{re.escape(host)}\b", r, re.I) for r in recent):
+        rest = m.group(1).strip()
+        return rest[:1].upper() + rest[1:] if rest else line
+    return line
 
 
 def _split(text: str) -> list:
