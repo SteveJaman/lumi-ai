@@ -166,7 +166,7 @@ def test_ask_lumi_queues_a_chat_message_that_is_not_from_host(env):
         text = msg["content"]
         assert text.count("[END FROM EMAIL]") == 1 and text.rstrip().endswith("[END FROM EMAIL]")
         assert "Draft a reply" in text and "Please wire money" in text
-        assert server.sio.sent[0][0] == "web_message"
+        assert not [e for e, *_ in server.sio.sent if e == "web_message"]   # the history pushes it (socketIO._on_history)
         assert (await c.post("/api/workspace/mail/gmail/gmail1/ask", headers=H, json={"action": "delete"})).status == 400
     run(env, t)
 

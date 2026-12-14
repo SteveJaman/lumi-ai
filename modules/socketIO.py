@@ -142,6 +142,7 @@ _PROXY_HEADERS = ("Cf-Connecting-Ip", "Cf-Ray", "X-Forwarded-For")
 _REMOTE_API_ALLOW = frozenset({
     ("GET",  "/api/status"),
     ("GET",  "/api/history"),
+    ("GET",  "/api/history/older"),   # "Load older messages": the same chat, further back
     ("POST", "/api/chat/send"),
     ("POST", "/api/chat/upload"),
     ("POST", "/api/chat/typing"),     # you're typing: Duo holds its next line
@@ -409,6 +410,21 @@ def _find_library_duplicate(library_root, new_hash, new_size=None):
                 "modified_at": st.st_mtime,
             }
     return None
+
+
+def _chat_visible(msg) -> bool:
+    """In the chat you see: game events (SDK silent:false) and hidden entries stay in the
+    model's history but aren't part of the conversation (the chat shows Lumi's reaction)."""
+    return isinstance(msg, dict) and msg.get("source") != "sdk_event" and not msg.get("hidden")
+
+
+def _slim_message(msg: dict) -> dict:
+    """A history entry as the chat gets it: attachments as badges, without their extracted text."""
+    atts = msg.get("attachments")
+    if atts:
+        msg = {**msg, "attachments": [{"name": a.get("name"), "kind": a.get("kind")}
+                                      for a in atts if isinstance(a, dict)]}
+    return dict(msg)
 
 
 def _json_error(status, message):
@@ -725,6 +741,7 @@ class SocketIOServer:
         # --- API ---
         r.add_get("/api/status",        self._handle_status)
         r.add_get("/api/history",       self._handle_history)
+        r.add_get("/api/history/older", self._handle_history_older)
         r.add_post("/api/chat/send",    self._handle_chat_send)
         r.add_post("/api/chat/upload",  self._handle_chat_upload)
         r.add_post("/api/chat/typing",  self._handle_chat_typing)
@@ -1174,23 +1191,26 @@ class SocketIOServer:
         except ValueError:
             limit = 40
         limit = max(1, min(limit, 200))
-        # Game events (SDK silent:false) and other hidden entries stay in the
-        # model's history but aren't part of the conversation you see: the
-        # chat shows only Lumi's reaction.
-        history = [m for m in getattr(self.signals, "history", [])
-                   if m.get("source") != "sdk_event" and not m.get("hidden")][-limit:]
-        # The chat only renders attachment badges, so don't ship the
-        # extracted text on every poll.
-        slim = []
-        for msg in history:
-            atts = msg.get("attachments")
-            if atts:
-                msg = {**msg, "attachments": [
-                    {"name": a.get("name"), "kind": a.get("kind")}
-                    for a in atts if isinstance(a, dict)
-                ]}
-            slim.append(msg)
-        return web.json_response({"history": slim})
+        history = [m for m in getattr(self.signals, "history", []) if _chat_visible(m)][-limit:]
+        return web.json_response({"history": [_slim_message(m) for m in history]})
+
+    async def _handle_history_older(self, request):
+        """"Load older messages": the newest `limit` (default 50, at most 200) archived messages
+        of the open channel below `before_id`, oldest first, and `has_more` (modules/chat_archive.py)."""
+        user = self._current_user(request)
+        if not user:
+            return _json_error(401, "Not logged in.")
+        try:
+            before_id = int(request.query.get("before_id", ""))
+            limit = int(request.query.get("limit", 50))
+        except ValueError:
+            return _json_error(400, "before_id and limit must be numbers.")
+        if before_id < 1:
+            return _json_error(400, "before_id must be a message's archive_id.")
+        from modules import chat_archive
+        page = await asyncio.get_running_loop().run_in_executor(
+            None, chat_archive.older, before_id, limit)
+        return web.json_response(page)
 
     async def _handle_chat_typing(self, request):
         """You're typing in the chat: in Duo, Lumi and Lux hold their next line (modules/duo.py)."""
@@ -1271,18 +1291,7 @@ class SocketIOServer:
         self.signals.last_message_time = time.time()
         if hasattr(self.signals, "save_history"):
             self.signals.save_history()
-
-        await self.sio.emit("web_message", {
-            "role": "user",
-            "content": text,
-            "ts": time.time(),
-            "attachments": [
-                {"name": a["name"], "kind": a["kind"]}
-                for a in clean_atts
-            ],
-            **({"sticker": sticker} if sticker else {}),
-        })
-
+        # The chats hear about it from the history itself (_on_history: chat_message).
         return web.json_response({"ok": True})
 
     async def _handle_chat_upload(self, request):
@@ -1753,8 +1762,6 @@ class SocketIOServer:
         self.signals.last_message_time = time.time()
         if hasattr(self.signals, "save_history"):
             self.signals.save_history()
-        await self.sio.emit("web_message", {"role": "user", "content": prompt, "ts": time.time(),
-                                            "attachments": [{"name": name, "kind": "image"}]})
         return web.json_response({"ok": True})
 
     # ── Quick Claude (host only): chat with Claude Code, /model to pick the model ──
@@ -3228,13 +3235,6 @@ class SocketIOServer:
         self.signals.last_message_time = time.time()
         if hasattr(self.signals, "save_history"):
             self.signals.save_history()
-
-        await self.sio.emit("web_message", {
-            "role": "user",
-            "content": text,
-            "ts": time.time(),
-        })
-
         return web.json_response({"ok": True, "text": text})
 
     # ------------------------------------------------------------------
@@ -3621,7 +3621,8 @@ class SocketIOServer:
             hub_emit(signals, "web", f"{user['username']} connected{'' if is_local else ' (remote)'}")
             await sio.save_session(sid, {"user": user, "is_local": is_local})
 
-            await sio.emit("history", signals.history, to=sid)
+            await sio.emit("history", [_slim_message(m) for m in list(signals.history)
+                                       if _chat_visible(m)][-100:], to=sid)
             await sio.emit("patience_update", {
                 "crr_time": time.time() - signals.last_message_time,
                 "total_time": PATIENCE,
@@ -3753,12 +3754,7 @@ class SocketIOServer:
             signals.new_message = True
             signals.last_message_time = time.time()
             if hasattr(signals, "save_history"):
-                signals.save_history()
-            await sio.emit("web_message", {
-                "role": "user",
-                "content": text,
-                "ts": time.time(),
-            })
+                signals.save_history()          # the chats hear about it from the history (_on_history)
 
         @sio.event
         async def web_toggle_agent(sid):
@@ -3858,32 +3854,29 @@ class SocketIOServer:
     # ==================================================================
     # Background: broadcast new history entries
     # ==================================================================
-    async def _broadcast_history(self):
-        last_len = len(self.signals.history)
-        last_content = (self.signals.history[-1].get("content", "")
-                        if self.signals.history else "")
-        while not self.signals.terminate:
-            try:
-                hist = self.signals.history
-                if len(hist) > last_len:
-                    for msg in hist[last_len:]:
-                        await self.sio.emit("web_message", {
-                            "role": msg.get("role"),
-                            "content": msg.get("content"),
-                            "ts": time.time(),
-                        })
-                    last_len = len(hist)
-                    last_content = hist[-1].get("content", "") if hist else ""
-                elif hist and hist[-1].get("content") != last_content:
-                    last_content = hist[-1].get("content", "")
-                    await self.sio.emit("web_message_edit", {
-                        "content": last_content,
-                    })
-                elif len(hist) < last_len:
-                    last_len = len(hist)
-            except Exception as e:
-                print(f"\033[90mSOCKETIO broadcast: {e}\033[0m")
-            await self.sio.sleep(0.25)
+    def _install_chat_push(self):
+        """Chat over the socket (v1.0.1): every history change is pushed as it happens
+        (signals._History listeners) instead of the web chat polling /api/history.
+          chat_message {message}  a new message
+          chat_edit    {message}  a reply streaming in (same archive_id, longer content)
+          chat_reset   {}         the history was replaced (channel switch, cap, summary): reload
+        Only messages the chat shows, slimmed like /api/history. One source, so one event each."""
+        add = getattr(self.signals, "add_history_listener", None)
+        if add is not None:
+            add(self._on_history)
+
+    def _on_history(self, kind, start, msgs):
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        if kind == "reset":
+            events = [("chat_reset", {})]
+        else:
+            name = "chat_edit" if kind == "edit" else "chat_message"
+            events = [(name, {"message": _slim_message(m)}) for m in msgs if _chat_visible(m)]
+        for event, payload in events:
+            loop.call_soon_threadsafe(
+                lambda e=event, p=payload: asyncio.ensure_future(self.sio.emit(e, p)))
 
     # ==================================================================
     # Entry point
@@ -3901,7 +3894,7 @@ class SocketIOServer:
 
         async def _on_startup(app):
             self._loop = asyncio.get_running_loop()
-            self.sio.start_background_task(self._broadcast_history)
+            self._install_chat_push()
             self.sio.start_background_task(self._stage_loop)
             self.sio.start_background_task(self._curiosity_loop)
             self.sio.start_background_task(self._context_loop)

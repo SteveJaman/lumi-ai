@@ -35,6 +35,9 @@ const os   = require("os");
 const dgram = require("dgram");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+// Lumi's own .env holds MC_API_TOKEN (modules/mc_token.py); it never overrides what's already set.
+require("dotenv").config({ path: path.join(__dirname, "../../../.env") });
+const controlAuth = require("./control_auth");
 
 // ─── Config ────────────────────────────────────────────────────────────────
 
@@ -52,8 +55,10 @@ let   MC_PORT     = parseInt(process.env.MC_PORT || "25565", 10);
 const MC_USERNAME = process.env.MC_USERNAME || "LumiBot";
 const MC_AUTH     = process.env.MC_AUTH     || "offline";
 const MC_VERSION       = process.env.MC_VERSION        || undefined;
-// Internal control API used by minecraft_bot.py — localhost only.
-const BOT_CONTROL_PORT = parseInt(process.env.BOT_CONTROL_PORT || "5057", 10);
+// Internal control API used by minecraft_bot.py — localhost only, token required (control_auth.js).
+// 5058: Lumi's Event API has 5057.
+const BOT_CONTROL_PORT = parseInt(process.env.BOT_CONTROL_PORT || "5058", 10);
+const MC_API_TOKEN     = (process.env.MC_API_TOKEN || "").trim();
 // Push game events (damage, mobs, deaths, rare loot) for Lumi to react to.
 // "major" (default): deaths, boss kills, top-tier loot. "all": also damage,
 // nearby mobs, hunger, kills, joining. "off": none. Every spoken event costs
@@ -3371,16 +3376,16 @@ async function runHandler(handler, args) {
 const _controlServer = http.createServer((req, res) => {
   const url = (req.url || "").split("?")[0];
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  // No CORS headers: web pages may not call this API (it can run code in the bot). The :5002
+  // dashboard goes through its own server, which adds the token (plugin/mc_dashboard.py).
+  const auth = controlAuth.check(req, MC_API_TOKEN);
+  if (!auth.ok) {
+    res.writeHead(auth.status);
+    res.end(JSON.stringify({ ok: false, error: auth.error }));
+    return;
+  }
 
-  // Browsers preflight JSON POSTs from the :5002 dashboard.
-  if (req.method === "OPTIONS") {
-    res.writeHead(204);
-    res.end();
-
-  } else if (req.method === "GET" && url === "/status") {
+  if (req.method === "GET" && url === "/status") {
     res.writeHead(200);
     res.end(JSON.stringify(buildStatusJson()));
 
@@ -3510,7 +3515,8 @@ const _controlServer = http.createServer((req, res) => {
 });
 
 _controlServer.listen(BOT_CONTROL_PORT, "127.0.0.1", () =>
-  console.log(`[ctrl] control API on 127.0.0.1:${BOT_CONTROL_PORT}`)
+  console.log(`[ctrl] control API on 127.0.0.1:${BOT_CONTROL_PORT}` +
+              (MC_API_TOKEN ? " (token required)" : " — no MC_API_TOKEN: every request is refused"))
 );
 
 // ─── Dispatch ────────────────────────────────────────────────────────────────

@@ -55,7 +55,8 @@ SERVER_PATH    = os.path.join(MC_DIR, "server.json")   # read by bot.js at start
 LOG_DIR        = os.path.join(DATA_ROOT, "logs", "minecraft")
 BOT_DIR        = os.path.join(WORKSPACE_ROOT, "sdk", "examples", "minecraft")
 AGENT_SCRIPT   = os.path.join(WORKSPACE_ROOT, "plugin", "minecraft_bot.py")
-BOT_API        = os.environ.get("BOT_API", "http://127.0.0.1:5057")
+from modules import mc_token                     # bot.js's control API: port and token
+BOT_API        = mc_token.BOT_API
 
 MOCK_SCRIPT    = os.path.join(WORKSPACE_ROOT, "plugin", "game_agent_mock.py")
 
@@ -370,14 +371,14 @@ class GameManager:
         source = source if source in ("web", "talk", "lumi") else "web"
         body = json.dumps({"text": clean, "source": source}).encode()
         req = urllib.request.Request(f"{BOT_API}/directive", data=body,
-                                     headers={"Content-Type": "application/json"})
+                                     headers=mc_token.headers({"Content-Type": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=3) as r:
                 result = json.loads(r.read())
         except urllib.error.HTTPError as e:
             raise ValueError(json.loads(e.read() or b"{}").get("message") or f"bot.js said {e.code}")
         except Exception:
-            raise RuntimeError("Minecraft AI isn't running (bot.js isn't answering on :5057).")
+            raise RuntimeError(f"Minecraft AI isn't running (bot.js isn't answering on :{mc_token.BOT_PORT}).")
         agent = self._children.get("minecraft:agent")
         if not (agent and agent.running):
             result["message"] = ((result.get("message") or "Order received") +
@@ -441,7 +442,7 @@ class GameManager:
             raise ValueError("count must be a number")
         body = json.dumps({"action": action, "args": {"name": name, "count": count}}).encode()
         req = urllib.request.Request(f"{BOT_API}/action", data=body,
-                                     headers={"Content-Type": "application/json"})
+                                     headers=mc_token.headers({"Content-Type": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 return json.loads(r.read())
@@ -481,7 +482,7 @@ class GameManager:
                     "message": f"Saved {host}:{port}. The bot will join it when Minecraft AI starts."}
         body = json.dumps({"host": host, "port": port}).encode()
         req = urllib.request.Request(f"{BOT_API}/reconnect", data=body,
-                                     headers={"Content-Type": "application/json"})
+                                     headers=mc_token.headers({"Content-Type": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 result = json.loads(r.read())
@@ -604,7 +605,10 @@ class GameManager:
         log_dir = LOG_DIR if game == "minecraft" else os.path.join(DATA_ROOT, "logs", game)
         os.makedirs(log_dir, exist_ok=True)
         log_path = os.path.join(log_dir, f"{name}.log")
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+        # bot.js and the agent share the control API's port and token (modules/mc_token.py).
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1",
+                   MC_API_TOKEN=mc_token.token(), BOT_CONTROL_PORT=str(mc_token.BOT_PORT),
+                   BOT_API=mc_token.BOT_API)
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         try:
             proc = subprocess.Popen(
@@ -730,7 +734,8 @@ def _read_env_value(path: str, key: str) -> Optional[str]:
 
 def _get_json(url: str) -> Optional[Dict[str, Any]]:
     try:
-        with urllib.request.urlopen(url, timeout=0.6) as r:
+        req = urllib.request.Request(url, headers=mc_token.headers())
+        with urllib.request.urlopen(req, timeout=0.6) as r:
             return json.loads(r.read())
     except Exception:
         return None

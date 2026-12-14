@@ -205,8 +205,8 @@ iteration against real use, not new subsystems.
       logs to diamonds, independent of main.py. plugin/mc_dashboard.py
       serves diagnostics on :5002, including a live server switcher
       for LAN worlds. Voyager's OpenAI-based agents are not used.
-      Open issue: the bot's :5057 control API is unauthenticated
-      (docs/security.md).
+      (Its control API, then unauthenticated on :5057, needs a token
+      on :5058 since v1.0.1.)
     - SDK docs corrected against the code: wire shapes, ping/pong
       direction, allowlist reload behaviour (per connection, no Lumi
       restart), write-tier confirmation, and the builder examples.
@@ -484,10 +484,9 @@ iteration against real use, not new subsystems.
         Fix: track sid -> session token and disconnect matching
         sockets when a session is revoked.
 
-    [ ] web_message is emitted twice per web chat message.
-        _handle_chat_send emits it and _broadcast_history emits it
-        again. Harmless while chat is polled; fix before moving
-        chat to socket.io.
+    [x] web_message is emitted twice per web chat message.
+        Fixed in v1.0.1: web_message and _broadcast_history are gone;
+        the history's own listener pushes chat_message once.
 
     [ ] sdk/actions/force is stubbed but not wired.
         The wire protocol supports it and both client and server

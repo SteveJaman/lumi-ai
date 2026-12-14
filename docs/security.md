@@ -18,7 +18,7 @@ anything she reads or anything that connects to her.
 | Destructive tool use | Overwriting a source file or running a shell one-liner | `y/n` confirmation, protected paths, command allowlist |
 | Path escape | `../../` reads outside `WORKSPACE_ROOT` | `realpath` sandbox |
 | Rogue SDK client | A local plugin registers a dangerous action | Deny-by-default allowlist, capability ceiling |
-| Drive-by request to a local service | A web page you visit POSTs code to the Minecraft bot's control API on `:5057` | **None yet.** See [Minecraft bot control API](#minecraft-bot-control-api) |
+| Drive-by request to a local service | A web page you visit POSTs code to the Minecraft bot's control API on `:5058` | Token on every request, web pages refused, localhost Host only. See [Minecraft bot control API](#minecraft-bot-control-api) |
 | Memory poisoning | A page plants a false "fact" in long-term memory | Poisoning guards, importance cap |
 | Secret leakage | An API key lands in a log or a screen description | Log scrubber, VLM output filter |
 | Network exposure | The web client is reachable from the LAN or internet | Loopback binding, `ALLOW_LAN_EXPOSURE` gate; tunnel traffic on its own port with a reduced tier, no remote sign-up, optional Cloudflare Access ([remote-access.md](remote-access.md)) |
@@ -70,31 +70,26 @@ confirmation in the terminal unless the client has
 ### Minecraft bot control API
 
 `sdk/examples/minecraft/bot.js` serves an HTTP control API on
-`127.0.0.1:5057` for the game agent and the diagnostics page.
-**It has no authentication and sends `Access-Control-Allow-Origin: *`.**
-`POST /action` with `execute_skill` runs arbitrary JavaScript inside the
-Node process, with your user's permissions. `POST /directive` gives the
-agent an order (for example, to hand items to whoever is nearby). The SDK
-allowlist and the `y/n` gate do not apply, because the request never passes
-through Lumi.
+`127.0.0.1:5058` (`BOT_CONTROL_PORT`; Lumi's Event API has 5057) for the
+game agent and the diagnostics page. `POST /action` with `execute_skill`
+runs JavaScript inside the Node process with your user's permissions, and
+`POST /directive` gives the agent an order, so the API answers only Lumi
+(`sdk/examples/minecraft/control_auth.js`, since v1.0.1):
 
-So while `bot.js` is running, any local process, and potentially any web
-page open in your browser, can run code on your machine. A plain-text
-`POST` from a page is a "simple" cross-origin request with no preflight,
-and browsers do not reliably block public sites from reaching
-`127.0.0.1`.
+- **A token on every request.** `X-Lumi-Token` (or `Authorization: Bearer`)
+  must equal `MC_API_TOKEN`, which Lumi makes on first use and keeps in its
+  `.env` (`modules/mc_token.py`, never printed). Lumi passes it to `bot.js`
+  and the game agent when it starts them. Wrong or missing: 401. If
+  `bot.js` was started with no token, it refuses everything.
+- **No web pages.** There's no CORS header, and any request carrying an
+  `Origin` header is refused (403); Lumi's own calls never send one.
+- **Localhost only.** The `Host` header must be `127.0.0.1` or `localhost`
+  (stops DNS rebinding), and `bot.js` binds to `127.0.0.1`.
 
-Until the API requires a token:
-
-- Run `bot.js` only while you are using it: turn **Minecraft AI** off on the
-  Games page when you're done (Lumi stops the process).
-- Don't browse untrusted sites in the same session.
-- Keep `BOT_CONTROL_PORT` on loopback. `bot.js` binds to `127.0.0.1`
-  and ignores `ALLOW_LAN_EXPOSURE`.
-
-The planned fix: require the SDK token (`data/memories/sdk_token.txt`)
-on every control request, drop the wildcard CORS header, and have the
-dashboard on `:5002` proxy its requests server-side.
+The Minecraft dashboard on `:5002` no longer calls the bot from your
+browser: its page asks its own server (`/bot/status`, `/bot/events`,
+`/bot/config`), which adds the token and answers only its own page.
+Turning **Minecraft AI** off when you're done still stops the process.
 
 The Minecraft dashboard on `127.0.0.1:5002` is read-only apart from
 forwarding the server address, and serves only Minecraft telemetry.
@@ -110,8 +105,8 @@ Other Minecraft surfaces:
   announcements from the local network (a world name and a port) and lists
   them; nothing is sent, and nothing is joined until you pick one. Turn it off
   with `LAN_DISCOVERY=false`. The control API's `POST /reconnect` (and
-  `/config`) can point the bot at any address, like everything else on
-  `:5057`.
+  `/config`) can point the bot at any address; only Lumi, with the token,
+  can call them.
 - **Games page routes** (`/api/game/status`, `/api/game/toggle`, and
   `/api/games/{game}/` `directive`, `action`, `item/{name}`, `skin`, `server`) start
   processes, send orders, drop items and replace the skin, so they are
@@ -119,7 +114,7 @@ Other Minecraft surfaces:
   `tests/test_remote_tiers.py`). The ones that change anything need a session
   and a CSRF token.
 - **The HUD's drop action** goes through Lumi, not straight from the browser
-  to `:5057`, and Lumi forwards only `drop_item` with a validated item id.
+  to `:5058`, and Lumi forwards only `drop_item` with a validated item id.
   `execute_skill` and every other bot action are refused.
 - **Item textures** come from files bundled with prismarine-viewer. The name
   must match `[a-z0-9_]`, so a request can't walk out of that folder.
@@ -244,7 +239,7 @@ Stop first, investigate second. Most steps below assume Lumi is stopped.
 **Unintended network exposure.**
 1. Confirm `ALLOW_LAN_EXPOSURE = False` in `constants.py`.
 2. Check that ports 5000, 5001, and 5056 listen on `127.0.0.1` only.
-   If the Minecraft tools are running, check 5002 and 5057 as well.
+   If the Minecraft tools are running, check 5002 and 5058 as well.
 3. Change your password and end other sessions under Settings.
 
 ## Verifying the guards

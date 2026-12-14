@@ -225,7 +225,6 @@ def register(router, server) -> None:
         sig.last_message_time = time.time()
         if hasattr(sig, "save_history"):
             sig.save_history()
-        await server.sio.emit("web_message", {"role": "user", "content": text, "ts": time.time(), "attachments": []})
         return web.json_response({"ok": True})
 
     add = router.add_get

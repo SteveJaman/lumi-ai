@@ -16,15 +16,19 @@ Data sources (all local files written by minecraft_bot.py / bot.js):
   data/minecraft/telemetry.json  — live bot state
   data/minecraft/events.jsonl    — agent + SDK event log
 
-The page also makes client-side calls to 127.0.0.1:5057/status and
-127.0.0.1:5057/events directly (bot.js adds CORS headers).
+bot.js's control API (127.0.0.1:5058) wants Lumi's MC_API_TOKEN and refuses web pages, so the
+page asks this server (/bot/status, /bot/events, /bot/config), which forwards with the token.
+This server answers only its own page: localhost Host, and no other site's Origin.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,6 +40,52 @@ TELEMETRY_PATH = os.path.join(MC_DIR, "telemetry.json")
 EVENTS_PATH    = os.path.join(MC_DIR, "events.jsonl")
 PORT           = int(os.environ.get("MC_DASH_PORT", "5002"))
 MAX_EVENTS     = 200
+BOT_API        = os.environ.get("BOT_API", "http://127.0.0.1:5058")
+_BOT_PATHS     = {"/bot/status": "/status", "/bot/events": "/events", "/bot/config": "/config"}
+_LOCAL         = ("127.0.0.1", "localhost", "[::1]")
+
+
+def _token() -> str:
+    """Lumi's MC_API_TOKEN: from the environment, else Lumi's .env."""
+    have = (os.environ.get("MC_API_TOKEN") or "").strip()
+    if have:
+        return have
+    try:
+        with open(os.path.join(_ROOT, ".env"), encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"^\s*MC_API_TOKEN\s*=\s*(.*?)\s*$", line)
+                if m:
+                    return m.group(1).strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _bot(path: str, body: bytes = None) -> tuple:
+    """(status, bytes) from bot.js, with the token."""
+    headers = {"X-Lumi-Token": _token()}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(BOT_API + path, data=body, headers=headers,
+                                 method="POST" if body is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read() or b"{}"
+    except Exception:
+        return 502, b'{"ok": false, "error": "bot.js isn\'t answering"}'
+
+
+def request_ok(host: str, origin: str, port: int = PORT) -> bool:
+    """Only this dashboard's own page: a localhost Host, and no Origin but its own."""
+    h = (host or "").strip().lower()
+    name = h[:h.index("]") + 1] if h.startswith("[") else h.split(":")[0]
+    if name not in _LOCAL:
+        return False
+    if origin:
+        return origin.rstrip("/").lower() in {f"http://{n}:{port}" for n in _LOCAL}
+    return True
 
 
 def _read_telemetry() -> dict:
@@ -68,8 +118,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if not request_ok(self.headers.get("Host", ""), self.headers.get("Origin", "")):
+            self._respond(403, "text/plain", b"forbidden")
+            return
 
-        if path in ("/", "/index.html"):
+        if path in _BOT_PATHS:
+            code, body = _bot(_BOT_PATHS[path])
+            self._respond(code, "application/json", body)
+
+        elif path in ("/", "/index.html"):
             body = _DASHBOARD_HTML.encode("utf-8")
             self._respond(200, "text/html; charset=utf-8", body)
 
@@ -84,11 +141,22 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._respond(404, "text/plain", b"not found")
 
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        if not request_ok(self.headers.get("Host", ""), self.headers.get("Origin", "")):
+            self._respond(403, "text/plain", b"forbidden")
+            return
+        if path != "/bot/config":
+            self._respond(404, "text/plain", b"not found")
+            return
+        size = min(int(self.headers.get("Content-Length") or 0), 16 * 1024)
+        code, body = _bot("/config", self.rfile.read(size) if size else b"{}")
+        self._respond(code, "application/json", body)
+
     def _respond(self, code: int, content_type: str, body: bytes) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
@@ -436,7 +504,7 @@ header h1 {
     <div class="panel-head">Connection Status</div>
     <div class="status-row" id="conn-pills">
       <span class="s-pill" id="cp-agent"><span class="dot"></span> MinecraftAgent SDK</span>
-      <span class="s-pill" id="cp-bot"><span class="dot"></span> bot.js control API (:5057)</span>
+      <span class="s-pill" id="cp-bot"><span class="dot"></span> bot.js control API (:5058)</span>
       <span class="s-pill" id="cp-loop"><span class="dot"></span> Skill loop</span>
     </div>
     <div class="panel-body" id="skill-body">
@@ -509,7 +577,7 @@ header h1 {
 // ── State ─────────────────────────────────────────────────────────
 let _tel  = {};
 let _evts = [];  // from /api/events  (agent events)
-let _bEvt = [];  // from :5057/events (bot.js relay events)
+let _bEvt = [];  // from bot.js's /events (relay events), via /bot/events
 let _botSt = null;
 let _logFilter = "all";
 
@@ -603,7 +671,7 @@ function renderThought() {
 // 3D scene isn't reloaded on every poll.
 let _viewerUrl = null;
 async function refreshViewer() {
-  const cfg = await fetchJson("http://127.0.0.1:5057/config");
+  const cfg = await fetchJson("/bot/config");
   const url = cfg && cfg.viewer_port ? `http://localhost:${cfg.viewer_port}/` : null;
   if (url === _viewerUrl) return;
   _viewerUrl = url;
@@ -633,7 +701,7 @@ function renderStatus() {
   // bot.js control API pill
   const botOk = bot && bot.ready;
   setPill("cp-bot", botOk ? "ok" : bot !== null ? "warn" : "bad",
-    "bot.js :5057: " + (bot ? (bot.ready ? "ready" : "spawning") : "unreachable"));
+    "bot.js :5058: " + (bot ? (bot.ready ? "ready" : "spawning") : "unreachable"));
 
   // Loop pill
   const loopOk = t && t.loop_state === "running";
@@ -729,10 +797,10 @@ async function poll() {
   if (tel)  _tel  = tel;
   if (evts) _evts = evts;
 
-  // Bot status + relay events directly from bot.js (:5057)
+  // Bot status + relay events from bot.js, through this server (it adds the token)
   const [botSt, botEvt] = await Promise.all([
-    fetchJson("http://127.0.0.1:5057/status"),
-    fetchJson("http://127.0.0.1:5057/events"),
+    fetchJson("/bot/status"),
+    fetchJson("/bot/events"),
   ]);
   _botSt = botSt;
   if (botEvt) _bEvt = botEvt;
@@ -746,7 +814,7 @@ async function poll() {
 
 // ── Server settings ───────────────────────────────────────────────
 async function loadServerConfig() {
-  const cfg = await fetchJson("http://127.0.0.1:5057/config");
+  const cfg = await fetchJson("/bot/config");
   if (!cfg) return;
   document.getElementById("srv-host").value = cfg.host || "localhost";
   document.getElementById("srv-port").value = cfg.port || 25565;
@@ -764,7 +832,7 @@ async function applyServer() {
   msg.style.color = "var(--text-dim)";
   msg.textContent = "";
   try {
-    const r = await fetch("http://127.0.0.1:5057/config", {
+    const r = await fetch("/bot/config", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ host, port }),
@@ -780,7 +848,7 @@ async function applyServer() {
     }
   } catch (e) {
     msg.style.color = "var(--error)";
-    msg.textContent = "Cannot reach bot.js control API (:5057) — is bot.js running?";
+    msg.textContent = "Cannot reach bot.js control API (:5058) — is bot.js running?";
   }
   btn.disabled = false;
   btn.textContent = "Reconnect";

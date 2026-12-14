@@ -637,6 +637,22 @@ class VtubeStudio(Module):
 
         if not enabled:
             self.signals.vts_state = "skipped"
+        self._announced = None
+
+    def _announce_status(self):
+        """Tell every client when the connection changes (v1.0.1): `vts_status` {state, detail,
+        connected} on the web socket, so a drop shows at once instead of on the next status read."""
+        now = (getattr(self.signals, "vts_state", None), getattr(self.signals, "vts_detail", "") or "",
+               bool(getattr(self.signals, "vts_ready", False)))
+        if now == getattr(self, "_announced", None):
+            return
+        self._announced = now
+        emit = getattr(self.signals, "broadcast_event", None)
+        if emit is not None:
+            try:
+                emit("vts_status", {"state": now[0], "detail": now[1], "connected": now[2]})
+            except Exception:
+                pass
 
     def _init_motion(self):
         """Motion state for compute_frame. Shared with modules/stage_motion.py, which drives the
@@ -690,6 +706,7 @@ class VtubeStudio(Module):
         self.signals.vts_state = "loading"
         self.signals.vts_detail = "reconnecting"
         self.signals.vts_ready = False
+        self._announce_status()
 
     async def connect_and_auth(self):
         self.session = "connecting"
@@ -705,10 +722,12 @@ class VtubeStudio(Module):
                     self._closed_logged = True
                     print(f"\033[93m{VTS_CLOSED_MSG}\033[0m")
                     hub_emit(self.signals, "vts", VTS_CLOSED_MSG, level="warn")
+                self._announce_status()
                 return False
             print(f"\033[91mVTube Studio: connection failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"connection failed: {e}", level="error")
             self.signals.vts_detail = str(e)[:60]
+            self._announce_status()
             return False
         self._closed_logged = False
         try:
@@ -753,7 +772,9 @@ class VtubeStudio(Module):
                     "ExpressionActivationRequest", {"expressionFile": f, "active": True}))
         self._reconnect_attempt = 0
         self.signals.vts_state = "ready"
+        self.signals.vts_detail = ""
         self.signals.vts_ready = True
+        self._announce_status()
         return True
 
     async def _reconnect(self):
@@ -774,6 +795,7 @@ class VtubeStudio(Module):
             self.session = "reconnecting"
             self.signals.vts_state = "loading"
             self.signals.vts_detail = f"reconnecting (retry in {RECONNECT_BACKOFF_S[min(self._reconnect_attempt, len(RECONNECT_BACKOFF_S) - 1)]}s)"
+            self._announce_status()
 
     async def load_hotkey_cache(self):
         try:

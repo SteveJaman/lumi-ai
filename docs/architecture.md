@@ -107,9 +107,12 @@ Prompter run loop (tick every 50ms)
                 → self_model.note_turn()
 ```
 
-After the reply lands in history, the web client sees it on its next
-`/api/history` poll (1.5s). If only the newest entry changed in place, the
-poll patches that one bubble instead of redrawing; see
+The history tells its listeners about every change (`signals._History`): the
+web server pushes `chat_message`, `chat_edit` (a reply streaming in, sentence by
+sentence, through `touched()`) and `chat_reset` over socket.io, and the Island
+bridge sends the same to the Island. The web chat patches that one bubble
+instead of redrawing; it reads `/api/history` only on entry, after a reset, and
+every 1.5s while the socket is down. See
 [Web server](#web-server-modulessocketiopy).
 
 ## Prompt assembly stack
@@ -601,7 +604,7 @@ local HTTP API:
  plugin/minecraft_bot.py ──HTTP──► sdk/examples/minecraft/bot.js ─────┘
   "MinecraftAgent": goal loop      "MinecraftBot": mineflayer, Voyager
   GAME_AGENT_MODEL picks goals     primitives, self-defense, events,
-  data/minecraft/*.json            order inbox, control API :5057
+  data/minecraft/*.json            order inbox, control API :5058
                                     │ Minecraft protocol  ├─ viewer :3000
                                     ▼                     └─ skin :3001
                               Minecraft world
@@ -872,10 +875,13 @@ Browser                         aiohttp app (:5000)
    │                                 │   web_voice_optin {enabled: true}
 ```
 
-- **Chat is polled, not pushed.** The browser polls `/api/history` every 1.5s
-  and `/api/status` every 2s. socket.io carries TTS audio to opted-in tabs
-  (plus legacy control events); the browser does not read chat from it.
-- **History is slimmed for polling.** `/api/history` returns attachments as
+- **Chat is pushed.** One history listener (`SocketIOServer._on_history`) sends
+  `chat_message` / `chat_edit` / `chat_reset`, one event per change, only for
+  messages the chat shows. The browser polls `/api/history` only while the
+  socket is down, and `/api/status` every 2s. `vts_status` is pushed when the
+  VTube Studio connection changes (`web/vts-fallback.js` shows her web avatar
+  in the chat while it's down).
+- **History is slimmed.** `/api/history` and the pushes return attachments as
   `{name, kind}` only. The extracted text stays on the server-side history
   entry for the prompter.
 - **JSON errors.** `_json_error_middleware` converts any unhandled exception

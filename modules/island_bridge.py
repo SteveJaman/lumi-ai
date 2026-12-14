@@ -76,6 +76,7 @@ from modules.workspace_hub import NotConnected, ProviderError
 MAX_CHAT_CHARS = 4000
 MAX_MESSAGE_CHARS = 2000        # per message sent to the island
 DEFAULT_CHAT_LIMIT = 40
+OLDER_N_OFFSET = 10 ** 12       # older (archived) messages get n = archive_id - this: below every live n
 MIN_SEND_GAP_S = 0.4
 MAX_CAPTURE_CHARS = 2000        # one quick-capture memory
 MAX_URL_CHARS = 2000
@@ -149,6 +150,8 @@ def visible(msg) -> bool:
 
 def shape(n: int, msg: dict) -> dict:
     out = {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
+    if msg.get("archive_id"):                        # where "Load older messages" starts (chat_archive.py)
+        out["aid"] = msg["archive_id"]
     if msg.get("speaker") == "shadow" and msg["role"] == "assistant":
         out["speaker"] = "shadow"                    # drawn as Lux (modules/duo.py)
     sticker = stickers.clean_sticker(msg.get("sticker"))
@@ -250,6 +253,20 @@ def install(signals, server=None, info=None) -> None:
         hist = list(signals.history)
         shown = [shape(i, m) for i, m in enumerate(hist) if visible(m)][-limit:]
         await send(ws, {"type": "chat", "id": data.get("id"), "messages": shown})
+
+    async def chat_history(ws, data):
+        """"Load older messages": the archived messages of the open channel before `before_id`
+        (modules/chat_archive.py), oldest first. Their `n` is below every live one (negative)."""
+        from modules import chat_archive
+        base = {"type": "chat_history", "id": data.get("id")}
+        try:
+            before = int(data.get("before_id"))
+            limit = max(1, min(int(data.get("limit") or 50), 200))
+        except (TypeError, ValueError):
+            return await send(ws, {**base, "ok": False, "error": "before_id must be a number."})
+        page = await asyncio.get_running_loop().run_in_executor(None, chat_archive.older, before, limit)
+        shown = [shape(m["archive_id"] - OLDER_N_OFFSET, m) for m in page["history"] if visible(m)]
+        await send(ws, {**base, "ok": True, "messages": shown, "has_more": page["has_more"]})
 
     async def chat_typing(ws, data):
         # You're typing in the Island chat: in Duo, Lumi and Lux hold their next line. No reply.
@@ -460,6 +477,7 @@ def install(signals, server=None, info=None) -> None:
     reg("get_weather", weather)
     reg("get_calendar", calendar)
     reg("get_chat", chat)
+    reg("chat_history", chat_history)
     reg("chat_send", chat_send)
     reg("chat_typing", chat_typing)
     reg("quick_capture", quick_capture)
@@ -488,6 +506,10 @@ def install(signals, server=None, info=None) -> None:
     def on_history(kind, start, msgs):
         if kind == "reset":
             push({"type": "chat_reset"})
+            return
+        if kind == "edit":                       # a reply streaming in, sentence by sentence
+            if msgs and visible(msgs[0]):
+                push({"type": "chat_edit", "message": shape(start, msgs[0])})
             return
         for offset, m in enumerate(msgs):
             if visible(m):

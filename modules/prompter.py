@@ -795,6 +795,9 @@ class _SpokenStream:
             self.prompter.signals.history.append(self.entry)
         else:
             self.entry["content"] = shown
+            touched = getattr(self.prompter.signals.history, "touched", None)
+            if touched:                                  # the chats show it as it streams
+                touched(self.entry)
 
 
 def _reply_entry(content, hers):
@@ -2671,7 +2674,8 @@ class Prompter:
         not from the last 30 s status push. None when the bot isn't in a
         world (a refused connection on 127.0.0.1 costs about a millisecond)."""
         try:
-            st = requests.get("http://127.0.0.1:5057/status", timeout=0.3).json()
+            from modules import mc_token
+            st = requests.get(f"{mc_token.BOT_API}/status", headers=mc_token.headers(), timeout=0.3).json()
         except Exception:
             return None
         if not st.get("ready"):

@@ -7,10 +7,10 @@ external platform integrations, state management, and rendering.
 **Note on security.** Prior to Phase 9 this file listed prompt
 injection, command execution, SDK auth, and memory poisoning as known
 gaps. All of those are now closed. See [security.md](security.md) for
-the current threat model and the guards that back it. One defensive gap
-is open: the Minecraft bot's control API on `:5057` is unauthenticated
-(see [Minecraft](#minecraft) below). Everything else here is
-architectural.
+the current threat model and the guards that back it. The last one, the
+Minecraft bot's unauthenticated control API, was closed in v1.0.1 (a token
+on every request; see [security.md](security.md#minecraft-bot-control-api)).
+Everything else here is architectural.
 
 ## Discord Voice Bridge (DAVE E2EE)
 
@@ -99,13 +99,11 @@ architectural.
 
 ## Web Client
 
-* **Chat is polled, not pushed.** New messages appear on the next
-  `/api/history` poll (up to 1.5 s late) and status on the next
-  `/api/status` poll (up to 2 s). socket.io carries only TTS audio to the
-  browser.
+* **Status is polled.** Chat is pushed over socket.io (v1.0.1), but status
+  still arrives on the next `/api/status` poll (up to 2 s).
 
-* **Only the last 100 messages are shown.** `/api/history` is capped at 100
-  entries per request; there is no "load older" in the chat view.
+* **"Load older" starts at v1.0.1.** The chat archive keeps every message from
+  then on; messages folded into the summary before it are gone.
 
 * **Replies are not streamed.** The chat client can patch the newest
   bubble in place, but the backend writes each reply to history once, when
@@ -118,11 +116,6 @@ architectural.
 
 * **Logout has no CSRF check.** `/auth/logout` doesn't verify origin or
   CSRF, so a cross-site page can sign you out. It cannot do anything else.
-
-* **Chat messages are emitted twice on the socket.** `/api/chat/send` emits
-  `web_message` and the history broadcaster emits it again. Harmless while
-  the browser ignores chat on the socket; it has to be fixed before chat
-  moves to socket.io.
 
 * **Browser support for voice and motion.** Hold-to-talk needs
   `MediaRecorder` (the button is disabled without it). The smooth mood-accent
@@ -149,12 +142,6 @@ architectural.
   the client may still be working.
 
 ## Minecraft
-
-* **The bot's control API has no authentication.** Anything that can
-  reach `127.0.0.1:5057`, including a web page in your browser, can make
-  `bot.js` run arbitrary JavaScript. Run `bot.js` only while using it.
-  Details and the planned fix are in
-  [security.md](security.md#minecraft-bot-control-api).
 
 * **No LLM-written skills.** Voyager's curriculum, action and critic
   agents are not used, because they need the OpenAI API. The game agent

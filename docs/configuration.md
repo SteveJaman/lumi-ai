@@ -313,7 +313,7 @@ after toggling. Nothing warns you if you flip it — the exposure is
 intentional and silent on the assumption that you meant it.
 
 The Minecraft tools are separate processes that do not read this flag.
-`plugin/mc_dashboard.py` (`:5002`), the `bot.js` control API (`:5057`) and
+`plugin/mc_dashboard.py` (`:5002`), the `bot.js` control API (`:5058`, token in `MC_API_TOKEN`) and
 its skin server (`:3001`) always bind to `127.0.0.1`. The live viewer
 (`:3000`, prismarine-viewer) binds to all interfaces and can't be configured
 otherwise. Set `VIEWER_PORT=0` to turn it off.

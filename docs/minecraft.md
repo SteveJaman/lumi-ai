@@ -65,7 +65,7 @@ down, and starts them again on the next boot while the switch stays on.
           ▼                                                                │
  plugin/minecraft_bot.py  (the game agent: "MinecraftAgent")  ─────────────┤
    decides what to do each tick, picks goals with GAME_AGENT_MODEL         │
-          │ HTTP :5057 (/status, /action, /directive)                      │
+          │ HTTP :5058 (/status, /action, /directive)                      │
           ▼                                                                │
  sdk/examples/minecraft/bot.js  (the body: "MinecraftBot")  ───────────────┘
    mineflayer + Voyager primitives, self-defense, events, order inbox
@@ -77,7 +77,7 @@ down, and starts them again on the next boot while the switch stays on.
 - **`bot.js` is the body.** It joins the world as `LumiBot` and does the
   physical work: walking, mining, crafting, building, fighting. It defends
   itself, reports events (a death, a boss kill, diamonds), takes orders from
-  your chat, and serves a local control API on `127.0.0.1:5057`.
+  your chat, and serves a local control API on `127.0.0.1:5058` (token required).
 - **`plugin/minecraft_bot.py` is the mind.** Every 4 seconds it reads the
   bot's state and decides what to do next. It picks goals with its own small
   model (`GAME_AGENT_MODEL`), so Lumi's chat model is never kept busy.
@@ -514,7 +514,7 @@ server, are in [the bot's README](../sdk/examples/minecraft/README.md#lumis-skin
 
 | Port | What | Reachable from |
 |---|---|---|
-| 5057 | `bot.js` control API | This PC only |
+| 5058 | `bot.js` control API (token required) | This PC only |
 | 3000 | Live viewer | All interfaces (prismarine-viewer can't be told otherwise) |
 | 3001 | Skin file | This PC only |
 | 4445/udp | Listens for "Open to LAN" announcements (receives only) | Your local network |
@@ -526,10 +526,10 @@ None of these go through the Cloudflare tunnel.
 
 ## Safety
 
-- The `bot.js` control API on `:5057` has **no authentication**. Anything on
-  this PC, including a web page in your browser, could run code in `bot.js`
-  or give her orders. Turn Minecraft AI off when you aren't using it. Details
-  and the planned fix are in [security.md](security.md#minecraft-bot-control-api).
+- The `bot.js` control API on `:5058` answers only Lumi: every request needs
+  her `MC_API_TOKEN` (made on first use, kept in `.env`), and web pages and
+  non-localhost hosts are refused. Details in
+  [security.md](security.md#minecraft-bot-control-api).
 - The Games page routes that start processes and send orders are host-only:
   someone using Lumi through the tunnel can't reach them.
 - In game, only the owner's wake-word messages are orders. Other players'
