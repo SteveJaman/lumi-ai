@@ -228,3 +228,11 @@ data/tasks/update_state.json.tmp
 
 # Copied in by .github/workflows/pages.yml at deploy time
 site/icon-*.png
+
+# Runtime state written while Lumi runs (your chats, screenshots, switches): never committed.
+data/tasks/claude_chat.json
+data/tasks/pet_settings.json
+data/tasks/screenshots/
+data/tasks/shadow_state.json
+data/tasks/signals/
+data/tasks/temporal_buffer.json

@@ -58,8 +58,10 @@ export async function mount(host) {
 
   const w = Math.max(200, host.clientWidth || 320);
   const h = Math.max(200, host.clientHeight || 360);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // Phones: no antialiasing and a lower pixel density, for battery (30 fps cap below).
+  const phone = window.matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: !phone, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 1.5));
   renderer.setSize(w, h);
   host.replaceChildren(renderer.domElement);
 
@@ -74,10 +76,12 @@ export async function mount(host) {
 
   let vrm = null;
   let alive = true;
+  let io = null;                                        // off-screen watcher, set below
   const dispose = () => {
     alive = false;
     renderer.setAnimationLoop(null);
     ro.disconnect();
+    io?.disconnect();
     document.removeEventListener('visibilitychange', onVis);
     renderer.dispose();
   };
@@ -135,11 +139,17 @@ export async function mount(host) {
     renderer.render(scene, camera);
   };
 
+  // Draw only while she can be seen: not in a hidden tab, not scrolled off screen.
+  let onScreen = true;
   const onVis = () => {
-    if (document.hidden) renderer.setAnimationLoop(null);
+    if (document.hidden || !onScreen) renderer.setAnimationLoop(null);
     else renderer.setAnimationLoop(frame);
   };
   document.addEventListener('visibilitychange', onVis);
+  io = 'IntersectionObserver' in window
+    ? new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (alive) onVis(); })
+    : null;
+  io?.observe(host);
   renderer.setAnimationLoop(frame);
   return dispose;
 }

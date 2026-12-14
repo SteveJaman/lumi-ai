@@ -134,3 +134,36 @@ def test_short_history_appends_as_before():
     sig.on_history_change = lambda kind, start, msgs: told.append((kind, start))
     sig.history.append({"role": "user", "content": "hi"})
     assert told[-1] == ("append", 0)
+
+
+# ── phones: avatar battery, tap to speak, the drawer ──
+import os as _os
+
+_WEB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "web")
+
+
+def _web(name):
+    return open(_os.path.join(_WEB, name), encoding="utf-8").read()
+
+
+def test_avatars_stop_drawing_when_hidden_or_off_screen_and_go_easy_on_phones():
+    for name in ("vrm-stage.js", "live2d-stage.js"):
+        js = _web(name)
+        assert "IntersectionObserver" in js and "visibilitychange" in js and "(pointer: coarse)" in js
+        assert "1.25" in js                                  # lower pixel density on phones
+        assert "io?.disconnect()" in js                      # cleaned up with the stage
+
+
+def test_phones_get_tap_to_speak_and_sound_unlocked_by_a_tap():
+    js = _web("app.js")
+    assert "'🎤 Tap to speak'" in js and "'⏹ Tap to send'" in js
+    assert "function unlockAudio()" in js and "_audioCtx.resume()" in js
+    assert "NotAllowedError" in js                           # blocked sound asks for a tap
+
+
+def test_phones_get_a_menu_drawer_and_44px_targets():
+    html, css, js = _web("index.html"), _web("style.css"), _web("app.js")
+    assert 'id="nav-toggle"' in html and 'aria-controls="nav"' in html
+    assert "body.nav-open .app > .sidebar .nav { display: flex; }" in css
+    assert "min-height: 44px !important" in css
+    assert "setNavDrawer(false);" in js                      # picking a page closes it
