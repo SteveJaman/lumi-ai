@@ -51,6 +51,8 @@ TOO_SHORT = ("Your response was too short. Expand on your thought to at least 3 
              "Carry on from where you stopped; don't repeat what you already said.")
 TOO_SHORT_REPLY = ("That was very short. Say a little more: a sentence or two, in your own voice. "
                    "Don't repeat what you said.")
+BACKCHANNEL_SHARE = 0.1   # of the turns with no question to answer: a 1-3 word reaction
+SNIPE_SHARE = 0.4         # a one-sentence snipe; the rest (about half) are 1-3 sentence replies
 MIN_MONOLOGUE = 3
 CLAPBACKS = 3          # direct clap-backs per message from you: they can argue a few rounds before it's your turn
 # (max sentences, max words) kept of each turn type. REPLY keeps 3 sentences, matching its prompt.
@@ -391,7 +393,9 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
         return MONOLOGUE
     if _is_question_to(last_message, speaker, last_speaker):
         return REPLY
-    return BACKCHANNEL if (random.random() if roll is None else roll) < 0.3 else SNIPE
+    # Mostly real replies (1-3 sentences); a one-line snipe now and then, a grunt rarely.
+    r = random.random() if roll is None else roll
+    return BACKCHANNEL if r < BACKCHANNEL_SHARE else SNIPE if r < BACKCHANNEL_SHARE + SNIPE_SHARE else REPLY
 
 
 def topic_line(topic: str) -> str:

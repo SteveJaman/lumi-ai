@@ -42,13 +42,14 @@ def sig(tmp_path, monkeypatch):
 def test_turn_type_heuristics():
     assert rm.decide_turn_type(0.8, None, "whatever", roll=0.0) == rm.SNIPE
     assert rm.decide_turn_type(0.0, 2, "ok", since_monologue=61, roll=0.0) == rm.MONOLOGUE
-    assert rm.decide_turn_type(0.0, 2, "ok", since_monologue=10, roll=0.9) == rm.SNIPE
+    assert rm.decide_turn_type(0.0, 2, "ok", since_monologue=10, roll=0.3) == rm.SNIPE
     assert rm.decide_turn_type(0.0, None, "Lux, what do you think?", speaker="shadow",
                                last_speaker="user") == rm.REPLY
     assert rm.decide_turn_type(0.0, None, "Lumi, what do you think?", speaker="shadow",
-                               last_speaker="user", roll=0.9) == rm.SNIPE     # not asked of her
-    assert rm.decide_turn_type(0.0, None, "nice.", roll=0.1) == rm.BACKCHANNEL
-    assert rm.decide_turn_type(0.0, None, "nice.", roll=0.5) == rm.SNIPE
+                               last_speaker="user", roll=0.3) == rm.SNIPE     # not asked of her
+    assert rm.decide_turn_type(0.0, None, "nice.", roll=0.05) == rm.BACKCHANNEL
+    assert rm.decide_turn_type(0.0, None, "nice.", roll=0.3) == rm.SNIPE
+    assert rm.decide_turn_type(0.0, None, "nice.", roll=0.6) == rm.REPLY        # about half: a real reply
 
 
 def test_pacing_moves_with_the_turns():

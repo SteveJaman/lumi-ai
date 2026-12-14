@@ -370,6 +370,14 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
             line = (again if again and not borrowed(again, signals, speaker) and not _is_filler(again)
                     else drop_borrowed(line, signals, speaker))
+        if not spoken_live and line and echoes_last(line, signals, speaker):
+            # The small model, told to be brief, parrots the last line back as a question.
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": "Don't hand her words back as a question. Give your own "
+                                                            "take in one or two finished sentences: answer it, tease "
+                                                            "her, or add something new."}]
+            again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, room_manager.REPLY)   # one or two sentences
+            line = again if again and not echoes_last(again, signals, speaker) and not _is_filler(again) else line
         if not spoken_live and line and trails_off(line):
             retry = messages + [{"role": "assistant", "content": line},
                                 {"role": "user", "content": "You trailed off. Say it as one finished sentence."}]
@@ -454,6 +462,21 @@ def repeats_self(line: str, signals, speaker: str, n: int = 6) -> str:
             if g in grams and sum(w not in _COMMON for w in g) >= 2:
                 return " ".join(g)
     return ""
+
+
+def echoes_last(line: str, signals, speaker: str) -> bool:
+    """"Lumi's beef bulgogi?": a short question that only hands the last line's words back."""
+    words = [w for w in _plain(line).split() if w not in _COMMON]
+    if not line.rstrip().endswith("?") or len(_plain(line).split()) > 9 or not words:
+        return False
+    for m in reversed(list(getattr(signals, "history", []) or [])):
+        if m.get("role") == "assistant" and speaker_of(m) == speaker:
+            return False                        # her own line came last
+        if m.get("role") in ("assistant", "user") and isinstance(m.get("content"), str):
+            theirs = set(_plain(m["content"]).split())
+            stems = {w.rstrip("s") for w in theirs}
+            return sum(w in theirs or w.rstrip("s") in stems for w in words) / len(words) >= 0.6
+    return False
 
 
 def drop_self_address(line: str, speaker: str) -> str:
