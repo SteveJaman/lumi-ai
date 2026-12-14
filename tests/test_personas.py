@@ -64,3 +64,27 @@ def test_listing_has_lumi_lux_and_yours(store):
     personas.create({"name": "Nova"})
     ids = [p["id"] for p in personas.listing()["personas"]]
     assert ids[:2] == ["lumi", "shadow"] and len(ids) == 3
+
+
+def test_lux_profile_is_her_file_in_sections_and_saves_back(store):
+    (store / "LUX.md").write_text("# Lux\n\nYou are Lux, {host}'s brat.\n\n## Who you are\n- Loud.\n- Keeps score.\n\n"
+                                  "## How you talk\nFast.\n\n## Duo Pacing\nskip_threshold_ms: 400\n", encoding="utf-8")
+    p = personas.lux_profile()
+    assert p["intro"] == "You are Lux, {host}'s brat."
+    assert [s["title"] for s in p["sections"]] == ["Who you are", "How you talk"]
+    assert p["pacing"] == "skip_threshold_ms: 400"
+    before = (store / "LUX.md").read_text(encoding="utf-8")
+    personas.save_lux_profile(p)                                      # unchanged: same file
+    assert (store / "LUX.md").read_text(encoding="utf-8") == before
+    p["sections"][1]["body"] = "Fast, and never quiet."
+    p["sections"].append({"title": "Her snacks", "body": "Strawberry everything."})
+    p["sections"].append({"title": "Duo Pacing", "body": "skip_threshold_ms: 0"})   # settings stay from disk
+    out = personas.save_lux_profile({**p, "backstory": "She came second."})
+    text = (store / "LUX.md").read_text(encoding="utf-8")
+    assert "## Her snacks\nStrawberry everything." in text and "skip_threshold_ms: 400" in text
+    assert "skip_threshold_ms: 0" not in text and out["backstory"] == "She came second."
+    assert "Fast, and never quiet." in shadow.persona_prompt("Anthony")
+    for bad in ({"intro": 1, "sections": []}, {"intro": "", "sections": []},
+                {"intro": "x", "sections": [{"title": "", "body": "y"}]}):
+        with pytest.raises(ValueError):
+            personas.save_lux_profile(bad)

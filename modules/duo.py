@@ -115,7 +115,7 @@ def attributed(history: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return out
 
 
-def transcript(history: List[Dict[str, Any]], host: str, n: int = 10, viewer: str = "") -> str:
+def transcript(history: List[Dict[str, Any]], host: str, n: int = 8, viewer: str = "") -> str:
     """The last n lines, each labelled with who said it and to whom; from `viewer`'s side
     ("You (to Lux): ...") when given."""
     lines = []
@@ -138,6 +138,11 @@ def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str
     note = f"The last line was said by {by}, to {to}."
     if last["by"] != "user":
         note += f" {by} said it, not {host}: answer {by} as {by}."
+    said = " ".join(last["text"].split())[:300]
+    # Build on it: the line just said is the one to answer, not the whole transcript again.
+    note += (f'\n{by} just said: "{said}"\nBuild on that line: answer what {by} actually said (her point, '
+             f"question or jab), then add one new thing of your own (a fact, a comeback, a question, a "
+             f"twist) so the conversation moves forward. Don't restate the conversation.")
     return note
 
 

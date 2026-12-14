@@ -268,6 +268,69 @@ def save_lux(body: Dict[str, Any]) -> Dict[str, Any]:
     return lux()
 
 
+# ---- Lux's profile: LUX.md in sections (the Lumi profile page's Lux tab) ----
+PROFILE_LIMITS = {"sections": 20, "title": 80, "body": 6000, "total": 30000}
+_HEAD = re.compile(r"(?m)^##\s+(.+?)\s*$")
+
+
+def lux_profile() -> Dict[str, Any]:
+    """LUX.md as {intro, sections: [{title, body}], pacing}, with her backstory and voice.
+    `pacing` is the `## Duo Pacing` settings block, kept as is."""
+    from modules import shadow
+    text = _read(shadow.PERSONA_PATH).replace("\r\n", "\n")
+    text = re.sub(r"^#\s+[^\n]*\n", "", text.lstrip(), count=1)          # the "# Lux" title
+    heads = list(_HEAD.finditer(text))
+    intro = text[:heads[0].start()] if heads else text
+    sections, pacing = [], ""
+    for i, h in enumerate(heads):
+        body = text[h.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)].strip("\n")
+        if h.group(1).strip().lower() == "duo pacing":
+            pacing = body.strip()
+        else:
+            sections.append({"title": h.group(1).strip(), "body": body.rstrip()})
+    return {"intro": intro.strip(), "sections": sections, "pacing": pacing,
+            "backstory": _read(shadow.LORE_PATH).strip(), "voice": shadow.voice_id()}
+
+
+def save_lux_profile(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Write LUX.md back from {intro, sections}; her Duo Pacing block stays as it is on disk.
+    backstory and voice are saved too when given."""
+    from modules import shadow
+    intro = body.get("intro", "")
+    sections = body.get("sections")
+    if not isinstance(intro, str) or not isinstance(sections, list):
+        raise ValueError("intro must be text and sections a list.")
+    if len(sections) > PROFILE_LIMITS["sections"]:
+        raise ValueError(f"At most {PROFILE_LIMITS['sections']} sections.")
+    parts, total = [], len(intro)
+    for sec in sections:
+        if not isinstance(sec, dict) or not isinstance(sec.get("title"), str) or not isinstance(sec.get("body"), str):
+            raise ValueError("Each section needs a title and a body.")
+        title = " ".join(sec["title"].split())
+        if not title:
+            raise ValueError("A section has no title.")
+        if len(title) > PROFILE_LIMITS["title"] or len(sec["body"]) > PROFILE_LIMITS["body"]:
+            raise ValueError(f"Section \"{title[:40]}\" is too long.")
+        if title.lower() == "duo pacing":
+            continue                                   # settings, kept from disk
+        total += len(sec["body"])
+        parts.append(f"## {title}\n{sec['body'].replace(chr(13), '').strip()}")
+    if total > PROFILE_LIMITS["total"]:
+        raise ValueError("Her profile is too long.")
+    if not intro.strip() and not parts:
+        raise ValueError("Lux needs a personality.")
+    pacing = _PACING.search(_read(shadow.PERSONA_PATH))
+    text = "# Lux\n\n" + intro.replace("\r", "").strip() + "\n\n" + "\n\n".join(parts) + "\n"
+    if pacing:
+        text += "\n" + pacing.group(0).strip() + "\n"
+    with _lock:
+        _write_text(shadow.PERSONA_PATH, text)
+    rest = {k: body[k] for k in ("backstory", "voice") if k in body}
+    if rest:
+        save_lux(rest)
+    return lux_profile()
+
+
 # ---- what the web app shows ----
 def _first_line(text: str) -> str:
     for line in (text or "").splitlines():
@@ -364,6 +427,15 @@ def register(router, server) -> None:
         return handler
 
     router.add_get("/api/personas", get_all)
+
+    async def get_lux_profile(request):
+        if not server._current_user(request):
+            return _json_error(401, "Not logged in.")
+        return web.json_response(await run(lux_profile))
+
+    router.add_get("/api/personas/shadow/profile", get_lux_profile)
+    router.add_post("/api/personas/shadow/profile",
+                    guarded(lambda _pid, b: (save_lux_profile(b), "Lux's profile was saved.")[1]))
     router.add_post("/api/personas", guarded(lambda _pid, b: f"{create(b)['name']} was added."))
     router.add_post("/api/personas/active", guarded(lambda _pid, b: set_active(str(b.get("id") or ""))))
     router.add_post("/api/personas/{pid}", guarded(lambda pid, b: (update(pid, b), "Saved.")[1]))
