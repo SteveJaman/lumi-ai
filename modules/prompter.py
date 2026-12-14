@@ -2185,6 +2185,9 @@ class Prompter:
             extra = room_manager.target_line("User")
             from constants import HOST           # in Duo the chat reply is always Lumi's
             extra += "\n" + duo.IDENTITY["lumi"].format(host=getattr(HOST, "name", "the user"))
+            note = duo.addressed_note(getattr(self, "_duo_order", []) or [], "lumi")
+            if note:                             # you named her alone, or Lux answered first
+                extra += "\n" + note
             if duo.stream_on():
                 from constants import HOST
                 extra += "\n" + room_manager.STREAM_TEXT.format(host=getattr(HOST, "name", "the user"))
@@ -2332,6 +2335,7 @@ class Prompter:
             if line and "lumi" not in order:
                 self._reply_posted = True
                 return line
+        self._duo_order = order                  # read by the Duo prompt lines in _run_chat_request
         if duo_room:
             # VAD skip: right after a monologue Lumi takes a beat before answering (LUMI.md
             # ## Duo Pacing); Lux, above, never waits.

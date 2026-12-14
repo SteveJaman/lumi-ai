@@ -435,9 +435,11 @@ class LocalAudioSink(voice_recv.AudioSink):
                 downsampled = samples[::3]
                 downsampled = [s / 32768.0 for s in downsampled]
 
+            from modules import stt_names
             segments, _ = await asyncio.get_running_loop().run_in_executor(
                 None, lambda: self.whisper_model.transcribe(
-                    downsampled, beam_size=5
+                    downsampled, beam_size=5, initial_prompt=stt_names.initial_prompt(),
+                    hotwords=stt_names.hotwords()
                 )
             )
             transcribed_text = " ".join(

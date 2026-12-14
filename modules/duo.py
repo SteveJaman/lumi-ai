@@ -105,6 +105,23 @@ def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str
         return fallback
 
 
+ADDRESSED_NOTE = {
+    "solo": ("{host} is talking to you, {name}, and only you: answer what {host} just asked. Don't comment "
+             "on {other}'s last line or talk to {other}; this reply is for {host}."),
+    "second": ("{host} asked both of you. {other} has already answered; now give {host} your own answer, "
+               "and react to {other}'s only if it fits."),
+}
+
+
+def addressed_note(order: List[str], speaker: str = "lumi") -> str:
+    """The line for her chat reply when you named who you were talking to ("" otherwise)."""
+    if not order or speaker not in order:
+        return ""
+    other = NAMES["lumi" if speaker == "shadow" else "shadow"]
+    kind = "solo" if order == [speaker] else "second" if order[-1] == speaker and len(order) > 1 else ""
+    return ADDRESSED_NOTE[kind].format(host=_host(), name=NAMES[speaker], other=other) if kind else ""
+
+
 def second_answer(signals, model: str, speaker: str, asked: str, chat_fn: Optional[Callable] = None,
                   block: bool = False) -> None:
     """You named both and both answer: the second one answers you too, after her sister."""
