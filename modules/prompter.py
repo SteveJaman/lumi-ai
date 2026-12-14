@@ -2182,6 +2182,8 @@ class Prompter:
             # Duo: who this reply is aimed at (modules/room_manager.py). You just spoke, so you.
             from modules import duo, room_manager
             extra = room_manager.target_line("User")
+            from constants import HOST           # in Duo the chat reply is always Lumi's
+            extra += "\n" + duo.IDENTITY["lumi"].format(host=getattr(HOST, "name", "the user"))
             if duo.stream_on():
                 from constants import HOST
                 extra += "\n" + room_manager.STREAM_TEXT.format(host=getattr(HOST, "name", "the user"))

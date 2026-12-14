@@ -334,12 +334,13 @@ def test_every_line_is_attributed_to_a_speaker_and_an_addressee(sig):
 
 
 def test_each_sister_sees_the_chat_from_her_own_side(sig):
-    lumi = duo.transcript(_talk(), "Anthony", viewer="lumi").splitlines()
-    assert lumi[0] == "Anthony (to both of you): hey both, how's it going?"
-    assert lumi[1] == "You (to Anthony): Fine. You look tired."
-    assert lumi[2] == "Lux (to you): she's lying, she's bored."
-    lux = duo.transcript(_talk(), "Anthony", viewer="shadow").splitlines()
-    assert lux[2] == "You (to Lumi): she's lying, she's bored." and lux[3].startswith("Anthony (to you):")
+    lumi = duo.transcript(_talk(), "Anthony", viewer="lumi", n=10).splitlines()
+    assert lumi[0] == "[Anthony]: hey both, how's it going?"
+    assert lumi[1] == "[Lumi]: Fine. You look tired."
+    assert lumi[2] == "[Lux]: she's lying, she's bored."
+    lux = duo.transcript(_talk(), "Anthony", viewer="shadow", n=10).splitlines()
+    assert lux == lumi                                           # the same names from either side
+    assert len(duo.transcript(_talk() * 3, "Anthony").splitlines()) == duo.CONTEXT_LINES == 4
 
 
 def test_the_last_line_note_names_the_real_speaker(sig):
@@ -357,7 +358,7 @@ def test_duo_lines_keep_who_they_were_for(sig):
     duo.after_reply(sig, "m", "Hi.", chat_fn=scripted(["Ugh, Lumi, stop being nice."], asked), block=True)
     assert sig.history[-1]["to"] in ("user", "lumi")
     assert "Lumi said it, not Anthony" in asked[0][1]["content"] or "said by Lumi" in asked[0][1]["content"]
-    assert "only the lines labelled Anthony are from Anthony" in asked[0][0]["content"]
+    assert "only [Anthony] lines are from Anthony" in asked[0][0]["content"]
 
 
 def test_lumi_reads_lux_as_lux_and_you_as_you(sig):
@@ -508,3 +509,73 @@ def test_each_line_is_asked_to_build_on_the_one_before(sig):
     assert "bratty little sister, loud" not in msgs[0]["content"]          # only her own persona
     lux = duo._messages("shadow", sig, "Go on.", rm.SNIPE, "Lumi")
     assert "dry, flat and unbothered" not in lux[0]["content"]
+
+
+def test_each_sister_knows_who_she_is(sig):
+    lumi = duo.persona("lumi", "Anthony")
+    assert ("You are Lumi. You are talking to your sister Lux and the user Anthony. DO NOT refer to yourself "
+            "as Lux. DO NOT refer to yourself in the third person. If you address Lux, start your sentence "
+            "with 'Lux,' not 'Lumi,'.") in lumi
+    assert "You are Lux. You are talking to your sister Lumi" in duo.persona("shadow", "Anthony")
+    _said(sig, "shadow", "Moments my ass. You're just boring.")
+    ask = duo._messages("lumi", sig, "Answer her.", rm.SNIPE, "Lux")[1]["content"]
+    assert "[Lux]: Moments my ass. You're just boring." in ask and ask.endswith("[Lumi]:")
+
+
+def test_she_does_not_talk_to_herself(sig):
+    assert duo.drop_self_address("Lumi, one moment?", "lumi") == "One moment?"
+    assert duo.drop_self_address("Lux, you're stalling.", "lumi") == "Lux, you're stalling."
+    assert duo.drop_self_address("Lux, you had one moment.", "shadow") == "You had one moment."
+    assert duo.drop_self_address("Lumi!", "lumi") == "Lumi!"                 # nothing left: kept
+    assert duo.clean("[Lumi]: Fine. [Lux]: no way", "lumi", "Anthony", rm.REPLY) == "Fine."
+
+
+def test_her_own_phrase_three_lines_running_is_redone(sig):
+    _said(sig, "shadow", "Lumi, you had one moment, and I had the whole dang decade.")
+    assert duo.repeats_self("You had one moment, and it was way back.", sig, "shadow") == "you had one moment"
+    assert duo.repeats_self("You had one moment, and it was way back.", sig, "lumi") == ""   # not hers
+    asked = []
+
+    def chat(m, on_text=None):
+        asked.append(m)
+        return type("R", (), {"content": "Admit it, my decade beats your single afternoon." if len(asked) > 1
+                              else "Lumi, you had one moment, and it was way back."})()
+    line = duo.say("shadow", sig, "m", "Answer Lumi.", chat, turn=rm.SNIPE, target="Lumi")
+    assert line == "Admit it, my decade beats your single afternoon."
+    assert 'You already said "' in asked[1][-1]["content"]
+
+
+def test_duo_lines_ask_ollama_for_new_words():
+    assert duo.PENALTIES["frequency_penalty"] == 0.5 and duo.PENALTIES["presence_penalty"] == 0.5
+
+
+def test_one_sister_at_a_time_and_dead_air_waits(capsys):
+    lock = rm.TurnLock()
+    assert lock.acquire("lumi") and lock.held()
+    assert not lock.acquire("shadow", timeout=0.05)                     # Lux can't start meanwhile
+    lock.release("shadow")                                              # not hers to release
+    assert lock.held()
+    lock.release("lumi")
+    assert not lock.held()
+    out = capsys.readouterr().out
+    assert "[Duo] Lock acquired by Lumi" in out and "[Duo] Lock released by Lumi" in out
+
+
+def test_urges_freeze_while_someone_speaks_and_both_reset(monkeypatch):
+    room = rm.RoomState()
+    room.urge.tick(0.0)
+    room.urge.tick(4.0, frozen=True)
+    assert room.urge.score == {"lumi": 0.0, "shadow": 0.0}             # Lumi talking: Lux's urge waits
+    room.urge.tick(8.0)
+    assert room.urge.score["shadow"] > 0
+    room.urge.score.update(lumi=0.9, shadow=0.85)
+    room.urge.reset_all()
+    assert room.urge.leader() is None                                   # Lux doesn't fire right after Lumi
+    room.user_spoke_at = time.time()
+    room.urge.score.update(lumi=0.9)
+    rm.TURN._lock.acquire()
+    try:
+        assert room.dead_air_due() is None                              # a line in progress: no dead air
+    finally:
+        rm.TURN._lock.release()
+    assert room.dead_air_due() == "lumi"

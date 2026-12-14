@@ -115,14 +115,13 @@ def attributed(history: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return out
 
 
-def transcript(history: List[Dict[str, Any]], host: str, n: int = 8, viewer: str = "") -> str:
-    """The last n lines, each labelled with who said it and to whom; from `viewer`'s side
-    ("You (to Lux): ...") when given."""
-    lines = []
-    for a in attributed(history)[-n:]:
-        who = "You" if viewer and a["by"] == viewer else _name(a["by"], host)
-        lines.append(f"{who} (to {_name(a['to'], host, viewer)}): {a['text'][:400]}")
-    return "\n".join(lines)
+CONTEXT_LINES = 4      # a 7B model stays on the exchange in front of it, not a long, muddled history
+
+
+def transcript(history: List[Dict[str, Any]], host: str, n: int = CONTEXT_LINES, viewer: str = "") -> str:
+    """The last n lines as "[Lux]: ...", "[Lumi]: ...", "[Anthony]: ..." (the speaker's real name,
+    hers included, so she never loses track of which lines were hers)."""
+    return "\n".join(f"[{_name(a['by'], host)}]: {a['text'][:400]}" for a in attributed(history)[-n:])
 
 
 def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str:
@@ -146,6 +145,15 @@ def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str) -> str
     return note
 
 
+IDENTITY = {
+    "lumi": ("You are Lumi. You are talking to your sister Lux and the user {host}. DO NOT refer to "
+             "yourself as Lux. DO NOT refer to yourself in the third person. If you address Lux, start "
+             "your sentence with 'Lux,' not 'Lumi,'."),
+    "shadow": ("You are Lux. You are talking to your sister Lumi and the user {host}. DO NOT refer to "
+               "yourself as Lumi. DO NOT refer to yourself in the third person. If you address Lumi, start "
+               "your sentence with 'Lumi,' not 'Lux,'."),
+}
+
 # Said positively: a small model copies words it's told not to use ("don't say X" primes X).
 VOICE = {
     "lumi": ("Your voice: dry, flat and unbothered. Plain statements, straight to the point, every "
@@ -155,6 +163,10 @@ VOICE = {
 }
 OWN_WORDS = ("Use your own words and start your line your own way, not the way {other} or anyone "
              "before you started theirs. Finish every sentence.")
+
+# Ollama sampling for Duo lines: new words instead of the same phrase three lines running. Only
+# here: code, JSON tool calls and chat replies repeat names and identifiers on purpose.
+PENALTIES = {"frequency_penalty": 0.5, "presence_penalty": 0.5, "repeat_penalty": 1.15}
 
 # Opening fillers. Lux may use them now and then; Lumi never does, and nobody opens the way a
 # recent line did (that's how one "Ehh, like," turned into every line starting with it).
@@ -193,9 +205,11 @@ def persona(speaker: str, host: str) -> str:
     return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} ({'your big sister' if speaker == 'shadow' else 'your little sister'}, a "
             f"separate voice). Speak only your own line as {NAMES[speaker]}. Never write {other}'s or "
             f"{host}'s lines. Talk to {other} directly, as \"you\": when the topic is which of you, "
-            f"it means you and {other}, not {host}. Call {host} by name or \"they\". Every line below is "
-            f"labelled with who said it and to whom; only the lines labelled {host} are from {host}. "
-            f"Never take {other} for {host} or answer {other}'s words as if {host} said them.\n\n"
+            f"it means you and {other}, not {host}. Call {host} by name or \"they\". Every line below "
+            f"starts with who said it: [{NAMES[speaker]}] lines are yours, [{other}] lines are {other}'s, "
+            f"and only [{host}] lines are from {host}. Never take {other} for {host} or answer {other}'s "
+            f"words as if {host} said them.\n\n"
+            f"{IDENTITY[speaker].format(host=host)}\n\n"
             f"{VOICE[speaker]} {OWN_WORDS.format(other=other)}")
 
 
@@ -205,9 +219,11 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     max_sentences, max_words = room_manager.LIMITS.get(turn) or room_manager.LIMITS[room_manager.REPLY]
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     own = r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "shadow" else r"lumi"
-    t = re.sub(rf"^\s*\**{own}\**\s*:\s*", "", t, flags=re.I)
+    t = re.sub(rf"^\s*[\[*]*{own}[\]*]*\s*:\s*", "", t, flags=re.I)        # "Lumi:", "[Lumi]:"
+    t = re.sub(r"^\s*\(you are (?:writing|generating) this line\)\s*", "", t, flags=re.I)
     others = [re.escape(host), r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "lumi" else r"lumi"]
-    t = re.split(rf"(?:^|\n)\s*\**(?:{'|'.join(others)})\**\s*:", t, flags=re.I)[0]
+    who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
+    t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = " ".join(t.split()).strip('"“” ')
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
@@ -264,7 +280,8 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
     ask = room_manager.TURN_TEXT.get(turn, room_manager.TURN_TEXT[room_manager.REPLY])
     return [{"role": "system", "content": system},
             {"role": "user", "content": f"The conversation so far:\n{transcript(history, host, viewer=speaker)}\n\n"
-                                        f"{last_line_note(history, host, speaker)}\n{instruction} {ask}"}]
+                                        f"{last_line_note(history, host, speaker)}\n{instruction} {ask}\n\n"
+                                        f"Write only your next line, as {NAMES[speaker]}:\n[{NAMES[speaker]}]:"}]
 
 
 def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[Callable] = None,
@@ -310,7 +327,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             from modules.llm_providers import chat_sync
             n = _NUM_PREDICT.get(turn, 110)
             chat_fn = lambda m, on_text=None: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
-                                                         options={"temperature": 0.9, "num_predict": n},
+                                                         options={"temperature": 0.9, "num_predict": n, **PENALTIES},
                                                          on_text=on_text)
         try:
             resp = chat_fn(messages, on_text=on_text) if on_sentence else chat_fn(messages)
@@ -333,6 +350,16 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
         spoken_live = turn not in (room_manager.SNIPE, room_manager.REPLY)   # backchannel, or a monologue already spoken
         if not spoken_live and line:
             line = strip_tics(line, speaker, signals)
+            line = drop_self_address(line, speaker)
+        if not spoken_live and line and not borrowed(line, signals, speaker) and repeats_self(line, signals, speaker):
+            # Her own phrase again ("you had one moment" three lines running): once more, new words.
+            phrase = repeats_self(line, signals, speaker)
+            retry = messages + [{"role": "assistant", "content": line},
+                                {"role": "user", "content": f"You already said \"{phrase}\". Say something new, "
+                                                            "in different words, starting differently."}]
+            again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
+            line = (again if again and not repeats_self(again, signals, speaker) and not _is_filler(again)
+                    else " ".join(s for s in _split(line) if not repeats_self(s, signals, speaker)).strip())
         if not spoken_live and line and not copies_recent(line, signals) and borrowed(line, signals, speaker):
             # Her sister's phrase (or her opener) again: ask once for her own words, else cut those sentences.
             phrase = borrowed(line, signals, speaker)
@@ -412,6 +439,32 @@ def borrowed(line: str, signals, speaker: str = "", n: int = 6) -> str:
             if g in grams and sum(w not in _COMMON for w in g) >= 2:
                 return " ".join(g)
     return ""
+
+
+def repeats_self(line: str, signals, speaker: str, n: int = 6) -> str:
+    """Four words in a row (two not small words) from one of her own recent lines. "" if none."""
+    words = _plain(line).split()
+    for m in list(getattr(signals, "history", []) or [])[-n:]:
+        if m.get("role") != "assistant" or speaker_of(m) != speaker:
+            continue
+        mine = _plain(m.get("content")).split()
+        grams = {tuple(mine[i:i + 4]) for i in range(len(mine) - 3)}
+        for i in range(len(words) - 3):
+            g = tuple(words[i:i + 4])
+            if g in grams and sum(w not in _COMMON for w in g) >= 2:
+                return " ".join(g)
+    return ""
+
+
+def drop_self_address(line: str, speaker: str) -> str:
+    """"Lumi, one moment?" from Lumi: she doesn't talk to herself. Her own name as the opening
+    address is dropped (kept if nothing would be left)."""
+    own = r"(?:lux|shadow)" if speaker == "shadow" else r"lumi"
+    m = re.match(rf"^\s*(?:hey\s+|oh\s+)?{own}\s*[,!?.:]+\s*", line or "", re.I)
+    if not m:
+        return line
+    rest = line[m.end():]
+    return rest[:1].upper() + rest[1:] if len(rest.split()) >= 2 else line
 
 
 def drop_borrowed(line: str, signals, speaker: str = "") -> str:
@@ -656,12 +709,19 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
         if stream and room.winding_down():
             instruction = f"{instruction} {room_manager.WIND_DOWN_TEXT.format(host=_host())}"
             turn, target = room_manager.SNIPE, "User"
-        if turn == room_manager.MONOLOGUE:
-            line = _monologue(signals, speaker, model, instruction, chat_fn, target, alive)
-        else:
-            line = say(speaker, signals, model, instruction, chat_fn, turn=turn, target=target)
+        if not room_manager.TURN.acquire(speaker):
+            break
+        try:
+            if turn == room_manager.MONOLOGUE:
+                line = _monologue(signals, speaker, model, instruction, chat_fn, target, alive)
+            else:
+                line = say(speaker, signals, model, instruction, chat_fn, turn=turn, target=target)
+                if line and alive():
+                    post(signals, speaker, line, to=target)
             if line and alive():
-                post(signals, speaker, line, to=target)
+                _wait_quiet(signals, alive)        # held until her line has been spoken
+        finally:
+            room_manager.TURN.release(speaker)
         if not line or not alive():
             break
         room.note_line(speaker, line, turn, overlapped=overlapped, target=target)
