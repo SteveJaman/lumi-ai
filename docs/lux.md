@@ -12,7 +12,15 @@ is there. In **Duo**:
 
 - You message them both; Lumi answers, Lux answers after her, and about half the time Lumi
   comes back once more.
-- Start a message with her name ("lux, rate my code") and only she answers.
+- **Name one of them** anywhere in your message ("lux, rate my code", "I love Lumi's hair") and
+  only she answers: no chime-in, no comeback, and the other one doesn't fill the next minute's
+  quiet.
+- **Name both** ("Lumi and Lux, who's the better cook?") and both answer, in the order you named
+  them. "Lux, tell Lumi ..." has Lux answer and Lumi answer back; comparing them ("Lux cooks
+  better than Lumi") gets both. Anything else with both names is judged by one short model call
+  that reads the sentence (`duo.judge`); the log says who answers (`[Duo] both named; ...`).
+- Speech recognition is told their names (`modules/stt_names.py`), so "Lumi and Lux" isn't
+  heard as "okay, let me".
 - **Let them talk** (or `!duo <topic>`) has the two of them go back and forth for six lines.
   Speaking or typing cuts in; `!duo stop` ends it.
 
@@ -63,13 +71,19 @@ and `LUX.md` (0). That section is left out of Lux's prompt.
 
 With three of you in one chat, every line is attributed before either sister sees it
 (`duo.attributed`): who said it (you, Lumi or Lux) and who it was for. Duo lines keep their
-target on the chat entry (`to`). Your messages are read for a name ("Lux, ..." is to her; no
-name in Duo is to both of them). Lumi's own replies are to you. Each sister sees the
-conversation from her side:
+target on the chat entry (`to`). Your messages are read for a name (only Lux's is to her, only
+Lumi's to her; no name in Duo is to both of them). Lumi's own replies are to you. Each sister
+sees the last four lines, each starting with who said it, plus a note on who spoke last and the
+line she should build on:
 
-    Anthony (to both of you): what are you two arguing about?
-    You (to Anthony): A technical discussion.
-    Lux (to you): she's lying, she's bored.
+    [Anthony]: what are you two arguing about?
+    [Lumi]: A technical discussion.
+    [Lux]: she's lying, she's bored.
+
+Her prompt says who she is ("You are Lumi. You are talking to your sister Lux and the user
+Anthony ..."). Only one of them is active at a time: a turn lock is held from writing a line
+until it has been spoken (`[Duo] Lock acquired by Lumi` / `released`), and the urge to speak
+doesn't build meanwhile.
 
 She also gets a note on who spoke last and to whom ("The last line was said by Lux, to you.
 Lux said it, not Anthony"). In Lumi's own replies, Lux's lines read "(Lux, your little sister,
@@ -93,9 +107,11 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - **Dead air.** Twenty seconds without anyone talking and one of them starts, about what just
   happened or a new topic, and the other may answer. After a wound-down exchange the wait is a
   minute. If you ignore two in a row, they wait for you.
-- **Asking Lux.** A message to her goes to her even after a filler word ("well Lux, ...",
-  "so lux what..."). A real question gets a real answer, and her backstory comes from her lore
-  (`LUX_LORE.md`). Your message ends whatever they were in the middle of.
+- **Asking Lux.** A message naming only her goes to her, wherever her name is ("well Lux, ...",
+  "what do you think, lux?"). A real question gets a real answer, and her backstory comes from
+  her lore (`LUX_LORE.md`). Your message ends whatever they were in the middle of.
+- **Her profile.** The web **Profiles** page has a Lumi / Lux switch; Lux's tab edits `LUX.md` in
+  sections (add or remove them), her backstory and her voice. Her Duo Pacing settings are kept.
 - **They look at you.** Once the other sister has spoken, a line is aimed at you half the time
   and at her the rest. The prompt tells them to use you to back them up, or as a prop.
 - **One topic.** `[Current Topic: ...]` is what you last said, or what one of them explicitly
