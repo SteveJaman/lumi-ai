@@ -383,6 +383,10 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -
                 system += "\n\n" + block
         except Exception:
             pass
+    from modules import autonomy                    # how she feels about her sister (Milestone 4)
+    feel = autonomy.prompt_lines(speaker)
+    if feel:
+        system += "\n\n" + feel
     if target:
         system += "\n\n" + room_manager.target_line(target)
     if stream_on():
@@ -833,7 +837,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
             # On stream nobody talks over the other: the last line is heard to the end, then a beat.
             if not _wait_quiet(signals, alive):
                 break
-            if stream and not _pause(room.line_gap(), alive):
+            if stream and not _pause(room.line_gap(speaker=speaker), alive):
                 break
         else:
             overlapped = _busy(signals)

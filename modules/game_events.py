@@ -142,6 +142,10 @@ class Commentator:
         from modules.prompter import _clean_reply, limit_sentences
         from modules.speech_filter import strip_slurs
         messages = build_messages(get_chat_system_prompt(), ev, self.recent[-4:])
+        from modules import autonomy                 # the event through her own state (Milestone 4)
+        note = autonomy.game_reaction(ev)
+        if note:
+            messages[0]["content"] += "\n" + note
         try:
             if self.chat_fn is not None:
                 resp = self.chat_fn(messages)

@@ -187,6 +187,8 @@ class RoomState:
     def note_line(self, speaker: str, text: str, turn: str = "", overlapped: bool = False,
                   now: Optional[float] = None, target: str = "") -> None:
         """A line was said (by "user", "lumi" or "shadow") with this turn type."""
+        from modules import autonomy                 # how the one who heard it feels (Milestone 4)
+        autonomy.observe(speaker, text, target)
         now = time.time() if now is None else now
         with self.lock:
             self.heat = min(1.0, self.heat * 0.6 + hostility(text))
@@ -241,10 +243,14 @@ class RoomState:
     # ---- what to do next ----
     def decide_turn_type(self, speaker: str, roll: Optional[float] = None,
                          now: Optional[float] = None) -> str:
+        weights = None
+        if roll is None:                             # her feelings and prosody weight a free choice
+            from modules import autonomy
+            weights = autonomy.turn_weights(speaker)
         return decide_turn_type(self.heat, self.banter_budget, self.last_text, speaker=speaker,
                                 last_speaker=self.last_speaker, last_turn=self.last_turn,
                                 since_monologue=(time.time() if now is None else now) - self.last_monologue_at,
-                                roll=roll)
+                                roll=roll, weights=weights)
 
     def decide_target(self, speaker: str, roll: Optional[float] = None) -> str:
         """User right after you spoke; after the other sister, a stream's attention span: you
@@ -253,7 +259,11 @@ class RoomState:
         if last in ("", "user") or last == speaker:
             return "User"
         other = "Lux" if speaker == "lumi" else "Lumi"
-        return "User" if (random.random() if roll is None else roll) < USER_SHARE else other
+        share = USER_SHARE
+        if roll is None:                             # provoke/comfort aims at her sister, ignore at you
+            from modules import autonomy
+            share = autonomy.user_share(speaker, USER_SHARE)
+        return "User" if (random.random() if roll is None else roll) < share else other
 
     # ---- the stream room ----
     @property
@@ -283,8 +293,13 @@ class RoomState:
         last = self.extra_said[-1] if self.extra_said else 0.0
         return not self.over_budget(now) and now - last >= CHIME_COOLDOWN_S
 
-    def line_gap(self, rng: Optional[random.Random] = None) -> float:
-        return (rng or random).uniform(*LINE_GAP_S)
+    def line_gap(self, rng: Optional[random.Random] = None, speaker: str = "") -> float:
+        """The beat before the next line; her own prosody pause stretches or shortens it."""
+        gap = (rng or random).uniform(*LINE_GAP_S)
+        if speaker:
+            from modules import autonomy
+            gap *= autonomy.gap_scale(speaker)
+        return gap
 
     def wraps_up_early(self, roll: Optional[float] = None) -> bool:
         """Past two lines without you an exchange may end (1 - CONTINUE_CHANCE each line): the
@@ -389,7 +404,8 @@ def _is_question_to(text: str, speaker: str, last_speaker: str) -> bool:
 
 def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: str, *,
                      speaker: str = "shadow", last_speaker: str = "", last_turn: str = "",
-                     since_monologue: float = 1e9, roll: Optional[float] = None) -> str:
+                     since_monologue: float = 1e9, roll: Optional[float] = None,
+                     weights: Optional[dict] = None) -> str:
     """BACKCHANNEL (1-3 words), SNIPE (1 sentence), MONOLOGUE (3-6 sentences) or REPLY (normal)."""
     if heat > 0.7:
         return SNIPE
@@ -401,7 +417,16 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
         return REPLY
     # Mostly real replies (1-3 sentences); a one-line snipe now and then, a grunt rarely.
     r = random.random() if roll is None else roll
-    return BACKCHANNEL if r < BACKCHANNEL_SHARE else SNIPE if r < BACKCHANNEL_SHARE + SNIPE_SHARE else REPLY
+    b, s = BACKCHANNEL_SHARE, SNIPE_SHARE
+    if weights:                                      # autonomy.turn_weights: her intent and prosody
+        b, s = b * weights.get("backchannel", 1.0), s * weights.get("snipe", 1.0)
+        rep = (1.0 - BACKCHANNEL_SHARE - SNIPE_SHARE) * weights.get("reply", 1.0)
+        total = b + s + rep
+        if total > 0:
+            b, s = b / total, s / total
+        else:
+            b, s = BACKCHANNEL_SHARE, SNIPE_SHARE
+    return BACKCHANNEL if r < b else SNIPE if r < b + s else REPLY
 
 
 def topic_line(topic: str) -> str:

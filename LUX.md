@@ -66,3 +66,12 @@ You are a brat.
 Read by modules/room_manager.py, not part of her prompt: Lux answers the moment you go quiet.
 
 - skip_threshold_ms: 0
+
+## Prosody
+
+How she sounds in Duo (modules/prosody.py): `pace` 0.7-1.4, `pause_ms` before her lines
+0-1500, `backchannel_rate` 0-1 (how often she grunts a 1-3 word reaction).
+
+- pace: 1.1
+- pause_ms: 180
+- backchannel_rate: 0.4
