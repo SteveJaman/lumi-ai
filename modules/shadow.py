@@ -8,8 +8,8 @@
   It's one short call after Lumi's reply is written (never while she generates), with a
   cooldown, never in Gaming Mode, and spoken in Lux's own voice between or after Lumi's
   sentences (TTS takes it from the same queue, so voices never overlap).
-- While Lux is on: her voice (when one is set) speaks every line, Lumi Island switches to
-  a red-dark accent and tints the floating pet, and VTube Studio tints the model red.
+- While Lux is on: her voice (when one is set) speaks every line, and Lumi Island switches to
+  a red-dark accent and tints the floating pet. VTube Studio is not tinted.
 
 State: data/tasks/shadow_state.json {"active", "voice", "chance", "cooldown_s"}.
 `LUMI_SHADOW_INTERJECT=0` turns interjections off.
@@ -32,7 +32,6 @@ PERSONA_PATH = os.path.join(WORKSPACE_ROOT, "LUX.md")
 LORE_PATH = os.path.join(WORKSPACE_ROOT, "LUX_LORE.md")
 DEFAULTS = {"active": False, "duo": False, "voice": "", "chance": 0.05, "cooldown_s": 180}
 MODES = ("lumi", "duo", "shadow")             # who is in the chat: her, both, her other half
-TINT = {"r": 255, "g": 90, "b": 100}          # VTube Studio tint while Lux is on
 MAX_WORDS = 30
 
 _lock = threading.Lock()
@@ -136,12 +135,6 @@ def _apply_look(on: bool) -> None:
     if push:
         try:
             push(state_message())
-        except Exception:
-            pass
-    vts = _hooks.get("vts")
-    if vts is not None:
-        try:
-            vts.API.color_tint(TINT if on else None)
         except Exception:
             pass
 

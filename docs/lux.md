@@ -155,7 +155,7 @@ wings, and an oversized black "ALLIUM" jacket over a white shirt and red tie. Lu
 While she's on, chat turns use her persona as the system prompt. The model doesn't change:
 whatever the router picked for that message answers, so nothing extra loads into VRAM. Agent
 mode keeps Lumi's rules. The Island takes a red-dark accent, the floating pet turns red, and
-VTube Studio tints the model red (`ColorTintRequest`, undone when she's off).
+VTube Studio is not tinted (no `ColorTintRequest`); the model keeps its own colours.
 
 ## Interjections
 
