@@ -168,6 +168,15 @@ else:
     _ACCESS_CSRF = "access_csrf"
 
 
+def _chat_mode() -> str:
+    """Who's in the chat: "lumi", "duo" or "shadow" (Lux) (modules/shadow.mode)."""
+    try:
+        from modules import shadow
+        return shadow.mode()
+    except Exception:
+        return "lumi"
+
+
 def _thinking_speaker(signals) -> str:
     """Who is generating right now ("lumi" / "shadow"; "" when nobody): the Duo line being
     written, else whoever answers you (Lux while her switch is on). Additive to /api/status."""
@@ -649,6 +658,10 @@ class SocketIOServer:
         from modules.stage_motion import StageMotion
         self._stage_motion = StageMotion(signals)
         self._stage_subscribers = set()
+        # Lux's own face in the web fallback (two slots): her motion, her subscribers, her event.
+        self._stage_motion_lux = StageMotion(signals, persona="lux")
+        self._stage_subscribers_lux = set()
+        self._stage_motion.alone = lambda: not self._stage_subscribers_lux
         self._register_socket_events()
         from modules import workspace as _workspace_pane
         _workspace_pane.install(self)           # split view: terminal_output / browser_frame
@@ -1164,6 +1177,10 @@ class SocketIOServer:
             "ai_thinking":  bool(getattr(signals, "AI_thinking", False)
                                  or getattr(signals, "duo_thinking", "")),
             "thinking_speaker": _thinking_speaker(signals),
+            "chat_mode":    _chat_mode(),
+            "vts_lux":      {"state": getattr(signals, "vts_lux_state", None),
+                             "detail": getattr(signals, "vts_lux_detail", "") or "",
+                             "connected": bool(getattr(signals, "vts_lux_ready", False))},
             "ai_speaking":  bool(getattr(signals, "AI_speaking", False)),
             "history_len":  len(getattr(signals, "history", [])),
             "boot":        _boot_block(self.signals), 
@@ -3328,19 +3345,23 @@ class SocketIOServer:
     async def _stage_loop(self):
         """Face frames for the Stages that asked for them, 20 a second. Idle (no subscribers) it
         does no motion work at all."""
+        streams = ((self._stage_motion, self._stage_subscribers, "avatar_frame"),
+                   (self._stage_motion_lux, self._stage_subscribers_lux, "avatar_frame_lux"))
         while not self.signals.terminate:
-            if self._stage_subscribers:
+            for motion, subscribers, event in streams:
+                if not subscribers:
+                    continue
                 try:
-                    frame = self._stage_motion.frame()
+                    frame = motion.frame()
                     payload = {"t": time.time(), "p": {k: round(float(v), 4) for k, v in frame.items()}}
                 except Exception:
                     payload = None
                 if payload:
-                    for sid in list(self._stage_subscribers):
+                    for sid in list(subscribers):
                         try:
-                            await self.sio.emit("avatar_frame", payload, to=sid)
+                            await self.sio.emit(event, payload, to=sid)
                         except Exception:
-                            self._stage_subscribers.discard(sid)
+                            subscribers.discard(sid)
             await self.sio.sleep(0.05)
 
     async def _curiosity_loop(self):
@@ -3397,6 +3418,11 @@ class SocketIOServer:
         sess = await self.sio.get_session(sid)
         return bool(sess and sess.get("user") and sess.get("is_local"))
 
+    def _stage_subs_for(self, data):
+        """The Stage subscriber set for {who}: Lux's face, else Lumi's (old clients send nothing)."""
+        lux = isinstance(data, dict) and data.get("who") == "lux"
+        return self._stage_subscribers_lux if lux else self._stage_subscribers
+
     def _register_socket_events(self):
         sio = self.sio
         signals = self.signals
@@ -3404,7 +3430,7 @@ class SocketIOServer:
         @sio.event
         async def avatar_stage_on(sid, data=None):
             if await self._host_session(sid):
-                self._stage_subscribers.add(sid)
+                self._stage_subs_for(data).add(sid)
 
         @sio.event
         async def set_do_not_disturb(sid, data=None):
@@ -3416,13 +3442,15 @@ class SocketIOServer:
 
         @sio.event
         async def avatar_stage_off(sid, data=None):
-            self._stage_subscribers.discard(sid)
+            self._stage_subs_for(data).discard(sid)
 
         @sio.event
         async def avatar_touch(sid, data=None):
             if not await self._host_session(sid) or not isinstance(data, dict):
                 return
-            reaction = self._stage_motion.touch(str(data.get("zone", "")), str(data.get("action", "")))
+            lux = data.get("who") == "lux"
+            motion = self._stage_motion_lux if lux else self._stage_motion
+            reaction = motion.touch(str(data.get("zone", "")), str(data.get("action", "")))
             if reaction is not None:
                 from modules import mood_engine
                 action = str(data.get("action", ""))
@@ -3432,6 +3460,7 @@ class SocketIOServer:
                     mood_engine.record("touch_pat")
                 await sio.emit("avatar_reaction", {
                     "emotion": reaction.emotion, "flinch": reaction.flinch, "say": reaction.say,
+                    "who": "lux" if lux else "lumi",
                 }, to=sid)
 
         @sio.event

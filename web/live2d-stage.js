@@ -14,9 +14,14 @@
    "drag" (sent as avatar_touch); the reply's flinch plays here as a
    decaying nudge on top of the frames.
 
-   mount(host, { socket }) -> a cleanup function, or null when there is
-   no Live2D model configured (the caller then tries the VRM stage).
+   mount(host, { socket, who, scene }) -> a cleanup function, or null when
+   there is no Live2D model configured (the caller then tries the VRM stage).
    With a model but no Cubism Core, the host says what to download.
+   who: "lumi" (default) or "lux" (her own model, frames and touches).
+   scene: an element several models share (two-slot fallback). The Live2D
+   plugin keeps one global shader set tied to the first WebGL context, so a
+   second canvas can't draw: every model in a scene is drawn on that
+   element's one canvas, each fitted to its own host's box.
    ============================================================ */
 
 const VENDOR = '/web/vendor';
@@ -67,12 +72,104 @@ function loadLibs() {
   return libsReady;
 }
 
+// ---- one Pixi canvas per scene element; each model draws in its own host's box ----
+const scenes = new Map();       // scene element -> Scene
+
+class Scene {
+  constructor(el, PIXI) {
+    this.el = el;
+    this.models = new Set();     // {model, host}
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'live2d-scene';
+    this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.append(this.canvas);
+    this.app = new PIXI.Application({
+      view: this.canvas,
+      backgroundAlpha: 0,
+      antialias: !PHONE,                                 // phones: battery first
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio || 1, PHONE ? 1.25 : 1.5),
+      resizeTo: el,
+    });
+    this.app.ticker.maxFPS = FPS;
+    // resizeTo only follows the window; the panel also grows when a second sister's slot opens.
+    this.ro = new ResizeObserver(() => { this.app.resize(); this.fitAll(); });
+    this.ro.observe(el);
+    // Draw only while it can be seen: not in a hidden tab, not scrolled off screen.
+    this.onScreen = true;
+    this.onVis = () => { if (document.hidden || !this.onScreen) this.app.ticker.stop(); else this.app.ticker.start(); };
+    document.addEventListener('visibilitychange', this.onVis);
+    this.io = 'IntersectionObserver' in window
+      ? new IntersectionObserver(([e]) => { this.onScreen = e.isIntersecting; this.onVis(); })
+      : null;
+    this.io?.observe(el);
+  }
+
+  // The model's natural size fitted into its host's box, in this canvas's coordinates. Measured
+  // from originalWidth, not model.width: that already includes the last scale.
+  fit(entry) {
+    const { model, host } = entry;
+    const box = host.getBoundingClientRect(), root = this.el.getBoundingClientRect();
+    const x0 = box.left - root.left, y0 = box.top - root.top;
+    const bw = model.internalModel.originalWidth, bh = model.internalModel.originalHeight;
+    const scale = Math.min(box.width / bw, box.height / bh) * 0.95;
+    if (!(scale > 0)) return;
+    model.scale.set(scale);
+    model.x = x0 + (box.width - bw * scale) / 2;
+    model.y = y0 + (box.height - bh * scale) / 2;
+  }
+
+  fitAll() { for (const entry of this.models) this.fit(entry); }
+
+  add(entry) {
+    this.models.add(entry);
+    this.app.stage.addChild(entry.model);
+    this.ro.observe(entry.host);
+    this.fit(entry);
+  }
+
+  remove(entry) {
+    this.models.delete(entry);
+    this.ro.unobserve(entry.host);
+    this.app.stage.removeChild(entry.model);
+    entry.model.destroy({ children: true });
+    if (!this.models.size) this.destroy();
+    else this.fitAll();
+  }
+
+  destroy() {
+    scenes.delete(this.el);
+    this.io?.disconnect();
+    this.ro.disconnect();
+    document.removeEventListener('visibilitychange', this.onVis);
+    this.app.destroy(true, { children: true });
+  }
+}
+
+function sceneFor(el, PIXI) {
+  let scene = scenes.get(el);
+  if (!scene) { scene = new Scene(el, PIXI); scenes.set(el, scene); }
+  return scene;
+}
+
+function setNote(host, text) {
+  let p = host.querySelector(':scope > .stage-note');
+  if (!p) { p = Object.assign(document.createElement('p'), { className: 'stage-note' }); host.append(p); }
+  p.textContent = text;
+  return p;
+}
+
 export async function mount(host, opts = {}) {
   if (!host) return null;
   const socket = opts.socket || null;
+  // Whose face: Lumi's (the default, unchanged routes and events) or Lux's own (two-slot fallback).
+  const who = opts.who === 'lux' ? 'lux' : 'lumi';
+  const base = who === 'lumi' ? '/api/avatar/live2d' : `/api/avatar/live2d/${who}`;
+  const frameEvent = who === 'lumi' ? 'avatar_frame' : `avatar_frame_${who}`;
   let st;
   try {
-    const r = await fetch('/api/avatar/live2d/status', { credentials: 'same-origin', cache: 'no-store' });
+    const r = await fetch(`${base}/status`, { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) return null;
     st = await r.json();
   } catch (_) {
@@ -83,7 +180,7 @@ export async function mount(host, opts = {}) {
     return note(host, 'The Live2D model is set up, but its Cubism Core file is missing. Download "Cubism SDK for Web" from live2d.com and put live2dcubismcore.min.js in web\\vendor on this PC, then reload.');
   }
 
-  host.replaceChildren(Object.assign(document.createElement('p'), { className: 'stage-note', textContent: 'Loading the avatar…' }));
+  const loading = setNote(host, 'Loading the avatar…');
   let PIXI, Live2DModel;
   try {
     ({ PIXI, Live2DModel } = await loadLibs());
@@ -91,44 +188,21 @@ export async function mount(host, opts = {}) {
     return note(host, 'The avatar libraries are missing. Run npm install in web\\vendor on this PC.');
   }
 
-  const canvas = document.createElement('canvas');
-  host.replaceChildren(canvas);
-  const app = new PIXI.Application({
-    view: canvas,
-    backgroundAlpha: 0,
-    antialias: !PHONE,                                 // phones: battery first
-    autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio || 1, PHONE ? 1.25 : 1.5),
-    resizeTo: host,
-  });
-  app.ticker.maxFPS = FPS;
-
   let model;
   try {
-    model = await Live2DModel.from(`/api/avatar/live2d/file/${encodeURIComponent(st.entry)}`);
+    model = await Live2DModel.from(`${base}/file/${encodeURIComponent(st.entry)}`);
     // Cubism Core 6 keeps the draw order on the model; the plugin (built for Cubism 4) reads it
     // from drawables. Copy it across, or every frame crashes on the first drawable.
     const cm = model.internalModel.coreModel._model;
     if (cm && cm.drawables && !cm.drawables.renderOrders) cm.drawables.renderOrders = cm.renderOrders;
   } catch (_) {
-    app.destroy(true);
     return note(host, 'The Live2D model couldn’t be loaded. Check the model folder in data/avatars/live2d.json.');
   }
-  app.stage.addChild(model);
-
-  // Fit against the model's natural size, not model.width: that already includes the last scale,
-  // so measuring it would grow the model on every resize.
-  const fit = () => {
-    const w = app.screen.width, h = app.screen.height;
-    const bw = model.internalModel.originalWidth, bh = model.internalModel.originalHeight;
-    const scale = Math.min(w / bw, h / bh) * 0.95;
-    model.scale.set(scale);
-    model.x = (w - bw * scale) / 2;
-    model.y = (h - bh * scale) / 2;
-  };
-  fit();
-  const ro = new ResizeObserver(() => fit());
-  ro.observe(host);
+  if (!host.isConnected) { model.destroy({ children: true }); return () => {}; }
+  loading.remove();
+  const scene = sceneFor(opts.scene || host, PIXI);
+  const entry = { model, host };
+  scene.add(entry);
 
   // ---- the face: server frames, else the local idle ----
   const core = model.internalModel.coreModel;
@@ -140,7 +214,7 @@ export async function mount(host, opts = {}) {
     if (msg && msg.p) { frame = msg.p; frameAt = performance.now(); }
   };
   const onReaction = (r) => {
-    if (!r || !r.flinch) return;
+    if (!r || !r.flinch || (r.who || 'lumi') !== who) return;
     const now = performance.now();
     for (const [k, v] of Object.entries(r.flinch)) {
       const param = FLINCH_PARAM[k];
@@ -167,56 +241,49 @@ export async function mount(host, opts = {}) {
     }
   });
 
-  // ---- touch: a click is a poke, a drag is a drag; the zone is from where the press began ----
+  // ---- touch, on her own box (the shared canvas lets pointers through): a click is a poke,
+  // a drag is a drag; the zone is from where the press began ----
   let press = null;
   const onDown = (e) => {
     const b = model.getBounds();
-    const rel = b.height ? (e.offsetY - b.y) / b.height : 0.5;
-    press = { x: e.offsetX, y: e.offsetY, moved: false, zone: rel < 0.28 ? 'head' : rel < 0.7 ? 'body' : null };
+    const y = e.clientY - scene.el.getBoundingClientRect().top;
+    const rel = b.height ? (y - b.y) / b.height : 0.5;
+    press = { x: e.clientX, y: e.clientY, moved: false, zone: rel < 0.28 ? 'head' : rel < 0.7 ? 'body' : null };
   };
   const onUp = () => {
     if (!press) return;
     const p = press;
     press = null;
-    if (p.zone && socket) socket.emit('avatar_touch', { zone: p.zone, action: p.moved ? 'drag' : 'poke' });
+    if (p.zone && socket) socket.emit('avatar_touch', { zone: p.zone, action: p.moved ? 'drag' : 'poke', who });
   };
-  // Eyes and head follow the pointer while it's over the stage.
+  // Eyes and head follow the pointer while it's over her box.
   const onMove = (e) => {
-    if (press && !press.moved && Math.hypot(e.offsetX - press.x, e.offsetY - press.y) > 8) press.moved = true;
+    if (press && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.moved = true;
     model.focus(e.clientX, e.clientY);
   };
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointerleave', () => { press = null; });
+  const onLeave = () => { press = null; };
+  host.style.touchAction = 'none';
+  host.addEventListener('pointerdown', onDown);
+  host.addEventListener('pointermove', onMove);
+  host.addEventListener('pointerup', onUp);
+  host.addEventListener('pointerleave', onLeave);
 
   if (socket) {
-    socket.on('avatar_frame', onFrame);
+    socket.on(frameEvent, onFrame);
     socket.on('avatar_reaction', onReaction);
-    socket.emit('avatar_stage_on');
+    socket.emit('avatar_stage_on', { who });
   }
 
-  // Draw only while she can be seen: not in a hidden tab, not scrolled off screen.
-  let onScreen = true;
-  const onVis = () => { if (document.hidden || !onScreen) app.ticker.stop(); else app.ticker.start(); };
-  document.addEventListener('visibilitychange', onVis);
-  const io = 'IntersectionObserver' in window
-    ? new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; onVis(); })
-    : null;
-  io?.observe(host);
-
   return () => {
-    io?.disconnect();
-    document.removeEventListener('visibilitychange', onVis);
-    canvas.removeEventListener('pointerdown', onDown);
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerup', onUp);
-    ro.disconnect();
+    host.removeEventListener('pointerdown', onDown);
+    host.removeEventListener('pointermove', onMove);
+    host.removeEventListener('pointerup', onUp);
+    host.removeEventListener('pointerleave', onLeave);
     if (socket) {
-      socket.emit('avatar_stage_off');
-      socket.off('avatar_frame', onFrame);
+      socket.emit('avatar_stage_off', { who });
+      socket.off(frameEvent, onFrame);
       socket.off('avatar_reaction', onReaction);
     }
-    app.destroy(true, { children: true });
+    scene.remove(entry);
   };
 }

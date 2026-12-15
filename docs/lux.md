@@ -177,8 +177,24 @@ that instance asks you to allow "Lux VTS Plugin"; her token is kept in
   meanwhile; Lumi's lines move Lumi's. Your own personas use Lumi's avatar.
 - If Lux's instance isn't running, Lumi logs once that it isn't, and Lux's lines move
   Lumi's model as before.
-- Each connection has its own state: `vts_status` stays Lumi's (the web fallback
-  avatar follows it), Lux's is `vts_lux_status` with `"persona": "lux"`.
+- Each connection has its own state: `vts_status` stays Lumi's, Lux's is
+  `vts_lux_status` with `"persona": "lux"`.
+
+### Her web avatar while VTube Studio is down
+
+The web chat's fallback panel has a slot for each sister. While Lux's VTube Studio is
+closed or reconnecting and she's in the chat (Duo, or Lux has it), her own Live2D model
+shows beside Lumi's (or alone, if Lumi's VTS is fine); each slot goes when that sister's
+VTS connects again, and Close hides the panel for the tab. Point it at her model folder
+in `data/avatars/live2d_lux.json`, the same shape as Lumi's `live2d.json`:
+
+```json
+{ "folder": "E:\\...\\Live2DModels\\Lux" }
+```
+
+Each face moves only on her own lines (Lumi's also on Lux's while Lux has no face
+shown), and a poke on Lux's model gets Lux's reaction. Without that file Lux's slot
+never shows; Lumi's model is never used for her.
 - Ports, plugin names and token files are in `constants.VTS_AVATARS`.
   `LUMI_VTS_LUX=0` turns Lux's controller off; Lite Mode starts neither.
 - Agent work (pondering, tool poses) shows only on Lumi's avatar.

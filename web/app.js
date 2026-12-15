@@ -1591,6 +1591,8 @@ function drawDuoBar(shadow, personaMode) {
   const custom = personaMode && PERSONAS.has(personaMode) ? PERSONAS.get(personaMode) : null;
   if (custom) shadow = { ...shadow, mode: 'lumi' };
   chatMode = custom ? custom.id : shadow.mode;
+  // Lux's slot in the VTube Studio fallback (web/vts-fallback.js) follows who's in the chat.
+  window.dispatchEvent(new CustomEvent('lumi:chatmode', { detail: { mode: custom ? 'lumi' : shadow.mode } }));
   drawPersonaButtons(chatMode);
   bar.hidden = false;
   bar.dataset.mode = shadow.mode;

@@ -821,11 +821,28 @@ a.nav-item { text-decoration: none; }
 }
 .vts-fallback-close:hover { background: var(--bg-hover); color: var(--text); }
 .vts-fallback-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* One slot per sister whose VTube Studio is down (Lux's only while she's in the chat). */
+.vts-fallback.is-two { width: 380px; }
+.vts-fallback-slots { flex: 1; min-height: 0; display: flex; }
+.vts-fallback-slot { position: relative; flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
+.vts-fallback-slot + .vts-fallback-slot { border-left: 1px solid var(--border); }
 .vts-fallback-stage { position: relative; flex: 1; min-height: 0; }
 .vts-fallback-stage canvas { width: 100% !important; height: 100% !important; display: block; }
-@media (max-width: 760px) { .vts-fallback { width: 130px; height: 170px; } }
+.vts-fallback-name {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: var(--fs-xs, 11px);
+  color: var(--text-dim);
+  pointer-events: none;
+}
+.vts-fallback:not(.is-two) .vts-fallback-name { display: none; }
+.vts-fallback-slot[data-who="lux"] .vts-fallback-name { color: #ff6b7a; }
+.vts-fallback-slot[data-who="lux"] { background: linear-gradient(to top, rgba(255, 77, 94, .08), transparent 45%); }
+@media (max-width: 760px) { .vts-fallback { width: 130px; height: 170px; } .vts-fallback.is-two { width: 250px; } }
 /* Wide enough: the messages make room for it instead of passing under it. */
 @media (min-width: 900px) { .chat-scroll-wrap:has(> .vts-fallback) > .chat-scroll { padding-right: calc(200px + var(--s-4)); } }
+@media (min-width: 900px) { .chat-scroll-wrap:has(> .vts-fallback.is-two) > .chat-scroll { padding-right: calc(380px + var(--s-4)); } }
 @media (prefers-reduced-motion: reduce) { .vts-fallback { transition: none; } }
 
 /* "Load older messages" at the top of the chat (modules/chat_archive.py). */

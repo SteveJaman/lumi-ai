@@ -64,10 +64,21 @@ CORE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 ALLOWED_EXT = frozenset({".json", ".moc3", ".png", ".jpg", ".jpeg"})
 
 
-def live2d_folder() -> Optional[str]:
+# Each sister's web avatar (two-slot fallback): Lumi's model folder is in live2d.json,
+# Lux's in live2d_lux.json (same shape: {"folder": "..."}).
+STAGE_PERSONAS = ("lumi", "lux")
+
+
+def config_file(persona: str = "lumi") -> str:
+    return os.path.join(FOLDER, "live2d.json" if persona == "lumi" else f"live2d_{persona}.json")
+
+
+def live2d_folder(persona: str = "lumi") -> Optional[str]:
     """The configured model folder, if it exists and holds a *.model3.json."""
+    if persona not in STAGE_PERSONAS:
+        return None
     try:
-        with open(os.path.join(FOLDER, "live2d.json"), encoding="utf-8") as f:
+        with open(config_file(persona), encoding="utf-8") as f:
             folder = str((json.load(f) or {}).get("folder") or "").strip()
     except (OSError, ValueError):
         return None
@@ -89,10 +100,10 @@ def core_present() -> bool:
     return os.path.isfile(CORE_FILE)
 
 
-def live2d_status() -> dict:
+def live2d_status(persona: str = "lumi") -> dict:
     if _lite():
         return {"model": False, "entry": "", "core": core_present(), "lite": True}
-    folder = live2d_folder()
+    folder = live2d_folder(persona)
     return {"model": folder is not None, "entry": live2d_entry(folder) if folder else "",
             "core": core_present()}
 
@@ -128,15 +139,20 @@ def register(router, server) -> None:
             "Cache-Control": "no-store",
         })
 
+    def _who(request) -> str:
+        return request.match_info.get("who", "lumi")
+
     async def get_live2d_status(request):
         if not server._current_user(request):
             return _json_error(401, "Not logged in.")
-        return web.json_response(live2d_status(), headers={"Cache-Control": "no-store"})
+        if _who(request) not in STAGE_PERSONAS:
+            return _json_error(404, "Not found.")
+        return web.json_response(live2d_status(_who(request)), headers={"Cache-Control": "no-store"})
 
     async def get_live2d_file(request):
         if not server._current_user(request):
             return _json_error(401, "Not logged in.")
-        folder = live2d_folder()
+        folder = live2d_folder(_who(request))
         path = safe_file(folder, request.match_info.get("tail", "")) if folder else None
         if path is None:
             return _json_error(404, "Not found.")
@@ -146,3 +162,7 @@ def register(router, server) -> None:
     router.add_get("/api/avatar/model", get_model)
     router.add_get("/api/avatar/live2d/status", get_live2d_status)
     router.add_get("/api/avatar/live2d/file/{tail:.*}", get_live2d_file)
+    # Lux's model (two-slot fallback). A path, not a query, so the model's relative texture
+    # paths resolve under it.
+    router.add_get("/api/avatar/live2d/{who}/status", get_live2d_status)
+    router.add_get("/api/avatar/live2d/{who}/file/{tail:.*}", get_live2d_file)

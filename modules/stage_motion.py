@@ -22,7 +22,7 @@ import time
 from typing import Dict, Optional
 
 from modules import avatar_touch
-from modules.vtubeStudio import VtubeStudio
+from modules.vtubeStudio import VtubeStudio, avatar_of_speaker
 
 # Live2D (Cubism) parameter ids for the slots compute_frame fills. The Ariu model uses these.
 CUBISM_HEAD = {"x": "ParamAngleX", "y": "ParamAngleY", "z": "ParamAngleZ",
@@ -43,8 +43,10 @@ class StageMotion:
     _compute_arms = VtubeStudio._compute_arms
     _gaze_mode = VtubeStudio._gaze_mode
 
-    def __init__(self, signals):
+    def __init__(self, signals, persona: str = "lumi"):
         self.signals = signals
+        self.persona = persona          # whose face this is: "lumi", or "lux" for her own web slot
+        self.alone = lambda: True       # Lumi's face also talks for Lux while Lux has no face shown
         self._agent_snapshot: Dict = {}
         self._init_motion()
         self._head_names = dict(CUBISM_HEAD)
@@ -56,8 +58,17 @@ class StageMotion:
 
     def frame(self, now: Optional[float] = None) -> Dict[str, float]:
         now = time.time() if now is None else now
-        speaking = bool(getattr(self.signals, "AI_speaking", False))
-        return self.compute_frame(now, speaking)
+        return self.compute_frame(now, self.my_line_playing())
+
+    def my_line_playing(self) -> bool:
+        """Mouth moves only on this sister's own lines (signals.speaking_as, set by tts.py);
+        Lumi's also on Lux's while Lux's own face isn't on screen."""
+        if not getattr(self.signals, "AI_speaking", False):
+            return False
+        whose = avatar_of_speaker(getattr(self.signals, "speaking_as", "") or "lumi")
+        if whose == self.persona:
+            return True
+        return self.persona == "lumi" and self.alone()
 
     def touch(self, zone: str, action: str, now: Optional[float] = None):
         now = time.time() if now is None else now
