@@ -42,6 +42,7 @@ from chromadb.config import Settings
 import chromadb
 
 from modules.rag import HybridIndex
+from modules import persona_registry as _reg
 import requests
 import json
 import uuid
@@ -53,6 +54,21 @@ import datetime
 import re
 import time
 
+
+RELATION_PROMPT = """Below is a chat where two AI sisters, Lumi and Lux, both talked. Find what happened
+BETWEEN THE TWO SISTERS that is worth remembering later: a running gag, a grudge, a promise, or an
+argument. Ignore facts about the user, and ignore ordinary chat. Most excerpts have none: then output nothing.
+
+For each one, output one JSON object per line, nothing else:
+{"kind": "gag" | "grudge" | "promise" | "argument", "text": "<what happened, third person, one sentence>",
+ "lumi_view": "<how Lumi sees it, third person>", "lux_view": "<how Lux sees it, third person>",
+ "strength": <0.0-1.0, how much it will matter later>}
+
+Write in the third person ("Lux teased Lumi about ..."), never "I". Don't copy a line from the chat.
+
+Chat:
+<<CHAT_SECTION>>
+"""
 
 REFLECTION_PROMPT = """Analyze the conversation excerpt below and extract key personal facts, preferences, or context about the user that would be useful to remember long-term.
 
@@ -108,16 +124,27 @@ _LIBRARY_COLLECTION = "library_docs"
 # Memory namespaces. Each sister remembers on her own; both read the shared core facts.
 # Lumi's collection keeps its original name, so her memories and the hybrid index aren't
 # rebuilt; it is "lumi_memories" everywhere else in the code.
-LUMI_COLLECTION = "neuro_collection"
-LUX_COLLECTION = "lux_memories"
+# The per-persona names come from modules/persona_registry.py (Milestone 3).
+LUMI_COLLECTION = _reg.require("lumi").collection
+LUX_COLLECTION = _reg.require("lux").collection
 SHARED_COLLECTION = "shared_facts"
-PERSONAS = ("lumi", "lux")
+PERSONAS = _reg.ids()
 SHARED_PER_TURN = 2          # shared facts added to a turn's memories
+
+# Relational memory (Milestone 3): what happened between two sisters (a running gag, a
+# grudge, a promise, an argument), its own collection. One entry per event: the shared
+# text as the document, and each sister's own version of it in metadata (view_<id>).
+# A sister reads her own version, or the shared text; never the other's version.
+RELATIONAL_COLLECTION = "relational_memories"
+RELATION_KINDS = ("gag", "grudge", "promise", "argument")
+RELATIONS_PER_TURN = 2
+RELATION_MAX = 200           # past this, the weakest and least used are pruned
+RELATION_HALF_LIFE_DAYS = 30.0
 
 
 def persona_of(speaker: str) -> str:
     """The memory namespace for a history entry's speaker: "lux" for Lux, else "lumi"."""
-    return "lux" if speaker == "shadow" else "lumi"
+    return _reg.persona_of(speaker)
 
 
 def speaking_persona() -> str:
@@ -294,6 +321,7 @@ _WORD_RE = re.compile(r"[a-z0-9']{4,}")
 
 SELF_ECHO_OWN = 0.6      # at least this share of the fact's words in one of her lines...
 SELF_ECHO_USER = 0.4     # ...and under this share in the user's: it came from her
+SELF_ECHO_COPY = 0.9     # relational memory: a line copied this closely is not an event
 
 
 def _content_words(text: str) -> set:
@@ -311,13 +339,20 @@ _SELF_ACTION = re.compile(_SELF_NAME + r"(?:has|likes|loves|hates|enjoys|wants|s
 _USER_TIE = re.compile(r"\b(?:the user|user's|users?|you|your|host)\b")
 
 
-def _self_echo(fact: str, own_lines, user_lines) -> str:
+def _self_echo(fact: str, own_lines, user_lines, relational: bool = False) -> str:
     """Why a reflected fact is her own words or about her own personality rather than the
     user, or "". A fact about her that's tied to the user ("Lumi promised the user a
-    rematch") is kept."""
+    rematch") is kept. relational: a fact about the sisters themselves (relational memory)
+    is the point there, so only the own-voice rule and a near-verbatim copy of a line apply."""
     lower = fact.lower().strip()
     if re.match(r"^(?:i|i'm|i've|i'd|my|me)\b", lower):
         return "written in her own voice"
+    if relational:
+        words = _content_words(fact)
+        if len(words) >= 3 and any(len(words & _content_words(l)) / len(words) >= SELF_ECHO_COPY
+                                   for l in own_lines or ()):
+            return "a copy of one of their lines"
+        return ""
     if _SELF_TRAIT.search(lower) or (_SELF_ACTION.search(lower) and not _USER_TIE.search(lower)):
         return "about her or her sister, not the user"
     words = _content_words(fact)
@@ -404,10 +439,10 @@ class Memory(Module):
             path=_CHROMA_PATH,
             settings=Settings(anonymized_telemetry=False),
         )
-        self.collection = self.chroma_client.get_or_create_collection(
-            name=LUMI_COLLECTION
-        )
-        self.lux_collection = self.chroma_client.get_or_create_collection(name=LUX_COLLECTION)
+        for entry in _reg.all_entries():           # each sister's own memories
+            setattr(self, entry.collection_attr,
+                    self.chroma_client.get_or_create_collection(name=entry.collection))
+        self.relational_collection = self.chroma_client.get_or_create_collection(name=RELATIONAL_COLLECTION)
         self.shared_collection = self.chroma_client.get_or_create_collection(name=SHARED_COLLECTION)
         self._seed_shared()
 
@@ -431,15 +466,17 @@ class Memory(Module):
         # nomic-embed-text vectors, built in the background from what's stored here.
         self._rag_path = os.path.join(os.path.dirname(_CHROMA_PATH), "rag_index.sqlite3")
         self._library_index = None
-        self.index = HybridIndex(self.chroma_client, lambda: self.collection, "memory",
-                                 fts_path=self._rag_path)
-        # Lux's memories get their own (keyword table lux_memory, vectors lux_memory_v2),
-        # so her recall ranks like Lumi's and never searches Lumi's.
-        self.lux_index = HybridIndex(self.chroma_client, lambda: self.lux_collection, "lux_memory",
-                                     fts_path=self._rag_path)
+        # One per sister (keyword table <index_name>, vectors <index_name>_v2), from the
+        # registry: Lumi's "memory", Lux's "lux_memory". A sister's recall searches only hers.
+        self.indexes = {}
+        for entry in _reg.all_entries():
+            idx = HybridIndex(self.chroma_client, lambda a=entry.collection_attr: getattr(self, a),
+                              entry.index_name, fts_path=self._rag_path)
+            self.indexes[entry.id] = idx
+            setattr(self, entry.index_attr, idx)
         if enabled:
-            self.index.start_background()
-            self.lux_index.start_background()
+            for idx in self.indexes.values():
+                idx.start_background()
             self.API._library_index().start_background()
 
         signals.memory_module = self
@@ -597,13 +634,158 @@ class Memory(Module):
     def collection_for(self, persona: str):
         if persona not in PERSONAS:
             raise ValueError("persona must be lumi or lux.")
-        return self.collection if persona == "lumi" else self.lux_collection
+        return getattr(self, _reg.require(persona).collection_attr)
 
     def index_for(self, persona: str):
         """That sister's own hybrid index (None before __init__ built it)."""
         if persona not in PERSONAS:
             raise ValueError("persona must be lumi or lux.")
-        return getattr(self, "index" if persona == "lumi" else "lux_index", None)
+        return getattr(self, _reg.require(persona).index_attr, None)
+
+    # ---------------------------------------------------------------
+    # Relational memory: what happened between two sisters
+    # ---------------------------------------------------------------
+    @staticmethod
+    def _pair_key(pair) -> str:
+        pair = sorted({str(p).strip().lower() for p in pair or ()})
+        if len(pair) != 2 or any(p not in PERSONAS for p in pair):
+            raise ValueError("a relation is between two different personas.")
+        return "|".join(pair)
+
+    def save_relation(self, pair, kind: str, text: str, views=None, source: str = "reflection",
+                      strength: float = 0.5) -> str:
+        """Store one relational memory. views: {persona: her own version} (optional)."""
+        key = self._pair_key(pair)
+        kind = (kind or "").strip().lower()
+        if kind not in RELATION_KINDS:
+            raise ValueError(f"kind must be one of {', '.join(RELATION_KINDS)}.")
+        text = (text or "").strip()
+        if not text:
+            raise ValueError("Empty relation.")
+        members = key.split("|")
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        meta = {"pair": key, "kind": kind, "source": str(source)[:80], "created": now, "last_used": now,
+                "strength": max(0.0, min(1.0, float(strength))), "user_id": _current_user_id(),
+                "session_id": self.session_id}
+        for p in members:
+            meta[f"member_{p}"] = True
+        for p, view in (views or {}).items():
+            if p not in members:
+                raise ValueError(f"{p} isn't in this relation.")
+            if str(view or "").strip():
+                meta[f"view_{p}"] = str(view).strip()[:400]
+        rid = str(uuid.uuid4())
+        self.relational_collection.upsert(ids=[rid], documents=[text[:400]], metadatas=[meta])
+        if self.relational_collection.count() > RELATION_MAX:
+            self.prune_relations()
+        return rid
+
+    def recall_relations(self, persona: str, query: str, k: int = RELATIONS_PER_TURN):
+        """Her relational memories for a query: [{"id", "text", "kind", "pair", "with"}], where
+        text is her own version (else the shared text). A hit she isn't in is dropped, logged."""
+        if persona not in PERSONAS:
+            raise ValueError("persona must be lumi or lux.")
+        col = getattr(self, "relational_collection", None)
+        try:
+            total = col.count() if col is not None else 0
+            if not total or not (query or "").strip():
+                return []
+            res = col.query(query_texts=[query], n_results=min(max(k * 3, k), total),
+                            where={"$and": [{"user_id": _current_user_id()}, {f"member_{persona}": True}]})
+        except Exception as e:
+            print(f"MEMORY: relation query failed: {e}")
+            return []
+        out, used = [], []
+        for rid, doc, meta in zip((res.get("ids") or [[]])[0], (res.get("documents") or [[]])[0],
+                                  (res.get("metadatas") or [[]])[0]):
+            meta = meta or {}
+            members = str(meta.get("pair", "")).split("|")
+            if persona not in members:
+                print(f"\033[93mMEMORY: dropped a relation {persona} isn't in: {str(doc)[:60]}\033[0m")
+                continue
+            other = next((m for m in members if m != persona), "")
+            out.append({"id": rid, "text": meta.get(f"view_{persona}") or doc, "kind": meta.get("kind", ""),
+                        "pair": meta.get("pair", ""), "with": other})
+            used.append(rid)
+            if len(out) >= k:
+                break
+        if used:
+            try:
+                now = datetime.datetime.now().isoformat(timespec="seconds")
+                col.update(ids=used, metadatas=[{"last_used": now} for _ in used])
+            except Exception:
+                pass
+        return out
+
+    def relation_lines(self, persona: str, query: str) -> str:
+        """Her relational memories as prompt lines, or ""."""
+        hits = self.recall_relations(persona, query)
+        if not hits:
+            return ""
+        lines = ["Between you and your sister:"]
+        lines += [f"- ({h['kind']} with {_reg.display(h['with'])}) {h['text']}" for h in hits]
+        return "\n".join(lines)
+
+    def prune_relations(self, keep: int = None) -> int:
+        """Drop the weakest, least recently used relations past `keep`. Returns how many went."""
+        keep = RELATION_MAX if keep is None else keep
+        col = self.relational_collection
+        try:
+            got = col.get(include=["metadatas"])
+        except Exception:
+            return 0
+        ids, metas = got.get("ids") or [], got.get("metadatas") or []
+        if len(ids) <= keep:
+            return 0
+        now = datetime.datetime.now()
+
+        def score(meta):
+            meta = meta or {}
+            try:
+                age = (now - datetime.datetime.fromisoformat(str(meta.get("last_used")))).total_seconds() / 86400
+            except Exception:
+                age = RELATION_HALF_LIFE_DAYS * 4
+            return float(meta.get("strength") or 0.0) * 0.5 ** (max(0.0, age) / RELATION_HALF_LIFE_DAYS)
+
+        ranked = sorted(zip(ids, metas), key=lambda im: score(im[1]))
+        drop = [i for i, _m in ranked[:len(ids) - keep]]
+        col.delete(ids=drop)
+        return len(drop)
+
+    def _store_extracted_relations(self, raw_text, sister_lines=None, user_lines=None) -> int:
+        """Relational facts from the reflection (JSON lines: kind, text, lumi_view, lux_view,
+        strength). Each goes through the self-echo filter in its relational form."""
+        stored = 0
+        for line in (raw_text or "").splitlines():
+            line = line.strip().rstrip(",;")
+            m = re.search(r"\{.*\}", line)
+            if not m:
+                continue
+            try:
+                obj = json.loads(m.group(0))
+            except json.JSONDecodeError:
+                continue
+            text = str(obj.get("text") or "").strip()
+            kind = str(obj.get("kind") or "").strip().lower()
+            if not text or kind not in RELATION_KINDS:
+                continue
+            views = {p: str(obj.get(f"{p}_view") or "").strip() for p in ("lumi", "lux")}
+            reason = next((r for r in (_self_echo(t, sister_lines, user_lines, relational=True)
+                                       for t in [text, *views.values()] if t) if r), "")
+            if reason:
+                _log_discarded(text, reason, "relational")
+                continue
+            try:
+                strength = float(obj.get("strength", 0.5))
+            except (TypeError, ValueError):
+                strength = 0.5
+            try:
+                self.save_relation(("lumi", "lux"), kind, text, views={p: v for p, v in views.items() if v},
+                                   source=f"reflection:{self.session_id}", strength=strength)
+                stored += 1
+            except Exception as e:
+                print(f"MEMORY: relation not stored: {e}")
+        return stored
 
     @staticmethod
     def _owned(hits, persona: str):
@@ -698,13 +880,18 @@ class Memory(Module):
         return hits + shared
 
     def recall_block(self, persona: str, query: str) -> str:
-        """Her memories for a prompt, or ""."""
+        """Her memories for a prompt (and what happened between her and her sister), or ""."""
         name = "Lux" if persona == "lux" else AI_NAME
         hits = self.recall_memory(query, persona=persona)
-        if not hits:
+        rel = self.relation_lines(persona, query)
+        if not hits and not rel:
             return ""
-        lines = [f"{name} remembers these relevant details:"]
-        lines += [f"- {h['text']}" for h in hits]
+        lines = []
+        if hits:
+            lines = [f"{name} remembers these relevant details:"]
+            lines += [f"- {h['text']}" for h in hits]
+        if rel:
+            lines.append(rel)
         lines.append("End of memory recall.")
         return "\n".join(lines)
 
@@ -717,6 +904,9 @@ class Memory(Module):
             inj = self._lux_injection()
         else:
             inj = self._fact_injection()
+            rel = self._lumi_relations()
+            if rel:
+                inj.text = (inj.text + "\n" + rel) if inj.text else rel
         try:
             from modules import temporal_memory
             line = temporal_memory.prompt_line(self.signals.history)
@@ -725,6 +915,21 @@ class Memory(Module):
         if line:
             inj.text = (inj.text + "\n" + line) if inj.text else line
         return inj
+
+    def _lumi_relations(self) -> str:
+        """Lumi's relational memories, when her sister is part of the conversation: named in
+        the recent messages, or Duo is running. Otherwise she doesn't bring them up."""
+        try:
+            recent = self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]
+            query = "\n".join(str(m.get("content") or "") for m in recent if m.get("role") in ("user", "assistant"))
+            if not query.strip():
+                return ""
+            from modules import duo
+            sister_here = (duo.running() or "lux" in _reg.first_named(query, ("lux",))
+                           or any(_reg.persona_of(m.get("speaker", "")) == "lux" for m in recent))
+            return self.relation_lines("lumi", query) if sister_here else ""
+        except Exception:
+            return ""
 
     def _lux_injection(self):
         query = "\n".join(str(m.get("content") or "") for m in self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]
@@ -912,11 +1117,36 @@ class Memory(Module):
                     except Exception as e:
                         print(f"MEMORY: Error during reflection query: {e}")
 
+                await self._reflect_relations(messages)
+
                 self.processed_count = history_len
                 self._last_seen = self.signals.history[history_len - 1] if history_len else None
                 last_pass_at = now
 
             await asyncio.sleep(5)
+
+    async def _reflect_relations(self, messages) -> int:
+        """When both sisters spoke in this stretch, one more reflection call for what happened
+        between them (relational memory). Nothing when only one of them was there."""
+        speakers = {persona_of(m.get("speaker", "")) for m in messages if m.get("role") == "assistant"}
+        if not {"lumi", "lux"} <= speakers:
+            return 0
+        sister_lines = [str(m.get("content") or "") for m in messages if m.get("role") == "assistant"]
+        user_lines = [str(m.get("content") or "") for m in messages if m.get("role") == "user"]
+        chat = "".join(f"{(m.get('speaker') or HOST.name) if m.get('role') == 'user' else _reg.display(m.get('speaker', ''))}: "
+                       f"{m.get('content', '')}\n" for m in messages if m.get("role") in ("user", "assistant"))
+        try:
+            from modules import router as roster_router
+            model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
+            prompt = RELATION_PROMPT.replace("<<CHAT_SECTION>>", chat)
+            resp = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: chat_sync(model, [{"role": "user", "content": prompt}], think=False,
+                                        keep_alive=keep_alive,
+                                        options={"temperature": 0.3, "num_predict": 300, "num_ctx": 8192}))
+            return self._store_extracted_relations(resp.content, sister_lines, user_lines) if resp.content else 0
+        except Exception as e:
+            print(f"MEMORY: Error during relation reflection: {e}")
+            return 0
 
     def _store_extracted_memories(self, raw_text, persona="lumi", own_lines=None, user_lines=None):
         if not raw_text:
@@ -1074,11 +1304,21 @@ class Memory(Module):
                 ids = res.get("ids") or []
                 if ids:
                     self.outer.collection.delete(ids=ids)
-                lux = getattr(self.outer, "lux_collection", None)      # Lux's own, too
-                lux_ids = (lux.get(where={"user_id": user_id}).get("ids") or []) if lux is not None else []
-                if lux_ids:
-                    lux.delete(ids=lux_ids)
-                print(f"MEMORY: Wiped {len(ids) + len(lux_ids)} memories for '{user_id}'.")
+                lux_ids = []
+                for entry in _reg.all_entries():                         # every other sister's, too
+                    col = getattr(self.outer, entry.collection_attr, None)
+                    if entry.id == "lumi" or col is None:
+                        continue
+                    got = col.get(where={"user_id": user_id}).get("ids") or []
+                    if got:
+                        col.delete(ids=got)
+                        lux_ids += got
+                rel = getattr(self.outer, "relational_collection", None)  # and what happened between them
+                rel_ids = (rel.get(where={"user_id": user_id}).get("ids") or []) if rel is not None else []
+                if rel_ids:
+                    rel.delete(ids=rel_ids)
+                print(f"MEMORY: Wiped {len(ids) + len(lux_ids)} memories and {len(rel_ids)} relations "
+                      f"for '{user_id}'.")
             except Exception as e:
                 print(f"\033[91mMEMORY: wipe failed: {e}\033[0m")
 
@@ -1093,11 +1333,13 @@ class Memory(Module):
                     name="neuro_collection"
                 )
             )
-            try:
-                self.outer.chroma_client.delete_collection(name=LUX_COLLECTION)
-            except Exception:
-                pass
-            self.outer.lux_collection = self.outer.chroma_client.get_or_create_collection(name=LUX_COLLECTION)
+            for name, attr in [(e.collection, e.collection_attr) for e in _reg.all_entries() if e.id != "lumi"] + \
+                    [(RELATIONAL_COLLECTION, "relational_collection")]:
+                try:
+                    self.outer.chroma_client.delete_collection(name=name)
+                except Exception:
+                    pass
+                setattr(self.outer, attr, self.outer.chroma_client.get_or_create_collection(name=name))
             self._index_changed()
             print("MEMORY: Full collection wiped and reset.")
 
@@ -1145,10 +1387,8 @@ class Memory(Module):
             return True, None
 
         def _index_changed(self):
-            for name in ("index", "lux_index"):
-                idx = getattr(self.outer, name, None)
-                if idx is not None:
-                    idx.mark_dirty()
+            for idx in (getattr(self.outer, "indexes", None) or {}).values():
+                idx.mark_dirty()
 
         # -----------------------------------------------------------
         # Reads

@@ -71,22 +71,36 @@ class CuriosityStore:
             "CREATE TABLE IF NOT EXISTS discoveries ("
             " id INTEGER PRIMARY KEY, topic TEXT, note TEXT, url TEXT,"
             " source TEXT NOT NULL DEFAULT 'idle_curiosity', surfaced INTEGER NOT NULL DEFAULT 0,"
-            " timestamp REAL NOT NULL)")
+            " timestamp REAL NOT NULL,"
+            " persona TEXT NOT NULL DEFAULT 'lumi')")
+        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(discoveries)").fetchall()]
+        if "persona" not in cols:
+            self._conn.execute("ALTER TABLE discoveries ADD COLUMN persona TEXT NOT NULL DEFAULT 'lumi'")
         self._conn.commit()
 
-    def add(self, topic: str, note: str, url: str, now: float) -> None:
+    def add(self, topic: str, note: str, url: str, now: float, persona: str = "lumi") -> None:
+        from modules import persona_registry
+        if persona not in persona_registry.ids():
+            raise ValueError(f"unknown persona: {persona!r}")
         with self._lock:
             self._conn.execute(
-                "INSERT INTO discoveries (topic, note, url, source, surfaced, timestamp)"
-                " VALUES (?, ?, ?, 'idle_curiosity', 0, ?)", (topic, note[:600], url[:300], now))
+                "INSERT INTO discoveries (topic, note, url, source, surfaced, timestamp, persona)"
+                " VALUES (?, ?, ?, 'idle_curiosity', 0, ?, ?)", (topic, note[:600], url[:300], now, persona))
             self._conn.commit()
 
-    def unsurfaced(self, limit: int = 5) -> List[dict]:
+    def unsurfaced(self, limit: int = 5, persona: Optional[str] = None) -> List[dict]:
+        """persona=None: every owner's notes; otherwise only that owner's."""
+        sql = "SELECT id, topic, note, url, timestamp, persona FROM discoveries WHERE surfaced = 0"
+        args: list = []
+        if persona is not None:
+            sql += " AND persona = ?"
+            args.append(persona)
+        sql += " ORDER BY timestamp DESC LIMIT ?"
+        args.append(int(limit))
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT id, topic, note, url, timestamp FROM discoveries WHERE surfaced = 0"
-                " ORDER BY timestamp DESC LIMIT ?", (int(limit),)).fetchall()
-        return [{"id": r[0], "topic": r[1], "note": r[2], "url": r[3], "timestamp": r[4]} for r in rows]
+            rows = self._conn.execute(sql, args).fetchall()
+        return [{"id": r[0], "topic": r[1], "note": r[2], "url": r[3], "timestamp": r[4], "persona": r[5]}
+                for r in rows]
 
     def mark_surfaced(self, ids: Iterable[int]) -> None:
         with self._lock:
@@ -95,7 +109,8 @@ class CuriosityStore:
 
 
 def run_once(store: CuriosityStore, pool: Iterable[str], search: Callable[[str], List[dict]],
-             now: Optional[float] = None, rng: Optional[random.Random] = None) -> int:
+             now: Optional[float] = None, rng: Optional[random.Random] = None,
+             persona: str = "lumi") -> int:
     """One pass: pick a topic, search, keep up to MAX_NOTES_PER_RUN safe results. Returns how many were kept."""
     topic = pick_topic(pool, rng)
     if not topic:
@@ -107,7 +122,7 @@ def run_once(store: CuriosityStore, pool: Iterable[str], search: Callable[[str],
         note = str(hit.get("body") or hit.get("snippet") or hit.get("title") or "").strip()
         if not note or not safe_url(url):
             continue
-        store.add(topic, note, url, now)
+        store.add(topic, note, url, now, persona)
         kept += 1
         if kept >= MAX_NOTES_PER_RUN:
             break
@@ -126,12 +141,12 @@ def shared_store() -> "CuriosityStore":
         return _shared_store
 
 
-def pending_cue(limit: int = 2) -> str:
+def pending_cue(limit: int = 2, persona: Optional[str] = None) -> str:
     """Notes she kept while you were away, for the next chat prompt. Each note is handed over
     once: it's marked surfaced when it goes into a prompt, so she mentions it once, not every turn."""
     try:
         store = shared_store()
-        rows = store.unsurfaced(limit)
+        rows = store.unsurfaced(limit, persona=persona)
         if not rows:
             return ""
         store.mark_surfaced([r["id"] for r in rows])
