@@ -698,6 +698,30 @@ def limit_sentences(text, n):
     return " ".join(s.strip() for s in out if s.strip())
 
 
+def _claim_speculative(signals, text):
+    """The accepted speculative draft for this message (modules/speculative.py), or None.
+    In Duo a message that names Lux, or both of them, drops Lumi's draft, so the routing
+    in run_conversational picks who answers."""
+    spec = getattr(signals, "speculative", None)
+    run = spec.claim(text) if spec is not None else None
+    if run is not None and _duo_not_lumis(text):
+        run.cancel.set()
+        print(f"{GRAY}[Speculative] dropped: this one is for Lux{RESET}")
+        return None
+    return run
+
+
+def _duo_not_lumis(text: str) -> bool:
+    """In Duo, a message that names Lux, or both of them, isn't Lumi's alone to answer, so a
+    reply Lumi drafted while you were still talking (modules/speculative.py) can't stand."""
+    try:
+        from modules import duo, shadow
+        if not shadow.duo_on():
+            return False
+        return duo.named(text) in ("shadow", "both") or duo.addressed_to_shadow(text)
+    except Exception:
+        return False
+
 def _end_duo_exchange():
     from modules import duo
     if duo.running():
@@ -2334,8 +2358,7 @@ class Prompter:
         # A speculative turn (modules/speculative.py, off by default) that
         # this message's final transcript accepted takes over the turn.
         if speculative.enabled():
-            spec = getattr(self.signals, "speculative", None)
-            run = spec.claim(latest_user_text) if spec is not None else None
+            run = _claim_speculative(self.signals, latest_user_text)   # Duo: dropped when you named Lux
             if run is not None:
                 return await self._finish_speculative(run, latest_user_text)
         tier, lookup = await self._route_and_look_up(latest_user_text)

@@ -268,3 +268,13 @@ def test_lumi_gets_relations_when_duo_is_running(gated, monkeypatch):
 def test_no_history_means_no_relations(gated, monkeypatch):
     monkeypatch.setattr(duo, "running", lambda: True)
     assert "Between you" not in _inject(gated, [])
+
+
+def test_recall_reads_directly_when_the_vector_search_fails(mem, monkeypatch):
+    mem.save_relation(("lumi", "lux"), "gag", "Lux calls Lumi a toaster.", views={"lux": "Lumi is a toaster."})
+    def broken(*a, **k):
+        raise RuntimeError("Error creating hnsw segment reader: Nothing found on disk")
+    monkeypatch.setattr(mem.relational_collection, "query", broken)
+    hits = mem.recall_relations("lux", "toaster")
+    assert hits and hits[0]["text"] == "Lumi is a toaster."
+    assert mem.recall_relations("lumi", "toaster")[0]["text"] == "Lux calls Lumi a toaster."

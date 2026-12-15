@@ -266,6 +266,10 @@ def _interject(signals, model, lumi_reply, user_text, state, chat_fn=None):
             f"{host}. Only the sentence, no name label.")},
     ]
     try:
+        signals.duo_thinking = "shadow"          # the chats and the pet name Lux while she writes
+    except Exception:
+        pass
+    try:
         if chat_fn is None:
             from modules.llm_providers import chat_sync
             chat_fn = lambda m: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
@@ -275,6 +279,11 @@ def _interject(signals, model, lumi_reply, user_text, state, chat_fn=None):
     except Exception as e:
         print(f"\033[90m[Lux] interjection skipped: {type(e).__name__}\033[0m")
         return
+    finally:
+        try:
+            signals.duo_thinking = ""
+        except Exception:
+            pass
     if not line:
         return
     print(f"\n\033[1m\033[91mLux:\033[0m {line}")

@@ -168,6 +168,21 @@ else:
     _ACCESS_CSRF = "access_csrf"
 
 
+def _thinking_speaker(signals) -> str:
+    """Who is generating right now ("lumi" / "shadow"; "" when nobody): the Duo line being
+    written, else whoever answers you (Lux while her switch is on). Additive to /api/status."""
+    who = getattr(signals, "duo_thinking", "") or ""
+    if who:
+        return "shadow" if who == "shadow" else "lumi"
+    if not getattr(signals, "AI_thinking", False):
+        return ""
+    try:
+        from modules import shadow
+        return "shadow" if shadow.active() else "lumi"
+    except Exception:
+        return "lumi"
+
+
 def _thinking_level():
     try:
         from modules import thinking_level
@@ -1146,7 +1161,9 @@ class SocketIOServer:
         signals = self.signals
         return web.json_response({
             "host":         {"name": HOST.name, "user_id": HOST.user_id},
-            "ai_thinking":  bool(getattr(signals, "AI_thinking", False)),
+            "ai_thinking":  bool(getattr(signals, "AI_thinking", False)
+                                 or getattr(signals, "duo_thinking", "")),
+            "thinking_speaker": _thinking_speaker(signals),
             "ai_speaking":  bool(getattr(signals, "AI_speaking", False)),
             "history_len":  len(getattr(signals, "history", [])),
             "boot":        _boot_block(self.signals), 

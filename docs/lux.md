@@ -19,10 +19,17 @@ is there. In **Duo**:
   them. "Lux, tell Lumi ..." has Lux answer and Lumi answer back; comparing them ("Lux cooks
   better than Lumi") gets both. Anything else with both names is judged by one short model call
   that reads the sentence (`duo.judge`); the log says who answers (`[Duo] both named; ...`).
+- **The one you name answers, even by voice.** Lumi starts drafting a reply while you're still
+  talking (the speculative turn). That draft is dropped when your message names Lux or both of
+  them (`prompter._duo_not_lumis`, in `Prompter._claim_speculative`), so "Lux, what's the code I
+  gave you?" is answered by Lux, not by Lumi's draft. Duo then picks who answers as above.
 - Speech recognition is told their names (`modules/stt_names.py`), so "Lumi and Lux" isn't
   heard as "okay, let me".
 - **Let them talk** (or `!duo <topic>`) has the two of them go back and forth for six lines.
   Speaking or typing cuts in; `!duo stop` ends it.
+
+While either of them is writing a line, the web chat's typing bubble shows her name, avatar and
+colours (Lux's on her turns, including her interjections), not always Lumi's.
 
 Each has her own name, avatar colour and bubble, and speaks in her own voice (pick Lux's
 beside the switch), one after the other. Every extra line is one short call on the model already

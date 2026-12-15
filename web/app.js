@@ -1090,6 +1090,10 @@ let _thinkingAnchor = undefined;
 
 function updateTypingIndicator() {
   const isThinking = !!state.status.ai_thinking;
+  // Who is writing: the server names her (thinking_speaker: "shadow" = Lux, "lumi"); an old
+  // server without it falls back to the chat switch.
+  const thinkLux = (state.status.thinking_speaker || '') === 'shadow'
+    || (!state.status.thinking_speaker && chatMode === 'shadow');
   const lastMsg = state.history[state.history.length - 1] || null;
   const lastFp = lastMsg ? fingerprint(lastMsg) : null;
 
@@ -1102,6 +1106,10 @@ function updateTypingIndicator() {
   const scroll = $('#chat-scroll');
   const want = !!scroll && isThinking && !replied;
 
+  if (_thinkingBubbleEl && want && _thinkingBubbleEl.dataset.who !== (thinkLux ? 'shadow' : 'lumi')) {
+    _thinkingBubbleEl.remove();           // the other sister took over: redraw with her face and name
+    _thinkingBubbleEl = null;
+  }
   if (_thinkingBubbleEl && (!want || _thinkingBubbleEl.parentNode !== scroll)) {
     _thinkingBubbleEl.remove();
     _thinkingBubbleEl = null;
@@ -1121,12 +1129,13 @@ function updateTypingIndicator() {
   }
 
   const div = document.createElement('div');
-  div.className = 'msg assistant thinking-msg';
+  div.className = 'msg assistant thinking-msg' + (thinkLux ? ' from-shadow' : '');
+  div.dataset.who = thinkLux ? 'shadow' : 'lumi';
 
   const avatar = document.createElement('div');
   avatar.className = 'msg-avatar';
   const img = document.createElement('img');
-  img.src = chatMode === 'shadow' ? '/web/Lux.png' : '/web/Lumi-avatar.png';
+  img.src = thinkLux ? '/web/Lux.png' : '/web/Lumi-avatar.png';
   img.alt = '';
   img.onerror = () => { img.remove(); avatar.textContent = '◆'; };
   avatar.appendChild(img);
@@ -1136,7 +1145,7 @@ function updateTypingIndicator() {
   body.className = 'msg-body';
   const name = document.createElement('div');
   name.className = 'msg-name';
-  name.textContent = 'Lumi';
+  name.textContent = thinkLux ? 'Lux' : 'Lumi';
   body.appendChild(name);
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble thinking-bubble';

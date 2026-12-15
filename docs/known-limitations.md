@@ -29,6 +29,10 @@ Everything else here is architectural.
   once. If you pause mid-thought and go on within 2.5 s, the second half counts
   as the same turn and only "wait", "stop", "hold on" and similar words stop
   her (`LUMI_CONTINUATION_S`); a pause longer than that starts a new turn.
+  A transcript that sounds trailed off is held 1.5 s before she answers. A finished question
+  (ending in "?" or "!") isn't held, nor is one that ends with a period on "that", "I", "we",
+  "you" or "they" ("...the code I gave you."); a real trailing phrase ("and then I went to
+  the", "um", "...") still is.
 
 * **Not true full duplex:** She can't speak and listen to new words at the
   same time inside one model; the pipeline is still listen, think, speak,
@@ -106,7 +110,9 @@ Everything else here is architectural.
 ## Web Client
 
 * **Status is polled.** Chat is pushed over socket.io (v1.0.1), but status
-  still arrives on the next `/api/status` poll (up to 2 s).
+  still arrives on the next `/api/status` poll (up to 2 s). It has `thinking_speaker`
+  (`lumi`, `shadow` for Lux, or empty), and `ai_thinking` is also true while a Duo line is
+  being written; the typing bubble uses it to show who is writing.
 
 * **"Load older" starts at v1.0.1.** The chat archive keeps every message from
   then on; messages folded into the summary before it are gone.

@@ -185,3 +185,20 @@ def test_yield_finishes_the_line_and_drops_the_rest(monkeypatch):
     assert t.signals.tts_queue.empty()
     assert stopped == [] and t.is_playing is True       # the line playing now isn't cut
     assert t.signals.interrupt_pending is True
+
+
+# ── v1.1.0 follow-up: finished sentences aren't held ──
+@pytest.mark.parametrize("text", [
+    "Well, Lux, what is the secret code number I gave you?",
+    "Lux, for right now, remember the secret number I'm going to tell you, it's 437. Remember that.",
+    "Lux, what is the special code I gave you?",
+    "That's it!",
+])
+def test_a_finished_sentence_is_not_held(text):
+    assert not duplex.trails_off(text)
+
+
+@pytest.mark.parametrize("text", ["I was thinking that we could, um", "so we should play the...",
+                                  "and then I went to the", "I want to talk about"])
+def test_a_trailing_phrase_is_still_held(text):
+    assert duplex.trails_off(text)

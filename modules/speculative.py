@@ -54,6 +54,38 @@ def similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio()
 
 
+ECHO_MIN_CHARS = 40
+
+
+def echoes_prompt(text: str, system: str, min_chars: int = ECHO_MIN_CHARS) -> bool:
+    """True when `text` starts with, or contains, a run of at least `min_chars`
+    normalized characters copied from the system prompt (a model repeating its
+    own instructions instead of answering)."""
+    t, s = normalize(text), normalize(system)
+    if len(t) < min_chars or len(s) < min_chars:
+        return False
+    if t[:min_chars] in s:                       # starts with the prompt
+        return True
+    step = max(1, min_chars // 4)                # contains it: slide a window over the reply
+    return any(t[i:i + min_chars] in s for i in range(0, len(t) - min_chars + 1, step))
+
+
+def unusable(run) -> Optional[str]:
+    """Why this run's draft must not be taken over, or None if it can be.
+    Empty draft: nothing to keep, the normal path is the cheaper one."""
+    if run.error:
+        return f"draft failed ({run.error[:60]})"
+    if run.request is None:
+        return "request never built"
+    if not (run.text or "").strip():
+        return "empty draft"
+    msgs = run.request.get("messages") or []
+    system = msgs[0].get("content", "") if msgs and msgs[0].get("role") == "system" else ""
+    if echoes_prompt(run.text, system):
+        return "draft repeats the system prompt"
+    return None
+
+
 class SpeculativeRun:
     def __init__(self, partial: str, build):
         self.partial = partial
@@ -178,9 +210,12 @@ class SpeculativeTurn:
         if run is None:
             return None
         if run.final is not None and normalize(run.final) == normalize(final_text):
-            if run.request is not None:           # not built yet (router still answering) or it failed:
-                return run                        # take the normal path instead
+            why = unusable(run)                   # not built yet, failed, empty or echoing the prompt:
+            if why is None:                       # take the normal path instead
+                return run
             run.cancel.set()
+            log.info("speculative dropped: %s", why)
+            print(f"\033[90m[Speculative] dropped: {why}\033[0m")
             return None
         run.cancel.set()
         return None

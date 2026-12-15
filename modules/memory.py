@@ -690,8 +690,16 @@ class Memory(Module):
             total = col.count() if col is not None else 0
             if not total or not (query or "").strip():
                 return []
-            res = col.query(query_texts=[query], n_results=min(max(k * 3, k), total),
-                            where={"$and": [{"user_id": _current_user_id()}, {f"member_{persona}": True}]})
+            where = {"$and": [{"user_id": _current_user_id()}, {f"member_{persona}": True}]}
+            try:
+                res = col.query(query_texts=[query], n_results=min(max(k * 3, k), total), where=where)
+            except Exception as e:
+                # Chroma's vector index can lag a fresh write ("Nothing found on disk"): read
+                # the matching entries directly instead of recalling nothing.
+                print(f"MEMORY: relation search unavailable ({e}); reading them directly")
+                got = col.get(where=where, include=["documents", "metadatas"])
+                res = {"ids": [got.get("ids") or []], "documents": [got.get("documents") or []],
+                       "metadatas": [got.get("metadatas") or []]}
         except Exception as e:
             print(f"MEMORY: relation query failed: {e}")
             return []

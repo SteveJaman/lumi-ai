@@ -79,6 +79,9 @@ and but or so because cause cuz um uh er erm like the a an to of with for if the
 my your his her our their is was were are am i we you they about in on at when while just also
 maybe well actually basically gonna wanna
 """.split())
+# ...but a final transcript that ends on one of these with a period is a finished sentence
+# ("...the code I gave you.", "Remember that."), so it isn't held.
+ENDS_A_SENTENCE = frozenset("that i we you they".split())
 
 
 def end_of_turn_silence(partial: str) -> float:
@@ -335,10 +338,13 @@ def hold_reply_s() -> float:
 
 
 def trails_off(text: str) -> bool:
-    """You aren't done: it ends in a comma, "...", a dash, or a word like "and" / "um"."""
+    """You aren't done: it ends in a comma, "...", a dash, or a word like "and" / "um".
+    A question or an exclamation is finished, whatever its last word."""
     text = (text or "").strip()
     words = _words(text)
-    if not words:
+    if not words or text.endswith(("?", "!")):
+        return False
+    if text.endswith(".") and not text.endswith("...") and words[-1] in ENDS_A_SENTENCE:
         return False
     return text.endswith((",", "...", "…", "-", "—")) or words[-1] in CONTINUATION_WORDS
 
