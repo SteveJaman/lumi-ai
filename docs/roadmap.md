@@ -24,6 +24,16 @@ iteration against real use, not new subsystems.
 ================================================================
   Reverse chronological. What shipped, when, and why.
 
+  2026-12-14  (v1.0.1)
+    - Hardening release (RELEASE_NOTES_v1.0.1.md): Minecraft control
+      API on :5058 with a token; chat archive, "Load older" and
+      socket push (no duplicate emit); VTS-down web avatar; Discord
+      DAVE follows the session, !voice_reconnect and a watchdog;
+      30-message window, summary at 50, reflection self-filter, WAL;
+      lumi-sdk package, actions/force, configurable SDK timeouts;
+      echo correlation, clause TTS, BARGE_IN_COMMIT_MS = 1200;
+      Lite Mode (<6 GB VRAM, LUMI_ENV=pi).
+
   2026-12-14  (v1.0.0)
     - Lumi 1.0 released: LumiSetup.exe on GitHub, installed copies
       update themselves.
