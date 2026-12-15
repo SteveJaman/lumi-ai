@@ -34,8 +34,8 @@ class FakeVTS:
 
     async def connect(self): self.connected = 1
     async def close(self): self.connected = 0
-    async def request_authenticate_token(self): pass
-    async def request_authenticate(self): pass
+    async def request_authenticate_token(self, force=False): pass
+    async def request_authenticate(self): return True   # pyvts returns a bool
     def get_connection_status(self): return self.connected
 
     async def request(self, req):
