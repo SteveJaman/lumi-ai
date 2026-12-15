@@ -36,6 +36,19 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.1.0
+
+- **Split speech no longer cuts her off.** If you pause mid-sentence, a follow-up within 2.5 s
+  joins the same turn, and a trailing-off "so..." or "um" holds her reply for 1.5 s. Only strong
+  words ("wait", "stop", "hold on", "actually") interrupt in that window; "yeah" is ignored.
+- **Two avatars.** Lumi's VTube Studio avatar and Lux's own, and each line moves whoever says it.
+- **Lux has her own memory search**, like Lumi's, and never searches her sister's memories.
+- **The sisters remember each other:** running gags, grudges, promises and arguments, each with
+  her own version. How each feels about the other (trust, annoyance, jealousy) steers her Duo
+  turns, and game events go through her mood. None of this adds model calls.
+
+Settings are in [lux.md](docs/lux.md) and [configuration.md](docs/configuration.md).
+
 ## New in 1.0.1
 
 A hardening release: the Minecraft bot's control API needs a token, chat is pushed instead of
@@ -117,7 +130,7 @@ to keep a 14B local model on track.
 **Ears and mouth**
 - [x] Whisper speech recognition, hold-to-talk or always listening
 - [x] Fish Audio voices you can switch live
-- [x] Full-duplex-style turn taking ("mm-hm", barge-in, echo ignore)
+- [x] Full-duplex-style turn taking ("mm-hm", barge-in, echo ignore); a mid-sentence pause doesn't cut you off
 - [x] Discord voice with DAVE end-to-end encryption, in pure Python
 - [x] Chat stickers for both of you
 - [x] Karaoke with synced lyrics, and songs re-sung in a voice sample you give her
@@ -126,7 +139,7 @@ to keep a 14B local model on track.
 <tr><td valign="top">
 
 **Body**
-- [x] VTube Studio, Live2D and VRM avatars
+- [x] VTube Studio, Live2D and VRM avatars, with a second one for Lux
 - [x] Moods, blinks, accessory toggles and an attitude layer
 - [x] Lumi Island, an always-on-top desktop companion
 - [ ] Full-body VRM motion
@@ -135,6 +148,7 @@ to keep a 14B local model on track.
 - [x] Lux, her bratty little sister: alone, or talking with Lumi in the same chat
 - [x] Duo knows who you're talking to: one name, one answer; both names, both answer
 - [x] Profiles for Lumi and Lux, and your own characters
+- [x] The sisters remember gags, grudges and promises, and feel something about each other
 - [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
 - [x] Comments on your games through the SDK
 
@@ -186,6 +200,13 @@ The full index is [docs/README.md](docs/README.md).
 4. Talk to her in the chat, or turn on voice and the mic from the chips above the message box.
    The Lumi Island (the floating bar and desktop pet) starts with her on Windows.
 
+### Two avatars (optional)
+
+Lumi's avatar uses VTube Studio's API on port 8001. To give Lux her own, start a second
+VTube Studio instance, load her model, set its API port to **8002** and, when it asks, allow
+"Lux VTS Plugin". Each line then moves the avatar of whoever says it. If Lux's isn't running,
+her lines move Lumi's. `LUMI_VTS_LUX=0` turns it off. Details in [lux.md](docs/lux.md).
+
 ## On your phone
 
 Lumi stays on your PC; your phone opens her web app over a private link.
@@ -211,6 +232,7 @@ access. More in [always-on-and-phone.md](docs/always-on-and-phone.md).
 | A reply ends with "the connection to the model dropped" | Ollama restarted or ran out of memory mid-reply. Send the message again; if it keeps happening, use a smaller model. |
 | "… timed out after 60 s" in agent mode | A tool (often a slow web page) didn't answer. She moves on by herself; raise the limits with `LUMI_WEB_TOOL_TIMEOUT_S` / `LUMI_TOOL_TIMEOUT_S` if you need to. |
 | No voice on the phone | Tap **Voice** once (it shows "tap to hear" when the browser blocked sound), and check the phone isn't on silent. |
+| Lux's lines move Lumi's avatar | Lux's VTube Studio isn't running or hasn't allowed "Lux VTS Plugin" on port 8002. See [Two avatars](#two-avatars-optional). |
 | Spotify stopped working | Reconnect it under Integrations → Accounts; Lumi refreshes the token herself, but a revoked one needs a new sign-in. |
 | The avatar check says VTube Studio is closed | Open VTube Studio and allow the Lumi plugin; she carries on without the avatar until then. |
 

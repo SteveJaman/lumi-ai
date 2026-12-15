@@ -24,8 +24,11 @@ Everything else here is architectural.
   Discord voice, or hold-to-talk in the web chat), including the reply she
   was still writing. The audio stops where it is, so the last word can be
   cut off. Typing in the chat doesn't interrupt her. With the local mic she
-  waits about half a second to hear real words first, so a "yeah" doesn't
-  stop her; Discord voice and hold-to-talk still stop her at once.
+  waits to hear real words first (1.2 s of speech, or "wait" / "stop"), so a
+  "yeah" doesn't stop her; Discord voice and hold-to-talk still stop her at
+  once. If you pause mid-thought and go on within 2.5 s, the second half counts
+  as the same turn and only "wait", "stop", "hold on" and similar words stop
+  her (`LUMI_CONTINUATION_S`); a pause longer than that starts a new turn.
 
 * **Not true full duplex:** She can't speak and listen to new words at the
   same time inside one model; the pipeline is still listen, think, speak,

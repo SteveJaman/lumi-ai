@@ -472,7 +472,9 @@ avatar.
 
 ### Avatar (VTube Studio digital twin)
 
-`modules/vtubeStudio.py` owns the VTS socket; `modules/vts_motion.py`
+`modules/vtubeStudio.py` owns the VTS sockets (Lumi's on port 8001, and Lux's own
+on 8002 when that instance runs; `signals.speaking_as` picks whose avatar moves,
+see [lux.md](lux.md)); `modules/vts_motion.py`
 decides what the face does (pure, unit-tested). Each frame (up to 60 FPS,
 one batched `InjectParameterDataRequest`) combines:
 
@@ -1001,7 +1003,8 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 |---|---|
 | `prompter.py` | Agent loop, command router, safety guards, model routing |
 | `agent_tools.py` | Tool schemas + filesystem/command execution + VLM image analyzer |
-| `memory.py` | ChromaDB long-term memory, reflection, browser API, library RAG |
+| `memory.py` | ChromaDB long-term memory (Lumi's, Lux's, shared facts, relational), a `HybridIndex` per sister, reflection, browser API, library RAG |
+| `persona_registry.py` | The sisters in one table: id, history speaker, memory collection and index, VTS avatar, prompt file, voice |
 | `library_indexer.py` | Walks `data/library/`, indexes into `library_docs` |
 | `llm_providers.py` | Multi-provider LLM clients, `chat_sync()` |
 | `model_manager.py` | Ollama management + live `constants.py` patching |
@@ -1013,7 +1016,7 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 | `heartbeat.py` | Autonomous initiation loop |
 | `ambient_perception.py` | Screen sampler + VLM descriptions |
 | `session_state.py` | Cross-session continuity |
-| `vtubeStudio.py` | VTube Studio session, model discovery, agent poses, expression state tracking |
+| `vtubeStudio.py` | VTube Studio sessions (Lumi's on 8001, Lux's on 8002), model discovery, agent poses, expression state tracking; `pick()` gives the speaker's controller |
 | `vts_motion.py` | Avatar motion engine: sway, gaze, blinks, breath, emotion, lip-sync visemes |
 | `watchdog_agent.py` | CPU/RAM and game crash/hang watchdog; restart_crashed_game |
 | `diagnostics.py` | Error capture from every source + health checks + fixes (Dashboard) |
@@ -1025,8 +1028,10 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 | `user_auth.py` | SQLite + argon2id auth, session management |
 | `persona_editor.py` | Comment-preserving YAML round-trip |
 | `tts.py` | Fish Audio HTTP client, per-language references |
-| `mic_input.py` | Microphone with VAD, barge-in, hotkey mute |
+| `mic_input.py`, `duplex.py` | Microphone with VAD, barge-in, split-speech holding, hotkey mute; the turn-taking rules |
 | `shadow.py`, `duo.py` | Lux, and the two of them taking turns in one chat |
+| `autonomy.py`, `persona_state.py`, `live_events.py`, `prosody.py` | Each sister's state file (goals, mood, how she feels about her sister), game and chat events filtered through it, and Lux's `## Prosody` pacing; no model calls (`LUMI_TOM=0` off) |
+| `turn_log.py` | `[Turn]` timing lines for split speech and barge-in (`LUMI_TURN_LOG=0` off) |
 | `karaoke.py`, `singing.py` | Songs with synced lyrics; re-singing a song in a voice sample (a separate environment) |
 | `streamer_mode.py` | Read-only Twitch / YouTube chat, answered by a tools-free call |
 | `stage.py` | Web and Island controls for the four rows above |

@@ -81,6 +81,11 @@ All optional. `0` turns a feature off.
 | `LUMI_STREAMER` | Streamer Mode |
 | `LUMI_SHADOW` / `LUMI_SHADOW_INTERJECT` | Lux (and Duo) / her random one-liners |
 | `LUMI_TEMPORAL` | The recent-rhythm line in the chat prompt |
+| `LUMI_VTS_LUX` | Lux's own VTube Studio avatar on port 8002 (see [lux.md](lux.md)) |
+| `LUMI_TOM` | Each sister's state file, feelings about her sister and game events (off in tests) |
+| `LUMI_CONTINUATION_S` / `LUMI_HOLD_REPLY_S` | Split speech: seconds (default 2.5 / 1.5) in which more speech continues your turn / a trailing-off final holds her reply. Not an on/off key |
+| `LUMI_BARGE_IN_COMMIT_MS` | Milliseconds of voiced words before barge-in stops her (default 1200) |
+| `LUMI_TURN_LOG` | `[Turn]` timing log lines for voice turns (`0` off) |
 | `LUMI_SONGS_DIR` | Karaoke song folder (default `Documents\Lumi Songs`) |
 | `LUMI_SINGING_DIR` | Singing tools (default `~/lumi-singing`, see [karaoke.md](karaoke.md)) |
 
