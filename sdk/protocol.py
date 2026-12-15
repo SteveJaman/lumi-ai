@@ -97,10 +97,10 @@ class ActionSpec:
     capabilities: List[str] = field(default_factory=lambda: ["read"])
     requires_confirm: bool = False
     # Lumi extension (v1.0.1, optional): how long Lumi waits for this action's result, in
-    # seconds (at most MAX_TIMEOUT_S). None: the server's default (LUMI_SDK_INVOKE_TIMEOUT_S, 30).
+    # seconds (at most MAX_TIMEOUT_S). None: the server's default (sdk/server.invoke_timeout).
     timeout_s: Optional[float] = None
 
-    MAX_TIMEOUT_S = 600
+    MAX_TIMEOUT_S = 300
 
     def to_wire(self) -> Dict[str, Any]:
         out = {

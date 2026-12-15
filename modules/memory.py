@@ -300,13 +300,25 @@ def _content_words(text: str) -> set:
     return {w.strip("'") for w in _WORD_RE.findall(str(text or "").lower())} - _STOP
 
 
+DISCARD_TAG = "discarded_self_reflection"
+_SELF_NAME = r"\b(?:lumi|lux|voidwright|the assistant|the ai|the bot|her sister|she)(?:'s)?\b\s+"
+# Her traits: never about the user, whoever else the sentence names.
+_SELF_TRAIT = re.compile(_SELF_NAME + r"(?:is|was|seems|acts|gets|tends|personality|tone|style|"
+                         r"humou?r|nature|vibe)\b")
+# What she did or wants: kept when it's about something with the user (an event).
+_SELF_ACTION = re.compile(_SELF_NAME + r"(?:has|likes|loves|hates|enjoys|wants|said|says|thinks|"
+                          r"feels|teases|prefers|can|will)\b")
+_USER_TIE = re.compile(r"\b(?:the user|user's|users?|you|your|host)\b")
+
+
 def _self_echo(fact: str, own_lines, user_lines) -> str:
-    """Why a reflected fact is her own words rather than the user's, or ""."""
+    """Why a reflected fact is her own words or about her own personality rather than the
+    user, or "". A fact about her that's tied to the user ("Lumi promised the user a
+    rematch") is kept."""
     lower = fact.lower().strip()
     if re.match(r"^(?:i|i'm|i've|i'd|my|me)\b", lower):
         return "written in her own voice"
-    if re.search(r"\b(?:lux|the assistant|the ai|the bot)\b\s+(?:is|was|has|likes|loves|wants|said|thinks|feels)\b",
-                 lower):
+    if _SELF_TRAIT.search(lower) or (_SELF_ACTION.search(lower) and not _USER_TIE.search(lower)):
         return "about her or her sister, not the user"
     words = _content_words(fact)
     if len(words) < 2 or not own_lines:
@@ -318,6 +330,30 @@ def _self_echo(fact: str, own_lines, user_lines) -> str:
     if own >= SELF_ECHO_OWN and user < SELF_ECHO_USER:
         return "only in her own lines"
     return ""
+
+
+DISCARD_LOG_MAX = 512 * 1024
+
+
+def _log_discarded(fact: str, reason: str, persona: str) -> None:
+    """One JSON line per self-reflection the filter threw away, for debugging
+    (data/tasks/discarded_memories.jsonl; the older half goes past DISCARD_LOG_MAX)."""
+    try:
+        path = os.path.join(DATA_ROOT, "tasks", "discarded_memories.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        line = json.dumps({"tag": DISCARD_TAG, "fact": fact[:300], "reason": reason,
+                           "persona": persona,
+                           "at": datetime.datetime.now().isoformat(timespec="seconds")},
+                          ensure_ascii=False)
+        if os.path.exists(path) and os.path.getsize(path) > DISCARD_LOG_MAX:
+            with open(path, encoding="utf-8") as f:
+                keep = f.readlines()
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(keep[len(keep) // 2:])
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
 
 
 def _find_identity(items, obj):
@@ -359,6 +395,10 @@ class Memory(Module):
         self._last_seen = _h[-1] if _h else None
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+        if os.environ.get("LUMI_DATA_LOCK", "1") != "0":       # warn if another Lumi has it open
+            from modules import single_instance
+            single_instance.hold_data_lock(os.path.join(os.path.dirname(_CHROMA_PATH), ".lumi.lock"))
 
         self.chroma_client = chromadb.PersistentClient(
             path=_CHROMA_PATH,
@@ -880,7 +920,11 @@ class Memory(Module):
                 continue
 
             # Phase 9.8 — reject poisoned or unfit facts; v1.0.1 — and her own words
-            reason = _is_poisoned_fact(fact) or _self_echo(fact, own_lines, user_lines)
+            reason = _is_poisoned_fact(fact)
+            self_reason = _self_echo(fact, own_lines, user_lines)
+            if self_reason or reason == "subject is the assistant, not the user":
+                _log_discarded(fact, self_reason or reason, persona)
+                reason = f"{DISCARD_TAG}: {self_reason or reason}"
             if reason:
                 try:
                     from modules.log_hub import emit as hub_emit

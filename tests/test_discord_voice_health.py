@@ -88,3 +88,16 @@ def test_reconnect_builds_new_pieces_and_command_exists():
     join = inspect.getsource(dc.DiscordClient._join)
     assert "sink.fresh()" in join
     assert 'name="voice_reconnect"' in inspect.getsource(dc.DiscordClient)
+
+
+def test_drop_telemetry_lines():
+    assert dx.drop_log_line(3.0, 200, "General") is None                 # under 5%: quiet
+    assert dx.drop_log_line(40.0, 0, "General") is None                  # no window measured
+    level, line = dx.drop_log_line(17.5, 240, "General", resets=1)
+    assert level == "warn" and line.startswith("dave_frame_drop_pct=17.5 window_frames=240")
+    assert dx.drop_log_line(8.0, 200, "General")[0] == "info"
+    w = dx.VoiceWatch()
+    w.check(True, 160, 40, 0)
+    assert (w.window_frames, w.window_pct) == (200, 20.0)
+    w.check(True, 170, 40, 5)                                            # 10 frames: no window
+    assert w.window_frames == 0

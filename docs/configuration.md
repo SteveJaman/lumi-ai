@@ -333,9 +333,10 @@ boot. Per-client approval and capability ceilings live at
 client connects, so after editing it, restart the client. Lumi doesn't
 need a restart.
 
-`LUMI_SDK_INVOKE_TIMEOUT_S` (environment, read at each call, default 30,
-1 to 600) is how long Lumi waits for an action's result. An action can
-register its own `timeout_s`, which takes precedence (v1.0.1).
+How long Lumi waits for an action's result (v1.0.1, 1 to 300 s, read at
+each call): the action's own `timeout_s` if it registered one, else
+`LUMI_SDK_INVOKE_TIMEOUT_S` (environment or `.env`), else
+`invoke_timeout_s` under a `## SDK` heading in `LUMI.md`, else 30.
 
 ### Minecraft tools
 

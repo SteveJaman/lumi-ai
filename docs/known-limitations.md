@@ -30,8 +30,11 @@ Everything else here is architectural.
 * **Not true full duplex:** She can't speak and listen to new words at the
   same time inside one model; the pipeline is still listen, think, speak,
   with the overlaps handled by rules (modules/duplex.py). The echo guard is
-  suppression, not acoustic echo cancellation: with loud speakers, talking
-  quietly over her may not register. Headphones avoid it.
+  suppression, not acoustic echo cancellation. Since v1.0.1 it also checks
+  the mic against her playback, which helps with loud speakers, but talking
+  quietly over her may still not register. Headphones avoid it. Barge-in
+  needs 1.2 s of sustained speech (or "wait" / "stop"), so a one-word
+  "what?" over her no longer stops her.
 
 * **State-dependent roster events:** `signals.voice_context` relies on
   Discord's gateway. If Discord's `on_voice_state_update` event lags
@@ -138,8 +141,8 @@ Everything else here is architectural.
   own side of the socket, which needs Lumi's modules.
 
 * **A timed-out invocation isn't cancelled on the client.** Lumi waits for
-  the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` (default 30 s,
-  1 to 600). After that her model gets `action timed out` while the client
+  the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` or `LUMI.md`
+  `## SDK` `invoke_timeout_s` (default 30 s, 1 to 300). After that her model gets `action timed out` while the client
   may still be working.
 
 ## Minecraft

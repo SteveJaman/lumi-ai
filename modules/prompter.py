@@ -66,6 +66,33 @@ from modules.harness import config as harness_config
 
 # An ellipsis mid-thought ("something more... interesting?") doesn't end a sentence; at the end
 # of a streamed piece it waits for the next word to tell.
+# Clause chunking (v1.0.1): the first clause of a reply goes to the voice as soon as it's written
+# (first sound sooner), and a sentence still running past CLAUSE_MAX_WORDS is cut at its last
+# clause. A clause ends at , : ; or a dash followed by a space, after CLAUSE_MIN_WORDS words.
+CLAUSE_END = re.compile(r'(?<=[,:;\u2014\u2013])\s+|\s+(?:-|\u2014|\u2013)\s+')
+CLAUSE_MIN_WORDS = 4
+CLAUSE_MAX_WORDS = 28
+
+
+def _clause_cut(pending, first):
+    """How much of `pending` (no sentence end in it yet) to speak now: up to the first clause
+    end past CLAUSE_MIN_WORDS words for a reply's first chunk, up to the last clause end once
+    it runs past CLAUSE_MAX_WORDS, else 0."""
+    if os.environ.get("LUMI_TTS_CLAUSES", "1") == "0":
+        return 0
+    body = _BRACKET_ANY.sub(lambda m: " " * len(m.group(0)), pending)     # tags aren't words
+    ends = [m.end() for m in CLAUSE_END.finditer(body)
+            if len(body[:m.start()].split()) >= CLAUSE_MIN_WORDS
+            and len(body[m.end():].strip()) > 0]
+    if not ends:
+        return 0
+    if first:
+        return ends[0]
+    if len(body.split()) > CLAUSE_MAX_WORDS:
+        return ends[-1]
+    return 0
+
+
 SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])(?!(?<=\.\.)\s*(?:[a-z]|$))\s+')
 
 
@@ -726,8 +753,12 @@ class _SpokenStream:
         pending = self.text[self.done:]
         parts = SENTENCE_SPLIT_PATTERN.split(pending)
         if len(parts) < 2 and not ended:
-            return True
-        complete = pending if ended else pending[:len(pending) - len(parts[-1])]
+            cut = _clause_cut(pending, first=not self.done)
+            if not cut:
+                return True
+            complete = pending[:cut]                 # a clause now, the rest of the sentence later
+        else:
+            complete = pending if ended else pending[:len(pending) - len(parts[-1])]
         # Her first sentence talks to her by name ("Hey Lumi, ..."): the model is writing
         # the user's side. Say nothing; the turn asks again (_run_chat_request).
         if self.check_slip and not self.done and _speaks_as_user(complete):

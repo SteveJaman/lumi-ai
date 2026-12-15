@@ -189,7 +189,7 @@ The server answers with `startup`:
 }
 ```
 
-`capabilities`, `requires_confirm` and `timeout_s` are Lumi extensions to Neuro's format; see [Capability tiers](#capability-tiers). `timeout_s` (optional, v1.0.1) is how long Lumi waits for this action's result, up to 600 s; without it she waits the server's default. The server acknowledges each accepted action separately:
+`capabilities`, `requires_confirm` and `timeout_s` are Lumi extensions to Neuro's format; see [Capability tiers](#capability-tiers). `timeout_s` (optional, v1.0.1) is how long Lumi waits for this action's result, up to 300 s; without it she waits the server's default. The server acknowledges each accepted action separately:
 
 ```json
 {"command": "actions/registered", "data": {"action_name": "log_note"}}
@@ -214,7 +214,7 @@ An action whose capabilities exceed the client's ceiling is refused with an `err
  "data": {"id": "a1b2c3", "success": true, "message": "Saved note."}}
 ```
 
-`id` must echo the `id` from the `action` message. `message` is what Lumi's model sees as the tool result. The server waits for the result for the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` (an environment variable on Lumi's PC, default 30, 1 to 600), then reports `action timed out` to the model.
+`id` must echo the `id` from the `action` message. `message` is what Lumi's model sees as the tool result. The server waits for the result for the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` (environment or `.env` on Lumi's PC), else `invoke_timeout_s` under `## SDK` in her `LUMI.md` (default 30, 1 to 300), then reports `action timed out` to the model.
 
 ### actions/force
 

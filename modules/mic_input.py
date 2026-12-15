@@ -104,9 +104,12 @@ class MicInput(Module):
             try:
                 rms = duplex_rms(data)
                 play = self._her_level()
+                echo.note_mic(rms)
                 # Learn how loud her echo is while nobody talks over her.
                 echo.observe(rms, play, user_active=barge.pending)
-                if self._recording and barge.on_chunk(echo.is_user_voice(rms, play),
+                tts = getattr(self.signals, 'tts_instance', None)
+                ref = getattr(tts, "playback_level", None)          # her playback reference
+                if self._recording and barge.on_chunk(echo.is_user_voice(rms, play, ref),
                                                       len(data) / 2 / 16000 * 1000):
                     self._fire_barge_in("you kept talking")
             except Exception:

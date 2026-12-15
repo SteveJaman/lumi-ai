@@ -293,6 +293,10 @@ Now:
   Automatic reconnects are at least 60 s apart, at most 3 an hour. After
   that it says so once in the log and stops until you reconnect by hand.
 - **`!voice_reconnect`** does the same rebuild on demand.
+- **Drop telemetry.** Each measured window with 5% or more DAVE drops is
+  logged to the `discord` channel as one structured line, a warning from
+  15% up:
+  `dave_frame_drop_pct=17.5 window_frames=240 dave_resets=0 channel='General'`.
 
 If voice receive fails:
 

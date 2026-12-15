@@ -203,6 +203,19 @@ def drop_pct(ok: int, dropped: int) -> float:
     return round(100.0 * max(0, dropped) / total, 1) if total else 0.0
 
 
+LOG_DROP_PCT = 5.0       # a window with at least this many drops is logged...
+WARN_DROP_PCT = 15.0     # ...as a warning from here
+
+
+def drop_log_line(window_pct: float, frames: int, channel: str, resets: int = 0) -> Optional[Tuple[str, str]]:
+    """(level, structured line) for the log when a window's DAVE drops are worth seeing, else None."""
+    if frames <= 0 or window_pct < LOG_DROP_PCT:
+        return None
+    level = "warn" if window_pct >= WARN_DROP_PCT else "info"
+    return level, (f"dave_frame_drop_pct={window_pct} window_frames={frames} "
+                   f"dave_resets={resets} channel={channel!r}")
+
+
 class VoiceWatch:
     """Says when to rebuild a voice connection: its DAVE drop rate stayed at or above
     DROP_PCT over BAD_WINDOWS windows of at least MIN_FRAMES frames each (she's deaf), or it
@@ -224,6 +237,7 @@ class VoiceWatch:
         self._recent: List[float] = []
         self.gave_up = False
         self.window_pct = 0.0
+        self.window_frames = 0       # frames in the window this check measured (0: none)
 
     def reset(self, ok: int = 0, dropped: int = 0) -> None:
         """A fresh connection: counters start over (the sink is new)."""
@@ -241,6 +255,7 @@ class VoiceWatch:
         """'deaf' or 'down' when it's time to reconnect, 'gave_up' once when the hour's budget
         is spent, else None."""
         reason = None
+        self.window_frames = 0
         if not connected:
             if self._down_since is None:
                 self._down_since = now
@@ -253,6 +268,7 @@ class VoiceWatch:
                 d_ok, d_drop = ok, dropped
             self._last = (ok, dropped)
             if d_ok + d_drop >= self.MIN_FRAMES:
+                self.window_frames = d_ok + d_drop
                 self.window_pct = drop_pct(d_ok, d_drop)
                 self._bad = self._bad + 1 if self.window_pct >= self.DROP_PCT else 0
                 if self._bad >= self.BAD_WINDOWS:

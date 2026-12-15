@@ -155,6 +155,18 @@ OUTPUT_DEVICE_INDEX = [24, 20]
 VOICE_ENGINE = "fish"
 LOCAL_VOICE = "af_heart"     # Kokoro voice for local_fast
 
+# Lite Mode (modules/lite_mode.py, v1.0.1): under 6 GB of VRAM, LUMI_ENV=pi or LUMI_LITE=1,
+# every model above becomes one small local model and Piper replaces Fish Audio when it's set
+# up. Decided here, before any module copies a model name. LUMI_LITE=0 forces the full profile.
+from modules import lite_mode as _lite_mode
+LUMI_PROFILE = _lite_mode.profile()
+if LUMI_PROFILE.lite:
+    MODEL_NAME = FAST_MODEL_NAME = AGENT_MODEL_NAME = LUMI_PROFILE.model
+    PRIMARY_AGENT_MODEL = FAST_AGENT_MODEL = LUMI_PROFILE.model
+    PRIMARY_AGENT_MODEL_CHAIN = FAST_AGENT_MODEL_CHAIN = (LUMI_PROFILE.model,)
+    if LUMI_PROFILE.tts == "piper":
+        VOICE_ENGINE = "piper"
+
 # Backchannels (modules/backchannel.py): short "mm-hm"s while you're still talking.
 # Cached clips (data/backchannels/<voice_id>/) play through TTS.play_audio at
 # BACKCHANNEL_VOLUME once you've talked for BACKCHANNEL_MIN_SPEECH_MS without a
@@ -187,6 +199,9 @@ TURN_SILENCE_SLOW = 1.8
 # always after BARGE_IN_FORCE_MS. 0 = the old instant barge-in.
 BARGE_IN_CONFIRM_MS = 500
 BARGE_IN_FORCE_MS = 1500
+# v1.0.1: talking over her commits only after this much sustained voice (with real words), so a
+# cough or a short noise doesn't cut her off. LUMI_BARGE_IN_COMMIT_MS overrides it.
+BARGE_IN_COMMIT_MS = 1200
 # Echo guard for speakers: while she talks, only mic audio clearly louder than
 # her echo (learned ratio x ECHO_MARGIN) counts as you, and a transcript of her
 # own words is dropped. Harmless with headphones.

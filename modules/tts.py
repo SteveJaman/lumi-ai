@@ -342,6 +342,12 @@ class TTS:
             audio = self._fetch_local_fast(clean_message)
             if audio:
                 return audio
+        if VOICE_ENGINE == "piper":                       # Lite Mode (modules/lite_mode.py)
+            audio = self._fetch_piper(clean_message)
+            if audio:
+                return audio
+            if not FISH_API_KEY:
+                return None
 
         reference_id = self._reference_for(clean_message)
 
@@ -378,7 +384,7 @@ class TTS:
         whole clips, and Kokoro (local_fast) isn't a stream."""
         if not getattr(constants, "TTS_STREAMING", False) or not HAS_PYAUDIO:
             return False
-        if VOICE_ENGINE == "local_fast" or not FISH_API_KEY:
+        if VOICE_ENGINE in ("local_fast", "piper") or not FISH_API_KEY:
             return False
         if self.audio_mode not in ("local", "both"):
             return False
@@ -466,6 +472,34 @@ class TTS:
             return buf.getvalue()
         except Exception as e:
             print(f"\033[91mTTS local_fast error: {e}; using Fish Audio\033[0m")
+            return None
+
+    def _fetch_piper(self, text):
+        """WAV bytes from Piper (local, CPU; Lite Mode), or None. The voice model is the one
+        lite_mode found (LUMI_PIPER_VOICE or data/voices/piper/*.onnx)."""
+        if getattr(self, "_piper", None) is None:
+            try:
+                from piper import PiperVoice
+                import constants as _c
+                path = _c.LUMI_PROFILE.piper_voice
+                self._piper = PiperVoice.load(path)
+                print(f"\033[90mTTS: Piper voice ready ({os.path.basename(path)}).\033[0m")
+            except Exception as e:
+                self._piper = False
+                print(f"\033[93mTTS: Piper couldn't start ({e.__class__.__name__}: {e}); "
+                      f"{'using Fish Audio' if FISH_API_KEY else 'no voice'}.\033[0m")
+        if not self._piper:
+            return None
+        try:
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as w:
+                if hasattr(self._piper, "synthesize_wav"):      # piper-tts 1.3+
+                    self._piper.synthesize_wav(text, w)
+                else:                                           # piper-tts 1.2
+                    self._piper.synthesize(text, w)
+            return buf.getvalue()
+        except Exception as e:
+            print(f"\033[91mTTS Piper error: {e}\033[0m")
             return None
 
     # ---------------------------------------------------------------

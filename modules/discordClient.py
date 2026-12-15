@@ -761,6 +761,10 @@ class DiscordClient(Module):
                 s = sink.stats() if sink is not None else {}
                 verdict = watch.check(vc.is_connected(), s.get("decrypt_ok", 0),
                                       s.get("decrypt_dropped", 0), _t.time())
+                line = dx.drop_log_line(watch.window_pct, watch.window_frames,
+                                        str(getattr(vc, "channel", "")), s.get("dave_resets", 0))
+                if line:
+                    hub_emit(self.signals, "discord", line[1], level=line[0])
                 if verdict == "gave_up":
                     hub_emit(self.signals, "discord",
                              f"voice keeps failing in {vc.channel}; not reconnecting again this "

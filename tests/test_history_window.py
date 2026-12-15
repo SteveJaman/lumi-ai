@@ -64,7 +64,8 @@ def test_self_echo_rejects_her_own_words():
                             ["I work at a bakery on weekends"])
 
 
-def test_store_skips_self_echo(monkeypatch):
+def test_store_skips_self_echo(monkeypatch, tmp_path):
+    monkeypatch.setattr(M, "DATA_ROOT", str(tmp_path))
     stored = []
     coll = types.SimpleNamespace(upsert=lambda **kw: stored.extend(kw["documents"]))
     mem = M.Memory.__new__(M.Memory)
@@ -76,6 +77,17 @@ def test_store_skips_self_echo(monkeypatch):
     mem._store_extracted_memories(raw, own_lines=["I bet you secretly love pineapple pizza!"],
                                   user_lines=["I work at a bakery on weekends"])
     assert stored == ["Works at a bakery on weekends."]
+    import json
+    lines = (tmp_path / "tasks" / "discarded_memories.jsonl").read_text(encoding="utf-8").splitlines()
+    rec = json.loads(lines[0])
+    assert rec["tag"] == "discarded_self_reflection" and "pineapple" in rec["fact"]
+
+
+def test_her_personality_is_discarded_unless_tied_to_the_user():
+    assert M._self_echo("Lumi seems sarcastic and teasing.", [], [])
+    assert M._self_echo("Lux's personality is chaotic.", [], [])
+    assert not M._self_echo("Lumi promised the user a rematch at chess.", [], [])
+    assert not M._self_echo("Is learning to play the violin.", [], [])
 
 
 def test_reflection_cursor_follows_the_message_not_the_index():
@@ -105,3 +117,25 @@ def test_lumi_stores_open_through_sqlite_util():
               "modules/user_auth.py", "modules/chat_archive.py"):
         src = open(os.path.join(root, f), encoding="utf-8").read()
         assert "sqlite_util.connect(" in src and "sqlite3.connect(" not in src, f
+
+
+# ── a second Lumi on the same data ──
+
+def test_second_process_gets_a_warning(tmp_path):
+    import subprocess
+    import sys
+    from modules import single_instance as si
+    lock = str(tmp_path / "memories" / ".lumi.lock")
+    assert si.hold_data_lock(lock) is True
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        code = ("import sys; sys.path.insert(0, sys.argv[2]); from modules import single_instance as si; "
+                "msgs = []; ok = si.hold_data_lock(sys.argv[1], warn=msgs.append); "
+                "print(ok, 'another Lumi' in ''.join(msgs))")
+        out = subprocess.run([sys.executable, "-c", code, lock, root], capture_output=True,
+                             text=True, timeout=60).stdout.strip()
+        assert out == "False True"
+    finally:
+        si.release_data_lock()
+    assert si.hold_data_lock(lock) is True                 # free again once released
+    si.release_data_lock()

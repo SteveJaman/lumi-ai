@@ -52,8 +52,16 @@ def model_settings(path=None):
     return out
 
 
+def _lite_model():
+    """Lite Mode's one model (modules/lite_mode.py, from LUMI.md `lite_models`), else None."""
+    from modules import lite_mode
+    return lite_mode.profile().model if lite_mode.active() else None
+
+
 def agent_model(path=None):
-    """The model the harness runs (LUMI.md, else constants.AGENT_MODEL_NAME)."""
+    """The model the harness runs (LUMI.md, else constants.AGENT_MODEL_NAME); Lite Mode's."""
+    if _lite_model():
+        return _lite_model()
     s = model_settings(path)
     if s.get("agent_model"):
         return s["agent_model"]
@@ -72,6 +80,8 @@ def num_ctx(path=None):
 
 
 def _chain(key, fallback, path=None):
+    if _lite_model():
+        return [] if key == "deep_models" else [_lite_model()]
     raw = model_settings(path).get(key, "")
     names = [n.strip() for n in raw.split(",") if n.strip()]
     return names or list(fallback)

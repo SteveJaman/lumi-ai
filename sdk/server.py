@@ -60,15 +60,34 @@ FORCE_APPROVAL_TIMEOUT_S = 120
 
 
 def invoke_timeout(spec: Optional[ActionSpec] = None) -> float:
-    """How long to wait for an action's result: the action's own `timeout_s` if it registered
-    one, else LUMI_SDK_INVOKE_TIMEOUT_S (read at call time), else 30 s. 1-600 s."""
+    """How long to wait for an action's result, 1-300 s: the action's own `timeout_s` if it
+    registered one, else LUMI_SDK_INVOKE_TIMEOUT_S (environment or .env, read at call time),
+    else `invoke_timeout_s` in LUMI.md's `## SDK` section, else 30."""
     if spec is not None and getattr(spec, "timeout_s", None):
         return float(spec.timeout_s)
-    try:
-        t = float(os.environ.get("LUMI_SDK_INVOKE_TIMEOUT_S", INVOKE_TIMEOUT_SECONDS))
-    except ValueError:
+    t = None
+    for source in (lambda: os.environ["LUMI_SDK_INVOKE_TIMEOUT_S"], _lumi_md_timeout):
+        try:
+            t = float(source())
+            break
+        except (KeyError, TypeError, ValueError):
+            continue
+    if t is None or t != t:
         t = INVOKE_TIMEOUT_SECONDS
     return max(1.0, min(t, float(ActionSpec.MAX_TIMEOUT_S)))
+
+
+def _lumi_md_timeout():
+    """`invoke_timeout_s: N` under `## SDK` in LUMI.md, or None."""
+    try:
+        from modules.harness import config
+        for line in config.section("SDK").splitlines():
+            m = config._KV.match(line)
+            if m and m.group(1).lower() == "invoke_timeout_s":
+                return m.group(2)
+    except Exception:
+        pass
+    return None
 
 _TOKEN_PATH = os.path.join(DATA_ROOT, "memories", "sdk_token.txt")
 _ALLOWLIST_PATH = os.path.join(DATA_ROOT, "memories", "sdk_allowlist.json")

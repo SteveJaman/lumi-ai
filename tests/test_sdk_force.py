@@ -144,7 +144,7 @@ def test_invoke_timeout_from_env_and_per_action(monkeypatch):
     monkeypatch.setenv("LUMI_SDK_INVOKE_TIMEOUT_S", "90")
     assert invoke_timeout() == 90
     monkeypatch.setenv("LUMI_SDK_INVOKE_TIMEOUT_S", "99999")
-    assert invoke_timeout() == 600
+    assert invoke_timeout() == 300
     monkeypatch.setenv("LUMI_SDK_INVOKE_TIMEOUT_S", "abc")
     assert invoke_timeout() == 30
     assert invoke_timeout(ActionSpec("slow", "x", timeout_s=240)) == 240
@@ -154,8 +154,19 @@ def test_timeout_s_on_the_wire():
     spec = ActionSpec.from_wire({"name": "slow", "timeout_s": 120})
     assert spec.timeout_s == 120 and spec.to_wire()["timeout_s"] == 120
     assert ActionSpec.from_wire({"name": "a", "timeout_s": -3}).timeout_s is None
-    assert ActionSpec.from_wire({"name": "a", "timeout_s": 5000}).timeout_s == 600
+    assert ActionSpec.from_wire({"name": "a", "timeout_s": 5000}).timeout_s == 300
     assert "timeout_s" not in ActionSpec("plain", "x").to_wire()      # unchanged for old clients
+
+
+def test_invoke_timeout_from_lumi_md(monkeypatch, tmp_path):
+    from modules.harness import config
+    md = tmp_path / "LUMI.md"
+    md.write_text("## Rules\n- be nice\n\n## SDK\n- invoke_timeout_s: 120\n", encoding="utf-8")
+    monkeypatch.setattr(config, "LUMI_MD_PATH", str(md))
+    monkeypatch.delenv("LUMI_SDK_INVOKE_TIMEOUT_S", raising=False)
+    assert invoke_timeout() == 120
+    monkeypatch.setenv("LUMI_SDK_INVOKE_TIMEOUT_S", "45")               # .env / environment wins
+    assert invoke_timeout() == 45
 
 
 # ── the pip package ──

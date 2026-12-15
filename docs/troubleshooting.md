@@ -245,7 +245,7 @@ crash's exit code and last lines), then the Dashboard's Event Stream with the
 | Dashboard: "Cannot reach bot.js control API" | `bot.js` stopped, or an old process without the API | Restart `bot.js`; look for `[ctrl] control API on 127.0.0.1:5058 (token required)`. A 401 means it wasn't started by Lumi: turn Minecraft AI off and on |
 | Agent stuck on `waiting for bot` | `bot.js` not running, or not spawned in a world | Start `bot.js` first, then check it printed `bot spawned and ready` |
 | Skill fails with `No … nearby, please explore first` | Voyager primitive feedback: the resource isn't within range | The agent explores after repeated failures; any wood type works |
-| Lumi reports `action timed out` but the bot keeps working | SDK invocations time out after 30 s by default | Register the action with `timeout_s`, or set `LUMI_SDK_INVOKE_TIMEOUT_S` (up to 600); see [sdk/README.md](../sdk/README.md#actionresult) |
+| Lumi reports `action timed out` but the bot keeps working | SDK invocations time out after 30 s by default | Register the action with `timeout_s`, or set `LUMI_SDK_INVOKE_TIMEOUT_S` (or `invoke_timeout_s` under `## SDK` in LUMI.md; up to 300); see [sdk/README.md](../sdk/README.md#actionresult) |
 | LumiBot looks like Steve | CustomSkinLoader isn't installed in your client, or isn't set up | Install the mod's Fabric 1.19 build, then run `python scripts/setup_skin.py`. See [minecraft.md](minecraft.md#lumis-skin) |
 | She crafts a pickaxe she "already made" | Tools wear out; progress is read from the inventory | Intended: the tech tree rebuilds what's missing |
 

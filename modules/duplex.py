@@ -14,16 +14,23 @@ tells it how loud she is right now.
    only counts as *your* voice while she's talking if it's clearly louder
    than the echo of what she's playing (a learned mic/playback ratio times
    ECHO_MARGIN). And a transcript that matches what she just said is her own
-   echo, not a turn (is_echo). This is echo *suppression*, not acoustic echo
-   cancellation: with headphones it simply never triggers.
+   echo, not a turn (is_echo). v1.0.1: loudness alone misjudges loud
+   speakers, so a chunk loud enough to pass is also checked against her
+   playback reference (correlates): when the mic's loudness envelope over the
+   last ECHO_CORR_WINDOW_S rises and falls with hers (at a lag of up to
+   ECHO_CORR_MAX_LAG_S, Pearson >= ECHO_CORR), it's her echo. This is echo
+   *suppression*, not acoustic echo cancellation: with headphones it simply
+   never triggers.
 
 3. Barge-in that knows a backchannel (BargeIn): starting to talk while she
-   speaks or writes no longer stops her at once. It stops her once you've
-   talked for BARGE_IN_CONFIRM_MS and the words aren't just "yeah / mm-hm /
-   right", right away on a word like "wait" or "stop", and always after
-   BARGE_IN_FORCE_MS. If all you said was a backchannel, she carries on and
-   it isn't sent as a message. BARGE_IN_CONFIRM_MS = 0 is the old instant
-   barge-in.
+   speaks or writes no longer stops her at once. It commits once you've
+   talked for BARGE_IN_COMMIT_MS (v1.0.1, default 1200; sustained speech, so
+   a cough or a short noise doesn't cut her off) and the words aren't just
+   "yeah / mm-hm / right", right away on a word like "wait" or "stop", and
+   always after BARGE_IN_FORCE_MS. A backchannel, or a short final transcript
+   of SHORT_WORDS words or fewer (often a noise Whisper turned into words),
+   is dropped: she carries on and it isn't sent as a message.
+   BARGE_IN_CONFIRM_MS = 0 is the old instant barge-in.
 """
 
 from __future__ import annotations
@@ -35,12 +42,27 @@ import time
 from collections import deque
 from typing import Deque, Iterable, Optional, Tuple
 
+import os
+
 import constants
 
 SPEECH_RMS = 350              # 16-bit mic RMS that counts as talking at all
 LEVEL_WINDOW_S = 0.35         # her playback level is the max over this window (echo arrives late)
 ECHO_RECENT_S = 30            # transcripts are compared with what she said in this window
 ECHO_MATCH = 0.6              # ...and dropped at this similarity
+ECHO_CORR = 0.75              # mic envelope this correlated with her playback = echo
+ECHO_CORR_WINDOW_S = 0.6      # compared over this long
+ECHO_CORR_BIN_S = 0.04        # in bins this wide
+ECHO_CORR_MAX_LAG_S = 0.24    # echo arrives up to this late (output + input buffers)
+SHORT_WORDS = 2               # a pending barge-in's final this short and quick is dropped
+
+
+def commit_ms() -> float:
+    """BARGE_IN_COMMIT_MS: LUMI_BARGE_IN_COMMIT_MS, else constants, else 1200."""
+    try:
+        return max(0.0, float(os.environ["LUMI_BARGE_IN_COMMIT_MS"]))
+    except (KeyError, ValueError):
+        return float(_cfg("BARGE_IN_COMMIT_MS", 1200))
 
 
 def _cfg(name, default):
@@ -105,6 +127,31 @@ class EchoGuard:
     def __init__(self):
         self.gain = 0.0
         self._lock = threading.Lock()
+        self._mic: Deque[Tuple[float, float]] = deque(maxlen=128)
+
+    def note_mic(self, mic_rms: float, now: Optional[float] = None) -> None:
+        """Every mic chunk's loudness, for the playback-reference check."""
+        with self._lock:
+            self._mic.append((time.time() if now is None else now, float(mic_rms)))
+
+    def correlates(self, playback: "PlaybackLevel", now: Optional[float] = None) -> float:
+        """Best correlation (-1..1) of the mic's recent loudness envelope with her playback's,
+        over lags 0..ECHO_CORR_MAX_LAG_S; 0.0 when there isn't enough of either."""
+        now = time.time() if now is None else now
+        nbins = int(round(ECHO_CORR_WINDOW_S / ECHO_CORR_BIN_S))
+        with self._lock:
+            mic = list(self._mic)
+        mic_env = _envelope(mic, now - ECHO_CORR_WINDOW_S, nbins)
+        if mic_env is None:
+            return 0.0
+        play = playback.samples() if playback is not None else []
+        best = 0.0
+        for k in range(int(round(ECHO_CORR_MAX_LAG_S / ECHO_CORR_BIN_S)) + 1):
+            lag = k * ECHO_CORR_BIN_S
+            env = _envelope(play, now - ECHO_CORR_WINDOW_S - lag, nbins)
+            if env is not None:
+                best = max(best, _pearson(mic_env, env))
+        return best
 
     def observe(self, mic_rms: float, play_rms: float, user_active: bool) -> None:
         """While she plays and nobody is (known to be) talking over her."""
@@ -124,8 +171,43 @@ class EchoGuard:
             return SPEECH_RMS
         return max(SPEECH_RMS, float(_cfg("ECHO_MARGIN", 2.0)) * self.gain * play_rms)
 
-    def is_user_voice(self, mic_rms: float, play_rms: float) -> bool:
-        return mic_rms >= self.threshold(play_rms)
+    def is_user_voice(self, mic_rms: float, play_rms: float,
+                      playback: "Optional[PlaybackLevel]" = None, now: Optional[float] = None) -> bool:
+        """Louder than her echo, and (when her playback reference is given and she's
+        playing) not just following her own loudness."""
+        if mic_rms < self.threshold(play_rms):
+            return False
+        if (playback is None or play_rms < 200 or not _cfg("ECHO_GUARD_ENABLED", True)):
+            return True
+        return self.correlates(playback, now) < float(_cfg("ECHO_CORR", ECHO_CORR))
+
+
+def _envelope(samples, start: float, nbins: int):
+    """Mean loudness per bin from `start`, or None if under 2/3 of the bins have data."""
+    sums = [0.0] * nbins
+    counts = [0] * nbins
+    for t, v in samples:
+        i = int((t - start) / ECHO_CORR_BIN_S)
+        if 0 <= i < nbins:
+            sums[i] += v
+            counts[i] += 1
+    if sum(1 for c in counts if c) < nbins * 2 / 3:
+        return None
+    out, last = [], 0.0
+    for s, c in zip(sums, counts):
+        last = s / c if c else last
+        out.append(last)
+    return out
+
+
+def _pearson(a, b) -> float:
+    n = len(a)
+    ma, mb = sum(a) / n, sum(b) / n
+    va = sum((x - ma) ** 2 for x in a)
+    vb = sum((y - mb) ** 2 for y in b)
+    if va <= 1e-9 or vb <= 1e-9:
+        return 0.0
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (va * vb) ** 0.5
 
 
 def is_echo(transcript: str, recent: Iterable[Tuple[float, str]], now: Optional[float] = None) -> bool:
@@ -171,9 +253,10 @@ class BargeIn:
     def _should_confirm(self) -> bool:
         if has_interrupt_word(self.partial):
             return True
-        if self.voiced_ms >= float(_cfg("BARGE_IN_FORCE_MS", 1500)):
+        commit = max(float(_cfg("BARGE_IN_CONFIRM_MS", 500)), commit_ms())
+        if self.voiced_ms >= max(float(_cfg("BARGE_IN_FORCE_MS", 1500)), commit):
             return True
-        return (self.voiced_ms >= float(_cfg("BARGE_IN_CONFIRM_MS", 500))
+        return (self.voiced_ms >= commit
                 and bool(self.partial) and not is_backchannel(self.partial))
 
     def _confirm_if_ready(self) -> bool:
@@ -200,12 +283,17 @@ class BargeIn:
 
     def resolve_final(self, text: str) -> Optional[str]:
         """At the final transcript of a pending (unconfirmed) barge-in:
-        "drop" (a backchannel; she keeps going), "interrupt" (real words:
-        stop her now and take the turn), or None (nothing pending)."""
+        "drop" (a backchannel, or a short noise: she keeps going), "interrupt"
+        (real words: stop her now and take the turn), or None (nothing pending)."""
         with self._lock:
             if not self.pending or self.confirmed:
                 return None
-            return "drop" if is_backchannel(text) else "interrupt"
+            if is_backchannel(text):
+                return "drop"
+            if (not has_interrupt_word(text) and len(_words(text)) <= SHORT_WORDS
+                    and self.voiced_ms < commit_ms()):
+                return "drop"
+            return "interrupt"
 
 
 class PlaybackLevel:
@@ -218,6 +306,11 @@ class PlaybackLevel:
     def note(self, rms: float, now: Optional[float] = None) -> None:
         with self._lock:
             self._levels.append((time.time() if now is None else now, float(rms)))
+
+    def samples(self):
+        """(time, rms) of her recent playback chunks: the echo guard's reference."""
+        with self._lock:
+            return list(self._levels)
 
     def current(self, now: Optional[float] = None) -> float:
         now = time.time() if now is None else now
