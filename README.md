@@ -36,55 +36,14 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
-## New in 1.1.1
+## What's new
 
-A hotfix for 1.1.0's Duo and voice turns ([release notes](RELEASE_NOTES_v1.1.1.md)):
+**v1.1.2:** Lux gets her own avatar in the web chat while VTube Studio is down.
+**v1.1.1:** in Duo, the sister you name answers. **v1.1.0:** split speech, Lux's own avatar
+and memory, and the sisters remember each other.
 
-- **The sister you name answers.** In Duo, "Lux, ..." could get Lumi's reply, because Lumi's
-  draft (written while you were still talking) was used first. Naming Lux now drops it.
-- **No pause after a finished question.** A sentence ending in "?" or "!" goes through at once
-  instead of waiting 1.5 s.
-- **The web chat shows who is typing:** Lux's name, avatar and colour on her turns.
-- **She no longer reads her own instructions aloud** when a draft comes back empty.
-
-## New in 1.1.0
-
-- **Split speech no longer cuts her off.** If you pause mid-sentence, a follow-up within 2.5 s
-  joins the same turn, and a trailing-off "so..." or "um" holds her reply for 1.5 s. Only strong
-  words ("wait", "stop", "hold on", "actually") interrupt in that window; "yeah" is ignored.
-- **Two avatars.** Lumi's VTube Studio avatar and Lux's own, and each line moves whoever says it.
-- **Lux has her own memory search**, like Lumi's, and never searches her sister's memories.
-- **The sisters remember each other:** running gags, grudges, promises and arguments, each with
-  her own version. How each feels about the other (trust, annoyance, jealousy) steers her Duo
-  turns, and game events go through her mood. None of this adds model calls.
-
-Settings are in [lux.md](docs/lux.md) and [configuration.md](docs/configuration.md).
-
-## New in 1.0.1
-
-A hardening release: the Minecraft bot's control API needs a token, chat is pushed instead of
-polled and every message is kept ("Load older messages"), her avatar shows in the web chat while
-VTube Studio is down, Discord voice survives reconnects, she stops at real speech rather than a
-cough, she stops remembering her own words as facts about you, `actions/force` works and the SDK
-installs with pip, and **Lite Mode** runs her on a small GPU or a Raspberry Pi.
-Full notes: [RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md).
-
-## New in 1.0
-
-Lumi 1.0 is the first release we consider complete. The headline is **Lumi and Lux, together**:
-
-- **Profiles.** Lumi's and Lux's profiles side by side, and your own characters who can take
-  over the chat with their own personality, backstory and voice.
-- **Duo that listens.** Name one sister and only she answers; name both, or compare them, and
-  both answer in turn. One speaks at a time, and each line answers the one before.
-- **Lux talks more.** About half her lines are full replies, and she stops echoing Lumi.
-- **Fewer loops.** No repeated filler or catchphrases, and nobody talks to herself.
-- **Voice.** Speech recognition knows their names, and a reply you cut off keeps only what you heard.
-- **Separate memories** for Lumi and Lux, plus shared facts about you.
-- A hardening pass over the whole codebase, and a web app that works on your phone.
-
-Full notes: [RELEASE_NOTES_v1.0.md](RELEASE_NOTES_v1.0.md) and the
-[v1.0.0 release](https://github.com/SteveJaman/lumi-ai/releases/tag/v1.0.0).
+See the [changelog](CHANGELOG.md) for every release, or the
+[latest release](https://github.com/SteveJaman/lumi-ai/releases/latest) for the download.
 
 ## What's special about Lumi?
 
