@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from sdk.protocol import ActionSpec
+from .protocol import ActionSpec
 
 
 def param(

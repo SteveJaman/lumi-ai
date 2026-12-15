@@ -29,7 +29,8 @@ import re
 import urllib.request
 from typing import Optional
 
-BOT_API = "http://127.0.0.1:5057"
+from modules import mc_token                 # bot.js's control API: port and token
+BOT_API = mc_token.BOT_API
 MAX_WORDS = 16
 
 _EXPLICIT = re.compile(r"^\s*!(?:mc|minecraft)\b[\s:,]*(.*)$", re.I | re.S)
@@ -127,7 +128,8 @@ def extract_order(text: str) -> Optional[str]:
 def bot_online(timeout: float = 0.5) -> bool:
     """Whether bot.js is up and in a world."""
     try:
-        with urllib.request.urlopen(f"{BOT_API}/status", timeout=timeout) as r:
+        req = urllib.request.Request(f"{BOT_API}/status", headers=mc_token.headers())
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return bool(json.loads(r.read()).get("ready"))
     except Exception:
         return False

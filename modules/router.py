@@ -121,6 +121,11 @@ _roster_cache = {"mtime": None, "value": None}
 
 
 def roster(path: Optional[str] = None) -> Dict[str, RosterEntry]:
+    from modules import lite_mode
+    if lite_mode.active():                   # Lite Mode: one small model plays every local role
+        m = lite_mode.profile().model
+        return {**{k: RosterEntry(m, "5m") for k in DEFAULT_ROSTER if k != "CODE_HEAVY"},
+                "CODE_HEAVY": DEFAULT_ROSTER["CODE_HEAVY"], "CLASSIFIER": RosterEntry(m, "30m")}
     path = path or _LUMI_MD
     try:
         mtime = os.path.getmtime(path)

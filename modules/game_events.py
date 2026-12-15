@@ -160,8 +160,8 @@ class Commentator:
         print(f"\n[{ev['game']}: {ev['event']}] {AI_NAME}: {text}")
         self.signals.history.append({"role": "assistant", "content": text, "source": "game_event",
                                      "game": ev["game"]})
-        if len(self.signals.history) > 20:
-            self.signals.history = self.signals.history[-20:]
+        import signals as _signals_mod
+        _signals_mod.cap_history(self.signals)
         q = getattr(self.signals, "tts_queue", None)
         if q is not None:
             q.put(text)

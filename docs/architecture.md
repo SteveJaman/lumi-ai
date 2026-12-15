@@ -107,9 +107,12 @@ Prompter run loop (tick every 50ms)
                 → self_model.note_turn()
 ```
 
-After the reply lands in history, the web client sees it on its next
-`/api/history` poll (1.5s). If only the newest entry changed in place, the
-poll patches that one bubble instead of redrawing; see
+The history tells its listeners about every change (`signals._History`): the
+web server pushes `chat_message`, `chat_edit` (a reply streaming in, sentence by
+sentence, through `touched()`) and `chat_reset` over socket.io, and the Island
+bridge sends the same to the Island. The web chat patches that one bubble
+instead of redrawing; it reads `/api/history` only on entry, after a reset, and
+every 1.5s while the socket is down. See
 [Web server](#web-server-modulessocketiopy).
 
 ## Prompt assembly stack
@@ -206,8 +209,9 @@ PersonaPlex) need more VRAM than the 11 GB card has next to her own models.
 | Piece | What it does | Switch |
 |---|---|---|
 | Smart end of turn | The silence that ends your turn comes from your partial transcript: 0.6 s after a finished sentence, 1.8 s after "and…", "um" or a comma, 1.0 s otherwise (was a fixed 2.2 s). Set live on the recorder's `post_speech_silence_duration`, which RealtimeSTT reads every loop | `SMART_TURN_ENABLED`, `TURN_SILENCE_*` |
-| Barge-in that knows a backchannel | Talking over her (or while she writes a reply) arms a barge-in. It fires after `BARGE_IN_CONFIRM_MS` of real words, at once on "wait", "stop", "hold on", "actually", and always after `BARGE_IN_FORCE_MS`. If all you said was a backchannel, she keeps going and it isn't sent as a message; a short real question ("what?") stops her when its transcript arrives | `BARGE_IN_CONFIRM_MS` (0 = instant), `BARGE_IN_FORCE_MS` |
-| Echo guard | For speakers: `tts.py` records her output level; while she plays, a mic chunk counts as your voice only if it's louder than her learned echo × `ECHO_MARGIN`. A transcript matching what she said in the last 30 s is dropped as her own echo. Echo suppression, not acoustic echo cancellation; with headphones it never triggers | `ECHO_GUARD_ENABLED`, `ECHO_MARGIN` |
+| Barge-in that knows a backchannel | Talking over her (or while she writes a reply) arms a barge-in. It commits after `BARGE_IN_COMMIT_MS` (1200 ms since v1.0.1) of sustained voice with real words, at once on "wait", "stop", "hold on", "actually", and always after `BARGE_IN_FORCE_MS`. A backchannel, or a short final of two words or fewer under the commit time (a cough Whisper heard as "Thank you."), is dropped: she keeps going and it isn't sent as a message. Three or more real words still stop her when their transcript arrives | `BARGE_IN_COMMIT_MS` / `LUMI_BARGE_IN_COMMIT_MS`, `BARGE_IN_CONFIRM_MS` (0 = instant), `BARGE_IN_FORCE_MS` |
+| Echo guard | For speakers: `tts.py` records her output level; while she plays, a mic chunk counts as your voice only if it's louder than her learned echo × `ECHO_MARGIN` and (v1.0.1) its loudness envelope over the last 0.6 s doesn't follow her playback reference (Pearson ≥ 0.75 at a lag up to 240 ms means it's her). A transcript matching what she said in the last 30 s is dropped as her own echo. Echo suppression, not acoustic echo cancellation; with headphones it never triggers | `ECHO_GUARD_ENABLED`, `ECHO_MARGIN`, `ECHO_CORR` |
+| Clause-chunked TTS | Sentences go to the voice as the model writes them; since v1.0.1 a reply's first clause (a comma, colon, semicolon or dash after at least 4 words) goes at once, and a sentence past 28 words is cut at its last clause, so first sound comes sooner | `LUMI_TTS_CLAUSES=0` off |
 | Streaming TTS | Fish Audio is requested as raw PCM (`sample_rate` 44.1 kHz) and played as it downloads, after a 250 ms prebuffer: first sound ~0.7 s instead of ~3.9 s for a long sentence (measured). Lip-sync runs per chunk on a running peak. Browser tabs get the whole clip when it has downloaded. Not used in Discord voice (needs whole clips) or with Kokoro; a failed stream falls back to a whole clip | `TTS_STREAMING`, `TTS_PREBUFFER_MS` |
 | Speculative turn | On by default: a stable partial transcript starts her reply; the final transcript keeps it (≥ 0.8 similar, continuing via assistant prefill) or discards it. The draft builds its prompt with `gather_injections(consume=False)`, so counters and one-shot module injections are used once, by the real turn | `SPECULATIVE_TURN_ENABLED` |
 | Backchannels | Her "mm-hm"s while you talk (`modules/backchannel.py`) | `BACKCHANNEL_ENABLED` |
@@ -311,7 +315,7 @@ Each runs in its own thread with its own event loop, spawned by
 | `ambient_perception.py` | 30s sample | Screen hash comparison. VLM call only on window change or hash delta > 14 bits, rate-limited to once per 90s. |
 | `emotional_state.py` | 30s decay | Exponential decay toward baselines. Boredom ticks up during idle. |
 | `self_model.py` | 60s snapshot / 600s reflect | Records turn stats and emotional snapshots. Reflects every 10 min if ≥5 turns. |
-| `memory.py` | every 10 messages | Reflection pass extracts facts from recent history. Routes through `chat_sync(FAST_MODEL_NAME, think=False)`. |
+| `memory.py` | every 10 messages | Reflection pass extracts facts from recent history. Routes through `chat_sync(FAST_MODEL_NAME, think=False)`. Facts that only restate her own lines, or are in her voice, are dropped (`_self_echo`, v1.0.1); the cursor follows the last message reflected on, so capping history doesn't stall it. |
 | `library_indexer.py` | 60s rescan | Walks `data/library/`, indexes new files into the `library_docs` collection, and prunes chunks for files that no longer exist. |
 | `discordClient.py` | continuous | Voice receive (DAVE decrypt + Opus decode + VAD) and send (Fish Audio → FFmpeg). |
 | `log_hub.py` | continuous | Diagnostics telemetry at `127.0.0.1:5001`. See [Diagnostics telemetry](#diagnostics-telemetry). |
@@ -601,7 +605,7 @@ local HTTP API:
  plugin/minecraft_bot.py ──HTTP──► sdk/examples/minecraft/bot.js ─────┘
   "MinecraftAgent": goal loop      "MinecraftBot": mineflayer, Voyager
   GAME_AGENT_MODEL picks goals     primitives, self-defense, events,
-  data/minecraft/*.json            order inbox, control API :5057
+  data/minecraft/*.json            order inbox, control API :5058
                                     │ Minecraft protocol  ├─ viewer :3000
                                     ▼                     └─ skin :3001
                               Minecraft world
@@ -872,10 +876,13 @@ Browser                         aiohttp app (:5000)
    │                                 │   web_voice_optin {enabled: true}
 ```
 
-- **Chat is polled, not pushed.** The browser polls `/api/history` every 1.5s
-  and `/api/status` every 2s. socket.io carries TTS audio to opted-in tabs
-  (plus legacy control events); the browser does not read chat from it.
-- **History is slimmed for polling.** `/api/history` returns attachments as
+- **Chat is pushed.** One history listener (`SocketIOServer._on_history`) sends
+  `chat_message` / `chat_edit` / `chat_reset`, one event per change, only for
+  messages the chat shows. The browser polls `/api/history` only while the
+  socket is down, and `/api/status` every 2s. `vts_status` is pushed when the
+  VTube Studio connection changes (`web/vts-fallback.js` shows her web avatar
+  in the chat while it's down).
+- **History is slimmed.** `/api/history` and the pushes return attachments as
   `{name, kind}` only. The extracted text stays on the server-side history
   entry for the prompter.
 - **JSON errors.** `_json_error_middleware` converts any unhandled exception

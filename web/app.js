@@ -2,7 +2,8 @@
    Lumi web client — SPA router, chat, dashboard, memory,
    persona editor, models + providers, integrations, stream, settings,
    voice in browser, chat file uploads.
-   Polling-based; socket.io is best-effort for audio only.
+   Chat arrives over socket.io (chat_message / chat_edit / chat_reset); /api/history
+   is read on entry, after a reset and every 1.5 s only while the socket is down.
    Login / register live on their own page (/login).
    ============================================================ */
 
@@ -10,6 +11,7 @@ import * as workspace from './workspace.js';
 import * as display from './display.js';
 import * as islandRemote from './island_remote.js';
 import * as lumiUi from './lumi-ui.js';
+import * as vtsFallback from './vts-fallback.js';
 import * as notices from './notices.js';
 import * as profile from './profile.js';
 import * as spotify from './spotify.js';
@@ -1064,6 +1066,7 @@ async function switchChannel(name) {
     const res = await api('/api/channels', { method: 'POST', body: { channel: name }, csrf: true });
     _channels = { active: res.active, channels: res.channels };
     renderChannels();
+    resetOlder();
     _chatFp = null;
     refreshHistory();
   } catch (e) {
@@ -1289,6 +1292,67 @@ let _chatPollTimer = null;
 let _chatFp = null;
 let _chatRenderedCount = 0;
 
+// "Load older messages" (modules/chat_archive.py): pages from the archive, drawn above the
+// live window (state.history, the last 100). Messages that slide out of the window move here
+// once you've loaded older ones, so nothing goes missing between the two.
+let _older = [];
+let _olderDone = false;
+let _olderBusy = false;
+let _olderChannel = null;
+
+function resetOlder() {
+  _older = [];
+  _olderDone = false;
+  _olderChannel = _channels ? _channels.active : null;
+}
+
+function oldestArchiveId() {
+  const first = _older.length ? _older[0] : state.history[0];
+  return first && first.archive_id ? first.archive_id : null;
+}
+
+// Keep what slid off the front of the window (only once older pages are showing).
+function keepSlidOff(prev, next) {
+  if (!_older.length || !prev.length) return;
+  const firstNext = next.length && next[0].archive_id ? next[0].archive_id : Infinity;
+  const have = new Set(_older.map(m => m.archive_id));
+  for (const m of prev) {
+    if (m.archive_id && m.archive_id < firstNext && !have.has(m.archive_id)) _older.push(m);
+  }
+}
+
+async function loadOlderMessages() {
+  const before = oldestArchiveId();
+  if (_olderBusy || _olderDone || !before) return;
+  _olderBusy = true;
+  const btn = $('#chat-load-older');
+  if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+  try {
+    const res = await api(`/api/history/older?before_id=${before}&limit=50`);
+    const page = visibleHistory(res.history);
+    if (!_older.length) _olderChannel = _channels ? _channels.active : null;
+    _older = page.concat(_older);
+    _olderDone = !res.has_more;
+    const scroll = $('#chat-scroll');
+    const fromBottom = scroll ? scroll.scrollHeight - scroll.scrollTop : 0;
+    renderChat({ keepFromBottom: fromBottom });
+  } catch {
+    if (btn) { btn.disabled = false; btn.textContent = 'Couldn’t load. Try again'; }
+  } finally {
+    _olderBusy = false;
+  }
+}
+
+function buildLoadOlder() {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'chat-load-older';
+  btn.className = 'chat-load-older';
+  btn.textContent = 'Load older messages';
+  btn.addEventListener('click', loadOlderMessages);
+  return btn;
+}
+
 const _chatAttachments = [];
 
 const _MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -1297,11 +1361,67 @@ function startChatPolling() {
   stopChatPolling();
   _chatFp = null;
   _chatRenderedCount = 0;
+  listenForChat();
   refreshHistory();
-  _chatPollTimer = setInterval(refreshHistory, 1500);
+  // Only while the socket is down: then the chat comes from the server's pushes.
+  _chatPollTimer = setInterval(() => { if (!chatPushLive()) refreshHistory(); }, 1500);
+}
+
+/* Chat over the socket (modules/socketIO.py _on_history): chat_message, chat_edit (a reply
+   streaming in) and chat_reset. Each message carries its archive_id, which is how a push is
+   matched to what's drawn; anything that doesn't fit falls back to one /api/history read. */
+let _chatSock = null;
+
+function chatPushLive() {
+  return !!(_chatSock && _chatSock.connected);
+}
+
+function listenForChat() {
+  if (_chatSock) return;
+  const sock = lumiUi.socket();
+  if (!sock) return;
+  _chatSock = sock;
+  sock.on('chat_message', (d) => onChatPush(d && d.message, false));
+  sock.on('chat_edit', (d) => onChatPush(d && d.message, true));
+  sock.on('chat_reset', () => { if (state.view === 'chat') { _chatFp = null; refreshHistory(); } });
+  sock.on('connect', () => { if (state.view === 'chat') refreshHistory(); });   // missed pushes while away
+}
+
+function onChatPush(msg, isEdit) {
+  if (state.view !== 'chat' || !msg) return;
+  if (!visibleHistory([msg]).length) return;
+  const id = msg.archive_id;
+  if (!id || _chatRenderedCount !== state.history.length) { refreshHistory(); return; }
+  const at = state.history.findIndex(m => m.archive_id === id);
+  if (at >= 0) {
+    if (!isEdit) return;                              // already drawn
+    state.history[at] = msg;
+    _chatFp = fingerprint(state.history);
+    if (at === state.history.length - 1) patchLastMessage(msg); else renderChat();
+    return;
+  }
+  // Your own message, drawn the moment you sent it: the pushed copy takes its place.
+  if (msg.role === 'user') {
+    const mine = state.history.findIndex(m => !m.archive_id && m.role === 'user' && m.content === msg.content);
+    if (mine >= 0) { state.history[mine] = msg; _chatFp = fingerprint(state.history); return; }
+  }
+  const prevLen = state.history.length;
+  state.history.push(msg);
+  _chatFp = fingerprint(state.history);
+  appendNewMessages(state.history, prevLen);
+  if (state.history.length > 150) { _chatFp = null; refreshHistory(); }   // back to the last 100
+}
+
+// Her avatar in the chat while VTube Studio is down (web/vts-fallback.js).
+let _stopVtsFallback = null;
+function startVtsFallback() {
+  if (_stopVtsFallback) _stopVtsFallback();
+  const wrap = document.querySelector('.chat-scroll-wrap');
+  _stopVtsFallback = wrap ? vtsFallback.start(wrap, { socket: lumiUi.socket() }) : null;
 }
 
 function stopChatPolling() {
+  if (_stopVtsFallback) { _stopVtsFallback(); _stopVtsFallback = null; }
   if (_chatPollTimer) {
     clearInterval(_chatPollTimer);
     _chatPollTimer = null;
@@ -1333,6 +1453,7 @@ async function refreshHistory() {
       prevLen > 0 && next.length === prevLen &&
       fingerprint(next.slice(0, -1)) === fingerprint(prev.slice(0, -1));
 
+    keepSlidOff(prev, next);
     state.history = next;
     _chatFp = nextFp;
     if (_channels) loadChannels();           // the chat changed: maybe switched on Island or by !channel
@@ -1593,6 +1714,7 @@ async function renderChatView(main) {
   loadChannels();
 
   startChatPolling();
+  startVtsFallback();
 
   const input = $('#chat-input');
   // The keyboard hint wraps and gets clipped on narrow screens, where
@@ -1672,16 +1794,25 @@ async function renderChatView(main) {
   initVoiceControls();
 }
 
-function renderChat() {
+function renderChat({ keepFromBottom = null } = {}) {
   const scroll = $('#chat-scroll');
   if (!scroll) return;
 
   const wasAtBottom = isChatAtBottom(scroll);
   const prevTop = scroll.scrollTop;
 
+  // Another channel (switched on the Island or by !channel): its older pages aren't these.
+  if (_older.length && _channels && _olderChannel !== _channels.active) resetOlder();
+  const firstLive = state.history.length && state.history[0].archive_id ? state.history[0].archive_id : Infinity;
+  const older = _older.filter(m => m.archive_id < firstLive);
+
   // Build off-DOM and swap in one go. Rows drawn by a full redraw
   // don't play the pop-in animation — only genuinely new ones do.
   const frag = document.createDocumentFragment();
+  if (!_olderDone && (older.length ? older[0].archive_id : state.history[0]?.archive_id)) {
+    frag.appendChild(buildLoadOlder());
+  }
+  older.forEach(m => frag.appendChild(buildChatMessage(m, { animate: false })));
   state.history.forEach(m => frag.appendChild(buildChatMessage(m, { animate: false })));
   scroll.replaceChildren(frag);
   _thinkingBubbleEl = null;
@@ -1690,8 +1821,10 @@ function renderChat() {
   _chatFp = fingerprint(state.history);
 
   // Stay pinned to the bottom if we were there; otherwise keep the
-  // reader where they were instead of snapping to the top.
-  if (wasAtBottom) scrollChatToBottom(scroll);
+  // reader where they were instead of snapping to the top. After loading
+  // older messages, keep the same message in view.
+  if (keepFromBottom !== null) scroll.scrollTop = scroll.scrollHeight - keepFromBottom;
+  else if (wasAtBottom) scrollChatToBottom(scroll);
   else scroll.scrollTop = prevTop;
   syncMoodFromLatest();
   updateTypingIndicator();
@@ -2255,7 +2388,7 @@ async function sendChat() {
       body: { text, attachments: payloadAttachments, ...(sticker ? { sticker } : {}) },
       csrf: true,
     });
-    refreshHistory();
+    if (!chatPushLive()) refreshHistory();     // otherwise the server pushes it (chat_message)
   } catch (err) {
     appendLocalMessage({
       role: 'system',

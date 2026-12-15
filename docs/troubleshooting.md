@@ -193,9 +193,9 @@ winget install Gyan.FFmpeg
 ## Discord Voice Receiving (Audio Input)
 
 **Symptom:** Lumi suddenly stops hearing users in the voice channel. No errors are printed to the terminal.
-**Cause:** The DAVE End-to-End Encryption (E2EE) session has fallen out of sync with the audio sink's SSRC mapping. This almost always happens if the voice client attempted to reconnect at runtime.
-**Diagnostic:** Run `!voice_stats` in the text channel. If `frames_in` is climbing rapidly but `decoded` is stuck at 0, the session is desynced.
-**Resolution:** **Restart the Lumi process.** Do not attempt to add or trigger runtime reconnect logic, as it cannot recover a broken DAVE decryption state.
+**Cause:** The DAVE end-to-end encryption session is out of sync with the audio sink, usually after a reconnect or a re-key.
+**Diagnostic:** Run `!voice_stats` in the text channel. A high `dave_frame_drop_pct` while people talk, or `frames_in` climbing while `decoded` stays at 0, means the session is out of sync.
+**Resolution:** Since v1.0.1 the voice watchdog rebuilds the connection by itself after about 10 s of sustained drops (at most 3 times an hour). Run `!voice_reconnect` to do it now. Restart Lumi only if that fails. See [discord-voice.md](discord-voice.md#reconnects-v101).
 
 ## Memory Database (ChromaDB)
 
@@ -218,7 +218,7 @@ winget install Gyan.FFmpeg
 ## Minecraft bot and agent
 
 Two processes do the playing: `sdk/examples/minecraft/bot.js` (the bot and
-its control API on `:5057`) and `plugin/minecraft_bot.py` (the game agent).
+its control API on `:5058`) and `plugin/minecraft_bot.py` (the game agent).
 Lumi starts them from the Games page; `plugin/mc_dashboard.py` (`:5002`) is
 an optional diagnostics page. Look first at the Games page card (it shows a
 crash's exit code and last lines), then the Dashboard's Event Stream with the
@@ -242,10 +242,10 @@ crash's exit code and last lines), then the Dashboard's Event Stream with the
 | An in-game order is ignored | Not the owner, or no wake word | Start with `Lumi,`; set `MC_OWNER` to your name if others are on the LAN |
 | Lumi's chat is slow while the game runs | Ollama swapping models in and out of VRAM | Keep `GAME_AGENT_MODEL` small; consider `FAST_MODEL_NAME = MODEL_NAME`. See [minecraft.md](minecraft.md#performance) |
 | `[sdk] Lumi is not running (127.0.0.1:5056)` | `main.py` isn't running | Expected. The bot plays anyway and attaches when Lumi starts |
-| Dashboard: "Cannot reach bot.js control API" | `bot.js` stopped, or an old process without the API | Restart `bot.js`; look for `[ctrl] control API on 127.0.0.1:5057` |
+| Dashboard: "Cannot reach bot.js control API" | `bot.js` stopped, or an old process without the API | Restart `bot.js`; look for `[ctrl] control API on 127.0.0.1:5058 (token required)`. A 401 means it wasn't started by Lumi: turn Minecraft AI off and on |
 | Agent stuck on `waiting for bot` | `bot.js` not running, or not spawned in a world | Start `bot.js` first, then check it printed `bot spawned and ready` |
 | Skill fails with `No … nearby, please explore first` | Voyager primitive feedback: the resource isn't within range | The agent explores after repeated failures; any wood type works |
-| Lumi reports `action timed out` but the bot keeps working | SDK invocations time out after 30 s | Expected for long skills; see [known-limitations.md](known-limitations.md#minecraft) |
+| Lumi reports `action timed out` but the bot keeps working | SDK invocations time out after 30 s by default | Register the action with `timeout_s`, or set `LUMI_SDK_INVOKE_TIMEOUT_S` (or `invoke_timeout_s` under `## SDK` in LUMI.md; up to 300); see [sdk/README.md](../sdk/README.md#actionresult) |
 | LumiBot looks like Steve | CustomSkinLoader isn't installed in your client, or isn't set up | Install the mod's Fabric 1.19 build, then run `python scripts/setup_skin.py`. See [minecraft.md](minecraft.md#lumis-skin) |
 | She crafts a pickaxe she "already made" | Tools wear out; progress is read from the inventory | Intended: the tech tree rebuilds what's missing |
 

@@ -93,7 +93,8 @@ class UserDB:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self._lock = threading.Lock()
         self._login_attempts = {}  # username -> [timestamps]
-        self._conn = sqlite3.connect(path, check_same_thread=False)
+        from modules import sqlite_util
+        self._conn = sqlite_util.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 

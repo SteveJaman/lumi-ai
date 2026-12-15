@@ -36,6 +36,15 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.0.1
+
+A hardening release: the Minecraft bot's control API needs a token, chat is pushed instead of
+polled and every message is kept ("Load older messages"), her avatar shows in the web chat while
+VTube Studio is down, Discord voice survives reconnects, she stops at real speech rather than a
+cough, she stops remembering her own words as facts about you, `actions/force` works and the SDK
+installs with pip, and **Lite Mode** runs her on a small GPU or a Raspberry Pi.
+Full notes: [RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md).
+
 ## New in 1.0
 
 Lumi 1.0 is the first release we consider complete. The headline is **Lumi and Lux, together**:

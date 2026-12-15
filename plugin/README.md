@@ -136,7 +136,7 @@ background, separate from her chat. It is built on the same control
 primitives as [Voyager](https://github.com/MineDojo/Voyager) and drives the
 mineflayer bot in
 [`../sdk/examples/minecraft/bot.js`](../sdk/examples/minecraft/README.md)
-through that bot's local control API (`127.0.0.1:5057`).
+through that bot's local control API (`127.0.0.1:5058`, with Lumi's `MC_API_TOKEN`).
 
 It keeps Lumi's chat responsive in three ways:
 
@@ -389,7 +389,7 @@ client, so each needs its own allowlist entry.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BOT_API` | `http://127.0.0.1:5057` | `bot.js` control API |
+| `BOT_API` | `http://127.0.0.1:5058` | `bot.js` control API (Lumi passes `MC_API_TOKEN`) |
 | `MC_LOOP_INTERVAL` | `4` | Seconds between loop steps |
 | `MC_ACTION_TIMEOUT` | `135` | Seconds to wait for a skill. Keep it above `bot.js`'s 120 s `SKILL_TIMEOUT_MS` |
 | `MC_GOAL_PICKER` | `llm` | `llm` asks the game model to pick goals, `random` skips it |
@@ -422,11 +422,11 @@ A standalone page at `http://127.0.0.1:5002/` (`MC_DASH_PORT`), standard library
 | Panel | Source |
 |---|---|
 | Lumi's current thought | `current_thought` in telemetry: what the agent is doing or deciding, in plain words |
-| Live view | An iframe of `bot.js`'s first-person viewer, found through `GET 127.0.0.1:5057/config`. Shows "offline" until the bot spawns |
+| Live view | An iframe of `bot.js`'s first-person viewer, found through the dashboard's `/bot/config`. Shows "offline" until the bot spawns |
 | Bot telemetry | `data/minecraft/telemetry.json` |
-| Connection status | Telemetry, plus `GET 127.0.0.1:5057/status` from the browser |
-| Live command relay | `data/minecraft/events.jsonl` merged with `GET 127.0.0.1:5057/events` |
-| Minecraft server | `GET`/`POST 127.0.0.1:5057/config` |
+| Connection status | Telemetry, plus bot.js's status through the dashboard's `/bot/status` (it adds the token) |
+| Live command relay | `data/minecraft/events.jsonl` merged with bot.js's events through `/bot/events` |
+| Minecraft server | `GET`/`POST /bot/config` (forwarded to bot.js with the token) |
 | Error tracker | The last 30 errors in telemetry |
 
 **LAN worlds.** Minecraft picks a new port each time you choose *Open to LAN*.

@@ -64,7 +64,8 @@ class HybridIndex:
         self._embed = embed_fn or _default_embed
         self._doc_text = doc_text or (lambda text, meta: text)
         self.kw = KeywordIndex(fts_path, name)
-        self.vec = client.get_or_create_collection(
+        from modules.rag import vec_store            # Lite Mode + sqlite-vec: vectors in SQLite
+        self.vec = vec_store.for_index(fts_path, name) or client.get_or_create_collection(
             name=f"{name}_v2", embedding_function=None, metadata={"hnsw:space": "cosine"})
         self._dirty = True
         self._sync_lock = threading.Lock()

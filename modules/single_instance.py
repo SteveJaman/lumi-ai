@@ -73,3 +73,55 @@ def _ask(prompt: str) -> str:
 def check_or_exit() -> None:
     if ensure_single() == "exit":
         sys.exit(1)
+
+
+# ── data lock (v1.0.1) ────────────────────────────────────────────
+# The port check above catches a second Lumi with a web server. The memory store is what two
+# processes actually fight over (ChromaDB's SQLite, the RAG index): "database is locked" and
+# lost writes. Whoever opens it holds an OS lock on data/memories/.lumi.lock for its lifetime
+# (released by the OS on exit or crash, so nothing goes stale); a second opener gets a warning.
+
+DATA_LOCK = os.path.join(ROOT, "data", "memories", ".lumi.lock")
+_held = None
+
+
+def hold_data_lock(path: str = DATA_LOCK, warn: Callable[[str], None] = print) -> bool:
+    """Take the data lock for this process. False (and a warning) if another process holds it."""
+    global _held
+    if _held is not None:
+        return True
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = open(path, "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        warn("\033[91mWARNING: another Lumi process already has her memory open "
+             f"({os.path.dirname(path)}). Two copies writing the same ChromaDB/SQLite files "
+             "get 'database is locked' errors and lose memories. Close the other one "
+             "(another window, the background service, or a script) and restart.\033[0m")
+        return False
+    _held = f
+    return True
+
+
+def release_data_lock() -> None:
+    """For tests: let go of the lock this process holds."""
+    global _held
+    if _held is None:
+        return
+    try:
+        if os.name == "nt":
+            import msvcrt
+            _held.seek(0)
+            msvcrt.locking(_held.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    _held.close()
+    _held = None

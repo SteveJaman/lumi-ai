@@ -155,7 +155,8 @@ class Store:
         self._migrate()
 
     def _conn(self):
-        c = sqlite3.connect(self.path, timeout=10)
+        from modules import sqlite_util
+        c = sqlite_util.connect(self.path, timeout=10)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys = ON")
         return c

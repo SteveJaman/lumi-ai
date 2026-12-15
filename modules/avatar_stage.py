@@ -38,7 +38,18 @@ def model_size() -> Optional[int]:
     return size if 0 < size <= MAX_BYTES else None
 
 
+def _lite() -> bool:
+    """Lite Mode (modules/lite_mode.py): no WebGL avatar, so every page says there's no model."""
+    try:
+        from modules import lite_mode
+        return lite_mode.active()
+    except Exception:
+        return False
+
+
 def status() -> dict:
+    if _lite():
+        return {"model": False, "file": FILE, "lite": True}
     return {"model": model_size() is not None, "file": FILE}
 
 
@@ -79,6 +90,8 @@ def core_present() -> bool:
 
 
 def live2d_status() -> dict:
+    if _lite():
+        return {"model": False, "entry": "", "core": core_present(), "lite": True}
     folder = live2d_folder()
     return {"model": folder is not None, "entry": live2d_entry(folder) if folder else "",
             "core": core_present()}

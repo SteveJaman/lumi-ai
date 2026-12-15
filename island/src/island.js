@@ -465,6 +465,7 @@
         break;
       case 'prefs': applyPrefs(msg.prefs); break;
       case 'chat_message': addMessage(msg.message); break;
+      case 'chat_edit': editMessage(msg.message); break;
       case 'chat_reset': loadChat(); break;
       case 'channel_update': loadChannels(); break;    // switched on the web app or by !channel
       case 'approval_request':
@@ -832,6 +833,38 @@
 
   // ── Chat ───────────────────────────────────────────────────────
   let msgs = [];
+  // "Load older messages" (modules/chat_archive.py): archived pages, kept apart from `msgs`
+  // (which reloads on every chat_reset) and drawn above it. Their n is negative.
+  let older = [], olderDone = false, olderBusy = false, olderChannel = null;
+  const liveFirstAid = () => { const m = msgs.find((x) => x.aid); return m ? m.aid : Infinity; };
+  function shownOlder() {
+    if (older.length && channels && olderChannel !== channels.active) { older = []; olderDone = false; }
+    const first = liveFirstAid();
+    return older.filter((m) => m.aid < first);
+  }
+  function olderButton(firstAid) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'load-older'; b.textContent = 'Load older messages';
+    b.addEventListener('click', () => loadOlder(firstAid, b));
+    return b;
+  }
+  async function loadOlder(before, btn) {
+    if (olderBusy || olderDone || !before) return;
+    olderBusy = true; btn.disabled = true; btn.textContent = 'Loading…';
+    try {
+      const res = await req('chat_history', { before_id: before, limit: 50 });
+      if (!res.ok) throw new Error(res.error);
+      if (!older.length) olderChannel = channels ? channels.active : null;
+      older = res.messages.concat(older);
+      olderDone = !res.has_more;
+      const el = $('msgs');
+      const fromBottom = el.scrollHeight - el.scrollTop;
+      drawMsgs(false);
+      el.scrollTop = el.scrollHeight - fromBottom;          // the same message stays in view
+    } catch (_) {
+      btn.disabled = false; btn.textContent = 'Couldn’t load. Try again';
+    } finally { olderBusy = false; }
+  }
   const TAGS = /\[[A-Za-z_ ]{2,24}\]\s*/g;                 // [happy], [sighing]: Lumi's emotion tags
   const LONG = 420;
 
@@ -925,16 +958,28 @@
   const nearBottom = () => { const el = $('msgs'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
   function scrollMsgs(force) { const el = $('msgs'); if (force || nearBottom()) el.scrollTop = el.scrollHeight; }
 
-  function drawMsgs() {
+  function drawMsgs(toBottom = true) {
     const el = $('msgs');
     el.replaceChildren();
-    if (!msgs.length) el.append(Object.assign(document.createElement('div'), { className: 'empty-chat', textContent: 'Say hi to Lumi.' }));
+    const old = shownOlder();
+    const firstAid = old.length ? old[0].aid : (msgs.find((x) => x.aid) || {}).aid;
+    if (firstAid && !olderDone) el.append(olderButton(firstAid));
+    if (!msgs.length && !old.length) el.append(Object.assign(document.createElement('div'), { className: 'empty-chat', textContent: 'Say hi to Lumi.' }));
+    for (const m of old) el.append(bubble(m));
     for (const m of msgs) el.append(bubble(m));
     updateTyping();
-    scrollMsgs(true);
+    if (toBottom) scrollMsgs(true);
   }
   async function loadChat() {
-    try { msgs = (await req('get_chat', { limit: 40 })).messages; } catch (_) { return; }
+    let next;
+    try { next = (await req('get_chat', { limit: 40 })).messages; } catch (_) { return; }
+    // Once older pages show, what slid off the front of the live list joins them.
+    if (older.length) {
+      const first = (next.find((x) => x.aid) || {}).aid || Infinity;
+      const have = new Set(older.map((m) => m.aid));
+      for (const m of msgs) if (m.aid && m.aid < first && !have.has(m.aid)) older.push({ ...m, n: m.aid - 1e12 });
+    }
+    msgs = next;
     drawMsgs();
     loadChannels();
   }
@@ -962,7 +1007,20 @@
       const res = await req('channel_switch', { channel: name });
       if (!res.ok) throw new Error(res.message);
       channels = res; drawChannels();          // the chat itself reloads on chat_reset
+      older = []; olderDone = false;
     } catch (e) { notice(e.message === 'offline' ? 'Lumi is offline.' : e.message, 'error'); }
+  }
+  // A reply streaming in: its bubble grows sentence by sentence (or appears, if its first
+  // sentence was too short to show).
+  function editMessage(m) {
+    if (!m) return;
+    const i = msgs.findIndex((x) => x.n === m.n);
+    if (i < 0) return addMessage(m);
+    const stick = nearBottom();
+    msgs[i] = m;
+    const old = $('msgs').querySelector(`.m[data-n="${m.n}"]`);
+    if (old) old.replaceWith(bubble(m)); else drawMsgs(false);
+    if (stick) scrollMsgs(true);
   }
   function addMessage(m) {
     if (!m || msgs.some((x) => x.n === m.n)) return;

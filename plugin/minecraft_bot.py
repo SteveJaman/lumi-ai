@@ -9,7 +9,7 @@ spoken events only for major moments.
 
 The mineflayer bot (sdk/examples/minecraft/bot.js) is the execution
 layer. This script talks to it through the local control API on
-127.0.0.1:5057.
+127.0.0.1:5058 (with Lumi's MC_API_TOKEN).
 
 Goal choice: survival first (fight nearby hostiles, eat when hungry),
 then the next curriculum tier or a free-play goal (chop trees, hunt,
@@ -91,7 +91,9 @@ CONTROL_PATH   = os.path.join(MC_DIR, "agent_control.json")
 GAMING_MODE_PATH = os.path.join(DATA_ROOT, "gaming_mode.json")   # written by Lumi
 TOKEN_PATH     = os.path.join(DATA_ROOT, "memories", "sdk_token.txt")
 
-BOT_API        = os.environ.get("BOT_API", "http://127.0.0.1:5057")
+BOT_API        = os.environ.get("BOT_API", "http://127.0.0.1:5058")
+# bot.js's control API wants Lumi's token (modules/mc_token.py); Lumi passes it when it starts us.
+_BOT_HEADERS   = {"X-Lumi-Token": os.environ.get("MC_API_TOKEN", "")}
 LOOP_INTERVAL  = float(os.environ.get("MC_LOOP_INTERVAL", "4"))  # seconds between steps
 # Must exceed bot.js SKILL_TIMEOUT_MS (120 s) so bot.js reports the timeout itself.
 ACTION_TIMEOUT = float(os.environ.get("MC_ACTION_TIMEOUT", "135"))
@@ -1334,7 +1336,8 @@ class MinecraftAgent(BaseGameAgent):
         loop = asyncio.get_running_loop()
         try:
             def _fetch():
-                with urllib.request.urlopen(f"{BOT_API}{path}", timeout=4) as r:
+                with urllib.request.urlopen(urllib.request.Request(f"{BOT_API}{path}", headers=_BOT_HEADERS),
+                                            timeout=4) as r:
                     return json.loads(r.read())
             return await loop.run_in_executor(None, _fetch)
         except urllib.error.URLError:
@@ -1380,7 +1383,7 @@ class MinecraftAgent(BaseGameAgent):
                 body = json.dumps({"action": action_name, "args": args}).encode()
                 req = urllib.request.Request(
                     f"{BOT_API}/action", data=body,
-                    headers={"Content-Type": "application/json"},
+                    headers={"Content-Type": "application/json", **_BOT_HEADERS},
                 )
                 with urllib.request.urlopen(req, timeout=ACTION_TIMEOUT) as r:
                     return json.loads(r.read())

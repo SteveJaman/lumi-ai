@@ -19,7 +19,7 @@ also work by hand.
 Lumi agent ─ sdk__minecraft_* ─► SDK server (:5056) ─────┐
                                                          ▼
 plugin/minecraft_bot.py ─ /status /action /directive ─► bot.js ─► mineflayer ─► Minecraft
-plugin/mc_dashboard.py  ─ /status /events /config ────►   │  (:5057)
+plugin/mc_dashboard.py  ─ /status /events /config ────►   │  (:5058)
 owner's chat "Lumi, …" ─────────────────────────────────► │  order inbox
                                                           ├─► live viewer :3000
                                                           └─► skin server :3001
@@ -55,7 +55,7 @@ Expected output:
 [voyager] loaded 11 control primitives
 [mc] connecting to localhost:25565 as LumiBot
 [sdk] connecting to ws://127.0.0.1:5056/ws
-[ctrl] control API on 127.0.0.1:5057
+[ctrl] control API on 127.0.0.1:5058 (token required)
 [skin] serving lumi_skin.png on http://127.0.0.1:3001/skins/LumiBot.png
 [sdk] welcome — session=... protocol=1.0
 [sdk] registered: minecraft_get_status
@@ -84,7 +84,8 @@ For a LAN world, the port changes every launch. Set it from the dashboard's
 | `MC_USERNAME` | `LumiBot` | Bot account username |
 | `MC_AUTH` | `offline` | `offline` or `microsoft` |
 | `MC_VERSION` | *(auto)* | Pin a Minecraft version string, e.g. `1.20.1` |
-| `BOT_CONTROL_PORT` | `5057` | Port for the local control API |
+| `BOT_CONTROL_PORT` | `5058` | Port for the local control API (5057 is Lumi's Event API) |
+| `MC_API_TOKEN` | made by Lumi, in its `.env` | Required on every control API request (`X-Lumi-Token`); Lumi passes it when it starts the bot. With none, every request is refused |
 | `SKILL_TIMEOUT_MS` | `120000` | Time limit for one skill run (the most a caller can ask for) |
 | `PATH_THINK_MS` | `10000` | How long the pathfinder may plan one path. Mineflayer's default of 5000 caused "Took to long to decide path to goal!" in forests |
 | `VOYAGER_DIR` | `../../../plugin/voyager/voyager` | Where to load Voyager's primitives from |
@@ -112,7 +113,7 @@ Games page (or through `POST /reconnect`) is saved in
 | `5000` | Lumi's web UI | — |
 | `5002` | Minecraft dashboard (`plugin/mc_dashboard.py`) | `127.0.0.1` |
 | `5056` | Lumi SDK server | `127.0.0.1` |
-| `5057` | `bot.js` control API (`BOT_CONTROL_PORT`) | `127.0.0.1` |
+| `5058` | `bot.js` control API (`BOT_CONTROL_PORT`, token required) | `127.0.0.1` |
 
 `MC_HOST` and `MC_PORT` can also be changed while the bot runs, through
 `POST /config` or the dashboard. That is how LAN worlds are handled.
@@ -627,7 +628,7 @@ turn events off, or `all` for the full Neuro-style commentary.
 You don't have to start `bot.js` yourself. The **Minecraft AI** switch on the
 Games page of Lumi's web UI starts it, together with the game agent, as
 background processes. If a `bot.js` is already running (the control API on
-`:5057` answers), Lumi uses it and leaves it running when you switch off.
+`:5058` answers), Lumi uses it and leaves it running when you switch off.
 See [the agent's README](../../../plugin/README.md#running-it-1).
 
 ## Seeing the game: `look_at_minecraft`
@@ -718,8 +719,11 @@ model.
 
 ## Control API
 
-`bot.js` serves plain HTTP on `127.0.0.1:BOT_CONTROL_PORT` (default `5057`).
-It doesn't go through Lumi, so it works whether or not Lumi is running.
+`bot.js` serves plain HTTP on `127.0.0.1:BOT_CONTROL_PORT` (default `5058`).
+Every request needs `X-Lumi-Token: <MC_API_TOKEN>` (or `Authorization: Bearer`),
+a `Host` of `127.0.0.1` or `localhost`, and no `Origin` header (`control_auth.js`):
+401 without the token, 403 from a web page. Lumi makes the token, keeps it in its
+`.env` and passes it to the bot and the game agent when it starts them.
 
 | Method | Path | Body / response |
 |---|---|---|
@@ -733,9 +737,9 @@ It doesn't go through Lumi, so it works whether or not Lumi is running.
 | `POST` | `/directive` | `{text, source?}`. Stores an order for the game agent (the latest one wins, up to 200 characters, control characters removed) and interrupts the running skill unless the bot is fighting. 422 for empty or non-string text |
 | `GET` | `/directive` | `{directive}`: the pending order `{text, source, from, at}`, or `null`. `?take=1` also clears it (the game agent does this). `/status` has `directive_pending` |
 
-The API has no authentication and allows any origin (CORS `*`). See the
-warning in [docs/security.md](../../../docs/security.md#minecraft-bot-control-api)
-before running the bot on a machine where you browse untrusted sites.
+There are no CORS headers: web pages can't call it. The `:5002` dashboard
+goes through its own server, which adds the token. See
+[docs/security.md](../../../docs/security.md#minecraft-bot-control-api).
 
 ---
 
@@ -823,9 +827,9 @@ attaches to Lumi when it starts.
 Nothing is listening on the configured Minecraft port. For a LAN world, set the
 port shown by *Open to LAN* in the dashboard's Minecraft Server panel.
 
-**Dashboard says "Cannot reach bot.js control API (:5057)".**
+**Dashboard says "Cannot reach bot.js control API (:5058)".**
 `bot.js` isn't running, or is an old process from before the control API
-existed. Restart it and look for `[ctrl] control API on 127.0.0.1:5057`.
+existed. Restart it and look for `[ctrl] control API on 127.0.0.1:5058 (token required)`.
 
 **Pathfinding never completes.**
 The target may be surrounded by solid blocks or over water. Supply a `range`

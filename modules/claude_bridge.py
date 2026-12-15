@@ -176,10 +176,6 @@ def install(server) -> None:
             s.last_message_time = time.time()
             if hasattr(s, "save_history"):
                 s.save_history()
-            try:
-                await server.sio.emit("web_message", {"role": "user", "content": text, "ts": time.time()})
-            except Exception:
-                pass
             reply = await wait_for_reply(s, start)
         if reply is None:
             return web.json_response({"error": "Lumi didn't answer in time.", "reply": ""}, status=504)

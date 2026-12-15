@@ -368,8 +368,8 @@ class StreamerMode(Module):
         print(f"\n[{msg['platform']}] {msg['author']}: {msg['text']}\n{AI_NAME}: {text}")
         self.signals.history.append({"role": "assistant", "content": text, "source": "stream",
                                      "viewer": msg["author"], "platform": msg["platform"]})
-        if len(self.signals.history) > 20:
-            self.signals.history = self.signals.history[-20:]
+        import signals as _signals_mod
+        _signals_mod.cap_history(self.signals)
         q = getattr(self.signals, "tts_queue", None)
         if q is not None:
             q.put(text)

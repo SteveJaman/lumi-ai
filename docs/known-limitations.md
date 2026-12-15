@@ -7,10 +7,10 @@ external platform integrations, state management, and rendering.
 **Note on security.** Prior to Phase 9 this file listed prompt
 injection, command execution, SDK auth, and memory poisoning as known
 gaps. All of those are now closed. See [security.md](security.md) for
-the current threat model and the guards that back it. One defensive gap
-is open: the Minecraft bot's control API on `:5057` is unauthenticated
-(see [Minecraft](#minecraft) below). Everything else here is
-architectural.
+the current threat model and the guards that back it. The last one, the
+Minecraft bot's unauthenticated control API, was closed in v1.0.1 (a token
+on every request; see [security.md](security.md#minecraft-bot-control-api)).
+Everything else here is architectural.
 
 ## Discord Voice Bridge (DAVE E2EE)
 
@@ -30,8 +30,11 @@ architectural.
 * **Not true full duplex:** She can't speak and listen to new words at the
   same time inside one model; the pipeline is still listen, think, speak,
   with the overlaps handled by rules (modules/duplex.py). The echo guard is
-  suppression, not acoustic echo cancellation: with loud speakers, talking
-  quietly over her may not register. Headphones avoid it.
+  suppression, not acoustic echo cancellation. Since v1.0.1 it also checks
+  the mic against her playback, which helps with loud speakers, but talking
+  quietly over her may still not register. Headphones avoid it. Barge-in
+  needs 1.2 s of sustained speech (or "wait" / "stop"), so a one-word
+  "what?" over her no longer stops her.
 
 * **State-dependent roster events:** `signals.voice_context` relies on
   Discord's gateway. If Discord's `on_voice_state_update` event lags
@@ -99,13 +102,11 @@ architectural.
 
 ## Web Client
 
-* **Chat is polled, not pushed.** New messages appear on the next
-  `/api/history` poll (up to 1.5 s late) and status on the next
-  `/api/status` poll (up to 2 s). socket.io carries only TTS audio to the
-  browser.
+* **Status is polled.** Chat is pushed over socket.io (v1.0.1), but status
+  still arrives on the next `/api/status` poll (up to 2 s).
 
-* **Only the last 100 messages are shown.** `/api/history` is capped at 100
-  entries per request; there is no "load older" in the chat view.
+* **"Load older" starts at v1.0.1.** The chat archive keeps every message from
+  then on; messages folded into the summary before it are gone.
 
 * **Replies are not streamed.** The chat client can patch the newest
   bubble in place, but the backend writes each reply to history once, when
@@ -119,11 +120,6 @@ architectural.
 * **Logout has no CSRF check.** `/auth/logout` doesn't verify origin or
   CSRF, so a cross-site page can sign you out. It cannot do anything else.
 
-* **Chat messages are emitted twice on the socket.** `/api/chat/send` emits
-  `web_message` and the history broadcaster emits it again. Harmless while
-  the browser ignores chat on the socket; it has to be fixed before chat
-  moves to socket.io.
-
 * **Browser support for voice and motion.** Hold-to-talk needs
   `MediaRecorder` (the button is disabled without it). The smooth mood-accent
   fade needs CSS `@property`; older browsers switch colours instantly.
@@ -134,27 +130,22 @@ architectural.
 
 ## SDK
 
-* **`actions/force` is stubbed but not wired.** The wire protocol
-  supports `actions/force` and both server and client can send it, but
-  the prompter hook that bypasses normal tool selection is not built. A
-  client sending it gets an error back.
+* **`actions/force` ignores `priority` and `ephemeral_context`.** Since
+  v1.0.1 Lumi answers a force: one model call picks one of the offered
+  actions and she invokes it. Both fields are accepted but don't change
+  anything yet. A forced `write` or `dangerous` action needs an approval
+  screen open (web app or Island); there's no terminal y/n for it.
 
-* **The SDK client library is not pip-installable.** Third-party
-  developers must copy `sdk/protocol.py`, `sdk/actions.py`,
-  `sdk/client.py`, and `sdk/errors.py` into their project manually.
-  Packaging as `lumi-sdk` is planned but not shipped.
+* **`lumi-sdk` isn't on PyPI.** Install it from a checkout with
+  `pip install ./sdk` (v1.0.1). The wheel also carries `server.py`, Lumi's
+  own side of the socket, which needs Lumi's modules.
 
-* **Invocations time out after 30 s.** `INVOKE_TIMEOUT_SECONDS` in
-  `sdk/server.py` is fixed. Lumi's model gets `action timed out` while
-  the client may still be working.
+* **A timed-out invocation isn't cancelled on the client.** Lumi waits for
+  the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` or `LUMI.md`
+  `## SDK` `invoke_timeout_s` (default 30 s, 1 to 300). After that her model gets `action timed out` while the client
+  may still be working.
 
 ## Minecraft
-
-* **The bot's control API has no authentication.** Anything that can
-  reach `127.0.0.1:5057`, including a web page in your browser, can make
-  `bot.js` run arbitrary JavaScript. Run `bot.js` only while using it.
-  Details and the planned fix are in
-  [security.md](security.md#minecraft-bot-control-api).
 
 * **No LLM-written skills.** Voyager's curriculum, action and critic
   agents are not used, because they need the OpenAI API. The game agent

@@ -24,6 +24,16 @@ iteration against real use, not new subsystems.
 ================================================================
   Reverse chronological. What shipped, when, and why.
 
+  2026-12-14  (v1.0.1)
+    - Hardening release (RELEASE_NOTES_v1.0.1.md): Minecraft control
+      API on :5058 with a token; chat archive, "Load older" and
+      socket push (no duplicate emit); VTS-down web avatar; Discord
+      DAVE follows the session, !voice_reconnect and a watchdog;
+      30-message window, summary at 50, reflection self-filter, WAL;
+      lumi-sdk package, actions/force, configurable SDK timeouts;
+      echo correlation, clause TTS, BARGE_IN_COMMIT_MS = 1200;
+      Lite Mode (<6 GB VRAM, LUMI_ENV=pi).
+
   2026-12-14  (v1.0.0)
     - Lumi 1.0 released: LumiSetup.exe on GitHub, installed copies
       update themselves.
@@ -205,8 +215,8 @@ iteration against real use, not new subsystems.
       logs to diamonds, independent of main.py. plugin/mc_dashboard.py
       serves diagnostics on :5002, including a live server switcher
       for LAN worlds. Voyager's OpenAI-based agents are not used.
-      Open issue: the bot's :5057 control API is unauthenticated
-      (docs/security.md).
+      (Its control API, then unauthenticated on :5057, needs a token
+      on :5058 since v1.0.1.)
     - SDK docs corrected against the code: wire shapes, ping/pong
       direction, allowlist reload behaviour (per connection, no Lumi
       restart), write-tier confirmation, and the builder examples.
@@ -484,24 +494,19 @@ iteration against real use, not new subsystems.
         Fix: track sid -> session token and disconnect matching
         sockets when a session is revoked.
 
-    [ ] web_message is emitted twice per web chat message.
-        _handle_chat_send emits it and _broadcast_history emits it
-        again. Harmless while chat is polled; fix before moving
-        chat to socket.io.
+    [x] web_message is emitted twice per web chat message.
+        Fixed in v1.0.1: web_message and _broadcast_history are gone;
+        the history's own listener pushes chat_message once.
 
-    [ ] sdk/actions/force is stubbed but not wired.
-        The wire protocol supports it and both client and server
-        can send it, but the prompter hook that bypasses normal
-        tool selection is not built. Fix: add a prompter hook in
-        modules/prompter.py:run() that reads pending force requests
-        from the SDK and skips the routing decision when one is
-        present.
+    [x] sdk/actions/force is answered.
+        Fixed in v1.0.1: one model call picks one of the offered
+        actions (only the client's own), then the normal invoke with
+        the allowlist policy and the approval gate. priority and
+        ephemeral_context are accepted but not used yet.
 
-    [ ] SDK client is not pip-installable.
-        Third-party developers must copy sdk/{protocol,actions,
-        client,errors}.py into their project manually. Fix:
-        extract those four files into a standalone lumi-sdk
-        package and publish on PyPI.
+    [~] SDK client is pip-installable, not on PyPI.
+        v1.0.1: sdk/pyproject.toml builds lumi-sdk (import lumi_sdk;
+        pip install ./sdk). Publishing to PyPI is still to do.
 
   Known architectural limitations
     These are not bugs. They are documented behaviors.
@@ -579,7 +584,6 @@ iteration against real use, not new subsystems.
   Step 4  ->  IF YOU WANT A V2:
               - silero-vad for local mic VAD (7.6)
               - True presence tracking (7.7)
-              - Wire actions/force into the prompter
               - SDKs for TypeScript and C# (8.7)
               - Fine-tune a base model on chat logs
 

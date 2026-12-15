@@ -258,6 +258,9 @@ def main():
     global _global_signals, _global_prompter, _global_games
     from modules import single_instance
     single_instance.check_or_exit()         # a second copy can't bind the web ports
+    import constants as _c
+    _lite = _c.LUMI_PROFILE.lite
+    print(("\033[93m" if _lite else "\033[90m") + _c.LUMI_PROFILE.boot_line() + "\033[0m")
     selected_audio_mode = choose_audio_mode()
 
     signals = Signals()
@@ -292,7 +295,7 @@ def main():
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),
-        VtubeStudio(signals, enabled=True),
+        VtubeStudio(signals, enabled=not _lite),   # Lite Mode: no VTube Studio probing
         BrowserController(signals, enabled=True),
         Heartbeat(signals, enabled=True),
         DuoStream(signals, enabled=True),       # Duo stream room: dead air starts Lumi and Lux talking

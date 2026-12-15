@@ -26,6 +26,21 @@ On the first run the actions are refused until you approve the client: set `"app
 
 Then say "Take a screenshot." in the web chat. Lumi calls `sdk__screenshot_primary_monitor`, the plugin captures the display, and she replies in character.
 
+### Installing the SDK in your own project
+
+The client side is a package (v1.0.1). From a checkout of Lumi:
+
+```powershell
+pip install ./sdk
+```
+
+```python
+from lumi_sdk import LumiClient, action, ActionSpec
+```
+
+It needs only `websockets`. Inside Lumi's repo the same files import as `sdk`. The wheel also
+carries `server.py`, Lumi's own side of the socket, which isn't for use outside Lumi.
+
 ## Contents
 
 ```text
@@ -119,7 +134,7 @@ Commands are namespaced with `/` where they group (`actions/register`, `action/r
 | `context` | Push context text into Lumi's prompt (replaces this client's previous context) |
 | `context/clear` | Remove context this client pushed |
 | `pong` | Reply to the server's `ping` |
-| `actions/force` | Stubbed: the server answers with an `error`. Do not rely on it |
+| `actions/force` | Ask Lumi to pick one of your actions now; see [actions/force](#actionsforce) |
 | `game/event` | Optional. A game moment for Lumi to comment on in character (approved clients only) |
 
 ### Server to client
@@ -174,7 +189,7 @@ The server answers with `startup`:
 }
 ```
 
-`capabilities` and `requires_confirm` are Lumi extensions to Neuro's format; see [Capability tiers](#capability-tiers). The server acknowledges each accepted action separately:
+`capabilities`, `requires_confirm` and `timeout_s` are Lumi extensions to Neuro's format; see [Capability tiers](#capability-tiers). `timeout_s` (optional, v1.0.1) is how long Lumi waits for this action's result, up to 300 s; without it she waits the server's default. The server acknowledges each accepted action separately:
 
 ```json
 {"command": "actions/registered", "data": {"action_name": "log_note"}}
@@ -199,7 +214,31 @@ An action whose capabilities exceed the client's ceiling is refused with an `err
  "data": {"id": "a1b2c3", "success": true, "message": "Saved note."}}
 ```
 
-`id` must echo the `id` from the `action` message. `message` is what Lumi's model sees as the tool result. The server waits 30 s for the result, then reports `action timed out` to the model.
+`id` must echo the `id` from the `action` message. `message` is what Lumi's model sees as the tool result. The server waits for the result for the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` (environment or `.env` on Lumi's PC), else `invoke_timeout_s` under `## SDK` in her `LUMI.md` (default 30, 1 to 300), then reports `action timed out` to the model.
+
+### actions/force
+
+The game needs Lumi to act now and offers a choice:
+
+```json
+{"command": "actions/force", "game": "My App",
+ "data": {"query": "A creeper is right behind you. What do you do?",
+          "state": "health 6/20, holding a sword",
+          "action_names": ["attack", "flee"],
+          "priority": "high", "ephemeral_context": true}}
+```
+
+Lumi makes one model call whose only tools are the offered actions, picks one, and sends it to
+you as a normal `action`; answer with `action/result` as usual. Since v1.0.1:
+
+- Only your own registered actions can be offered, and only from an approved client.
+- The usual gate applies: `write` actions need your approval unless the allowlist auto-approves
+  writes, `dangerous` and `requires_confirm` actions always do. When no approval screen is open
+  (web app or Island), such a forced action is refused rather than asked in the terminal.
+- One force per client at a time. Nothing is added to the chat history; `ephemeral_context`
+  and `priority` are accepted and don't change anything yet.
+- If she answers in prose instead of choosing, she's asked once more; then you get an `error`
+  ("Lumi didn't pick an action"). A refusal is an `error` too.
 
 ### context
 
@@ -391,7 +430,7 @@ Rules:
 | Token rejected | Prints `[sdk] server error: invalid auth_token`; the server closes the socket and the client retries |
 | Client not approved, or an action above the ceiling | Prints `[sdk] server error: ...`; stays connected without those actions |
 | Handler raises | Sends `success: false` with `handler raised: <message>` |
-| Invocation takes more than 30 s | The server reports `action timed out` to Lumi; the client is not told |
+| Invocation takes longer than its timeout (`timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S`, default 30 s) | The server reports `action timed out` to Lumi; the client is not told |
 
 Construction errors do raise: `ValueError` when neither `token` nor `token_path` is given, and `RuntimeError` when `websockets` is not installed.
 

@@ -1,0 +1,28 @@
+# Lumi's SDK as a package: pip install ./sdk  ->  import lumi_sdk
+# The files stay where they are (Lumi itself imports them as `sdk`); the imports are relative.
+# server.py is Lumi's own side of the socket and needs Lumi's modules: it ships in the wheel
+# with the rest of the folder but isn't for import outside Lumi.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumi-sdk"
+version = "1.0.1"
+description = "Connect a game or app to Lumi: register actions, push context, answer invocations (Neuro-SDK style wire format)."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["websockets>=10"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment",
+]
+
+[project.urls]
+Homepage = "https://github.com/SteveJaman/lumi-ai"
+Documentation = "https://github.com/SteveJaman/lumi-ai/blob/main/sdk/README.md"
+
+[tool.setuptools]
+package-dir = { "lumi_sdk" = "." }
+packages = ["lumi_sdk"]

@@ -12,9 +12,43 @@ from modules.log_hub import emit as hub_emit
 _WATCHED_FLAGS = ("AI_thinking", "AI_speaking", "AI_tool", "duo_thinking")
 
 
-# A safety net: the turn paths keep history at 20 entries, but some writers (Duo lines,
-# uploads, events) append without trimming. Past this many, the oldest are dropped.
+# A safety net: the turn paths keep history at SUMMARIZE_AT entries, but some writers (Duo
+# lines, uploads, events) append without trimming. Past this many, the oldest are dropped.
 HISTORY_HARD_CAP = 200
+
+# v1.0.1: the model sees the last HISTORY_WINDOW messages (was 10), at most WINDOW_CHARS of
+# them (the oldest left out first, so long pastes can't push the system prompt out of an
+# 8K context). Past SUMMARIZE_AT messages (was 25, and the reply paths trimmed at 20 so it
+# rarely ran) the older ones become one summary entry and the last HISTORY_WINDOW stay.
+HISTORY_WINDOW = 30
+WINDOW_CHARS = 14000
+SUMMARIZE_AT = 50
+SUMMARY_PREFIX = "[Quantized History Summary]:"
+
+
+def recent_window(history, n=None, max_chars=None):
+    """The last `n` messages that fit in `max_chars` of content (the newest always included)."""
+    n = HISTORY_WINDOW if n is None else n
+    max_chars = WINDOW_CHARS if max_chars is None else max_chars
+    out, used = [], 0
+    for msg in reversed(list(history)[-n:]):
+        size = len(str(msg.get("content") or "")) if isinstance(msg, dict) else 0
+        if out and used + size > max_chars:
+            break
+        out.append(msg)
+        used += size
+    out.reverse()
+    return out
+
+
+def cap_history(signals):
+    """What the reply paths call after appending: keep at most SUMMARIZE_AT messages
+    (a leading summary entry stays). No model call; add_message summarizes."""
+    h = signals.history
+    if len(h) <= SUMMARIZE_AT:
+        return
+    head = [h[0]] if (isinstance(h[0], dict) and str(h[0].get("content", "")).startswith(SUMMARY_PREFIX)) else []
+    signals.history = head + list(h[-(SUMMARIZE_AT - len(head)):])
 
 
 class _History(list):
@@ -23,7 +57,10 @@ class _History(list):
     lands instead of polling. Messages are appended from many modules and
     threads; this is the one place that sees all of them.
 
-    Listener: fn("append", index_of_first_new, [new messages]) or fn("reset", 0, [])."""
+    Listener: fn("append", index_of_first_new, [new messages]), fn("edit", index, [message]) or
+    fn("reset", 0, []). `signals.on_history_change` is the Island's; anything else adds itself
+    with `signals.add_history_listener` (the web chat's socket push, modules/socketIO.py).
+    "edit" is told by `touched(entry)`: a reply streams into its entry sentence by sentence."""
 
     def __init__(self, items=(), owner=None):
         super().__init__(items)
@@ -31,12 +68,45 @@ class _History(list):
 
     def _tell(self, kind, start, msgs):
         owner = self._owner
-        listener = owner.__dict__.get("on_history_change") if owner is not None else None
-        if listener is not None:
+        if owner is None:
+            return
+        listeners = [owner.__dict__.get("on_history_change")]
+        listeners += list(owner.__dict__.get("history_listeners") or ())
+        for listener in listeners:
+            if listener is None:
+                continue
             try:
                 listener(kind, start, msgs)
             except Exception:
                 pass
+        if self:
+            self._told_last = (id(self[-1]), self[-1].get("content") if isinstance(self[-1], dict) else None)
+
+    def touched(self, item):
+        """`item` (an entry of this history) was changed in place: tell the listeners."""
+        for i in range(len(self) - 1, -1, -1):
+            if self[i] is item:
+                self._tell("edit", i, [item])
+                return
+
+    def touched_last_if_changed(self):
+        """Tell an in-place edit of the newest entry nobody announced (save_history calls this)."""
+        if not self or not isinstance(self[-1], dict):
+            return
+        told = getattr(self, "_told_last", None)
+        if told is not None and told[0] == id(self[-1]) and told[1] != self[-1].get("content"):
+            self._tell("edit", len(self) - 1, [self[-1]])
+
+    def _archive(self, msgs):
+        """Keep new messages in the chat archive (modules/chat_archive.py) before the cap or the
+        summary can drop them. Only the live history (owned by Signals) is archived."""
+        if self._owner is None:
+            return
+        try:
+            from modules import chat_archive
+            chat_archive.record(msgs)
+        except Exception:
+            pass
 
     def _over_cap(self) -> bool:
         """Drop the oldest entries past HISTORY_HARD_CAP; True if any went (indices moved)."""
@@ -48,6 +118,7 @@ class _History(list):
 
     def append(self, item):
         super().append(item)
+        self._archive([item])
         if self._over_cap():
             self._tell("reset", 0, [])
         else:
@@ -57,6 +128,7 @@ class _History(list):
         items = list(items)
         start = len(self)
         super().extend(items)
+        self._archive(items)
         if self._over_cap():
             self._tell("reset", 0, [])
         elif items:
@@ -85,9 +157,18 @@ class _History(list):
 
 
 class Signals:
+    def add_history_listener(self, fn):
+        """fn(kind, start, msgs) on every history change (see _History). Called from any thread."""
+        listeners = self.__dict__.setdefault("history_listeners", [])
+        if fn not in listeners:
+            listeners.append(fn)
+
     def __setattr__(self, name, value):
-        if name == "history" and not isinstance(value, _History):
-            value = _History(value, self)
+        if name == "history":
+            if isinstance(value, _History):
+                value._owner = self
+            else:
+                value = _History(value, self)
         object.__setattr__(self, name, value)
         if name in _WATCHED_FLAGS:
             listener = self.__dict__.get("on_state_change")
@@ -97,12 +178,7 @@ class Signals:
                 except Exception:
                     pass
         elif name == "history":
-            listener = self.__dict__.get("on_history_change")
-            if listener is not None:
-                try:
-                    listener("reset", 0, [])
-                except Exception:
-                    pass
+            value._tell("reset", 0, [])
 
     def __init__(self):
         # Engine State Flags
@@ -156,11 +232,11 @@ class Signals:
 
     def quantize_history(self):
         """Compresses older messages into a summary block when history exceeds limits."""
-        if len(self.history) <= 20:
+        if len(self.history) <= SUMMARIZE_AT - 5:
             return
 
-        older_messages = self.history[:-10]
-        recent_messages = self.history[-10:]
+        older_messages = self.history[:-HISTORY_WINDOW]
+        recent_messages = self.history[-HISTORY_WINDOW:]
 
         transcript_text = "\n".join(
             [f"{msg['role'].upper()}: {msg['content']}" for msg in older_messages]
@@ -186,7 +262,7 @@ class Signals:
                 summary_text = response.json()['choices'][0]['message']['content'].strip()
                 quantized_entry = {
                     "role": "system",
-                    "content": f"[Quantized History Summary]: {summary_text}"
+                    "content": f"{SUMMARY_PREFIX} {summary_text}"
                 }
                 self.history = [quantized_entry] + recent_messages
                 print("\033[90mHISTORY: Quantized older chat logs into a compact summary block.\033[0m")
@@ -206,13 +282,23 @@ class Signals:
             msg["from_host"] = True     # may give Minecraft orders (game_orders.py)
         self.history.append(msg)
 
-        if len(self.history) > 25:
+        if len(self.history) > SUMMARIZE_AT:
             self.quantize_history()
 
         self.save_history()
 
     def save_history(self):
         """Saves current active history to JSON on disk."""
+        try:
+            # Replies stream into their entry after it was added: bring the archive up to date.
+            from modules import chat_archive
+            chat_archive.sync(self.history)
+        except Exception:
+            pass
+        try:
+            self.history.touched_last_if_changed()      # e.g. "[Interrupted by user]" (modules/heard.py)
+        except Exception:
+            pass
         try:
             os.makedirs(self.log_dir, exist_ok=True)
             with open(self.log_file, "w", encoding="utf-8") as f:

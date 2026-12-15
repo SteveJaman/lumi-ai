@@ -1,7 +1,7 @@
 {
   "name": "lumi-island",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lumi's top-of-screen island (Tauri). Lumi starts it from Settings.",
   "scripts": {
     "dev": "tauri dev",

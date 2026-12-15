@@ -41,7 +41,9 @@ STUCK_QUESTION = ("This is a first-person view in a blocky video game. The playe
 def viewer_port(bot_api: str, timeout: float = 2.0) -> Optional[int]:
     """The live viewer's port from bot.js's /config, or None when it's off."""
     try:
-        with urllib.request.urlopen(f"{bot_api}/config", timeout=timeout) as r:
+        req = urllib.request.Request(f"{bot_api}/config",          # bot.js wants Lumi's token
+                                     headers={"X-Lumi-Token": os.environ.get("MC_API_TOKEN", "")})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read()).get("viewer_port") or None
     except Exception:
         return None

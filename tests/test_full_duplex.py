@@ -75,12 +75,13 @@ def test_a_backchannel_over_her_never_confirms():
     assert b.resolve_final("Yeah.") == "drop"
 
 
-def test_real_words_confirm_after_the_confirm_window():
+def test_real_words_confirm_after_the_commit_window():
     b = duplex.BargeIn()
     b.arm("speaking")
     assert feed(b, 300) == 0
     b.on_partial("can you also check")
-    assert feed(b, 300) == 1 and b.confirmed       # 600 ms >= 500 ms with real words
+    assert feed(b, 600) == 0                       # 900 ms: not sustained enough (v1.0.1)
+    assert feed(b, 400) == 1 and b.confirmed       # 1300 ms >= BARGE_IN_COMMIT_MS with real words
     assert b.resolve_final("can you also check the weather") is None   # already handled
 
 
@@ -103,7 +104,17 @@ def test_a_short_real_utterance_interrupts_at_the_final_transcript():
     b = duplex.BargeIn()
     b.arm("speaking")
     feed(b, 200)
-    assert b.resolve_final("what?") == "interrupt"
+    assert b.resolve_final("what did you say") == "interrupt"
+
+
+def test_a_short_noise_doesnt_cut_her_off():
+    b = duplex.BargeIn()
+    b.arm("speaking")
+    feed(b, 200)                                   # a cough Whisper heard as words
+    assert b.resolve_final("Thank you.") == "drop"
+    b.arm("speaking")
+    feed(b, 200)
+    assert b.resolve_final("stop") == "interrupt"  # an interrupt word still counts
 
 
 # ── 2. echo guard ─────────────────────────────────────────────
@@ -188,7 +199,7 @@ def test_talking_over_her_stops_her_once_confirmed(mic, capsys):
     mic.signals.AI_speaking = True
     mic._on_vad_start()
     mic._on_partial_update("could you also")
-    for _ in range(20):
+    for _ in range(45):                            # sustained: past BARGE_IN_COMMIT_MS
         mic._on_chunk(pcm(3000))
     assert mic.calls == ["mic"]
     assert "Interrupting" in capsys.readouterr().out

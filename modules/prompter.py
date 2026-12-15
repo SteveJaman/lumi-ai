@@ -2,6 +2,7 @@ import asyncio
 import functools
 import time
 import requests
+import signals as signals_mod      # history window and cap (v1.0.1)
 import re
 import json
 from modules import vts_toggle_manager
@@ -65,6 +66,33 @@ from modules.harness import config as harness_config
 
 # An ellipsis mid-thought ("something more... interesting?") doesn't end a sentence; at the end
 # of a streamed piece it waits for the next word to tell.
+# Clause chunking (v1.0.1): the first clause of a reply goes to the voice as soon as it's written
+# (first sound sooner), and a sentence still running past CLAUSE_MAX_WORDS is cut at its last
+# clause. A clause ends at , : ; or a dash followed by a space, after CLAUSE_MIN_WORDS words.
+CLAUSE_END = re.compile(r'(?<=[,:;\u2014\u2013])\s+|\s+(?:-|\u2014|\u2013)\s+')
+CLAUSE_MIN_WORDS = 4
+CLAUSE_MAX_WORDS = 28
+
+
+def _clause_cut(pending, first):
+    """How much of `pending` (no sentence end in it yet) to speak now: up to the first clause
+    end past CLAUSE_MIN_WORDS words for a reply's first chunk, up to the last clause end once
+    it runs past CLAUSE_MAX_WORDS, else 0."""
+    if os.environ.get("LUMI_TTS_CLAUSES", "1") == "0":
+        return 0
+    body = _BRACKET_ANY.sub(lambda m: " " * len(m.group(0)), pending)     # tags aren't words
+    ends = [m.end() for m in CLAUSE_END.finditer(body)
+            if len(body[:m.start()].split()) >= CLAUSE_MIN_WORDS
+            and len(body[m.end():].strip()) > 0]
+    if not ends:
+        return 0
+    if first:
+        return ends[0]
+    if len(body.split()) > CLAUSE_MAX_WORDS:
+        return ends[-1]
+    return 0
+
+
 SENTENCE_SPLIT_PATTERN = re.compile(r'(?<=[.!?;\n])(?!(?<=\.\.)\s*(?:[a-z]|$))\s+')
 
 
@@ -725,8 +753,12 @@ class _SpokenStream:
         pending = self.text[self.done:]
         parts = SENTENCE_SPLIT_PATTERN.split(pending)
         if len(parts) < 2 and not ended:
-            return True
-        complete = pending if ended else pending[:len(pending) - len(parts[-1])]
+            cut = _clause_cut(pending, first=not self.done)
+            if not cut:
+                return True
+            complete = pending[:cut]                 # a clause now, the rest of the sentence later
+        else:
+            complete = pending if ended else pending[:len(pending) - len(parts[-1])]
         # Her first sentence talks to her by name ("Hey Lumi, ..."): the model is writing
         # the user's side. Say nothing; the turn asks again (_run_chat_request).
         if self.check_slip and not self.done and _speaks_as_user(complete):
@@ -795,6 +827,9 @@ class _SpokenStream:
             self.prompter.signals.history.append(self.entry)
         else:
             self.entry["content"] = shown
+            touched = getattr(self.prompter.signals.history, "touched", None)
+            if touched:                                  # the chats show it as it streams
+                touched(self.entry)
 
 
 def _reply_entry(content, hers):
@@ -2151,7 +2186,7 @@ class Prompter:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{context_injections}"}]
 
-        for msg in self.signals.history[-10:]:
+        for msg in signals_mod.recent_window(self.signals.history):
             if msg.get("source") == "command":
                 continue
             expanded = self._expand_message(msg)
@@ -2671,7 +2706,8 @@ class Prompter:
         not from the last 30 s status push. None when the bot isn't in a
         world (a refused connection on 127.0.0.1 costs about a millisecond)."""
         try:
-            st = requests.get("http://127.0.0.1:5057/status", timeout=0.3).json()
+            from modules import mc_token
+            st = requests.get(f"{mc_token.BOT_API}/status", headers=mc_token.headers(), timeout=0.3).json()
         except Exception:
             return None
         if not st.get("ready"):
@@ -4071,7 +4107,7 @@ class Prompter:
         context_injections = self.gather_injections(latest_user_text, agent_context=True)
         messages = [{"role": "system", "content": f"{get_chat_system_prompt(agent=True)}\n\n{context_injections}"}]
 
-        for msg in self.signals.history[-10:]:
+        for msg in signals_mod.recent_window(self.signals.history):
             if msg.get("source") == "command":
                 continue
             if msg.get("role") == "tool":
@@ -5295,8 +5331,7 @@ class Prompter:
                             from modules import heard
                             heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 
-                        if len(self.signals.history) > 20:
-                            self.signals.history = self.signals.history[-20:]
+                        signals_mod.cap_history(self.signals)
 
                         self.signals.last_message_time = time.time()
 

@@ -5,7 +5,7 @@ Two layers, both already in the repo; this module only gives them a fixed
 order, short descriptions and a preamble a model can choose from reliably:
 
   ACTIONS   the bot.js control-API actions the game agent sends
-            (POST 127.0.0.1:5057/action {action, args}). The schema is the
+            (POST 127.0.0.1:5058/action {action, args}). The schema is the
             one bot.js registers (registerActions in
             sdk/examples/minecraft/bot.js); tests/test_minecraft_governor.py
             checks every name here still exists in bot.js's HANDLERS.

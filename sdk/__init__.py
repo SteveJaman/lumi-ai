@@ -5,12 +5,15 @@ External apps connect to Lumi over websocket, register actions, push
 context, and receive invocations. Protocol is modeled after Vedal's
 Neuro SDK for familiarity.
 
-    from sdk import LumiClient, action, ActionSpec
+    from sdk import LumiClient, action, ActionSpec        # inside Lumi's repo
+    from lumi_sdk import LumiClient, action, ActionSpec   # pip install lumi-sdk (sdk/pyproject.toml)
 
-See `sdk/README.md` for the wire protocol spec.
+The imports are relative, so the same files are both. See `sdk/README.md` for the wire protocol.
 """
 
-from sdk.protocol import (
+__version__ = "1.0.1"
+
+from .protocol import (
     SDK_PROTOCOL_VERSION,
     ClientCommand,
     ServerCommand,
@@ -18,14 +21,14 @@ from sdk.protocol import (
     ActionSpec,
     Session,
 )
-from sdk.actions import (
+from .actions import (
     action,
     param,
     merge_schemas,
     ActionBuilder,
 )
-from sdk.client import LumiClient
-from sdk.errors import (
+from .client import LumiClient
+from .errors import (
     SDKError,
     AuthError,
     ProtocolError,

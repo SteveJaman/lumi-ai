@@ -394,8 +394,8 @@ class Heartbeat(Module):
         self.signals.history.append({"role": "assistant", "content": text})
 
         # Trim history like the prompter does
-        if len(self.signals.history) > 20:
-            self.signals.history = self.signals.history[-20:]
+        import signals as _signals_mod
+        _signals_mod.cap_history(self.signals)
 
         # Push to TTS
         if hasattr(self.signals, "tts_queue"):
