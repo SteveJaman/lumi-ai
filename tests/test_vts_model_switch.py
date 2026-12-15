@@ -59,3 +59,40 @@ def test_unknown_answer_keeps_what_was_learned(monkeypatch):
     v._model_key = (True, "lumi")
     assert asyncio.run(v._check_model(now=100.0)) is False
     assert v._model_key == (True, "lumi") and v.learned == 0
+
+
+def _auth_vts(results):
+    v = V.VtubeStudio.__new__(V.VtubeStudio)
+    v.signals = types.SimpleNamespace(vts_state="", vts_detail="", vts_ready=False)
+    v._announce_status = lambda: None
+    calls = []
+    answers = iter(results)
+
+    class FakeVTS:
+        async def connect(self):
+            pass
+
+        async def close(self):
+            pass
+
+        async def request_authenticate_token(self, force=False):
+            calls.append(("token", force))
+
+        async def request_authenticate(self):
+            return next(answers)
+    v.vts = FakeVTS()
+    return v, calls
+
+
+def test_revoked_token_asks_for_a_new_one(monkeypatch):
+    monkeypatch.setattr(V, "hub_emit", lambda *a, **k: None)
+    v, calls = _auth_vts([False, True])
+    assert asyncio.run(v.connect_and_auth()) is True
+    assert calls == [("token", False), ("token", True)]
+
+
+def test_refused_twice_is_not_reported_as_authenticated(monkeypatch):
+    monkeypatch.setattr(V, "hub_emit", lambda *a, **k: None)
+    v, calls = _auth_vts([False, False])
+    assert asyncio.run(v.connect_and_auth()) is False
+    assert v.session == "disconnected"

@@ -738,7 +738,18 @@ class VtubeStudio(Module):
         self._closed_logged = False
         try:
             await self.vts.request_authenticate_token()
-            await self.vts.request_authenticate()
+            ok = await self.vts.request_authenticate()
+            if not ok:
+                # The saved token was revoked (plugin removed in VTS, or VTS
+                # reinstalled): ask for a new one. VTS shows an "Allow" popup.
+                print("\033[93mVTube Studio: saved token was refused; asking for a new one. "
+                      "Click Allow in VTube Studio.\033[0m")
+                hub_emit(self.signals, "vts", "token refused; requesting a new one (click Allow in VTS)",
+                         level="warn")
+                await self.vts.request_authenticate_token(force=True)
+                ok = await self.vts.request_authenticate()
+            if not ok:
+                raise RuntimeError("VTube Studio didn't allow the plugin (click Allow in VTS, then restart Lumi)")
         except Exception as e:
             print(f"\033[91mVTube Studio: auth failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"auth failed: {e}", level="error")
