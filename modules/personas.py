@@ -36,7 +36,12 @@ DEFAULT_COLOR = "#9d8cff"
 BUILTIN_IDS = ("lumi", "shadow")
 MODES = ("lumi", "duo", "shadow")
 _RESERVED = {"lumi", "lux", "duo", "shadow", "both", "user", "you", "system", "assistant"}
-_PACING = re.compile(r"(?ms)^##\s+Duo Pacing\s*$.*?(?=^##\s|\Z)")
+_PACING = re.compile(r"(?ms)^##\s+(?:Duo Pacing|Prosody)\s*$.*?(?=^##\s|\Z)")   # settings blocks
+
+
+def _settings_blocks(text: str) -> str:
+    """LUX.md's settings sections (## Duo Pacing, ## Prosody), kept as they are on save."""
+    return "\n\n".join(m.group(0).strip() for m in _PACING.finditer(text or ""))
 
 _lock = threading.Lock()
 
@@ -261,9 +266,9 @@ def save_lux(body: Dict[str, Any]) -> Dict[str, Any]:
                 raise ValueError("Lux needs a personality.")
             if len(text) > LIMITS["personality"]:
                 raise ValueError(f"personality is too long ({LIMITS['personality']} characters max).")
-            pacing = _PACING.search(_read(shadow.PERSONA_PATH))
+            pacing = _settings_blocks(_read(shadow.PERSONA_PATH))
             text = _PACING.sub("", text).strip()
-            _write_text(shadow.PERSONA_PATH, text + "\n" + ("\n" + pacing.group(0).strip() + "\n" if pacing else ""))
+            _write_text(shadow.PERSONA_PATH, text + "\n" + ("\n" + pacing + "\n" if pacing else ""))
         if "backstory" in body:
             lore = body["backstory"].replace("\r\n", "\n").strip()
             if len(lore) > LIMITS["backstory"]:
@@ -325,10 +330,10 @@ def save_lux_profile(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("Her profile is too long.")
     if not intro.strip() and not parts:
         raise ValueError("Lux needs a personality.")
-    pacing = _PACING.search(_read(shadow.PERSONA_PATH))
+    pacing = _settings_blocks(_read(shadow.PERSONA_PATH))
     text = "# Lux\n\n" + intro.replace("\r", "").strip() + "\n\n" + "\n\n".join(parts) + "\n"
     if pacing:
-        text += "\n" + pacing.group(0).strip() + "\n"
+        text += "\n" + pacing + "\n"
     with _lock:
         _write_text(shadow.PERSONA_PATH, text)
     rest = {k: body[k] for k in ("backstory", "voice") if k in body}

@@ -170,6 +170,27 @@ copied from the chat or written as "I ..." is thrown away (logged in
 only while Lux is part of the conversation. Past 200 entries the weakest and least
 used are dropped.
 
+## How they feel about each other (Milestone 4)
+
+Each sister keeps a small state file, `data/tasks/persona_state/<id>.json`: her goals,
+mood, last topic, and how she feels about her sister (trust, annoyance, jealousy, each
+0-1) with an intent for her next turn: provoke, comfort or ignore. No model call keeps
+it up to date: every Duo line nudges the listener's numbers (a snipe at her raises
+annoyance, praise raises trust, you praising her sister makes her jealous). Her intent
+then tilts what she does next (more snipes at her sister when she means to provoke her,
+replies to her sister when she means to comfort her, lines at you when she's ignoring
+her), and one line about it goes in her prompt. Game events reach her the same way, as
+an event she filters through her own mood.
+
+How she sounds in Duo is the `## Prosody` section of LUX.md (pause before her lines,
+how often she grunts a short reaction); it's a setting, not part of her personality,
+and the Personas page keeps it when you save. Lumi uses the defaults.
+
+The state files are written atomically with a `.bak` first.
+`scripts/migrate_persona_state.py` shows what it would create from older data (dry run),
+`--apply` writes the files, `--rollback lux` (or `all`) restores the backups.
+`LUMI_TOM=0` turns all of this off.
+
 ## Interjections
 
 While Lux is **off**, after Lumi writes a chat reply there's a 5% chance Lux butts in
