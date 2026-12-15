@@ -36,6 +36,17 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.1.1
+
+A hotfix for 1.1.0's Duo and voice turns ([release notes](RELEASE_NOTES_v1.1.1.md)):
+
+- **The sister you name answers.** In Duo, "Lux, ..." could get Lumi's reply, because Lumi's
+  draft (written while you were still talking) was used first. Naming Lux now drops it.
+- **No pause after a finished question.** A sentence ending in "?" or "!" goes through at once
+  instead of waiting 1.5 s.
+- **The web chat shows who is typing:** Lux's name, avatar and colour on her turns.
+- **She no longer reads her own instructions aloud** when a draft comes back empty.
+
 ## New in 1.1.0
 
 - **Split speech no longer cuts her off.** If you pause mid-sentence, a follow-up within 2.5 s
