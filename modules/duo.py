@@ -25,13 +25,26 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from modules import persona_registry as _reg
 from modules import room_manager, shadow
 
-NAMES = {"lumi": "Lumi", "shadow": "Lux"}
+# Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
+NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
+_PAIR = ("lumi", "lux")
+_NAMES_RE = _reg.names_alternation(_PAIR)                       # "lumi|lux"
+
+
+def _lux_words() -> str:
+    """Every way a message starts by calling Lux: her name, her speaker key, her aliases."""
+    e = _reg.require("lux")
+    words = {e.display.lower(), e.speaker, *e.aliases} - {""}
+    return "|".join(r"\s+".join(map(re.escape, w.split())) for w in sorted(words, key=len, reverse=True))
+
+
 COMEBACK_CHANCE = 0.5
 BANTER_LINES = 6
 _ADDRESSED = re.compile(r"^\s*(?:(?:hey|yo|ok|okay|well|so|um+|uh+|oh|and|but|alright|now)[\s,]+){0,2}"
-                        r"(?:lux|shadow(?:\s+lumi)?|evil\s+lumi)\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|"
+                        r"(?:" + _lux_words() + r")\b(?=\s*[,:!?]|\s*$|\s+(?:what|how|why|do|are|can|"
                         r"could|would|will|tell|you|your|please|pls|explain|say|talk|give|show)\b)",
                         re.I)
 _run = {"n": 0}                   # a newer conversation (or stop) retires the older one
@@ -60,9 +73,9 @@ _BOTH = re.compile(r"\b(?:both of you|you both|you two|y'?all|you guys|girls|sis
 
 def named(text: str) -> str:
     """Who your message names: "lumi", "shadow", "both" (both names, or "you two") or ""."""
-    t = re.sub(r"\b(?:shadow|evil)\s+lumi\b", "lux", text or "", flags=re.I)
-    lumi = re.search(r"\blumi\b", t, re.I) is not None
-    lux = re.search(r"\blux\b", t, re.I) is not None
+    t = _reg.normalize_names(text)
+    pos = _reg.first_named(t, _PAIR)
+    lumi, lux = "lumi" in pos, "lux" in pos
     if (lumi and lux) or _BOTH.search(t):
         return "both"
     return "lumi" if lumi else "shadow" if lux else ""
@@ -78,20 +91,21 @@ JUDGE_TEXT = ("{host} said this in a group chat with two AI sisters, Lumi (the o
               "{{\"lumi\": true or false, \"lux\": true or false, \"first\": \"lumi\" or \"lux\"}}")
 # "Lumi and Lux, ...", "Lux & Lumi:", "hey you two, ...": spoken to both of them, no judging needed.
 _BOTH_OPENING = re.compile(r"^\s*(?:(?:hey|hi|yo|ok(?:ay)?|so|well|alright)[\s,]+)?(?:"
-                           r"(?:lumi|lux)\s*(?:,|and|&|\+)\s*(?:lumi|lux)|you two|both of you|y'?all|girls|ladies)\b",
+                           r"(?:" + _NAMES_RE + r")\s*(?:,|and|&|\+)\s*(?:" + _NAMES_RE + r")|you two|both of you|y'?all|girls|ladies)\b",
                            re.I)
 # "Lux, tell Lumi ...": the one told answers first, the one it's for answers back.
-_RELAY = re.compile(r"\b(?:tell|ask|remind|warn|say to)\s+(lumi|lux)\b", re.I)
+_RELAY = re.compile(r"\b(?:tell|ask|remind|warn|say to)\s+(" + _NAMES_RE + r")\b", re.I)
 # "Lux cooks better than Lumi": compared, so both have something to say.
-_COMPARED = re.compile(r"\b(?:lumi|lux)\b.{0,60}\b(?:than|versus|vs\.?)\s+(?:lumi|lux)\b", re.I)
+_COMPARED = re.compile(r"\b(?:" + _NAMES_RE + r")\b.{0,60}\b(?:than|versus|vs\.?)\s+(?:" + _NAMES_RE + r")\b",
+                       re.I)
 
 
 def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str]:
     """Both of them were named: who answers, in order (["lumi", "shadow"], ["shadow"], ...).
     One short model call reads the sentence; if it fails, both answer, the first one named first."""
-    t = re.sub(r"\b(?:shadow|evil)\s+lumi\b", "lux", text or "", flags=re.I)
-    m_lumi, m_lux = re.search(r"\blumi\b", t, re.I), re.search(r"\blux\b", t, re.I)
-    first_named = "shadow" if m_lux and (not m_lumi or m_lux.start() < m_lumi.start()) else "lumi"
+    t = _reg.normalize_names(text)
+    pos = _reg.first_named(t, _PAIR)
+    first_named = "shadow" if "lux" in pos and pos["lux"] < pos.get("lumi", 1 << 30) else "lumi"
     fallback = [first_named, "shadow" if first_named == "lumi" else "lumi"]
     relay = _RELAY.search(t)
     if relay:

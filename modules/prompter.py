@@ -2167,7 +2167,15 @@ class Prompter:
                                                     consume=pending_user is None)
         try:
             from modules import mood_engine, curiosity
-            extra = "\n\n".join(x for x in (mood_engine.cue(), curiosity.pending_cue()) if x)
+
+            def _memory_persona():
+                try:
+                    from modules.memory import speaking_persona
+                    return speaking_persona()
+                except Exception:
+                    return "lumi"
+
+            extra = "\n\n".join(x for x in (mood_engine.cue(), curiosity.pending_cue(persona=_memory_persona())) if x)
         except Exception:
             extra = ""
         # Live knowledge (modules/live_knowledge.py): today's headlines, and what she

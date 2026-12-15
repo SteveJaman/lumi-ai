@@ -157,6 +157,19 @@ whatever the router picked for that message answers, so nothing extra loads into
 mode keeps Lumi's rules. The Island takes a red-dark accent, the floating pet turns red, and
 VTube Studio is not tinted (no `ColorTintRequest`); the model keeps its own colours.
 
+## What's between them (relational memory)
+
+Besides her own memories, each sister remembers what happened between the two of them:
+running gags, grudges, promises and arguments. They live in their own collection,
+`relational_memories`. Each entry has the shared story plus each sister's own version
+of it, and a sister only ever reads her own version (or the shared text), never the
+other's. After a stretch where both of them talked, the background reflection makes
+one extra call to find these; it writes in the third person, and a line that's just
+copied from the chat or written as "I ..." is thrown away (logged in
+`data/tasks/discarded_memories.jsonl`). Lux reads them on her turns and in Duo; Lumi
+only while Lux is part of the conversation. Past 200 entries the weakest and least
+used are dropped.
+
 ## Interjections
 
 While Lux is **off**, after Lumi writes a chat reply there's a 5% chance Lux butts in
