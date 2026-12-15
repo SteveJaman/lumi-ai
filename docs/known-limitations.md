@@ -127,19 +127,20 @@ Everything else here is architectural.
 
 ## SDK
 
-* **`actions/force` is stubbed but not wired.** The wire protocol
-  supports `actions/force` and both server and client can send it, but
-  the prompter hook that bypasses normal tool selection is not built. A
-  client sending it gets an error back.
+* **`actions/force` ignores `priority` and `ephemeral_context`.** Since
+  v1.0.1 Lumi answers a force: one model call picks one of the offered
+  actions and she invokes it. Both fields are accepted but don't change
+  anything yet. A forced `write` or `dangerous` action needs an approval
+  screen open (web app or Island); there's no terminal y/n for it.
 
-* **The SDK client library is not pip-installable.** Third-party
-  developers must copy `sdk/protocol.py`, `sdk/actions.py`,
-  `sdk/client.py`, and `sdk/errors.py` into their project manually.
-  Packaging as `lumi-sdk` is planned but not shipped.
+* **`lumi-sdk` isn't on PyPI.** Install it from a checkout with
+  `pip install ./sdk` (v1.0.1). The wheel also carries `server.py`, Lumi's
+  own side of the socket, which needs Lumi's modules.
 
-* **Invocations time out after 30 s.** `INVOKE_TIMEOUT_SECONDS` in
-  `sdk/server.py` is fixed. Lumi's model gets `action timed out` while
-  the client may still be working.
+* **A timed-out invocation isn't cancelled on the client.** Lumi waits for
+  the action's `timeout_s`, else `LUMI_SDK_INVOKE_TIMEOUT_S` (default 30 s,
+  1 to 600). After that her model gets `action timed out` while the client
+  may still be working.
 
 ## Minecraft
 

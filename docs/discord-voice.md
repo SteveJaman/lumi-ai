@@ -267,24 +267,41 @@ On first voice connect, Discord asks the bot to authorize as a plugin.
 The auth flow is handled by `discord.py` and `davey` transparently — no
 user interaction needed.
 
-## Operational rule: never reconnect at runtime
+## Reconnects (v1.0.1)
 
-**Never disconnect and reconnect the voice client at runtime.**
+Before v1.0.1 a reconnect made Lumi deaf without an error. The DAVE
+decryptor looked up the connection's DAVE session once and kept it. After
+a reconnect, or a re-key, the connection had a new session, and every
+frame failed against the old one. The only fix was a restart.
 
-A reconnect leaves the DAVE session out of sync with the sink's SSRC
-mapping. The sink goes deaf silently — no error, no dropped frames, no
-warnings. Lumi just stops hearing anyone.
+Now:
+
+- **The decryptor follows the connection.** It reads the connection's
+  current session on every frame. When the session changes, `dave_resets`
+  goes up by one and decryption carries on with the new session.
+- **A reconnect rebuilds everything.** `_reconnect` stops listening,
+  force-disconnects, and joins the same channel with a new voice client
+  and a new sink: new decryptor, decoders, buffers and counters. Only the
+  loaded Whisper model is kept. Never attach an old sink to a new
+  connection.
+- **A watchdog reconnects on its own** (`discord_extras.VoiceWatch`). It
+  checks every 5 s and reconnects in two cases:
+  - Two windows in a row of at least 150 frames each lost 80% or more to
+    DAVE: she's deaf.
+  - The connection has been down for 15 s.
+
+  Automatic reconnects are at least 60 s apart, at most 3 an hour. After
+  that it says so once in the log and stops until you reconnect by hand.
+- **`!voice_reconnect`** does the same rebuild on demand.
 
 If voice receive fails:
 
-1. Check `!voice_stats` for the sink counters.
-2. If `frames_in` is climbing but `decoded` is 0, the DAVE session is
-   out of sync.
-3. **Restart the process.** Do not add reconnect logic.
-
-This rule is also documented in the module docstring of
-`modules/discordClient.py`. No reconnect helpers exist in the codebase
-and none should be added.
+1. Check `!voice_stats`. A high `dave_frame_drop_pct` while people talk,
+   or `frames_in` climbing while `decoded` stays at 0, means DAVE is out
+   of sync.
+2. Run `!voice_reconnect`. The watchdog does this itself within about
+   10 s of sustained drops.
+3. If it still fails, restart Lumi.
 
 ## Diagnostics
 
@@ -297,13 +314,14 @@ Discord bot commands:
 | `!ping` | Bot latency check |
 | `!voice_debug` | Full voice state, roster, DAVE status, sink counters |
 | `!voice_stats` | One-line snapshot |
+| `!voice_reconnect` | Rebuild the voice connection: new voice client, sink and DAVE decryptor |
 | `!test_play` | 2-second 440 Hz tone that bypasses Fish Audio |
 | `!test_url` | Streams a known-good MP3 from the internet |
 
 ### `!voice_stats` output
 
 ```
-frames_in=1234  decoded=1230  dave_ok=1230  dave_drop=0  opus_fail=4  speaking=0
+frames_in=1234  decoded=1230  dave_ok=1230  dave_drop=0  dave_frame_drop_pct=0.0  opus_fail=4  speaking=0
 ```
 
 | Field | Meaning |
@@ -312,13 +330,14 @@ frames_in=1234  decoded=1230  dave_ok=1230  dave_drop=0  opus_fail=4  speaking=0
 | `decoded` | Successfully DAVE-decrypted and Opus-decoded |
 | `dave_ok` | Frames that passed DAVE decryption |
 | `dave_drop` | Frames DAVE refused (key rotation, etc.) |
+| `dave_frame_drop_pct` | `dave_drop` as a share of all DAVE frames since this sink started, 0-100 |
 | `opus_fail` | Frames Opus couldn't decode |
 | `speaking` | Users currently in a VAD-active state |
 
 ### Reading the numbers
 
 - **`frames_in` climbing, `decoded` stuck at 0** — DAVE out of sync.
-  Restart the process.
+  `!voice_reconnect` (the watchdog will too); restart only if that fails.
 - **`frames_in` at 0** — sink not attached. Check boot log for
   `voice_recv` errors.
 - **`dave_drop` growing during speech** — key rotation in progress.

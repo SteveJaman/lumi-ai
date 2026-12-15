@@ -488,19 +488,15 @@ iteration against real use, not new subsystems.
         Fixed in v1.0.1: web_message and _broadcast_history are gone;
         the history's own listener pushes chat_message once.
 
-    [ ] sdk/actions/force is stubbed but not wired.
-        The wire protocol supports it and both client and server
-        can send it, but the prompter hook that bypasses normal
-        tool selection is not built. Fix: add a prompter hook in
-        modules/prompter.py:run() that reads pending force requests
-        from the SDK and skips the routing decision when one is
-        present.
+    [x] sdk/actions/force is answered.
+        Fixed in v1.0.1: one model call picks one of the offered
+        actions (only the client's own), then the normal invoke with
+        the allowlist policy and the approval gate. priority and
+        ephemeral_context are accepted but not used yet.
 
-    [ ] SDK client is not pip-installable.
-        Third-party developers must copy sdk/{protocol,actions,
-        client,errors}.py into their project manually. Fix:
-        extract those four files into a standalone lumi-sdk
-        package and publish on PyPI.
+    [~] SDK client is pip-installable, not on PyPI.
+        v1.0.1: sdk/pyproject.toml builds lumi-sdk (import lumi_sdk;
+        pip install ./sdk). Publishing to PyPI is still to do.
 
   Known architectural limitations
     These are not bugs. They are documented behaviors.
@@ -578,7 +574,6 @@ iteration against real use, not new subsystems.
   Step 4  ->  IF YOU WANT A V2:
               - silero-vad for local mic VAD (7.6)
               - True presence tracking (7.7)
-              - Wire actions/force into the prompter
               - SDKs for TypeScript and C# (8.7)
               - Fine-tune a base model on chat logs
 

@@ -24,7 +24,7 @@ try:
 except ImportError:
     websockets = None
 
-from sdk.protocol import (
+from .protocol import (
     ActionSpec,
     ClientCommand,
     ServerCommand,

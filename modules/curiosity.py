@@ -65,7 +65,8 @@ class CuriosityStore:
     def __init__(self, path: str = PATH):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self._lock = threading.Lock()
-        self._conn = sqlite3.connect(path, check_same_thread=False)
+        from modules import sqlite_util
+        self._conn = sqlite_util.connect(path, check_same_thread=False)
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS discoveries ("
             " id INTEGER PRIMARY KEY, topic TEXT, note TEXT, url TEXT,"

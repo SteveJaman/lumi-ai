@@ -9,10 +9,14 @@ channels (2026-03-02 onward). discord.py implements DAVE for the send
 path only; discord-ext-voice-recv predates enforcement and has no
 receive-side DAVE support. This module bridges that gap.
 
-Critical operational rule: never disconnect+reconnect the voice client
-at runtime. Reconnects leave the DAVE session out of sync with the
-sink, and the sink goes deaf without error. If the connection drops,
-exit and restart. Do not add "reconnect" helpers.
+Reconnects (v1.0.1): a connection that comes back with a new DAVE session
+used to leave the sink decrypting with the old one, deaf without error.
+DaveDecryptor now follows the connection's current session (a new one
+resets it), and `_reconnect` never reuses anything: it drops the voice
+client and sink and builds new ones. Do not reattach an old sink to a new
+connection. A watchdog (`discord_extras.VoiceWatch`) reconnects when the
+DAVE drop rate stays high or the connection stays down; `!voice_reconnect`
+does it by hand. `!voice_stats` shows `dave_frame_drop_pct`.
 """
 
 import os
@@ -135,22 +139,21 @@ def _generate_tone_wav(path, freq_hz=440.0, duration_s=2.0, sample_rate=48000):
 class DaveDecryptor:
     """Decrypts received Opus frames via the connection's DaveSession.
 
-    Lazy — at sink __init__ time the voice client hasn't been attached
-    yet, so we resolve the session on first decrypt().
+    Lazy: at sink __init__ time the voice client hasn't been attached yet.
+    The session is looked up on every frame (two getattrs), not cached:
+    after a reconnect or a DAVE re-key the connection carries a new
+    session, and decrypting with the old one drops every frame.
     """
     def __init__(self, voice_client):
         self._vc = voice_client
         self._session = None
-        self._session_checked = False
         self._warned_missing = False
         self.decrypted = 0
         self.passthrough = 0
         self.dropped = 0
+        self.resets = 0              # times the connection's session changed under us
 
     def _get_session(self):
-        if self._session_checked:
-            return self._session
-        self._session_checked = True
         conn = getattr(self._vc, "_connection", None)
         if conn is None:
             if not self._warned_missing:
@@ -160,8 +163,17 @@ class DaveDecryptor:
                 )
                 self._warned_missing = True
             return None
-        self._session = getattr(conn, "dave_session", None)
-        return self._session
+        session = getattr(conn, "dave_session", None)
+        if session is not self._session:
+            if self._session is not None:
+                self.resets += 1
+                logger.info("DAVE session changed (reset %d)", self.resets)
+            self._session = session
+        return session
+
+    @property
+    def frame_drop_pct(self) -> float:
+        return dx.drop_pct(self.decrypted, self.dropped)
 
     @property
     def status(self) -> str:
@@ -246,7 +258,7 @@ class LocalAudioSink(voice_recv.AudioSink):
     The old 800ms window is why "Hello... Hello." merged into one
     transcript.
     """
-    def __init__(self, signals, loop):
+    def __init__(self, signals, loop, whisper_model=None):
         super().__init__()
         self.signals = signals
         self.loop = loop
@@ -278,9 +290,17 @@ class LocalAudioSink(voice_recv.AudioSink):
         self._decoded = 0
         self._warned_broken = False
 
+        if whisper_model is not None:
+            self.whisper_model = whisper_model
+            return
         print("\033[90mSTT Engine: Initializing local faster-whisper model...\033[0m")
         self.whisper_model = WhisperModel("base", device="cpu", compute_type="int8")
         print("\033[90mSTT Engine: faster-whisper loaded successfully.\033[0m")
+
+    def fresh(self):
+        """A new sink for a new connection (new decryptor, decoders, buffers, counters),
+        sharing only the loaded Whisper model."""
+        return type(self)(self.signals, self.loop, whisper_model=self.whisper_model)
 
     def wants_opus(self) -> bool:
         return True
@@ -471,6 +491,8 @@ class LocalAudioSink(voice_recv.AudioSink):
             "decrypt_ok": self._decryptor.decrypted if self._decryptor else 0,
             "decrypt_dropped": self._decryptor.dropped if self._decryptor else 0,
             "passthrough": self._decryptor.passthrough if self._decryptor else 0,
+            "dave_frame_drop_pct": self._decryptor.frame_drop_pct if self._decryptor else 0.0,
+            "dave_resets": self._decryptor.resets if self._decryptor else 0,
             "opus_failed": self.decoders.failed,
             "speaking_now": sum(
                 1 for v in self.user_is_speaking.values() if v
@@ -499,6 +521,9 @@ class DiscordClient(Module):
         self.voice_channel_id = int(os.getenv("DISCORD_VOICE_CHANNEL_ID", 0))
 
         self._sinks = {}
+        self._watch = {}             # guild_id -> discord_extras.VoiceWatch
+        self._reconnecting = set()   # guild ids being rebuilt
+        self._watchdog_on = False
 
         self._roster = {}  # guild_id → list of {id, display_name, is_bot}
 
@@ -663,9 +688,14 @@ class DiscordClient(Module):
             return "I'm already in a voice channel here. Use /leave first."
         vc = await v_channel.connect(cls=voice_recv.VoiceRecvClient)
         self.connections[guild.id] = vc
-        sink = LocalAudioSink(self.signals, self.bot.loop)
+        sink = self._sinks.get(guild.id)
+        if sink is None:                         # Whisper loads once; a reconnect reuses it
+            sink = LocalAudioSink(self.signals, self.bot.loop)
+        else:
+            sink = sink.fresh()
         vc.listen(sink)
         self._sinks[guild.id] = sink
+        self._watch.setdefault(guild.id, dx.VoiceWatch()).reset()
         await asyncio.sleep(0.5)                 # let the voice state settle first
         await self._clear_server_voice_flags(vc, tag="join")
         self._refresh_roster(vc)
@@ -679,9 +709,66 @@ class DiscordClient(Module):
         await vc.disconnect()
         del self.connections[guild.id]
         self._sinks.pop(guild.id, None)
+        self._watch.pop(guild.id, None)
         self._clear_voice_context()
         self.bot.loop.create_task(self._update_presence())
         return "Left the voice channel. Bye~"
+
+    async def _reconnect(self, guild, why="manual"):
+        """Rebuild this server's voice connection from nothing: stop listening, disconnect,
+        then join the same channel with a new voice client and a new sink (new DAVE
+        decryptor, decoders and buffers; the loaded Whisper model is kept)."""
+        if guild.id in self._reconnecting:
+            return "Already reconnecting."
+        vc = self.connections.get(guild.id)
+        if vc is None:
+            return "I'm not in a voice channel in this server."
+        channel = vc.channel
+        self._reconnecting.add(guild.id)
+        hub_emit(self.signals, "discord", f"voice reconnect ({why}) in {channel}", level="warn")
+        try:
+            try:
+                if hasattr(vc, "stop_listening"):
+                    vc.stop_listening()
+            except Exception:
+                pass
+            try:
+                await vc.disconnect(force=True)
+            except Exception as e:
+                hub_emit(self.signals, "discord", f"disconnect before reconnect: {e}", level="warn")
+            self.connections.pop(guild.id, None)
+            await asyncio.sleep(1.0)
+            try:
+                await self._join(guild, channel)
+            except Exception as e:
+                hub_emit(self.signals, "discord", f"voice reconnect failed: {e}", level="error")
+                return f"Couldn't rejoin {channel}: {e}"
+            return f"Reconnected to {channel} with a fresh DAVE session."
+        finally:
+            self._reconnecting.discard(guild.id)
+
+    async def _voice_watchdog(self):
+        """Every VoiceWatch.CHECK_EVERY_S: reconnect a server's voice when she's gone deaf
+        (DAVE drops) or the connection has stayed down."""
+        import time as _t
+        while not self.signals.terminate:
+            await asyncio.sleep(dx.VoiceWatch.CHECK_EVERY_S)
+            for gid, vc in list(self.connections.items()):
+                if gid in self._reconnecting:
+                    continue
+                watch = self._watch.setdefault(gid, dx.VoiceWatch())
+                sink = self._sinks.get(gid)
+                s = sink.stats() if sink is not None else {}
+                verdict = watch.check(vc.is_connected(), s.get("decrypt_ok", 0),
+                                      s.get("decrypt_dropped", 0), _t.time())
+                if verdict == "gave_up":
+                    hub_emit(self.signals, "discord",
+                             f"voice keeps failing in {vc.channel}; not reconnecting again this "
+                             f"hour. Try !voice_reconnect or restart.", level="error")
+                elif verdict:
+                    detail = (f"DAVE drops {watch.window_pct}%" if verdict == "deaf"
+                              else f"down {dx.VoiceWatch.DOWN_S:.0f} s")
+                    self.bot.loop.create_task(self._reconnect(vc.guild, why=detail))
 
     async def _clear_server_voice_flags(self, vc, tag=""):
         """Clear server-mute and server-deafen that would silently drop
@@ -856,6 +943,9 @@ class DiscordClient(Module):
             self.bot.loop.create_task(self._tts_listener_loop())
             self.bot.loop.create_task(self._shutdown_watchdog())
             self.bot.loop.create_task(self._presence_loop())
+            if not self._watchdog_on:             # on_ready repeats after a gateway reconnect
+                self._watchdog_on = True
+                self.bot.loop.create_task(self._voice_watchdog())
 
             if not self._synced:
                 # Per-server sync shows the slash commands at once (a global sync takes up to an hour).
@@ -944,6 +1034,14 @@ class DiscordClient(Module):
         @self.bot.command(name="leave")
         async def leave(ctx):
             await ctx.send(await self._leave(ctx.guild))
+
+        @self.bot.command(name="voice_reconnect")
+        async def voice_reconnect(ctx):
+            if ctx.guild is None:
+                return await ctx.send("Use this in a server.")
+            import time as _t
+            self._watch.setdefault(ctx.guild.id, dx.VoiceWatch()).manual(_t.time())
+            await ctx.send(await self._reconnect(ctx.guild, why=f"!voice_reconnect by {ctx.author.display_name}"))
 
         # ─── Slash commands ────────────────────────────────────────
 
@@ -1056,6 +1154,7 @@ class DiscordClient(Module):
                 lines.append(
                     f"frames_in={s['frames_in']} decoded={s['decoded']} "
                     f"dave_ok={s['decrypt_ok']} dave_dropped={s['decrypt_dropped']} "
+                    f"dave_frame_drop_pct={s['dave_frame_drop_pct']} dave_resets={s['dave_resets']} "
                     f"passthrough={s['passthrough']} opus_failed={s['opus_failed']}"
                 )
                 lines.append(
@@ -1073,6 +1172,7 @@ class DiscordClient(Module):
             text = (
                 f"frames_in={s['frames_in']}  decoded={s['decoded']}  "
                 f"dave_ok={s['decrypt_ok']}  dave_drop={s['decrypt_dropped']}  "
+                f"dave_frame_drop_pct={s['dave_frame_drop_pct']}  "
                 f"opus_fail={s['opus_failed']}  speaking={s['speaking_now']}"
             )
             await ctx.send(f"```{text}```")
@@ -1147,6 +1247,7 @@ class DiscordClient(Module):
                         pass
             self.connections.clear()
             self._sinks.clear()
+            self._watch.clear()
             self._clear_voice_context()
 
         if self.bot and not self.bot.is_closed():

@@ -96,15 +96,23 @@ class ActionSpec:
     )
     capabilities: List[str] = field(default_factory=lambda: ["read"])
     requires_confirm: bool = False
+    # Lumi extension (v1.0.1, optional): how long Lumi waits for this action's result, in
+    # seconds (at most MAX_TIMEOUT_S). None: the server's default (LUMI_SDK_INVOKE_TIMEOUT_S, 30).
+    timeout_s: Optional[float] = None
+
+    MAX_TIMEOUT_S = 600
 
     def to_wire(self) -> Dict[str, Any]:
-        return {
+        out = {
             "name": self.name,
             "description": self.description,
             "schema": self.schema,
             "capabilities": list(self.capabilities),
             "requires_confirm": bool(self.requires_confirm),
         }
+        if self.timeout_s is not None:
+            out["timeout_s"] = self.timeout_s
+        return out
 
     @classmethod
     def from_wire(cls, raw: Dict[str, Any]) -> "ActionSpec":
@@ -114,7 +122,19 @@ class ActionSpec:
             schema=raw.get("schema") or {"type": "object", "properties": {}},
             capabilities=list(raw.get("capabilities") or ["read"]),
             requires_confirm=bool(raw.get("requires_confirm", False)),
+            timeout_s=_timeout(raw.get("timeout_s")),
         )
+
+
+def _timeout(value) -> Optional[float]:
+    """A usable per-action timeout, or None (use the server's default)."""
+    try:
+        t = float(value)
+    except (TypeError, ValueError):
+        return None
+    if t != t or t <= 0:                       # NaN or not positive
+        return None
+    return min(t, ActionSpec.MAX_TIMEOUT_S)
 
 
 @dataclass

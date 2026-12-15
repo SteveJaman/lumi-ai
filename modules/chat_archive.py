@@ -56,9 +56,8 @@ def _db() -> sqlite3.Connection:
     if _conn is None:
         path = db_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        conn = sqlite3.connect(path, check_same_thread=False, timeout=5)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
+        from modules import sqlite_util
+        conn = sqlite_util.connect(path, check_same_thread=False)
         conn.execute("""CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             channel TEXT NOT NULL DEFAULT 'general',

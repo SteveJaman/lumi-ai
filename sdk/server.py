@@ -54,8 +54,21 @@ from sdk.protocol import (
 
 
 HELLO_TIMEOUT_SECONDS = 10
-INVOKE_TIMEOUT_SECONDS = 30
+INVOKE_TIMEOUT_SECONDS = 30          # default wait for an action's result; see invoke_timeout()
 PING_INTERVAL_SECONDS = 30
+FORCE_APPROVAL_TIMEOUT_S = 120
+
+
+def invoke_timeout(spec: Optional[ActionSpec] = None) -> float:
+    """How long to wait for an action's result: the action's own `timeout_s` if it registered
+    one, else LUMI_SDK_INVOKE_TIMEOUT_S (read at call time), else 30 s. 1-600 s."""
+    if spec is not None and getattr(spec, "timeout_s", None):
+        return float(spec.timeout_s)
+    try:
+        t = float(os.environ.get("LUMI_SDK_INVOKE_TIMEOUT_S", INVOKE_TIMEOUT_SECONDS))
+    except ValueError:
+        t = INVOKE_TIMEOUT_SECONDS
+    return max(1.0, min(t, float(ActionSpec.MAX_TIMEOUT_S)))
 
 _TOKEN_PATH = os.path.join(DATA_ROOT, "memories", "sdk_token.txt")
 _ALLOWLIST_PATH = os.path.join(DATA_ROOT, "memories", "sdk_allowlist.json")
@@ -163,6 +176,7 @@ class SDKClient:
     allow_reactions: bool = True
     last_reaction: float = 0.0
     pending_reaction: Optional[Tuple[str, float]] = None   # (text, received at)
+    forcing: bool = False                                   # an actions/force is being answered
 
 
 # Minimum gap between event turns one client can trigger. Events that
@@ -173,6 +187,49 @@ class SDKClient:
 REACTION_COOLDOWN_S = 12.0
 REACTION_HOLD_S = 20.0
 MAX_REACTION_CHARS = 600
+
+
+def _choose_forced(specs: List[ActionSpec], query: str, state: str, game: str):
+    """(action name, arguments) Lumi picks for an actions/force, or None. One model call whose
+    only tools are the offered actions; one retry when she answers in prose."""
+    from constants import AI_NAME, MODEL_NAME
+    from modules.llm_providers import chat_sync
+    from modules.prompter import _recover_text_tool_calls
+    try:
+        from modules import router
+        model, keep_alive = router.for_background("CASUAL", MODEL_NAME)
+    except Exception:
+        model, keep_alive = MODEL_NAME, None
+    tools = [{"type": "function", "function": {
+        "name": sp.name, "description": sp.description,
+        "parameters": sp.schema or {"type": "object", "properties": {}}}} for sp in specs]
+    names = {sp.name for sp in specs}
+    user = (f"Game state:\n{state}\n\n" if state else "") + f"{query}"
+    messages = [
+        {"role": "system", "content": (
+            f"You are {AI_NAME}, playing {game}. The game needs you to act now. Call exactly one "
+            f"of the tools you have; don't answer in text.")},
+        {"role": "user", "content": user},
+    ]
+    for _ in range(2):
+        resp = chat_sync(model, messages, tools=tools, think=False, keep_alive=keep_alive,
+                         options={"temperature": 0.4})
+        calls = list(getattr(resp, "tool_calls", None) or [])
+        if not calls and getattr(resp, "content", ""):
+            try:
+                calls = list(_recover_text_tool_calls(resp.content) or [])
+            except Exception:
+                calls = []
+        for c in calls:
+            if isinstance(c, dict):                          # recovered text: Ollama's shape
+                fn = c.get("function") if isinstance(c.get("function"), dict) else c
+                name, args = fn.get("name"), fn.get("arguments")
+            else:
+                name, args = getattr(c, "name", None), getattr(c, "arguments", None)
+            if name in names:
+                return name, (args if isinstance(args, dict) else {})
+        messages.append({"role": "user", "content": "Call one of the tools now: " + ", ".join(sorted(names))})
+    return None
 
 
 # ─── Server ───────────────────────────────────────────────────────
@@ -659,13 +716,82 @@ class SDKServer(Module):
             "error": None if success else (payload.get("message") or "unknown error"),
         })
 
+    # ─── actions/force (v1.0.1) ───────────────────────────────
+    # The game says "act now, pick one of these": {query, state?, action_names, priority?,
+    # ephemeral_context?}. Lumi picks one with one model call (tools = only those actions) and
+    # invokes it like any other: same allowlist policy, same approval for write/dangerous
+    # actions, the result comes back as action/result. Only the client's own actions, one force
+    # per client at a time; nothing is added to the chat history.
+
     async def _handle_force(self, client: SDKClient, data: Dict[str, Any]):
-        hub_emit(self.signals, "sdk",
-                 "actions/force received but not yet wired to the prompter",
-                 level="warn")
-        await client.ws.send_json(error_message(
-            "actions/force is not yet implemented on this build"
-        ))
+        payload = data.get("data") if isinstance(data.get("data"), dict) else data
+        query = str(payload.get("query") or "").strip()[:MAX_REACTION_CHARS]
+        state = str(payload.get("state") or "").strip()[:2000]
+        names = [str(n) for n in (payload.get("action_names") or []) if str(n).strip()]
+        problem = None
+        if not client.approved:
+            problem = f"client '{client.game_name}' is not approved"
+        elif not query or not names:
+            problem = "actions/force needs a query and at least one action name"
+        elif client.forcing:
+            problem = "an actions/force from this client is still being answered"
+        else:
+            foreign = [n for n in names if (self.actions.get(n) is None
+                                            or self.actions[n].client_id != client.client_id)]
+            if foreign:
+                problem = f"not this client's registered actions: {', '.join(sorted(foreign))}"
+        if problem:
+            await client.ws.send_json(error_message(f"actions/force refused: {problem}"))
+            return
+        client.forcing = True
+        hub_emit(self.signals, "sdk", f"{client.game_name} asks Lumi to pick one of {names}")
+        asyncio.get_running_loop().create_task(self._run_force(client, query, state, names))
+
+    async def _run_force(self, client: SDKClient, query: str, state: str, names: List[str]):
+        try:
+            specs = [self.actions[n].spec for n in names if n in self.actions]
+            chooser = getattr(self, "force_chooser", None) or _choose_forced
+            loop = asyncio.get_running_loop()
+            choice = await loop.run_in_executor(None, chooser, specs, query, state, client.game_name)
+            if not choice or choice[0] not in names:
+                await client.ws.send_json(error_message("actions/force: Lumi didn't pick an action"))
+                return
+            name, args = choice
+            allowed, why = self.is_action_allowed(name)
+            if not allowed:
+                await client.ws.send_json(error_message(f"actions/force refused: {why}"))
+                return
+            if self.action_needs_confirm(name) and not await self._approve_forced(name, args):
+                await client.ws.send_json(error_message(f"actions/force: '{name}' was not approved"))
+                return
+            hub_emit(self.signals, "sdk", f"{client.game_name}: Lumi chose {name}")
+            result = await self._invoke_action(name, args, invoke_timeout(self.actions[name].spec))
+            if not result.get("success"):
+                hub_emit(self.signals, "sdk", f"{client.game_name}: {name} failed: {result.get('error')}",
+                         level="warn")
+        except Exception as e:
+            hub_emit(self.signals, "sdk", f"actions/force failed: {e}", level="error")
+            try:
+                await client.ws.send_json(error_message("actions/force failed on Lumi's side"))
+            except Exception:
+                pass
+        finally:
+            client.forcing = False
+
+    async def _approve_forced(self, name: str, args: Dict[str, Any]) -> bool:
+        """The approval card, on the approval server's own loop. No approval screen open: no."""
+        from modules import hitl_server
+        srv = getattr(hitl_server, "_server", None)
+        if srv is None or getattr(srv, "_loop", None) is None or not getattr(srv, "running", False):
+            return False
+        preview = json.dumps(args, indent=2, ensure_ascii=False, default=str)[:4000]
+        fut = asyncio.run_coroutine_threadsafe(
+            hitl_server.request_approval(f"sdk__{name}", preview, FORCE_APPROVAL_TIMEOUT_S, agent="chat"),
+            srv._loop)
+        try:
+            return bool(await asyncio.wrap_future(fut))
+        except Exception:
+            return False
 
     # Words in the Minecraft agent's "Currently:" line that mean it isn't doing anything.
     _MC_IDLE_WORDS = ("idle", "resting", "standing by", "waiting", "gaming mode", "asleep", "zzz",
@@ -767,6 +893,17 @@ class SDKServer(Module):
             )
         return True, ""
 
+    def action_needs_confirm(self, action_name: str) -> bool:
+        """The prompter's rule: requires_confirm or dangerous always ask; write asks unless the
+        client's allowlist entry auto-approves writes."""
+        rec = self.actions.get(action_name)
+        if rec is None:
+            return True
+        caps = set(rec.spec.capabilities or ["read"])
+        if rec.spec.requires_confirm or "dangerous" in caps:
+            return True
+        return "write" in caps and not self.client_autoapproves_writes(action_name)
+
     def client_autoapproves_writes(self, action_name: str) -> bool:
         """Phase 9.3 — whether 'write' actions from this client skip
         the interactive y/n. Default is False (confirm required)."""
@@ -782,10 +919,13 @@ class SDKServer(Module):
         self,
         action_name: str,
         arguments: Dict[str, Any],
-        timeout: int = INVOKE_TIMEOUT_SECONDS,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
         if self._loop is None:
             return {"success": False, "error": "SDK is not running"}
+        if timeout is None:
+            rec = self.actions.get(action_name)
+            timeout = invoke_timeout(rec.spec if rec else None)
         fut = asyncio.run_coroutine_threadsafe(
             self._invoke_action(action_name, arguments, timeout),
             self._loop,

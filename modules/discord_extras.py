@@ -191,3 +191,83 @@ def thinking_reply(arg: str, *, can_change: bool) -> str:
     if arg and not can_change:
         return thinking_level.describe() + ". Only people who can manage this server can change it."
     return thinking_level.command(arg)
+
+
+# ─── voice health (v1.0.1) ────────────────────────────────────────
+# DAVE drop rate over a window, and when a voice connection should be rebuilt. Pure logic: the
+# Discord client feeds it the sink's counters and the connection state every CHECK_EVERY_S.
+
+def drop_pct(ok: int, dropped: int) -> float:
+    """Share of DAVE frames that failed to decrypt, 0-100 (0 with no frames)."""
+    total = max(0, ok) + max(0, dropped)
+    return round(100.0 * max(0, dropped) / total, 1) if total else 0.0
+
+
+class VoiceWatch:
+    """Says when to rebuild a voice connection: its DAVE drop rate stayed at or above
+    DROP_PCT over BAD_WINDOWS windows of at least MIN_FRAMES frames each (she's deaf), or it
+    has been disconnected for DOWN_S. At most MAX_PER_HOUR automatic reconnects an hour,
+    COOLDOWN_S apart; then it gives up (says so once) until a manual !voice_reconnect."""
+
+    CHECK_EVERY_S = 5.0
+    MIN_FRAMES = 150          # 3 s of someone talking
+    DROP_PCT = 80.0
+    BAD_WINDOWS = 2
+    DOWN_S = 15.0
+    COOLDOWN_S = 60.0
+    MAX_PER_HOUR = 3
+
+    def __init__(self):
+        self._last = (0, 0)
+        self._bad = 0
+        self._down_since: Optional[float] = None
+        self._recent: List[float] = []
+        self.gave_up = False
+        self.window_pct = 0.0
+
+    def reset(self, ok: int = 0, dropped: int = 0) -> None:
+        """A fresh connection: counters start over (the sink is new)."""
+        self._last = (ok, dropped)
+        self._bad = 0
+        self._down_since = None
+        self.window_pct = 0.0
+
+    def manual(self, now: float) -> None:
+        """!voice_reconnect: counts toward the hour, clears a give-up."""
+        self._recent.append(now)
+        self.gave_up = False
+
+    def check(self, connected: bool, ok: int, dropped: int, now: float) -> Optional[str]:
+        """'deaf' or 'down' when it's time to reconnect, 'gave_up' once when the hour's budget
+        is spent, else None."""
+        reason = None
+        if not connected:
+            if self._down_since is None:
+                self._down_since = now
+            if now - self._down_since >= self.DOWN_S:
+                reason = "down"
+        else:
+            self._down_since = None
+            d_ok, d_drop = ok - self._last[0], dropped - self._last[1]
+            if d_ok < 0 or d_drop < 0:            # counters went back: a new sink
+                d_ok, d_drop = ok, dropped
+            self._last = (ok, dropped)
+            if d_ok + d_drop >= self.MIN_FRAMES:
+                self.window_pct = drop_pct(d_ok, d_drop)
+                self._bad = self._bad + 1 if self.window_pct >= self.DROP_PCT else 0
+                if self._bad >= self.BAD_WINDOWS:
+                    reason = "deaf"
+        if reason is None:
+            return None
+        self._recent = [t for t in self._recent if now - t < 3600]
+        if self._recent and now - self._recent[-1] < self.COOLDOWN_S:
+            return None
+        if len(self._recent) >= self.MAX_PER_HOUR:
+            if self.gave_up:
+                return None
+            self.gave_up = True
+            return "gave_up"
+        self._recent.append(now)
+        self._bad = 0
+        self._down_since = None
+        return reason

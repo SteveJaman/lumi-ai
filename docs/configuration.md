@@ -333,6 +333,10 @@ boot. Per-client approval and capability ceilings live at
 client connects, so after editing it, restart the client. Lumi doesn't
 need a restart.
 
+`LUMI_SDK_INVOKE_TIMEOUT_S` (environment, read at each call, default 30,
+1 to 600) is how long Lumi waits for an action's result. An action can
+register its own `timeout_s`, which takes precedence (v1.0.1).
+
 ### Minecraft tools
 
 The Minecraft bot, agent and dashboard don't use `constants.py`. They are

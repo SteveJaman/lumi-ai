@@ -12,9 +12,43 @@ from modules.log_hub import emit as hub_emit
 _WATCHED_FLAGS = ("AI_thinking", "AI_speaking", "AI_tool", "duo_thinking")
 
 
-# A safety net: the turn paths keep history at 20 entries, but some writers (Duo lines,
-# uploads, events) append without trimming. Past this many, the oldest are dropped.
+# A safety net: the turn paths keep history at SUMMARIZE_AT entries, but some writers (Duo
+# lines, uploads, events) append without trimming. Past this many, the oldest are dropped.
 HISTORY_HARD_CAP = 200
+
+# v1.0.1: the model sees the last HISTORY_WINDOW messages (was 10), at most WINDOW_CHARS of
+# them (the oldest left out first, so long pastes can't push the system prompt out of an
+# 8K context). Past SUMMARIZE_AT messages (was 25, and the reply paths trimmed at 20 so it
+# rarely ran) the older ones become one summary entry and the last HISTORY_WINDOW stay.
+HISTORY_WINDOW = 30
+WINDOW_CHARS = 14000
+SUMMARIZE_AT = 50
+SUMMARY_PREFIX = "[Quantized History Summary]:"
+
+
+def recent_window(history, n=None, max_chars=None):
+    """The last `n` messages that fit in `max_chars` of content (the newest always included)."""
+    n = HISTORY_WINDOW if n is None else n
+    max_chars = WINDOW_CHARS if max_chars is None else max_chars
+    out, used = [], 0
+    for msg in reversed(list(history)[-n:]):
+        size = len(str(msg.get("content") or "")) if isinstance(msg, dict) else 0
+        if out and used + size > max_chars:
+            break
+        out.append(msg)
+        used += size
+    out.reverse()
+    return out
+
+
+def cap_history(signals):
+    """What the reply paths call after appending: keep at most SUMMARIZE_AT messages
+    (a leading summary entry stays). No model call; add_message summarizes."""
+    h = signals.history
+    if len(h) <= SUMMARIZE_AT:
+        return
+    head = [h[0]] if (isinstance(h[0], dict) and str(h[0].get("content", "")).startswith(SUMMARY_PREFIX)) else []
+    signals.history = head + list(h[-(SUMMARIZE_AT - len(head)):])
 
 
 class _History(list):
@@ -198,11 +232,11 @@ class Signals:
 
     def quantize_history(self):
         """Compresses older messages into a summary block when history exceeds limits."""
-        if len(self.history) <= 20:
+        if len(self.history) <= SUMMARIZE_AT - 5:
             return
 
-        older_messages = self.history[:-10]
-        recent_messages = self.history[-10:]
+        older_messages = self.history[:-HISTORY_WINDOW]
+        recent_messages = self.history[-HISTORY_WINDOW:]
 
         transcript_text = "\n".join(
             [f"{msg['role'].upper()}: {msg['content']}" for msg in older_messages]
@@ -228,7 +262,7 @@ class Signals:
                 summary_text = response.json()['choices'][0]['message']['content'].strip()
                 quantized_entry = {
                     "role": "system",
-                    "content": f"[Quantized History Summary]: {summary_text}"
+                    "content": f"{SUMMARY_PREFIX} {summary_text}"
                 }
                 self.history = [quantized_entry] + recent_messages
                 print("\033[90mHISTORY: Quantized older chat logs into a compact summary block.\033[0m")
@@ -248,7 +282,7 @@ class Signals:
             msg["from_host"] = True     # may give Minecraft orders (game_orders.py)
         self.history.append(msg)
 
-        if len(self.history) > 25:
+        if len(self.history) > SUMMARIZE_AT:
             self.quantize_history()
 
         self.save_history()

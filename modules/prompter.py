@@ -2,6 +2,7 @@ import asyncio
 import functools
 import time
 import requests
+import signals as signals_mod      # history window and cap (v1.0.1)
 import re
 import json
 from modules import vts_toggle_manager
@@ -2154,7 +2155,7 @@ class Prompter:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{context_injections}"}]
 
-        for msg in self.signals.history[-10:]:
+        for msg in signals_mod.recent_window(self.signals.history):
             if msg.get("source") == "command":
                 continue
             expanded = self._expand_message(msg)
@@ -4075,7 +4076,7 @@ class Prompter:
         context_injections = self.gather_injections(latest_user_text, agent_context=True)
         messages = [{"role": "system", "content": f"{get_chat_system_prompt(agent=True)}\n\n{context_injections}"}]
 
-        for msg in self.signals.history[-10:]:
+        for msg in signals_mod.recent_window(self.signals.history):
             if msg.get("source") == "command":
                 continue
             if msg.get("role") == "tool":
@@ -5299,8 +5300,7 @@ class Prompter:
                             from modules import heard
                             heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 
-                        if len(self.signals.history) > 20:
-                            self.signals.history = self.signals.history[-20:]
+                        signals_mod.cap_history(self.signals)
 
                         self.signals.last_message_time = time.time()
 

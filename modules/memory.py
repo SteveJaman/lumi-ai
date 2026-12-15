@@ -280,6 +280,54 @@ def _is_poisoned_fact(fact: str) -> str:
     return ""
 
 
+# ─── reflection self-filter (v1.0.1) ───────────────────────────────
+# A fact the reflection model takes from her own lines ("I love rainy days", a guess she made
+# about you) isn't something you said. Stored, it comes back as "what I know about you" and
+# she repeats it: a loop. Kept are facts with support in your messages.
+
+_STOP = frozenset("""about after again also always another because been before being both
+could does doing down each even ever from have having here into just like made make many
+more most much must only other over really same should since some such than that their
+them then there these they this those very want well were what when where which while
+will with would your yours you're thing things lot lots user""".split())
+_WORD_RE = re.compile(r"[a-z0-9']{4,}")
+
+SELF_ECHO_OWN = 0.6      # at least this share of the fact's words in one of her lines...
+SELF_ECHO_USER = 0.4     # ...and under this share in the user's: it came from her
+
+
+def _content_words(text: str) -> set:
+    return {w.strip("'") for w in _WORD_RE.findall(str(text or "").lower())} - _STOP
+
+
+def _self_echo(fact: str, own_lines, user_lines) -> str:
+    """Why a reflected fact is her own words rather than the user's, or ""."""
+    lower = fact.lower().strip()
+    if re.match(r"^(?:i|i'm|i've|i'd|my|me)\b", lower):
+        return "written in her own voice"
+    if re.search(r"\b(?:lux|the assistant|the ai|the bot)\b\s+(?:is|was|has|likes|loves|wants|said|thinks|feels)\b",
+                 lower):
+        return "about her or her sister, not the user"
+    words = _content_words(fact)
+    if len(words) < 2 or not own_lines:
+        return ""
+    def share(line):
+        return len(words & _content_words(line)) / len(words)
+    own = max((share(l) for l in own_lines), default=0.0)
+    user = max((share(l) for l in user_lines or ()), default=0.0)
+    if own >= SELF_ECHO_OWN and user < SELF_ECHO_USER:
+        return "only in her own lines"
+    return ""
+
+
+def _find_identity(items, obj):
+    """Index of this exact object in the list (identity, not equality), or None."""
+    for i in range(len(items) - 1, -1, -1):
+        if items[i] is obj:
+            return i
+    return None
+
+
 def _current_user_id():
     """The currently-active user_id. Every memory written or read is
     scoped to this. Host switching via web login updates this live."""
@@ -305,6 +353,10 @@ class Memory(Module):
         # in the session they came from. Start after them, so a restart neither
         # stores those memories again nor loads a model to do it.
         self.processed_count = len(getattr(signals, "history", None) or [])
+        # The last message reflected on: history gets capped and summarized, so an index alone
+        # goes stale (at the cap the length stops growing and nothing ever looks new).
+        _h = getattr(signals, "history", None) or []
+        self._last_seen = _h[-1] if _h else None
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -709,7 +761,16 @@ class Memory(Module):
         while not self.signals.terminate:
             history_len = len(self.signals.history)
 
-            # If history shrank (the prompter trims to 20), clamp the
+            # Follow the last message reflected on to where it is now.
+            if self._last_seen is not None:
+                at = _find_identity(self.signals.history, self._last_seen)
+                if at is not None:
+                    self.processed_count = at + 1
+                elif self.processed_count >= history_len:
+                    # Gone (capped or summarized away): the newest few are new.
+                    self.processed_count = max(0, history_len - MIN_NEW_MESSAGES)
+
+            # If history shrank, clamp the
             # cursor forward so we don't reprocess the whole buffer.
             if self.processed_count > history_len:
                 self.processed_count = max(
@@ -745,6 +806,8 @@ class Memory(Module):
                     parts = {"lumi": messages, "lux": []}
                 for persona in PERSONAS:
                     chat_section = ""
+                    own_lines = [m.get("content", "") for m in parts[persona] if m.get("role") != "user"]
+                    user_lines = [m.get("content", "") for m in parts[persona] if m.get("role") == "user"]
                     for message in parts[persona]:
                         if message.get("role") == "user":
                             role = message.get("speaker") or HOST.name
@@ -775,16 +838,18 @@ class Memory(Module):
                                 },
                             ))
                         if resp.content:
-                            self._store_extracted_memories(resp.content, persona=persona)
+                            self._store_extracted_memories(resp.content, persona=persona,
+                                                           own_lines=own_lines, user_lines=user_lines)
                     except Exception as e:
                         print(f"MEMORY: Error during reflection query: {e}")
 
                 self.processed_count = history_len
+                self._last_seen = self.signals.history[history_len - 1] if history_len else None
                 last_pass_at = now
 
             await asyncio.sleep(5)
 
-    def _store_extracted_memories(self, raw_text, persona="lumi"):
+    def _store_extracted_memories(self, raw_text, persona="lumi", own_lines=None, user_lines=None):
         if not raw_text:
             return
         target = self.collection_for(persona)
@@ -814,8 +879,8 @@ class Memory(Module):
             if not fact:
                 continue
 
-            # Phase 9.8 — reject poisoned or unfit facts
-            reason = _is_poisoned_fact(fact)
+            # Phase 9.8 — reject poisoned or unfit facts; v1.0.1 — and her own words
+            reason = _is_poisoned_fact(fact) or _self_echo(fact, own_lines, user_lines)
             if reason:
                 try:
                     from modules.log_hub import emit as hub_emit

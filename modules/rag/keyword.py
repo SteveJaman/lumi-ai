@@ -48,7 +48,8 @@ class KeywordIndex:
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.table = table
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(path, check_same_thread=False)
+        from modules import sqlite_util
+        self._db = sqlite_util.connect(path, check_same_thread=False)
         with self._lock:
             self._db.execute(
                 f"CREATE VIRTUAL TABLE IF NOT EXISTS {table} USING fts5("
