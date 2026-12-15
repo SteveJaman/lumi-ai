@@ -509,6 +509,7 @@ MOTION_HZ = 60              # frame computation rate
 MAX_PARAM_FPS = 60          # hard cap on injection frames sent to VTS
 OVERRIDE_HOLD_S = 1.0       # API-injected values stay in the frame this long
 RECONNECT_BACKOFF_S = (2, 4, 8, 15, 30)
+MODEL_CHECK_S = 3.0          # how often to ask VTS which model is loaded (Lumi <-> Lux swaps)
 
 
 # ===============================================================
@@ -609,6 +610,11 @@ class VtubeStudio(Module):
         self._param_modes = {}
         # VTS input parameters the loaded model accepts (None = unknown).
         self._allowed = None
+        # The model everything above was learned from: (loaded, modelID).
+        # Switching models in VTS (Lumi -> Lux) or loading one after Lumi
+        # connected makes the run loop learn the new one (_check_model).
+        self._model_key = None
+        self._last_model_check = 0.0
 
         # Session state (Task 7): only "ready" sends parameters.
         self.session = "disconnected"
@@ -754,27 +760,68 @@ class VtubeStudio(Module):
         except Exception:
             self.item_list = []
         await self._ensure_custom_inputs()
-        await self._fetch_allowlist()
-        await self.load_hotkey_cache()
-        await self.detect_parameter_names()
-        await self._load_expressions()
-        self._resolve_pose_targets()
-        # After a reconnect (VTS may have restarted): the pose is re-applied
-        # from scratch, and an emotion look that's still wanted is re-sent.
-        self._pose_active = None
-        self._pose_name, self._pose_candidate = "idle", ("idle", 0.0)
-        for owners in self._expr_owners.values():
-            owners.discard("pose")
+        await self._learn_model()
         self.session = "ready"
-        for f, owners in self._expr_owners.items():
-            if owners:
-                await self.send_request(self.vts.vts_request.BaseRequest(
-                    "ExpressionActivationRequest", {"expressionFile": f, "active": True}))
+        await self._reapply_expressions()
         self._reconnect_attempt = 0
         self.signals.vts_state = "ready"
         self.signals.vts_detail = ""
         self.signals.vts_ready = True
         self._announce_status()
+        return True
+
+    async def _current_model_key(self):
+        """(loaded, modelID) of the model VTS shows now, or None if unknown."""
+        try:
+            resp = await self.vts.request(self.vts.vts_request.BaseRequest("CurrentModelRequest"))
+        except Exception:
+            return None
+        data = (resp or {}).get("data") or {}
+        if (resp or {}).get("messageType") != "CurrentModelResponse":
+            return None
+        return (bool(data.get("modelLoaded")), data.get("modelID") or "")
+
+    async def _learn_model(self):
+        """Learn the loaded model: allowed inputs, hotkeys, parameter names,
+        expressions and pose targets. The pose is re-applied from scratch."""
+        self._model_key = await self._current_model_key()
+        await self._fetch_allowlist()
+        await self.load_hotkey_cache()
+        await self.detect_parameter_names()
+        await self._load_expressions()
+        self._resolve_pose_targets()
+        self._pose_active = None
+        self._pose_name, self._pose_candidate = "idle", ("idle", 0.0)
+        for owners in self._expr_owners.values():
+            owners.discard("pose")
+        self._last_model_check = time.time()
+
+    async def _reapply_expressions(self):
+        """An emotion look that's still wanted is re-sent (new model or VTS restart)."""
+        for f, owners in self._expr_owners.items():
+            if owners:
+                await self.send_request(self.vts.vts_request.BaseRequest(
+                    "ExpressionActivationRequest", {"expressionFile": f, "active": True}))
+
+    async def _check_model(self, now=None):
+        """Every MODEL_CHECK_S: if VTS now shows a different model (or one was
+        loaded after Lumi connected), learn it so her movement drives it."""
+        now = time.time() if now is None else now
+        if now - self._last_model_check < MODEL_CHECK_S:
+            return False
+        self._last_model_check = now
+        key = await self._current_model_key()
+        if key is None or key == self._model_key:
+            return False
+        loaded = key[0]
+        print(f"\033[90mVTube Studio: model {'changed' if loaded else 'unloaded'}; "
+              f"{'learning the new one' if loaded else 'waiting for one'}\033[0m")
+        hub_emit(self.signals, "vts", f"model changed ({key[1] or 'none'}); re-learning")
+        if not loaded:
+            self._model_key = key
+            return True
+        await self._learn_model()
+        await self._reapply_expressions()
         return True
 
     async def _reconnect(self):
@@ -1632,6 +1679,10 @@ class VtubeStudio(Module):
                 except Exception as e:
                     print(f"\033[91mVTube Studio action error: {e}\033[0m")
                 now = time.time()
+                try:
+                    await self._check_model(now)
+                except Exception as e:
+                    print(f"\033[91mVTube Studio model check error: {e}\033[0m")
                 if now - self._last_motion_tick >= motion_interval:
                     speaking = getattr(self.signals, "AI_speaking", False)
                     try:
