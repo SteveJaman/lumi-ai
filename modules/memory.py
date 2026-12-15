@@ -433,8 +433,13 @@ class Memory(Module):
         self._library_index = None
         self.index = HybridIndex(self.chroma_client, lambda: self.collection, "memory",
                                  fts_path=self._rag_path)
+        # Lux's memories get their own (keyword table lux_memory, vectors lux_memory_v2),
+        # so her recall ranks like Lumi's and never searches Lumi's.
+        self.lux_index = HybridIndex(self.chroma_client, lambda: self.lux_collection, "lux_memory",
+                                     fts_path=self._rag_path)
         if enabled:
             self.index.start_background()
+            self.lux_index.start_background()
             self.API._library_index().start_background()
 
         signals.memory_module = self
@@ -594,6 +599,27 @@ class Memory(Module):
             raise ValueError("persona must be lumi or lux.")
         return self.collection if persona == "lumi" else self.lux_collection
 
+    def index_for(self, persona: str):
+        """That sister's own hybrid index (None before __init__ built it)."""
+        if persona not in PERSONAS:
+            raise ValueError("persona must be lumi or lux.")
+        return getattr(self, "index" if persona == "lumi" else "lux_index", None)
+
+    @staticmethod
+    def _owned(hits, persona: str):
+        """Only memories that are hers: a hit tagged with the other sister's
+        persona is dropped and logged (it would mean something was misfiled).
+        Untagged memories are the collection owner's (older ones have no tag)."""
+        kept = []
+        for h in hits:
+            tag = (h.get("meta") or {}).get("persona")
+            if tag and tag != persona:
+                print(f"\033[93mMEMORY: dropped a {tag} memory from {persona}'s recall: "
+                      f"{str(h.get('text'))[:60]}\033[0m")
+                continue
+            kept.append(h)
+        return kept
+
     def _seed_shared(self):
         """The core facts both of them know: who you are."""
         try:
@@ -622,6 +648,7 @@ class Memory(Module):
                     valence=None, memory_type: str = "short-term") -> str:
         """Store one memory in that sister's own collection. Returns its id."""
         col = self.collection_for(persona)
+        idx = self.index_for(persona)
         mid = str(uuid.uuid4())
         col.upsert(ids=[mid], documents=[fact], metadatas=[{
             "type": memory_type,
@@ -632,6 +659,8 @@ class Memory(Module):
             "user_id": _current_user_id(),
             "persona": persona,
         }])
+        if idx is not None:
+            idx.mark_dirty()
         return mid
 
     def _query(self, col, query: str, k: int):
@@ -654,16 +683,16 @@ class Memory(Module):
         """That sister's own memories for a query, then the shared core facts:
         [{"text", "meta", "distance", "source": persona|"shared"}]."""
         own = self.collection_for(persona)
-        if persona == "lumi":
-            try:
-                hits = [{"text": h["text"], "meta": h["meta"] or {}, "distance": h["distance"], "source": "lumi"}
-                        for h in self.index.search(query, k=k, fetch=k, user_id=_current_user_id())]
-            except Exception:
-                hits = [{"text": d, "meta": m or {}, "distance": dist, "source": "lumi"}
-                        for d, m, dist in self._query(own, query, k)]
-        else:
+        idx = self.index_for(persona)
+        try:
+            if idx is None:
+                raise RuntimeError("no index")
+            hits = [{"text": h["text"], "meta": h["meta"] or {}, "distance": h["distance"], "source": persona}
+                    for h in idx.search(query, k=k, fetch=k, user_id=_current_user_id())]
+        except Exception:
             hits = [{"text": d, "meta": m or {}, "distance": dist, "source": persona}
                     for d, m, dist in self._query(own, query, k)]
+        hits = self._owned(hits, persona)
         shared = [{"text": d, "meta": m or {}, "distance": dist, "source": "shared"}
                   for d, m, dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
         return hits + shared
@@ -1116,9 +1145,10 @@ class Memory(Module):
             return True, None
 
         def _index_changed(self):
-            idx = getattr(self.outer, "index", None)
-            if idx is not None:
-                idx.mark_dirty()
+            for name in ("index", "lux_index"):
+                idx = getattr(self.outer, name, None)
+                if idx is not None:
+                    idx.mark_dirty()
 
         # -----------------------------------------------------------
         # Reads

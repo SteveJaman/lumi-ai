@@ -56,6 +56,7 @@ replies must not get slower.
 | Store | Collection | What goes in | Chunks | Embedder | Distance |
 |---|---|---|---|---|---|
 | Memories | `neuro_collection` | reflection facts, `create_memory` | one fact each | Chroma default (MiniLM, 384-d) | L2 (default) |
+| Lux's memories | `lux_memories` | her reflection facts | one fact each | Chroma default (MiniLM, 384-d); her own hybrid index `lux_memory` / `lux_memory_v2` since Milestone 1 | L2 (default) |
 | Library | `library_docs` | files in `data/library/` | 800 chars, 100 overlap | Chroma default | L2 (default) |
 | Web notes | `web_rag` | search snippets, Wikipedia, 4 chunks of the top 2 pages | ~800 chars, sentence-packed | `nomic-embed-text` (768-d) | cosine |
 
