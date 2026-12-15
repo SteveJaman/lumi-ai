@@ -506,15 +506,11 @@ class TTS:
     # VTS integration helpers
     # ---------------------------------------------------------------
     def _find_vts(self):
-        """Locate the VtubeStudio module if it's loaded and enabled.
-        Called once per playback turn — the result is cached for the
-        duration of the utterance so we don't scan the module list on
-        every audio chunk."""
-        for m in self.modules:
-            if m.__class__.__name__ == "VtubeStudio":
-                if getattr(m, "enabled", False) and hasattr(m, "API"):
-                    return m
-        return None
+        """The VtubeStudio controller for whoever says this line (_speaking_as):
+        Lux's avatar for her lines, Lumi's otherwise, and Lumi's when Lux's isn't
+        running. Called once per playback turn, not per audio chunk."""
+        from modules.vtubeStudio import pick
+        return pick(self.modules, getattr(self, "_speaking_as", "") or "lumi")
 
     def _audio_to_mouth_envelope(self, audio_bytes, samples_per_chunk=1024):
         """Decode WAV bytes and return one (mouth_open, mouth_form) pair per
@@ -903,6 +899,9 @@ class TTS:
             from modules import desktop_pet, shadow
             who = getattr(message, "speaker", "") or ("shadow" if shadow.active() else "lumi")
             self._speaking_as = who
+            sig = getattr(self, "signals", None)
+            if sig is not None:
+                sig.speaking_as = who               # each avatar's talking motion follows its own sister
             desktop_pet.speaker(who, done=False)
         except Exception:
             pass

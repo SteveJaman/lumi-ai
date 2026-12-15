@@ -115,6 +115,75 @@ _VTS_TOKEN_PATH = os.path.join(DATA_ROOT, "vtubeStudio_token.txt")
 
 VTS_CLOSED_MSG = "VTube Studio is closed. Avatar features disabled."
 
+# ── one controller per avatar (Milestone 2) ──
+_AVATAR_DEFAULTS = {
+    "lumi": {"port": 8001, "token": "vtubeStudio_token.txt", "plugin": "Lumi VTS Plugin", "enabled": True},
+    "lux": {"port": 8002, "token": "vts_lux_token.txt", "plugin": "Lux VTS Plugin", "enabled": True},
+}
+_LIVE = {}                     # persona -> its controller (the last one built)
+
+
+def avatar_config(persona: str) -> dict:
+    """{port, token, plugin, enabled} for that sister's VTube Studio (constants.VTS_AVATARS)."""
+    import constants
+    cfg = dict(_AVATAR_DEFAULTS.get(persona) or _AVATAR_DEFAULTS["lumi"])
+    cfg.update((getattr(constants, "VTS_AVATARS", {}) or {}).get(persona) or {})
+    return cfg
+
+
+def avatar_enabled(persona: str) -> bool:
+    if persona == "lux" and os.environ.get("LUMI_VTS_LUX", "1") == "0":
+        return False
+    return bool(avatar_config(persona).get("enabled", True))
+
+
+def avatar_of_speaker(who: str) -> str:
+    """Whose avatar says this line: Lux's for her ("shadow" / "lux"), else Lumi's
+    (your own personas use Lumi's avatar)."""
+    return "lux" if (who or "").strip().lower() in ("shadow", "lux") else "lumi"
+
+
+def _usable(m) -> bool:
+    return m.__class__.__name__ == "VtubeStudio" and getattr(m, "enabled", False) and hasattr(m, "API")
+
+
+def pick(modules, who: str = "lumi"):
+    """The controller for whoever says this line: hers if it's running, else
+    Lumi's (one-avatar setups move Lumi's model for Lux too, as before)."""
+    cands = [m for m in (modules or ()) if _usable(m)]
+    want = avatar_of_speaker(who)
+    for m in cands:
+        if getattr(m, "persona", "lumi") == want:
+            return m
+    for m in cands:
+        if getattr(m, "persona", "lumi") == "lumi":
+            return m
+    return cands[0] if cands else None
+
+
+def avatar_up(persona: str) -> bool:
+    c = _LIVE.get(persona)
+    return bool(c is not None and getattr(c, "enabled", False))
+
+
+class _AvatarSignals:
+    """Signals for a second avatar's controller: everything passes through except
+    its connection state (vts_state, vts_ready, vts_detail...), kept under its own
+    names (vts_lux_state...) so Lux's VTube Studio never changes Lumi's status."""
+
+    def __init__(self, signals, prefix: str):
+        object.__setattr__(self, "_s", signals)
+        object.__setattr__(self, "_p", prefix)
+
+    def _name(self, n: str) -> str:
+        return self._p + n[4:] if n.startswith("vts_") else n
+
+    def __getattr__(self, n):
+        return getattr(object.__getattribute__(self, "_s"), self._name(n))
+
+    def __setattr__(self, n, v):
+        setattr(object.__getattribute__(self, "_s"), self._name(n), v)
+
 
 def vts_refused(e):
     """True when connecting failed because nothing listens on the VTS port:
@@ -592,8 +661,23 @@ class _ArmChoreographer:
 # MODULE
 # ===============================================================
 class VtubeStudio(Module):
-    def __init__(self, signals, enabled=True):
+    # Defaults for controllers built without __init__ (tests).
+    persona = "lumi"
+    port = 8001
+    label = "VTube Studio"
+    _status_event = "vts_status"
+    _tracking = None
+
+    def __init__(self, signals, enabled=True, persona="lumi"):
+        self.persona = persona
+        cfg = avatar_config(persona)
+        self.port = int(cfg.get("port") or 8001)
+        self.label = "VTube Studio" if persona == "lumi" else f"VTube Studio ({persona.title()})"
+        self._status_event = "vts_status" if persona == "lumi" else f"vts_{persona}_status"
+        if persona != "lumi":
+            signals = _AvatarSignals(signals, f"vts_{persona}_")
         super().__init__(signals, enabled)
+        _LIVE[persona] = self
         self.queue = queue.SimpleQueue()
         self.API = self.API(self)
 
@@ -633,17 +717,32 @@ class VtubeStudio(Module):
         # Emotion hotkeys (e.g. spiral_eyes) toggled on for the current emotion.
         self._emotion_hotkey_on = None
 
+        token = cfg.get("token") or ""
+        token_path = (_VTS_TOKEN_PATH if persona == "lumi" and token in ("", "vtubeStudio_token.txt")
+                      else os.path.join(DATA_ROOT, token or f"vts_{persona}_token.txt"))
         plugin_info = {
-            "plugin_name": "Lumi VTS Plugin",
+            "plugin_name": cfg.get("plugin") or "Lumi VTS Plugin",
             "developer": "Lumi AI",
-            "authentication_token_path": _VTS_TOKEN_PATH,
+            "authentication_token_path": token_path,
         }
-        self.vts = pyvts.vts(plugin_info=plugin_info)
+        self.vts = pyvts.vts(plugin_info=plugin_info, vts_api_info={
+            "version": "1.0", "name": "VTubeStudioPublicAPI", "host": "localhost", "port": self.port})
 
 
         if not enabled:
             self.signals.vts_state = "skipped"
         self._announced = None
+
+    def _my_line_playing(self) -> bool:
+        """Talking motion only while this avatar's sister is the one speaking
+        (signals.speaking_as, set per line by tts.py). Lumi's also moves for a
+        sister whose own avatar isn't running."""
+        if not getattr(self.signals, "AI_speaking", False):
+            return False
+        whose = avatar_of_speaker(getattr(self.signals, "speaking_as", "") or "lumi")
+        if whose == getattr(self, "persona", "lumi"):
+            return True
+        return getattr(self, "persona", "lumi") == "lumi" and not avatar_up(whose)
 
     def _announce_status(self):
         """Tell every client when the connection changes (v1.0.1): `vts_status` {state, detail,
@@ -656,7 +755,10 @@ class VtubeStudio(Module):
         emit = getattr(self.signals, "broadcast_event", None)
         if emit is not None:
             try:
-                emit("vts_status", {"state": now[0], "detail": now[1], "connected": now[2]})
+                payload = {"state": now[0], "detail": now[1], "connected": now[2]}
+                if self.persona != "lumi":
+                    payload["persona"] = self.persona
+                emit(getattr(self, "_status_event", "vts_status"), payload)
             except Exception:
                 pass
 
@@ -707,7 +809,7 @@ class VtubeStudio(Module):
     def _mark_lost(self, why):
         if self.session in ("ready", "connecting"):
             hub_emit(self.signals, "vts", f"connection lost: {why}", level="warn")
-            print(f"\033[93mVTube Studio: connection lost ({why}); will reconnect\033[0m")
+            print(f"\033[93m{self.label}: connection lost ({why}); will reconnect\033[0m")
         self.session = "reconnecting"
         self.signals.vts_state = "loading"
         self.signals.vts_detail = "reconnecting"
@@ -726,11 +828,13 @@ class VtubeStudio(Module):
                 self.signals.vts_detail = "VTube Studio is closed"
                 if not getattr(self, "_closed_logged", False):
                     self._closed_logged = True
-                    print(f"\033[93m{VTS_CLOSED_MSG}\033[0m")
-                    hub_emit(self.signals, "vts", VTS_CLOSED_MSG, level="warn")
+                    msg = (VTS_CLOSED_MSG if getattr(self, "persona", "lumi") == "lumi" else
+                           f"{self.label} isn't running on port {self.port}; her lines move Lumi's avatar.")
+                    print(f"\033[93m{msg}\033[0m")
+                    hub_emit(self.signals, "vts", msg, level="warn")
                 self._announce_status()
                 return False
-            print(f"\033[91mVTube Studio: connection failed — {e}\033[0m")
+            print(f"\033[91m{self.label}: connection failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"connection failed: {e}", level="error")
             self.signals.vts_detail = str(e)[:60]
             self._announce_status()
@@ -742,7 +846,7 @@ class VtubeStudio(Module):
             if not ok:
                 # The saved token was revoked (plugin removed in VTS, or VTS
                 # reinstalled): ask for a new one. VTS shows an "Allow" popup.
-                print("\033[93mVTube Studio: saved token was refused; asking for a new one. "
+                print(f"\033[93m{self.label}: saved token was refused; asking for a new one. "
                       "Click Allow in VTube Studio.\033[0m")
                 hub_emit(self.signals, "vts", "token refused; requesting a new one (click Allow in VTS)",
                          level="warn")
@@ -751,7 +855,7 @@ class VtubeStudio(Module):
             if not ok:
                 raise RuntimeError("VTube Studio didn't allow the plugin (click Allow in VTS, then restart Lumi)")
         except Exception as e:
-            print(f"\033[91mVTube Studio: auth failed — {e}\033[0m")
+            print(f"\033[91m{self.label}: auth failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"auth failed: {e}", level="error")
             try:
                 await self.vts.close()
@@ -825,7 +929,7 @@ class VtubeStudio(Module):
         if key is None or key == self._model_key:
             return False
         loaded = key[0]
-        print(f"\033[90mVTube Studio: model {'changed' if loaded else 'unloaded'}; "
+        print(f"\033[90m{self.label}: model {'changed' if loaded else 'unloaded'}; "
               f"{'learning the new one' if loaded else 'waiting for one'}\033[0m")
         hub_emit(self.signals, "vts", f"model changed ({key[1] or 'none'}); re-learning")
         if not loaded:
@@ -847,7 +951,7 @@ class VtubeStudio(Module):
             return
         self.session = "connecting"
         if await self._establish():
-            print("\033[92mVTube Studio: reconnected\033[0m")
+            print(f"\033[92m{self.label}: reconnected\033[0m")
             hub_emit(self.signals, "vts", "reconnected")
         else:
             self.session = "reconnecting"
@@ -867,7 +971,7 @@ class VtubeStudio(Module):
                 hk["name"].lower(): hk.get("type", "")
                 for hk in hotkeys if hk.get("name")
             }
-            print(f"\033[90mVTube Studio: cached {len(self._hotkey_cache)} hotkeys\033[0m")
+            print(f"\033[90m{self.label}: cached {len(self._hotkey_cache)} hotkeys\033[0m")
             names = sorted(self._hotkey_cache.keys())
             hub_emit(self.signals, "vts", f"cached {len(names)} hotkeys: {names}")
             self.signals.vts_detail = f"{len(names)} hotkeys"
@@ -879,7 +983,7 @@ class VtubeStudio(Module):
             if unmapped:
                 hub_emit(self.signals, "vts", f"missing hotkeys for: {unmapped}", level="warn")
         except Exception as e:
-            print(f"\033[90mVTube Studio: hotkey cache failed — {e}\033[0m")
+            print(f"\033[90m{self.label}: hotkey cache failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"hotkey cache failed: {e}", level="warn")
 
     # ---------------------------------------------------------------
@@ -1659,17 +1763,18 @@ class VtubeStudio(Module):
     async def run(self):
         if not self.enabled:
             return
-        print("\033[90mVTube Studio: connecting...\033[0m")
+        print(f"\033[90m{self.label}: connecting...\033[0m")
         if not await self._establish():
             if not getattr(self, "_closed_logged", False):    # closed VTS already said so in one line
-                print("\033[91mVTube Studio: disabling module — connection failed\033[0m")
+                print(f"\033[91m{self.label}: disabling module — connection failed\033[0m")
             self.enabled = False
             return
-        print("\033[92mVTube Studio: connected and authenticated\033[0m")
+        print(f"\033[92m{self.label}: connected and authenticated\033[0m")
 
         self._agent_snapshot = agent_tracker.snapshot()
-        self._tracking = self._on_agent_update
-        agent_tracker.register(self._tracking)
+        if self.persona == "lumi":                  # agent work is Lumi's; Lux's avatar doesn't act it out
+            self._tracking = self._on_agent_update
+            agent_tracker.register(self._tracking)
         self._session_start = time.time()
         self._last_frame_t = time.time()
         motion_interval = 1.0 / MOTION_HZ
@@ -1693,9 +1798,9 @@ class VtubeStudio(Module):
                 try:
                     await self._check_model(now)
                 except Exception as e:
-                    print(f"\033[91mVTube Studio model check error: {e}\033[0m")
+                    print(f"\033[91m{self.label} model check error: {e}\033[0m")
                 if now - self._last_motion_tick >= motion_interval:
-                    speaking = getattr(self.signals, "AI_speaking", False)
+                    speaking = self._my_line_playing()
                     try:
                         await self._tick_motion(speaking)
                     except Exception as e:
@@ -1703,14 +1808,15 @@ class VtubeStudio(Module):
                     self._last_motion_tick = now
                 await asyncio.sleep(0.004)
         finally:
-            agent_tracker.unregister(self._tracking)
+            if self._tracking is not None:
+                agent_tracker.unregister(self._tracking)
             await self._release_expressions()
             self.session = "disconnected"
             try:
                 await self.vts.close()
             except Exception:
                 pass
-            print("\033[90mVTube Studio: disconnected\033[0m")
+            print(f"\033[90m{self.label}: disconnected\033[0m")
 
     async def _handle_action(self, action):
         a = action.action
@@ -1751,7 +1857,7 @@ class VtubeStudio(Module):
             self.resync_expression_states(d or {})
             hub_emit(self.signals, "vts", "expression states resynced")
         else:
-            print(f"\033[90mVTube Studio: unknown action '{a}'\033[0m")
+            print(f"\033[90m{self.label}: unknown action '{a}'\033[0m")
 
     # ---------------------------------------------------------------
     # Action container + external API

@@ -3235,6 +3235,8 @@ class Prompter:
                     tts_module.speak_stream(clean_chunk)
 
     def _extract_and_apply_emotions(self, text):
+        """The reply's emotion tags drive the replying sister's avatar (Lux's
+        when Lux has the chat and her VTube Studio is running)."""
         if not text:
             return
 
@@ -3259,12 +3261,9 @@ class Prompter:
         if not found_tag:
             return
 
-        vts = next(
-            (m for m in self.modules
-             if m.__class__.__name__ == "VtubeStudio"
-             and getattr(m, "enabled", False)),
-            None,
-        )
+        from modules import personas
+        from modules.vtubeStudio import pick
+        vts = pick(self.modules, personas.reply_speaker() or "lumi")
         if not vts or not hasattr(vts, "API"):
             try:
                 from modules.log_hub import emit as hub_emit

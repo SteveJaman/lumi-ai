@@ -157,6 +157,25 @@ whatever the router picked for that message answers, so nothing extra loads into
 mode keeps Lumi's rules. The Island takes a red-dark accent, the floating pet turns red, and
 VTube Studio is not tinted (no `ColorTintRequest`); the model keeps its own colours.
 
+## Her own avatar (two VTube Studio instances)
+
+Lux can have her own VTube Studio model beside Lumi's. Run a second VTube Studio
+instance, load Lux's model in it, and set its API port to **8002** (Settings → "Start
+API", port field); Lumi's stays on **8001**. The first time Lumi starts with it running,
+that instance asks you to allow "Lux VTS Plugin"; her token is kept in
+`data/vts_lux_token.txt`, apart from Lumi's.
+
+- Each line moves the avatar of whoever says it: Lux's lines (in Duo, interjections or
+  while she has the chat) lip-sync and get emotion tags on her model, and Lumi's idles
+  meanwhile; Lumi's lines move Lumi's. Your own personas use Lumi's avatar.
+- If Lux's instance isn't running, Lumi logs once that it isn't, and Lux's lines move
+  Lumi's model as before.
+- Each connection has its own state: `vts_status` stays Lumi's (the web fallback
+  avatar follows it), Lux's is `vts_lux_status` with `"persona": "lux"`.
+- Ports, plugin names and token files are in `constants.VTS_AVATARS`.
+  `LUMI_VTS_LUX=0` turns Lux's controller off; Lite Mode starts neither.
+- Agent work (pondering, tool poses) shows only on Lumi's avatar.
+
 ## Interjections
 
 While Lux is **off**, after Lumi writes a chat reply there's a 5% chance Lux butts in
