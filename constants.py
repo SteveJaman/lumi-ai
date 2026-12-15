@@ -189,11 +189,12 @@ SPECULATIVE_MATCH_RATIO = 0.8
 # Fish Audio; no new model.
 # Smart end of turn: silence that ends your turn, from your partial transcript.
 # A finished sentence ends after FAST, one trailing off ("and...", "um") waits
-# SLOW. Off = the old fixed 2.2 s.
+# SLOW. Off = the old fixed 2.2 s. v1.0.1 raised these (were 0.6 / 1.0 / 1.8):
+# people pause mid-thought after a full stop, and the short wait cut them off.
 SMART_TURN_ENABLED = True
-TURN_SILENCE_FAST = 0.6
-TURN_SILENCE_DEFAULT = 1.0
-TURN_SILENCE_SLOW = 1.8
+TURN_SILENCE_FAST = 0.9
+TURN_SILENCE_DEFAULT = 1.4
+TURN_SILENCE_SLOW = 2.0
 # Barge-in that ignores "yeah / mm-hm": talking over her stops her after
 # BARGE_IN_CONFIRM_MS of real words, at once on "wait"/"stop"/"hold on", and
 # always after BARGE_IN_FORCE_MS. 0 = the old instant barge-in.
