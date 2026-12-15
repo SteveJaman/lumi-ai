@@ -119,6 +119,17 @@ def has_interrupt_word(text: str) -> bool:
     return bool(_INTERRUPT.search(text or ""))
 
 
+# Inside the continuation window only these stop her: no names ("Duluth" heard
+# as "Lumi"), no "hey" or "listen", which turn up in the middle of a thought.
+STRONG_INTERRUPT_PHRASES = ("wait", "stop", "hold on", "hang on", "actually",
+                            "excuse me", "shut up", "enough")
+_STRONG = re.compile(r"\b(?:" + "|".join(re.escape(p) for p in STRONG_INTERRUPT_PHRASES) + r")\b", re.I)
+
+
+def has_strong_interrupt(text: str) -> bool:
+    return bool(_STRONG.search(text or ""))
+
+
 # ── 2. echo ────────────────────────────────────────────────────
 class EchoGuard:
     """Learns how loud her voice is in the mic (mic RMS / playback RMS) and
@@ -242,15 +253,19 @@ class BargeIn:
         self.voiced_ms = 0.0
         self.partial = ""
         self.armed_at = 0.0
+        self.continuation = False      # you're finishing a thought: only strong words stop her
 
-    def arm(self, mode: str, now: Optional[float] = None) -> None:
+    def arm(self, mode: str, now: Optional[float] = None, continuation: bool = False) -> None:
         with self._lock:
             self.reset()
             self.pending = True
             self.mode = mode
             self.armed_at = time.time() if now is None else now
+            self.continuation = continuation
 
     def _should_confirm(self) -> bool:
+        if self.continuation:
+            return has_strong_interrupt(self.partial)
         if has_interrupt_word(self.partial):
             return True
         commit = max(float(_cfg("BARGE_IN_CONFIRM_MS", 500)), commit_ms())
@@ -290,10 +305,97 @@ class BargeIn:
                 return None
             if is_backchannel(text):
                 return "drop"
+            if self.continuation:
+                # The rest of what you were saying: she yields, it isn't a barge-in.
+                return "interrupt" if has_strong_interrupt(text) else "continue"
             if (not has_interrupt_word(text) and len(_words(text)) <= SHORT_WORDS
                     and self.voiced_ms < commit_ms()):
                 return "drop"
             return "interrupt"
+
+
+# ── 5. split speech: continuation window and reply hold ────────
+def _seconds(env: str, name: str, default: float) -> float:
+    try:
+        return max(0.0, float(os.environ[env]))
+    except (KeyError, ValueError):
+        return float(_cfg(name, default))
+
+
+def continuation_s() -> float:
+    """CONTINUATION_S: speech starting this soon after your last final is the
+    rest of that turn (LUMI_CONTINUATION_S, else constants, else 2.5)."""
+    return _seconds("LUMI_CONTINUATION_S", "CONTINUATION_S", 2.5)
+
+
+def hold_reply_s() -> float:
+    """HOLD_REPLY_S: how long a final that trails off holds her reply
+    (LUMI_HOLD_REPLY_S, else constants, else 1.5)."""
+    return _seconds("LUMI_HOLD_REPLY_S", "HOLD_REPLY_S", 1.5)
+
+
+def trails_off(text: str) -> bool:
+    """You aren't done: it ends in a comma, "...", a dash, or a word like "and" / "um"."""
+    text = (text or "").strip()
+    words = _words(text)
+    if not words:
+        return False
+    return text.endswith((",", "...", "…", "-", "—")) or words[-1] in CONTINUATION_WORDS
+
+
+class TurnHold:
+    """One spoken turn made of several finals. A final that trails off is held
+    (no message, so no model call) for hold_reply_s(); speech that starts while
+    it's held, or within continuation_s() of the last final, joins it. The hold
+    restarts from each new final and waits while you're talking."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.pending = ""
+        self.hold_until = 0.0
+        self.recording = False
+        self.last_final_at: Optional[float] = None
+
+    def in_window(self, now: float) -> bool:
+        with self._lock:
+            return self._in_window(now)
+
+    def _in_window(self, now: float) -> bool:
+        return bool(self.pending) or (
+            self.last_final_at is not None and now - self.last_final_at <= continuation_s())
+
+    def start(self, now: float) -> bool:
+        """You started talking. True if it continues the last turn."""
+        with self._lock:
+            self.recording = True
+            return self._in_window(now)
+
+    def end(self, now: float) -> None:
+        with self._lock:
+            self.recording = False
+            if self.pending:                       # no final came (a noise): hold again
+                self.hold_until = max(self.hold_until, now + hold_reply_s())
+
+    def final(self, text: str, now: float) -> str:
+        """A final transcript: returns it joined to a held one (and clears that)."""
+        with self._lock:
+            self.last_final_at = now
+            merged = f"{self.pending} {text}".strip() if self.pending else text
+            self.pending = ""
+            return merged
+
+    def hold(self, text: str, now: float) -> None:
+        with self._lock:
+            self.pending = text
+            self.hold_until = now + hold_reply_s()
+
+    def due(self, now: float) -> Optional[str]:
+        """The held turn once its hold is over and you're not talking, else None."""
+        with self._lock:
+            if self.pending and not self.recording and now >= self.hold_until:
+                text, self.pending = self.pending, ""
+                return text
+            return None
 
 
 class PlaybackLevel:

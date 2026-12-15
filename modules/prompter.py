@@ -4543,6 +4543,8 @@ class Prompter:
                 self.signals.AI_thinking = True
                 self.signals.new_message = False
                 self.signals.last_message_time = time.time()
+                from modules import turn_log
+                turn_log.log("reply_start", self.signals)
 
                 if self.signals.history and self.signals.history[-1].get("role") == "user":
                     latest_user_text = self.signals.history[-1].get("content", "")

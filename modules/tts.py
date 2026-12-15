@@ -856,6 +856,31 @@ class TTS:
                     {"role": "system", "content": INTERRUPT_NOTE, "hidden": True, "source": "interrupt"}])
         return was_speaking
 
+    def yield_turn(self, source="continuation"):
+        """You're still finishing your thought: she says the line she's on, then
+        stops. The reply being written stops (speech_epoch), queued lines go
+        stale and are skipped; the line playing now isn't cut. Returns True if
+        she was speaking or writing."""
+        tq = getattr(self.signals, "tts_queue", None)
+        thinking = bool(getattr(self.signals, "AI_thinking", False))
+        was = bool(getattr(self.signals, "AI_speaking", False) or self.is_playing or thinking
+                   or not self.audio_queue.empty() or (tq is not None and not tq.empty()))
+        self.signals.speech_epoch = getattr(self.signals, "speech_epoch", 0) + 1
+        if tq is not None:
+            with tq.mutex:
+                tq.queue.clear()
+        if was:
+            print(f"\033[93m[TTS] Finishing this sentence, then yielding ({source})\033[0m")
+            if thinking:
+                self.signals.interrupt_pending = True
+            else:
+                cut = heard.LOG.cut_attached()
+                if cut is not None:
+                    print(f"\033[90m[TTS] Kept what you heard: {cut['content'][:120]}\033[0m")
+                insert_before_new_user(self.signals.history, [
+                    {"role": "system", "content": INTERRUPT_NOTE, "hidden": True, "source": "interrupt"}])
+        return was
+
     def stop(self):
         """Aborts playback and completely clears all queued speech."""
         self.is_playing = False
@@ -895,6 +920,9 @@ class TTS:
                 pass
 
     def audio_started(self):
+        if not getattr(self.signals, "AI_speaking", False):
+            from modules import turn_log
+            turn_log.log("speech_start", self.signals)
         self.signals.AI_speaking = True
 
     def _pet_speaker(self, message):

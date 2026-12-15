@@ -16,6 +16,7 @@ from modules.log_hub import emit as hub_emit
 from modules.backchannel import Backchannel
 from modules.speculative import SpeculativeTurn
 from modules import duplex
+from modules import turn_log
 
 # A partial transcript is "stable" (speculative turn) once it has
 # SPECULATIVE_MIN_WORDS words and the last re-decode changed at most this many.
@@ -68,6 +69,9 @@ class MicInput(Module):
         # --- Full-duplex turn taking (modules/duplex.py) ---
         self.barge = duplex.BargeIn()
         self.echo = duplex.EchoGuard()
+        # Split speech: finals that belong to one turn (duplex.TurnHold).
+        self.turns = duplex.TurnHold()
+        self._final_kind = ""          # "continue": the last final finished your previous thought
 
     def _wants_partials(self):
         return bool(getattr(constants, "BACKCHANNEL_ENABLED", True)
@@ -111,6 +115,7 @@ class MicInput(Module):
                 ref = getattr(tts, "playback_level", None)          # her playback reference
                 if self._recording and barge.on_chunk(echo.is_user_voice(rms, play, ref),
                                                       len(data) / 2 / 16000 * 1000):
+                    turn_log.log("barge_confirm", self.signals, by="voice", voiced_ms=barge.voiced_ms)
                     self._fire_barge_in("you kept talking")
             except Exception:
                 pass
@@ -130,10 +135,13 @@ class MicInput(Module):
             self.recorder.post_speech_silence_duration = duplex.end_of_turn_silence(text)
         barge = getattr(self, "barge", None)
         if barge is not None and barge.on_partial(text):
+            turn_log.log("barge_confirm", self.signals, by="partial", voiced_ms=barge.voiced_ms, text=text)
             self._fire_barge_in(f"heard: {text[:40]}")
 
     def _on_recording_stop(self):
         self._recording = False
+        self._turnhold().end(self._clock())
+        turn_log.log("utterance_end", self.signals)
         self.backchannel.on_utterance_end()
 
     def _on_partial(self, text):
@@ -183,6 +191,10 @@ class MicInput(Module):
             return
         self._recording = True
         self._last_partial = self._stable_sent = ""
+        continuing = self._turnhold().start(self._clock())
+        turn_log.log("utterance_start", self.signals, continuing=continuing,
+                     speaking=bool(getattr(self.signals, 'AI_speaking', False)),
+                     generating=bool(getattr(self.signals, 'AI_thinking', False)))
         try:
             from modules import duo
             duo.user_activity()             # Duo: no new line from them while you talk
@@ -204,9 +216,13 @@ class MicInput(Module):
 
         barge = getattr(self, "barge", None)
         if barge is not None and getattr(constants, "BARGE_IN_CONFIRM_MS", 0) > 0:
-            barge.arm("speaking" if speaking else "generating")
+            # Within the continuation window it's the rest of your thought:
+            # only "wait" / "stop" / "hold on" / "actually" stop her.
+            barge.arm("speaking" if speaking else "generating", continuation=continuing)
+            turn_log.log("barge_arm", self.signals, mode=barge.mode, continuation=continuing)
             return
-        self._fire_barge_in("you started talking")
+        if not continuing:
+            self._fire_barge_in("you started talking")
 
     def _fire_barge_in(self, why=""):
         """Stop her: playback, queued speech and the reply being written."""
@@ -214,8 +230,10 @@ class MicInput(Module):
         mood_engine.record("barge_in")
         now = time.time()
         if now - self._last_interrupt_time < self._interrupt_cooldown:
+            turn_log.log("barge_fire", self.signals, why=why, suppressed="cooldown")
             return
         self._last_interrupt_time = now
+        turn_log.log("barge_fire", self.signals, why=why)
         speaking = getattr(self.signals, 'AI_speaking', False)
         tts = getattr(self.signals, 'tts_instance', None)
         if tts:
@@ -233,22 +251,98 @@ class MicInput(Module):
         tts = getattr(self.signals, 'tts_instance', None)
         recent = list(getattr(tts, "recent_spoken", []) or [])
         barge = getattr(self, "barge", None)
+        self._final_kind = ""
         try:
             if duplex.is_echo(text, recent):
+                turn_log.log("final", self.signals, text=text, outcome="echo")
                 print(f"\033[90m[Mic Input] ignored her own voice: {text[:60]}\033[0m")
                 hub_emit(self.signals, "mic", f"echo dropped: {text[:60]}")
                 return True
             outcome = barge.resolve_final(text) if barge is not None else None
+            turn_log.log("final", self.signals, text=text, outcome=outcome or "turn",
+                         pending=bool(barge is not None and barge.pending),
+                         speaking=bool(getattr(self.signals, 'AI_speaking', False)),
+                         generating=bool(getattr(self.signals, 'AI_thinking', False)))
             if outcome == "drop":
                 print(f"\033[90m[Mic Input] '{text}' while she talks: she keeps going\033[0m")
                 hub_emit(self.signals, "mic", f"user backchannel, not a turn: {text[:40]}")
                 return True
             if outcome == "interrupt":
                 self._fire_barge_in("you said something")
+            elif outcome == "continue":
+                self._final_kind = "continue"
             return False
         finally:
             if barge is not None:
                 barge.reset()
+
+    # Split-speech state, made on first use (tests build MicInput without __init__).
+    _clock = staticmethod(time.monotonic)
+    _final_kind = ""
+
+    def _turnhold(self):
+        t = self.__dict__.get("turns")
+        if t is None:
+            t = self.turns = duplex.TurnHold()
+        return t
+
+    def _postlock(self):
+        lock = self.__dict__.get("_post_lock")
+        if lock is None:
+            lock = self._post_lock = threading.Lock()
+        return lock
+
+    def _deliver(self, text):
+        """A final transcript becomes your turn, unless it's part of one.
+        The rest of a thought (said within the continuation window) makes her
+        finish her sentence and yield, then joins the turn. A turn that trails
+        off is held, with no message and so no model call, until the hold ends
+        (_release_held); speech in the meantime joins it."""
+        now = self._clock()
+        kind, self._final_kind = self._final_kind, ""
+        merged = self._turnhold().final(text, now)
+        if kind == "continue":
+            tts = getattr(self.signals, "tts_instance", None)
+            yielded = bool(tts is not None and hasattr(tts, "yield_turn")
+                           and tts.yield_turn("you're still talking"))
+            turn_log.log("continuation", self.signals, yielded=yielded, text=text)
+        if duplex.hold_reply_s() > 0 and duplex.trails_off(merged):
+            self._turnhold().hold(merged, now)
+            turn_log.log("hold", self.signals, seconds=duplex.hold_reply_s(), text=merged)
+            return False
+        self._post_turn(merged)
+        return True
+
+    def _post_turn(self, text):
+        """Send your turn to the chat: the prompter's model call starts from this."""
+        with self._postlock():
+            # Speculative turn: accept or reject the run started
+            # from the partial (no-op unless the flag is on).
+            self.speculative.on_final(text)
+            while getattr(self.signals, 'AI_thinking', False) and not getattr(self.signals, 'terminate', False):
+                time.sleep(0.1)
+            # The local mic is the host: spoken Minecraft
+            # orders go through the same gate as typed ones.
+            self.signals.add_message("user", text, from_host=True)
+            self.signals.new_message = True
+            turn_log.log("turn_posted", self.signals, text=text)
+
+    def _release_held(self, now=None):
+        """Post a held turn once its hold is over and you're quiet. True if posted."""
+        text = self._turnhold().due(self._clock() if now is None else now)
+        if not text:
+            return False
+        turn_log.log("hold_released", self.signals, text=text)
+        self._post_turn(text)
+        return True
+
+    def _hold_watcher(self):
+        while not getattr(self.signals, 'terminate', False):
+            try:
+                self._release_held()
+            except Exception as e:
+                print(f"\033[91m[Mic Input] held turn failed: {e}\033[0m")
+            time.sleep(0.05)
 
     def _hand_to_capture(self, text):
         """A one-shot listener (signals.voice_capture, e.g. the screen lasso's spoken
@@ -337,6 +431,7 @@ class MicInput(Module):
             name="MicInputShutdownWatchdog",
         )
         self._watchdog_thread.start()
+        threading.Thread(target=self._hold_watcher, daemon=True, name="MicInputHeldTurn").start()
 
         try:
             keyboard.add_hotkey('\\', self.toggle_mic)
@@ -399,17 +494,7 @@ class MicInput(Module):
                             continue
                         # --------------------------------
 
-                        # Speculative turn: accept or reject the run started
-                        # from the partial (no-op unless the flag is on).
-                        self.speculative.on_final(cleaned_text)
-
-                        while getattr(self.signals, 'AI_thinking', False):
-                            time.sleep(0.1)
-
-                        # The local mic is the host: spoken Minecraft
-                        # orders go through the same gate as typed ones.
-                        self.signals.add_message("user", cleaned_text, from_host=True)
-                        self.signals.new_message = True
+                        self._deliver(cleaned_text)
 
                 except Exception as e:
                     # If terminate is set, the watchdog shut the recorder down.
