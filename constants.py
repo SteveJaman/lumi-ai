@@ -203,6 +203,12 @@ BARGE_IN_FORCE_MS = 1500
 # v1.0.1: talking over her commits only after this much sustained voice (with real words), so a
 # cough or a short noise doesn't cut her off. LUMI_BARGE_IN_COMMIT_MS overrides it.
 BARGE_IN_COMMIT_MS = 1200
+# Split speech (modules/duplex.TurnHold): talking again within CONTINUATION_S of
+# your last final is the rest of that turn (she finishes her sentence and yields,
+# no barge-in); a final that trails off ("and...", "um") holds her reply for
+# HOLD_REPLY_S, restarted by each continuation. LUMI_CONTINUATION_S / LUMI_HOLD_REPLY_S.
+CONTINUATION_S = 2.5
+HOLD_REPLY_S = 1.5
 # Echo guard for speakers: while she talks, only mic audio clearly louder than
 # her echo (learned ratio x ECHO_MARGIN) counts as you, and a transcript of her
 # own words is dropped. Harmless with headphones.

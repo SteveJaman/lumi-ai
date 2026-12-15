@@ -3,6 +3,7 @@ and the gate that only sends them while the game is on."""
 
 import json
 import os
+import re
 import time
 import types
 
@@ -138,7 +139,7 @@ def test_plain_chat_gets_no_note_either_way():
 
 def test_spoken_messages_from_the_mic_count_as_the_host():
     src = open(os.path.join(os.path.dirname(gm.__file__), "mic_input.py"), encoding="utf-8").read()
-    assert 'add_message("user", cleaned_text, from_host=True)' in src
+    assert re.search(r'add_message\("user", \w+, from_host=True\)', src)   # MicInput._post_turn
 
 
 @pytest.mark.parametrize("text", [

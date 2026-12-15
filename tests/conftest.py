@@ -28,6 +28,7 @@ os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
 # Nor do memory and library searches embed with nomic-embed-text through Ollama
 # (modules/rag); tests/test_rag.py passes a fake embedder instead.
 os.environ.setdefault("LUMI_RAG_VECTORS", "0")
+os.environ.setdefault("LUMI_TURN_LOG", "0")             # [Turn] voice timing lines (modules/turn_log.py)
 # Temporal rhythm buffer (modules/temporal_memory.py) writes data/tasks/: off in tests.
 os.environ.setdefault("LUMI_TEMPORAL", "0")
 # Lux (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
