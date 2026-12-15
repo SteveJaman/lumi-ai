@@ -23,7 +23,7 @@ from modules.streamer_mode import StreamerMode
 from modules.chat_channels import ChannelHint
 from modules.console_input import ConsoleInput
 from modules.discordClient import DiscordClient
-from modules.vtubeStudio import VtubeStudio
+from modules.vtubeStudio import VtubeStudio, avatar_enabled
 from modules.mic_input import MicInput
 from modules.browser_controller import BrowserController
 from modules.prompter import Prompter
@@ -242,7 +242,9 @@ def _build_module_map(modules_list):
     for m in modules_list:
         cls   = m.__class__.__name__
         if cls == "VtubeStudio":
-            mapping["vtube_studio"] = m
+            # Lumi's avatar keeps the old name (web controls, integrations); Lux's is beside it.
+            persona = getattr(m, "persona", "lumi")
+            mapping["vtube_studio" if persona == "lumi" else f"vtube_studio_{persona}"] = m
         elif cls == "AudioPlayer":
             mapping["audio_player"] = m
         elif cls == "MultiModal":
@@ -296,6 +298,8 @@ def main():
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),
         VtubeStudio(signals, enabled=not _lite),   # Lite Mode: no VTube Studio probing
+        # Lux's own VTube Studio (port 8002, constants.VTS_AVATARS); off in Lite Mode or LUMI_VTS_LUX=0.
+        VtubeStudio(signals, enabled=not _lite and avatar_enabled("lux"), persona="lux"),
         BrowserController(signals, enabled=True),
         Heartbeat(signals, enabled=True),
         DuoStream(signals, enabled=True),       # Duo stream room: dead air starts Lumi and Lux talking

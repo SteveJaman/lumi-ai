@@ -1115,6 +1115,15 @@ DISCORD_CHANNEL_ID = 1510318434251046912
 # =======================================================
 # VTube Studio Integration Settings
 # =======================================================
+# VTube Studio avatars (Milestone 2): one VTube Studio instance per sister. Lumi's
+# keeps the original token file; Lux's instance listens on 8002 (set "API port" in
+# that instance's VTube Studio settings) and is approved separately as "Lux VTS
+# Plugin". If Lux's isn't running, it says so once and her lines move Lumi's avatar.
+# LUMI_VTS_LUX=0 turns Lux's controller off.
+VTS_AVATARS = {
+    "lumi": {"port": 8001, "token": "vtubeStudio_token.txt", "plugin": "Lumi VTS Plugin", "enabled": True},
+    "lux": {"port": 8002, "token": "vts_lux_token.txt", "plugin": "Lux VTS Plugin", "enabled": True},
+}
 VTUBE_MIC_POSITION = {"x": 0.0, "y": 0.0, "size": 1.0, "rotation": 0.0}
 VTUBE_MODEL_POSITIONS = {
     "default": {"x": 0.0, "y": 0.0, "rotation": 0.0, "size": 1.0},
