@@ -1092,7 +1092,7 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 |---|---|
 | `main.py` | Entry point — audio routing menu, module spawning, shutdown handler |
 | `constants.py` | Config, paths, `HOST`, persona loader, model names, `build_system_prompt()` |
-| `signals.py` | Shared state (history, flags, queues, `input_paused`); loads and saves `data/logs/chat_history.json` and collapses old turns into a summary |
+| `signals.py` | Shared state (history, flags, queues, `input_paused`); loads and saves `data/logs/chat_history.json` and collapses old turns into a summary. Every cut (window, cap, hard cap, summary, boot load) falls between whole turns (v1.2, `split_turns`) |
 | `plugin/` | External SDK clients: the reference plugin, the Minecraft agent and dashboard, and the Voyager submodule. Not imported by Lumi |
 
 ## Key files (modules)

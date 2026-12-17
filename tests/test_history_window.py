@@ -18,13 +18,16 @@ def _msgs(n, size=10):
 def test_window_is_30_and_keeps_order():
     h = _msgs(45)
     w = S.recent_window(h)
-    assert len(w) == 30 and w[0] is h[15] and w[-1] is h[-1]
+    # v1.2: whole turns only. The newest turn is h[44] alone, then pairs: 1 + 14*2 = 29; one
+    # more pair would be 31.
+    assert len(w) == 29 and w[0] is h[16] and w[0]["role"] == "user" and w[-1] is h[-1]
+    assert len(S.recent_window(_msgs(44))) == 30
 
 
 def test_window_char_budget_drops_oldest_but_never_the_newest():
     h = _msgs(30, size=1000)
     w = S.recent_window(h, max_chars=5000)
-    assert len(w) == 5 and w[-1] is h[-1]
+    assert len(w) == 4 and w[-1] is h[-1] and w[0]["role"] == "user"     # two whole turns
     huge = [{"role": "user", "content": "x" * 50000}]
     assert S.recent_window(huge) == huge
 
@@ -36,7 +39,8 @@ def test_cap_keeps_50_and_a_leading_summary():
     summary = {"role": "system", "content": f"{S.SUMMARY_PREFIX} earlier stuff"}
     sig = types.SimpleNamespace(history=[summary] + _msgs(60))
     S.cap_history(sig)
-    assert len(sig.history) == 50 and sig.history[0] is summary
+    assert len(sig.history) == 49 and sig.history[0] is summary          # whole turns: 24 pairs
+    assert sig.history[1]["role"] == "user"
 
 
 def test_reply_paths_use_the_shared_cap_not_20():

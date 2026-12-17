@@ -99,13 +99,21 @@ Everything else here is architectural.
 ## Session & History
 
 * **Old turns collapse into a summary.** When `signals.add_message()`
-  pushes history past 25 entries, `quantize_history()` replaces the older
-  turns with one summary block and keeps the last 10 verbatim. Only
-  microphone and Discord input go through `add_message()`; the terminal,
-  web chat, and the prompter's replies append to `signals.history`
-  directly and don't trigger the collapse themselves. On boot only the
-  last 30 saved entries are loaded. Long conversations lose verbatim
-  context; the memory reflection pass captures durable facts first.
+  pushes history past 50 entries, `quantize_history()` replaces the older
+  turns with one summary block and keeps the newest whole turns (up to 30
+  messages) verbatim. Since v1.2 every cut (the model's window, the 50-entry
+  cap, the 200-entry hard cap, the summary and the history loaded at boot)
+  falls between turns: a turn is your message plus her reply and any Duo,
+  game or tool lines after it, so a reply is never kept without the message
+  it answers. The windows are still counted in messages, not turns, so a
+  long Duo exchange leaves room for fewer turns. Only microphone and Discord
+  input go through `add_message()`; the terminal, web chat, and the
+  prompter's replies append to `signals.history` directly and don't trigger
+  the collapse themselves. Long conversations lose verbatim context; the
+  memory reflection pass captures durable facts first.
+* **One turn bigger than the window.** If your newest turn alone is over 30
+  messages or the character budget (a very long Duo exchange or paste), its
+  newest messages are kept one by one, the way every cut worked before v1.2.
 
 ## Web Client
 

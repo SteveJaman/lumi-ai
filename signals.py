@@ -26,29 +26,78 @@ SUMMARIZE_AT = 50
 SUMMARY_PREFIX = "[Quantized History Summary]:"
 
 
+def _is_summary(msg) -> bool:
+    return isinstance(msg, dict) and str(msg.get("content", "")).startswith(SUMMARY_PREFIX)
+
+
+def turn_starts(history) -> list:
+    """Indices where a whole turn begins (v1.2). A turn is one of your messages plus everything
+    after it until your next one: her reply, Duo lines, game or tool lines. Lines before your
+    first message are a turn of their own (index 0)."""
+    starts = [0] if history else []
+    for i, msg in enumerate(history):
+        if i and isinstance(msg, dict) and msg.get("role") == "user":
+            starts.append(i)
+    return starts
+
+
+def split_turns(history) -> list:
+    """The history as a list of whole turns (each a list of messages, in order)."""
+    h = list(history)
+    starts = turn_starts(h)
+    return [h[a:b] for a, b in zip(starts, starts[1:] + [len(h)])]
+
+
+def _size(msg) -> int:
+    return len(str(msg.get("content") or "")) if isinstance(msg, dict) else 0
+
+
+def _turn_cut(history, n, max_chars=None) -> int:
+    """Index of the first message kept when keeping at most n messages (and max_chars) of whole
+    turns from the end. The newest message is always kept; when the newest turn alone is too big,
+    its own newest messages that fit are kept (message by message, the old way)."""
+    h = list(history)
+    if not h:
+        return 0
+    starts = turn_starts(h)
+    budget = float("inf") if max_chars is None else max_chars
+    cut, count, used = len(h), 0, 0
+    for a in reversed(starts):
+        size = sum(_size(m) for m in h[a:cut])
+        if count + (cut - a) > n or used + size > budget:
+            break
+        count += cut - a
+        used += size
+        cut = a
+    if cut == len(h):                       # the newest turn doesn't fit whole
+        cut = len(h) - 1
+        used = _size(h[cut])
+        while cut > 0 and len(h) - cut < n and used + _size(h[cut - 1]) <= budget \
+                and not (isinstance(h[cut], dict) and h[cut].get("role") == "user"):
+            cut -= 1
+            used += _size(h[cut])
+    return cut
+
+
 def recent_window(history, n=None, max_chars=None):
-    """The last `n` messages that fit in `max_chars` of content (the newest always included)."""
+    """The last whole turns that fit in `n` messages and `max_chars` of content (the newest
+    message always included). v1.2: never starts halfway through a turn, so her reply is never
+    shown without your message or the other way round."""
     n = HISTORY_WINDOW if n is None else n
     max_chars = WINDOW_CHARS if max_chars is None else max_chars
-    out, used = [], 0
-    for msg in reversed(list(history)[-n:]):
-        size = len(str(msg.get("content") or "")) if isinstance(msg, dict) else 0
-        if out and used + size > max_chars:
-            break
-        out.append(msg)
-        used += size
-    out.reverse()
-    return out
+    h = list(history)
+    return h[_turn_cut(h, n, max_chars):]
 
 
 def cap_history(signals):
-    """What the reply paths call after appending: keep at most SUMMARIZE_AT messages
-    (a leading summary entry stays). No model call; add_message summarizes."""
+    """What the reply paths call after appending: keep at most SUMMARIZE_AT messages of whole
+    turns (a leading summary entry stays). No model call; add_message summarizes."""
     h = signals.history
     if len(h) <= SUMMARIZE_AT:
         return
-    head = [h[0]] if (isinstance(h[0], dict) and str(h[0].get("content", "")).startswith(SUMMARY_PREFIX)) else []
-    signals.history = head + list(h[-(SUMMARIZE_AT - len(head)):])
+    head = [h[0]] if _is_summary(h[0]) else []
+    rest = list(h[len(head):])
+    signals.history = head + rest[_turn_cut(rest, SUMMARIZE_AT - len(head)):]
 
 
 class _History(list):
@@ -112,7 +161,8 @@ class _History(list):
         """Drop the oldest entries past HISTORY_HARD_CAP; True if any went (indices moved)."""
         extra = len(self) - HISTORY_HARD_CAP
         if extra > 0:
-            super().__delitem__(slice(0, extra))
+            cut = _turn_cut(list(self), HISTORY_HARD_CAP)     # whole turns only (v1.2)
+            super().__delitem__(slice(0, max(extra, cut)))
             return True
         return False
 
@@ -225,7 +275,7 @@ class Signals:
                                 att.pop("image_b64", None)
                     hub_emit(self, "system",
                              f"history loaded ({len(data)} messages)")
-                    return data[-limit:]
+                    return data[_turn_cut(data, limit):]        # whole turns (v1.2)
             except Exception as e:
                 print(f"\033[90mHISTORY: Failed to load log file: {e}\033[0m")
         return []
@@ -235,8 +285,13 @@ class Signals:
         if len(self.history) <= SUMMARIZE_AT - 5:
             return
 
-        older_messages = self.history[:-HISTORY_WINDOW]
-        recent_messages = self.history[-HISTORY_WINDOW:]
+        # v1.2: the boundary falls between turns; the newest turns (up to HISTORY_WINDOW
+        # messages) stay word for word, so the last reply is never summarized away.
+        cut = _turn_cut(self.history, HISTORY_WINDOW)
+        older_messages = self.history[:cut]
+        recent_messages = self.history[cut:]
+        if not older_messages:
+            return
 
         transcript_text = "\n".join(
             [f"{msg['role'].upper()}: {msg['content']}" for msg in older_messages]
