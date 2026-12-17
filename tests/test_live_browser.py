@@ -119,7 +119,7 @@ def test_a_model_call_opens_a_browser_card_and_shows_who_controls(live):
     card = cc.recent()[-1]
     assert card["data"]["acting"] is False and card["data"]["url"].endswith("/Cat")
     assert card["title"] == "Lumi's browser"
-    assert "browser" in cc.KINDS and cc.KINDS[-1] == "browser"
+    assert "browser" in cc.KINDS and cc.KINDS[:5] == ("approval", "task", "timer", "image", "coop")
 
 
 def test_card_never_holds_frames_or_storage(live):
