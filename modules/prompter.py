@@ -177,6 +177,10 @@ COMMANDS = {
         "!duo <topic>": "Lumi and Lux talk it over between themselves; !duo stop",
         "!lux": "Status; !lux voice <name|id|off> gives Lux her own Fish Audio voice",
     },
+    "Minecraft": {
+        "!coop on [goal]": "Co-op: Lumi plays Minecraft beside you with a goal of her own (iron pickaxe, house, diamonds, torches, bed)",
+        "!coop": "Co-op status; !coop goal <goal|order>, !coop skip, !coop off",
+    },
     "Streamer Mode": {
         "!stream_on [twitch:<channel>] [youtube:<video>]": "Read stream chat (read only) and banter with one message every 5 s; chat never runs commands or tools",
         "!stream_off": "Stop reading stream chat",
@@ -5080,6 +5084,18 @@ class Prompter:
                             reply = "Only the host gets briefs."
                         else:
                             reply = daily_brief.command(stripped[len("!brief"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !coop [on [goal] | off | goal <x> | skip]: co-op Minecraft (modules/coop.py), host only
+                    if stripped_lower == "!coop" or stripped_lower.startswith("!coop "):
+                        from modules import coop
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host plays co-op with me."
+                        else:
+                            reply = coop.command(stripped[len("!coop"):], self.signals)
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

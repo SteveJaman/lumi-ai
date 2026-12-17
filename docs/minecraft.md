@@ -187,6 +187,58 @@ The full table is in
 
 ---
 
+## Co-op mode (v1.2)
+
+With co-op on, Lumi doesn't just tag along: she has a goal of her own in your
+world and works on it beside you, while your orders still come first.
+
+```
+!coop on iron pickaxe     start, with a goal (or just !coop on: she picks one)
+!coop goal diamonds       change her goal (or any order she understands: !coop goal make a stone axe)
+!coop skip                skip the step she's on
+!coop                     where she is
+!coop off                 back to the old behaviour, exactly
+```
+
+Her goals are short plans of ordinary orders:
+
+| Goal | Steps |
+|---|---|
+| Get an iron pickaxe | get some wood · make a stone pickaxe · make a furnace · mine for iron · make an iron pickaxe |
+| Build us a house | get some wood · build a house |
+| Find diamonds | make an iron pickaxe · get some coal · get 3 diamonds |
+| Light up the mine | get some coal · make torches · go mining |
+| Set up a bed | make a bed · go home |
+
+When one is done she picks the next goal she hasn't done yet.
+
+**How she chooses.** Lumi reads what the game already tells her (the agent's
+status line every 30 s and its events, plus bot.js's death event) and decides
+by rules, with no model call:
+
+- **Your order comes first.** While the agent works on an order that isn't hers,
+  she waits; if yours interrupted hers, she sends hers again afterwards.
+- **A death** holds her plan for 90 s while the agent fetches her things.
+- **Low health (under 8), hunger (under 6) or danger** (lava, drowning) holds it too.
+- **Her order finished:** the next step goes out at once. **Failed:** once more,
+  then she skips the step. **No word for 3 minutes:** sent again.
+- At most one order every 20 s, and none while Minecraft AI is off.
+
+Her orders go to the same order inbox as yours (`GameManager.send_directive`,
+source `lumi`), so bot.js's token check applies to them like any other order.
+Nothing in `plugin/minecraft_bot.py` or `bot.js` changed for this.
+
+**Progress card.** Her goal shows as one card in the web chat: the steps
+(✓ done, ▶ now, ○ next), a progress bar, what she's waiting for, and **Skip
+step** / **Stop co-op** buttons.
+
+![Co-op progress card](screenshots/v1.2/v1.2-coop-card.png)
+
+**Off is off.** Co-op starts off. While it's off, nothing reads the game for
+it, no order is sent and no card is drawn. `LUMI_COOP=0` keeps it off even if
+it was on when Lumi last stopped. Her progress is kept in
+`data/tasks/coop_state.json`, so a restart picks up where she was.
+
 ### Talking to her
 
 `modules/game_orders.py` decides, by rules alone (no model call, so no

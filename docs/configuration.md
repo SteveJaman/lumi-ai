@@ -85,6 +85,7 @@ All optional. `0` turns a feature off.
 | `LUMI_CHAT_CARDS` | Approval, agent-task, timer and screen-look cards in the web chat (default on) |
 | `LUMI_SHARED_MEMORY_APPROVAL` | Approval card before a memory both sisters read is saved (default on; `0` saves without asking, see [security.md](security.md#shared-memory-approval)) |
 | `LUMI_SHARED_MEMORY_APPROVAL_TIMEOUT_S` | Seconds a shared-memory card waits before it counts as no (default 300). Not an on/off key |
+| `LUMI_COOP` | Co-op Minecraft: Lumi's own goal in your world (`!coop on`; default off until you turn it on, `0` keeps it off whatever was saved; see [minecraft.md](minecraft.md#co-op-mode-v12)) |
 | `LUMI_TOUCH_COOLDOWN_S` | Seconds between touch reactions on one avatar (default 20; each avatar has its own, shared by her VTS and web faces). `0` goes back to the old one-reaction-per-zone-every-2-s rule. Touches during a reply are always ignored |
 | `LUMI_SPEAKING_PROFILE` | Speaking profile: sway eases out and eye contact eases in while she talks, and back after (default on; `0` is the old instant switch) |
 | `LUMI_FOLLOW_SPEECH` | Avatars whose head nods with their own words: `lumi`, `lux`, `lumi,lux` or `all` (default none; `0` none, over `follow_speech` in `VTS_AVATARS`) |

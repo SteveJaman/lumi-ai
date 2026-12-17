@@ -629,6 +629,7 @@ class SDKServer(Module):
         if client.approved:
             if payload.get("event_kind"):
                 self._feel(client, str(payload["event_kind"])[:48])
+                self._coop(client, str(payload["event_kind"])[:48], text)
             if payload.get("remember") and text.strip():
                 self._remember(client, text)
         if payload.get("event_only") or payload.get("remember"):
@@ -640,9 +641,22 @@ class SDKServer(Module):
             return
         client.context_text = text
         self._track_minecraft(client, text)
+        if client.approved:
+            self._coop(client, "", text)
         priority = payload.get("priority")
         if isinstance(priority, int):
             client.context_priority = priority
+
+    def _coop(self, client: SDKClient, kind: str, text: str) -> None:
+        """Co-op Minecraft (modules/coop.py, v1.2): her own goal reads the game's status and
+        events. Off by default; then this returns without doing anything."""
+        if client.game_name not in ("MinecraftAgent", "MinecraftBot"):
+            return
+        try:
+            from modules import coop
+            coop.observe_soon(client.game_name, kind, text, self.signals)
+        except Exception:
+            pass
 
     def _feel(self, client: SDKClient, kind: str):
         state = getattr(self.signals, "emotional_state", None)

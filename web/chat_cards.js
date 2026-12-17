@@ -46,13 +46,13 @@ const STYLE = `
 }
 `;
 
-const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️' };
+const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️', coop: '⛏️' };
 const STATE = {
   pending: 'Waiting for you', approved: 'Approved', denied: 'Denied', expired: 'Expired',
-  running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+  running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', stopped: 'Stopped',
 };
-const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer' };
-const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look' };
+const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer', skip: 'Skip step', stop: 'Stop co-op' };
+const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft' };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -126,6 +126,20 @@ export function mount({ socket, scroll }) {
       } else {
         c.appendChild(el('div', 'cc-meta', `${mmss(d.seconds || 0)} timer`));
       }
+    }
+    if (card.kind === 'coop' && d.steps) {
+      const parts = [`Step ${Math.min((d.step || 0) + 1, d.steps)} of ${d.steps}`];
+      if (d.waiting) parts.push(d.waiting);
+      c.appendChild(el('div', 'cc-meta', parts.join(' · ')));
+      const bar = el('div', 'cc-bar');
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', String(d.steps));
+      bar.setAttribute('aria-valuenow', String(d.step || 0));
+      const fill = el('i');
+      fill.style.width = `${Math.max(0, Math.min(100, ((d.step || 0) / d.steps) * 100))}%`;
+      bar.appendChild(fill);
+      c.appendChild(bar);
     }
     if (card.kind === 'image') {
       if (d.has_image) {

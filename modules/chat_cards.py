@@ -6,7 +6,7 @@ run, a timer card, and an image card for a screen look. A card is
 
     {card_id, tool, kind, state, title, body, actions[], data{}, anchor, created_at, updated_at}
 
-kind:   approval | task | timer | image
+kind:   approval | task | timer | image | coop (co-op Minecraft, modules/coop.py)
 state:  pending | approved | denied | expired          (approval)
         running | done | failed                         (task)
         running | done | cancelled                      (timer)
@@ -37,7 +37,7 @@ from constants import DATA_ROOT
 
 MAX_CARDS = 200
 MAX_IMAGES = 20
-KINDS = ("approval", "task", "timer", "image")
+KINDS = ("approval", "task", "timer", "image", "coop")
 _lock = threading.RLock()
 _cards: "OrderedDict[str, dict]" = OrderedDict()
 _images: "OrderedDict[str, bytes]" = OrderedDict()
@@ -304,6 +304,11 @@ def act(card_id: str, action: str) -> dict:
         except Exception:
             pass
         return {"ok": True} if t else {"ok": False, "error": "That timer already ended."}
+    if card["kind"] == "coop" and action in ("stop", "skip"):
+        from modules import coop
+        c = coop.shared()
+        msg = c.turn_off() if action == "stop" else c.skip()
+        return {"ok": True, "message": msg}
     return {"ok": False, "error": "Unknown action."}
 
 

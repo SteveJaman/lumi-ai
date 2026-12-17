@@ -86,6 +86,12 @@ runs JavaScript inside the Node process with your user's permissions, and
 - **Localhost only.** The `Host` header must be `127.0.0.1` or `localhost`
   (stops DNS rebinding), and `bot.js` binds to `127.0.0.1`.
 
+Co-op mode (v1.2, `modules/coop.py`) adds no new door: Lumi's own orders go
+through the same `GameManager.send_directive` call as the Games page, with the
+token, to `POST /directive` only (never `/action` or `execute_skill`). It reads
+only what approved SDK clients already send, makes no model call, and does
+nothing until the host types `!coop on`; `LUMI_COOP=0` keeps it off.
+
 The Minecraft dashboard on `:5002` no longer calls the bot from your
 browser: its page asks its own server (`/bot/status`, `/bot/events`,
 `/bot/config`), which adds the token and answers only its own page.
