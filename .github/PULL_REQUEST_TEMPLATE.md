@@ -5,7 +5,7 @@
 ## How it was tested
 
 - [ ] The test file for the area I touched passes
-- [ ] The full suite passes (`python -m pytest tests -q -p no:cacheprovider`), apart from the known Windows failure
+- [ ] The full suite passes (`python -m pytest tests -q -p no:cacheprovider`)
 - [ ] Checked in the running app, if it's visible there
 
 ## Notes
