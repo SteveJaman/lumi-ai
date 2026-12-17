@@ -7,6 +7,7 @@ run, a timer card, and an image card for a screen look. A card is
     {card_id, tool, kind, state, title, body, actions[], data{}, anchor, created_at, updated_at}
 
 kind:   approval | task | timer | image | coop (co-op Minecraft, modules/coop.py)
+        | browser (live view of her browser, modules/live_browser.py; states running | ended)
 state:  pending | approved | denied | expired          (approval)
         running | done | failed                         (task)
         running | done | cancelled                      (timer)
@@ -37,7 +38,7 @@ from constants import DATA_ROOT
 
 MAX_CARDS = 200
 MAX_IMAGES = 20
-KINDS = ("approval", "task", "timer", "image", "coop")
+KINDS = ("approval", "task", "timer", "image", "coop", "browser")
 _lock = threading.RLock()
 _cards: "OrderedDict[str, dict]" = OrderedDict()
 _images: "OrderedDict[str, bytes]" = OrderedDict()
@@ -76,6 +77,9 @@ def _load() -> None:
         if c["kind"] in ("task", "timer") and c.get("state") == "running":
             c.update(state="failed" if c["kind"] == "task" else "cancelled", updated_at=time.time(),
                      note="Lumi restarted while this was running.")
+        if c["kind"] == "browser" and c.get("state") == "running":
+            c.update(state="ended", actions=[], updated_at=time.time(),
+                     note="Lumi restarted; the live view ended.")
         _cards[c["card_id"]] = c
 
 
@@ -309,6 +313,9 @@ def act(card_id: str, action: str) -> dict:
         c = coop.shared()
         msg = c.turn_off() if action == "stop" else c.skip()
         return {"ok": True, "message": msg}
+    if card["kind"] == "browser":
+        from modules import live_browser
+        return live_browser.act(card, action)
     return {"ok": False, "error": "Unknown action."}
 
 

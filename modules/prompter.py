@@ -1484,6 +1484,7 @@ def _should_use_fast_model(user_text, agent_mode):
 
 
 from modules import lumi_browser  # noqa: E402  (her own browser: browse_url, browser_*)
+from modules import live_browser  # noqa: E402  (v1.3 M4: live card + domain policy around those tools)
 
 EXTRA_TOOL_SCHEMAS = [
     {
@@ -3498,17 +3499,20 @@ class Prompter:
 
         if name == "web_search":
             print(f"\n{GRAY}[Lumi is using tool: web_search({arguments})]{RESET}")
-            return await loop.run_in_executor(None, self.web_search, arguments.get("query", ""))
+            return await live_browser.run(self, name, arguments, lambda: loop.run_in_executor(
+                None, self.web_search, arguments.get("query", "")))
 
         if name in lumi_browser.TOOL_NAMES:
             print(f"\n{GRAY}[Lumi is using tool: {name}({arguments})]{RESET}")
-            return await loop.run_in_executor(None, lumi_browser.run_tool, name, arguments)
+            return await live_browser.run(self, name, arguments, lambda: loop.run_in_executor(
+                None, lumi_browser.run_tool, name, arguments))
 
         if name == "browse_url":
             print(f"\n{GRAY}[Lumi is using tool: browse_url({arguments})]{RESET}")
             browser_module = next((m for m in self.modules if m.__class__.__name__ == "BrowserController"), None)
             if browser_module:
-                return await loop.run_in_executor(None, browser_module.browse_url, arguments.get("url", ""))
+                return await live_browser.run(self, name, arguments, lambda: loop.run_in_executor(
+                    None, browser_module.browse_url, arguments.get("url", "")))
             return "System Info: Browser module is not active."
 
         if name == "recall_memory":

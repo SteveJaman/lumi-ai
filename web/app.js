@@ -1372,7 +1372,7 @@ let _chatCards = null;
 
 function startChatCards() {
   if (_chatCards || !state.isLocal) return;
-  _chatCards = chatCards.mount({ socket: lumiUi.socket, scroll: () => $('#chat-scroll') });
+  _chatCards = chatCards.mount({ socket: lumiUi.socket, scroll: () => $('#chat-scroll'), api });
 }
 
 function stopChatCards() {

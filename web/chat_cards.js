@@ -10,6 +10,8 @@
  *   mount({socket, scroll: () => element}) -> {decorate(), destroy()}
  */
 
+import * as liveBrowser from './live_browser_card.js';
+
 const STYLE = `
 .cc-row { display:flex; gap:10px; margin:6px 0 10px 46px; max-width:min(640px, calc(100% - 46px)); }
 .cc-group { flex:1; display:grid; gap:8px; padding:10px; border-radius:14px; border:1px solid var(--border, #2a3340);
@@ -46,13 +48,14 @@ const STYLE = `
 }
 `;
 
-const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️', coop: '⛏️' };
+const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️', coop: '⛏️', browser: '🌐' };
 const STATE = {
   pending: 'Waiting for you', approved: 'Approved', denied: 'Denied', expired: 'Expired',
-  running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', stopped: 'Stopped',
+  running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', stopped: 'Stopped', ended: 'Ended',
 };
-const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer', skip: 'Skip step', stop: 'Stop co-op' };
-const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft' };
+const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer', skip: 'Skip step', stop: 'Stop co-op',
+  takeover: 'Take over', handback: 'Hand back', close: 'Close' };
+const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft', browser: 'Live browser' };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -79,9 +82,10 @@ export function groupKey(card) {
   return `${card.anchor ?? 'end'}|${card.kind === 'approval' ? 'approval' : card.tool || card.kind}`;
 }
 
-export function mount({ socket, scroll }) {
+export function mount({ socket, scroll, api }) {
   injectStyle();
   const sock = socket && socket();
+  if (api) liveBrowser.attach({ socket: sock, api });
   const cards = new Map();          // card_id -> card
   const busy = new Map();           // card_id -> action in flight
   const errors = new Map();         // card_id -> inline error
@@ -141,6 +145,7 @@ export function mount({ socket, scroll }) {
       bar.appendChild(fill);
       c.appendChild(bar);
     }
+    if (card.kind === 'browser') c.appendChild(liveBrowser.body(card));
     if (card.kind === 'image') {
       if (d.has_image) {
         const img = el('img', 'cc-img');
@@ -269,7 +274,7 @@ export function mount({ socket, scroll }) {
     const box = scroll();
     if (!box) return;
     for (const c of cards.values()) {
-      if (c.state !== 'running') continue;
+      if (c.state !== 'running' || c.kind === 'browser') continue;     // a live view keeps its own element
       const node = box.querySelector(`.cc-card[data-card-id="${CSS.escape(c.card_id)}"]`);
       if (node && !node.contains(document.activeElement)) node.replaceWith(buildCard(c));
     }
@@ -284,6 +289,7 @@ export function mount({ socket, scroll }) {
         try { sock.emit('cards_leave'); } catch (_) { /* gone */ }
         for (const [ev, fn] of handlers) sock.off(ev, fn);
       }
+      liveBrowser.detach();
       document.querySelectorAll('.cc-row').forEach((n) => n.remove());
     },
   };

@@ -258,3 +258,15 @@ Everything else here is architectural.
 * **Touch comes only from the web face.** VTube Studio sends no click events
   to plugins, so a touch starts on the web Stage or the fallback panel; her
   running VTS model then plays the same reaction.
+
+## v1.3: live browser card
+
+* **Off by default.** Set `LUMI_LIVE_BROWSER=1`. Only model calls open a card; the Browser page works as before.
+* **One browser, one view.** There is one tab. If you take over, Lumi's browser tools answer with an error until you hand it back.
+* **Domain checks look at the page you are on.** A click or typing is judged by the open page's site; a click that
+  leads somewhere else is only caught if the new site is on the deny list.
+* **Submit detection is by the page's form.** A click or Enter that submits a form whose method isn't GET asks first;
+  a button driven only by JavaScript is not seen as a submit.
+* **Click and type tools stay harness-only.** Chat mode does not get them; `browse_url` and `web_search` do.
+* **Closing the card ends the view, not the browser.** The next model browser call opens a new card.
+* **A restart ends any open view.** The card shows "ended".

@@ -1196,3 +1196,14 @@ stay clean, agent turns should be thorough.
 - [known-limitations.md](known-limitations.md) — what doesn't work yet
 - [../modules/README.md](../modules/README.md) — file-level map of the modules folder
 - [../sdk/README.md](../sdk/README.md) — the external SDK protocol
+
+### v1.3: live browser card
+
+`modules/live_browser.py` builds on `lumi_browser.py` and does not copy its screencast. When
+`LUMI_LIVE_BROWSER=1`, `Prompter._run_tool` wraps the model's browser calls (`web_search`,
+`browse_url`, `browser_*`) in `live_browser.run`: it checks the domain policy, asks for approval
+when needed, opens a `browser` card (`chat_cards`) and marks it "acting" during the call. A thread
+forwards the frame the browser already holds over the chat socket (`live_browser_frame`, JPEG
+bytes, at most `LUMI_LIVE_BROWSER_FPS` a second) while a tab sends `live_browser_watch`
+heartbeats. Your clicks and keys go to `POST /api/browser/live/input`, which calls the same
+`LumiBrowser.user_input` as the Browser page, only after Take over. Frames are never stored.

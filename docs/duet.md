@@ -142,3 +142,27 @@ None of these are committed. `LUMI_DUET=0` turns the worker off.
 
 They include a sample background research task: a fake model searches, reads a page, asks to
 save a report (approved, then declined) and finishes.
+
+## Live browser card
+
+With `LUMI_LIVE_BROWSER=1` (off by default) the model's browser calls (`web_search`, `browse_url`,
+`browser_click`, `browser_type`, `browser_scroll`, `browser_back`, `browser_read`) open a Live browser
+card in the chat: the address, the page as a picture (up to `LUMI_LIVE_BROWSER_FPS` a second, only while the
+card is on screen), and who is in control. "Lumi is controlling" shows while an action runs.
+
+- **Take over** gives you the browser: click, type, scroll, Back, Reload or type an address. Her browser tools
+  answer with an error meanwhile. **Hand back** returns it. **Close** ends the view (the browser stays open).
+- The card shows "Loading the page" until the first picture. If pictures stop for 5 seconds you see
+  "Browser stream dropped" with a Reconnect button.
+- The view closes after `LUMI_LIVE_BROWSER_MAX_SESSION_MIN` (15) minutes.
+- Pictures are not saved, not in the history and not seen by the model. Cookies and storage are never read.
+- Your input uses the same code as the Browser page and works only on this PC (login, same origin, CSRF).
+
+Safety rules while the live view is on:
+
+- `data/tasks/browser_domains.json`: `{"allow": [...], "deny": [...]}`. Deny always wins. A site on neither
+  list asks first with an approval card (never "always allow"). Private and local addresses stay refused.
+- She never types into a password field (`type=password`, `autocomplete` password, or a name like pwd or cvv).
+  Take over to type it yourself.
+- A click or Enter that submits a form that isn't a plain GET asks first, every time.
+- Click, type, scroll and back are still harness-only; this does not add tools to chat mode.
