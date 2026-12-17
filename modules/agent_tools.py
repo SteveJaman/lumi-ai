@@ -649,6 +649,29 @@ _PRIVATE_COMMAND_RE = re.compile(
 )
 
 
+# A Windows drive path (C:\\x, C:/x), matched as text so it is recognised on every OS:
+# on Linux os.path.join would otherwise treat "C:/Windows" as a folder in the workspace.
+# On Windows a path that starts with two slashes of either kind is UNC / device
+# (\\\\host\\share, //?/x, /\\host); on POSIX "//x" is just "/x".
+_DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+# "C:foo" / "C:" is drive-relative: on Windows it resolves against that drive's current
+# folder, on POSIX it would be a file literally named "C:foo". Refused on every OS.
+_DRIVE_RELATIVE_RE = re.compile(r"^[A-Za-z]:(?![\\/])")
+
+
+def _inside(target, root):
+    """True when target (already normcased) is root or below it."""
+    return target == root or target.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _outside_error(path):
+    return ToolError(
+        f"Refusing to access '{path}' — it is an absolute path outside the "
+        f"project workspace. Give a path relative to the project folder "
+        f"(for example 'modules/prompter.py')."
+    )
+
+
 def _safe_path(relative_path):
     """Resolves a relative path against WORKSPACE_ROOT and refuses to
     leave it.
@@ -661,27 +684,58 @@ def _safe_path(relative_path):
     normcase() makes the comparison case-insensitive on Windows
     (no-op on POSIX) so a path like `C:\\Users\\...` isn't rejected
     because root was captured as `c:\\users\\...`.
+
+    Absolute paths, on every OS:
+    - a drive path (`C:/Windows/System32`) is allowed only when it lies
+      inside the workspace; on Windows a UNC path (`\\\\host\\share`)
+      never is, and neither is resolved first (resolving a UNC path would reach the
+      network). A drive-relative path (`C:foo`) is always refused.
+    - a rooted path (`/modules/memory.py`, `/etc/passwd`) is the real
+      absolute path when that lies inside the workspace; otherwise the
+      model usually meant it relative to the project, so the leading
+      slashes are dropped, but only when its first folder exists in the
+      workspace (or it names a single top-level file). Anything else,
+      like `/etc/passwd`, is refused instead of quietly turning into
+      `<workspace>/etc/passwd`.
     """
-    relative_path = (relative_path or "").strip().strip("'\"")
-    relative_path = relative_path.lstrip("/\\")
-    if not relative_path:
-        relative_path = "."
-
-    target = os.path.realpath(os.path.join(WORKSPACE_ROOT, relative_path))
+    raw = (relative_path or "").strip().strip("'\"")
     root = os.path.realpath(WORKSPACE_ROOT)
-
-    t = os.path.normcase(target)
     r = os.path.normcase(root)
 
-    if t != r and not t.startswith(r + os.sep):
+    if os.name == "nt" and len(raw) > 1 and raw[0] in "/\\" and raw[1] in "/\\":
+        raise _outside_error(raw)                       # UNC: never resolved (it would reach the network)
+
+    if _DRIVE_RELATIVE_RE.match(raw):
+        raise _outside_error(raw)                       # drive-relative: never guessed at
+
+    if _DRIVE_PATH_RE.match(raw):
+        # Lexical check first, so nothing outside is ever touched.
+        if os.name != "nt" or not _inside(os.path.normcase(os.path.abspath(raw)), r):
+            raise _outside_error(raw)
+        target = os.path.realpath(raw)
+    elif raw[:1] in ("/", "\\"):
+        stripped = raw.lstrip("/\\")
+        absolute = os.path.abspath(raw)                 # a backslash is no separator on POSIX
+        if (raw[0] == "/" or os.name == "nt") and _inside(os.path.normcase(absolute), r):
+            target = os.path.realpath(absolute)
+        else:
+            parts = [p for p in re.split(r"[\\/]+", stripped) if p]
+            if len(parts) > 1 and not os.path.exists(os.path.join(root, parts[0])):
+                raise _outside_error(raw)
+            target = os.path.realpath(os.path.join(root, stripped or "."))
+    else:
+        target = os.path.realpath(os.path.join(root, raw or "."))
+
+    t = os.path.normcase(target)
+    if not _inside(t, r):
         raise ToolError(
-            f"Refusing to access '{relative_path}' — it resolves to "
+            f"Refusing to access '{raw}' — it resolves to "
             f"a path outside the project workspace."
         )
     for private in _PRIVATE_DIRS:
         if t == private or t.startswith(private + os.sep):
             raise ToolError(
-                f"Refusing to access '{relative_path}' — it holds account "
+                f"Refusing to access '{raw}' — it holds account "
                 f"sign-ins or private mail and calendar data."
             )
     return target
