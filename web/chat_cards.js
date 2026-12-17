@@ -59,7 +59,7 @@ const STATE = {
 };
 const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer', skip: 'Skip step', stop: 'Stop co-op',
   takeover: 'Take over', handback: 'Hand back', close: 'Close' };
-const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft', browser: 'Live browser' , consolidation: 'Memory consolidation' };
+const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft', browser: 'Live browser', consolidation: 'Memory consolidation' };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
