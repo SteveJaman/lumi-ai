@@ -843,6 +843,8 @@ class SocketIOServer:
         knowledge.register(r, self)             # /api/knowledge/upload (drag and drop)
         from modules import mcp_routes
         mcp_routes.register(r, self)            # /api/mcp/* (host-only): MCP servers on Integrations
+        from modules import overlays
+        overlays.install_routes(r, self)        # /overlay/* + socket namespace /overlay (OBS Browser Sources, loopback only)
 
         # Background game agents (modules/game_manager.py). Host-only:
         # neither route is in _REMOTE_API_ALLOW.

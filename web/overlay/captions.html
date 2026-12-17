@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi captions overlay</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/overlay/assets/overlay.css">
+</head>
+<body>
+<main id="captions" aria-live="polite" aria-label="Captions"></main>
+<script type="module">
+import { query, connect, inkFor } from '/overlay/assets/overlay.js';
+
+const maxLines = Math.min(6, Math.max(1, parseInt(query.get('max_lines') || '1', 10) || 1));
+const holdMs = Math.min(15000, Math.max(0, parseInt(query.get('hold') || '1800', 10) || 1800));
+const box = document.getElementById('captions');
+let fadeTimer = null;
+let thoughts = false;
+let thoughtTimer = null;
+
+function lines() { return [...box.querySelectorAll('.cap-line')]; }
+
+function fadeAll() {
+  const gone = lines();
+  gone.forEach((el) => el.classList.add('out'));
+  setTimeout(() => gone.forEach((el) => el.classList.contains('out') && el.remove()), 450);
+}
+function scheduleFade(ms) {
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(fadeAll, ms);
+}
+
+function addLine(c) {
+  if (!c || !c.text) return;
+  clearTimeout(fadeTimer);
+  box.querySelectorAll('.cap-line.out').forEach((el) => el.remove());
+  const el = document.createElement('p');
+  el.className = 'cap-line';
+  el.style.setProperty('--speaker', c.color || '#7ee0c3');
+  el.style.setProperty('--speaker-ink', inkFor(c.color));
+  const name = document.createElement('span');
+  name.className = 'cap-name';
+  name.textContent = c.name || 'Lumi';
+  const text = document.createElement('span');
+  text.className = 'cap-text';
+  text.textContent = c.text;
+  el.append(name, text);
+  box.append(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  while (lines().length > maxLines) lines()[0].remove();
+  // Safety net: if the end event never arrives, the line still goes.
+  scheduleFade((c.duration || 0) * 1000 + holdMs + 3000);
+}
+
+function addThought(t) {
+  if (!thoughts || !t || !t.text) return;
+  box.querySelectorAll('.cap-thought').forEach((el) => el.remove());
+  const el = document.createElement('p');
+  el.className = 'cap-thought';
+  el.textContent = t.text;
+  box.prepend(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  clearTimeout(thoughtTimer);
+  thoughtTimer = setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 350); }, 6000);
+}
+
+connect({ kind: 'captions' }, {
+  overlay_state: (s) => { thoughts = !!(s && s.thoughts); if (s && s.caption) addLine(s.caption); },
+  overlay_caption: addLine,
+  overlay_caption_clear: () => scheduleFade(holdMs),
+  overlay_thought: addThought,
+});
+</script>
+</body>
+</html>

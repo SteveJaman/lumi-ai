@@ -475,3 +475,13 @@ state on next boot.
 - [architecture.md](architecture.md) — where each config value is used
 - [data/README.md](../data/README.md) — what lives under `data/`
 - [`config/lumi.yaml`](#configlumiyaml) — the persona file, documented above
+
+## v1.3: OBS overlays
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_OVERLAYS` | `1` | `0` turns the OBS overlays off: `/overlay/*` answers 404 and nothing is emitted. |
+| `LUMI_OVERLAY_TOKEN` | empty | When set, every overlay page, model file and socket needs `?token=<value>`. Empty means no token (the overlays are still local only). |
+| `LUMI_OVERLAY_THOUGHTS` | `0` | `1` lets the captions overlay show her inner-thought bubble. Off by default: thoughts are never spoken. |
+
+Setup steps are in [obs-overlay.md](obs-overlay.md).

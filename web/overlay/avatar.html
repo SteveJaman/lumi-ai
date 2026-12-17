@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi avatar overlay</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/overlay/assets/overlay.css">
+<script type="importmap">
+{ "imports": {
+    "three": "/web/vendor/node_modules/three/build/three.module.js",
+    "three/addons/": "/web/vendor/node_modules/three/examples/jsm/",
+    "@pixiv/three-vrm": "/web/vendor/node_modules/@pixiv/three-vrm/lib/three-vrm.module.js",
+    "pixi.js": "/web/vendor/node_modules/pixi.js/dist/pixi.min.mjs",
+    "@pixi/core": "/web/vendor/node_modules/pixi.js/dist/pixi.min.mjs",
+    "@pixi/display": "/web/vendor/node_modules/pixi.js/dist/pixi.min.mjs",
+    "@pixi/assets": "/web/vendor/node_modules/pixi.js/dist/pixi.min.mjs",
+    "@pixi/sound": "/web/vendor/node_modules/@pixi/sound/dist/pixi-sound.mjs",
+    "pixi-live2d-display-advanced/cubism4": "/web/vendor/node_modules/pixi-live2d-display-advanced/dist/cubism4.es.js"
+} }
+</script>
+</head>
+<body>
+<main id="stage" aria-label="Avatar"></main>
+<script type="module">
+import { query, connect, showError, clearError } from '/overlay/assets/overlay.js';
+
+// ?persona=lumi | lux | active (default): active follows whoever is speaking.
+const asked = ['lumi', 'lux', 'active'].includes(query.get('persona')) ? query.get('persona') : 'active';
+const stage = document.getElementById('stage');
+const NAMES = { lumi: 'Lumi', lux: 'Lux' };
+let socket = null;
+let current = null;                    // persona on screen
+let cleanup = null;
+let run = 0;                           // newest mount wins
+
+async function show(persona, { fallback = false } = {}) {
+  const mine = ++run;
+  if (typeof cleanup === 'function') { try { cleanup(); } catch (_) { /* gone anyway */ } }
+  cleanup = null;
+  stage.replaceChildren();
+  current = persona;
+  socket.emit('overlay_avatar', { persona });
+  let result = null;
+  try {
+    const live2d = await import('/web/live2d-stage.js');
+    result = await live2d.mount(stage, {
+      socket, who: persona, passive: true,
+      base: `/overlay/avatar-model/${persona}`,
+      frameEvent: persona === 'lux' ? 'avatar_frame_lux' : 'avatar_frame',
+    });
+  } catch (_) {
+    if (mine === run) showError('The avatar couldn’t load.');
+    return;
+  }
+  if (mine !== run) { if (typeof result === 'function') result(); return; }
+  if (result === null) {
+    if (asked === 'active' && persona !== 'lumi' && !fallback) return show('lumi', { fallback: true });
+    const p = document.createElement('p');
+    p.className = 'stage-note';
+    p.textContent = `No Live2D model is set up for ${NAMES[persona]} (data/avatars/${persona === 'lux' ? 'live2d_lux.json' : 'live2d.json'}).`;
+    stage.append(p);
+    return;
+  }
+  cleanup = result;
+}
+
+function follow(p) {
+  const persona = p && p.persona === 'lux' ? 'lux' : 'lumi';
+  if (asked === 'active' && persona !== current) show(persona);
+}
+
+connect({ kind: 'avatar', persona: asked === 'active' ? '' : asked }, {
+  overlay_state: (s) => { if (s && s.active && asked === 'active' && current === null) show(s.active === 'lux' ? 'lux' : 'lumi'); },
+  overlay_active: follow,
+}).then((s) => {
+  socket = s;
+  if (!s) return;
+  if (asked !== 'active') show(asked);
+  s.on('connect', () => { clearError(); if (current) s.emit('overlay_avatar', { persona: current }); });
+});
+</script>
+</body>
+</html>

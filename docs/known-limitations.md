@@ -258,3 +258,13 @@ Everything else here is architectural.
 * **Touch comes only from the web face.** VTube Studio sends no click events
   to plugins, so a touch starts on the web Stage or the fallback panel; her
   running VTS model then plays the same reaction.
+
+## v1.3: OBS overlays
+
+* **Local only by default.** The overlays refuse the tunnel and the network. OBS on another PC
+  can't use them; `LUMI_OVERLAY_TOKEN` doesn't change that.
+* **Live2D only.** The avatar overlay shows the Live2D model (Cubism Core in `web\vendor`, as for
+  the web Stage). A VRM-only setup shows a note instead of a face.
+* **Needs socket.io from its CDN** (or `npm install` in `web\vendor`), like the web app.
+* **Real OBS not tested here.** The screenshots come from headless Chromium; check the three
+  sources once in OBS (see [obs-overlay.md](obs-overlay.md)).

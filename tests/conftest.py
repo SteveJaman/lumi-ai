@@ -47,6 +47,7 @@ os.environ.setdefault("MC_API_TOKEN", "test-mc-token")
 os.environ.setdefault("LUMI_CHAT_ARCHIVE", "0")
 os.environ.setdefault("LUMI_DATA_LOCK", "0")              # tests never take the memory lock
 os.environ.setdefault("LUMI_LITE", "0")                   # the full profile; test_lite_mode picks its own
+os.environ.setdefault("LUMI_OVERLAYS", "0")                # OBS overlays (modules/overlays.py): tests/test_overlays.py turns them on
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"
