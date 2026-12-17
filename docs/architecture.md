@@ -1196,3 +1196,14 @@ stay clean, agent turns should be thorough.
 - [known-limitations.md](known-limitations.md) — what doesn't work yet
 - [../modules/README.md](../modules/README.md) — file-level map of the modules folder
 - [../sdk/README.md](../sdk/README.md) — the external SDK protocol
+
+### v1.3: wake word
+
+`modules/wake_word.py` holds the engines (`TranscriptEngine`, `OpenWakeWordEngine`) and
+`WakeGate`, one per `MicInput` (`signals.wake_gate`). `MicInput` asks the gate at four points:
+each mic chunk (`_on_chunk`, audio engines, with the EchoGuard verdict), speech start
+(`_on_vad_start`: not armed means no recording state and no barge-in), partial transcripts
+(no draft or backchannel) and the final transcript (`admit`: drop, arm, or deliver with the
+phrase stripped, after the echo screen and the voice-capture hand-off). The hold watcher
+publishes state changes; `socketIO` serves `wake` in `/api/status` and pushes `wake_state`.
+`web/wake.js` draws the pill. With `LUMI_WAKE_WORD=0` every hook is a no-op.

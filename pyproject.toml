@@ -83,6 +83,10 @@ discord = [
     "discord-ext-voice-recv>=0.5.2a179",
     "faster-whisper>=1.0.0",
 ]
+# Wake word ("Hey Lumi"): openWakeWord on CPU (ONNX). Optional: the transcript engine needs nothing.
+wake = [
+    "openwakeword>=0.6.0",
+]
 # VTube Studio avatars.
 avatar = [
     "pyvts>=0.3.2",

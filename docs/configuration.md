@@ -475,3 +475,17 @@ state on next boot.
 - [architecture.md](architecture.md) — where each config value is used
 - [data/README.md](../data/README.md) — what lives under `data/`
 - [`config/lumi.yaml`](#configlumiyaml) — the persona file, documented above
+
+## v1.3: wake word
+
+Set in the environment or `.env`; read at call time. See [voice.md](voice.md#wake-word).
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_WAKE_WORD` | `0` | 1 turns the wake word gate on. Off: the mic behaves exactly as before. |
+| `LUMI_WAKE_WORD_PHRASE` | `hey lumi,hey lux` | Comma list of phrases. A name with "lux" arms Lux, the rest arm Lumi. |
+| `LUMI_WAKE_WORD_SENSITIVITY` | `0.5` | 0 to 1. Maps to the openWakeWord threshold and the transcript match strictness. |
+| `LUMI_WAKE_WORD_ENGINE` | `auto` | auto, openwakeword or transcript. |
+| `LUMI_WAKE_ARM_S` | `8` | Seconds she stays armed after the wake word (moves out while you talk or she answers). |
+| `LUMI_WAKE_WORD_MODEL` | `` | Path to a custom openWakeWord .onnx or .tflite model. |
+| `LUMI_WAKE_VOICEPRINT` | `` | Reserved. Not implemented in 1.3. |

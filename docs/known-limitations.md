@@ -258,3 +258,13 @@ Everything else here is architectural.
 * **Touch comes only from the web face.** VTube Studio sends no click events
   to plugins, so a touch starts on the web Stage or the fallback panel; her
   running VTS model then plays the same reaction.
+
+## v1.3: wake word
+
+* False triggers and misses depend on `LUMI_WAKE_WORD_SENSITIVITY`, the mic and the room.
+* The transcript engine arms only after you finish the sentence, and Whisper tiny can mishear
+  the name; openWakeWord is faster but needs a model you train yourself.
+* No voiceprint: anyone in earshot can wake her (`LUMI_WAKE_VOICEPRINT` is reserved).
+* Tested with synthetic audio and fake transcripts. Real-mic behaviour (echo with speakers,
+  a TV in the room) is a manual check on the PC.
+* Not armed means no voice barge-in either: say the wake word, then "stop".
