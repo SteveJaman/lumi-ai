@@ -195,6 +195,15 @@ in `data/avatars/live2d_lux.json`, the same shape as Lumi's `live2d.json`:
 Each face moves only on her own lines (Lumi's also on Lux's while Lux has no face
 shown), and a poke on Lux's model gets Lux's reaction. Without that file Lux's slot
 never shows; Lumi's model is never used for her.
+
+Since v1.2 each slot follows the same rules as that sister's VTube Studio face:
+
+- **Touch.** One reaction per sister every `LUMI_TOUCH_COOLDOWN_S` (20 s), shared by her
+  slot and her VTS model, so poking Lux's slot doesn't use up Lumi's cooldown. Taps while
+  either sister is talking are ignored and never cut a line short.
+- **Speaking profile.** Each slot's sway eases out and eye contact eases in while that
+  sister talks, then back; `LUMI_FOLLOW_SPEECH=lux` makes only Lux nod along with her
+  words. See [architecture.md](architecture.md#touch-policy-and-speaking-profile).
 - Ports, plugin names and token files are in `constants.VTS_AVATARS`.
   `LUMI_VTS_LUX=0` turns Lux's controller off; Lite Mode starts neither.
 - Agent work (pondering, tool poses) shows only on Lumi's avatar.

@@ -38,9 +38,36 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
-**v1.1.2:** Lux gets her own avatar in the web chat while VTube Studio is down.
-**v1.1.1:** in Duo, the sister you name answers. **v1.1.0:** split speech, Lux's own avatar
-and memory, and the sisters remember each other.
+### New in 1.2.0
+
+Cards in the chat, a calmer avatar, whole-turn memory, and Lumi playing Minecraft with a goal
+of her own. [Release notes](RELEASE_NOTES_v1.2.0.md).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/v1.2/v1.2-approval-card.png" alt="A tool approval as a card in the chat"><br><sub>Approvals, tasks and timers are cards in the chat</sub></td>
+<td width="50%"><img src="docs/screenshots/v1.2/v1.2-coop-card.png" alt="The co-op Minecraft progress card"><br><sub>Co-op Minecraft: her own goal, your orders first</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/v1.2/v1.2-speaking-profile.png" alt="Idle, speaking and idle frames on both avatars with motion traces"><br><sub>Speaking profile: the sway eases out and eye contact eases in while she talks</sub></td>
+</tr>
+</table>
+
+| | v1.1.2 | v1.2.0 |
+|---|---|---|
+| Tool approvals | Terminal or Island prompt | A card in the chat with Approve / Deny, keyboard-friendly |
+| Agent tasks and timers | Log lines | Live cards: step, tool, elapsed time, Cancel |
+| Memories both sisters share | Saved straight away | Saved only after you approve the card |
+| Persona logic | `if speaker == "shadow"` branches | One `persona_transform` hook per sister (same prompts, byte for byte) |
+| Avatar touch | One reaction per zone every 2 s | One per sister every 20 s, never during a reply |
+| Avatar while talking | Sway cut to 85% at once | Sway eases out, eye contact eases in, and back |
+| Chat history cuts | Could split a turn | Always between turns (same 30 / 50 limits) |
+| Minecraft | She follows and takes your orders | Co-op: she also works on a goal of her own (`!coop on`) |
+| Windows file tools | `C:\...` outside the project slipped through | Refused on every OS |
+
+Earlier: **v1.1.2** gave Lux her own avatar in the web chat while VTube Studio is down;
+**v1.1.1** made the sister you name answer in Duo; **v1.1.0** brought split speech, Lux's own
+avatar and memory, and sisters who remember each other.
 
 See the [changelog](CHANGELOG.md) for every release, or the
 [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest) for the download.

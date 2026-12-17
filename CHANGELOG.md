@@ -4,6 +4,39 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- Stateful chat cards (`modules/chat_cards.py`, `web/chat_cards.js`): approval, agent task,
+  timer, image and co-op cards after their message; `cards_join` / `chat_card` /
+  `card_action`, `GET /api/cards`, `/api/cards/image/<id>`; `data/tasks/chat_cards.json`.
+  `LUMI_CHAT_CARDS`.
+- Shared-memory approval (`modules/shared_memory_gate.py`): `save_relation` and
+  `add_shared_fact` ask through a `share_memory` card (never always-allowed);
+  `data/tasks/shared_memory_decisions.jsonl`. `LUMI_SHARED_MEMORY_APPROVAL`,
+  `LUMI_SHARED_MEMORY_APPROVAL_TIMEOUT_S`.
+- Soul container: `persona_registry.persona_transform(persona_id, stage, payload)` with
+  `pre_prompt` / `post_response` chains, `register_transform`, a 50 ms budget, no model calls;
+  `modules/emotion_tags.py`; `other()` / `duo_key()`.
+- Co-op Minecraft (`modules/coop.py`, `!coop`): her own goal from game events, orders through
+  `GameManager.send_directive`, progress card. `LUMI_COOP`.
+- Speaking profile in `VtubeStudio.compute_frame` (VTS and web): eased sway and eye contact,
+  per-avatar Follow speech. `LUMI_SPEAKING_PROFILE`, `LUMI_FOLLOW_SPEECH`.
+
+### Changed
+- Avatar touch: one gate per avatar (`avatar_touch.gate_for`) shared by her VTS and web faces,
+  one reaction per `LUMI_TOUCH_COOLDOWN_S` (20 s), nothing while a reply plays.
+- History eviction by whole turns (`signals.split_turns`): window, cap, hard cap, summary and
+  boot load cut between turns; limits unchanged (30 / 50 / 200).
+- Duo and the chat reply cleanup go through the persona hook; outputs unchanged (snapshot test).
+- Island 1.2.0.
+
+### Fixed
+- `agent_tools._safe_path` refuses absolute paths outside the workspace on every OS
+  (drive-relative `C:foo` and UNC included).
+
+Notes: [RELEASE_NOTES_v1.2.0.md](RELEASE_NOTES_v1.2.0.md)
+
 ## [1.1.2] - 2026-12-15
 
 ### Added

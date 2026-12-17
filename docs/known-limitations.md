@@ -230,6 +230,9 @@ Everything else here is architectural.
 - The result only sounds as good as the voice sample; a sung, clean sample works best.
 - Seed-VC is no longer maintained.
 - Duo banter on a small local model can repeat itself or mix up who said what.
+- **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two
+  voices talking over each other at once is out of scope for v1.2. Each avatar's mouth still
+  moves only on her own lines.
 
 ## Model Behavior
 
