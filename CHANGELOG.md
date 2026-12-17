@@ -7,6 +7,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Changed
+- The website (`site/`) is redesigned: a forest and mint look, real screenshots of the app in a
+  tabbed tour, Lumi and Lux side by side with a Duo demo, a diagram of what runs locally and what is
+  optional, a three-step install per system, a roadmap, an FAQ, and `robots.txt`, `sitemap.xml`,
+  a social preview image and structured data. The demo, install scripts and downloads are unchanged.
 - Starting or answering a call from the phone now needs `LUMI_CALL_REMOTE_START=1`: it opens the
   PC's mic. The phone can still end, mute and follow a call.
 
