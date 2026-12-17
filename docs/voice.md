@@ -113,8 +113,9 @@ or say "hang up" / "end the call" on its own.
   push as the chat's Voice button). The phone's own mic goes in as **push-to-talk clips**: hold the button, or
   tap once to start and again to send; the clip goes to `/api/voice_message`. The web app does not stream the
   phone's mic continuously, so hands-free listening is the PC's mic only.
-- Starting a call from the phone opens the PC's mic. The phone must be signed in, and the remote allowlist
-  covers only `GET` and `POST /api/call`.
+- Starting or answering a call opens the PC's mic, so by default only the PC can do it; the phone can
+  end, mute and follow a call. Set `LUMI_CALL_REMOTE_START=1` to let a signed-in phone start or answer one
+  too. The remote allowlist covers only `GET` and `POST /api/call`.
 
 **Incoming call (opt-in).** With `LUMI_CALL_IDLE_TRIGGER=1`, after `LUMI_CALL_IDLE_MIN` minutes with no
 keyboard or mouse input she rings once per idle stretch: the panel opens with Answer and Decline. It never

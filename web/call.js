@@ -336,7 +336,23 @@ function render() {
   });
 
   tickTimer();
+  syncTimer(state);
   if (state === 'active' && S.open) mountAvatar(p.id);
+}
+
+// The clock ticks only while a call rings or runs: no wakeups the rest of the time.
+function syncTimer(state) {
+  const live = state === 'active' || state === 'ringing';
+  if (live && !timerId) timerId = setInterval(tickTimer, 1000);
+  else if (!live && timerId) { clearInterval(timerId); timerId = 0; }
+}
+
+// The Call chip goes back in after the chat view redraws; checked at most once a frame.
+let chipQueued = false;
+function queueChip() {
+  if (chipQueued) return;
+  chipQueued = true;
+  requestAnimationFrame(() => { chipQueued = false; addChip(); });
 }
 
 function setCap(node, who, text) {
@@ -631,11 +647,11 @@ async function init() {
     sock.on('call_state', applySnap);
     sock.on('call_ended', (d) => window.dispatchEvent(new CustomEvent('lumi:call_hangup', { detail: d })));
   }
-  new MutationObserver(addChip).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(queueChip).observe($('#main-content') || document.body, { childList: true, subtree: true });
   addChip();
   if (S.snap && S.snap.state === 'ringing') show();
   if (S.snap && S.snap.state === 'active') { S.minimized = true; render(); }
-  timerId = setInterval(tickTimer, 1000);
+  syncTimer(S.snap && S.snap.state);
   window.lumiCall = { open: () => (S.snap && S.snap.state === 'active' ? show() : startCall()), show, hide, state: () => S.snap };
 }
 

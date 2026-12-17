@@ -94,6 +94,7 @@ def ui(monkeypatch):
         seen.asked.append(text)
         return seen.answer
     monkeypatch.setattr(gate, "_ask_ui", fake)
+    monkeypatch.setattr(gate, "approver_open", lambda: True)
     return seen
 
 
@@ -381,7 +382,7 @@ def test_the_job_runs_and_remembers_the_day(mem, model, monkeypatch):
     sig = types.SimpleNamespace(memory_module=mem, AI_thinking=False, AI_speaking=False, terminate=False)
     job = MC.ConsolidationJob(sig, idle_fn=lambda: 40 * 60, clock=lambda: NOW, threaded=False)
     assert job.tick() == "run"
-    assert MC.load_state()["last_run_date"] == "2026-12-17"
+    assert MC.load_state().get("last_run_date") == "2026-12-17", MC.load_state()
     assert job.tick() is None                                            # not twice in a day
 
 
@@ -520,3 +521,34 @@ def test_the_first_scheduled_night_only_previews_pruning(mem, model):
     assert MC.load_state()["prune_armed"] is True
     job._run(mem, NOW)                                                   # the next run, armed
     assert "gone" not in set(mem.collection_for("lumi").get()["ids"])      # second night prunes
+
+
+def test_a_queued_shared_fact_waits_while_no_approval_window_is_open(mem, model, ui, monkeypatch):
+    seeded(mem)
+    MC._queue_shared("lumi", {"text": "The user's birthday is in June.", "confidence": 0.9}, "c")
+    monkeypatch.setattr(gate, "approver_open", lambda: False)
+    assert MC.resolve_pending(mem) == [] and ui.asked == []
+    assert len(MC.load_pending()) == 1                                   # still queued, not lost
+    monkeypatch.setattr(gate, "approver_open", lambda: True)
+    assert MC.resolve_pending(mem)[0]["outcome"] == "saved"
+    assert MC.load_pending() == []
+
+
+def test_a_retry_redoes_only_the_sister_that_failed(mem, monkeypatch):
+    calls, lux_tries = [], []
+
+    def fake_run_once(persona, dry_run=False, **kw):
+        calls.append(persona)
+        if persona == "lux":
+            lux_tries.append(1)
+        failed = persona == "lux" and len(lux_tries) == 1
+        return {"status": "failed" if failed else "ok", "diary_id": "" if failed else "d"}
+    monkeypatch.setattr(MC, "run_once", fake_run_once)
+    sig = types.SimpleNamespace(memory_module=mem, AI_thinking=False, AI_speaking=False, terminate=False)
+    job = MC.ConsolidationJob(sig, idle_fn=lambda: 40 * 60, clock=lambda: NOW, threaded=False)
+    job._run(mem, NOW)
+    assert sorted(calls) == ["lumi", "lux"] and MC.load_state()["attempts"]["done"] == ["lumi"]
+    calls.clear()
+    job._run(mem, NOW + datetime.timedelta(hours=1, minutes=1))
+    assert calls == ["lux"]                                              # Lumi's diary isn't written twice
+    assert MC.load_state().get("last_run_date") == "2026-12-17", MC.load_state()

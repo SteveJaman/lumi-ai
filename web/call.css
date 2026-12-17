@@ -100,8 +100,10 @@
 .call-ring-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .call-controls.is-ringing, .call-controls.is-ended { grid-template-columns: 1fr; }
 
+/* Bottom centre, clear of the header buttons and the avatar panel's Close; in the chat the
+   Call chip already says "On call", so the pill only shows on the other pages. */
 .call-pill {
-  position: fixed; right: 14px; top: max(10px, env(safe-area-inset-top)); z-index: 9000;
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 950;
   min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #ef6a7e; cursor: pointer;
   background: #d6455c; color: #fff; font: 600 .95rem system-ui, sans-serif; display: flex; gap: 8px; align-items: center;
   box-shadow: 0 6px 20px #0006;
@@ -109,9 +111,10 @@
 
 @keyframes call-ring { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: .75; } }
 @keyframes call-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+body.view-chat .call-pill { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .call-stage.is-speaking .call-portrait-wrap::after, .call-stage.is-thinking .call-portrait-wrap::after,
-  .call-badge.is-wait::before { animation: none; }
+  .call-badge.is-wait::before, .call-panel *, .call-pill { animation: none !important; }
 }
 @media (max-width: 420px) {
   .call-controls { gap: 8px; }

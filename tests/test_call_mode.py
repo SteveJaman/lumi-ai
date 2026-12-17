@@ -2,6 +2,7 @@
 speech, mute, the idle ring, the kill switch, and the web routes. No mic, speakers, models or
 network: the mic is MicInput built without a recorder, TTS is a fake, time is a fake clock."""
 
+import os
 import struct
 import time
 from types import SimpleNamespace
@@ -428,8 +429,14 @@ def test_routes_payloads_and_phone_rules(live_lumi):
         body = await r.json()
         assert r.status == 200 and body["state"] == "ended" and body["end_reason"] == "hang_up"
         r = await live.remote.post("/api/call", json={"action": "start"}, headers=rh)
-        body = await r.json()
-        assert body["state"] == "active" and body["by"] == "remote" and body["source"] == "remote"
+        assert r.status == 403 and "PC's mic" in (await r.json())["error"]     # host only by default
+        os.environ["LUMI_CALL_REMOTE_START"] = "1"
+        try:
+            r = await live.remote.post("/api/call", json={"action": "start"}, headers=rh)
+            body = await r.json()
+            assert body["state"] == "active" and body["by"] == "remote" and body["source"] == "remote"
+        finally:
+            os.environ.pop("LUMI_CALL_REMOTE_START", None)
         await live.local.post("/api/call", json={"action": "end"}, headers=h)
     live_lumi(scenario)
 

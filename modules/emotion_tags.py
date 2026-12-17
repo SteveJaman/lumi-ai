@@ -29,6 +29,9 @@ CANONICAL_TAGS = frozenset({
 
 
 BRACKET_ANY = re.compile(r"\[([^\]]{1,40})\]")
+# What an invented tag looks like: words only, not glued to a word before it (arr[0], x[i])
+# and not a markdown link's text ([docs](url)). Code indices and links are left alone.
+TAG_SHAPED = re.compile(r"(?<![\w\]\)])\[([A-Za-z][A-Za-z' -]{0,39})\](?!\()")
 
 
 def strip_non_canonical(text):
@@ -40,7 +43,7 @@ def strip_non_canonical(text):
         inner = match.group(1).strip().lower()
         return match.group(0) if inner in CANONICAL_TAGS else ""
 
-    return BRACKET_ANY.sub(_repl, text)
+    return TAG_SHAPED.sub(_repl, text)
 
 
 def canonical_in(text) -> List[str]:

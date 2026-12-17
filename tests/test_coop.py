@@ -248,3 +248,34 @@ def test_command(game, monkeypatch):
     assert "step 1 of 3" in coop.command("")
     assert coop.command("skip") == "Skipped that step."
     assert coop.command("off").startswith("Co-op off")
+
+
+def test_a_card_button_before_any_game_status_doesnt_leave_coop_unwired(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    monkeypatch.setenv("LUMI_COOP", "1")
+    monkeypatch.setattr(coop, "state_path", lambda: str(tmp_path / "coop_state.json"))
+    coop.reset_for_tests()
+    try:
+        early = coop.shared()                         # chat_cards.act: Skip on an old card, no signals
+        assert early._send is None
+        sent = []
+        gm = SimpleNamespace(send_directive=lambda game, order, source="": sent.append(order))
+        sig = SimpleNamespace(game_manager=gm)
+        later = coop.shared(sig)                      # the SDK hook, with signals
+        assert later is early and later._send is not None
+        later._send("follow me")
+        assert sent == ["follow me"]
+    finally:
+        coop.reset_for_tests()
+
+
+def test_coop_on_needs_a_word_boundary(monkeypatch, tmp_path):
+    monkeypatch.setenv("LUMI_COOP", "1")
+    monkeypatch.setattr(coop, "state_path", lambda: str(tmp_path / "coop_state.json"))
+    coop.reset_for_tests()
+    try:
+        out = coop.command("online")
+        assert "line" not in out.lower() or "don't know" not in out.lower()
+        assert not coop.shared().on()
+    finally:
+        coop.reset_for_tests()

@@ -457,6 +457,16 @@ class HITLServer:
                     who = "shadow" if shadow.active() else "lumi"
                 except Exception:
                     who = "lumi"
+                if who == "lumi":
+                    try:                             # one of your own personas has the chat
+                        from modules import personas
+                        sp = personas.reply_speaker()
+                        f = personas.face(sp) if sp and sp != "shadow" else {}
+                        if f:
+                            who = sp
+                            msg.update(f)
+                    except Exception:
+                        pass
             msg["speaker"] = who
         return msg
 

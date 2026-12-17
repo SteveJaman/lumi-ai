@@ -381,6 +381,11 @@ def _game_active(signals):
 
 def shared(signals=None) -> Coop:
     c = _shared.get("c")
+    if c is not None and signals is not None and _shared.get("signals") is None:
+        # built earlier without signals (a card button before any game status): wire it up now
+        c._send, c._active = _game_send(signals), _game_active(signals)
+        _shared["signals"] = signals
+        return c
     if c is None or (signals is not None and _shared.get("signals") is not signals):
         c = _shared["c"] = Coop(send=_game_send(signals) if signals is not None else None,
                                 active=_game_active(signals) if signals is not None else None)
@@ -401,6 +406,8 @@ def observe(client_name: str, kind: str = "", text: str = "", signals=None) -> O
         if signals is None or not _saved_on():
             return None
         c = shared(signals)
+    elif signals is not None and _shared.get("signals") is None:
+        c = shared(signals)
     return c.observe(kind, text)
 
 
@@ -410,9 +417,16 @@ def observe_soon(client_name: str, kind: str = "", text: str = "", signals=None)
     c = _shared.get("c")
     if not env_allows() or (c is not None and not c.on()) or (c is None and not _saved_on()):
         return False
-    threading.Thread(target=observe, args=(client_name, kind, text, signals),
-                     name="coop-observe", daemon=True).start()
+    _observer().submit(observe, client_name, kind, text, signals)   # one worker, in order
     return True
+
+
+def _observer():
+    ex = _shared.get("observer")
+    if ex is None:
+        from concurrent.futures import ThreadPoolExecutor
+        ex = _shared["observer"] = ThreadPoolExecutor(max_workers=1, thread_name_prefix="coop-observe")
+    return ex
 
 
 def _saved_on() -> bool:
@@ -428,7 +442,7 @@ def command(arg: str, signals=None) -> str:
     c = shared(signals)
     a = " ".join((arg or "").split())
     low = a.lower()
-    if low.startswith("on"):
+    if low == "on" or low.startswith("on "):
         return c.turn_on(a[2:].strip())
     if low in ("off", "stop"):
         return c.turn_off()

@@ -152,8 +152,18 @@ def shape(n: int, msg: dict) -> dict:
     out = {"n": n, "role": msg["role"], "content": msg["content"][:MAX_MESSAGE_CHARS]}
     if msg.get("archive_id"):                        # where "Load older messages" starts (chat_archive.py)
         out["aid"] = msg["archive_id"]
-    if msg.get("speaker") == "shadow" and msg["role"] == "assistant":
+    sp = msg.get("speaker")
+    if sp == "shadow" and msg["role"] == "assistant":
         out["speaker"] = "shadow"                    # drawn as Lux (modules/duo.py)
+    elif sp and isinstance(sp, str) and msg["role"] == "assistant":
+        try:                                         # one of your own personas (modules/personas.py)
+            from modules import personas
+            f = personas.face(sp)
+        except Exception:
+            f = {}
+        if f:
+            out["speaker"] = sp
+            out.update(f)
     sticker = stickers.clean_sticker(msg.get("sticker"))
     if sticker:                                      # the sticker you sent, drawn on its own like the web chat
         out["sticker"] = sticker

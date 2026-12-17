@@ -126,6 +126,15 @@ def reply_speaker() -> str:
     return p["id"] if p else ""
 
 
+def face(speaker: str) -> Dict[str, Any]:
+    """For a client that draws the chat (the Island): your persona's name and colour by its
+    speaker id; {} for Lumi, Lux or an id that no longer exists."""
+    p = get(speaker) if speaker and speaker != "shadow" else None
+    if not p:
+        return {}
+    return {"speaker_name": str(p.get("name") or "")[:40], "speaker_color": str(p.get("color") or "")}
+
+
 def speaker_name(speaker: str, default: str = "Lumi") -> str:
     if speaker == "shadow":
         return "Lux"

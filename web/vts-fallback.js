@@ -119,15 +119,23 @@ export function start(host, { socket } = {}) {
     slots.delete(who);
     if (typeof slot.cleanup === 'function') { try { slot.cleanup(); } catch (_) { /* gone anyway */ } }
     slot.el.remove();
-    if (!slots.size && panel) { panel.remove(); panel = null; } else layout();
+    if (!slots.size && panel) { panel.remove(); panel = null; }
+    layout();
   }
 
   function removeAll() {
     [...slots.keys()].forEach(unmountSlot);
     if (panel) { panel.remove(); panel = null; }
+    mark();
+  }
+
+  function mark() {      // the chat makes room for the panel (no reliance on :has())
+    host.classList.toggle('has-vts-fallback', !!panel);
+    host.classList.toggle('has-vts-two', !!panel && slots.size > 1);
   }
 
   function layout() {
+    mark();
     if (!panel) return;
     panel.classList.toggle('is-two', slots.size > 1);
     panel.querySelector('.vts-fallback-note').textContent = note();

@@ -99,7 +99,7 @@ def _name_ok(heard: str, name: str, sens: float) -> bool:
 
 
 def persona_of(phrase: str) -> str:
-    return "lux" if "lux" in phrase.split() or "lux" in phrase else "lumi"
+    return "lux" if "lux" in re.findall(r"[a-z]+", (phrase or "").lower()) else "lumi"
 
 
 class Match:

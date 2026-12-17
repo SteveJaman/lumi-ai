@@ -97,6 +97,16 @@ class MicInput(Module):
             gate = self.wake = wake_word.attach(self.signals)
         return gate
 
+    def _unarmed_speech(self, text):
+        """Wake word on, not armed, and this transcript doesn't start with the wake phrase:
+        it will be dropped, so it must not cut her off either."""
+        if not self._wake_blocks():
+            return False
+        try:
+            return wake_word.match_phrase(text) is None
+        except Exception:
+            return True
+
     def _wake_blocks(self):
         """Not armed: this speech is dropped, so it starts no draft, backchannel or barge-in."""
         gate = self._wake_gate()
@@ -148,6 +158,8 @@ class MicInput(Module):
             self._wake_chunk(gate, data)
         barge = getattr(self, "barge", None)
         echo = getattr(self, "echo", None)
+        if gate is not None and gate.blocking():
+            barge = None        # not armed: background talk never cuts her off (wake word)
         if barge is not None and echo is not None:
             try:
                 rms = duplex_rms(data)
@@ -322,13 +334,13 @@ class MicInput(Module):
         self._final_kind = ""
         try:
             from modules import call_mode
-            if call_mode.hang_up_phrase(text, self.signals):      # in a call, "hang up" ends it
-                turn_log.log("final", self.signals, text=text, outcome="hang_up")
-                return True
-            if duplex.is_echo(text, recent):
+            if duplex.is_echo(text, recent):                      # first: her own voice can't hang up
                 turn_log.log("final", self.signals, text=text, outcome="echo")
                 print(f"\033[90m[Mic Input] ignored her own voice: {text[:60]}\033[0m")
                 hub_emit(self.signals, "mic", f"echo dropped: {text[:60]}")
+                return True
+            if call_mode.hang_up_phrase(text, self.signals):      # in a call, "hang up" ends it
+                turn_log.log("final", self.signals, text=text, outcome="hang_up")
                 return True
             outcome = barge.resolve_final(text) if barge is not None else None
             turn_log.log("final", self.signals, text=text, outcome=outcome or "turn",
@@ -339,7 +351,7 @@ class MicInput(Module):
                 print(f"\033[90m[Mic Input] '{text}' while she talks: she keeps going\033[0m")
                 hub_emit(self.signals, "mic", f"user backchannel, not a turn: {text[:40]}")
                 return True
-            if outcome == "interrupt":
+            if outcome == "interrupt" and not self._unarmed_speech(text):
                 self._fire_barge_in("you said something")
             elif outcome == "continue":
                 self._final_kind = "continue"

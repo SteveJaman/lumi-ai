@@ -46,6 +46,17 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 BLOCKED_RE = re.compile(r"captcha|verify you are (a )?human|unusual traffic|are you a robot", re.I)
 
 
+def _int_arg(ev, key):
+    """A whole number from the live view's input, or BrowserError (never a 500)."""
+    try:
+        v = float(ev.get(key, 0) or 0)
+        if v != v or v in (float("inf"), float("-inf")):
+            raise ValueError
+        return int(v)
+    except (TypeError, ValueError):
+        raise BrowserError(f"Bad {key} value.") from None
+
+
 class BrowserError(Exception):
     """A message safe to show the user or the model."""
 
@@ -538,10 +549,12 @@ class LumiBrowser:
 
     # user's own input from the live view (coordinates in viewport pixels)
     async def _u_input(self, ev):
+        if not isinstance(ev, dict):
+            raise BrowserError("Unknown input.")
         kind = ev.get("type")
         if kind == "click":
-            x = max(0, min(int(ev.get("x", 0)), VIEWPORT["width"]))
-            y = max(0, min(int(ev.get("y", 0)), VIEWPORT["height"]))
+            x = max(0, min(_int_arg(ev, "x"), VIEWPORT["width"]))
+            y = max(0, min(_int_arg(ev, "y"), VIEWPORT["height"]))
             await self.page.mouse.click(x, y)
             self._note(f"click at {x},{y}", "you")
         elif kind == "text":
@@ -554,7 +567,7 @@ class LumiBrowser:
                 raise BrowserError("That key isn't supported.")
             await self.page.keyboard.press(" " if key == "Space" else key)
         elif kind == "scroll":
-            await self.page.mouse.wheel(0, max(-3000, min(int(ev.get("dy", 0)), 3000)))
+            await self.page.mouse.wheel(0, max(-3000, min(_int_arg(ev, "dy"), 3000)))
         elif kind == "navigate":
             return await self._a_open(ev.get("url", ""), "you")
         elif kind == "back":

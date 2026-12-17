@@ -4,6 +4,31 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
+## [Unreleased]
+
+### Changed
+- Starting or answering a call from the phone now needs `LUMI_CALL_REMOTE_START=1`: it opens the
+  PC's mic. The phone can still end, mute and follow a call.
+
+### Fixed
+- Wake word: unarmed speech no longer cuts her off while she talks (`mic_input._on_chunk`, and a
+  final that would interrupt); a custom phrase like "hey flux" no longer arms Lux.
+- Call mode: her own echo can't end a call by sounding like "hang up" (echo is checked first).
+- Replies keep `arr[0]`, `list[str]` and markdown link text: only word-only, invented tags such
+  as `[glancing]` are stripped (`emotion_tags.TAG_SHAPED`).
+- Memory consolidation: a retry redoes only the sister that failed, so a diary isn't written
+  twice; a queued shared fact waits while no approval window is open instead of being dropped.
+- Co-op: a card button pressed before any game status no longer leaves co-op unable to send
+  orders; `!coop online` isn't read as `!coop on`; status lines run on one worker, in order.
+- Live browser: a bad click or scroll value from Take over is refused (400), not a 500.
+- Web: the VTube Studio fallback panel takes its own row on screens under 900px instead of
+  covering messages and card buttons; the Quick tools button sits above Send in the chat; the
+  minimised call pill moved to the bottom centre (hidden in the chat, where the Call chip shows
+  the call); running chat cards update their clock in place, so a click is never lost; the call
+  screen's timer runs only during a call; the live browser card's inputs follow the light theme.
+- Island: your own personas show with their name and colour (bubbles and typing); memory,
+  website and form approvals say what they are, and a form submit is marked "check carefully".
+
 ## [1.3.0] - 2026-12-17
 
 ### Added

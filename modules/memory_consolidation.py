@@ -637,6 +637,8 @@ def resolve_pending(mem, signals=None) -> List[dict]:
     skipped (never written without approval). Returns [{"text", "outcome"}]."""
     from modules import shared_memory_gate
     done = []
+    if enabled() and shared_memory_gate.enabled() and not shared_memory_gate.approver_open():
+        return done                                   # nobody could see the card: keep them queued
     with _file_lock:
         rows = load_pending()
     for row in rows:
@@ -774,17 +776,24 @@ class ConsolidationJob(Module):
         state = load_state()
         tries = state.get("attempts", {})
         n = (tries.get("n", 0) if tries.get("date") == today else 0) + 1
+        from modules import memory as M
+        done_today = list(tries.get("done", [])) if tries.get("date") == today else []
+        todo = [p for p in M.PERSONAS if p not in done_today]      # a retry redoes only who failed
         try:
             # The first scheduled night writes the diary and facts but only previews pruning
             # (card + log say what would go); pruning starts the night after.
-            results = run_all(False, mem=mem, signals=self.signals, now=now,
+            results = run_all(False, mem=mem, signals=self.signals, now=now, personas=todo,
                               prune_preview=not state.get("prune_armed"))
         except Exception as e:                       # run_once never raises; this is a last net
             _log_error("all", str(e), self.signals)
-            results = [{"status": "failed"}]
+            results = [{"status": "failed"} for _ in todo]
+        for p, r in zip(todo, results):
+            if r.get("status") != "failed" or r.get("diary_id"):    # a saved diary is never redone
+                done_today.append(p)
         state = load_state()
         if any(r["status"] == "failed" for r in results):
-            state["attempts"] = {"date": today, "n": n, "retry_at": now.timestamp() + RETRY_AFTER_S}
+            state["attempts"] = {"date": today, "n": n, "retry_at": now.timestamp() + RETRY_AFTER_S,
+                                 "done": done_today}
         else:
             state.update(last_run_date=today, last_run_at=_now_iso(), attempts={}, prune_armed=True)
         _save_state(state)

@@ -26,7 +26,13 @@
     idle: 'Here with you', thinking: 'Thinking…', tool_use: 'Using a tool…', speaking: 'Speaking…',
     gaming: 'Gaming mode', offline: 'Offline', connecting: 'Connecting…',
   };
-  const DANGER = /^(run_command|run_in_terminal|write_file|delete_file|send_email|delete_event)$/;
+  const DANGER = /^(run_command|run_in_terminal|write_file|delete_file|send_email|delete_event|browser_submit)$/;
+  // Approvals that aren't "run this tool" (modules/shared_memory_gate.py, modules/live_browser.py).
+  const ASK_TEXT = {
+    share_memory: ['Lumi wants to remember', 'a memory both sisters share'],
+    browser_domain: ['Lumi wants to visit', 'a new website'],
+    browser_submit: ['Lumi wants to send', 'a form on a website'],
+  };
   const MAX_UNREAD_SHOWN = 3;
   const HOUR_PX = 44;
 
@@ -77,7 +83,8 @@
   let ws = null, ready = false, retry = 500, reconnectTimer = null, lastClose = 0;
   let conn = 'connecting';         // connecting | online | offline
   let lumiState = 'idle';          // idle | thinking | tool_use | speaking
-  let thinker = null;              // who is thinking ("lumi" / "shadow"), from lumi_status
+  let thinker = null;              // who is thinking ("lumi" / "shadow" / your persona's id), from lumi_status
+  let thinkerFace = null;          // your persona's {speaker_name, speaker_color} while she thinks
   let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
   // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
   // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
@@ -426,6 +433,7 @@
         if (STATUS_TEXT[msg.state]) {
           lumiState = msg.state; lumiTool = msg.tool || null;
           thinker = msg.state === 'thinking' ? (msg.speaker || null) : null;
+          thinkerFace = thinker && msg.speaker_name ? { name: msg.speaker_name, color: msg.speaker_color } : null;
           if (thinker) petSpeaker({ speaker: thinker, done: false });   // Duo: her face, thinking
           render();
         }
@@ -919,6 +927,14 @@
   }
   // A messenger row: Lumi on the left with her picture and name (her mood after it), you on the
   // right; a run from one sender shares one picture, name and tail (island.css, .m + .m).
+  // Your own persona (modules/personas.py): her initial on her colour, as the web chat draws her.
+  function personaFace(name, color) {
+    const c = /^#[0-9a-f]{3,8}$/i.test(color || '') ? color : '#7c8aa5';
+    const ch = (String(name || '?').trim()[0] || '?').toUpperCase().replace(/[&<>"']/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="${c}"/>`
+      + `<text x="20" y="26" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">${ch || '?'}</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
   function bubble(m) {
     const row = document.createElement('div');
     row.className = `m ${m.role}`;
@@ -927,13 +943,20 @@
     const body = document.createElement('div');
     body.className = 'mb';
     if (m.role === 'assistant') {
+      const own = m.speaker && m.speaker !== 'shadow' && m.speaker_name;
       const img = document.createElement('img');
-      img.src = m.speaker === 'shadow' ? 'lux.png' : 'lumi-avatar.png'; img.alt = ''; img.draggable = false;
+      img.src = own ? personaFace(m.speaker_name, m.speaker_color) : m.speaker === 'shadow' ? 'lux.png' : 'lumi-avatar.png';
+      img.alt = ''; img.draggable = false;
       row.append(img);
       const name = document.createElement('div');
       name.className = 'nm';
       if (m.speaker === 'shadow') row.classList.add('from-shadow');
-      name.textContent = m.speaker === 'shadow' ? 'Lux' : 'Lumi';
+      if (own) {
+        row.classList.add('from-persona');
+        row.dataset.speaker = m.speaker;
+        if (/^#[0-9a-f]{3,8}$/i.test(m.speaker_color || '')) row.style.setProperty('--pc', m.speaker_color);
+      }
+      name.textContent = own ? m.speaker_name : m.speaker === 'shadow' ? 'Lux' : 'Lumi';
       if (tags.length) name.append(span('md', tags[0]));
       body.append(name);
     }
@@ -1041,8 +1064,9 @@
     const el = $('msgs');
     const has = el.querySelector('.typing');
     const want = (lumiState === 'thinking' || lumiState === 'tool_use') && conn === 'online';
-    const face = (thinker ? thinker === 'shadow' : document.documentElement.classList.contains('shadow'))
-      ? 'lux.png' : 'lumi-avatar.png';
+    const face = thinkerFace ? personaFace(thinkerFace.name, thinkerFace.color)
+      : (thinker ? thinker === 'shadow' : document.documentElement.classList.contains('shadow'))
+        ? 'lux.png' : 'lumi-avatar.png';
     if (want && has) { const im = has.querySelector('img'); if (im && !im.src.endsWith(face)) im.src = face; }
     if (want && !has) {
       const row = document.createElement('div');
@@ -1458,8 +1482,10 @@
     }
     const danger = DANGER.test(cur.tool);
     island.classList.toggle('danger', danger);
-    $('eyebrow').textContent = danger ? 'Lumi wants to run · check carefully' : 'Lumi wants to run';
-    $('tool').textContent = cur.tool || 'unknown tool';
+    const ask = ASK_TEXT[cur.tool];
+    const verb = ask ? ask[0] : 'Lumi wants to run';
+    $('eyebrow').textContent = danger ? `${verb} · check carefully` : verb;
+    $('tool').textContent = ask ? ask[1] : (cur.tool || 'unknown tool');
     const pv = cur.preview || '(no details)';
     $('preview').textContent = pv.trimStart().startsWith('{') ? pv.replace(/\\n/g, '\n') : pv;
     $('preview').scrollTop = 0;

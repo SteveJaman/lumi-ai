@@ -49,6 +49,16 @@ END_REASONS = {
 
 
 # ── switches (environment, read at call time) ───────────────────
+
+REMOTE_START_REFUSED = ("Starting a call opens the PC's mic, so only the PC can start or answer one. "
+                        "Set LUMI_CALL_REMOTE_START=1 to allow it from the phone.")
+
+
+def remote_start_allowed() -> bool:
+    """A phone (remote tier) may start or answer a call only with LUMI_CALL_REMOTE_START=1."""
+    return os.environ.get("LUMI_CALL_REMOTE_START", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def enabled() -> bool:
     """LUMI_CALL_MODE=0 turns call mode off: routes answer 404, the button is hidden."""
     return os.environ.get("LUMI_CALL_MODE", "1").strip().lower() not in ("0", "false", "no", "off")
@@ -656,6 +666,8 @@ def install(router, server) -> None:
     def apply(action: str, remote: bool) -> Optional[dict]:
         by = "remote" if remote else "host"
         s = SESSION
+        if remote and action in ("start", "accept") and not remote_start_allowed():
+            return {"error": REMOTE_START_REFUSED}      # opening the PC's mic is the host's call
         if action == "start":
             return s.start(by, "remote" if remote else "web")
         if action == "accept":
@@ -705,6 +717,8 @@ def install(router, server) -> None:
         snap = apply(action, server._is_remote(request))
         if snap is None:
             return _json(web, 400, error="Unknown action. Use start, accept, decline, end, mute, unmute or interrupt.")
+        if snap.get("error") == REMOTE_START_REFUSED and "state" not in snap:
+            return _json(web, 403, error=REMOTE_START_REFUSED)
         snap["remote"] = server._is_remote(request)
         return web.json_response(snap)
 

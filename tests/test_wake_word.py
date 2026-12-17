@@ -401,3 +401,32 @@ def test_in_a_call_the_wake_word_does_not_gate(on):
     assert mic._wake_gate() is None
     sig.call_active = False
     assert mic._wake_gate() is not None
+
+
+def test_unarmed_loud_talk_over_her_never_cuts_her_off(on):
+    """A TV or another voice, loud and long, while she speaks and nobody said the wake word."""
+    sig = _sig(speaking=True)
+    mic = _mic(sig)
+    mic.wake = ww.attach(sig)
+    mic._recording = True
+    fired = []
+    mic._fire_barge_in = lambda why: fired.append(why)
+    for _ in range(80):                                   # far past the 1.2 s commit time
+        mic._on_chunk(pcm(8000))
+    assert fired == [] and mic.barge.pending is False
+
+
+def test_an_unarmed_final_does_not_interrupt_but_a_wake_final_can(on):
+    sig = _sig(speaking=True)
+    mic = _mic(sig)
+    mic.wake = ww.attach(sig)
+    assert mic._unarmed_speech("so anyway we bought some milk") is True
+    assert mic._unarmed_speech("hey lumi stop for a second") is False
+    mic.wake.arm("lumi")
+    assert mic._unarmed_speech("so anyway we bought some milk") is False
+
+
+def test_persona_of_matches_whole_words():
+    assert ww.persona_of("hey lux") == "lux"
+    assert ww.persona_of("hey flux") == "lumi"
+    assert ww.persona_of("hey lumi") == "lumi"

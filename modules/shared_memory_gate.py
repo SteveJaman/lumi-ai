@@ -93,6 +93,15 @@ def _log(entry: dict) -> None:
         print(f"MEMORY: shared-memory decision not logged: {e}")
 
 
+def approver_open() -> bool:
+    """An approval window (web chat tab or Island) is connected, so a card would be seen."""
+    try:
+        from modules import hitl_server
+        return bool(hitl_server._server._any_approver())
+    except Exception:
+        return False
+
+
 def _ask_ui(text: str, timeout: float):
     """"approve" / "decline" from an open approval window, else None. Patched in tests."""
     import asyncio

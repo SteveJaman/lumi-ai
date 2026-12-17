@@ -1196,11 +1196,31 @@ async function toggleAgentMode() {
 let _stopActivity = null;      // the dashboard's activity feed listeners
 let _pageTeardown = null;     // set by pages that hold sockets/timers (Pipeline)
 
+// In the chat, the quick dock sits at the right end of the chip row (which keeps room for it),
+// whatever the row's height or place (chips wrap, the wake pill comes and goes).
+let _chatFootObserved = null;
+const _chatFootRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placeChatFoot()) : null;
+function placeChatFoot() {
+  const st = state.view === 'chat' ? document.querySelector('.chat-status') : null;
+  if (_chatFootRO && st !== _chatFootObserved) {
+    _chatFootRO.disconnect();
+    // the row's own size, and everything that moves it: the message box below it, the view
+    if (st) [st, document.querySelector('.chat-input'), $('#main-content')].forEach((n) => n && _chatFootRO.observe(n));
+    _chatFootObserved = st;
+  }
+  const h = st ? Math.round(window.innerHeight - st.getBoundingClientRect().bottom) : 0;
+  if (h > 0) document.body.style.setProperty('--chat-foot', `${h}px`);
+  else document.body.style.removeProperty('--chat-foot');
+}
+window.addEventListener('resize', () => placeChatFoot());
+
 function render() {
+  requestAnimationFrame(() => requestAnimationFrame(placeChatFoot));
   const main = $('#main-content');
   if (_pageTeardown) { try { _pageTeardown(); } catch (_) {} _pageTeardown = null; }
   main.innerHTML = '';
   document.body.classList.toggle('view-claude', state.view === 'claude');   // the page replaces the floating panel
+  document.body.classList.toggle('view-chat', state.view === 'chat');       // the quick dock moves above Send
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);

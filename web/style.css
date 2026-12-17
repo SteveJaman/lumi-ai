@@ -839,10 +839,18 @@ a.nav-item { text-decoration: none; }
 .vts-fallback:not(.is-two) .vts-fallback-name { display: none; }
 .vts-fallback-slot[data-who="lux"] .vts-fallback-name { color: #ff6b7a; }
 .vts-fallback-slot[data-who="lux"] { background: linear-gradient(to top, rgba(255, 77, 94, .08), transparent 45%); }
-@media (max-width: 760px) { .vts-fallback { width: 130px; height: 170px; } .vts-fallback.is-two { width: 250px; } }
+/* Narrow: no side room, so the panel takes its own row above the messages instead of covering
+   them (and the Approve / Cancel buttons on chat cards). */
+@media (max-width: 899px) {
+  .vts-fallback { position: relative; top: auto; right: auto; order: -1; flex: none; align-self: flex-end;
+    margin: var(--s-2) var(--s-3) 0; width: 130px; height: 150px; }
+  .vts-fallback.is-two { width: 250px; }
+}
 /* Wide enough: the messages make room for it instead of passing under it. */
-@media (min-width: 900px) { .chat-scroll-wrap:has(> .vts-fallback) > .chat-scroll { padding-right: calc(200px + var(--s-4)); } }
-@media (min-width: 900px) { .chat-scroll-wrap:has(> .vts-fallback.is-two) > .chat-scroll { padding-right: calc(380px + var(--s-4)); } }
+@media (min-width: 900px) {
+  .chat-scroll-wrap.has-vts-fallback > .chat-scroll { padding-right: calc(200px + var(--s-4)); }
+  .chat-scroll-wrap.has-vts-two > .chat-scroll { padding-right: calc(380px + var(--s-4)); }
+}
 @media (prefers-reduced-motion: reduce) { .vts-fallback { transition: none; } }
 
 /* "Load older messages" at the top of the chat (modules/chat_archive.py). */
@@ -4970,6 +4978,14 @@ html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-sha
   html[data-ds][data-surface="web"] body .gx-dock, body .gx-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .notices-toggle { bottom: calc(142px + env(safe-area-inset-bottom)); }
 }
+/* In the chat at any width the round button sits at the right end of the chip row, which keeps
+   room for it: not on Send, a chip or the newest message (a dock you dragged keeps its place). */
+html[data-ds][data-surface="web"] body.view-chat .gx-dock, body.view-chat .gx-dock { bottom: var(--chat-foot, calc(84px + env(safe-area-inset-bottom))); }
+html body.view-chat .chat-status { padding-right: 86px; }   /* beats studio.css's padding: the dock is 18 + 46 px from the edge */
+@media (max-width: 760px) {    /* the chips scroll sideways there: the row itself stops short of the dock */
+  html body.view-chat .chat-status { margin-right: 74px; padding-right: 8px; }
+}
+body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + 56px); }
 
 
 /* ── Your own personas (modules/personas.py): their colour, their own run of bubbles ── */

@@ -88,7 +88,8 @@ export function groupKey(card) {
 
 export function mount({ socket, scroll, api }) {
   injectStyle();
-  const sock = socket && socket();
+  let sock = null;
+  try { sock = socket && socket(); } catch (_) { sock = null; }    // not ready yet: cards still draw from /api/cards
   if (api) liveBrowser.attach({ socket: sock, api });
   const cards = new Map();          // card_id -> card
   const busy = new Map();           // card_id -> action in flight
@@ -290,14 +291,20 @@ export function mount({ socket, scroll, api }) {
     for (const [ev, fn] of handlers) sock.on(ev, fn);
     if (sock.connected) sock.emit('cards_join');
   }
-  // Elapsed / time left tick in place: only running cards are rebuilt, and focus stays put.
+  // Elapsed / time left tick in place: only the clock text and the bar of a running task or
+  // timer card change, so a button never moves under a click and an open <details> stays open.
   const tick = setInterval(() => {
     const box = scroll();
     if (!box) return;
     for (const c of cards.values()) {
-      if (c.state !== 'running' || c.kind === 'browser') continue;     // a live view keeps its own element
+      if (c.state !== 'running' || (c.kind !== 'task' && c.kind !== 'timer')) continue;
       const node = box.querySelector(`.cc-card[data-card-id="${CSS.escape(c.card_id)}"]`);
-      if (node && !node.contains(document.activeElement)) node.replaceWith(buildCard(c));
+      if (!node) continue;
+      const fresh = buildCard(c);
+      const meta = node.querySelector('.cc-meta'), freshMeta = fresh.querySelector('.cc-meta');
+      if (meta && freshMeta && meta.textContent !== freshMeta.textContent) meta.textContent = freshMeta.textContent;
+      const fill = node.querySelector('.cc-bar > i'), freshFill = fresh.querySelector('.cc-bar > i');
+      if (fill && freshFill) fill.style.width = freshFill.style.width;
     }
   }, 1000);
 

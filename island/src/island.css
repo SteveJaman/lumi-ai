@@ -931,3 +931,12 @@ html .island.peek .tab[aria-selected="true"]::after {
 .m.assistant:not(.from-shadow) + .m.assistant.from-shadow > img, .m.assistant.from-shadow + .m.assistant:not(.from-shadow) > img { visibility: visible; height: 28px; }
 .m.assistant:not(.from-shadow) + .m.assistant.from-shadow .nm, .m.assistant.from-shadow + .m.assistant:not(.from-shadow) .nm { display: block; }
 .m.assistant:not(.from-shadow) + .m.assistant.from-shadow .tail, .m.assistant.from-shadow + .m.assistant:not(.from-shadow) .tail { display: block; }
+
+/* Your own personas (modules/personas.py): their colour, and a new picture when the speaker changes. */
+.m.assistant.from-persona > img { border-color: var(--pc, #7c8aa5); }
+.m.from-persona .nm { color: var(--pc, #7c8aa5); }
+.m.from-persona .bub { border-color: color-mix(in srgb, var(--pc, #7c8aa5) 55%, transparent); }
+.m.assistant:not(.from-persona) + .m.assistant.from-persona, .m.assistant.from-persona + .m.assistant:not(.from-persona) { margin-top: 0; }
+.m.assistant:not(.from-persona) + .m.assistant.from-persona > img, .m.assistant.from-persona + .m.assistant:not(.from-persona) > img { visibility: visible; height: 28px; }
+.m.assistant:not(.from-persona) + .m.assistant.from-persona .nm, .m.assistant.from-persona + .m.assistant:not(.from-persona) .nm { display: block; }
+.m.assistant:not(.from-persona) + .m.assistant.from-persona .tail, .m.assistant.from-persona + .m.assistant:not(.from-persona) .tail { display: block; }
