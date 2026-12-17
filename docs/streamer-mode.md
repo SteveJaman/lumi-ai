@@ -39,3 +39,6 @@ the slur filter, and a reply containing a link is dropped. Lines show in your ch
 (`source: "stream"`) and are spoken as usual.
 
 `LUMI_STREAMER=0` turns it off. Code: `modules/streamer_mode.py`.
+
+Showing her on stream without capturing the screen: see [obs-overlay.md](obs-overlay.md) (avatar,
+captions and now-playing Browser Sources).

@@ -18,6 +18,9 @@
    there is no Live2D model configured (the caller then tries the VRM stage).
    With a model but no Cubism Core, the host says what to download.
    who: "lumi" (default) or "lux" (her own model, frames and touches).
+   OBS overlay (v1.3, web/overlay/avatar.html): { base, frameEvent, passive: true } - the model
+   is read from the overlay's own route, the frames come from the given event, and nothing is
+   sent back (no touch, no avatar_stage_on): it only looks.
    scene: an element several models share (two-slot fallback). The Live2D
    plugin keeps one global shader set tied to the first WebGL context, so a
    second canvas can't draw: every model in a scene is drawn on that
@@ -165,8 +168,9 @@ export async function mount(host, opts = {}) {
   const socket = opts.socket || null;
   // Whose face: Lumi's (the default, unchanged routes and events) or Lux's own (two-slot fallback).
   const who = opts.who === 'lux' ? 'lux' : 'lumi';
-  const base = who === 'lumi' ? '/api/avatar/live2d' : `/api/avatar/live2d/${who}`;
-  const frameEvent = who === 'lumi' ? 'avatar_frame' : `avatar_frame_${who}`;
+  const base = opts.base || (who === 'lumi' ? '/api/avatar/live2d' : `/api/avatar/live2d/${who}`);
+  const frameEvent = opts.frameEvent || (who === 'lumi' ? 'avatar_frame' : `avatar_frame_${who}`);
+  const passive = !!opts.passive;
   let st;
   try {
     const r = await fetch(`${base}/status`, { credentials: 'same-origin', cache: 'no-store' });
@@ -262,16 +266,20 @@ export async function mount(host, opts = {}) {
     model.focus(e.clientX, e.clientY);
   };
   const onLeave = () => { press = null; };
-  host.style.touchAction = 'none';
-  host.addEventListener('pointerdown', onDown);
-  host.addEventListener('pointermove', onMove);
-  host.addEventListener('pointerup', onUp);
-  host.addEventListener('pointerleave', onLeave);
+  if (!passive) {
+    host.style.touchAction = 'none';
+    host.addEventListener('pointerdown', onDown);
+    host.addEventListener('pointermove', onMove);
+    host.addEventListener('pointerup', onUp);
+    host.addEventListener('pointerleave', onLeave);
+  }
 
   if (socket) {
     socket.on(frameEvent, onFrame);
-    socket.on('avatar_reaction', onReaction);
-    socket.emit('avatar_stage_on', { who });
+    if (!passive) {
+      socket.on('avatar_reaction', onReaction);
+      socket.emit('avatar_stage_on', { who });
+    }
   }
 
   return () => {
@@ -280,7 +288,7 @@ export async function mount(host, opts = {}) {
     host.removeEventListener('pointerup', onUp);
     host.removeEventListener('pointerleave', onLeave);
     if (socket) {
-      socket.emit('avatar_stage_off', { who });
+      if (!passive) socket.emit('avatar_stage_off', { who });
       socket.off(frameEvent, onFrame);
       socket.off('avatar_reaction', onReaction);
     }

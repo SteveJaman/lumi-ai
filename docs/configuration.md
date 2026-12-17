@@ -528,3 +528,12 @@ Set in the environment or `.env`. Read at call time. See [voice.md](voice.md#cal
 | `LUMI_CALL_IDLE_TRIGGER` | `0` | `1` lets her ring you after you have been idle. You must answer; the mic never opens by itself. |
 | `LUMI_CALL_IDLE_MIN` | `30` | Idle minutes (no keyboard or mouse) before she rings. |
 | `LUMI_CALL_RING_S` | `30` | Seconds an incoming call rings before it counts as missed. |
+## v1.3: OBS overlays
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_OVERLAYS` | `1` | `0` turns the OBS overlays off: `/overlay/*` answers 404 and nothing is emitted. |
+| `LUMI_OVERLAY_TOKEN` | empty | When set, every overlay page, model file and socket needs `?token=<value>`. Empty means no token (the overlays are still local only). |
+| `LUMI_OVERLAY_THOUGHTS` | `0` | `1` lets the captions overlay show her inner-thought bubble. Off by default: thoughts are never spoken. |
+
+Setup steps are in [obs-overlay.md](obs-overlay.md).

@@ -1230,3 +1230,24 @@ hang-up, and flushes speech with `TTS.interrupt`. `MicInput._hearing` and `_deli
 is `install(router, server)` (one call in `_register_http_routes`): `/api/call` plus `call_*` socket events,
 with pushes going to the `call` room. `web/call.js` draws the panel. `CallAdapter` is the seam for a future
 telephony backend; only `LocalAdapter` exists.
+### v1.3: OBS overlays
+
+`modules/overlays.py` adds three Browser Source pages on the host listener (`/overlay/avatar`,
+`/overlay/captions`, `/overlay/now-playing`; files in `web/overlay/`). OBS has no Lumi login, so
+they use their own read-only socket.io namespace `/overlay` on the same server. The main namespace,
+its session check and its rooms are untouched.
+
+- **Who gets in.** Only a local request: the tunnel port, any proxy header, a LAN peer or a
+  non-loopback `Host` is refused (403). With `LUMI_OVERLAY_TOKEN` set, `?token=` is also needed
+  (HttpOnly cookie after a valid page load, for the avatar's model files).
+- **Captions.** `tts.py` calls `overlays.line_started` when a line starts playing (speaker from
+  `signals.speaking_as`, text cleaned like the OBS subtitles) and `overlays.line_ended` in
+  `audio_ended` and `stop`. One `overlay_caption {speaker, name, color, text, duration, ts}` per
+  line, `overlay_caption_clear` at the end. The page fades after a hold and has its own timeout.
+- **Avatar.** Overlay clients get frames from their own `StageMotion` pair, only while a page
+  is subscribed (`avatar_frame` / `avatar_frame_lux`). `web/live2d-stage.js` has a `passive`
+  option (no touch, no `avatar_stage_on`). `persona=active` follows `overlay_active`.
+- **Now playing.** A `media_bridge` listener pushes `overlay_now_playing`; a page keeps the
+  poller awake while it is open.
+- **Neighbours.** Overlay clients are not approvers, join no chat-card or Stage room and never
+  change `chat_mode`. No chat history, tool arguments or memories are sent.

@@ -13,6 +13,7 @@ from collections import deque
 
 import constants
 from modules.subtitles import SubtitleWriter
+from modules import overlays
 from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
 from modules import voices
@@ -584,6 +585,7 @@ class TTS:
             self._pet_speaker(message)
             self.signals.sio_queue.put(("current_message", message))
             self.subtitles.show(message, _wav_duration(audio_bytes, message))
+            overlays.line_started(self.signals, message, _wav_duration(audio_bytes, message))   # OBS captions overlay
 
             try:
                 broadcast = getattr(self.signals, "broadcast_tts_audio", None)
@@ -734,6 +736,7 @@ class TTS:
         self._pet_speaker(message)
         self.signals.sio_queue.put(("current_message", message))
         self.subtitles.show(message, max(1.0, len(message or "") / 15.0))
+        overlays.line_started(self.signals, message, max(1.0, len(message or "") / 15.0))   # OBS captions overlay
 
         frame = stream.channels * stream.width
         prebuffer = int(stream.rate * frame * getattr(constants, "TTS_PREBUFFER_MS", 250) / 1000)
@@ -913,6 +916,7 @@ class TTS:
 
         self.signals.AI_speaking = False
         self.subtitles.clear()
+        overlays.line_ended()
 
         # Close the mouth so a barge-in doesn't leave the avatar
         # frozen mid-syllable.
@@ -950,6 +954,7 @@ class TTS:
                 desktop_pet.speaker(who, done=True)   # Duo: the pet turns to the other one
         except Exception:
             pass
+        overlays.line_ended()                   # OBS captions overlay: the line is over
         self.last_audio_end = time.time()       # backchannels keep their distance from her speech
         self.signals.last_message_time = time.time()
         self.signals.AI_speaking = False

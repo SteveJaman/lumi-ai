@@ -51,6 +51,7 @@ os.environ.setdefault("LUMI_DATA_LOCK", "0")              # tests never take the
 os.environ.setdefault("LUMI_WAKE_WORD", "0")              # v1.3 wake word gate (modules/wake_word.py): off; tests turn it on
 os.environ.setdefault("LUMI_CALL_MODE", "0")                # call mode (modules/call_mode.py); tests/test_call_mode.py turns it on
 os.environ.setdefault("LUMI_LITE", "0")                   # the full profile; test_lite_mode picks its own
+os.environ.setdefault("LUMI_OVERLAYS", "0")                # OBS overlays (modules/overlays.py): tests/test_overlays.py turns them on
 
 PUBLIC = "https://lumi.example.com"
 LOCAL = "http://127.0.0.1:5000"

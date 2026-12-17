@@ -855,6 +855,8 @@ class SocketIOServer:
         mcp_routes.register(r, self)            # /api/mcp/* (host-only): MCP servers on Integrations
         from modules import wake_word
         wake_word.install_routes(r, self)       # v1.3: GET /api/wake + `wake_state` push (host-only route)
+        from modules import overlays
+        overlays.install_routes(r, self)        # /overlay/* + socket namespace /overlay (OBS Browser Sources, loopback only)
 
         # Background game agents (modules/game_manager.py). Host-only:
         # neither route is in _REMOTE_API_ALLOW.

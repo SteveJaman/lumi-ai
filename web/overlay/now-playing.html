@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi now-playing overlay</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/overlay/assets/overlay.css">
+</head>
+<body>
+<section id="np" class="is-hidden" aria-label="Now playing">
+  <img class="np-art" alt="" width="108" height="108">
+  <div class="np-text">
+    <p class="np-title"></p>
+    <p class="np-artist"></p>
+    <div class="np-bar"><div class="np-fill"></div></div>
+    <div class="np-time"><span class="np-pos">0:00</span><span class="np-dur">0:00</span></div>
+  </div>
+</section>
+<script type="module">
+import { connect, formatTime } from '/overlay/assets/overlay.js';
+
+const PAUSED_HIDE_MS = 45000;          // a track paused this long leaves the stream
+const root = document.getElementById('np');
+const $ = (sel) => root.querySelector(sel);
+let st = null;                         // last payload
+let recvAt = 0;                        // when it arrived on this clock
+let pausedSince = 0;
+
+function apply(p) {
+  st = p;
+  recvAt = Date.now();
+  pausedSince = p && p.visible && !p.playing ? (pausedSince || recvAt) : 0;
+  if (!p || !p.visible) { root.classList.add('is-hidden'); return; }
+  $('.np-title').textContent = p.title;
+  $('.np-artist').textContent = p.artists + (p.album && p.artists ? ' · ' + p.album : '');
+  const art = $('.np-art');
+  if (p.art) { art.src = p.art; art.hidden = false; } else { art.removeAttribute('src'); art.hidden = true; }
+  $('.np-dur').textContent = formatTime(p.duration_ms);
+  root.classList.toggle('is-paused', !p.playing);
+  tick();
+}
+
+function tick() {
+  if (!st || !st.visible) return;
+  const now = Date.now();
+  const hide = !st.playing && pausedSince && now - pausedSince > PAUSED_HIDE_MS;
+  root.classList.toggle('is-hidden', !!hide);
+  const pos = Math.min(st.duration_ms || 0, st.progress_ms + (st.playing ? now - recvAt : 0));
+  $('.np-pos').textContent = formatTime(pos);
+  $('.np-fill').style.width = st.duration_ms ? `${Math.min(100, (pos / st.duration_ms) * 100)}%` : '0%';
+}
+setInterval(tick, 500);
+
+connect({ kind: 'now-playing' }, { overlay_now_playing: apply });
+</script>
+</body>
+</html>
