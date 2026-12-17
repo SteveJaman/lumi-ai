@@ -25,6 +25,7 @@ os.environ.setdefault("LUMI_NEWS_BRIEFING", "0")
 # Nor do they route through the multi-model roster (modules/router.py asks Ollama);
 # tests/test_router.py switches it on with Ollama mocked.
 os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
+os.environ.setdefault("LUMI_CHAT_CARDS", "0")               # tests/test_chat_cards.py turns it on
 os.environ.setdefault("LUMI_SHARED_MEMORY_APPROVAL", "0")   # tests/test_shared_memory_approval.py turns it on
 os.environ.setdefault("LUMI_TOM", "0")      # Milestone 4 state files: never written by tests
 # Nor do memory and library searches embed with nomic-embed-text through Ollama

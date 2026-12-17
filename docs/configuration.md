@@ -82,6 +82,7 @@ All optional. `0` turns a feature off.
 | `LUMI_SHADOW` / `LUMI_SHADOW_INTERJECT` | Lux (and Duo) / her random one-liners |
 | `LUMI_TEMPORAL` | The recent-rhythm line in the chat prompt |
 | `LUMI_VTS_LUX` | Lux's own VTube Studio avatar on port 8002 (see [lux.md](lux.md)) |
+| `LUMI_CHAT_CARDS` | Approval, agent-task, timer and screen-look cards in the web chat (default on) |
 | `LUMI_SHARED_MEMORY_APPROVAL` | Approval card before a memory both sisters read is saved (default on; `0` saves without asking, see [security.md](security.md#shared-memory-approval)) |
 | `LUMI_SHARED_MEMORY_APPROVAL_TIMEOUT_S` | Seconds a shared-memory card waits before it counts as no (default 300). Not an on/off key |
 | `LUMI_TOM` | Each sister's state file, feelings about her sister and game events (off in tests) |

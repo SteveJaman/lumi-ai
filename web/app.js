@@ -16,6 +16,7 @@ import * as notices from './notices.js';
 import * as profile from './profile.js';
 import * as spotify from './spotify.js';
 import * as activity from './activity.js';
+import * as chatCards from './chat_cards.js';
 import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
@@ -476,7 +477,7 @@ function navigate(view, replace = false) {
   if (!visibleNav().some(n => n.id === view)) view = 'chat';
   state.view = view;
   setNavDrawer(false);
-  if (view !== 'chat') stopChatPolling();
+  if (view !== 'chat') { stopChatPolling(); stopChatCards(); }
   if (view !== 'stream') stopStreamPolling();
   if (view !== 'games') stopGamePolling();
   if (view !== 'workspace') workspace.stop();
@@ -1366,8 +1367,21 @@ const _chatAttachments = [];
 
 const _MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
+// Stateful chat cards (v1.2, web/chat_cards.js): approvals, agent tasks, timers, screen looks.
+let _chatCards = null;
+
+function startChatCards() {
+  if (_chatCards || !state.isLocal) return;
+  _chatCards = chatCards.mount({ socket: lumiUi.socket, scroll: () => $('#chat-scroll') });
+}
+
+function stopChatCards() {
+  if (_chatCards) { _chatCards.destroy(); _chatCards = null; }
+}
+
 function startChatPolling() {
   stopChatPolling();
+  startChatCards();
   _chatFp = null;
   _chatRenderedCount = 0;
   listenForChat();
@@ -1513,6 +1527,7 @@ function appendNewMessages(fullHistory, fromIndex) {
     renderChatMessage(fullHistory[i], scroll);
   }
   _chatRenderedCount = fullHistory.length;
+  if (_chatCards) _chatCards.decorate();
 
   // Instant, not smooth: a smooth follow would briefly read as
   // "scrolled away" and flash the jump button on every message.
@@ -1532,6 +1547,7 @@ function patchLastMessage(msg) {
 
   const wasAtBottom = isChatAtBottom(scroll);
   old.replaceWith(buildChatMessage(msg, { animate: false }));
+  if (_chatCards) _chatCards.decorate();
   if (wasAtBottom) scrollChatToBottom(scroll);
   syncMoodFromLatest();
   updateTypingIndicator();
@@ -1827,6 +1843,7 @@ function renderChat({ keepFromBottom = null } = {}) {
   state.history.forEach(m => frag.appendChild(buildChatMessage(m, { animate: false })));
   scroll.replaceChildren(frag);
   _thinkingBubbleEl = null;
+  if (_chatCards) _chatCards.decorate();
 
   _chatRenderedCount = state.history.length;
   _chatFp = fingerprint(state.history);
@@ -1879,6 +1896,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
   const fromShadow = role === 'assistant' && msg.speaker === 'shadow';
   const persona = role === 'assistant' && msg.speaker && !fromShadow ? PERSONAS.get(msg.speaker) || { name: 'Persona', color: '#9d8cff' } : null;
   div.className = `msg ${role}` + (animate ? '' : ' msg-static') + (fromShadow ? ' from-shadow' : '') + (persona ? ' from-persona' : '');
+  if (msg.archive_id) div.dataset.archiveId = String(msg.archive_id);      // chat cards draw after it
   if (persona) div.style.setProperty('--persona', persona.color || '#9d8cff');
 
   const raw = String(msg.content || '');

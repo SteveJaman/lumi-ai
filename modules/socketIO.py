@@ -693,6 +693,13 @@ class SocketIOServer:
             lambda payload: self._emit_room_threadsafe("activity", payload.get("type", "approval_request"), payload),
             lambda: len(self._activity_sids),
         )
+        # Stateful chat cards (v1.2, modules/chat_cards.py): host chat tabs in the "cards" room get
+        # chat_card pushes; an open chat counts as an approver (its approval card answers).
+        from modules import chat_cards
+        self._card_sids = set()
+        chat_cards.register(lambda card: self._emit_room_threadsafe("cards", "chat_card", {"card": card}))
+        if chat_cards.enabled():
+            hitl_server.add_approver(lambda payload: None, lambda: len(self._card_sids))
 
     def _emit_all_threadsafe(self, event, payload):
         """theme_update, hybrid_mode_update, knowledge_ingest_* to every tab."""
@@ -780,6 +787,8 @@ class SocketIOServer:
         r.add_get("/api/thinking",      self._handle_thinking_get)
         r.add_post("/api/thinking",     self._handle_thinking_set)
         r.add_get("/api/island",        self._handle_island_get)
+        r.add_get("/api/cards",                     self._handle_cards_list)       # chat cards (host only)
+        r.add_get("/api/cards/image/{card_id}",     self._handle_card_image)
         r.add_get("/api/screenshots",               self._handle_screenshots_list)
         r.add_get("/api/screenshots/file/{name}",   self._handle_screenshot_file)
         r.add_post("/api/screenshots/refresh",      self._handle_screenshots_refresh)
@@ -1731,6 +1740,26 @@ class SocketIOServer:
                                   "description": thinking_level.describe(lv)})
 
     # ── Screenshot Shelf (host only: not in _REMOTE_API_ALLOW) ──────────
+
+    async def _handle_cards_list(self, request):
+        """GET /api/cards?limit=: the chat's cards (modules/chat_cards.py), oldest first."""
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import chat_cards
+        try:
+            limit = int(request.query.get("limit", "100"))
+        except ValueError:
+            limit = 100
+        return web.json_response({"enabled": chat_cards.enabled(), "cards": chat_cards.recent(limit)})
+
+    async def _handle_card_image(self, request):
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import chat_cards
+        data = chat_cards.image(request.match_info.get("card_id", ""))
+        if not data:
+            return _json_error(404, "That picture is no longer kept.")
+        return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
     async def _handle_screenshots_list(self, request):
         if not self._current_user(request):
@@ -3767,8 +3796,44 @@ class SocketIOServer:
                 hitl_server.resolve_threadsafe(str(data["id"]), decision)
 
         @sio.event
+        async def cards_join(sid, data=None):
+            """The web chat's cards (host only): every card so far, then chat_card pushes."""
+            sess = await sio.get_session(sid)
+            if not sess or not sess.get("user") or not sess.get("is_local"):
+                return
+            from modules import chat_cards
+            r = sio.enter_room(sid, "cards")
+            if asyncio.iscoroutine(r):
+                await r
+            self._card_sids.add(sid)
+            await sio.emit("chat_cards", {"enabled": chat_cards.enabled(), "cards": chat_cards.recent()}, to=sid)
+
+        @sio.event
+        async def cards_leave(sid, data=None):
+            if sid in self._card_sids:
+                self._card_sids.discard(sid)
+                r = sio.leave_room(sid, "cards")
+                if asyncio.iscoroutine(r):
+                    await r
+                from modules import hitl_server
+                hitl_server.approvers_changed_threadsafe()
+
+        @sio.event
+        async def card_action(sid, data):
+            """A card's button: the same backend as the Activity feed / Pipeline answers."""
+            if sid not in self._card_sids or not isinstance(data, dict):
+                return
+            from modules import chat_cards
+            res = chat_cards.act(str(data.get("card_id") or ""), str(data.get("action") or ""))
+            await sio.emit("card_action_result", {"card_id": data.get("card_id"), **res}, to=sid)
+
+        @sio.event
         def disconnect(sid):
             self._tts_clients.discard(sid)
+            if sid in self._card_sids:
+                self._card_sids.discard(sid)
+                from modules import hitl_server
+                hitl_server.approvers_changed_threadsafe()
             if sid in self._activity_sids:
                 self._activity_sids.discard(sid)
                 from modules import hitl_server

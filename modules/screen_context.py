@@ -59,4 +59,10 @@ def capture_screen_context(question: str = "", grab=grab_jpeg, post=requests.pos
     }
     r = post(f"{constants.LLM_ENDPOINT.rstrip('/')}/api/generate", json=body, timeout=TIMEOUT_S)
     r.raise_for_status()
-    return (r.json().get("response") or "").strip()
+    text = (r.json().get("response") or "").strip()
+    try:
+        from modules import chat_cards
+        chat_cards.image_card(jpeg, text)     # the look as an image card in the chat (v1.2)
+    except Exception:
+        pass
+    return text

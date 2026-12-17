@@ -371,6 +371,28 @@ reflection (both sisters spoke) ─► relation candidates ─► self-echo filt
 
 `add_shared_fact` goes through the same gate. `LUMI_SHARED_MEMORY_APPROVAL=0` skips it.
 
+### Stateful chat cards
+
+Tool calls and background work show in the web chat as cards, not log lines
+(`modules/chat_cards.py`, `web/chat_cards.js`). Cards are not chat history: the model never sees
+them, and the chat and Duo history shapes don't change.
+
+```
+hitl_server observer ──► approval card (Approve / Always allow / Deny)
+activity_feed listener ─► task card (goal, step, tool, elapsed) and timer cards (time left, Cancel)
+screen_context look ────► image card (thumbnail kept in memory only, what she saw)
+            │
+            ▼
+chat_cards.upsert ─► data/tasks/chat_cards.json (last 200, atomic) ─► socket "chat_card" (room "cards")
+            ▲
+web chat: GET /api/cards, "cards_join" ─► drawn after the anchor message (newest archive_id when
+          the card was made); one bubble per anchor + tool
+          "card_action" {card_id, action} ─► hitl_server.resolve_threadsafe / quick_timer.cancel
+```
+
+An open chat tab counts as an approver, so an approval goes to its card instead of the terminal.
+After a restart a pending approval card shows as expired. `LUMI_CHAT_CARDS=0` turns cards off.
+
 ### Library RAG
 
 ```

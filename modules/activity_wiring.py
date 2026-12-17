@@ -47,6 +47,11 @@ def install(signals=None) -> None:
     activity_feed.add_extra("shelf", file_shelf.snapshot_extra)
     activity_feed.add_extra("holodex", holodex.snapshot_extra)
     event_server.start()
+    try:
+        from modules import chat_cards
+        chat_cards.install(signals)           # approvals, agent runs, timers as chat cards (v1.2)
+    except Exception as e:
+        print(f"[cards] chat cards not started ({type(e).__name__}: {e}).")
     for name, start in (("calendar links", calendar_awareness.install), ("sports", sports.install),
                         ("camera/mic and battery", system_status.install), ("GitHub CI", github_ci.install),
                         ("notification mirror", notification_mirror.install), ("clipboard shelf", file_shelf.install),
