@@ -19,6 +19,7 @@ from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
 from modules.duet_agent import DuetAgent, set_agent as set_duet_agent
 from modules.daily_brief import BriefScheduler
+from modules.call_mode import CallScheduler
 from modules.streamer_mode import StreamerMode
 from modules.chat_channels import ChannelHint
 from modules.console_input import ConsoleInput
@@ -313,6 +314,7 @@ def main():
         ScreenLasso(signals, enabled=True),     # Circle-to-Ask: Alt+Shift+C
         duet := DuetAgent(signals, enabled=True),  # background tasks (!duet)
         BriefScheduler(signals, enabled=True),  # morning / evening brief, welcome back (!brief)
+        CallScheduler(signals, enabled=True),   # call mode: max length, idle ring (!call)
         ChannelHint(signals, enabled=True),     # #research / #coding / #gaming: what the open channel is for
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),

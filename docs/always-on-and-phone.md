@@ -61,3 +61,9 @@ buttons (`LUMI_PHONE_NOTIFY`).
 
 Lumi then opens full screen with her own icon (`web/manifest.json`, `web/icons/`). Other
 computers work the same way: join the tailnet and open the address.
+
+## Calling her from the phone
+
+The web app has a Call button in the chat bar (see [voice.md](voice.md#call-mode)). From the phone it is a
+remote control and live captions for the call on the PC: start and hang up, mute, and push-to-talk with the
+phone's mic. Turn on "Hear her here" to play her voice in the phone tab as well.

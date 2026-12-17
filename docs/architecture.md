@@ -1196,3 +1196,14 @@ stay clean, agent turns should be thorough.
 - [known-limitations.md](known-limitations.md) — what doesn't work yet
 - [../modules/README.md](../modules/README.md) — file-level map of the modules folder
 - [../sdk/README.md](../sdk/README.md) — the external SDK protocol
+
+### v1.3: call mode
+
+`modules/call_mode.py` holds one `CallSession` (idle, ringing, active, ended). It does not touch audio. It
+sets `signals.call_active` / `call_muted`, opens `MicInput` (found as `signals.mic_input`) and restores it at
+hang-up, and flushes speech with `TTS.interrupt`. `MicInput._hearing` and `_deliver` honour `call_muted`;
+`_screen_transcript` asks `call_mode.hang_up_phrase`. Barge-in stays in `modules/duplex.py`. `CallScheduler`
+(a module, once a second) enforces the max length, expires rings and runs the opt-in idle ring. The web side
+is `install(router, server)` (one call in `_register_http_routes`): `/api/call` plus `call_*` socket events,
+with pushes going to the `call` room. `web/call.js` draws the panel. `CallAdapter` is the seam for a future
+telephony backend; only `LocalAdapter` exists.

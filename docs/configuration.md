@@ -475,3 +475,15 @@ state on next boot.
 - [architecture.md](architecture.md) — where each config value is used
 - [data/README.md](../data/README.md) — what lives under `data/`
 - [`config/lumi.yaml`](#configlumiyaml) — the persona file, documented above
+
+## v1.3: call mode
+
+Set in the environment or `.env`. Read at call time. See [voice.md](voice.md#call-mode).
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_CALL_MODE` | `1` | `0` turns call mode off: `/api/call` answers 404, the Call button is hidden, `!call` says it is off. |
+| `LUMI_CALL_MAX_MINUTES` | `60` | A call hangs up by itself after this many minutes and posts a notice in the chat. |
+| `LUMI_CALL_IDLE_TRIGGER` | `0` | `1` lets her ring you after you have been idle. You must answer; the mic never opens by itself. |
+| `LUMI_CALL_IDLE_MIN` | `30` | Idle minutes (no keyboard or mouse) before she rings. |
+| `LUMI_CALL_RING_S` | `30` | Seconds an incoming call rings before it counts as missed. |

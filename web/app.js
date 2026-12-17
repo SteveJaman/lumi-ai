@@ -2565,6 +2565,18 @@ function updateVoiceButton() {
   btn.classList.toggle('agent', _voiceEnabled);
 }
 
+// Call mode (web/call.js) turns this tab's voice on and off: a phone in a call hears her here.
+window.lumiVoice = {
+  isOn: () => _voiceEnabled,
+  set(on) {
+    unlockAudio();
+    _voiceEnabled = !!on;
+    try { localStorage.setItem('lumi_voice', _voiceEnabled ? 'on' : 'off'); } catch {}
+    updateVoiceButton();
+    ensureVoiceSocket();
+  },
+};
+
 function ensureVoiceSocket() {
   if (typeof io === 'undefined') return;
 

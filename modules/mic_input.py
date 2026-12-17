@@ -44,6 +44,7 @@ class MicInput(Module):
         self.recorder = None
         self.is_listening = True
         self.prompt_injection.text = ""
+        signals.mic_input = self        # call mode (modules/call_mode.py) opens, mutes and restores the mic through this
 
         # --- Hotkey debounce state ---
         self._toggle_lock = threading.Lock()
@@ -92,6 +93,8 @@ class MicInput(Module):
         (PC + Discord mode: Discord already hears you, so the PC mic would double you)."""
         if not self.is_listening:
             return False
+        if getattr(self.signals, "call_muted", False):
+            return False                # muted in a call: nothing is heard or delivered
         from modules import audio_route
         paused = audio_route.pc_mic_paused(self.signals)
         if paused != getattr(self, "_paused_for_discord", False):
@@ -271,6 +274,10 @@ class MicInput(Module):
         barge = getattr(self, "barge", None)
         self._final_kind = ""
         try:
+            from modules import call_mode
+            if call_mode.hang_up_phrase(text, self.signals):      # in a call, "hang up" ends it
+                turn_log.log("final", self.signals, text=text, outcome="hang_up")
+                return True
             if duplex.is_echo(text, recent):
                 turn_log.log("final", self.signals, text=text, outcome="echo")
                 print(f"\033[90m[Mic Input] ignored her own voice: {text[:60]}\033[0m")
@@ -316,6 +323,8 @@ class MicInput(Module):
         finish her sentence and yield, then joins the turn. A turn that trails
         off is held, with no message and so no model call, until the hold ends
         (_release_held); speech in the meantime joins it."""
+        if getattr(self.signals, "call_muted", False):
+            return False                # muted mid-sentence: the final that lands afterwards isn't sent
         now = self._clock()
         kind, self._final_kind = self._final_kind, ""
         merged = self._turnhold().final(text, now)

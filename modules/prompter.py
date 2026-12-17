@@ -5077,6 +5077,18 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # !call [end | mute | unmute | status]: call mode (modules/call_mode.py), host only
+                    if stripped_lower == "!call" or stripped_lower.startswith("!call "):
+                        from modules import call_mode
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can start a call."
+                        else:
+                            reply = call_mode.command(stripped[len("!call"):], self.signals)
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
                     # !brief ...: the daily brief (modules/daily_brief.py), host only
                     if stripped_lower == "!brief" or stripped_lower.startswith("!brief "):
                         from modules import daily_brief
