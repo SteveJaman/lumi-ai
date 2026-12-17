@@ -4,6 +4,39 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
+## [1.3.0] - 2026-12-17
+
+### Added
+- Memory consolidation (`modules/memory_consolidation.py`, `!consolidate [dry]`,
+  `python -m modules.memory_consolidation --dry-run`): nightly per-sister diary (`type: diary`)
+  and lasting facts (`type: semantic`) from the last day's short-term memories, relational
+  memories and room lines (`chat_archive.since`), one Researcher-tier call (keep_alive 30 s);
+  shared candidates queued in `data/tasks/consolidation_pending.json` and asked through
+  `add_shared_fact` when you're back; pruning of faded `short-term` rows (the first scheduled
+  night only previews); `consolidation` chat card; Memory page Diary filter
+  (`/api/memories?type=&persona=`); log `data/tasks/memory_consolidation.jsonl`.
+- Wake word (`modules/wake_word.py`, `web/wake.js`): transcript and openWakeWord engines,
+  arm window, phrase stripping, echo-safe, no barge-in from the wake word; `/api/status`
+  `wake`, `wake_state` push, `/api/wake`; extra `wake`; `docs/voice.md`.
+- Call mode (`modules/call_mode.py`, `web/call.js`, `web/call.css`, `!call`): call session
+  with timer, mute, captions and speaker, hang-up flushes TTS, max length, opt-in idle ring;
+  `GET/POST /api/call`, `call_*` socket events; `CallAdapter` / `LocalAdapter` seam.
+- Live browser card (`modules/live_browser.py`, `web/live_browser_card.js`): `browser` chat
+  card with live frames from the existing screencast, Take over / Hand back / Close, domain
+  policy `data/tasks/browser_domains.json`, approval for unlisted domains and form submits,
+  password fields refused, session timeout.
+- OBS overlays (`modules/overlays.py`, `web/overlay/`): `/overlay/avatar`,
+  `/overlay/captions`, `/overlay/now-playing`, `/overlay` socket namespace, loopback only,
+  optional `LUMI_OVERLAY_TOKEN`; `docs/obs-overlay.md`.
+
+### Changed
+- `recall_memory` skips diary rows; the wake word does not gate the mic during a call.
+- `MicInput` gate hooks (wake word, call mute, spoken "hang up"); TTS reports line start and
+  end for the captions overlay; `live2d-stage.js` takes `base`, `frameEvent` and `passive`.
+- Island 1.3.0.
+
+Notes: [RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md)
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

@@ -30,6 +30,9 @@ in this folder. Pick the doc that matches your question.
 | [duet.md](duet.md) | Background tasks, standing permission rules, the daily brief and chat channels |
 | [lux.md](lux.md) | Lux, her profile, interjections, the Lumi / Duo / Lux chat switch and who answers when you name them |
 | [streamer-mode.md](streamer-mode.md) | Reading Twitch and YouTube chat, what she answers, what viewers can't do |
+| [voice.md](voice.md) | Wake word ("Hey Lumi") and call mode |
+| [memory-consolidation.md](memory-consolidation.md) | The nightly sleep cycle: diary, lasting facts, pruning, dry run |
+| [obs-overlay.md](obs-overlay.md) | OBS Browser Sources for her avatar, captions and now playing |
 | [karaoke.md](karaoke.md) | Singing with synced lyrics, and re-singing songs in a voice sample |
 | [vscode-bridge.md](vscode-bridge.md) | Ask Lumi to fix: the VS Code extension and what it sends |
 | [screen-lasso.md](screen-lasso.md) | Circle-to-Ask: circle something on screen and ask about it |

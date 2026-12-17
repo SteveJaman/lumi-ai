@@ -38,7 +38,38 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
-### New in 1.2.0
+### New in 1.3.0
+
+Presence and continuity: she sleeps on the day, wakes to her name, takes calls, browses where
+you can watch, and goes on stream. [Release notes](RELEASE_NOTES_v1.3.0.md).
+
+- **Memory consolidation.** Once a night she writes a short diary and keeps a few lasting facts
+  about you, then lets old, faded memories go. Shared facts still wait for your OK.
+- **Wake word.** "Hey Lumi" (or "Hey Lux") arms the mic, so the room and the TV don't count.
+- **Call mode.** An open-mic call with a timer, live captions, mute and hang up, on the PC or your phone.
+- **Live browser.** When she browses, a chat card shows the page live with "Lumi is controlling".
+- **OBS overlays.** Avatar, captions and now-playing as transparent Browser Sources.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/v1.3/v1.3-call-panel-desktop.png" alt="The call panel with a timer, live captions, Mute, Push to talk and Hang up"><br><sub>Call mode: the mic stays open and you can talk over her</sub></td>
+<td width="50%"><img src="docs/screenshots/v1.3/v1.3-live-browser.png" alt="The live browser card in the chat with a Lumi is controlling indicator"><br><sub>Live browser: watch her browse, take over any time</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/v1.3/v1.3-consolidation-card.png" alt="Memory consolidation cards in the chat with a diary entry"><br><sub>Sleep cycle: a diary entry, facts kept, facts waiting for your OK, memories pruned</sub></td>
+</tr>
+</table>
+
+| | v1.2.0 | v1.3.0 |
+|---|---|---|
+| Long-term memory | Facts from each chat, kept forever | Nightly diary + lasting facts; faded short-term memories pruned (`LUMI_MEMORY_CONSOLIDATION`) |
+| Listening | Always on, or hold to talk | Optional "Hey Lumi" wake word (`LUMI_WAKE_WORD=1`) |
+| Voice conversation | Chat with voice on | Call mode: timer, captions, mute, hang up, phone view (`!call`) |
+| Her browser | Separate Browser page | Live card in the chat; new sites and form submits ask first (`LUMI_LIVE_BROWSER=1`) |
+| Streaming | Capture the whole screen | OBS Browser Sources: avatar, captions, now playing (`/overlay/*`) |
+| Memory page | Lumi's memories only | A Diary filter with both sisters' entries |
+
+#### Earlier: 1.2.0
 
 Cards in the chat, a calmer avatar, whole-turn memory, and Lumi playing Minecraft with a goal
 of her own. [Release notes](RELEASE_NOTES_v1.2.0.md).

@@ -73,7 +73,7 @@ img { max-width: 100%; }
 main { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 
 .ver-badge { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; letter-spacing: .02em; color: #04201a; background: var(--accent); }
-#v12 code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: rgba(92, 242, 210, .1); color: var(--accent); }
+#v12 code, #v13 code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: rgba(92, 242, 210, .1); color: var(--accent); }
 .pill { display: inline-block; text-decoration: none; padding: 5px 14px; border: 1px solid rgba(92, 242, 210, .35); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 500; background: rgba(92, 242, 210, .07); }
 
 .cta { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -314,3 +314,9 @@ ol { padding-left: 20px; }
   html { scroll-behavior: auto; }
 }
 [hidden] { display: none !important; }
+
+.v13-shots { margin-bottom: 18px; }
+.v13-shot { margin: 0; }
+.v13-shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid rgba(92, 242, 210, .18); }
+.v13-shot figcaption { margin-top: 8px; font-size: 14px; opacity: .8; }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
