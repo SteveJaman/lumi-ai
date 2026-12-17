@@ -153,6 +153,8 @@ _REMOTE_API_ALLOW = frozenset({
     ("POST", "/api/thinking"),        # low/medium/high from the phone too: speed vs depth only
     ("GET",  "/api/channels"),        # chat channels (modules/chat_channels.py)
     ("POST", "/api/channels"),        # switch from the phone too: it only picks which chat is open
+    ("GET",  "/api/call"),            # call mode (modules/call_mode.py): state, from the phone too
+    ("POST", "/api/call"),            # start / end / mute from the phone: a remote control for the PC's call
 })
 
 _HOST_ONLY_MSG = "Only available on the host machine."
@@ -922,6 +924,9 @@ class SocketIOServer:
         # Remote access support
         r.add_get("/healthz",         self._handle_healthz)
         r.add_get("/api/log_events",  self._handle_log_events)
+
+        from modules import call_mode
+        call_mode.install(r, self)      # GET/POST /api/call + call_* socket events (v1.3, LUMI_CALL_MODE=0 off)
 
         # Stream control (OBS) — off unless STREAMING_ENABLED
         if STREAMING_ENABLED:

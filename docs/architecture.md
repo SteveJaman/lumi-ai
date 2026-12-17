@@ -1220,3 +1220,13 @@ publishes state changes; `socketIO` serves `wake` in `/api/status` and pushes `w
 ### v1.3: memory consolidation (sleep cycle)
 
 `modules/memory_consolidation.py` runs once a day, when you have been away, in a worker thread. For each sister it reads the last day of her own short-term memories, her relational memories and her room lines (from the chat archive), makes one Researcher-tier model call, and writes a diary entry and a few durable facts into her own collection (`type: diary`, `type: semantic`). Shared facts wait in `data/tasks/consolidation_pending.json` and go through the approval gate when you are back. Old short-term rows that have faded are pruned. Progress shows as a `consolidation` chat card. See [memory-consolidation.md](memory-consolidation.md).
+### v1.3: call mode
+
+`modules/call_mode.py` holds one `CallSession` (idle, ringing, active, ended). It does not touch audio. It
+sets `signals.call_active` / `call_muted`, opens `MicInput` (found as `signals.mic_input`) and restores it at
+hang-up, and flushes speech with `TTS.interrupt`. `MicInput._hearing` and `_deliver` honour `call_muted`;
+`_screen_transcript` asks `call_mode.hang_up_phrase`. Barge-in stays in `modules/duplex.py`. `CallScheduler`
+(a module, once a second) enforces the max length, expires rings and runs the opt-in idle ring. The web side
+is `install(router, server)` (one call in `_register_http_routes`): `/api/call` plus `call_*` socket events,
+with pushes going to the `call` room. `web/call.js` draws the panel. `CallAdapter` is the seam for a future
+telephony backend; only `LocalAdapter` exists.

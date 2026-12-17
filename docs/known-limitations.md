@@ -287,3 +287,12 @@ Everything else here is architectural.
 * **Pruning is permanent.** Pruned short-term rows are deleted, not archived. Raise `LUMI_CONSOLIDATION_PRUNE_DAYS` or lower `LUMI_CONSOLIDATION_PRUNE_FLOOR` to keep more.
 * **Lux's diary is read only on the Memory page.** Edit and Delete there work on Lumi's rows only.
 * **Diary rows are not recalled in chat.** They are for you to read; only semantic facts come back as memories.
+## v1.3: call mode
+
+* **Telephony is out of scope.** No Twilio or SIP. `CallAdapter` is only an interface with a local stub.
+* **The phone does not stream its mic.** The web app has no continuous phone audio, so on a phone the call is
+  a remote control and captions for the PC's mic and speakers, plus push-to-talk clips from the phone's mic.
+* **Audio on the PC is not tested here.** A real call on the desktop and on a phone over Tailscale (mic,
+  echo with speakers, barge-in, her voice in the phone tab) has to be checked by hand on the Windows PC.
+* **Starting a call from the phone opens the PC's mic.** Anyone signed in on the remote tier can do it. Use
+  `LUMI_CALL_MODE=0` if you do not want that.
