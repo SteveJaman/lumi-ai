@@ -132,6 +132,13 @@ SHARED_COLLECTION = "shared_facts"
 PERSONAS = _reg.ids()
 SHARED_PER_TURN = 2          # shared facts added to a turn's memories
 
+# Memory types (v1.3 consolidation, modules/memory_consolidation.py). The reflection writes
+# short-term rows, you write manual ones; the nightly sleep cycle adds a diary entry and
+# semantic facts. Only short-term rows are ever pruned.
+EPISODIC_TYPE = "short-term"
+DIARY_TYPE = "diary"
+SEMANTIC_TYPE = "semantic"
+
 # Relational memory (Milestone 3): what happened between two sisters (a running gag, a
 # grudge, a promise, an argument), its own collection. One entry per event: the shared
 # text as the document, and each sister's own version of it in metadata (view_<id>).
@@ -643,6 +650,42 @@ class Memory(Module):
             raise ValueError("persona must be lumi or lux.")
         return getattr(self, _reg.require(persona).index_attr, None)
 
+    def episodic_since(self, persona: str, since_dt=None, types=(EPISODIC_TYPE,)):
+        """Her memories of those types made at or after since_dt (all when None), for the
+        current user: [{"id", "text", "meta"}], oldest first. Read only."""
+        col = self.collection_for(persona)
+        try:
+            res = col.get(where={"user_id": _current_user_id()}, include=["documents", "metadatas"])
+        except Exception as e:
+            print(f"MEMORY: episodic_since failed: {e}")
+            return []
+        out = []
+        for i, d, m in zip(res.get("ids") or [], res.get("documents") or [], res.get("metadatas") or []):
+            m = dict(m or {})
+            if types and m.get("type", EPISODIC_TYPE) not in types:
+                continue
+            ts = m.get("timestamp") or ""
+            if since_dt is not None:
+                try:
+                    if datetime.datetime.fromisoformat(ts) < since_dt:
+                        continue
+                except (TypeError, ValueError):
+                    continue
+            out.append({"id": i, "text": d or "", "meta": m})
+        out.sort(key=lambda r: r["meta"].get("timestamp") or "")
+        return out
+
+    def delete_memories(self, persona: str, ids) -> int:
+        """Remove rows from that sister's own collection and mark her index dirty."""
+        ids = [str(i) for i in ids or ()]
+        if not ids:
+            return 0
+        self.collection_for(persona).delete(ids=ids)
+        idx = self.index_for(persona)
+        if idx is not None:
+            idx.mark_dirty()
+        return len(ids)
+
     # ---------------------------------------------------------------
     # Relational memory: what happened between two sisters
     # ---------------------------------------------------------------
@@ -895,7 +938,8 @@ class Memory(Module):
         except Exception:
             hits = [{"text": d, "meta": m or {}, "distance": dist, "source": persona}
                     for d, m, dist in self._query(own, query, k)]
-        hits = self._owned(hits, persona)
+        hits = [h for h in self._owned(hits, persona)
+                if h["meta"].get("type") != DIARY_TYPE]      # her diary is for you to read, not to recall
         shared = [{"text": d, "meta": m or {}, "distance": dist, "source": "shared"}
                   for d, m, dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
         return hits + shared

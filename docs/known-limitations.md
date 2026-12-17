@@ -279,3 +279,11 @@ Everything else here is architectural.
 * Tested with synthetic audio and fake transcripts. Real-mic behaviour (echo with speakers,
   a TV in the room) is a manual check on the PC.
 * Not armed means no voice barge-in either: say the wake word, then "stop".
+
+## v1.3: memory consolidation
+
+* **Quality depends on the local model.** The diary and facts come from one short call on the Researcher-tier model. A small model can be bland or miss things. The filters drop bad facts, but they cannot add good ones.
+* **Run a dry run first.** The first real run should be `!consolidate dry` (or `python -m modules.memory_consolidation --dry-run`). Read what it would keep and prune before letting the night job write.
+* **Pruning is permanent.** Pruned short-term rows are deleted, not archived. Raise `LUMI_CONSOLIDATION_PRUNE_DAYS` or lower `LUMI_CONSOLIDATION_PRUNE_FLOOR` to keep more.
+* **Lux's diary is read only on the Memory page.** Edit and Delete there work on Lumi's rows only.
+* **Diary rows are not recalled in chat.** They are for you to read; only semantic facts come back as memories.

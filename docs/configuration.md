@@ -503,3 +503,17 @@ Set in the environment or `.env`; read at call time. See [voice.md](voice.md#wak
 | `LUMI_WAKE_ARM_S` | `8` | Seconds she stays armed after the wake word (moves out while you talk or she answers). |
 | `LUMI_WAKE_WORD_MODEL` | `` | Path to a custom openWakeWord .onnx or .tflite model. |
 | `LUMI_WAKE_VOICEPRINT` | `` | Reserved. Not implemented in 1.3. |
+## v1.3: memory consolidation
+
+The nightly sleep cycle ([memory-consolidation.md](memory-consolidation.md)). All keys are read at call time.
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_MEMORY_CONSOLIDATION` | `1` | `0` turns the whole feature off (job, `!consolidate`, command line). |
+| `LUMI_CONSOLIDATION_HOUR` | `3` | Earliest hour (0-23) the nightly run starts. A missed hour is made up later the same day. |
+| `LUMI_CONSOLIDATION_IDLE_MIN` | `30` | Minutes without keyboard or mouse input before the run may start. |
+| `LUMI_CONSOLIDATION_WINDOW_H` | `24` | How many hours back each run reads. |
+| `LUMI_CONSOLIDATION_MAX_FACTS` | `5` | At most this many facts kept per sister per run. |
+| `LUMI_CONSOLIDATION_PRUNE_DAYS` | `30` | Short-term rows older than this may be pruned if they have faded. |
+| `LUMI_CONSOLIDATION_PRUNE_FLOOR` | `0.1` | Faded means importance x recency is below this. |
+| `LUMI_CONSOLIDATION_EPISODIC_CAP` | `2000` | Most short-term rows each sister keeps; the weakest go first. |

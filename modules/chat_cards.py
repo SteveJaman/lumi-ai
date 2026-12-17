@@ -8,9 +8,11 @@ run, a timer card, and an image card for a screen look. A card is
 
 kind:   approval | task | timer | image | coop (co-op Minecraft, modules/coop.py)
         | browser (live view of her browser, modules/live_browser.py; states running | ended)
+        | consolidation (the nightly sleep cycle, modules/memory_consolidation.py)
 state:  pending | approved | denied | expired          (approval)
         running | done | failed                         (task)
         running | done | cancelled                      (timer)
+        running | done | failed                         (consolidation)
         done                                            (image)
 anchor: the archive_id of the newest chat message when the card was made, so the chat draws
         it after that message; cards with the same anchor and tool share one bubble.
@@ -38,7 +40,7 @@ from constants import DATA_ROOT
 
 MAX_CARDS = 200
 MAX_IMAGES = 20
-KINDS = ("approval", "task", "timer", "image", "coop", "browser")
+KINDS = ("approval", "task", "timer", "image", "coop", "browser", "consolidation")
 _lock = threading.RLock()
 _cards: "OrderedDict[str, dict]" = OrderedDict()
 _images: "OrderedDict[str, bytes]" = OrderedDict()
@@ -74,8 +76,8 @@ def _load() -> None:
         if c["kind"] == "approval" and c.get("state") == "pending":
             c.update(state="expired", actions=[], updated_at=time.time(),
                      note="Lumi restarted before this was answered.")
-        if c["kind"] in ("task", "timer") and c.get("state") == "running":
-            c.update(state="failed" if c["kind"] == "task" else "cancelled", updated_at=time.time(),
+        if c["kind"] in ("task", "timer", "consolidation") and c.get("state") == "running":
+            c.update(state="failed" if c["kind"] != "timer" else "cancelled", updated_at=time.time(),
                      note="Lumi restarted while this was running.")
         if c["kind"] == "browser" and c.get("state") == "running":
             c.update(state="ended", actions=[], updated_at=time.time(),

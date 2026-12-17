@@ -1,0 +1,24 @@
+/* v1.3 sleep cycle: the Diary filter on the Memory page (modules/memory_consolidation.py). */
+.memory-row.diary {
+  border-left: 4px solid var(--accent, #5ef0d0);
+  background: color-mix(in srgb, var(--accent-bg, rgba(94, 240, 208, .08)) 60%, transparent);
+}
+.memory-row.diary.lux { border-left-color: var(--danger, #e5484d); }
+.memory-row.diary .memory-star { font-size: var(--fs-lg); color: var(--accent-hi, var(--accent)); }
+.memory-row.diary .memory-fact { font-style: italic; line-height: 1.5; white-space: pre-wrap; }
+.memory-persona {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent, #5ef0d0);
+  color: var(--accent-hi, var(--accent));
+  width: fit-content;
+  text-align: center;
+}
+.memory-row.diary.lux .memory-persona { border-color: var(--danger, #e5484d); color: var(--danger, #e5484d); }
+.memory-toolbar .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.memory-empty.error { color: var(--warn, #e8a06a); }
+@media (max-width: 767px) {
+  .memory-toolbar .select { min-height: 44px; }
+}

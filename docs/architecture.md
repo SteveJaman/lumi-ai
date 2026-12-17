@@ -1217,3 +1217,6 @@ each mic chunk (`_on_chunk`, audio engines, with the EchoGuard verdict), speech 
 phrase stripped, after the echo screen and the voice-capture hand-off). The hold watcher
 publishes state changes; `socketIO` serves `wake` in `/api/status` and pushes `wake_state`.
 `web/wake.js` draws the pill. With `LUMI_WAKE_WORD=0` every hook is a no-op.
+### v1.3: memory consolidation (sleep cycle)
+
+`modules/memory_consolidation.py` runs once a day, when you have been away, in a worker thread. For each sister it reads the last day of her own short-term memories, her relational memories and her room lines (from the chat archive), makes one Researcher-tier model call, and writes a diary entry and a few durable facts into her own collection (`type: diary`, `type: semantic`). Shared facts wait in `data/tasks/consolidation_pending.json` and go through the approval gate when you are back. Old short-term rows that have faded are pruned. Progress shows as a `consolidation` chat card. See [memory-consolidation.md](memory-consolidation.md).

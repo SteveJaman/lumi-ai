@@ -9,6 +9,7 @@ keeps each message as it lands, so the web chat and the Island can page back thr
 - `record(msgs)` runs on every history append (signals._History) and gives each message an
   `archive_id` key; `sync(history)` runs on every save and picks up replies that were streamed
   into the entry after it was added, and entries added without an append.
+- `since(ts, limit)` reads the messages archived after a time (read only, for the sleep cycle).
 - `older(before_id, limit, channel)` pages backwards: the newest `limit` messages below
   `before_id` in that channel, oldest first, and whether there are more.
 
@@ -177,3 +178,27 @@ def older(before_id: int, limit: int = 50, channel: Optional[str] = None) -> Dic
         msg[KEY] = rid
         out.append(msg)
     return {"history": out, "has_more": has_more}
+
+
+def since(ts: float, limit: int = 400) -> List[Dict]:
+    """Read only: the newest `limit` visible messages (any channel) archived at or after the
+    epoch time `ts`, oldest first, each with its archive time as `ts`. For the memory sleep
+    cycle (modules/memory_consolidation.py). Empty when the archive is off."""
+    limit = max(1, min(int(limit), 2000))
+    if not enabled():
+        return []
+    with _lock:
+        conn = _db()
+        rows = conn.execute(
+            "SELECT id, ts, body FROM messages WHERE hidden = 0 AND ts >= ? ORDER BY id DESC LIMIT ?",
+            (float(ts), limit)).fetchall()
+    out: List[Dict] = []
+    for rid, t, body in reversed(rows):
+        try:
+            msg = json.loads(body)
+        except Exception:
+            continue
+        msg[KEY] = rid
+        msg["ts"] = t
+        out.append(msg)
+    return out
