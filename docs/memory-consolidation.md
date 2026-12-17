@@ -30,6 +30,8 @@ Shared facts are never written automatically. They wait in `data/tasks/consolida
 
 Only `short-term` rows are pruned. A row goes if it is older than `LUMI_CONSOLIDATION_PRUNE_DAYS` and its strength (importance x recency, the same formula and half-life as recall) is under `LUMI_CONSOLIDATION_PRUNE_FLOOR`. Past `LUMI_CONSOLIDATION_EPISODIC_CAP` rows per sister, the weakest go first.
 
+The job's first scheduled night only previews pruning: the card ends with "first night: nothing pruned, N would go" and the log line has `prune_preview: true`. From the next run on it prunes. `!consolidate` (not dry) prunes at once, because you asked for it.
+
 Never pruned: core, manual, diary and semantic rows, library chunks, importance 0.8 or more, anything inside the window, and the sources of tonight's facts.
 
 ## Dry run

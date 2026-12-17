@@ -506,7 +506,8 @@ def _card(card_id: str, persona: str, dry_run: bool, state: str, step: str = "",
 
 # ── one run ──────────────────────────────────────────────────────────
 
-def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=None) -> dict:
+def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=None,
+             prune_preview: bool = False) -> dict:
     """Consolidate one sister's last window. Never raises: a failure comes back as
     {"status": "failed", "error": ...} with nothing written. A dry run writes, prunes and
     queues nothing."""
@@ -592,7 +593,7 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
                     res["queued"].append(f)
                 else:
                     f.update(decision="drop", reason="already waiting for your OK")
-            if pruned:
+            if pruned and not prune_preview:        # the job's first night only shows what it would prune
                 mem.delete_memories(persona, [p["id"] for p in pruned])
         else:
             res["queued"] = list(keep_shared)
@@ -603,7 +604,9 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
         res["status"] = "done"
         _card(card_id, persona, dry_run, "done", "",
               _summary(bool(res["diary"]) if dry_run else bool(res["diary_id"]), len(res["kept"]),
-                       len(res["queued"]), len(res["pruned"]), dry_run),
+                       len(res["queued"]), len(res["pruned"]), dry_run)
+              + (f" · first night: nothing pruned, {len(res['pruned'])} would go"
+                 if prune_preview and not dry_run and res["pruned"] else ""),
               diary=res["diary"][:600], diary_saved=bool(res["diary_id"]), kept=len(res["kept"]),
               waiting=len(res["queued"]), pruned=len(res["pruned"]), shared_saved=0)
     except Exception as e:                    # incl. ConsolidationError: nothing was written
@@ -611,7 +614,7 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
         _log_error(persona, res["error"], signals)
         _card(card_id, persona, dry_run, "failed", "", res["error"], error=res["error"])
     _log({"persona": persona, "dry_run": bool(dry_run), "status": res["status"], "error": res["error"],
-          "window_h": window_h(), "diary_saved": bool(res["diary_id"]),
+          "prune_preview": bool(prune_preview), "window_h": window_h(), "diary_saved": bool(res["diary_id"]),
           "kept": [{"id": f.get("id"), "text": f["text"][:200]} for f in res["kept"]],
           "queued": [f["text"][:200] for f in res["queued"]], "skipped_shared": res["skipped_shared"],
           "pruned_ids": [p["id"] for p in res["pruned"]], "decisions": res["decisions"],
@@ -619,9 +622,11 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
     return res
 
 
-def run_all(dry_run: bool = False, mem=None, signals=None, personas=None, now=None) -> List[dict]:
+def run_all(dry_run: bool = False, mem=None, signals=None, personas=None, now=None,
+            prune_preview: bool = False) -> List[dict]:
     from modules import memory as M
-    return [run_once(p, dry_run, mem=mem, signals=signals, now=now) for p in (personas or M.PERSONAS)]
+    return [run_once(p, dry_run, mem=mem, signals=signals, now=now, prune_preview=prune_preview)
+            for p in (personas or M.PERSONAS)]
 
 
 # ── shared candidates, once you are back ─────────────────────────────
@@ -770,7 +775,10 @@ class ConsolidationJob(Module):
         tries = state.get("attempts", {})
         n = (tries.get("n", 0) if tries.get("date") == today else 0) + 1
         try:
-            results = run_all(False, mem=mem, signals=self.signals, now=now)
+            # The first scheduled night writes the diary and facts but only previews pruning
+            # (card + log say what would go); pruning starts the night after.
+            results = run_all(False, mem=mem, signals=self.signals, now=now,
+                              prune_preview=not state.get("prune_armed"))
         except Exception as e:                       # run_once never raises; this is a last net
             _log_error("all", str(e), self.signals)
             results = [{"status": "failed"}]
@@ -778,7 +786,7 @@ class ConsolidationJob(Module):
         if any(r["status"] == "failed" for r in results):
             state["attempts"] = {"date": today, "n": n, "retry_at": now.timestamp() + RETRY_AFTER_S}
         else:
-            state.update(last_run_date=today, last_run_at=_now_iso(), attempts={})
+            state.update(last_run_date=today, last_run_at=_now_iso(), attempts={}, prune_armed=True)
         _save_state(state)
         self.thread_done.set()
 

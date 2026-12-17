@@ -507,3 +507,16 @@ def test_the_memories_route_takes_type_and_persona_filters(mem):
     assert get(type="diary", anon=True)[0] == 401
     status, body = get()                                           # no filter: Lumi's collection, as before
     assert status == 200 and {r["id"] for r in body["memories"]} == {"d1", "n"} and "persona" not in body["memories"][0]
+
+
+def test_the_first_scheduled_night_only_previews_pruning(mem, model):
+    """The job's first night writes the diary but deletes nothing; pruning starts the next night."""
+    seeded(mem)
+    put(mem, "lumi", "faded", rid="gone", days=90, importance=0.2)
+    sig = types.SimpleNamespace(memory_module=mem, AI_thinking=False, AI_speaking=False, terminate=False)
+    job = MC.ConsolidationJob(sig, idle_fn=lambda: 40 * 60, clock=lambda: NOW, threaded=False)
+    assert job.tick() == "run"
+    assert "gone" in set(mem.collection_for("lumi").get()["ids"])          # previewed, not deleted
+    assert MC.load_state()["prune_armed"] is True
+    job._run(mem, NOW)                                                   # the next run, armed
+    assert "gone" not in set(mem.collection_for("lumi").get()["ids"])      # second night prunes
