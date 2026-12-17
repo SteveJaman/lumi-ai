@@ -36,6 +36,8 @@ PROTECTED_FILES = {
     "constants.py",
     "signals.py",
     "requirements.txt",
+    "requirements.lock.txt",
+    "pyproject.toml",
     ".gitignore",
     "Modelfile",
 

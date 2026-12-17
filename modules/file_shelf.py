@@ -354,7 +354,11 @@ _watcher: Optional[ClipboardWatcher] = None
 
 def install() -> None:
     global _watcher
-    if os.name == "nt" and clipboard_enabled() and _watcher is None:
+    import lumi_platform
+    if clipboard_enabled() and not lumi_platform.feature_available("clipboard_history"):
+        print(f"[shelf] {lumi_platform.unavailable_reason('clipboard_history')}.")
+        return
+    if clipboard_enabled() and _watcher is None:
         _watcher = ClipboardWatcher()
         _watcher.start()
 

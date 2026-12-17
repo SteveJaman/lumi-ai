@@ -103,7 +103,8 @@ _UIA_POOL: Optional[ThreadPoolExecutor] = None
 
 
 def available(ctx: ToolContext) -> bool:
-    return sys.platform == "win32"
+    import lumi_platform
+    return lumi_platform.feature_available("desktop_tools")
 
 
 def _pool() -> ThreadPoolExecutor:
@@ -124,8 +125,9 @@ async def _on_uia_thread(fn, *args):
 
 
 async def run_tool(name: str, args: Dict[str, Any], ctx: ToolContext) -> str:
-    if sys.platform != "win32":
-        return "Error: desktop tools only work on Windows."
+    import lumi_platform
+    if not lumi_platform.feature_available("desktop_tools"):
+        return f"Error: {lumi_platform.unavailable_reason('desktop_tools')}."
     try:
         if name == "get_active_window_info":
             return await asyncio.wait_for(asyncio.to_thread(get_active_window_info), TOOL_TIMEOUT_S)

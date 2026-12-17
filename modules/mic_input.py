@@ -9,7 +9,10 @@ os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 warnings.filterwarnings("ignore", category=FutureWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
 
-import keyboard
+try:
+    import keyboard          # desktop extra; the mute hotkey is off without it
+except ImportError:
+    keyboard = None
 from RealtimeSTT import AudioToTextRecorder
 import constants
 from modules.log_hub import emit as hub_emit
@@ -167,6 +170,21 @@ class MicInput(Module):
             self.speculative.on_stable_partial(text)
         except Exception as e:
             hub_emit(self.signals, "mic", f"speculative turn failed: {e}", level="warn")
+
+    def _register_mute_hotkey(self) -> bool:
+        """The \\ mute toggle, where this device has global hotkeys (lumi_platform)."""
+        import lumi_platform
+        if keyboard is None or not lumi_platform.feature_available("global_hotkeys"):
+            reason = (lumi_platform.unavailable_reason("global_hotkeys")
+                      or 'Global hotkeys: install the desktop extra (pip install -e ".[desktop]")')
+            print(f"\033[90mMic mute hotkey off. {reason}; mute from the web app instead.\033[0m")
+            return False
+        try:
+            keyboard.add_hotkey('\\', self.toggle_mic)
+            return True
+        except Exception as e:
+            print(f"\033[93mWarning: Could not register global hotkey: {e}\033[0m")
+            return False
 
     def toggle_mic(self):
         """Toggles the microphone listening state when '\\' is pressed (debounced)."""
@@ -433,10 +451,7 @@ class MicInput(Module):
         self._watchdog_thread.start()
         threading.Thread(target=self._hold_watcher, daemon=True, name="MicInputHeldTurn").start()
 
-        try:
-            keyboard.add_hotkey('\\', self.toggle_mic)
-        except Exception as e:
-            print(f"\033[93mWarning: Could not register global hotkey: {e}\033[0m")
+        self._register_mute_hotkey()
 
         # Main listening loop
         try:

@@ -22,9 +22,9 @@ from modules.daily_brief import BriefScheduler
 from modules.streamer_mode import StreamerMode
 from modules.chat_channels import ChannelHint
 from modules.console_input import ConsoleInput
-from modules.discordClient import DiscordClient
-from modules.vtubeStudio import VtubeStudio, avatar_enabled
-from modules.mic_input import MicInput
+from modules.module import Module
+import lumi_platform
+from lumi_platform.extras import load_optional
 from modules.browser_controller import BrowserController
 from modules.prompter import Prompter
 from modules.socketIO import SocketIOServer
@@ -50,6 +50,22 @@ try:
     from modules.tts import TTS
 except ImportError:
     from tts import TTS
+
+
+class NotInstalled(Module):
+    """Stands in for a start-up module whose extra (pyproject.toml) isn't installed: always
+    switched off. Start-up names the missing extras in one `FEATURES:` line."""
+
+    def __init__(self, signals, enabled=True, **_kwargs):
+        super().__init__(signals, enabled=False)
+
+
+# Modules that need an optional extra: a switched-off stand-in when it isn't installed.
+DiscordClient = load_optional("modules.discordClient", "DiscordClient", "discord") or NotInstalled
+VtubeStudio = load_optional("modules.vtubeStudio", "VtubeStudio", "avatar") or NotInstalled
+avatar_enabled = (load_optional("modules.vtubeStudio", "avatar_enabled", "avatar")
+                  or (lambda persona: False))
+MicInput = load_optional("modules.mic_input", "MicInput", "voice") or NotInstalled
 
 
 _global_signals = None
@@ -263,6 +279,10 @@ def main():
     import constants as _c
     _lite = _c.LUMI_PROFILE.lite
     print(("\033[93m" if _lite else "\033[90m") + _c.LUMI_PROFILE.boot_line() + "\033[0m")
+    print("\033[90m" + lumi_platform.boot_line() + "\033[0m")   # what this OS can't do yet
+    from lumi_platform import extras as _extras
+    if _extras.boot_line():
+        print("\033[93m" + _extras.boot_line() + "\033[0m")      # extras not installed
     selected_audio_mode = choose_audio_mode()
 
     signals = Signals()

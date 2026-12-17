@@ -93,7 +93,10 @@ import os
 import queue
 import time
 import random
-import pyvts
+try:
+    import pyvts      # avatar extra; main.py runs a switched-off stand-in without it
+except ImportError:
+    pyvts = None
 import logging
 import ctypes
 

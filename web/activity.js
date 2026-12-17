@@ -611,9 +611,12 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     };
     row(c.claude_hooks, 'Claude Code hooks', 'python scripts\\install_claude_hooks.py');
     row(c.github, `GitHub CI${c.github ? ` (${(c.github_repos || []).join(', ')})` : ''}`, 'GITHUB_TOKEN=... in .env');
-    row(c.notifications, 'Windows notifications mirror', 'LUMI_MIRROR_NOTIFICATIONS=1 in .env');
+    row(c.notifications, 'Notification mirror', 'LUMI_MIRROR_NOTIFICATIONS=1 in .env');
     row(c.clipboard, 'Clipboard history', 'LUMI_CLIPBOARD_SHELF=1 in .env');
     row(c.calendar_links > 0, `Calendar links (${c.calendar_links})`, 'add one in Classes and due dates');
+    // What this device can't do yet (lumi_platform), and features whose extra isn't installed.
+    for (const reason of (c.unavailable || [])) nList.appendChild(el('li', 'act-muted', `○ ${reason}`));
+    for (const x of (c.not_installed || [])) row(false, `${x.label}: not installed`, x.hint);
     const li = el('li', 'act-col');
     li.appendChild(el('span', '', 'Browser extension pairing token (extension/ folder, paste in its popup):'));
     const tok = el('span', 'act-code', '•••••• click to show');

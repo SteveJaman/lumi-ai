@@ -250,11 +250,24 @@ def register(router, server) -> None:
         except OSError:
             hooked = False
         from modules import notification_mirror
+        import lumi_platform
+        from lumi_platform import extras as lp_extras
+
+        def _uniq_extras():
+            seen = set()
+            for s in lp_extras.skipped():
+                if s["extra"] not in seen:
+                    seen.add(s["extra"])
+                    yield s
         return web.json_response({
             "claude_hooks": hooked, "github": bool(github_ci.token()), "github_repos": github_ci.repos(),
             "notifications": notification_mirror.enabled(), "clipboard": file_shelf.clipboard_enabled(),
             "calendar_links": len(calendar_awareness.feed_urls()),
-            "extension_token": event_server.extension_token()})
+            "extension_token": event_server.extension_token(),
+            # what this device can't do yet, and the extras start-up left out (lumi_platform)
+            "platform": lumi_platform.os_label(),
+            "unavailable": [r["reason"] for r in lumi_platform.report() if not r["available"]],
+            "not_installed": [{"label": s["label"], "hint": s["hint"]} for s in _uniq_extras()]})
 
     from modules import holodex
 
