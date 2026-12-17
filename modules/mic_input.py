@@ -20,6 +20,7 @@ from modules.backchannel import Backchannel
 from modules.speculative import SpeculativeTurn
 from modules import duplex
 from modules import turn_log
+from modules import wake_word
 
 # A partial transcript is "stable" (speculative turn) once it has
 # SPECULATIVE_MIN_WORDS words and the last re-decode changed at most this many.
@@ -75,12 +76,44 @@ class MicInput(Module):
         # Split speech: finals that belong to one turn (duplex.TurnHold).
         self.turns = duplex.TurnHold()
         self._final_kind = ""          # "continue": the last final finished your previous thought
+        # Wake word gate (modules/wake_word.py): inert unless LUMI_WAKE_WORD=1.
+        self.wake = wake_word.attach(signals)
 
     def _wants_partials(self):
         return bool(getattr(constants, "BACKCHANNEL_ENABLED", True)
                     or getattr(constants, "SPECULATIVE_TURN_ENABLED", False)
                     or getattr(constants, "SMART_TURN_ENABLED", False)
                     or getattr(constants, "BARGE_IN_CONFIRM_MS", 0) > 0)
+
+    def _wake_gate(self):
+        """The wake word gate while LUMI_WAKE_WORD=1, else None (and everything below is the old behaviour)."""
+        if not wake_word.enabled():
+            return None
+        gate = self.__dict__.get("wake")
+        if gate is None:
+            gate = self.wake = wake_word.attach(self.signals)
+        return gate
+
+    def _wake_blocks(self):
+        """Not armed: this speech is dropped, so it starts no draft, backchannel or barge-in."""
+        gate = self._wake_gate()
+        return bool(gate is not None and gate.blocking())
+
+    def _wake_chunk(self, gate, data):
+        """Feed the wake word engine one mic chunk. While she plays, a hit counts only if the
+        mic is louder than her echo (duplex.EchoGuard); it arms and never interrupts her."""
+        try:
+            speaking = bool(getattr(self.signals, 'AI_speaking', False))
+            user_voice = True
+            if speaking:
+                echo = getattr(self, "echo", None)
+                tts = getattr(self.signals, 'tts_instance', None)
+                if echo is not None:
+                    user_voice = echo.is_user_voice(duplex_rms(data), self._her_level(),
+                                                    getattr(tts, "playback_level", None))
+            gate.on_audio(data, user_voice=user_voice, speaking=speaking)
+        except Exception as e:
+            hub_emit(self.signals, "mic", f"wake word chunk failed: {e}", level="warn")
 
     def _her_level(self):
         tts = getattr(self.signals, 'tts_instance', None)
@@ -105,6 +138,9 @@ class MicInput(Module):
         recorder's worker, so it stays cheap."""
         if not self._hearing():
             return
+        gate = self._wake_gate()
+        if gate is not None:
+            self._wake_chunk(gate, data)
         barge = getattr(self, "barge", None)
         echo = getattr(self, "echo", None)
         if barge is not None and echo is not None:
@@ -134,6 +170,8 @@ class MicInput(Module):
         you've said so far, and whether a pending barge-in is real words or
         just a backchannel."""
         text = (text or "").strip()
+        if self._wake_blocks():
+            return
         if getattr(constants, "SMART_TURN_ENABLED", False) and self.recorder is not None:
             self.recorder.post_speech_silence_duration = duplex.end_of_turn_silence(text)
         barge = getattr(self, "barge", None)
@@ -151,6 +189,8 @@ class MicInput(Module):
         """Stabilized realtime transcript: the backchannel's venting check,
         and a stable_partial for the speculative turn."""
         text = (text or "").strip()
+        if self._wake_blocks():
+            return          # not armed: no backchannel, no speculative draft from background talk
         self.backchannel.on_partial(text)
         self._on_partial_update(text)
         words = text.split()
@@ -207,6 +247,11 @@ class MicInput(Module):
         her right here, like before."""
         if not self._hearing():
             return
+        gate = self._wake_gate()
+        if gate is not None:
+            if gate.blocking():
+                return      # not armed: not a turn, and never a barge-in
+            gate.note_speech()
         self._recording = True
         self._last_partial = self._stable_sent = ""
         continuing = self._turnhold().start(self._clock())
@@ -357,6 +402,9 @@ class MicInput(Module):
     def _hold_watcher(self):
         while not getattr(self.signals, 'terminate', False):
             try:
+                gate = self._wake_gate()
+                if gate is not None:
+                    gate.publish()          # the arm window runs out on the clock
                 self._release_held()
             except Exception as e:
                 print(f"\033[91m[Mic Input] held turn failed: {e}\033[0m")
@@ -476,6 +524,17 @@ class MicInput(Module):
                         if self._hand_to_capture(cleaned_text):
                             print(f"\n\033[90m[Mic Input] follow-up question: {cleaned_text}\033[0m")
                             continue
+                        gate = self._wake_gate()
+                        if gate is not None:
+                            tts_i = getattr(self.signals, 'tts_instance', None)
+                            ok, body, who = gate.admit(
+                                cleaned_text, speaking=bool(getattr(self.signals, 'AI_speaking', False)),
+                                recent=list(getattr(tts_i, "recent_spoken", []) or []))
+                            if not ok:
+                                hub_emit(self.signals, "mic", "wake word: " + (
+                                    "armed, waiting for your request" if who else "not armed, speech dropped"))
+                                continue
+                            cleaned_text = wake_word.route_text(wake_word.resolve_persona(who), body)
                         print(f"\nAnthony (Voice): {cleaned_text}")
 
                         # --- INSTANT STOP INTERCEPTOR ---

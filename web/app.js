@@ -17,6 +17,7 @@ import * as profile from './profile.js';
 import * as spotify from './spotify.js';
 import * as activity from './activity.js';
 import * as chatCards from './chat_cards.js';
+import * as wake from './wake.js';
 import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
@@ -1375,6 +1376,13 @@ function startChatCards() {
   _chatCards = chatCards.mount({ socket: lumiUi.socket, scroll: () => $('#chat-scroll'), api });
 }
 
+// Wake word pill (v1.3, web/wake.js): "Say 'Hey Lumi'" / "Listening..." in the chat status row.
+let _wake = null;
+function startWake() {
+  if (_wake) _wake.destroy();
+  _wake = wake.mount({ api, socket: lumiUi.socket, host: document.querySelector('.chat-status') });
+}
+
 function stopChatCards() {
   if (_chatCards) { _chatCards.destroy(); _chatCards = null; }
 }
@@ -1382,6 +1390,7 @@ function stopChatCards() {
 function startChatPolling() {
   stopChatPolling();
   startChatCards();
+  startWake();
   _chatFp = null;
   _chatRenderedCount = 0;
   listenForChat();
@@ -1444,6 +1453,7 @@ function startVtsFallback() {
 }
 
 function stopChatPolling() {
+  if (_wake) { _wake.destroy(); _wake = null; }
   if (_stopVtsFallback) { _stopVtsFallback(); _stopVtsFallback = null; }
   if (_chatPollTimer) {
     clearInterval(_chatPollTimer);

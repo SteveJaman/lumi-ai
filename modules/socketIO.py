@@ -177,6 +177,12 @@ def _chat_mode() -> str:
         return "lumi"
 
 
+def _wake_status(signals) -> dict:
+    """v1.3 wake word state for /api/status (modules/wake_word.py): enabled, engine, state, persona, error."""
+    from modules import wake_word
+    return wake_word.status(signals)
+
+
 def _thinking_speaker(signals) -> str:
     """Who is generating right now ("lumi" / "shadow"; "" when nobody): the Duo line being
     written, else whoever answers you (Lux while her switch is on). Additive to /api/status."""
@@ -845,6 +851,8 @@ class SocketIOServer:
         knowledge.register(r, self)             # /api/knowledge/upload (drag and drop)
         from modules import mcp_routes
         mcp_routes.register(r, self)            # /api/mcp/* (host-only): MCP servers on Integrations
+        from modules import wake_word
+        wake_word.install_routes(r, self)       # v1.3: GET /api/wake + `wake_state` push (host-only route)
 
         # Background game agents (modules/game_manager.py). Host-only:
         # neither route is in _REMOTE_API_ALLOW.
@@ -1204,6 +1212,7 @@ class SocketIOServer:
             "is_local": self._is_local(request),
             "thinking_level": _thinking_level(),
             "features": {"stream": STREAMING_ENABLED},
+            "wake": _wake_status(signals),
         })
 
     async def _handle_healthz(self, request):

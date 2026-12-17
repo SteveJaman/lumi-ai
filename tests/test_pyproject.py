@@ -32,9 +32,10 @@ def test_every_requirement_is_in_some_profile_and_back():
         names |= {_name(r) for r in reqs if not r.startswith("lumi-ai[")}
     wanted = _requirements_txt()
     assert wanted - names == set(), "in requirements.txt but no profile"
-    # The profiles may add torch (gpu-cuda) and the test-only packages (dev), nothing else.
+    # The profiles may add torch (gpu-cuda), the test-only packages (dev) and the optional wake
+    # word engine (wake, lazily imported, not in the installers), nothing else.
     dev = {_name(r) for r in project["optional-dependencies"]["dev"]}
-    assert names - wanted - dev - {"torch"} == set(), "in a profile but not requirements.txt"
+    assert names - wanted - dev - {"torch", "openwakeword"} == set(), "in a profile but not requirements.txt"
 
 
 def test_profiles_from_the_plan_exist_and_all_covers_the_features():
