@@ -3775,6 +3775,7 @@ const _memoryState = {
   total: 0,
   query: '',
   sort: 'recent',
+  filter: '',            // '' = all of Lumi's memories, 'diary' = both sisters' diary entries (v1.3)
   expanded: null,
   searchMode: false,
 };
@@ -3797,6 +3798,10 @@ async function renderMemory(main) {
         <div class="memory-toolbar">
           <input class="input" id="memory-search"
                  placeholder="Semantic search — leave blank to list all">
+          <select class="select" id="memory-filter" aria-label="Which memories to show">
+            <option value="">All memories</option>
+            <option value="diary">Diary (both sisters)</option>
+          </select>
           <select class="select" id="memory-sort">
             <option value="recent">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -3816,6 +3821,13 @@ async function renderMemory(main) {
     searchTimer = setTimeout(() => loadMemories(), 300);
   });
   $('#memory-sort').addEventListener('change', () => loadMemories());
+  $('#memory-filter').value = _memoryState.filter;
+  $('#memory-filter').addEventListener('change', () => {
+    _memoryState.filter = $('#memory-filter').value;
+    $('#memory-search').disabled = !!_memoryState.filter;
+    loadMemories();
+  });
+  $('#memory-search').disabled = !!_memoryState.filter;
   $('#memory-refresh').addEventListener('click', () => loadMemories());
   $('#memory-export').addEventListener('click', exportMemories);
   $('#memory-add').addEventListener('click', () => openMemoryModal('create'));
@@ -3827,14 +3839,17 @@ async function loadMemories() {
   const tableEl = $('#memory-table');
   if (!tableEl) return;
 
-  const q = ($('#memory-search')?.value || '').trim();
+  const filter = _memoryState.filter;
+  const q = filter ? '' : ($('#memory-search')?.value || '').trim();
   const sort = ($('#memory-sort')?.value || 'recent');
   _memoryState.query = q;
   _memoryState.sort = sort;
   _memoryState.searchMode = !!q;
 
   let url;
-  if (q) {
+  if (filter) {
+    url = `/api/memories?type=${encodeURIComponent(filter)}&persona=all&limit=200&sort=${encodeURIComponent(sort)}`;
+  } else if (q) {
     url = `/api/memories?q=${encodeURIComponent(q)}&limit=100`;
   } else {
     url = `/api/memories?limit=200&sort=${encodeURIComponent(sort)}`;
@@ -3848,7 +3863,7 @@ async function loadMemories() {
     renderMemoryTable();
     updateMemoryCount();
   } catch (e) {
-    tableEl.innerHTML = `<div class="memory-empty">
+    tableEl.innerHTML = `<div class="memory-empty error" role="alert">
       Failed to load: ${escapeHtml(e.message)}</div>`;
   }
 }
@@ -3873,7 +3888,9 @@ function updateMemoryCount() {
   if (_memoryState.searchMode) {
     el.textContent = `${shown} semantic match${shown === 1 ? '' : 'es'} for "${_memoryState.query}"`;
   } else {
-    el.textContent = `Showing ${shown} of ${total} memories`;
+    el.textContent = _memoryState.filter === 'diary'
+      ? `${shown} diary entr${shown === 1 ? 'y' : 'ies'}`
+      : `Showing ${shown} of ${total} memories`;
   }
 }
 
@@ -3885,7 +3902,9 @@ function renderMemoryTable() {
     tableEl.innerHTML = `<div class="memory-empty">
       ${_memoryState.searchMode
         ? `No memories matched "${escapeHtml(_memoryState.query)}".`
-        : 'No memories stored yet. Lumi will start remembering as you talk.'}
+        : _memoryState.filter === 'diary'
+          ? 'No diary entries yet. The sleep cycle writes one each night (or run !consolidate).'
+          : 'No memories stored yet. Lumi will start remembering as you talk.'}
     </div>`;
     return;
   }
@@ -3903,10 +3922,15 @@ function buildMemoryRow(mem) {
     row.classList.add('expanded');
   }
   if (mem.id) row.dataset.id = mem.id;
+  const isDiary = mem.type === 'diary';
+  const foreign = !!mem.persona && mem.persona !== 'lumi';   // Lux's rows: read only here
+  if (isDiary) row.classList.add('diary');
+  if (foreign) row.classList.add(mem.persona);
 
   const star = document.createElement('div');
   const imp = Number(mem.importance ?? 0.5);
-  if (imp >= 0.85) { star.className = 'memory-star star'; star.textContent = '★'; }
+  if (isDiary) { star.className = 'memory-star'; star.textContent = '🌙'; star.setAttribute('aria-hidden', 'true'); }
+  else if (imp >= 0.85) { star.className = 'memory-star star'; star.textContent = '★'; }
   else if (imp >= 0.6) { star.className = 'memory-star dot'; star.textContent = '·'; }
   else { star.className = 'memory-star'; star.textContent = ''; }
   row.appendChild(star);
@@ -3922,7 +3946,10 @@ function buildMemoryRow(mem) {
   row.appendChild(time);
 
   const val = document.createElement('div');
-  if (mem.valence) {
+  if (isDiary && mem.persona_name) {
+    val.className = 'memory-persona';
+    val.textContent = mem.persona_name;
+  } else if (mem.valence) {
     val.className = 'memory-valence has';
     val.textContent = mem.valence;
   } else {
@@ -3933,7 +3960,13 @@ function buildMemoryRow(mem) {
 
   const actions = document.createElement('div');
   actions.className = 'memory-actions';
-  if (mem.id) {
+  if (mem.id && foreign) {
+    const hint = document.createElement('span');
+    hint.className = 'muted';
+    hint.style.fontSize = '11px';
+    hint.textContent = 'read only';
+    actions.appendChild(hint);
+  } else if (mem.id) {
     const editBtn = document.createElement('button');
     editBtn.textContent = 'Edit';
     editBtn.addEventListener('click', (e) => {

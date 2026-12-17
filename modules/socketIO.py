@@ -2227,6 +2227,17 @@ class SocketIOServer:
             offset = 0
         offset = max(0, offset)
 
+        if (request.query.get("type") or request.query.get("persona")) and not q:   # v1.3: Diary filter
+            from modules import memory_consolidation
+            try:
+                return web.json_response(await self._run_mem(
+                    memory_consolidation.list_memories, api.outer, request.query.get("type", ""),
+                    request.query.get("persona", ""), limit, offset, sort))
+            except ValueError as e:
+                return _json_error(400, str(e))
+            except Exception as e:
+                return _json_error(500, f"Memory list failed: {e}")
+
         try:
             if q:
                 hits = await self._run_mem(api.query_temporal, q, limit=limit)

@@ -258,3 +258,12 @@ Everything else here is architectural.
 * **Touch comes only from the web face.** VTube Studio sends no click events
   to plugins, so a touch starts on the web Stage or the fallback panel; her
   running VTS model then plays the same reaction.
+
+
+## v1.3: memory consolidation
+
+* **Quality depends on the local model.** The diary and facts come from one short call on the Researcher-tier model. A small model can be bland or miss things. The filters drop bad facts, but they cannot add good ones.
+* **Run a dry run first.** The first real run should be `!consolidate dry` (or `python -m modules.memory_consolidation --dry-run`). Read what it would keep and prune before letting the night job write.
+* **Pruning is permanent.** Pruned short-term rows are deleted, not archived. Raise `LUMI_CONSOLIDATION_PRUNE_DAYS` or lower `LUMI_CONSOLIDATION_PRUNE_FLOOR` to keep more.
+* **Lux's diary is read only on the Memory page.** Edit and Delete there work on Lumi's rows only.
+* **Diary rows are not recalled in chat.** They are for you to read; only semantic facts come back as memories.

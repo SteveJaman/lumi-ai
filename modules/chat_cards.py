@@ -7,9 +7,11 @@ run, a timer card, and an image card for a screen look. A card is
     {card_id, tool, kind, state, title, body, actions[], data{}, anchor, created_at, updated_at}
 
 kind:   approval | task | timer | image | coop (co-op Minecraft, modules/coop.py)
+        | consolidation (the nightly sleep cycle, modules/memory_consolidation.py)
 state:  pending | approved | denied | expired          (approval)
         running | done | failed                         (task)
         running | done | cancelled                      (timer)
+        running | done | failed                         (consolidation)
         done                                            (image)
 anchor: the archive_id of the newest chat message when the card was made, so the chat draws
         it after that message; cards with the same anchor and tool share one bubble.
@@ -37,7 +39,7 @@ from constants import DATA_ROOT
 
 MAX_CARDS = 200
 MAX_IMAGES = 20
-KINDS = ("approval", "task", "timer", "image", "coop")
+KINDS = ("approval", "task", "timer", "image", "coop", "consolidation")
 _lock = threading.RLock()
 _cards: "OrderedDict[str, dict]" = OrderedDict()
 _images: "OrderedDict[str, bytes]" = OrderedDict()
@@ -73,8 +75,8 @@ def _load() -> None:
         if c["kind"] == "approval" and c.get("state") == "pending":
             c.update(state="expired", actions=[], updated_at=time.time(),
                      note="Lumi restarted before this was answered.")
-        if c["kind"] in ("task", "timer") and c.get("state") == "running":
-            c.update(state="failed" if c["kind"] == "task" else "cancelled", updated_at=time.time(),
+        if c["kind"] in ("task", "timer", "consolidation") and c.get("state") == "running":
+            c.update(state="failed" if c["kind"] != "timer" else "cancelled", updated_at=time.time(),
                      note="Lumi restarted while this was running.")
         _cards[c["card_id"]] = c
 

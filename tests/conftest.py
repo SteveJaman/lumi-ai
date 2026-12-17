@@ -45,6 +45,7 @@ os.environ.setdefault("LUMI_STREAMER", "0")
 os.environ.setdefault("MC_API_TOKEN", "test-mc-token")
 # The chat archive (modules/chat_archive.py) stays off; tests/test_chat_archive.py turns it on.
 os.environ.setdefault("LUMI_CHAT_ARCHIVE", "0")
+os.environ.setdefault("LUMI_MEMORY_CONSOLIDATION", "0")   # the nightly sleep cycle (tests/test_memory_consolidation.py turns it on)
 os.environ.setdefault("LUMI_DATA_LOCK", "0")              # tests never take the memory lock
 os.environ.setdefault("LUMI_LITE", "0")                   # the full profile; test_lite_mode picks its own
 

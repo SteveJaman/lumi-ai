@@ -169,6 +169,7 @@ COMMANDS = {
         "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
+        "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
         "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
     },
     "Lux": {
@@ -5084,6 +5085,18 @@ class Prompter:
                             reply = "Only the host gets briefs."
                         else:
                             reply = daily_brief.command(stripped[len("!brief"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !consolidate [dry] [lumi|lux]: the memory sleep cycle (modules/memory_consolidation.py), host only
+                    if stripped_lower == "!consolidate" or stripped_lower.startswith("!consolidate "):
+                        from modules import memory_consolidation
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can start the sleep cycle."
+                        else:
+                            reply = memory_consolidation.command(stripped[len("!consolidate"):], self.signals)
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

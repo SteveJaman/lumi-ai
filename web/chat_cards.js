@@ -1,6 +1,6 @@
 /* Stateful chat cards (v1.2, modules/chat_cards.py).
  *
- * Approval, agent-task, timer and screen-look cards drawn in the chat, after the message that
+ * Approval, agent-task, timer, screen-look and memory-consolidation (v1.3) cards drawn in the chat, after the message that
  * was newest when each card was made (card.anchor = that message's archive_id). Cards with the
  * same anchor and tool share one bubble. State comes from the server (GET /api/cards on entry,
  * socket "chat_cards" on join, "chat_card" per change), so a reload shows every card as it is.
@@ -39,20 +39,24 @@ const STYLE = `
 .cc-error { color:var(--warn, #e8a06a); font-size:12px; }
 .cc-bar { height:4px; border-radius:2px; background:var(--border, #2a3340); overflow:hidden; }
 .cc-bar i { display:block; height:100%; background:var(--accent, #5ef0d0); transition:width .5s linear; }
+.cc-card:focus-visible, .cc-diary summary:focus-visible { outline:2px solid var(--accent, #5ef0d0); outline-offset:2px; }
+.cc-diary summary { cursor:pointer; font-size:12px; color:var(--text-dim, #9aa4b2); min-height:24px; display:flex; align-items:center; }
+.cc-diary p { margin:6px 0 0; font-size:13px; line-height:1.5; font-style:italic; white-space:pre-wrap; overflow-wrap:anywhere; }
 .cc-img { max-width:100%; border-radius:8px; display:block; }
 @media (max-width: 767px) {
   .cc-row { margin-left:0; max-width:100%; }
   .cc-actions { flex-direction:column; align-items:stretch; }
+  .cc-diary summary { min-height:44px; }
 }
 `;
 
-const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️', coop: '⛏️' };
+const ICON = { approval: '🛡️', task: '🛠️', timer: '⏱', image: '🖼️', coop: '⛏️', consolidation: '🌙' };
 const STATE = {
   pending: 'Waiting for you', approved: 'Approved', denied: 'Denied', expired: 'Expired',
   running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', stopped: 'Stopped',
 };
 const LABEL = { approve: 'Approve', always: 'Always allow', deny: 'Deny', cancel: 'Cancel timer', skip: 'Skip step', stop: 'Stop co-op' };
-const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft' };
+const GROUP = { approval: 'Approvals', task: 'Agent task', timer: 'Timers', image: 'Screen look', coop: 'Co-op Minecraft', consolidation: 'Memory consolidation' };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -141,6 +145,19 @@ export function mount({ socket, scroll }) {
       bar.appendChild(fill);
       c.appendChild(bar);
     }
+    if (card.kind === 'consolidation') {
+      c.tabIndex = 0;                          // focusable: a screen reader reads the whole card
+      if (card.state === 'running') {
+        c.setAttribute('aria-busy', 'true');
+        c.appendChild(el('div', 'cc-meta', d.step ? `${d.step}…` : 'Starting…'));
+      }
+      if (card.state === 'done' && d.diary) {
+        const det = el('details', 'cc-diary');
+        det.appendChild(el('summary', '', 'Read the diary entry'));
+        det.appendChild(el('p', '', d.diary));
+        c.appendChild(det);
+      }
+    }
     if (card.kind === 'image') {
       if (d.has_image) {
         const img = el('img', 'cc-img');
@@ -151,7 +168,11 @@ export function mount({ socket, scroll }) {
         c.appendChild(img);
       }
     }
-    if (card.body) c.appendChild(el('div', 'cc-body', card.body));
+    if (card.kind === 'consolidation' && card.state === 'failed') {
+      const e = el('div', 'cc-error', `Sleep cycle failed: ${d.error || card.body || 'unknown error'}`);
+      e.setAttribute('role', 'alert');
+      c.appendChild(e);
+    } else if (card.body) c.appendChild(el('div', 'cc-body', card.body));
     if (card.note) c.appendChild(el('div', 'cc-meta', card.note));
 
     const acts = card.actions || [];
