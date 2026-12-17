@@ -11,6 +11,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   tabbed tour, Lumi and Lux side by side with a Duo demo, a diagram of what runs locally and what is
   optional, a three-step install per system, a roadmap, an FAQ, and `robots.txt`, `sitemap.xml`,
   a social preview image and structured data. The demo, install scripts and downloads are unchanged.
+- Website polish: sections alternate between Lumi's mint and Lux's crimson, screenshots are shown
+  whole and open full size in a viewer, a larger hero Lumi and Download button, bigger and lighter
+  small text, trait chips on the character cards, avatars in the Duo preview, a clearer local and
+  optional services diagram, and a footer with link columns.
 - Starting or answering a call from the phone now needs `LUMI_CALL_REMOTE_START=1`: it opens the
   PC's mic. The phone can still end, mute and follow a call.
 
