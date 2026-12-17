@@ -516,25 +516,7 @@ _TOOL_CALL_SHAPE = re.compile(
 )
 
 
-_CANONICAL_TAGS = frozenset({
-    "happy", "sad", "angry", "excited", "calm", "nervous", "confident",
-    "surprised", "satisfied", "delighted", "scared", "worried", "upset",
-    "frustrated", "depressed", "empathetic", "embarrassed", "disgusted",
-    "moved", "proud", "relaxed", "grateful", "curious", "sarcastic",
-    "disdainful", "unhappy", "anxious", "hysterical", "indifferent",
-    "uncertain", "doubtful", "confused", "disappointed", "regretful",
-    "guilty", "ashamed", "jealous", "envious", "hopeful", "optimistic",
-    "pessimistic", "nostalgic", "lonely", "bored", "contemptuous",
-    "sympathetic", "compassionate", "determined", "resigned",
-    "in a hurry tone", "shouting", "screaming", "whispering",
-    "soft tone", "emphasis",
-    "laughing", "chuckling", "sobbing", "crying loudly", "sighing",
-    "groaning", "panting", "gasping", "yawning", "snoring", "clear throat",
-    "break", "long-break", "audience laughing", "background laughter",
-    "crowd laughing",
-})
-
-_BRACKET_ANY = re.compile(r"\[([^\]]{1,40})\]")
+from modules.emotion_tags import CANONICAL_TAGS as _CANONICAL_TAGS, BRACKET_ANY as _BRACKET_ANY  # noqa: E402
 # The tags she's shown: crowd and audience effects are approved by Fish
 # Audio but aren't her own voice.
 _VOICE_TAGS = sorted(t for t in _CANONICAL_TAGS
@@ -624,13 +606,15 @@ def _speaks_as_user(text):
     return False
 
 
-def _clean_reply(text):
+def _clean_reply(text, persona="lumi"):
     """Approved tags only, no emoji, tidy spaces, no "Lumi:" label. What gets shown,
     spoken and stored: an invented tag ([glancing], [patience]) left in history
-    gets copied on the next turns."""
+    gets copied on the next turns. The tags go through her post_response hook
+    (persona_registry.persona_transform)."""
     text = _drop_speaker_labels(text or "")
     text = re.sub(r"<thought>.*?</thought>", "", text or "", flags=re.S | re.I)   # inner thoughts: never shown or spoken
-    text = strip_slurs(_strip_emoji(_strip_non_canonical_tags(text)))
+    text = _persona_registry.persona_transform(persona, "post_response", {"text": text, "tags": True})["text"]
+    text = strip_slurs(_strip_emoji(text))
     # A tag only affects what follows it, so one at the very end is noise.
     text = re.sub(r"(?:\s*\[[^\]]{1,40}\])+\s*$", "", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
@@ -880,11 +864,13 @@ def _label_duo_message(expanded, msg):
     theirs = (msg.get("speaker") == "shadow") != mine
     if theirs and (msg.get("source") in ("duo", "shadow") or msg.get("speaker") == "shadow"):
         from modules import duo
-        name = "Lumi" if mine else "Lux"
+        speaking = _persona_registry.get("lux" if mine else "lumi")     # who this chat turn is
+        sister = _persona_registry.other(speaking.id)
+        name = sister.display
         expanded["role"] = "user"
-        relation = "your big sister" if mine else "your little sister"
+        relation = f"your {sister.sibling}"
         to_key = msg.get("to") or "user"
-        me = "shadow" if mine else "lumi"
+        me = _persona_registry.duo_key(speaking.id)
         to = "you" if to_key == me else "both of you" if to_key == "both" else duo._host()
         expanded["content"] = (f"({name}, {relation}, not {duo._host()}, said to {to}: "
                                f"{msg.get('content', '')})")
@@ -922,15 +908,8 @@ def _shape_short(text, max_words=20):
     return (tag + body).strip() or "..."
 
 
-def _strip_non_canonical_tags(text):
-    if not text:
-        return text
-
-    def _repl(match):
-        inner = match.group(1).strip().lower()
-        return match.group(0) if inner in _CANONICAL_TAGS else ""
-
-    return _BRACKET_ANY.sub(_repl, text)
+from modules.emotion_tags import strip_non_canonical as _strip_non_canonical_tags  # noqa: E402
+from modules import persona_registry as _persona_registry  # noqa: E402
 
 
 _EMOJI_RANGE = re.compile(
@@ -3196,8 +3175,12 @@ class Prompter:
             # Lux has her own past; Lumi's would have her claim her sister's.
             from modules import personas
             mine = personas.active_custom()
-            block = (shadow.lore_block(HOST.name) if shadow.active()
-                     else personas.backstory_block(mine, HOST.name) if mine else get_backstory_block())
+            if mine and not shadow.active():        # your own persona: her backstory, not Lumi's
+                block = personas.backstory_block(mine, HOST.name)
+            else:                                   # Lumi's or Lux's own past (pre_prompt hook)
+                block = _persona_registry.persona_transform(
+                    "lux" if shadow.active() else "lumi", "pre_prompt",
+                    {"host": HOST.name, "system": "", "want_lore": True}).get("lore_block", "")
             if block:
                 injections.append(block)
                 backstory_now = True

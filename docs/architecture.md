@@ -393,6 +393,38 @@ web chat: GET /api/cards, "cards_join" ─► drawn after the anchor message (ne
 An open chat tab counts as an approver, so an approval goes to its card instead of the terminal.
 After a restart a pending approval card shows as expired. `LUMI_CHAT_CARDS=0` turns cards off.
 
+### Persona transform hook (soul container)
+
+Each sister's prompt and reply pass through one hook in `modules/persona_registry.py`:
+`persona_transform(persona_id, stage, payload) -> payload`. The registry row decides what she
+gets (her `prompt_file`, label words, sister word), so Duo and the chat reply path have no
+`if speaker == "shadow"` branches for prompt, memory, label or tag handling.
+
+```
+caller (duo.persona / duo._messages / prompter gather_injections)
+   │  memory recalled first, in the caller (Chroma + HybridIndex; the hook never searches)
+   ▼
+persona_transform(id, "pre_prompt", {host, system?, memory_block?, want_lore?})
+   ├─ base_prompt   no "system": Lux = shadow.persona_prompt (LUX.md), Lumi = get_duo_base_prompt (cached)
+   ├─ memory_block  her recalled block after the prompt
+   └─ lore          want_lore: Lux = LUX_LORE.md, Lumi = profile backstory
+   ▼
+model call
+   ▼
+persona_transform(id, "post_response", {text, labels?, tags?})
+   ├─ drop_label    labels: her own "Lumi:" / "[Lux]:" opening (label_re)
+   └─ emotion_tags  tags: invented tags dropped, canonical ones listed in "emotions"
+   ▼
+duo.clean / prompter._clean_reply ─► history (shape unchanged)
+```
+
+Each step is `fn(entry, payload) -> payload`; `register_transform(id, stage, fn, first=False)`
+adds one for a persona, and a step that raises is skipped and logged. The hook is synchronous,
+makes no model calls, and the chain is timed: over 50 ms (`BUDGET_MS`) it logs a warning (only the
+first build after a profile change gets near that; warm runs take microseconds).
+`tests/test_persona_transform.py` holds a snapshot of the Duo and chat shapes from before the
+hook and a timing benchmark.
+
 ### Library RAG
 
 ```

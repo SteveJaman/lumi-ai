@@ -951,7 +951,7 @@ SPOKEN_CADENCE = (
 # Live prompt cache + persona save / reload (Phase 10.10)
 # =======================================================
 _PROMPT_CACHE = {"host": None, "prompt": None, "chat": None, "agent": None,
-                 "backstory": None}
+                 "backstory": None, "duo": None}
 
 
 def get_system_prompt(host_name=None):
@@ -966,6 +966,7 @@ def get_system_prompt(host_name=None):
     _PROMPT_CACHE["chat"] = None
     _PROMPT_CACHE["agent"] = None
     _PROMPT_CACHE["backstory"] = None
+    _PROMPT_CACHE["duo"] = None
     return prompt
 
 
@@ -994,6 +995,18 @@ def get_chat_system_prompt(host_name=None, agent=False):
         prompt = build_chat_system_prompt(host_name, examples=not agent)
         _PROMPT_CACHE[key] = f"{prompt}\n\n{AGENT_MODE_VOICE}" if agent else prompt
     return _PROMPT_CACHE[key]
+
+
+def get_duo_base_prompt(host_name=None):
+    """Lumi's persona without examples (her Duo base), cached like the chat prompt so the
+    persona hook (persona_registry.persona_transform) stays well under its 50 ms budget."""
+    if host_name is None:
+        host_name = HOST.name
+    if _PROMPT_CACHE["host"] != host_name or not _PROMPT_CACHE["prompt"]:
+        get_system_prompt(host_name)
+    if not _PROMPT_CACHE["duo"]:
+        _PROMPT_CACHE["duo"] = build_chat_system_prompt(host_name, examples=False)
+    return _PROMPT_CACHE["duo"]
 
 
 # Agent turns: the persona above says who she is; this says how she talks while she works,
@@ -1035,6 +1048,7 @@ def invalidate_prompt_cache():
     _PROMPT_CACHE["chat"] = None
     _PROMPT_CACHE["agent"] = None
     _PROMPT_CACHE["backstory"] = None
+    _PROMPT_CACHE["duo"] = None
 
 
 def reload_profile(host_name=None):

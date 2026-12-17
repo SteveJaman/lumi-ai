@@ -31,6 +31,11 @@ from modules import room_manager, shadow
 # Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
 NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
 _PAIR = ("lumi", "lux")
+
+
+def _other(speaker: str) -> str:
+    """Her sister's Duo key ("shadow" for Lumi, "lumi" for Lux)."""
+    return _reg.duo_key(_reg.other(speaker).id)
 _NAMES_RE = _reg.names_alternation(_PAIR)                       # "lumi|lux"
 
 
@@ -106,11 +111,11 @@ def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str
     t = _reg.normalize_names(text)
     pos = _reg.first_named(t, _PAIR)
     first_named = "shadow" if "lux" in pos and pos["lux"] < pos.get("lumi", 1 << 30) else "lumi"
-    fallback = [first_named, "shadow" if first_named == "lumi" else "lumi"]
+    fallback = [first_named, _other(first_named)]
     relay = _RELAY.search(t)
     if relay:
         told = "shadow" if relay.group(1).lower() == "lumi" else "lumi"   # the one asked to pass it on
-        order = [told, "lumi" if told == "shadow" else "shadow"]
+        order = [told, _other(told)]
         print(f"\033[90m[Duo] passed on; {' then '.join(NAMES[k] for k in order)} answer\033[0m")
         return order
     if _BOTH_OPENING.match(t) or _COMPARED.search(t):
@@ -129,7 +134,7 @@ def judge(text: str, model: str, chat_fn: Optional[Callable] = None) -> List[str
             return fallback
         first = "shadow" if str(got.get("first", "")).lower() == "lux" else "lumi"
         if not want[first]:
-            first = "lumi" if first == "shadow" else "shadow"
+            first = _other(first)
         order = [first] + [k for k in ("lumi", "shadow") if k != first and want[k]]
         print(f"\033[90m[Duo] both named; {' then '.join(NAMES[k] for k in order)} answer\033[0m")
         return order
@@ -150,7 +155,7 @@ def addressed_note(order: List[str], speaker: str = "lumi") -> str:
     """The line for her chat reply when you named who you were talking to ("" otherwise)."""
     if not order or speaker not in order:
         return ""
-    other = NAMES["lumi" if speaker == "shadow" else "shadow"]
+    other = NAMES[_other(speaker)]
     kind = "solo" if order == [speaker] else "second" if order[-1] == speaker and len(order) > 1 else ""
     return ADDRESSED_NOTE[kind].format(host=_host(), name=NAMES[speaker], other=other) if kind else ""
 
@@ -158,7 +163,7 @@ def addressed_note(order: List[str], speaker: str = "lumi") -> str:
 def second_answer(signals, model: str, speaker: str, asked: str, chat_fn: Optional[Callable] = None,
                   block: bool = False) -> None:
     """You named both and both answer: the second one answers you too, after her sister."""
-    other = NAMES["lumi" if speaker == "shadow" else "shadow"]
+    other = NAMES[_other(speaker)]
     host = _host()
     turns = [(speaker, f"{host} asked both of you: \"{asked[:300]}\". {other} has answered. Give {host} your "
                        f"own answer, and react to {other}'s if it fits.", room_manager.REPLY, "User")]
@@ -308,13 +313,9 @@ def strip_tics(line: str, speaker: str, signals, n: int = 4) -> str:
 
 
 def persona(speaker: str, host: str) -> str:
-    if speaker == "shadow":
-        base = shadow.persona_prompt(host)
-    else:
-        from constants import build_chat_system_prompt
-        base = build_chat_system_prompt(host, examples=False)
-    other = NAMES["lumi" if speaker == "shadow" else "shadow"]
-    return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} ({'your big sister' if speaker == 'shadow' else 'your little sister'}, a "
+    base = _reg.persona_transform(speaker, "pre_prompt", {"host": host})["system"]   # her own prompt file
+    other = NAMES[_other(speaker)]
+    return (f"{base}\n\nThis is a three-way conversation: {host}, you, and {other} (your {_reg.other(speaker).sibling}, a "
             f"separate voice). Speak only your own line as {NAMES[speaker]}. Never write {other}'s or "
             f"{host}'s lines. Talk to {other} directly, as \"you\": when the topic is which of you, "
             f"it means you and {other}, not {host}. Call {host} by name or \"they\". Every line below "
@@ -330,10 +331,9 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     the turn type's length (room_manager.LIMITS; an unknown type gets REPLY's)."""
     max_sentences, max_words = room_manager.LIMITS.get(turn) or room_manager.LIMITS[room_manager.REPLY]
     t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
-    own = r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "shadow" else r"lumi"
-    t = re.sub(rf"^\s*[\[*]*{own}[\]*]*\s*:\s*", "", t, flags=re.I)        # "Lumi:", "[Lumi]:"
+    t = _reg.persona_transform(speaker, "post_response", {"text": t, "labels": True})["text"]   # "Lumi:", "[Lumi]:"
     t = re.sub(r"^\s*\(you are (?:writing|generating) this line\)\s*", "", t, flags=re.I)
-    others = [re.escape(host), r"(?:lux|shadow(?:\s+lumi)?)" if speaker == "lumi" else r"lumi"]
+    others = [re.escape(host), _reg.other(speaker).label_re]
     who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = " ".join(t.split()).strip('"“” ')
@@ -373,16 +373,16 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 def _messages(speaker: str, signals, instruction: str, turn: str, target: str) -> list:
     host = _host()
     history = list(signals.history)
-    system = persona(speaker, host)
+    block = ""
     mem = getattr(signals, "memory", None)          # her own memories (and the shared facts)
     if mem is not None and hasattr(mem, "recall_block"):
-        try:
+        try:                                        # recalled here: the hook itself never searches
             query = "\n".join(str(m.get("content") or "") for m in history[-4:])
-            block = mem.recall_block("lux" if speaker == "shadow" else "lumi", query)
-            if block:
-                system += "\n\n" + block
+            block = mem.recall_block(_reg.persona_of(speaker), query)
         except Exception:
-            pass
+            block = ""
+    system = _reg.persona_transform(speaker, "pre_prompt",
+                                    {"host": host, "system": persona(speaker, host), "memory_block": block})["system"]
     from modules import autonomy                    # how she feels about her sister (Milestone 4)
     feel = autonomy.prompt_lines(speaker)
     if feel:
@@ -480,7 +480,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             # Her sister's phrase (or her opener) again: ask once for her own words, else cut those sentences.
             phrase = borrowed(line, signals, speaker)
             retry = messages + [{"role": "assistant", "content": line},
-                                {"role": "user", "content": f"\"{phrase}\" is {NAMES['shadow' if speaker == 'lumi' else 'lumi']}'s, "
+                                {"role": "user", "content": f"\"{phrase}\" is {NAMES[_other(speaker)]}'s, "
                                                             "not yours. Say it again entirely in your own words and your "
                                                             "own voice, starting differently."}]
             again = clean(getattr(chat_fn(retry), "content", "") or "", speaker, host, turn)
@@ -598,7 +598,7 @@ def echoes_last(line: str, signals, speaker: str) -> bool:
 def drop_self_address(line: str, speaker: str) -> str:
     """"Lumi, one moment?" from Lumi: she doesn't talk to herself. Her own name as the opening
     address is dropped (kept if nothing would be left)."""
-    own = r"(?:lux|shadow)" if speaker == "shadow" else r"lumi"
+    own = _reg.by_speaker(speaker).address_re
     m = re.match(rf"^\s*(?:hey\s+|oh\s+)?{own}\s*[,!?.:]+\s*", line or "", re.I)
     if not m:
         return line
@@ -698,19 +698,22 @@ def expand_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = 
 def _speak(signals, speaker: str, line: str) -> None:
     q = getattr(signals, "tts_queue", None)
     if q is not None:
-        q.put(shadow.voice_line(line, shadow.voice_id()) if speaker == "shadow" else line)
+        q.put(shadow.voice_line(line, shadow.voice_id()) if _reg.by_speaker(speaker).voice == "shadow" else line)
+
+
+_COLORS = {"lumi": "\033[95m", "lux": "\033[91m"}     # console colour of her lines
 
 
 def post(signals, speaker: str, line: str, speak: bool = True, to: str = "") -> dict:
     """to: the turn's target ("User", "Lumi", "Lux"), kept on the entry so later turns know
     who the line was for."""
-    color = "\033[91m" if speaker == "shadow" else "\033[95m"
+    color = _COLORS.get(_reg.persona_of(speaker), "\033[95m")
     print(f"\n\033[1m{color}{NAMES[speaker]}:\033[0m {line}")
     entry = {"role": "assistant", "content": line, "source": "duo"}
     if to in _TARGET_KEY:
         entry["to"] = _TARGET_KEY[to]
-    if speaker == "shadow":
-        entry["speaker"] = "shadow"
+    if _reg.by_speaker(speaker).speaker:            # Lux's lines carry her key; Lumi's carry none
+        entry["speaker"] = _reg.by_speaker(speaker).speaker
     signals.history.append(entry)
     save = getattr(signals, "save_history", None)
     if save:
@@ -767,7 +770,7 @@ def _pause(seconds: float, alive: Callable[[], bool]) -> bool:
 def _monologue(signals, speaker, model, instruction, chat_fn, target, alive):
     """A monologue streams: each sentence is shown and spoken as it's written, and the other one
     hears the first sentence at once (room_manager.ROOM.heard)."""
-    other = "lumi" if speaker == "shadow" else "shadow"
+    other = _other(speaker)
     state = {"entry": None}
 
     def on_sentence(sentence: str) -> None:
@@ -867,7 +870,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
         room.note_extra()
         said += 1
         if not banter and not stream and room.grant_clapback(speaker, line, turn, target):
-            other = "lumi" if speaker == "shadow" else "shadow"
+            other = _other(speaker)
             back = (other, clapback_instruction(NAMES[speaker], line), room_manager.SNIPE, NAMES[speaker])
             if i + 1 < len(turns) and turns[i + 1][0] == other:
                 turns[i + 1] = back                # her turn was coming anyway: make it the clap-back
@@ -907,9 +910,9 @@ def _back_and_forth(first: str, n: int) -> list:
     """n more turns, alternating from `first`, each answering the last line."""
     out, who = [], first
     for _ in range(n):
-        other = NAMES["lumi" if who == "shadow" else "shadow"]
+        other = NAMES[_other(who)]
         out.append((who, f"Answer {other}: argue, one-up, or turn it on {_host()}."))
-        who = "lumi" if who == "shadow" else "shadow"
+        who = _other(who)
     return out
 
 
@@ -1002,7 +1005,7 @@ def banter(signals, model: str, topic: str = "", lines: int = BANTER_LINES,
     turns = [("lumi", f"Start a conversation with Lux {about}.")]
     for i in range(1, max(2, lines)):
         who = "shadow" if i % 2 else "lumi"
-        other = NAMES["lumi" if who == "shadow" else "shadow"]
+        other = NAMES[_other(who)]
         ending = " Wrap it up with a last jab." if i == lines - 1 else ""
         turns.append((who, f"Reply to what {other} just said and push the conversation {about} further.{ending}"))
     _spawn((signals, model, turns, _start(), getattr(signals, "speech_epoch", 0), _users(signals), chat_fn), block,
@@ -1042,7 +1045,7 @@ def dead_air(signals, model: Optional[str] = None, chat_fn: Optional[Callable] =
     r = random.random() if roll is None else roll
     if first not in ("lumi", "shadow"):
         first = "lumi" if r < 0.5 else "shadow"
-    other = "shadow" if first == "lumi" else "lumi"
+    other = _other(first)
     host = _host()
     target = "User" if (r * 2) % 1 < room_manager.USER_SHARE else NAMES[other]
     opener = (first, room_manager.DEAD_AIR_TEXT.format(host=host, other=NAMES[other]), room_manager.REPLY, target)
