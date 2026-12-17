@@ -76,6 +76,11 @@ SmartScreen shows "Windows protected your PC" the first time (More info > Run an
 and Windows-only code (desktop automation, media sessions, clipboard and notification mirrors,
 window tracking) is imported inside the functions that use it, so Lumi's core starts on every
 OS. Those features aren't available on macOS or Linux yet; see `docs/cross-platform-plan.md`.
+`lumi_platform/` decides: one adapter per OS says what the device can do, start-up prints one
+`PLATFORM:` line naming what is off, and the Connections card lists the same lines.
+`pyproject.toml` has the same packages as install profiles (core, `voice`, `discord`, `avatar`,
+`desktop`, `gpu-cuda`, `dev`, `all`); the installers and the updater still use
+`requirements.txt`, and `tests/test_pyproject.py` keeps the two in step.
 
 `.github/workflows/platforms.yml` installs each commit that changes the installers or the
 requirements on Ubuntu, macOS and Windows the way a new user would, starts Lumi, and checks

@@ -24,9 +24,14 @@ conda create -n lumi python=3.11
 conda activate lumi
 
 pip install -r requirements.txt
-pip install -r requirements-dev.txt     # pytest, ruff, mypy
+pip install -e ".[dev]"                 # the test suite's extra packages (pyproject.toml)
 playwright install firefox
 ```
+
+Or pick features by install profile (`pyproject.toml`): `pip install -e .` is the core
+(chat, memory, web app, harness, tools); add `voice`, `discord`, `avatar`, `desktop`,
+`gpu-cuda`, or `all`, e.g. `pip install -e ".[voice,discord]"`. A start-up module whose extra
+isn't installed is switched off, and start-up says so in one `FEATURES:` line.
 
 ### Configure
 

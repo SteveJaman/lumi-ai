@@ -1,6 +1,17 @@
 # Plan: Lumi on (almost) every device
 
-Status: plan only. Nothing here is built yet.
+Status: step 1 started. Built so far:
+- `install.sh` / `install.ps1`, start at sign-in on all three OSes (Run key, launchd, systemd)
+  and Lite Mode for small devices (`docs/install-and-updates.md`, `docs/lite-mode.md`).
+- `requirements.txt` and `requirements.lock.txt` are UTF-8, with Windows-only packages marked.
+- `pyproject.toml` with the install profiles of section 2 (no per-platform uv locks yet).
+- `lumi_platform/`, the first capability layer of section 1: adapters for Windows, macOS and
+  Linux; desktop tools, the mute hotkey, the clipboard and notification watchers and the
+  phone relay's idle time ask it first; one `PLATFORM:` line at start-up and on the
+  Connections card. It is `lumi_platform`, not `platform`, because a top-level `platform`
+  package would hide Python's own `platform` module.
+- A core-only install (`pip install -e .`) starts on Linux: Discord, VTube Studio and the mic
+  are switched off with one `FEATURES:` line instead of an ImportError.
 
 ## Goal
 
@@ -20,7 +31,7 @@ OS keychain, tests on every platform, and versioned releases.
 Lumi is built for exactly one machine: Windows x64 with an NVIDIA GPU.
 - `requirements.lock.txt` pins `torch==2.5.1+cu121` (CUDA only), `pywin32`, `pywinauto`, `pycaw`
   and `keyboard` (Windows hooks).
-- Both requirements files are UTF-16, which pip and most tools don't read.
+- Both requirements files were UTF-16, which pip and most tools don't read (fixed).
 - Windows-only modules are imported at start-up:
   - `vtubeStudio` hotkeys
   - `windows_agent`

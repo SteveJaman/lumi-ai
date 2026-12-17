@@ -1,0 +1,130 @@
+# Lumi's install profiles (docs/cross-platform-plan.md, step 2 of "Install profiles").
+#
+#   pip install -e .                    core: chat, memory, web app, agent harness, tools
+#   pip install -e ".[voice,discord]"   add features by name
+#   pip install -e ".[all]"             everything requirements.txt installs
+#   pip install -e ".[all,dev]"         plus the test suite's packages
+#
+# This installs Lumi's packages only (Lumi runs from the checkout with `python main.py`; nothing
+# is copied into site-packages). requirements.txt still drives install.ps1, install.sh and the
+# updater; tests/test_pyproject.py keeps the two lists in step. The SDK is its own package
+# (sdk/pyproject.toml, `pip install ./sdk`).
+#
+# A feature whose extra isn't installed, or that this OS can't do yet, switches off at start-up
+# with one line instead of crashing (lumi_platform/, main.py `PLATFORM:` and `FEATURES:` lines).
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumi-ai"
+dynamic = ["version"]
+description = "Lumi: a local AI companion with voice, a VTuber avatar, games and tools"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    # Config and environment
+    "PyYAML>=6.0.0",
+    "python-dotenv>=1.0.0",
+    "ruamel.yaml>=0.18.0",
+    # Security
+    "argon2-cffi>=23.1.0",
+    # Web and async I/O
+    "requests>=2.31.0",
+    "aiohttp>=3.9.0",
+    "python-socketio>=5.11.2",
+    "websockets>=12.0",
+    # Agent tools and parsers
+    "ddgs>=9.0.0",
+    "pypdf>=4.0.0",
+    "python-docx>=1.1.0",
+    "numpy>=1.26.0",
+    "psutil>=5.9.0",
+    # Memory (vector DB) and her own browser
+    "chromadb>=0.5.0",
+    "playwright>=1.40.0",
+    # Screen capture and images (vision, Circle-to-Ask, the screenshot shelf)
+    "mss>=9.0.1",
+    "Pillow>=10.0.0",
+    # Location and time zone
+    "geopy>=2.4.0",
+    "timezonefinder>=6.5.0",
+    # Google Workspace (Calendar + Gmail); google-api-core 2.31+ needs requests>=2.33,
+    # which realtimetts (voice) refuses.
+    "google-api-core<2.31",
+    "google-api-python-client",
+    "google-auth-oauthlib",
+    "google-auth-httplib2",
+    # Transitive pins kept for resolver stability (chromadb's dependencies)
+    "numba~=0.59.1",
+    "opentelemetry-proto~=1.24.0",
+    "contourpy==1.2.1",
+    "umap-learn~=0.5.6",
+    "spacy~=3.7.5",
+]
+
+[project.optional-dependencies]
+# Named in the plan; the base dependencies are core, so this one adds nothing.
+core = []
+# Speech to text (local Whisper with VAD barge-in) and audio output. For CUDA Whisper install a
+# CUDA build of torch first (gpu-cuda), or pip resolves the CPU wheel.
+voice = [
+    "RealtimeSTT==0.3.7",
+    "faster-whisper>=1.0.0",
+    "pyaudio>=0.2.14",
+    "simpleaudio>=1.0.4",
+]
+# Discord text and voice (DAVE end-to-end encryption, voice receive).
+discord = [
+    "discord.py>=2.7.0",
+    "davey>=0.1.6",
+    "discord-ext-voice-recv>=0.5.2a179",
+    "faster-whisper>=1.0.0",
+]
+# VTube Studio avatars.
+avatar = [
+    "pyvts>=0.3.2",
+]
+# Desktop control: global hotkeys, window automation, media sessions and per-app volume.
+# Only Windows has an adapter today; elsewhere `keyboard` is installed but the hotkeys stay off.
+desktop = [
+    "keyboard>=0.13.5",
+    'pywinauto>=0.6.8; sys_platform == "win32"',
+    'pycaw; sys_platform == "win32"',
+    'winrt-runtime; sys_platform == "win32"',
+    'winrt-Windows.Media.Control; sys_platform == "win32"',
+    'winrt-Windows.Foundation; sys_platform == "win32"',
+    'winrt-Windows.Foundation.Collections; sys_platform == "win32"',
+]
+# NVIDIA GPUs. PyPI's Linux torch wheel is already a CUDA build; on Windows install from
+# https://download.pytorch.org/whl/cu121 (see requirements.txt). DirectML (Windows ARM) and
+# QNN (Snapdragon NPU) extras come with the Surface step of the plan.
+gpu-cuda = [
+    "torch",
+]
+# The test suite (pytest tests -q).
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "matplotlib",
+    "pandas",
+    "soundfile",
+    "pynput",
+    "nvidia-ml-py",
+]
+all = [
+    "lumi-ai[voice,discord,avatar,desktop]",
+]
+
+[project.urls]
+Homepage = "https://github.com/SteveJaman/lumi-ai"
+
+[tool.setuptools]
+# Nothing to install as a package: Lumi runs from the checkout.
+packages = []
+py-modules = []
+
+[tool.setuptools.dynamic]
+version = { attr = "constants.LUMI_VERSION" }

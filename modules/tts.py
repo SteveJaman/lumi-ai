@@ -43,7 +43,10 @@ try:
     HAS_PYAUDIO = True
 except ImportError:
     HAS_PYAUDIO = False
-    import simpleaudio as sa
+    try:
+        import simpleaudio as sa
+    except ImportError:          # voice extra not installed: no local speaker output
+        sa = None
 
 # Numpy speeds up envelope computation by ~10x. Not required.
 try:
@@ -695,6 +698,11 @@ class TTS:
 
                     p.terminate()
 
+                elif sa is None:
+                    if not getattr(self, "_no_player_said", False):
+                        self._no_player_said = True
+                        print('\033[90mTTS: no audio player here, so nothing plays on this PC '
+                              '(pip install -e ".[voice]").\033[0m')
                 elif backchannel:
                     sa.WaveObject.from_wave_file(io.BytesIO(audio_bytes)).play().wait_done()
                 else:

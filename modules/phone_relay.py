@@ -70,19 +70,9 @@ def topic(state_path: str = STATE) -> str:
 
 
 def idle_seconds() -> float:
-    """Seconds since the last keyboard/mouse input (Windows); 0 if unknown."""
-    try:
-        import ctypes
-
-        class LASTINPUTINFO(ctypes.Structure):
-            _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
-        info = LASTINPUTINFO()
-        info.cbSize = ctypes.sizeof(info)
-        if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
-            return max(0, (ctypes.windll.kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000.0
-    except Exception:
-        pass
-    return 0.0
+    """Seconds since the last keyboard/mouse input; 0 where this device can't tell (lumi_platform)."""
+    import lumi_platform
+    return lumi_platform.idle_seconds() or 0.0
 
 
 class PhoneRelay:

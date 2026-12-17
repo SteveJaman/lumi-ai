@@ -154,6 +154,10 @@ _monitor: Optional[Monitor] = None
 
 def install() -> None:
     global _monitor
+    import lumi_platform
+    if enabled() and not lumi_platform.feature_available("notification_mirror"):
+        print(f"[notifications] {lumi_platform.unavailable_reason('notification_mirror')}.")
+        return
     if enabled() and _monitor is None:
         _monitor = Monitor()
         _monitor.start()
