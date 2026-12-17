@@ -818,6 +818,8 @@ class SocketIOServer:
         job_tracker.register(r, self)           # /api/jobs* (host-only job tracker)
         from modules import lumi_browser
         lumi_browser.register(r, self)          # /api/browser* (host-only live view of Lumi's browser)
+        from modules import live_browser
+        live_browser.install_routes(r, self)    # v1.3 M4: /api/browser/live/input + chat-card stream
         from modules import duet_agent
         duet_agent.register(r, self)            # /api/duet* (host-only Tasks page: background tasks)
         from modules import chat_channels

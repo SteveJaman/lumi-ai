@@ -475,3 +475,18 @@ state on next boot.
 - [architecture.md](architecture.md) — where each config value is used
 - [data/README.md](../data/README.md) — what lives under `data/`
 - [`config/lumi.yaml`](#configlumiyaml) — the persona file, documented above
+
+## v1.3: live browser view
+
+Lumi's browser can show up as a card in the chat while she drives it. It is off by default.
+
+| Key | Default | What it does |
+|---|---|---|
+| `LUMI_LIVE_BROWSER` | `0` | `1` opens a `browser` chat card when the model uses `web_search`, `browse_url` or a `browser_*` tool, streams the page into it, and turns on the domain policy. `0`: nothing changes, no card, no frames. |
+| `LUMI_LIVE_BROWSER_FPS` | `3` | Most frames a second sent to the card (clamped 1 to 5). Frames go out only while a chat tab shows the card. |
+| `LUMI_LIVE_BROWSER_MAX_SESSION_MIN` | `15` | The live view closes this many minutes after it opened. The browser keeps its own 15 minute idle close. |
+
+`data/tasks/browser_domains.json` (made by you, optional): `{"allow": ["example.com"], "deny": ["bad.example"]}`.
+A name covers its subdomains. Deny always wins, also for redirects. A site on neither list asks first
+(an approval card, no "always allow"). Without the file, only `bing.com` and `wikipedia.org` are allowed.
+Local and private addresses stay refused whatever the lists say. See [duet.md](duet.md#live-browser-card).

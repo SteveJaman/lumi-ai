@@ -56,6 +56,7 @@ NEVER_ALWAYS_ALLOW = frozenset({
     "add_to_wishlist", "click_button", "ask_claude_code", "restart_crashed_game",
     "find_local_deals", "capture_screen_context", "fill_job_application",
     "share_memory",       # shared-memory approval (modules/shared_memory_gate.py): every one asks
+    "browser_domain", "browser_submit",   # live browser view (modules/live_browser.py): every one asks
 })
 # Plugin / MCP tools are unknown ahead of time: any whose name says it sends, deletes, writes,
 # pays or runs something always asks too.

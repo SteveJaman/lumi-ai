@@ -288,6 +288,12 @@ class LumiBrowser:
             if scheme in ("http", "https", "ws", "wss") and not host_allowed(host):
                 await route.abort("blockedbyclient")
                 return
+            if req.is_navigation_request():
+                from modules import live_browser
+                if live_browser.host_denied(host):      # v1.3 M4: the deny list also covers redirects
+                    self._note(f"blocked {host} (on your browser deny list)")
+                    await route.abort("blockedbyclient")
+                    return
             if self.guard and not request_allowed_when_guarded(req.method):
                 self.guard_blocks += 1
                 if req.is_navigation_request() or req.resource_type in ("document", "form"):
@@ -443,6 +449,7 @@ class LumiBrowser:
             raise BrowserError(f"Nothing on the page says \"{target}\".")
         before = self.page.url
         await loc.first.scroll_into_view_if_needed(timeout=5000)
+        await self._live_submit_gate(loc.first, f"click \"{target}\" (submits a form)")
         await loc.first.click(timeout=8000)
         try:
             await self.page.wait_for_load_state("domcontentloaded", timeout=8000)
@@ -454,6 +461,32 @@ class LumiBrowser:
         moved = f" Now on {self.page.url}." if self.page.url != before else ""
         return f"Clicked \"{target}\".{moved} Use browse_url or browser_read to read the page."
 
+    # v1.3 M4 (LUMI_LIVE_BROWSER=1): model typing never goes into password fields, and a click
+    # or Enter that submits a non-GET form asks first. Off: both are no-ops.
+    async def _live_password_gate(self, locator):
+        from modules import live_browser
+        if not live_browser.enabled():
+            return
+        if locator is not None:
+            is_pw = await locator.evaluate(live_browser.PASSWORD_JS)
+        else:
+            is_pw = await self.page.evaluate(f"() => ({live_browser.PASSWORD_JS})(document.activeElement)")
+        if is_pw:
+            self._note("refused to type into a password field")
+            raise BrowserError(live_browser.PASSWORD_REFUSAL)
+
+    async def _live_submit_gate(self, locator, what):
+        from modules import live_browser
+        if not live_browser.enabled():
+            return
+        if locator is not None:
+            submits = await locator.evaluate(live_browser.SUBMIT_CLICK_JS)
+        else:
+            submits = await self.page.evaluate(f"() => ({live_browser.SUBMIT_JS})(document.activeElement)")
+        if submits and not await live_browser.confirm_submit(what):
+            self._note(f"submit not approved: {what}")
+            raise BrowserError("The user didn't approve submitting this form, so nothing was sent.")
+
     async def _a_type(self, text, field, submit, who):
         self.busy = "Typing"
         self._note(f"type \"{str(text)[:60]}\"" + (" + Enter" if submit else ""), who)
@@ -463,6 +496,7 @@ class LumiBrowser:
                 box = self.page.get_by_label(field, exact=False)
             if await box.count() == 0:
                 raise BrowserError(f"No text box called \"{field}\".")
+            await self._live_password_gate(box.first)
             await box.first.fill(str(text), timeout=8000)
         else:
             focused = await self.page.evaluate(
@@ -473,8 +507,10 @@ class LumiBrowser:
                 if await box.count() == 0:
                     raise BrowserError("There's no text box on this page.")
                 await box.click(timeout=5000)
+            await self._live_password_gate(None)
             await self.page.keyboard.type(str(text), delay=15)
         if submit:
+            await self._live_submit_gate(None, "press Enter (submits a form)")
             await self.page.keyboard.press("Enter")
             try:
                 await self.page.wait_for_load_state("domcontentloaded", timeout=8000)
