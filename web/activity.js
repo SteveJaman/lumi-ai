@@ -31,6 +31,9 @@ const STYLE = `
 .act-appr { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 0; border-top:1px dashed var(--border); }
 .act-appr:first-of-type { border-top:0; }
 .act-appr code { font-size:12px; }
+.act-appr .btn { min-height:44px; min-width:44px; }
+.act-appr .btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.act-appr-text { flex-basis:100%; white-space:pre-wrap; font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
 .act-list { list-style:none; margin:0; padding:0; display:grid; gap:4px; font-size:13px; }
 .act-list li { display:flex; gap:8px; justify-content:space-between; }
 .act-bar { height:4px; border-radius:2px; background:var(--border); overflow:hidden; margin-top:3px; }
@@ -769,7 +772,9 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       for (const r of approvals) {
         const row = el('div', 'act-appr');
         row.appendChild(el('code', '', r.tool));
-        row.appendChild(el('span', 'act-muted', (r.preview || '').slice(0, 140)));
+        // A shared-memory card is read in full: who wants to write, what, and who could read it.
+        if (r.tool === 'share_memory') row.appendChild(el('div', 'act-appr-text', (r.preview || '').slice(0, 1200)));
+        else row.appendChild(el('span', 'act-muted', (r.preview || '').slice(0, 140)));
         const btn = (label, decision, cls) => {
           const b = el('button', `btn btn-sm ${cls || ''}`, label);
           b.onclick = () => {

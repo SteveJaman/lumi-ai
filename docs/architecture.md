@@ -349,6 +349,28 @@ per-user. The reflection pass routes through `chat_sync` with
 `think=False` and `FAST_MODEL_NAME`, so cloud providers work for
 background tasks transparently.
 
+### Shared memory approval
+
+Private memories (each sister's own collection) are written straight away. A write to a store both
+sisters read waits for you (`modules/shared_memory_gate.py`, rules in [security.md](security.md)):
+
+```
+reflection (both sisters spoke) ─► relation candidates ─► self-echo filter ─► dropped (logged)
+                                                                │ kept
+                                                                ▼
+              worker thread: shared_memory_gate.ask("relational", text, readers=[lumi, lux])
+                                                                │
+                      hitl_server.ask_or_defer_threadsafe("share_memory", card text)
+                                                                │
+                 Activity feed / Pipeline / Island / phone relay card: Approve or Deny
+                                                                │
+          approve ─► save_relation writes once     deny / timeout / no window ─► nothing written
+                                                                │
+                                        data/tasks/shared_memory_decisions.jsonl
+```
+
+`add_shared_fact` goes through the same gate. `LUMI_SHARED_MEMORY_APPROVAL=0` skips it.
+
 ### Library RAG
 
 ```

@@ -43,6 +43,7 @@ import chromadb
 
 from modules.rag import HybridIndex
 from modules import persona_registry as _reg
+from modules import shared_memory_gate
 import requests
 import json
 import uuid
@@ -653,8 +654,10 @@ class Memory(Module):
         return "|".join(pair)
 
     def save_relation(self, pair, kind: str, text: str, views=None, source: str = "reflection",
-                      strength: float = 0.5) -> str:
-        """Store one relational memory. views: {persona: her own version} (optional)."""
+                      strength: float = 0.5, writer: str = "") -> str:
+        """Store one relational memory (both sisters read it, so the user approves it first:
+        modules/shared_memory_gate.py). views: {persona: her own version} (optional).
+        Returns its id, or "" when it wasn't approved (nothing written)."""
         key = self._pair_key(pair)
         kind = (kind or "").strip().lower()
         if kind not in RELATION_KINDS:
@@ -674,6 +677,11 @@ class Memory(Module):
                 raise ValueError(f"{p} isn't in this relation.")
             if str(view or "").strip():
                 meta[f"view_{p}"] = str(view).strip()[:400]
+        decision = shared_memory_gate.ask(
+            "relational", text[:400], members, writer=writer or "Lumi and Lux", kind=kind,
+            views={p: meta[f"view_{p}"] for p in members if meta.get(f"view_{p}")}, source=source)
+        if not shared_memory_gate.allows(decision):
+            return ""
         rid = str(uuid.uuid4())
         self.relational_collection.upsert(ids=[rid], documents=[text[:400]], metadatas=[meta])
         if self.relational_collection.count() > RELATION_MAX:
@@ -788,9 +796,10 @@ class Memory(Module):
             except (TypeError, ValueError):
                 strength = 0.5
             try:
-                self.save_relation(("lumi", "lux"), kind, text, views={p: v for p, v in views.items() if v},
-                                   source=f"reflection:{self.session_id}", strength=strength)
-                stored += 1
+                if self.save_relation(("lumi", "lux"), kind, text, views={p: v for p, v in views.items() if v},
+                                      source=f"reflection:{self.session_id}", strength=strength,
+                                      writer="Lumi and Lux (their reflection)"):
+                    stored += 1
             except Exception as e:
                 print(f"MEMORY: relation not stored: {e}")
         return stored
@@ -822,11 +831,15 @@ class Memory(Module):
         except Exception as e:
             print(f"MEMORY: shared facts unavailable: {e}")
 
-    def add_shared_fact(self, fact: str, fact_id: str = "") -> str:
-        """A core fact both sisters read (they never write here themselves)."""
+    def add_shared_fact(self, fact: str, fact_id: str = "", writer: str = "Lumi") -> str:
+        """A core fact both sisters read. The user approves it first (an approval card,
+        modules/shared_memory_gate.py); returns its id, or "" when not approved."""
         fact = (fact or "").strip()
         if not fact:
             raise ValueError("Empty fact.")
+        decision = shared_memory_gate.ask("shared_facts", fact, PERSONAS, writer=writer, source="add_shared_fact")
+        if not shared_memory_gate.allows(decision):
+            return ""
         fid = fact_id or str(uuid.uuid4())
         self.shared_collection.upsert(
             ids=[fid], documents=[fact],
@@ -1151,7 +1164,11 @@ class Memory(Module):
                 None, lambda: chat_sync(model, [{"role": "user", "content": prompt}], think=False,
                                         keep_alive=keep_alive,
                                         options={"temperature": 0.3, "num_predict": 300, "num_ctx": 8192}))
-            return self._store_extracted_relations(resp.content, sister_lines, user_lines) if resp.content else 0
+            if not resp.content:
+                return 0
+            # In a worker thread: each shared write waits on the user's approval card.
+            return await asyncio.get_running_loop().run_in_executor(
+                None, self._store_extracted_relations, resp.content, sister_lines, user_lines)
         except Exception as e:
             print(f"MEMORY: Error during relation reflection: {e}")
             return 0

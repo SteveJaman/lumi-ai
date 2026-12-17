@@ -91,6 +91,7 @@ to keep a 14B local model on track.
 - [x] Local models through Ollama, with a model roster that routes each message
 - [x] Cloud models by choice: OpenAI, Anthropic, Gemini, Groq, OpenRouter
 - [x] Long-term memory and a file library with hybrid vector and keyword search
+- [x] Asks before sharing: a memory both sisters would read waits for your approval card
 - [x] Live lookups and news for questions that need fresh facts
 - [x] Agent harness: persistent task list, subagents, hooks, workflows
 - [x] Hands coding tasks to your Claude Code, with your approval

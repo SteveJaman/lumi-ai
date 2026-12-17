@@ -163,6 +163,31 @@ Known gaps, tracked in [known-limitations.md](known-limitations.md):
 signs you out), and revoking a session does not disconnect a socket.io
 connection that session already opened.
 
+## Shared memory approval
+
+Lumi and Lux each keep private memories. Two stores are read by both of them: the shared core
+facts (`shared_facts`) and the relational memories between the sisters (`relational_memories`).
+Since 1.2, nothing is written to either without your approval (`modules/shared_memory_gate.py`).
+
+- **What asks.** Every relational memory the reflection extracts (`Memory.save_relation`) and every
+  shared core fact (`Memory.add_shared_fact`). The one exception is your own name, copied from your
+  profile at start-up (`_seed_shared`), because no character wrote it.
+- **What never asks.** Each sister's private memories (`save_memory`) and curiosity notes, which belong
+  to one sister. Pruning old relations and their `last_used` bookkeeping are housekeeping, not new content.
+- **The card.** It's a normal approval request through the HITL server, tool name `share_memory`, so it
+  shows wherever approvals show: Activity feed, Pipeline page, Island and phone relay. It says who wants
+  to write ("Lumi and Lux (their reflection)"), what would be shared (the text and each sister's own
+  version) and who could read it. It never offers "Always allow".
+- **Default deny.** Only Approve writes. Deny, the timeout (`LUMI_SHARED_MEMORY_APPROVAL_TIMEOUT_S`,
+  default 300 s), no approval window open, or a failing window all write nothing, in the shared store or
+  either private collection. The self-echo filter (`discarded_self_reflection`) still runs first, so a
+  memory it throws away never reaches a card.
+- **Logged.** Every decision (`approve`, `deny`, `no_answer`) goes to
+  `data/tasks/shared_memory_decisions.jsonl` with the store, kind, writer, readers and text.
+- **Off switch.** `LUMI_SHARED_MEMORY_APPROVAL=0` writes shared memories without asking (the behaviour
+  before 1.2). Tests run with it off, except `tests/test_shared_memory_approval.py`.
+- **Never blocks a reply.** The reflection waits for the card in a worker thread, so chat keeps going.
+
 ## Stage, streaming and singing
 
 - **Stream chat is untrusted.** Viewer messages go to one tools-free call, wrapped as data. They never
