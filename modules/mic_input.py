@@ -90,6 +90,8 @@ class MicInput(Module):
         """The wake word gate while LUMI_WAKE_WORD=1, else None (and everything below is the old behaviour)."""
         if not wake_word.enabled():
             return None
+        if getattr(self.signals, "call_active", False):    # in a call (modules/call_mode.py) the mic is open: no wake word
+            return None
         gate = self.__dict__.get("wake")
         if gate is None:
             gate = self.wake = wake_word.attach(self.signals)

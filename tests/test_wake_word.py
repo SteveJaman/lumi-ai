@@ -389,3 +389,15 @@ def test_install_routes_pushes_state_changes_to_every_tab(on):
     assert routes == ["/api/wake"]
     mic_gate.arm("lumi")
     assert pushed and pushed[-1][0] == "wake_state" and pushed[-1][1]["state"] == "listening"
+
+
+def test_in_a_call_the_wake_word_does_not_gate(on):
+    """Call mode (modules/call_mode.py) keeps the mic open: no "Hey Lumi" needed mid-call."""
+    sig = _sig(speaking=False)
+    mic = _mic(sig)
+    mic.wake = ww.attach(sig)
+    assert mic._wake_gate() is not None
+    sig.call_active = True
+    assert mic._wake_gate() is None
+    sig.call_active = False
+    assert mic._wake_gate() is not None

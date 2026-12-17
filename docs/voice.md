@@ -30,6 +30,7 @@ How it behaves:
   `wake_state`. The web chat shows a pill in the status row: "Say 'Hey Lumi'", "Listening...
   (Lumi)", or "Wake word unavailable" with the reason under it. The pill is a button (Enter or
   Space shows what it means) and is 44 px tall on phones.
+* **In a call** (`!call`, call mode below) the wake word does not gate: the mic is open for the whole call.
 * **Mic muted or paused** (the `\` hotkey, or you are in her Discord channel): nothing is heard,
   as before.
 
