@@ -18,7 +18,7 @@ def test_every_mapped_emotion_is_one_the_engine_knows():
 
 
 def test_a_drag_leans_her_and_never_makes_her_speak():
-    gate = at.TouchGate()
+    gate = at.TouchGate(cooldown_s=0)
     for i, zone in enumerate(at.ZONES):
         r = at.on_avatar_interact(zone, "drag", 10.0 + i * 5, gate=gate)
         assert r.flinch == {"lean": 0.3} and r.say is False and r.emotion is None
@@ -31,20 +31,20 @@ def test_unknown_zone_or_action_is_ignored():
 
 
 def test_an_unmapped_pair_does_not_use_up_the_zone_cooldown():
-    gate = at.TouchGate()
+    gate = at.TouchGate()                                                      # per-avatar default
     assert at.on_avatar_interact("ear", "pat", 0.0, gate=gate) is None       # no rule for ear pats
     assert at.on_avatar_interact("ear", "poke", 0.1, gate=gate) is not None  # the zone is still free
 
 
 def test_a_zone_cools_down_then_reacts_again():
-    gate = at.TouchGate()
+    gate = at.TouchGate(cooldown_s=0)                                         # the old per-zone rule
     assert at.on_avatar_interact("head", "pat", 0.0, gate=gate) is not None
     assert at.on_avatar_interact("head", "poke", 1.0, gate=gate) is None      # within 2 s
     assert at.on_avatar_interact("head", "poke", 2.5, gate=gate) is not None
 
 
 def test_speech_is_rate_limited_across_zones():
-    gate = at.TouchGate()
+    gate = at.TouchGate(cooldown_s=0)
     first = at.on_avatar_interact("head", "pat", 0.0, gate=gate)
     second = at.on_avatar_interact("body", "poke", 5.0, gate=gate)
     assert first.say is True and second.say is False                          # still reacts, doesn't talk

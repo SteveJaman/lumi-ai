@@ -85,6 +85,9 @@ All optional. `0` turns a feature off.
 | `LUMI_CHAT_CARDS` | Approval, agent-task, timer and screen-look cards in the web chat (default on) |
 | `LUMI_SHARED_MEMORY_APPROVAL` | Approval card before a memory both sisters read is saved (default on; `0` saves without asking, see [security.md](security.md#shared-memory-approval)) |
 | `LUMI_SHARED_MEMORY_APPROVAL_TIMEOUT_S` | Seconds a shared-memory card waits before it counts as no (default 300). Not an on/off key |
+| `LUMI_TOUCH_COOLDOWN_S` | Seconds between touch reactions on one avatar (default 20; each avatar has its own, shared by her VTS and web faces). `0` goes back to the old one-reaction-per-zone-every-2-s rule. Touches during a reply are always ignored |
+| `LUMI_SPEAKING_PROFILE` | Speaking profile: sway eases out and eye contact eases in while she talks, and back after (default on; `0` is the old instant switch) |
+| `LUMI_FOLLOW_SPEECH` | Avatars whose head nods with their own words: `lumi`, `lux`, `lumi,lux` or `all` (default none; `0` none, over `follow_speech` in `VTS_AVATARS`) |
 | `LUMI_TOM` | Each sister's state file, feelings about her sister and game events (off in tests) |
 | `LUMI_CONTINUATION_S` / `LUMI_HOLD_REPLY_S` | Split speech: seconds (default 2.5 / 1.5) in which more speech continues your turn / a trailing-off final holds her reply. Not an on/off key |
 | `LUMI_BARGE_IN_COMMIT_MS` | Milliseconds of voiced words before barge-in stops her (default 1200) |

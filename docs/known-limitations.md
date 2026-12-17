@@ -235,3 +235,15 @@ Everything else here is architectural.
 * **VTS multi-item fabrications.** If a user asks Lumi to change several
   appearance items at once, she may claim to have done all of them after
   only calling one tool. Low priority.
+
+## Avatar touch and speaking profile (v1.2)
+
+* **The touch cooldown is per avatar.** Lumi and Lux each have one
+  cooldown (`LUMI_TOUCH_COOLDOWN_S`, 20 s), shared by that sister's VTube
+  Studio face and her web face. Tapping Lumi doesn't use up Lux's, so with
+  both on screen you can get one reaction from each within the cooldown.
+* **Touches while she talks are dropped, not queued.** A tap during any
+  reply does nothing and doesn't start the cooldown; tap again after.
+* **Touch comes only from the web face.** VTube Studio sends no click events
+  to plugins, so a touch starts on the web Stage or the fallback panel; her
+  running VTS model then plays the same reaction.

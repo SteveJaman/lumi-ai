@@ -425,6 +425,28 @@ first build after a profile change gets near that; warm runs take microseconds).
 `tests/test_persona_transform.py` holds a snapshot of the Duo and chat shapes from before the
 hook and a timing benchmark.
 
+### Touch policy and speaking profile
+
+Touch (`modules/avatar_touch.py`): a tap or drag on her web face (`avatar_touch` socket event)
+goes through her avatar's one gate (`gate_for("lumi"|"lux")`), shared by her VTube Studio
+controller and her web fallback face (`VtubeStudio.touch`, borrowed by `StageMotion`). One
+reaction per avatar every `LUMI_TOUCH_COOLDOWN_S` (20 s; `0` = the old per-zone 2 s rule), and
+nothing at all while a reply is playing (`signals.AI_speaking`): the touch is dropped without
+using the cooldown, so it never cuts into her line. A reaction the web face allowed is also
+played on her running VTS controller (`controller_for`, no fallback to Lumi's).
+
+Speaking profile (`VtubeStudio.compute_frame`, so VTS and the web fallback alike):
+
+```
+speaking ──► w eases 0→1 (tau 0.25 s)      not speaking ──► w eases 1→0 (tau 0.6 s)
+head sway amount × (1 − 0.6·w)             Perlin sway keeps running underneath
+eye glances × (1 − 0.5·w)                  saccades and blinks unchanged (still their own layers)
+Follow speech (per avatar): head pitch += 3° · (mouth − 0.3) · w
+```
+
+`LUMI_SPEAKING_PROFILE=0` is the old instant switch (sway × 0.85 while speaking).
+`LUMI_FOLLOW_SPEECH` or `follow_speech` in `constants.VTS_AVATARS` turns the nod on per avatar.
+
 ### Library RAG
 
 ```

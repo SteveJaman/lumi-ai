@@ -3481,6 +3481,14 @@ class SocketIOServer:
             motion = self._stage_motion_lux if lux else self._stage_motion
             reaction = motion.touch(str(data.get("zone", "")), str(data.get("action", "")))
             if reaction is not None:
+                from modules import vtubeStudio as _vts      # her VTS face reacts too (same gate, no second check)
+                mods = self.modules.values() if isinstance(self.modules, dict) else self.modules
+                ctl = _vts.controller_for(list(mods or ()), "lux" if lux else "lumi")
+                if ctl is not None:
+                    try:
+                        ctl.apply_touch(reaction)
+                    except Exception:
+                        pass
                 from modules import mood_engine
                 action = str(data.get("action", ""))
                 if action == "poke":

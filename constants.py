@@ -1135,8 +1135,10 @@ DISCORD_CHANNEL_ID = 1510318434251046912
 # Plugin". If Lux's isn't running, it says so once and her lines move Lumi's avatar.
 # LUMI_VTS_LUX=0 turns Lux's controller off.
 VTS_AVATARS = {
-    "lumi": {"port": 8001, "token": "vtubeStudio_token.txt", "plugin": "Lumi VTS Plugin", "enabled": True},
-    "lux": {"port": 8002, "token": "vts_lux_token.txt", "plugin": "Lux VTS Plugin", "enabled": True},
+    "lumi": {"port": 8001, "token": "vtubeStudio_token.txt", "plugin": "Lumi VTS Plugin", "enabled": True,
+             "follow_speech": False},
+    "lux": {"port": 8002, "token": "vts_lux_token.txt", "plugin": "Lux VTS Plugin", "enabled": True,
+            "follow_speech": False},
 }
 VTUBE_MIC_POSITION = {"x": 0.0, "y": 0.0, "size": 1.0, "rotation": 0.0}
 VTUBE_MODEL_POSITIONS = {

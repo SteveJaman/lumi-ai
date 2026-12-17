@@ -150,6 +150,14 @@ def _usable(m) -> bool:
     return m.__class__.__name__ == "VtubeStudio" and getattr(m, "enabled", False) and hasattr(m, "API")
 
 
+def controller_for(modules, avatar: str):
+    """Exactly this avatar's running controller, or None (no fallback to Lumi's)."""
+    for m in (modules or ()):
+        if _usable(m) and getattr(m, "persona", "lumi") == avatar:
+            return m
+    return None
+
+
 def pick(modules, who: str = "lumi"):
     """The controller for whoever says this line: hers if it's running, else
     Lumi's (one-avatar setups move Lumi's model for Lux too, as before)."""
@@ -579,6 +587,35 @@ YAWN_CHANNELS = {"bly": 0.25, "bry": 0.25, "blf": 0.1, "brf": 0.1, "eye_open": -
 # ===============================================================
 MOTION_HZ = 60              # frame computation rate
 MAX_PARAM_FPS = 60          # hard cap on injection frames sent to VTS
+
+# Speaking profile (v1.2): while she talks, lip-sync and eye contact take over from the idle
+# sway, blended in and out over a few frames instead of switching. Blinks and saccades stay.
+SPEAK_RISE_TAU_S = 0.25     # idle -> speaking blend time constant
+SPEAK_FALL_TAU_S = 0.6      # speaking -> idle: a slower settle back into the sway
+SPEAK_SWAY_DAMP = 0.6       # sway kept while fully speaking: 1 - 0.6 = 40%
+SPEAK_EYE_CONTACT = 0.5     # how far eye glances shrink toward the camera while speaking
+FOLLOW_SPEECH_NOD = 3.0     # degrees of head pitch per unit mouth opening ("Follow speech")
+
+
+def speaking_profile_on() -> bool:
+    """LUMI_SPEAKING_PROFILE=0 goes back to the old switch (85% sway while speaking)."""
+    return os.environ.get("LUMI_SPEAKING_PROFILE", "1").strip().lower() not in ("0", "false", "off", "no")
+
+
+def follow_speech(avatar: str) -> bool:
+    """The avatar's "Follow speech" flag: her head nods with her own words. LUMI_FOLLOW_SPEECH
+    (comma list of avatars, "all", or "0"/"none") wins over VTS_AVATARS[avatar]["follow_speech"]."""
+    raw = os.environ.get("LUMI_FOLLOW_SPEECH")
+    if raw is not None and raw.strip():
+        want = {w.strip().lower() for w in raw.split(",") if w.strip()}
+        if want & {"0", "none", "off", "false"}:
+            return False
+        return "all" in want or (avatar or "lumi").lower() in want
+    try:
+        from constants import VTS_AVATARS
+        return bool((VTS_AVATARS.get(avatar or "lumi") or {}).get("follow_speech", False))
+    except Exception:
+        return False
 OVERRIDE_HOLD_S = 1.0       # API-injected values stay in the frame this long
 RECONNECT_BACKOFF_S = (2, 4, 8, 15, 30)
 MODEL_CHECK_S = 3.0          # how often to ask VTS which model is loaded (Lumi <-> Lux swaps)
@@ -788,6 +825,7 @@ class VtubeStudio(Module):
         self._body = [0.0, 0.0, 0.0]
         self._brow_current = [0.0, 0.0, 0.0, 0.0]
         self._overrides = {}                 # param id -> (value, expires_at)
+        self._speak_w = 0.0                  # speaking profile blend, 0 idle .. 1 speaking
 
         self._head_names = None
         self._extra_names = None
@@ -1297,6 +1335,28 @@ class VtubeStudio(Module):
     def set_mouth_open(self, value):
         self._mouth.set_target(value, self._mouth._t_form)
 
+    # ---- touch (v1.2 touch policy, modules/avatar_touch.py) ----
+    def _reply_playing(self):
+        """A reply is being spoken (any sister): a touch never interrupts it."""
+        return bool(getattr(self.signals, "AI_speaking", False))
+
+    def touch(self, zone, action, now=None):
+        """A tap or drag on her face: the reaction (avatar_touch.Reaction) or None when her
+        cooldown (shared with her other face) is running or a reply is playing."""
+        from modules import avatar_touch
+        now = time.time() if now is None else now
+        reaction = avatar_touch.on_avatar_interact(
+            zone, action, now, gate=avatar_touch.gate_for(getattr(self, "persona", "lumi")),
+            speaking=self._reply_playing())
+        self.apply_touch(reaction, now)
+        return reaction
+
+    def apply_touch(self, reaction, now=None):
+        """Play a reaction already allowed by her gate (her other face reacting too)."""
+        if reaction is not None and reaction.emotion:
+            now = time.time() if now is None else now
+            self._emotion.trigger(reaction.emotion, VtubeStudio.emotion_channels(reaction.emotion), now)
+
     def set_mouth_shape(self, open_, form=0.0):
         self._mouth.set_target(open_, form)
 
@@ -1423,6 +1483,13 @@ class VtubeStudio(Module):
         t = now - self._session_start
         dt = max(0.0, min(0.1, now - self._last_frame_t))
         self._last_frame_t = now
+        profile = speaking_profile_on()
+        if profile:
+            tau = SPEAK_RISE_TAU_S if speaking else SPEAK_FALL_TAU_S
+            self._speak_w = vm.approach(getattr(self, "_speak_w", 0.0), 1.0 if speaking else 0.0, dt, tau)
+        else:
+            self._speak_w = 1.0 if speaking else 0.0
+        w = self._speak_w
 
         # ---- what the pipeline is doing ----
         pose, reading = vm.pose_from_snapshot(self._agent_snapshot, now)
@@ -1453,7 +1520,8 @@ class VtubeStudio(Module):
         pa = self._persona.update(now, dt, busy=speaking or self._emotion.tag is not None)
 
         # ---- head ----
-        amount = pb.sway * (0.85 if speaking else 1.0) * (1.0 + 0.3 * max(0.0, arousal))
+        talk_damp = (1.0 - SPEAK_SWAY_DAMP * w) if profile else (0.85 if speaking else 1.0)
+        amount = pb.sway * talk_damp * (1.0 + 0.3 * max(0.0, arousal))
         if self._is_idle:
             amount *= max(0.4, 1.0 - (now - self._idle_start_time) * 0.03)
         if sleepy:
@@ -1475,11 +1543,16 @@ class VtubeStudio(Module):
         gx, gy = self._gaze.value(t, gaze_mode, lively=arousal > 0.45)
         if gaze_mode in ("idle", "attentive"):       # side-eye only when nothing holds her gaze
             gx = max(-1.0, min(1.0, gx + pa["gaze_x"]))
+        if profile and w > 0.0:                  # eye contact: glances shrink toward the camera
+            gx *= 1.0 - SPEAK_EYE_CONTACT * w
+            gy *= 1.0 - SPEAK_EYE_CONTACT * w
         if yawn:
             gy += 0.4 * yawn
 
         # ---- mouth: visemes + emotion smile + yawn ----
         mo, mf = self._mouth.update(dt, speaking)
+        if profile and w > 0.0 and follow_speech(getattr(self, "persona", "lumi")):
+            hy += FOLLOW_SPEECH_NOD * (mo - 0.3) * w     # her head nods with her own words
         mouth_open = max(mo, 0.95 * yawn)
         smile = em["smile"] + pa["smile"]
         form = (smile * 0.6 if speaking else smile) + mf * 0.7 - 0.3 * yawn

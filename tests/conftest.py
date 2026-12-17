@@ -191,3 +191,13 @@ def _own_pet_settings(tmp_path, monkeypatch):
     """Tests never read or write your Floating Lumi switch (data/tasks/pet_settings.json)."""
     from modules import desktop_pet
     monkeypatch.setattr(desktop_pet, "SETTINGS_PATH", str(tmp_path / "pet_settings.json"))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_touch_gates():
+    """Every test starts with no avatar touch cooldown running (modules/avatar_touch.gate_for
+    keeps one gate per avatar for the whole process)."""
+    from modules import avatar_touch
+    avatar_touch.reset_gates()
+    yield
+    avatar_touch.reset_gates()

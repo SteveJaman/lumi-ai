@@ -10,7 +10,8 @@ runs.
 
     StageMotion(signals).frame()           {Live2D param id: value}, for this instant
     StageMotion(signals).touch(zone, action) -> avatar_touch.Reaction | None
-        the reaction's emotion is applied to the motion engine right away.
+        the reaction's emotion is applied to the motion engine right away. Same policy as the
+        VTS face (VtubeStudio.touch): one gate per avatar, nothing while a reply plays.
 
 Costs nothing while nothing is subscribed: socketIO only asks for frames while a
 Stage is open.
@@ -42,6 +43,9 @@ class StageMotion:
     _compute_brows = VtubeStudio._compute_brows
     _compute_arms = VtubeStudio._compute_arms
     _gaze_mode = VtubeStudio._gaze_mode
+    touch = VtubeStudio.touch                     # one touch policy for both faces (avatar_touch.gate_for)
+    apply_touch = VtubeStudio.apply_touch
+    _reply_playing = VtubeStudio._reply_playing
 
     def __init__(self, signals, persona: str = "lumi"):
         self.signals = signals
@@ -54,7 +58,6 @@ class StageMotion:
         self._mouth_name = CUBISM_MOUTH
         self._smile_name = CUBISM_SMILE
         self._breath_name = CUBISM_BREATH
-        self._gate = avatar_touch.TouchGate()
 
     def frame(self, now: Optional[float] = None) -> Dict[str, float]:
         now = time.time() if now is None else now
@@ -70,9 +73,7 @@ class StageMotion:
             return True
         return self.persona == "lumi" and self.alone()
 
-    def touch(self, zone: str, action: str, now: Optional[float] = None):
-        now = time.time() if now is None else now
-        reaction = avatar_touch.on_avatar_interact(zone, action, now, gate=self._gate)
-        if reaction is not None and reaction.emotion:
-            self._emotion.trigger(reaction.emotion, VtubeStudio.emotion_channels(reaction.emotion), now)
-        return reaction
+    @property
+    def _gate(self):
+        """Her avatar's one touch gate, shared with her VTube Studio face."""
+        return avatar_touch.gate_for(self.persona)
