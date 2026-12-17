@@ -15,7 +15,7 @@ what a Claude Code session needs to work on the repo cold. Read it fully before 
   `C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests -q -p no:cacheprovider -rfE`
 - Pre-harness baseline (recorded in `data/tasks/baseline_tests.txt`): **829 passed,
   1 failed**. The harness added `tests/test_harness_*.py` and `tests/test_mode_shapes.py`.
-- Current count, after the harness merge: **2644 passed, 1 failed**.
+- Current count, as of v1.1.2 (2026-12-15): **2684 passed, 1 failed**.
   The one known failure is `tests/test_agent_tools.py::test_safe_path_rejects_absolute_outside_root`
   (`/etc/passwd` doesn't raise on Windows). It is pre-existing; it does not block commits.
 

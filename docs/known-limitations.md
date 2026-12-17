@@ -18,7 +18,10 @@ Everything else here is architectural.
   frames during DAVE session boundaries. Any frame arriving during a key
   rotation or a speaker's join transition is dropped by the receiving
   session. This is an inherent property of the E2EE protocol and cannot
-  be fixed at the application layer.
+  be fixed at the application layer. Since v1.0.1 the decryptor follows the
+  connection's current DAVE session, so a re-key no longer leaves her deaf;
+  the drop rate is in `!voice_stats` (`dave_frame_drop_pct`), and windows
+  with 5% drops or more are logged.
 
 * **Barge-in cuts mid-word:** Talking over Lumi stops her (the local mic,
   Discord voice, or hold-to-talk in the web chat), including the reply she
@@ -48,21 +51,33 @@ Everything else here is architectural.
   during gateway hiccups, the roster will be stale for a few seconds
   until the next update.
 
-* **Strict no-reconnect rule:** Disconnecting and reconnecting the voice
-  client at runtime leaves the DAVE session out of sync with the sink's
-  SSRC mapping, causing the bot to silently go deaf. If voice receive
-  fails, the entire process must be restarted. No runtime reconnect
-  logic should be added to `modules/discordClient.py`.
+* **Reconnects are a full rebuild, and rationed.** The old rule (never
+  reconnect at runtime, restart the process) is gone since v1.0.1. A
+  reconnect (`!voice_reconnect`, or the `VoiceWatch` watchdog after two
+  windows of 80%+ DAVE drops or 15 s disconnected) builds a new voice client
+  and sink, so she misses what is said for the few seconds it takes. The
+  watchdog waits at least 60 s between reconnects and stops after 3 in an
+  hour until you run `!voice_reconnect` yourself. Never reattach an old sink
+  to a new connection. If voice still fails after a reconnect, restart Lumi.
+  See [discord-voice.md](discord-voice.md#reconnects-v101).
 
 ## Visual & Avatar Rendering
 
-* **External VTube Studio Dependency:** Unlike browser-native VTuber
-  frameworks, Lumi does not contain a native WebGL/Three.js rendering
-  engine. She relies entirely on an external VTube Studio instance for
-  2D Live2D rendering, managed via `modules/vtubeStudio.py`. If VTube
-  Studio crashes or the local websocket drops, visual lip-sync and
-  emotional expressions will fail silently until the connection is
-  restored.
+* **VTube Studio is still the main avatar.** Expressions, accessory
+  toggles and hotkeys only exist in VTube Studio (`modules/vtubeStudio.py`;
+  Lumi's on port 8001, Lux's own on 8002 since v1.1.0). Since v1.0.1, while
+  VTube Studio is closed or reconnecting, the web chat shows her Live2D (or
+  VRM) model in a panel, rendered in the browser (`web/vts-fallback.js`),
+  with mouth and motion from her own frames; it goes when VTS connects.
+  Since v1.1.2 Lux gets her own slot beside Lumi's while her VTS is down and
+  she's in the chat (Duo or Lux). Limits of the fallback:
+  - It's only in the web chat on this PC: not on a remote device (the model
+    files are host only), and not in the Island.
+  - Nothing shows at boot before the first connect, when VTS is turned off
+    in Lumi, without a model on this PC, or in Lite Mode.
+  - Lux's slot needs her model folder in `data/avatars/live2d_lux.json`.
+    Without it, and without a second VTube Studio on 8002, her lines move
+    Lumi's model.
 
 * **VTS state drift on manual hotkey presses.** The expression state
   tracker in `modules/vtubeStudio.py` records each toggle flip it
@@ -81,45 +96,45 @@ Everything else here is architectural.
 
 ## Memory & Local RAG
 
-* **Single-process database lock:** The ChromaDB memory pipeline
-  initializes as a persistent local client embedded directly in the
-  `data/memories/chroma.db` directory. It is strictly locked to the
-  active Python process. Running a second instance of Lumi
-  simultaneously, or attempting to write memories from a standalone
-  script while the main agent loop is running, will trigger SQLite
-  database lock errors.
+* **One process per memory folder.** The ChromaDB memory pipeline
+  is a persistent local client embedded in `data/memories/`. Running a
+  second instance of Lumi, or writing memories from a standalone script
+  while she runs, can still hit SQLite lock errors or lose writes. Since
+  v1.0.1 every Lumi SQLite file opens in WAL mode with a 5 s busy timeout,
+  and the first process holds `data/memories/.lumi.lock`: a second one gets
+  a red warning. It is a warning, not an exit, so don't ignore it.
 
-* **Memory reflection prompt lets through facts about Lumi herself.**
-  The reflection pass occasionally extracts a fact whose subject is the
-  assistant rather than the user ("Lumi is sarcastic"). The poisoning
-  guards in Phase 9.8 reject imperative phrasing and URL patterns but do
-  not yet reject self-referential facts outright. Low-impact — these
-  facts are rarely retrieved — but a known quality issue.
+* **The self-reflection filter is heuristic.** Since v1.0.1 the reflection
+  pass drops facts in her own voice, facts that only restate her own lines,
+  and descriptions of her or Lux's personality (`memory._self_echo`;
+  logged as `discarded_self_reflection` in
+  `data/tasks/discarded_memories.jsonl`). It matches patterns rather than
+  understanding them, so an odd phrasing can still get through, and a real
+  fact can occasionally be dropped. Check the discarded log if a memory you
+  expected is missing.
 
 ## Session & History
 
-* **Old turns collapse into a summary.** When `signals.add_message()`
-  pushes history past 25 entries, `quantize_history()` replaces the older
-  turns with one summary block and keeps the last 10 verbatim. Only
-  microphone and Discord input go through `add_message()`; the terminal,
-  web chat, and the prompter's replies append to `signals.history`
-  directly and don't trigger the collapse themselves. On boot only the
-  last 30 saved entries are loaded. Long conversations lose verbatim
-  context; the memory reflection pass captures durable facts first.
+* **The model sees a window, not the whole chat.** Each turn sends the
+  last 30 messages (`HISTORY_WINDOW`) within a character budget
+  (`WINDOW_CHARS`). Past 50 entries (`SUMMARIZE_AT`), `add_message()`
+  replaces the older ones with one summary block and keeps the last 30;
+  the reply paths cap history at 50 with `signals.cap_history`. On boot
+  the last 30 saved entries are loaded. Every message is still kept word
+  for word in the chat archive (v1.0.1) and can be paged back with "Load
+  older messages", but the model doesn't read the archive; the memory
+  reflection pass captures durable facts.
 
 ## Web Client
 
-* **Status is polled.** Chat is pushed over socket.io (v1.0.1), but status
+* **Status is polled.** Chat is pushed over socket.io (v1.0.1), and a reply
+  grows in its bubble sentence by sentence as she writes it, but status
   still arrives on the next `/api/status` poll (up to 2 s). It has `thinking_speaker`
   (`lumi`, `shadow` for Lux, or empty), and `ai_thinking` is also true while a Duo line is
   being written; the typing bubble uses it to show who is writing.
 
 * **"Load older" starts at v1.0.1.** The chat archive keeps every message from
   then on; messages folded into the summary before it are gone.
-
-* **Replies are not streamed.** The chat client can patch the newest
-  bubble in place, but the backend writes each reply to history once, when
-  it is complete.
 
 * **Revoked sessions keep open sockets.** Revoking a session from
   Settings → Security stops its HTTP requests immediately, but a socket.io

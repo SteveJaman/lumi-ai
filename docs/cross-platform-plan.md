@@ -1,17 +1,9 @@
 # Plan: Lumi on (almost) every device
 
-Status: step 1 started. Built so far:
-- `install.sh` / `install.ps1`, start at sign-in on all three OSes (Run key, launchd, systemd)
-  and Lite Mode for small devices (`docs/install-and-updates.md`, `docs/lite-mode.md`).
-- `requirements.txt` and `requirements.lock.txt` are UTF-8, with Windows-only packages marked.
-- `pyproject.toml` with the install profiles of section 2 (no per-platform uv locks yet).
-- `lumi_platform/`, the first capability layer of section 1: adapters for Windows, macOS and
-  Linux; desktop tools, the mute hotkey, the clipboard and notification watchers and the
-  phone relay's idle time ask it first; one `PLATFORM:` line at start-up and on the
-  Connections card. It is `lumi_platform`, not `platform`, because a top-level `platform`
-  package would hide Python's own `platform` module.
-- A core-only install (`pip install -e .`) starts on Linux: Discord, VTube Studio and the mic
-  are switched off with one `FEATURES:` line instead of an ImportError.
+Status: step 1 started. Installers, start at sign-in on all three desktop OSes, self-updates
+and Lite Mode shipped in v1.0.0 and v1.0.1; the first capability layer (`lumi_platform/`) and
+install profiles (`pyproject.toml`) came after v1.1.2. Memory sync and native apps are still
+plans. Details in "Where Lumi stands today" (updated 2026-12-17).
 
 ## Goal
 
@@ -28,19 +20,60 @@ OS keychain, tests on every platform, and versioned releases.
 
 ## Where Lumi stands today
 
-Lumi is built for exactly one machine: Windows x64 with an NVIDIA GPU.
-- `requirements.lock.txt` pins `torch==2.5.1+cu121` (CUDA only), `pywin32`, `pywinauto`, `pycaw`
-  and `keyboard` (Windows hooks).
-- Both requirements files were UTF-16, which pip and most tools don't read (fixed).
-- Windows-only modules are imported at start-up:
-  - `vtubeStudio` hotkeys
-  - `windows_agent`
-  - `system_status` (registry)
-  - `notification_mirror`
-  - the clipboard watcher
-  - `console_input` (msvcrt)
-- Autostart is Task Scheduler only (`install_lumi_service.py`).
-- The phone app is the web app over Tailscale, which only works while this PC is on.
+As of v1.1.2 (2026-12-15). Lumi is still built and tuned on one machine (Windows x64 with an
+NVIDIA GPU), but she now installs and starts on macOS and Linux too.
+
+**Shipped** (details in [install-and-updates.md](install-and-updates.md) and
+[lite-mode.md](lite-mode.md)):
+- **Installers.** `LumiSetup.exe` (Inno Setup, built by `release.yml` on each `vX.Y.Z` tag;
+  not code-signed yet, so SmartScreen warns), `install.ps1` for Windows and `install.sh` for
+  macOS and Linux. Each ends with Lumi running and her first-run setup page (`/setup`) open.
+- **Start at sign-in on every desktop OS, no admin or root.** Windows uses the account's Run
+  list (HKCU), not Task Scheduler; macOS a launchd agent; Linux a systemd user unit, or an
+  autostart entry without systemd (`scripts/install_lumi_service.py`).
+- **Versioned releases and self-updates.** `scripts/release.py` tags, `CHANGELOG.md` and
+  `RELEASE_NOTES_v*.md` describe each release, and installed copies check for a newer tag every
+  6 hours, update when idle, roll back if reinstalling packages fails, and restart
+  (`modules/updater.py`).
+- **Lite Mode** for small devices: under 6 GB of VRAM, a Raspberry Pi (`LUMI_ENV=pi`), or an
+  ARM machine with no NVIDIA GPU. One small model for everything, Piper as the voice when it's
+  installed, no VTube Studio, sqlite-vec vectors when installed. This is a first version of
+  "a brain that fits each device" (section 3), chosen from the hardware rather than by a
+  first-run question. A Windows ARM64 machine like the Surface would land in it too, but
+  that hasn't been tried.
+- **Install check in CI.** `.github/workflows/platforms.yml` installs each release the way a new
+  user would on Ubuntu, macOS and Windows x64 and checks that the web app answers.
+- **Website.** GitHub Pages serves the landing page, the install scripts and the
+  browser-only "Try Lumi" demo (`site/`).
+
+**Since v1.1.2 (on `main`, not released yet):**
+- **A first capability layer.** `lumi_platform/` (named so it doesn't hide Python's own
+  `platform` module) has one adapter per OS. Desktop tools, the mute hotkey, the clipboard and
+  notification watchers and the phone relay's idle time ask it first; start-up prints one
+  `PLATFORM:` line naming what is off, and the Connections card lists the same.
+- **Install profiles.** `pyproject.toml` has the core plus `voice`, `discord`, `avatar`,
+  `desktop`, `gpu-cuda`, `dev` and `all` extras. A core-only install (`pip install -e .`) starts
+  on Linux, with Discord, VTube Studio and the mic switched off in one `FEATURES:` line.
+  The installers and the updater still use `requirements.txt`; `tests/test_pyproject.py` keeps
+  the two in step.
+- **UTF-8 requirements.** Both requirements files are UTF-8, with Windows-only packages
+  marked `sys_platform == "win32"`.
+
+**Partly there:**
+- The lock file still pins `torch==2.5.1+cu121`, so it only fits a CUDA machine, and there are
+  no per-platform uv locks yet.
+- The capability layer knows what each OS lacks, but on macOS and Linux it mostly reports
+  features as off: hotkeys, window automation, notifications, clipboard and media controls
+  have no Mac or Linux adapter yet (screenshots, idle time and start at sign-in do). Audio and
+  secrets aren't in it.
+- The phone is still the Home Screen web app over Tailscale, which only works while the PC is on.
+
+**Not built yet:** macOS and Linux versions of the desktop features (section 1), the
+first-run hardware question and borrowed brains (section 3), memory sync between devices
+(section 4), a native iPhone app (section 5), signed macOS/Windows builds, Windows ARM64 builds
+and OS-keychain secrets (they're still in `.env`) (section 6), and running the test suite in CI on
+every platform (section 7: CI checks the install, not the tests). The one Windows-only test
+failure is still open.
 
 ## 1. Split the core from the platform
 

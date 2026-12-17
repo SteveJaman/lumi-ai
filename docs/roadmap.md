@@ -3,10 +3,11 @@
   Goal: Move from reactive chatbot to autonomous companion
   Reference: Neuro-sama (Vedal987), Neuro SDK (VedalAI/neuro-sdk)
   Created:  2026-09-19
-  Updated:  2026-10-17
+  Updated:  2026-12-17
 
   STATUS: All ten architectural phases are complete.
-          The remaining work is optional polish.
+          Released as v1.0.0 (2026-12-14); latest v1.1.2
+          (2026-12-15). The remaining work is optional polish.
   (Streaming pipeline excluded by request)
 ================================================================
 
@@ -23,6 +24,36 @@ iteration against real use, not new subsystems.
   CHANGELOG
 ================================================================
   Reverse chronological. What shipped, when, and why.
+  Per-release details: CHANGELOG.md and RELEASE_NOTES_v*.md.
+
+  2026-12-15  (v1.1.2)
+    - Two-slot web fallback avatar (RELEASE_NOTES_v1.1.2.md): Lux's
+      own Live2D model shows beside Lumi's in the web chat while her
+      VTube Studio (port 8002) is down and she's in the chat (Duo or
+      Lux); folder in data/avatars/live2d_lux.json. Each mouth moves
+      only on her own lines. Both models draw on one shared canvas
+      (the Live2D plugin's shaders only work on the first one).
+    - /api/status adds chat_mode and vts_lux; avatar_frame_lux; the
+      avatar socket events carry `who` (none means Lumi).
+
+  2026-12-15  (v1.1.1)
+    - Duo and voice fixes (RELEASE_NOTES_v1.1.1.md): the sister you
+      name answers (Lumi's speculative draft is dropped when Lux or
+      both are named); empty, failed or prompt-echoing drafts are
+      thrown away; a finished question isn't held 1.5 s; the web
+      typing bubble shows who is writing (thinking_speaker); relational
+      recall reads entries directly when Chroma's index lags.
+
+  2026-12-15  (v1.1.0)
+    - The sisters grow apart (RELEASE_NOTES_v1.1.0.md): split speech
+      (CONTINUATION_S 2.5 s, trail-off hold HOLD_REPLY_S 1.5 s, only
+      strong words barge in, [Turn] log); Lux's own HybridIndex with
+      ownership checks; Lux's own VTube Studio on port 8002; the
+      persona registry and relational memory (gags, grudges, promises,
+      each sister's own view); curiosity notes with an owner.
+    - Autonomy layer, no model calls: per-sister state files, theory
+      of mind (trust / annoyance / jealousy, intent), LiveEvent,
+      ## Prosody in LUX.md, scripts/migrate_persona_state.py.
 
   2026-12-14  (v1.0.1)
     - Hardening release (RELEASE_NOTES_v1.0.1.md): Minecraft control
@@ -395,7 +426,9 @@ iteration against real use, not new subsystems.
 
   Discord
     - Text channel reading, voice channel join, DAVE E2EE
-      decryption in pure Python.
+      decryption in pure Python. The decryptor follows the
+      connection's current DAVE session; !voice_reconnect and the
+      VoiceWatch watchdog rebuild the connection (v1.0.1).
     - Per-user rate limit (10 msg / 60s) and injection filter.
     - Group context injection into the prompt.
 
@@ -405,6 +438,10 @@ iteration against real use, not new subsystems.
       organic motion, mouth-open sync from TTS envelope.
     - Passive emotion → expression: the first canonical Fish Audio
       tag in each reply drives the avatar.
+    - Lux's own VTube Studio on port 8002 (v1.1.0); each line moves
+      the avatar of whoever says it.
+    - Web fallback: while VTube Studio is down, the web chat shows
+      her Live2D/VRM model (v1.0.1), with a slot for Lux (v1.1.2).
 
   Web client
     - 127.0.0.1:5000, no build step. Local HTML/CSS/JS.
@@ -412,8 +449,11 @@ iteration against real use, not new subsystems.
       integrations, settings, login, setup wizard.
     - Auth: SQLite, argon2id, sliding sessions, CSRF, origin
       check, login rate limit.
-    - Voice in browser via socket.io (TTS playback only; chat is
-      polling). One socket per tab, server-side opt-in.
+    - Chat pushed over socket.io (chat_message / chat_edit /
+      chat_reset, v1.0.1); replies grow in place sentence by
+      sentence; status is still polled. Voice in browser over the
+      same socket. One socket per tab, server-side opt-in.
+    - Chat archive in SQLite with "Load older messages" (v1.0.1).
     - Server: JSON error middleware on /api/* and /auth/*;
       memory/library work on a dedicated background thread.
     - UI: shared modal helper, pre-paint theme, mood-accent fades,
@@ -456,6 +496,7 @@ iteration against real use, not new subsystems.
     Phase 7.6  Silero-VAD for local mic VAD
     Phase 7.7  True presence tracking
     Phase 8.6  SDK packaged as pip-installable library
+               (partly: pip install ./sdk since v1.0.1; not on PyPI)
     Phase 8.7  SDKs for TypeScript, C#, other languages
 
 ================================================================
@@ -471,19 +512,16 @@ iteration against real use, not new subsystems.
         through the persona editor that signature_phrases describe
         a shape, not a script.
 
-    [ ] Memory reflection prompt lets Lumi-facts through.
-        The reflection pass occasionally extracts a fact about the
-        assistant rather than the user. Low-impact — these facts
-        are rarely retrieved. Fix: tighten REFLECTION_PROMPT in
-        modules/memory.py to explicitly reject self-referential
-        facts. The current prompt already has some HARD RULES for
-        this; extend them.
+    [x] Memory reflection prompt lets Lumi-facts through.
+        Fixed in v1.0.1: the reflection drops facts in her own voice,
+        restatements of her lines and descriptions of her or Lux
+        (memory._self_echo), logged to
+        data/tasks/discarded_memories.jsonl.
 
-    [ ] History collapse caps backfill depth.
-        signals.add_message() collapses history past 25 entries
-        into a summary plus the last 10 turns, and boot loads only
-        the last 30. Older verbatim turns are lost for backfill.
-        Fix: raise the thresholds in signals.py.
+    [x] History collapse caps backfill depth.
+        Fixed in v1.0.1: the model sees the last 30 messages, the
+        summary starts past 50 (it was 25, with replies cut at 20),
+        and every message is kept in the chat archive.
 
     [ ] /auth/logout has no CSRF or origin check.
         A cross-site page can sign the user out. Fix: apply
@@ -523,11 +561,14 @@ iteration against real use, not new subsystems.
         internal state tracker goes stale. Workaround: !set
         <name> on/off corrects it idempotently.
 
-    [!] Discord voice client fragility.
-        Disconnecting and reconnecting the voice client at
-        runtime leaves the DAVE session out of sync with the
-        sink. The bot goes silently deaf. Rule: restart the
-        process. Do not add reconnect logic.
+    [!] Discord voice reconnects are rationed.
+        Before v1.0.1 a reconnect left the DAVE decryptor on the
+        old session and the bot went silently deaf, so the rule
+        was "restart, never reconnect". That rule is gone: the
+        decryptor follows the current session and a reconnect
+        rebuilds the voice client and sink. The watchdog
+        reconnects at most 3 times an hour, 60 s apart; after
+        that, !voice_reconnect by hand, or restart Lumi.
 
     [!] Host name baked into legacy memory facts.
         Facts imported before the per-user migration carry the
@@ -569,12 +610,12 @@ iteration against real use, not new subsystems.
               bored, how often the heartbeat fires, whether the
               memory reflection quality is good enough.
 
-  Step 2  ->  WHEN READY: SDK PACKAGING.
-              Extract sdk/{protocol,actions,client,errors}.py
-              into a standalone lumi-sdk package. Publish on
-              PyPI. This is the largest remaining optional item
-              and unblocks external developer adoption. See the
-              "Pending fixes" section above for the file list.
+  Step 2  ->  WHEN READY: PUBLISH THE SDK.
+              lumi-sdk already builds from sdk/pyproject.toml
+              (pip install ./sdk, v1.0.1). What's left is
+              publishing it on PyPI, ideally without server.py,
+              which needs Lumi's own modules. This unblocks
+              external developer adoption.
 
   Step 3  ->  OPTIONAL POLISH.
               Pick from the Pending Fixes list based on what
@@ -664,6 +705,13 @@ iteration against real use, not new subsystems.
     ✅ Command allowlist
     ✅ Shell metacharacter refusal
 
+  Lumi and Lux (v1.0.0 to v1.1.2)
+    ✅ Duo chat with routing by name and one sister at a time
+    ✅ Separate memories and hybrid indexes per sister
+    ✅ Persona registry and relational memory
+    ✅ Per-sister state and theory of mind (no model calls)
+    ✅ Lux's own VTube Studio avatar and web fallback slot
+
   Avatar
     ✅ VTube Studio control
     ✅ Expression state tracking + idempotent toggle
@@ -683,7 +731,7 @@ iteration against real use, not new subsystems.
   Web client
     ✅ Auth (SQLite + argon2id + sliding sessions + CSRF +
       rate limit)
-    ✅ Chat with polling, tag chips, agent-mode toggle
+    ✅ Chat pushed over socket.io, tag chips, agent-mode toggle
     ✅ Dashboard with live log hub event stream
     ✅ Memory browser with search, edit, delete, export
     ✅ Persona editor with form fields, raw YAML, preview
@@ -746,7 +794,8 @@ iteration against real use, not new subsystems.
 ================================================================
   All optional. Nothing here blocks any current feature.
 
-    ❌ SDK packaging for third parties (Phase 8.6)
+    ◐ SDK packaging for third parties (Phase 8.6): pip install
+      ./sdk works since v1.0.1; not published on PyPI
     ❌ SDKs in other languages (Phase 8.7)
     ❌ Silero-VAD (Phase 7.6 — optional)
     ❌ True presence tracking (Phase 7.7 — optional)

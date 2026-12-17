@@ -106,7 +106,7 @@ The Python side of the browser UI. The frontend lives in `web/`.
 
 ### Discord
 
-Discord text and voice. Read the module docstring in `discordClient.py` before touching voice: the voice client must never be disconnected and reconnected at runtime.
+Discord text and voice. Read the module docstring in `discordClient.py` before touching voice: a reconnect (v1.0.1, `_reconnect`) rebuilds the voice client and sink from scratch, and an old sink must never be attached to a new connection.
 
 | File | Role | Status |
 |---|---|---|
@@ -390,7 +390,7 @@ There is no separate upload analyzer; upload analysis lives inline in
 ## See also
 
 - [`../docs/architecture.md`](../docs/architecture.md) — full turn flow and topology diagram
-- [`../docs/discord-voice.md`](../docs/discord-voice.md) — DAVE decrypt, VAD, and the no-reconnect rule
+- [`../docs/discord-voice.md`](../docs/discord-voice.md) — DAVE decrypt, VAD, and reconnects
 - [`../docs/models.md`](../docs/models.md) — model routing, providers, and thinking-mode handling
 - [`../docs/configuration.md`](../docs/configuration.md) — `constants.py`, `config/lumi.yaml`, and `.env`
 - [`../sdk/README.md`](../sdk/README.md) — external SDK, which sits outside this folder
