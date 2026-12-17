@@ -83,4 +83,6 @@ New modules: `memory_consolidation.py`, `wake_word.py`, `call_mode.py`, `live_br
 Event API are unchanged. Optional extra `wake` (openWakeWord).
 Screenshots: [docs/screenshots/v1.3](docs/screenshots/v1.3/README.md).
 
-Tests: TESTCOUNT
+Tests: full suite on Windows (lumi env, Python 3.11): 2988 passed, 4 skipped, 0 failed
+(v1.2.0: 2811 passed). The skips are optional installs (`sqlite_vec`, the Minecraft bot's
+`node_modules`).

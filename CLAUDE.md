@@ -15,11 +15,10 @@ what a Claude Code session needs to work on the repo cold. Read it fully before 
   `C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests -q -p no:cacheprovider -rfE`
 - Pre-harness baseline (recorded in `data/tasks/baseline_tests.txt`): **829 passed,
   1 failed**. The harness added `tests/test_harness_*.py` and `tests/test_mode_shapes.py`.
-- Current count (v1.2.0): **2811 passed, 4 skipped, 0 failed** on Windows. In a fresh
-  worktree it's 2805 passed plus 6 errors: `tests/test_minecraft_governor.py` needs
-  `data/memories/sdk_token.txt`, which only exists after Lumi has run once. There are no known failures: the old
-  `test_safe_path_rejects_absolute_outside_root` failure was fixed in 1.2 (`_safe_path` now refuses
-  absolute paths outside the workspace on every OS). Any failure is a regression.
+- Current count (v1.3.0): **2988 passed, 4 skipped, 0 failed** on Windows (with
+  `data/memories/sdk_token.txt` present; in a fresh worktree without it,
+  `tests/test_minecraft_governor.py` gives 6 errors, since the file only exists after Lumi has run once).
+  The 4 skips are optional installs (`sqlite_vec`, the Minecraft bot's `node_modules`). There are no known failures. Any failure is a regression.
 
 ## Repo map (the parts that matter for the agent)
 
