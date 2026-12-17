@@ -25,8 +25,8 @@ You need [Ollama](https://ollama.com) running for the models.
    `data/hooks/`, `data/workflows/`, `LUMI.md`) always go through a pull request.
 2. **Test.** While you work, run the test file you touched:
    `python -m pytest tests/test_<area>.py -q`. Before you push, run the full suite:
-   `python -m pytest tests -q -p no:cacheprovider`. One test,
-   `test_agent_tools.py::test_safe_path_rejects_absolute_outside_root`, is known to fail on Windows.
+   `python -m pytest tests -q -p no:cacheprovider`. Every test should pass; there are no
+   known failures.
 3. **Keep the scope small.** One change per pull request. Don't change the SDK wire protocol (`sdk/`).
 4. **Write for the local model.** Every new agent tool has a description under two sentences and
    a JSON schema; the local model reads them to decide when to call it.
