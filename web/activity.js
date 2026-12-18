@@ -13,7 +13,7 @@
  * set with textContent, never innerHTML.
  */
 
-import { injectClaudeStyles, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
+import { injectClaudeStyles } from './claude_ui.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
 
@@ -957,7 +957,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   };
 }
 
-/* ── Quick Claude ─────────────────────────────────────────────────── */
+/* ── Quick dock ───────────────────────────────────────────────────── */
 
 let _qc = null;
 
@@ -1008,7 +1008,6 @@ export function initQuickClaude({ api, state, quick }) {
   // between the rail, More and the sidebar, or use its ★ / 📌 buttons.
   const svgOf = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DOCK_ICONS[name]}"/></svg>`;
   places.register([
-    { id: 'ask-claude', label: 'Ask Claude', keys: 'Ctrl+Shift+K', icon: svgOf('claude'), kind: 'tool', group: 'Quick tools', open: () => flip() },
     ...['screenshots', 'files', 'clipboard', 'connections'].filter(() => quick).map((k) => ({
       id: k, label: k.charAt(0).toUpperCase() + k.slice(1), icon: svgOf(k), kind: 'tool', group: 'Quick tools',
       open: () => quick.open(k),
@@ -1188,85 +1187,12 @@ export function initQuickClaude({ api, state, quick }) {
   placeDock();
   document.addEventListener('click', (e) => { if (!dock.contains(e.target)) setDock(false); });
   dock.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setDock(false); toggle.focus(); } });
-  const panel = el('div', 'qc-panel');
-  const head = el('div', 'qc-head');
-  head.appendChild(el('span', 'qc-title', 'Quick Claude'));
-  const model = el('select');
-  for (const m of ['auto', 'haiku', 'sonnet', 'opus']) {
-    const o = el('option', '', m);
-    o.value = m;
-    model.appendChild(o);
-  }
-  model.title = '/model: haiku is cheapest, opus strongest. Also used for Lumi\'s Claude Code hand-offs.';
-  const open = el('a', 'btn btn-sm', 'claude.ai ↗');
-  open.href = 'https://claude.ai/new';
-  open.target = '_blank';
-  open.rel = 'noopener noreferrer';
-  const fresh = el('button', 'btn btn-sm', 'New');
-  const close = el('button', 'btn btn-sm', '✕');
-  const seg = backendToggle(async (b) => { await say(`/backend ${b}`); say('/history'); });
-  const picker = sessionPicker((id) => say(`/switch ${id}`));
-  const ed = editToggle((on) => say(`/edit ${on ? 'on' : 'off'}`));
-  head.append(seg.el, ed.el, model, fresh, open, close);
-  const log = el('div', 'qc-log');
-  const form = el('form', 'qc-form');
-  const input = el('textarea');
-  input.placeholder = 'Ask Claude… (/new, /sessions, /backend, /model)';
-  const send = el('button', 'btn btn-primary', 'Send');
-  send.type = 'submit';
-  form.append(input, send);
-  panel.append(head, picker.el, log, form);
-  document.body.append(panel);
   document.body.append(dock);   // a floating button in the bottom-right corner
 
-  const add = (who, text) => {
-    log.appendChild(msgNode(who, text));
-    log.scrollTop = log.scrollHeight;
-  };
-  let busy = false;
-  async function say(text) {
-    if (!text || busy) return;
-    busy = true;
-    send.disabled = true;
-    if (!text.startsWith('/')) add('me', text);
-    const wait = el('div', 'qc-msg sys', 'Claude is thinking…');
-    log.appendChild(wait);
-    try {
-      const r = await api('/api/claude_chat', { method: 'POST', csrf: true, body: { text } });
-      wait.remove();
-      if (Array.isArray(r.history)) showHistory(log, r.history);
-      if (r.ok && r.text) add(r.command ? 'sys' : 'claude', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens.toLocaleString()} tokens`));
-      else add('sys', r.error);
-      if (r.pinned) model.value = r.pinned;
-      if (r.backend) { seg.set(r.backend); ed.set(r.edit, r.backend); }
-      if (r.sessions) picker.set(r.sessions, r.active);
-    } catch (e) { wait.remove(); add('sys', `Error: ${e.message}`); }
-    busy = false;
-    send.disabled = false;
-  }
-  form.onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); input.value = ''; say(t); };
-  input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
-  model.onchange = () => say(`/model ${model.value}`);
-  fresh.onclick = () => { log.innerHTML = ''; say('/new'); };
-  let shown = false;                             // the saved chat loads the first time the panel opens
-  const flip = (force) => {
-    const on = force ?? !panel.classList.contains('open');
-    panel.classList.toggle('open', on);
-    if (btns['ask-claude']) btns['ask-claude'].classList.toggle('on', on);
-    if (on) {
-      input.focus();
-      api('/api/claude_chat').then((s) => {
-        model.value = s.pinned || 'auto';
-        seg.set(s.backend); ed.set(s.edit, s.backend);
-        picker.set(s.sessions, s.active);
-        if (!shown) { shown = true; say('/history'); }
-        if (!s.available) add('sys', 'Claude Code isn\'t installed on this PC (npm install -g @anthropic-ai/claude-code).');
-      }).catch(() => {});
-    }
-  };
-  close.onclick = () => flip(false);
+  // Ctrl+Shift+K used to open the Quick Claude panel; Claude now lives in the sidebar's
+  // AI assistants section, so the shortcut opens that page.
   document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); flip(); }
+    if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); location.hash = '#/claude'; }
   });
-  _qc = { flip };
+  _qc = { open: () => { location.hash = '#/claude'; } };
 }

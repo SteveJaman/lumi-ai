@@ -6,7 +6,7 @@
  *
  * Both are ordered lists of place ids, saved per user in localStorage. A place can be in
  * both, one or neither (then it waits under More in each). Pages (Chat, Jobs...) come from
- * web/app.js; quick tools (Ask Claude, Screenshots...) from web/activity.js.
+ * web/app.js; quick tools (Screenshots, Files...) from web/activity.js.
  *
  * Moving things: press and hold any place in the sidebar, its More list, the dock or the
  * dock's More panel, and drop it on any of those four (web/pin_lists.js). Dropping on the
@@ -18,9 +18,8 @@
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
 export const SIDE_DEFAULT = ['chat', 'dashboard', 'claude', 'codex', 'workspace', 'browser', 'tasks', 'jobs'];
-export const DOCK_DEFAULT = ['ask-claude', 'browser', 'screenshots'];   // short; add more from its More
+export const DOCK_DEFAULT = ['browser', 'screenshots'];   // short; add more from its More
 export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
-const DOCK_RENAMED = { claude: 'ask-claude' };    // the dock's Ask Claude used to be "claude"
 
 const places = new Map();     // id -> { id, label, icon (svg markup), kind: 'page'|'tool', group, open() }
 let user = '';
@@ -40,16 +39,25 @@ export const get = (id) => places.get(id);
 export const all = () => [...places.values()];
 export const ids = () => [...places.keys()];
 
-export function sidePins() { return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
-
-export function dockPins() {
-  let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(dockKey()) || 'null'); } catch (_) {}
-  if (raw && Array.isArray(raw.ids) && raw.ids.some((id) => DOCK_RENAMED[id])) {
-    savePins(dockKey(), raw.ids.map((id) => DOCK_RENAMED[id] || id));
-  }
-  return loadPins(dockKey(), DOCK_DEFAULT, ids());
+/* Codex came after many sidebars were saved: once per user, a saved sidebar that has Claude gets
+ * Codex right after it (the two share the AI assistants section). Unpinning it later sticks. */
+const CODEX_ADDED = () => `lumi-nav-codex-added:${user}`;
+function addCodexOnce() {
+  try {
+    if (!places.has('codex') || localStorage.getItem(CODEX_ADDED())) return;
+    const raw = JSON.parse(localStorage.getItem(sideKey()) || 'null');
+    if (raw && Array.isArray(raw.ids) && raw.ids.includes('claude') && !raw.ids.includes('codex')) {
+      const ids = [...raw.ids];
+      ids.splice(ids.indexOf('claude') + 1, 0, 'codex');
+      savePins(sideKey(), ids);
+    }
+    localStorage.setItem(CODEX_ADDED(), '1');
+  } catch (_) { /* storage off: nothing to move */ }
 }
+
+export function sidePins() { addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+
+export function dockPins() { return loadPins(dockKey(), DOCK_DEFAULT, ids()); }
 
 export const isPinned = (id) => sidePins().includes(id);
 export const isStarred = (id) => dockPins().includes(id);

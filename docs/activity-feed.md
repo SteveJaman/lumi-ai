@@ -12,7 +12,7 @@ everything stays on this PC unless you turn on phone pings.
 | Screenshot Shelf | **Quick access** drawer (quick dock, Ctrl+Shift+O) | `modules/screenshot_shelf.py` |
 | Calendar badge + tool | Dashboard, Island strip, `calendar_next_event` | `modules/calendar_awareness.py` |
 | Phone pings (opt-in) | ntfy app | `modules/phone_relay.py` |
-| Quick Claude | Quick dock (bottom right) **Claude** tile (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
+| Quick Claude | Sidebar **Claude** page under AI assistants (Ctrl+Shift+K), Island **Claude** tab, `!claude` | `modules/claude_chat.py` |
 | Claude Code live + approvals | Dashboard **Claude Code** card, approval cards | `modules/claude_hooks.py`, `scripts/install_claude_hooks.py` |
 | `lumi-run`, Cove's `/event` | `scripts/lumi-run.cmd`, `lumi-notify --kind attention / clear / --progress / --sticky` | `scripts/lumi_run.py`, `modules/event_server.py` |
 | Quick timers | Dashboard **Timers**, `timer_start` / `timer_list` / `timer_cancel` | `modules/quick_timer.py` |
@@ -152,7 +152,7 @@ open, approvals use the terminal y/n prompt, as before.
 ## Quick dock
 
 The diamond button at the bottom right of the web app (host only) opens a column of tiles, in the
-style of Opera GX's sidebar: **Ask Claude**, then **Screenshots**, **Files**, **Clipboard** and
+style of Opera GX's sidebar: **Screenshots**, **Files**, **Clipboard** and
 **Connections**, which open the Quick access drawer at that card. Esc closes it; it hides while the
 drawer is open.
 

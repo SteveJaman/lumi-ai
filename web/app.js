@@ -256,12 +256,15 @@ document.addEventListener('click', (e) => {
 // Every page. The sidebar shows the ones you pinned (places.SIDE_DEFAULT until you change it:
 // press and hold a page, drag it in or out of "More"); the rest sit under More, by group.
 // An item without `group` joins the one above.
+// Claude and Codex (the coding assistants on your own plans) get their own labelled section in
+// the sidebar too, wherever they're pinned (renderNav).
+const ASSISTANTS = 'AI assistants';
 const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
   { id: 'dashboard',    label: 'Dashboard',    icon: 'dashboard' },
-  { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: 'Tools' },
+  { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: ASSISTANTS },
   { id: 'codex',        label: 'Codex',        icon: 'codex',     hostOnly: true },
-  { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true },
+  { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true, group: 'Tools' },
   { id: 'browser',      label: 'Browser',      icon: 'globe',     hostOnly: true },
   { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
   { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
@@ -362,7 +365,26 @@ function renderNav() {
   const pinned = document.createElement('div');
   pinned.className = 'nav-pins pin-zone';
   pinned.dataset.zone = 'side-pinned';
-  for (const id of pins) pinned.appendChild(navRow(places.get(id)));
+  // Pinned pages in your order; a run of assistants (Claude, Codex) sits under its own label
+  // and is closed by a rule. Labels aren't [data-pin], so drag indexes only count the pages.
+  let inAssistants = false;
+  for (const id of pins) {
+    const p = places.get(id);
+    const isAssistant = p.group === ASSISTANTS;
+    if (isAssistant && !inAssistants) {
+      const label = document.createElement('div');
+      label.className = 'nav-label nav-section-label';
+      label.textContent = ASSISTANTS;
+      pinned.appendChild(label);
+    } else if (!isAssistant && inAssistants) {
+      const end = document.createElement('div');
+      end.className = 'nav-section-end';
+      end.setAttribute('aria-hidden', 'true');
+      pinned.appendChild(end);
+    }
+    inAssistants = isAssistant;
+    pinned.appendChild(navRow(p));
+  }
   nav.appendChild(pinned);
 
   const rest = places.all().filter(p => !pins.includes(p.id));

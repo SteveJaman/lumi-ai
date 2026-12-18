@@ -49,9 +49,9 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
   `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top row with group
   labels hidden.
 - **Quick tools**: a round floating button in the bottom-right corner. Hovering widens it
-  to show its name; opening turns its sparkle into an x and fans the tools (Ask Claude,
-  Screenshots, Files, Clipboard, Connections) up one by one. Lumi's notices bell sits above
-  it, the Claude and notices panels open to its left, and it steps aside while the Spotify
+  to show its name; opening turns its sparkle into an x and fans the tools
+  (Screenshots, Files, Clipboard, Connections) up one by one. Lumi's notices bell sits above
+  it, the notices panel opens to its left, and it steps aside while the Spotify
   library or the Quick access drawer is open. There is no top bar, so pages get the full
   height.
 - **Sidebar footer**: as before: the status pills, the Spotify player and your account
