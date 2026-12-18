@@ -21,6 +21,7 @@ import * as wake from './wake.js';
 import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { renderClaudePage } from './claude_page.js';
+import { renderCodexPage } from './codex_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
@@ -190,6 +191,7 @@ const ICONS = {
   chat:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   chart:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
   briefcase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+  codex:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4"/></svg>',
   claude: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2L18 18M6 18l2.8-2.8M15.2 8.8L18 6"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
@@ -258,6 +260,7 @@ const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
   { id: 'dashboard',    label: 'Dashboard',    icon: 'dashboard' },
   { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: 'Tools' },
+  { id: 'codex',        label: 'Codex',        icon: 'codex',     hostOnly: true },
   { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true },
   { id: 'browser',      label: 'Browser',      icon: 'globe',     hostOnly: true },
   { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
@@ -1225,6 +1228,7 @@ function render() {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
     case 'claude':       return renderClaudePage(main, { api, state });
+    case 'codex':        return renderCodexPage(main, { api });
     case 'jobs':         return renderJobsPage(main, { api, state });
     case 'robinhood':    return renderRobinhoodPage(main, { api });
     case 'workspace':    return workspace.renderWorkspace(main);
