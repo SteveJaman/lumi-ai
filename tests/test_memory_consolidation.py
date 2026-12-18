@@ -289,6 +289,8 @@ def test_the_command_line_dry_run_prints_and_writes_nothing(mem, model, monkeypa
     seeded(mem)
     before = snapshot(mem)
     monkeypatch.setattr(M, "Memory", lambda *a, **k: mem)
+    real_run_all = MC.run_all                     # pin the clock: the seeded rows are dated NOW
+    monkeypatch.setattr(MC, "run_all", lambda *a, **k: real_run_all(*a, **{**k, "now": NOW}))
     assert MC.main(["--dry-run", "--persona", "lumi"]) == 0
     out = capsys.readouterr().out
     assert "Lumi: done (dry run)" in out and "diary:" in out
