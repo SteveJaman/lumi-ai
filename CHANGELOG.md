@@ -6,7 +6,18 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-18
+
+### Added
+- Codex page (`modules/codex_chat.py`, `web/codex_page.js`): chat with Codex on your ChatGPT plan
+  through the signed-in Codex CLI (no API key; an API-key sign-in is refused), with plan usage,
+  context, models and reasoning effort, sessions, and your Codex threads (continue one from Lumi's
+  folder). Read-only; host only.
+- The sidebar groups Claude and Codex under an "AI assistants" label; a saved sidebar with Claude
+  gets Codex added after it once.
+
 ### Changed
+- The quick dock's Ask Claude panel is removed; Ctrl+Shift+K opens the Claude page.
 - The website (`site/`) is redesigned: a forest and mint look, real screenshots of the app in a
   tabbed tour, Lumi and Lux side by side with a Duo demo, a diagram of what runs locally and what is
   optional, a three-step install per system, a roadmap, an FAQ, and `robots.txt`, `sitemap.xml`,
@@ -36,6 +47,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   screen's timer runs only during a call; the live browser card's inputs follow the light theme.
 - Island: your own personas show with their name and colour (bubbles and typing); memory,
   website and form approvals say what they are, and a form submit is marked "check carefully".
+- VTube Studio: the idle squint is fixed.
+- Tests: the consolidation dry-run CLI test pins its clock, so it passes on any day.
+
+Notes: [RELEASE_NOTES_v1.4.0.md](RELEASE_NOTES_v1.4.0.md)
 
 ## [1.3.0] - 2026-12-17
 

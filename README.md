@@ -38,6 +38,12 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.4.0
+
+- **Codex page.** Chat with Codex on your ChatGPT plan, not an API key. It shows your plan
+  usage and your Codex threads, and sits with Claude under **AI assistants** in the sidebar.
+- **A new website**, and the fixes from the 1.3.0 audit. [Release notes](RELEASE_NOTES_v1.4.0.md).
+
 ### New in 1.3.0
 
 Presence and continuity: she sleeps on the day, wakes to her name, takes calls, browses where
