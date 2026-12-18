@@ -563,7 +563,7 @@ POSE_EXPRESSION_CANDIDATES = {
     "thinking": ["pondering", "thinking", "think", "hand_on_chin"],
     "approval": ["look_at_camera", "impatient", "attention", "waiting"],
     "focused":  ["focused", "focus", "serious", "concentrate"],
-    "error":    ["shocked", "dizzy", "dizzy_eyes", "spiral_eyes", "panic"],
+    "error":    ["surprised", "shocked", "dizzy", "dizzy_eyes", "spiral_eyes", "panic"],
     "sleepy":   ["yawn", "yawning", "sleepy"],
 }
 
@@ -572,9 +572,9 @@ POSE_EXPRESSION_CANDIDATES = {
 # instead of toggled by simulated keystrokes: deterministic, no focus
 # stealing. Names match with or without an "exp_" prefix.
 EMOTION_EXPRESSION_CANDIDATES = {
-    "spiral_eyes": ["spiral_eyes", "dizzy_eyes", "dizzy"],
+    "spiral_eyes": ["dizzy_eyes", "spiral_eyes", "dizzy"],
     "heart_eyes":  ["heart_eyes", "love_eyes"],
-    "darkened":    ["darkened", "shadow_face", "shadow"],
+    "darkened":    ["shadow_face", "darkened", "shadow"],
 }
 POSE_DEBOUNCE_S = 0.4      # a pose must hold this long before expressions switch
 
@@ -1534,11 +1534,8 @@ class VtubeStudio(Module):
         # ---- eyes ----
         blink = self._blink.value(t, rate=1.0 + 0.4 * max(0.0, arousal) + (0.15 if speaking else 0.0),
                                   sleepy=sleepy)
-        lids = (0.55 if self._is_idle else 0.75) * pb.eye_open + em["eye_open"] * 0.3 + pa["eye_open"]
-        if sleepy:
-            lids *= 0.8
-        lids *= 1.0 - 0.75 * yawn
-        eye_open = max(0.0, min(1.0, lids)) * blink
+        eye_open = vm.eye_aperture(pb.eye_open, em["eye_open"], pa["eye_open"],
+                                   blink, sleepy, yawn)
         gaze_mode = self._gaze_mode(pose, reading, speaking)
         gx, gy = self._gaze.value(t, gaze_mode, lively=arousal > 0.45)
         if gaze_mode in ("idle", "attentive"):       # side-eye only when nothing holds her gaze

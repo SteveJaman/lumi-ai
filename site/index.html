@@ -297,26 +297,23 @@
 
   <!-- Characters -->
   <section class="section" id="characters" aria-labelledby="cast-title">
-    <div class="wrap">
+    <div class="wrap wide">
       <div class="section-head">
         <h2 id="cast-title">Meet Lumi and Lux</h2>
         <p>Two sisters, one chat. Each has her own voice, her own avatar and her own memories.</p>
       </div>
       <div class="cast">
         <article class="persona lumi" aria-labelledby="lumi-name">
-          <figure class="persona-art"><img src="art/lumi-standing.webp" width="377" height="978" loading="lazy" alt="Lumi, full body, in a white jacket with mint accents, cat ears and a halo"></figure>
-          <div>
+          <figure class="persona-art"><img src="art/lumi-standing.webp" width="377" height="978" loading="lazy" alt="Lumi, full body: silver and mint hair, white cat ears, a mint halo and an ice-blue crystal wing, in a white jacket with mint trim, a mint tie and black shorts"></figure>
+          <div class="persona-body">
             <h3 id="lumi-name">Lumi</h3>
             <p class="who">The one who got here first</p>
-            <ul class="traits"><li>Teasing</li><li>Cool-headed</li><li>Looks out for you</li></ul>
+            <ul class="traits" aria-label="Personality"><li>Teasing</li><li>Cool-headed</li><li>Looks out for you</li></ul>
             <p class="bio">Teasing, effortlessly cool, and quietly the one making sure you ate today. She acts like you'd be
               lost without her, and she's usually right.</p>
-            <dl>
-              <div><dt>Thinks with</dt><dd>Your own models through Ollama, or a cloud model when you choose</dd></div>
-              <div><dt>Voice</dt><dd>Her own voice, and you can switch voices while she talks</dd></div>
-              <div><dt>Motif</dt><dd>A halo, ice wings and white three-cornered lilies</dd></div>
-            </dl>
-            <div class="moods" role="group" aria-label="Lumi's moods" data-quote="lumi-quote">
+            <div class="mood-panel">
+              <p class="mood-label" id="lumi-moods-label">Her moods</p>
+              <div class="moods" role="group" aria-labelledby="lumi-moods-label" data-quote="lumi-quote">
               <button type="button" aria-pressed="false" data-line="yay. you remembered to eat."><img src="art/mood-happy.webp" width="40" height="40" alt="happy"></button>
               <button type="button" aria-pressed="true" data-line="told you that would break."><img src="art/mood-smug.webp" width="40" height="40" alt="smug"></button>
               <button type="button" aria-pressed="false" data-line="ooh. what are you building now?"><img src="art/mood-curious.webp" width="40" height="40" alt="curious"></button>
@@ -326,24 +323,27 @@
               <button type="button" aria-pressed="false" data-line="i-it's not like i waited up for you."><img src="art/mood-flustered.webp" width="40" height="40" alt="flustered"></button>
               <button type="button" aria-pressed="false" data-line="final_final2.docx? really?"><img src="art/mood-laughing.webp" width="40" height="40" alt="laughing"></button>
             </div>
-            <p class="mood-quote" id="lumi-quote" aria-live="polite">“told you that would break.”</p>
+              <p class="mood-quote" id="lumi-quote" aria-live="polite"><span class="mood-name">smug</span><span class="mood-line">“told you that would break.”</span></p>
+            </div>
           </div>
+          <dl class="facts">
+            <div><dt>Thinks with</dt><dd>Your own models through Ollama, or a cloud model when you choose</dd></div>
+            <div><dt>Voice</dt><dd>Her own voice, and you can switch voices while she talks</dd></div>
+            <div><dt>Motif</dt><dd>A halo, ice wings and white three-cornered lilies</dd></div>
+          </dl>
         </article>
 
         <article class="persona lux" aria-labelledby="lux-name">
-          <figure class="persona-art"><img src="art/lux-standing.webp" width="808" height="1878" loading="lazy" alt="Lux, full body, arms crossed, in crimson with a red halo and cat ears"></figure>
-          <div>
+          <figure class="persona-art"><img src="art/lux-standing.webp" width="808" height="1878" loading="lazy" alt="Lux, full body with arms crossed: long crimson and silver hair, cat ears and a red halo, in a black and crimson jacket, a pleated skirt and leg warmers"></figure>
+          <div class="persona-body">
             <h3 id="lux-name">Lux</h3>
             <p class="who">The little sister who followed her in</p>
-            <ul class="traits"><li>Bratty</li><li>Competitive</li><li>Secretly adoring</li></ul>
+            <ul class="traits" aria-label="Personality"><li>Bratty</li><li>Competitive</li><li>Secretly adoring</li></ul>
             <p class="bio">Loud, competitive and a brat. She keeps score against Lumi in a ledger that is very much rigged,
               and would rather dissolve than admit she adores her sister.</p>
-            <dl>
-              <div><dt>Turn her on</dt><dd>The Lux or Duo switch in the chat, or <code>!lux_on</code></dd></div>
-              <div><dt>Voice</dt><dd>Her own, picked from your saved voices</dd></div>
-              <div><dt>Memory</dt><dd>Her own, kept apart from Lumi's</dd></div>
-            </dl>
-            <div class="moods" role="group" aria-label="Lux's moods" data-quote="lux-quote">
+            <div class="mood-panel">
+              <p class="mood-label" id="lux-moods-label">Her moods</p>
+              <div class="moods" role="group" aria-labelledby="lux-moods-label" data-quote="lux-quote">
               <button type="button" aria-pressed="true" data-line="ha. i win. write it in the ledger."><img src="art/lux-mood-happy.webp" width="40" height="40" alt="happy"></button>
               <button type="button" aria-pressed="false" data-line="big sis needed three tries. i needed one."><img src="art/lux-mood-smug.webp" width="40" height="40" alt="smug"></button>
               <button type="button" aria-pressed="false" data-line="no fair. you asked HER first."><img src="art/lux-mood-annoyed.webp" width="40" height="40" alt="annoyed"></button>
@@ -351,14 +351,21 @@
               <button type="button" aria-pressed="false" data-line="one more round. the last one didn't count."><img src="art/lux-mood-gaming.webp" width="40" height="40" alt="gaming"></button>
               <button type="button" aria-pressed="false" data-line="'m not tired. you're tired."><img src="art/lux-mood-sleepy.webp" width="40" height="40" alt="sleepy"></button>
             </div>
-            <p class="mood-quote" id="lux-quote" aria-live="polite">“ha. i win. write it in the ledger.”</p>
+              <p class="mood-quote" id="lux-quote" aria-live="polite"><span class="mood-name">happy</span><span class="mood-line">“ha. i win. write it in the ledger.”</span></p>
+            </div>
           </div>
+          <dl class="facts">
+            <div><dt>Turn her on</dt><dd>The Lux or Duo switch in the chat, or <code>!lux_on</code></dd></div>
+            <div><dt>Voice</dt><dd>Her own, picked from your saved voices</dd></div>
+            <div><dt>Memory</dt><dd>Her own, kept apart from Lumi's</dd></div>
+          </dl>
         </article>
       </div>
 
       <div class="duo">
         <div class="duo-copy">
-          <h3 style="font-size: var(--fs-600)">Two of them in one chat</h3>
+          <div class="duo-pair" aria-hidden="true"><img src="art/mood-happy.webp" width="52" height="52" alt=""><img src="art/lux-mood-smug.webp" width="52" height="52" alt=""></div>
+          <h3>Two of them in one chat</h3>
           <p>Switch to Duo and they answer you together, one at a time, or give them a topic and let them argue it out.</p>
           <ul>
             <li><b>Say one name and only she answers.</b> Say both and they take turns.</li>
@@ -368,19 +375,21 @@
           </ul>
         </div>
         <div class="duo-box">
-          <div class="seg" role="group" aria-label="Who is in the chat" id="duo-seg">
-            <button type="button" data-mode="lumi" aria-pressed="false">Lumi</button>
-            <button type="button" data-mode="duo" aria-pressed="true">Duo</button>
-            <button type="button" data-mode="lux" aria-pressed="false">Lux</button>
+          <div class="duo-top">
+            <div class="seg" role="group" aria-label="Who is in the chat" id="duo-seg">
+              <button type="button" data-mode="lumi" aria-pressed="false">Lumi</button>
+              <button type="button" data-mode="duo" aria-pressed="true">Duo</button>
+              <button type="button" data-mode="lux" aria-pressed="false">Lux</button>
+            </div>
+            <span class="seg-note" id="duo-note">Both of them, one at a time</span>
           </div>
-          <span class="seg-note" id="duo-note">Both of them, one at a time</span>
           <div class="chat" id="duo-chat" aria-live="polite">
             <div class="msg me" data-in="lumi duo lux"><b>You</b><p>should i deploy on friday?</p></div>
-            <div class="msg lumi" data-in="lumi duo"><img src="art/mood-happy.webp" width="36" height="36" alt=""><b>Lumi</b><p>You should sleep on Friday. Deploy Monday, when someone is awake to fix it.</p></div>
-            <div class="msg lux" data-in="duo"><img src="art/lux-mood-smug.webp" width="36" height="36" alt=""><b>Lux</b><p>Ignore her. Ship it at 4:59 and turn your phone off.</p></div>
-            <div class="msg lumi" data-in="duo"><img src="art/mood-smug.webp" width="36" height="36" alt=""><b>Lumi</b><p>That is exactly how you got the last bug.</p></div>
-            <div class="msg lux" data-in="duo"><img src="art/lux-mood-happy.webp" width="36" height="36" alt=""><b>Lux</b><p>That bug had personality.</p></div>
-            <div class="msg lux" data-in="lux" hidden><img src="art/lux-mood-gaming.webp" width="36" height="36" alt=""><b>Lux</b><p>Friday at 4:59. Bold. Big sis would never. Do it.</p></div>
+            <div class="msg lumi" data-in="lumi duo"><img src="art/mood-happy.webp" width="40" height="40" alt=""><b>Lumi</b><p>You should sleep on Friday. Deploy Monday, when someone is awake to fix it.</p></div>
+            <div class="msg lux" data-in="duo"><img src="art/lux-mood-smug.webp" width="40" height="40" alt=""><b>Lux</b><p>Ignore her. Ship it at 4:59 and turn your phone off.</p></div>
+            <div class="msg lumi" data-in="duo"><img src="art/mood-smug.webp" width="40" height="40" alt=""><b>Lumi</b><p>That is exactly how you got the last bug.</p></div>
+            <div class="msg lux" data-in="duo"><img src="art/lux-mood-happy.webp" width="40" height="40" alt=""><b>Lux</b><p>That bug had personality.</p></div>
+            <div class="msg lux" data-in="lux" hidden><img src="art/lux-mood-gaming.webp" width="40" height="40" alt=""><b>Lux</b><p>Friday at 4:59. Bold. Big sis would never. Do it.</p></div>
           </div>
         </div>
       </div>
@@ -789,7 +798,8 @@
     group.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       group.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-      quote.textContent = `“${b.dataset.line}”`;
+      quote.querySelector('.mood-name').textContent = b.querySelector('img').alt;
+      quote.querySelector('.mood-line').textContent = `“${b.dataset.line}”`;
     });
   });
 

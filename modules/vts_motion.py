@@ -320,6 +320,15 @@ EMOTION_VAD: Dict[str, Tuple[float, float, float]] = {
 FACE_CHANNELS = ("smile", "bly", "bry", "blf", "brf", "eye_open")
 
 
+def eye_aperture(pose, emotion, personality, blink, sleepy=False, yawn=0.0):
+    """Pose already contains the neutral aperture. Apply blink last for full closure."""
+    lids = pose + 0.3 * emotion + personality
+    if sleepy:
+        lids *= 0.8
+    lids *= 1.0 - 0.75 * yawn
+    return max(0.0, min(1.0, lids)) * blink
+
+
 class EmotionState:
     """A continuous emotion instead of on/off snapping. trigger() starts a
     300 ms ramp from whatever the face shows now to the new target. The
