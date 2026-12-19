@@ -38,6 +38,14 @@ def test_faces_used_on_the_pages_exist_on_that_sister():
         assert len(used) >= 6 and used <= have[who], (who, used - have[who])
 
 
+@pytest.mark.parametrize("js", [("stage.js",), ("try", "live2d.js")])
+def test_head_turn_stays_where_the_face_keeps_its_shape(js):
+    """Beyond about 6 the rig visibly widens one half of the face (centre bang +50% at 23)."""
+    line = re.search(r"set\('ParamAngleX', (.*)\);", _read(*js)).group(1)
+    most = sum(float(n) for n in re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)(?= \* Math\.sin)|(?<=look\.x \* )(\d+(?:\.\d+)?)", line) for n in n if n)
+    assert 3 <= most <= 6, line
+
+
 def test_still_pictures_for_phones_data_savers_and_reduced_motion():
     js, css = _read("stage.js"), _read("site.css")
     gate = js[js.index("function wantsStage"):js.index("function loadCore")]

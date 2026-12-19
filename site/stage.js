@@ -48,9 +48,11 @@ function actor(who, img, model, phase) {
     const k = 1 - Math.pow(0.0025, Math.min(0.1, (now - last) / 1000)); last = now;
     a.look.x = ease(a.look.x, a.aim.x, k * 0.8); a.look.y = ease(a.look.y, a.aim.y, k * 0.8);
     const talking = now < a.talkUntil;
-    set('ParamAngleX', a.look.x * 20 + 3 * Math.sin(s * 0.5));
+    // The rig stretches the near half of the face as AngleX grows (7% at 23, under 2% at 6), so the head
+    // turns 6 at most and the eyes, the tilt and the body do the following.
+    set('ParamAngleX', a.look.x * 4.5 + 1.5 * Math.sin(s * 0.5));
     set('ParamAngleY', a.look.y * 14 + 2 * Math.sin(s * 0.7 + 2) + (talking ? 2.5 * Math.sin(s * 6) : 0));
-    set('ParamAngleZ', a.look.x * -3 + 2.5 * Math.sin(s * 0.37));
+    set('ParamAngleZ', a.look.x * -5 + 2.5 * Math.sin(s * 0.37));
     set('ParamBodyAngleX', a.look.x * 5 + 2 * Math.sin(s * 0.8));
     set('ParamBodyAngleZ', 1.4 * Math.sin(s * 0.45 + 1));
     set('ParamEyeBallX', a.look.x); set('ParamEyeBallY', a.look.y);

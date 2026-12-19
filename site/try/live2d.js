@@ -126,9 +126,10 @@ export async function mountAvatar(host) {
     // Pointer, eased: head turns a little, eyes more.
     look.x = ease(look.x, lookT.x, 0.08);
     look.y = ease(look.y, lookT.y, 0.08);
-    set('ParamAngleX', look.x * 22 + 3 * Math.sin(s * 0.5) + 1.2 * Math.sin(s * 1.7 + 1));
+    // At most 6: the rig stretches the near half of the face beyond that (see ../stage.js).
+    set('ParamAngleX', look.x * 4.5 + 1.5 * Math.sin(s * 0.5));
     set('ParamAngleY', look.y * 16 + 2 * Math.sin(s * 0.7 + 2));
-    set('ParamAngleZ', tilt + 1.5 * Math.sin(s * 0.37));
+    set('ParamAngleZ', tilt - look.x * 5 + 1.5 * Math.sin(s * 0.37));
     set('ParamBodyAngleX', look.x * 6 + 1.2 * Math.sin(s * 1.3));
     set('ParamBodyAngleY', look.y * 3);
     set('ParamEyeBallX', look.x);
