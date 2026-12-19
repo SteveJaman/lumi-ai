@@ -137,7 +137,7 @@ to keep a 14B local model on track.
 
 <p align="center"><img src="site/art/scene-duo.webp" alt="Lumi and Lux at one desk, sharing a monitor while Lux points at the screen" width="80%"></p>
 
-The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for each of Lumi and Lux, plus two extra Lux emotes, curious and thinking. The chat's sticker picker keeps them in separate sections, and the [website](https://stevejaman.github.io/lumi-ai/models/) has a gallery and both models to download for VTube Studio. Where the originals and the Discord exports live, how to rebuild them and what to upload to a server: [`docs/art-pack.md`](docs/art-pack.md).
+The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for each of Lumi and Lux, plus Lux's curious and thinking emotes. The chat's sticker picker keeps them in separate sections, and the [website](https://stevejaman.github.io/lumi-ai/models/) has a gallery and both models to download for VTube Studio. Where the originals and the Discord exports live, how to rebuild them and what to upload to a server: [`docs/art-pack.md`](docs/art-pack.md).
 
 <div align="center">
 <img src="site/art/mood-happy.webp" height="84" alt="happy">

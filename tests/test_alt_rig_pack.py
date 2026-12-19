@@ -127,9 +127,10 @@ def test_site_moods_and_gallery():
         assert block.count("<button") == 8, who
     assert 'alt="curious"' in block and 'alt="thinking"' in block
     models = _page("models", "index.html")
-    for who, n in (("lumi", 12), ("lux", 14)):                 # 8 emotes + 4 stickers, and Lux's two extras
+    for who, n in (("lumi", 12), ("lux", 14)):                 # 4 stickers with 8 emotes for Lumi, 10 for Lux
         panel = models[models.index(f'id="pack-{who}"'):]
-        assert panel[:panel.index("</div>")].count("<li>") == n, who
+        panel = panel[:panel.index("</div>")]
+        assert panel.count("<li>") == n and panel.count("<h3>") == 2, who      # only Emotes and Stickers
 
 
 def test_model_downloads_are_complete_and_hold_only_the_alt_rigs():

@@ -68,7 +68,7 @@ Upload the emotes as server **emoji** (Discord uses the file name, so type `:lux
 stickers as server **stickers**. Server slots are limited (see above), so start with the ones you
 want most; nothing is uploaded for you, and the bot never uploads anything.
 
-**Lux's two extras.** `lux_curious` and `lux_thinking` (in both folders) are her curious and thinking
+**Lux's other two emotes.** `lux_curious` and `lux_thinking` (in both folders) are her curious and thinking
 emotes, separate from the pack's `lux_confused`. Upload them as emoji with the rest if you want them.
 
 **What the bot sends.** Lumi answers with a normal Unicode reaction (`MOOD_EMOJI`) and no picture.

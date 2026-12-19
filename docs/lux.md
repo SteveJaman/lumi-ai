@@ -145,7 +145,7 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 ## Her art and stickers
 
 Lux has her own avatar and her half of the Alt Rig pack: eight emotes (headshots), four
-stickers (full body) and two extra emotes (curious, thinking), plus the older moods that are kept for old messages and servers. See
+stickers (full body) and two more emotes (curious, thinking), plus the older moods that are kept for old messages and servers. See
 [the art pack](art-pack.md) for the list, the export workflow (`scripts/build_alt_rig_art.py`) and the
 Discord upload list.
 
