@@ -262,6 +262,35 @@ def build_site() -> None:
             os.path.join(out, "banner-mobile.webp"), quality=84, method=4)
 
 
+def build_readme_picture() -> None:
+    """site/art/readme-lumi.webp: Lumi at her laptop, on top of the README (the sticker's loading mark cut off)."""
+    im = Image.open(os.path.join(ART, "lumi", "chibi_stikers", "balanced_pack", "lumi_03_working.png")).convert("RGBA")
+    im = im.crop((0, round(im.height * 0.118), im.width, im.height))
+    im = im.crop(im.getbbox())
+    im.thumbnail((560, 560), Image.LANCZOS)
+    im = legacy.clean(im)
+    im.save(os.path.join(ROOT, "site", "art", "readme-lumi.webp"), "WEBP", quality=90, method=6)
+
+
+def build_app_icons() -> None:
+    """The Island's and desktop app's portraits and icons, from the web app's own pictures
+    (web/Lumi-avatar.png, web/Lux.png, web/icons/icon-512.png), so every app shows one face."""
+    for src, outs in (("web/Lumi-avatar.png", ("island/src/lumi-avatar.png", "island/src/lumi.png", "desktop/src/lumi.png")),
+                      ("web/Lux.png", ("island/src/lux.png",))):
+        for out in outs:
+            path = os.path.join(ROOT, *out.split("/"))
+            with Image.open(path) as old:
+                size = old.size
+            Image.open(os.path.join(ROOT, *src.split("/"))).convert("RGBA").resize(size, Image.LANCZOS).save(path, optimize=True)
+    icon = Image.open(os.path.join(ROOT, "web", "icons", "icon-512.png")).convert("RGBA")
+    for app in ("island", "desktop"):
+        folder = os.path.join(ROOT, app, "src-tauri", "icons")
+        for name, n in (("32x32.png", 32), ("128x128.png", 128), ("128x128@2x.png", 256), ("icon.png", 512)):
+            icon.resize((n, n), Image.LANCZOS).save(os.path.join(folder, name), optimize=True)
+        icon.save(os.path.join(folder, "icon.ico"), sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+        icon.save(os.path.join(folder, "icon.icns"))
+
+
 def build_gallery() -> None:
     """Small pictures for the website's emote and sticker gallery: site/art/pack/<id>.webp."""
     out = os.path.join(ROOT, "site", "art", "pack")
@@ -322,6 +351,8 @@ def main() -> None:
             build()
             build_site()
             build_web_scenes()
+            build_app_icons()
+            build_readme_picture()
             build_gallery()
     bad = check()
     for line in bad:

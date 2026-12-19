@@ -59,7 +59,8 @@
 .call-stage.has-avatar .call-avatar { display: block; }
 .call-stage.has-avatar .call-portrait-wrap { width: 100%; height: 100%; border-radius: 18px; max-width: none; aspect-ratio: auto; }
 .call-stage.has-avatar .call-portrait { display: none; }
-.call-stage.has-avatar .call-portrait-wrap::after { border-radius: 22px; }
+/* the frame stays inside the stage: no outset, no scaling over the text above and below it */
+.call-stage.has-avatar .call-portrait-wrap::after { inset: 2px; border-radius: 18px; animation-name: call-pulse-soft; }
 
 .call-line { width: 100%; max-width: 520px; text-align: center; min-height: 1.5em; color: #d7efec; font-weight: 550; }
 
@@ -110,6 +111,7 @@
 }
 
 @keyframes call-ring { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: .75; } }
+@keyframes call-pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
 @keyframes call-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 body.view-chat .call-pill { display: none; }
 @media (prefers-reduced-motion: reduce) {

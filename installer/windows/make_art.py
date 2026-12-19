@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-ART = os.path.join(ROOT, "site", "try", "lumi.png")
+ART = os.path.join(ROOT, "web", "Lumi.png")
 ICON = os.path.join(ROOT, "web", "icons", "icon-512.png")
 NIGHT, DEEP, MINT, ICE, PINK = (6, 9, 19), (11, 17, 34), (92, 242, 210), (185, 241, 250), (255, 113, 196)
 

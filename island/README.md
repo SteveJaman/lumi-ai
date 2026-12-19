@@ -162,7 +162,7 @@ running so the island can connect).
 | Path | What |
 |---|---|
 | `src/index.html`, `island.css`, `island.js` | The island: states, status, approvals |
-| `src/lumi.mp4`, `lumi_poster.jpg` | Lumi's face: a 128 px, 42 KB loop and its still frame (cropped from `assets/branding/.../lumi_sleeping_brb.mp4`) |
+| `src/lumi.mp4`, `lumi_poster.jpg` | Lumi's face: a 128 px, 28 KB loop and its still frame (recorded from her Live2D model in the avatar overlay) |
 | `src/lumi.png` | Spare avatar image |
 | `src-tauri/src/main.rs` | Window setup, the `fit` command that sizes the window to the island, and `island_token` / `island_ws_url`, which hand the page the launch secret and socket address Lumi put in its environment |
 | `src-tauri/tauri.conf.json` | Transparent, frameless, always-on-top window; installers (`targets: all`); CSP allows scripts and media from the app itself and WebSockets to any host, because the host you enter in the gear panel decides where it connects (the server enforces who gets in) |

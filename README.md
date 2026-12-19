@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="site/art/lumi-standing.webp" alt="Lumi" height="240">
+<img src="site/art/readme-lumi.webp" alt="Lumi sitting cross-legged with her laptop" height="260">
 
 # Project Lumi
 

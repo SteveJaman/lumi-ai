@@ -115,6 +115,12 @@ code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 0.9375rem
 .duo-app p { margin-top: 4px; color: var(--muted); }
 .duo-app code { color: var(--text); }
 .duo-app img { width: 100%; border-radius: 20px; border: 1px solid var(--line); }
+/* real app screens */
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 4vw, 52px) clamp(20px, 3vw, 40px); margin-top: clamp(28px, 4vw, 44px); }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 16px; border: 1px solid var(--line); }
+.shots figcaption { margin-top: 14px; }
+.shots p { margin-top: 4px; color: var(--muted); }
 
 /* Sections */
 .section { padding-block: clamp(64px, 9vw, 112px); }
@@ -235,6 +241,7 @@ details p { padding: 0 4px 22px; color: var(--muted); }
   .moods { grid-template-columns: repeat(4, minmax(0, 64px)); }
   .moods button { width: auto; height: auto; aspect-ratio: 1; }
   .duo-app ul { grid-template-columns: 1fr; gap: 18px; }
+  .shots { grid-template-columns: 1fr; }
   .feats { grid-template-columns: 1fr; gap: 28px; }
   .model-cards, .two-col { grid-template-columns: 1fr; }
   .links { gap: 12px; }

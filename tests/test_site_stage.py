@@ -70,6 +70,19 @@ def test_home_scenes_are_sized_responsive_and_lazy():
                     assert not wide or im.width == int(wide), path
 
 
+def test_app_screens_are_sized_responsive_and_lazy():
+    from PIL import Image
+    html = _read("index.html")
+    figs = re.findall(r"<figure>.*?</figure>", html, re.S)
+    assert len(figs) == 4
+    for fig in figs:
+        assert 'loading="lazy"' in fig and re.search(r'alt="[^"]{20,}"', fig) and "<h3>" in fig
+        w, h = (int(re.search(rf' {k}="(\d+)"', fig).group(1)) for k in ("width", "height"))
+        for path, wide in re.findall(r"(art/app/[\w-]+\.webp) (\d+)w", fig):
+            with Image.open(os.path.join(SITE, *path.split("/"))) as im:
+                assert im.width == int(wide) and abs(im.width / im.height - w / h) < 0.01, path
+
+
 def test_feature_player_tabs_and_scenes_match():
     html = _read("index.html")
     tabs = dict(re.findall(r'id="(f-\w+)" aria-controls="(s-\w+)"', html))

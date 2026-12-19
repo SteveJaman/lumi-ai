@@ -95,7 +95,7 @@ if (!calm.matches) {
 
 /* The menu marks the section you're in. */
 const marks = new Map([...document.querySelectorAll('.nav-links a[href^="#"]:not(.btn)')].map((a) => [a.hash.slice(1), a]));
-const spots = { lumi: 'lumi', lux: 'lumi', duo: 'lumi', features: 'features', top: '', install: '' };
+const spots = { lumi: 'lumi', lux: 'lumi', duo: 'lumi', features: 'features', app: 'features', top: '', install: '' };
 const watch = new IntersectionObserver((list) => list.forEach((e) => {
   if (!e.isIntersecting) return;
   marks.forEach((a, id) => a.classList.toggle('here', id === spots[e.target.id]));

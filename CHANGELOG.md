@@ -17,13 +17,17 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - A new, simpler website. Lumi and Lux are live in the hero (they follow the cursor, talk and react
   to clicks), an animated player shows what they do, and the models page lets you try their
   expressions. Phones, data savers and reduced motion get still pictures. The browser demo uses the new Lumi.
-  Each sister has her own full-body scene, and Duo has its own section with a real chat screenshot.
+  Each sister has her own full-body scene, Duo has its own section, and real app screens show calls,
+  approvals, the live browser and the diaries.
+- The Island, the desktop app and the Windows installer show Lumi and Lux's new portraits and icon, and
+  every README and docs screenshot was retaken with the new models.
 - Curious and thinking are regular Lux emotes: ten in all, with no separate section.
 - Release notes live in `docs/releases/`.
 
 ### Fixed
 - The Live2D avatar on the web (Stage, the VTube Studio fallback, calls and the OBS overlay) moves again:
   the Live2D plugin had no clock, so the model was drawn but stayed frozen. Each scene now drives its models.
+- The call panel's frame no longer covers the status text when a full-body avatar is showing.
 
 ## [1.4.0] - 2026-12-18
 
