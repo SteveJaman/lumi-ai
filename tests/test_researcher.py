@@ -99,7 +99,8 @@ def test_hybrid_uses_notes_and_the_web(store, monkeypatch):
     assert "YOUR RESEARCH NOTES" in res.block() and "LIVE LOOKUP" in res.block()
 
 
-def test_no_notes_store_means_web_only():
+def test_no_notes_store_means_web_only(monkeypatch):
+    monkeypatch.setattr(RS, "notes", lambda: None)     # store=None alone would open Lumi's real notes
     res = RS.research("what's the latest on GTA 6?", _lookup(), store=None, look_up=lambda t: None)
     assert res is not None and res.mode == RS.WEB_ONLY
 

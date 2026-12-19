@@ -295,6 +295,69 @@ class Breath:
         return self.value
 
 
+# ─── ears and wing ────────────────────────────────────────────────────
+
+class EarsAndWing:
+    """Cat ears and a small wing, each in [-1, 1] (0 = as drawn). Ears: up when she's
+    happy, surprised or listening, back when sad, angry or sleepy; they trail head turns
+    and flick now and then, one at a time. Wing: a slow drift, and a short flutter when
+    she's excited or starts to talk."""
+
+    FLICK_S = 0.32
+    FLUTTER_S = 1.1
+    FLUTTER_HZ = 3.2
+
+    def __init__(self, rng: Optional[random.Random] = None):
+        self._rng = rng or random.Random()
+        self.left = self.right = self.wing = 0.0
+        self._t = 0.0
+        self._head = None                  # last head (x, z), to trail its movement
+        self._trail = 0.0
+        self._flick = (0, -9.0)            # ear (-1 left, 1 right, 0 both), start
+        self._next_flick = self._rng.uniform(2.0, 6.0)
+        self._flutter_at = -9.0
+        self._next_flutter = self._rng.uniform(6.0, 14.0)
+        self._was = (False, False)         # speaking, excited
+
+    def update(self, dt: float, head_x: float, head_z: float, valence: float = 0.0, arousal: float = 0.0,
+               speaking: bool = False, attentive: bool = False, sleepy: bool = False) -> Tuple[float, float, float]:
+        dt = _clamp(dt, 0.0, 0.25)
+        self._t += dt
+        t = self._t
+        # mood: alert and pleased = up, unhappy or drowsy = back
+        mood = 0.45 * max(0.0, arousal) * (1.0 if valence > -0.2 else 0.0) + 0.25 * valence - 0.55 * max(0.0, -valence)
+        mood += (0.25 if attentive else 0.0) - (0.45 if sleepy else 0.0)
+        # the ears lag behind a moving head: the leading ear folds, the other lifts
+        head = (head_x, head_z)
+        last, self._head = self._head or head, head
+        speed = ((head[0] - last[0]) + 0.6 * (head[1] - last[1])) / dt if dt > 1e-4 else 0.0
+        self._trail = approach(self._trail, _clamp(speed / 90.0, -0.5, 0.5), dt, 0.12)
+        # flicks
+        if t >= self._next_flick:
+            self._flick = (self._rng.choice((-1, 1, -1, 1, 0)), t)
+            self._next_flick = t + self._rng.uniform(3.5, 11.0) * (1.8 if sleepy else 1.0)
+        side, at = self._flick
+        u = (t - at) / self.FLICK_S
+        flick = -0.8 * math.sin(math.pi * u) ** 2 * (1.0 - 0.4 * u) if 0.0 <= u < 1.0 else 0.0
+        self.left = approach(self.left, _clamp(mood - self._trail, -1.0, 1.0), dt, 0.14)
+        self.right = approach(self.right, _clamp(mood + self._trail, -1.0, 1.0), dt, 0.14)
+        # wing
+        excited = arousal > 0.45
+        started = (speaking and not self._was[0]) or (excited and not self._was[1])
+        self._was = (speaking, excited)
+        if (started or t >= self._next_flutter) and t - self._flutter_at > 2.5:
+            self._flutter_at = t
+            self._next_flutter = t + self._rng.uniform(8.0, 18.0)
+        v = (t - self._flutter_at) / self.FLUTTER_S
+        flutter = math.sin((t - self._flutter_at) * self.FLUTTER_HZ * math.tau) * math.sin(math.pi * v) if 0.0 <= v < 1.0 else 0.0
+        drift = 0.16 * math.sin(t * 0.21 * math.tau) + 0.08 * math.sin(t * 0.083 * math.tau + 1.0)
+        base = 0.3 * max(0.0, arousal) - (0.35 if sleepy else 0.0) - 0.25 * max(0.0, -valence)
+        self.wing = approach(self.wing, base, dt, 0.5)
+        return (_clamp(self.left + (flick if side <= 0 else 0.0), -1.0, 1.0),
+                _clamp(self.right + (flick if side >= 0 else 0.0), -1.0, 1.0),
+                _clamp(self.wing + drift + 0.6 * flutter, -1.0, 1.0))
+
+
 # ─── emotion ──────────────────────────────────────────────────────────
 
 # Valence, arousal, dominance in [-1, 1] (Russell / Mehrabian style).

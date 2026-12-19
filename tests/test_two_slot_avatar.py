@@ -128,3 +128,10 @@ def test_both_sisters_draw_on_one_shared_canvas():
     assert "sceneFor(opts.scene || host, PIXI)" in stage
     assert "this.app.resize(); this.fitAll();" in stage
     assert "scene: box" in _web("vts-fallback.js")
+
+
+def test_stage_drives_every_model_from_the_scene_ticker():
+    """The plugin only finds a clock through window.PIXI; without one, models draw but never move."""
+    stage = _web("live2d-stage.js")
+    assert "{ autoUpdate: false }" in stage
+    assert "model.update(this.app.ticker.deltaMS)" in stage

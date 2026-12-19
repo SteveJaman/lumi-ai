@@ -6,6 +6,15 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- Ears and a wing that move, for avatars that have them: they follow her mood, trail head turns and
+  flick or flutter now and then. VTube Studio gets three inputs (`LumiEarLeft`, `LumiEarRight`,
+  `LumiWing`; map them to your model once), the web avatar uses `ParamEarL`, `ParamEarR` and `ParamWing`.
+
+### Fixed
+- The Live2D avatar on the web (Stage, the VTube Studio fallback, calls and the OBS overlay) moves again:
+  the Live2D plugin had no clock, so the model was drawn but stayed frozen. Each scene now drives its models.
+
 ## [1.4.0] - 2026-12-18
 
 ### Added

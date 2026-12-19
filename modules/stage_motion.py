@@ -34,6 +34,7 @@ CUBISM_EXTRA = {"bx": "ParamBodyAngleX", "by": "ParamBodyAngleY", "bz": "ParamBo
 CUBISM_MOUTH = "ParamMouthOpenY"
 CUBISM_SMILE = "ParamMouthForm"
 CUBISM_BREATH = "ParamBreath"
+CUBISM_EARS = {"ear_l": "ParamEarL", "ear_r": "ParamEarR", "wing": "ParamWing"}   # only on models that have them
 
 
 class StageMotion:
@@ -58,6 +59,7 @@ class StageMotion:
         self._mouth_name = CUBISM_MOUTH
         self._smile_name = CUBISM_SMILE
         self._breath_name = CUBISM_BREATH
+        self._ear_names = dict(CUBISM_EARS)
 
     def frame(self, now: Optional[float] = None) -> Dict[str, float]:
         now = time.time() if now is None else now

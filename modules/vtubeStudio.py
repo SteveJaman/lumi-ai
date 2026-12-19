@@ -550,6 +550,13 @@ CUSTOM_INPUTS = {
                    "min": 0.0, "max": 1.0, "defaultValue": 0.5},
 }
 PARAM_RANGES[BREATH_INPUT] = (0.0, 1.0)
+# Ears and wing, for models that have them (harmless otherwise): map each to its model parameter.
+EAR_WING_INPUTS = {"ear_l": "LumiEarLeft", "ear_r": "LumiEarRight", "wing": "LumiWing"}
+for _name, _what in (("LumiEarLeft", "Her left ear (-1 = back, 1 = up). Map it to ParamEarL."),
+                     ("LumiEarRight", "Her right ear (-1 = back, 1 = up). Map it to ParamEarR."),
+                     ("LumiWing", "Her wing (-1 = folded, 1 = open). Map it to ParamWing.")):
+    CUSTOM_INPUTS[_name] = {"explanation": _what, "min": -1.0, "max": 1.0, "defaultValue": 0.0}
+    PARAM_RANGES[_name] = (-1.0, 1.0)
 
 
 # ===============================================================
@@ -811,6 +818,7 @@ class VtubeStudio(Module):
         self._blink = vm.BlinkScheduler(rng)
         self._gaze = vm.GazeController(rng)
         self._breath = vm.Breath()
+        self._ears = vm.EarsAndWing(rng)
         self._emotion = vm.EmotionState()
         self._mouth = vm.MouthDriver()
         self._pose = vm.PoseBlender()
@@ -832,6 +840,7 @@ class VtubeStudio(Module):
         self._mouth_name = None
         self._smile_name = None
         self._breath_name = None
+        self._ear_names = {}                 # "ear_l" / "ear_r" / "wing" -> param id
         self._last_interaction_time = time.time()
         self._is_idle = False
         self._idle_start_time = 0.0
@@ -1052,6 +1061,9 @@ class VtubeStudio(Module):
             try:
                 resp = await self.vts.request(self.vts.vts_request.BaseRequest(
                     "ParameterCreationRequest", {"parameterName": name, **spec}))
+                why = str(((resp or {}).get("data") or {}).get("message") or "")
+                if "already created" in why:         # the other sister's plugin made it; it works for both
+                    continue
                 if (resp or {}).get("messageType") == "APIError":
                     hub_emit(self.signals, "vts",
                              f"couldn't create input {name}: {resp.get('data', {}).get('message')}",
@@ -1218,6 +1230,11 @@ class VtubeStudio(Module):
         self._smile_name = await self._probe_candidates(SMILE_NAME_CANDIDATES)
         self._breath_name = await self._probe_candidates(BREATH_NAME_CANDIDATES)
 
+        self._ear_names = {}
+        for slot, name in EAR_WING_INPUTS.items():
+            if await self._probe_candidates([name]):
+                self._ear_names[slot] = name
+
         hub_emit(self.signals, "vts", "verifying injection modes…")
         failures = {}
 
@@ -1258,6 +1275,14 @@ class VtubeStudio(Module):
             else:
                 failures[attr.strip("_")] = f"{name} | {err}"
                 setattr(self, attr, None)
+
+        for slot, name in list(self._ear_names.items()):
+            mode, err = await self._verify_param(name)
+            if mode:
+                self._param_modes[name] = mode
+            else:
+                failures[slot] = f"{name} | {err}"
+                del self._ear_names[slot]
 
         ext = self._extra_names
         if (ext.get("bx") == "FaceAngleX" and ext.get("by") == "FaceAngleY"
@@ -1564,6 +1589,10 @@ class VtubeStudio(Module):
         # ---- breath ----
         breath = self._breath.update(dt, speaking, mo, sleepy)
 
+        # ---- ears and wing ----
+        ears = self._ears.update(dt, hx, hz, valence, arousal, speaking,
+                                 attentive=pose in ("thinking", "approval") or reading, sleepy=sleepy)
+
         # ---- assemble ----
         frame = {}
         names = self._head_names or {}
@@ -1587,6 +1616,9 @@ class VtubeStudio(Module):
             frame[self._smile_name] = max(-1.0, min(1.0, form))
         if self._breath_name:
             frame[self._breath_name] = breath
+        for slot, val in zip(("ear_l", "ear_r", "wing"), ears):
+            if slot in self._ear_names:
+                frame[self._ear_names[slot]] = val
 
         for pid in [p for p, (_, until) in self._overrides.items() if until < now]:
             del self._overrides[pid]

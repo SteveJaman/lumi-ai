@@ -594,7 +594,10 @@ one batched `InjectParameterDataRequest`) combines:
 - **Organic motion**: sine + Perlin head sway with micro-movements, gaze
   modes, micro- and double-blinks, breathing that exhales through long
   sentences and inhales in pauses (custom input `LumiBreath`; map it to
-  ParamBreath in VTS once).
+  ParamBreath in VTS once). Ears and a wing (`EarsAndWing`: mood, head-turn
+  lag, flicks, flutter) go to `LumiEarLeft`, `LumiEarRight` and `LumiWing`;
+  map them to the model's ear and wing parameters, if it has any, then reload
+  the model once (VTS connects a new input only when a model loads).
 - **Idle context**: 00:00-05:00 and idle 5 min -> sleepy, slower breath,
   a yawn every few minutes.
 

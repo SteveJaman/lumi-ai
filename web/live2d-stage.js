@@ -96,6 +96,9 @@ class Scene {
       resizeTo: el,
     });
     this.app.ticker.maxFPS = FPS;
+    // The plugin finds a clock only through window.PIXI, which a module import doesn't set. Without
+    // this the models draw but never move.
+    this.app.ticker.add(() => { for (const { model } of this.models) model.update(this.app.ticker.deltaMS); });
     // resizeTo only follows the window; the panel also grows when a second sister's slot opens.
     this.ro = new ResizeObserver(() => { this.app.resize(); this.fitAll(); });
     this.ro.observe(el);
@@ -194,7 +197,7 @@ export async function mount(host, opts = {}) {
 
   let model;
   try {
-    model = await Live2DModel.from(`${base}/file/${encodeURIComponent(st.entry)}`);
+    model = await Live2DModel.from(`${base}/file/${encodeURIComponent(st.entry)}`, { autoUpdate: false });
     // Cubism Core 6 keeps the draw order on the model; the plugin (built for Cubism 4) reads it
     // from drawables. Copy it across, or every frame crashes on the first drawable.
     const cm = model.internalModel.coreModel._model;

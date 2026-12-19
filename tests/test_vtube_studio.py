@@ -106,6 +106,26 @@ def test_frames_only_carry_allowlisted_params_and_go_out_in_one_batch():
     assert "ParamAngleX" not in ids and {"FaceAngleX", "MouthOpen", "Brows", "LumiBreath"} <= ids
 
 
+def test_ears_and_wing_get_their_own_inputs_and_are_sent():
+    v = make()
+    run(v._establish())
+    assert v._ear_names == {"ear_l": "LumiEarLeft", "ear_r": "LumiEarRight", "wing": "LumiWing"}
+    frame = v.compute_frame(time.time(), speaking=False)
+    assert all(-1.0 <= frame[n] <= 1.0 for n in v._ear_names.values())
+
+
+def test_an_input_the_other_sister_already_made_is_not_a_warning(monkeypatch):
+    v = make()
+    said = []
+    monkeypatch.setattr(vs, "hub_emit", lambda *a, **k: said.append(a[-1]))
+
+    async def refuse(req):
+        return {"messageType": "APIError", "data": {"message": "Another plugin has already created a custom parameter"}}
+    v.vts.request = refuse
+    run(v._ensure_custom_inputs())
+    assert said == []
+
+
 def test_nothing_is_sent_unless_the_session_is_ready():
     v = make()
     run(v._establish())

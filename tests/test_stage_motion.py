@@ -13,10 +13,10 @@ def test_frames_use_only_cubism_parameter_names_and_finite_values():
     s = sm.StageMotion(_signals())
     frame = s.frame(now=100.0)
     known = set(sm.CUBISM_HEAD.values()) | set(sm.CUBISM_EXTRA.values()) | {
-        sm.CUBISM_MOUTH, sm.CUBISM_SMILE, sm.CUBISM_BREATH}
+        sm.CUBISM_MOUTH, sm.CUBISM_SMILE, sm.CUBISM_BREATH} | set(sm.CUBISM_EARS.values())
     assert frame and set(frame) <= known
     assert all(math.isfinite(v) for v in frame.values())
-    assert "ParamAngleX" in frame and "ParamEyeLOpen" in frame
+    assert {"ParamAngleX", "ParamEyeLOpen", "ParamEarL", "ParamEarR", "ParamWing"} <= set(frame)
 
 
 def test_the_stage_never_touches_vts_state():

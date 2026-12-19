@@ -265,3 +265,37 @@ def test_frame_limiter_caps_at_60fps():
 def test_allowlist_filter():
     assert vm.filter_allowed({"FaceAngleX": 1, "Bogus": 2}, {"FaceAngleX"}) == {"FaceAngleX": 1}
     assert vm.filter_allowed({"Bogus": 2}, None) == {"Bogus": 2}
+
+
+# ─── ears and wing ───────────────────────────────────────────────────
+
+def _ears(seconds=60.0, dt=1 / 30, seed=3, head=lambda t: (0.0, 0.0), **kw):
+    import random
+    e = vm.EarsAndWing(random.Random(seed))
+    return [e.update(dt, *head(i * dt), **kw) for i in range(int(seconds / dt))]
+
+
+def test_ears_flick_and_wing_drifts_while_idle_within_range():
+    out = _ears()
+    assert all(-1.0 <= v <= 1.0 for frame in out for v in frame)
+    left, right, wing = zip(*out)
+    assert min(left) < -0.4 and min(right) < -0.4            # both ears flick over a minute
+    assert max(wing) - min(wing) > 0.3
+    assert sum(abs(v) < 0.05 for v in left) > len(left) * 0.8   # but rest most of the time
+
+
+def test_ears_follow_the_mood():
+    def mean(**kw):
+        out = _ears(20.0, **kw)[300:]
+        return sum(f[0] + f[1] for f in out) / (2 * len(out))
+    happy, sad, sleepy = mean(valence=0.8, arousal=0.6), mean(valence=-0.7), mean(sleepy=True)
+    assert happy > 0.25 and sad < -0.3 and sleepy < -0.25
+
+
+def test_ears_trail_a_head_turn_in_opposite_directions():
+    import random
+    e = vm.EarsAndWing(random.Random(3))
+    e._next_flick = 99.0
+    for i in range(10):
+        left, right, _ = e.update(1 / 30, i * 3.0, 0.0)
+    assert left < -0.1 and right > 0.1
