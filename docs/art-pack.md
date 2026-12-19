@@ -1,7 +1,7 @@
 # The Alt Rig art pack
 
-Lumi and Lux each have a 12-picture core pack (24 in all) drawn to match their Alt Rig models, and Lux has
-two more emotes (26 pictures). It
+Lumi and Lux each have a 12-picture core pack (24 in all) drawn to match their Alt Rig models, and
+two more emotes each (28 pictures). It
 feeds the web chat, the Island, the Discord bot and the website. The pictures come in two separate
 categories, and the apps keep them apart:
 
@@ -10,10 +10,11 @@ categories, and the apps keep them apart:
 | **Emotes** | headshot, transparent, white sticker outline | 8 | neutral, happy, laughing, love, sad, angry, surprised, confused |
 | **Stickers** | full body, transparent, white sticker outline | 4 | greeting, yes-or-no, working, resting |
 
-**Lux has ten emotes**: the eight above plus **curious** (a question mark floats beside her)
-and **thinking** (finger on her chin, an ellipsis bubble). They are not the pack's *confused* emote.
-The ids are `lux-curious` and `lux-thinking` (Discord `lux_curious`, `lux_thinking`), the older
-ids for those moods, so old messages show the new art. They sit with her other emotes in the picker and on the
+**Each sister has ten emotes**: the eight above plus **curious** (head tilted, a question mark beside her)
+and **thinking** (finger on her chin, a thought bubble), drawn as matching pairs. They are not the pack's *confused* emote.
+The ids are `curious`, `thinking`, `lux-curious` and `lux-thinking` (Discord `lumi_curious`, `lumi_thinking`,
+`lux_curious`, `lux_thinking`; `lumi_hmm` is an alias of `lumi_thinking`), the older
+ids for those moods, so old messages show the new art. They sit with the other emotes in the picker and on the
 website's models page.
 
 Ids: Lumi's are plain (`happy`, `greeting`), Lux's start with `lux-` (`lux-happy`, `lux-greeting`).
@@ -31,8 +32,8 @@ checks that).
 - **Discord.** The bot reacts with the usual emoji and sometimes attaches Lux's picture
   (`modules/discord_extras.py` `_LUX_MOODS` maps a mood tag to `lux_<name>`). See
   [`assets/branding/discord/README.md`](../assets/branding/discord/README.md) for the upload list.
-- **Website.** The home page has both sisters in the hero and eight mood buttons for each; Lux's
-  include curious and thinking. The models page (`site/models/`) has the emote and sticker gallery
+- **Website.** The home page has both sisters in the hero and eight mood buttons for each, curious
+  and thinking among them. The models page (`site/models/`) has the emote and sticker gallery
   (thumbnails `site/art/pack/<id>.webp`) and the VTube Studio downloads, which
   `scripts/build_model_packs.py` packs from the Alt Rig runtime files. The same script writes the
   web copies in `site/try/avatar/{lumi,lux}/`, which `site/stage.js` draws live over the still pictures
@@ -42,16 +43,16 @@ checks that).
 
 Nothing was renamed. Ids and Discord names that already existed keep working: the ones the pack
 covers (`wave`, `brb`, `lux-brb`, `lumi_hi`, `lumi_brb`) now show the closest new picture; moods the
-pack doesn't cover (smug, curious, thinking, annoyed, sleepy, flustered, gaming and the rest of the
+pack doesn't cover (smug, annoyed, sleepy, flustered, gaming and the rest of the
 old Lux set) keep their earlier art. `assets/branding/discord/manifest.json` lists the pack, the
 aliases and the old names that are kept.
 
 ## Rebuilding the files
 
-The two Lux extras are drawn on flat green (`alt_model_art/lux/emotes/Lux_Alt_Emote_{Curious,Thinking}_Green.png`,
-kept as they are); the selected transparent versions are `Lux_Alt_Emote_{Curious,Thinking}_Clear.png`, which the build uses. If a `_Clear` file is missing it falls back to cutting the green one out with a tolerant chroma key (how far green leads red and blue, so the
+All four extras build from `alt_model_art/<who>/emotes/<Who>_Alt_Emote_{Curious,Thinking}_Clear.png`. The two Lux ones were drawn on flat green (`alt_model_art/lux/emotes/Lux_Alt_Emote_{Curious,Thinking}_Green.png`,
+kept as they are). If one of her `_Clear` files is missing the build falls back to cutting the green one out with a tolerant chroma key (how far green leads red and blue, so the
 slightly different greens of the two files both work; edge pixels are blended back to the white outline,
-so no green fringe). They are saved losslessly, because lossy
+so no green fringe). The extras are saved losslessly, because lossy
 WebP tints soft edges.
 
 The sources stay on your machine (about 150 MB; they are not in the repo):

@@ -101,22 +101,24 @@ def test_site_pages_link_only_to_files_that_exist():
         assert f"art/{hero}.webp" in _page("index.html")
 
 
-def test_two_lux_extras_are_clean_cutouts_and_separate_from_the_core():
+def test_extras_are_clean_cutouts_and_separate_from_the_core():
     extras = _manifest()["extras"]
-    assert set(extras) == set(stickers.EXTRA_EMOTES) == {"lux-curious", "lux-thinking"}
-    assert not set(extras) & set(stickers.core_names("lux")["emotes"])        # not the core confused/thinking
+    assert set(extras) == set(stickers.EXTRA_EMOTES) == {"curious", "thinking", "lux-curious", "lux-thinking"}
+    assert not set(extras) & {n for who in ("lumi", "lux") for n in stickers.core_names(who)["emotes"]}        # not the core confused/thinking
     for wid, item in extras.items():
         assert wid in stickers.STICKERS
+        who, mood = ("lux" if wid.startswith("lux-") else "lumi"), wid.replace("lux-", "")
+        assert item["discord"] == f"{who}_{mood}" and item["source"].endswith(f"/{who}/emotes/{who.capitalize()}_Alt_Emote_{mood.capitalize()}_Clear.png")
         for kind, n in (("stickers", 320), ("emoji", 128)):
             p = os.path.join(DISCORD, kind, f"{item['discord']}.png")
             assert Image.open(p).size == (n, n)
         for rel in (("web", "stickers", f"{wid}.webp"), ("island", "src", "stickers", f"{wid}.webp"),
                     ("site", "art", "pack", f"{wid}.webp"),
-                    ("site", "art", wid.replace("lux-", "lux-mood-") + ".webp")):
+                    ("site", "art", f"{'lux-' if who == 'lux' else ''}mood-{mood}.webp")):
             im = Image.open(os.path.join(ROOT, *rel)).convert("RGBA")
             edge = [p for p in im.getdata() if 40 < p[3] < 250]     # fainter pixels are invisible
-            # no green fringe: nothing semi-transparent may be greener than it is red or blue
-            assert all(p[1] <= max(p[0], p[2]) + 20 for p in edge), rel
+            if who == "lux":       # no green fringe: nothing semi-transparent may be greener than it is red or blue
+                assert all(p[1] <= max(p[0], p[2]) + 20 for p in edge), rel
             assert im.getchannel("A").getpixel((0, 0)) == 0
 
 
@@ -125,9 +127,11 @@ def test_site_moods_and_gallery():
     for who in ("lumi", "lux"):
         block = re.search(rf'<div class="moods"[^>]*data-quote="{who}-quote">.*?</div>', html, re.S).group(0)
         assert block.count("<button") == 8, who
-    assert 'alt="curious"' in block and 'alt="thinking"' in block
+        pre = "lux-" if who == "lux" else ""
+        for mood in ("curious", "thinking"):
+            assert re.search(rf'art/{pre}mood-{mood}\.webp"[^>]*alt="{mood}"', block), (who, mood)
     models = _page("models", "index.html")
-    for who, n in (("lumi", 12), ("lux", 14)):                 # 4 stickers with 8 emotes for Lumi, 10 for Lux
+    for who, n in (("lumi", 14), ("lux", 14)):                 # ten emotes and four stickers each
         panel = models[models.index(f'id="pack-{who}"'):]
         panel = panel[:panel.index("</div>")]
         assert panel.count("<li>") == n and panel.count("<h3>") == 2, who      # only Emotes and Stickers

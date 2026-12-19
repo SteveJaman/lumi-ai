@@ -141,14 +141,19 @@
   "discord_aliases": {
     "lumi_hi": "lumi_greeting",
     "lumi_brb": "lumi_resting",
+    "lumi_hmm": "lumi_thinking",
     "lux_brb": "lux_resting",
     "lux_laugh": "lux_laughing"
   },
-  "kept_old_names": [
-    "lumi",
-    "lux"
-  ],
   "extras": {
+    "curious": {
+      "discord": "lumi_curious",
+      "source": "assets/branding/alt_model_art/lumi/emotes/Lumi_Alt_Emote_Curious_Clear.png"
+    },
+    "thinking": {
+      "discord": "lumi_thinking",
+      "source": "assets/branding/alt_model_art/lumi/emotes/Lumi_Alt_Emote_Thinking_Clear.png"
+    },
     "lux-curious": {
       "discord": "lux_curious",
       "source": "assets/branding/alt_model_art/lux/emotes/Lux_Alt_Emote_Curious_Clear.png"
@@ -157,5 +162,9 @@
       "discord": "lux_thinking",
       "source": "assets/branding/alt_model_art/lux/emotes/Lux_Alt_Emote_Thinking_Clear.png"
     }
-  }
+  },
+  "kept_old_names": [
+    "lumi",
+    "lux"
+  ]
 }

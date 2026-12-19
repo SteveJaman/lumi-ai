@@ -5,8 +5,8 @@ the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`; the current art
 
 | Folder | Discord's rule | These files |
 |---|---|---|
-| `stickers/` | PNG, exactly 320 × 320, 512 KB at most | 320 × 320, 134–174 KB |
-| `emoji/` | 128 × 128 recommended, 256 KB at most | 128 × 128, 26–36 KB |
+| `stickers/` | PNG, exactly 320 × 320, 512 KB at most | 320 × 320, 112–195 KB |
+| `emoji/` | 128 × 128 recommended, 256 KB at most | 128 × 128, 21–38 KB |
 
 `server-icon.png` (512 × 512) is the server icon: chibi Lumi on a mint glow, made to read as a circle.
 
@@ -35,9 +35,9 @@ gives 30, level 3 gives 60. The table is in order of use, so upload from the top
 | `lumi_happy.png` | Lumi happy | 😊 | Lumi beaming with a little heart |
 | `lumi_laugh.png` | Lumi laugh | 😂 | Lumi laughing |
 | `lumi_smug.png` | Lumi smug | 😏 | Lumi looking smug |
-| `lumi_thinking.png` | Lumi thinking | 🤔 | Lumi thinking, finger on her chin |
+| `lumi_thinking.png` | Lumi thinking | 🤔 | Lumi thinking, finger on her chin, with a thought bubble |
 | `lumi_hi.png` | Lumi hi | 👋 | Lumi waving hello |
-| `lumi_curious.png` | Lumi curious | ❓ | Lumi tilting her head at a question |
+| `lumi_curious.png` | Lumi curious | ❓ | Lumi tilting her head, a question mark beside her |
 | `lumi_grumpy.png` | Lumi grumpy | 😤 | Lumi annoyed |
 | `lumi_sleepy.png` | Lumi sleepy | 😴 | Lumi dozing on a cushion |
 | `lumi_flustered.png` | Lumi flustered | 😳 | Lumi flustered, hands on her cheeks |
@@ -68,8 +68,8 @@ Upload the emotes as server **emoji** (Discord uses the file name, so type `:lux
 stickers as server **stickers**. Server slots are limited (see above), so start with the ones you
 want most; nothing is uploaded for you, and the bot never uploads anything.
 
-**Lux's other two emotes.** `lux_curious` and `lux_thinking` (in both folders) are her curious and thinking
-emotes, separate from the pack's `lux_confused`. Upload them as emoji with the rest if you want them.
+**Two more emotes each.** `lumi_curious`, `lumi_thinking`, `lux_curious` and `lux_thinking` (in both folders) are
+matching curious and thinking emotes, separate from the pack's confused ones. Upload them as emoji with the rest if you want them.
 
 **What the bot sends.** Lumi answers with a normal Unicode reaction (`MOOD_EMOJI`) and no picture.
 When Lux speaks, about one tagged reply in three gets her picture attached, `stickers/lux_<mood>.png`.
@@ -81,8 +81,8 @@ resting stickers are only for you to use in the server. If the server has emoji 
 `lux_<mood>`, she also reacts with those.
 
 **Names that were already in use keep working.** The new aliases are `lux_laugh` (same picture as
-`lux_laughing`); `lux_curious` and `lux_thinking` now show the new extras.
- `lumi_hi` and `lumi_brb`, and `lux_brb`, now
+`lux_laughing`) and `lumi_hmm` (same as `lumi_thinking`); the curious and thinking names show the new extras.
+`lumi_hi` and `lumi_brb`, and `lux_brb`, now
 show the greeting and resting pictures; `lux_laugh` is the same picture as `lux_laughing`;
 `lumi_texting`, `lumi_huh`, `lumi_curious`, `lumi_smug`, `lumi_thinking`, `lumi_hmm`, `lumi_grumpy`,
 `lumi_glare`, `lumi_sleepy`, `lumi_flustered`, and Lux's older gaming, smug, annoyed, flustered and

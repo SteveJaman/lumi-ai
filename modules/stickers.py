@@ -65,9 +65,9 @@ STICKERS: dict[str, str] = {
 # so old messages, integrations and the Island keep working; it is listed under "More".
 CORE_EMOTES = ("neutral", "happy", "laughing", "love", "sad", "angry", "surprised", "confused")
 CORE_STICKERS = ("greeting", "yes-or-no", "working", "resting")
-# Two more Lux emotes beside the core pack (docs/art-pack.md): her own curious and thinking,
+# Two more emotes per sister beside the core pack (docs/art-pack.md): curious and thinking,
 # separate from the pack's confused. They keep the older ids, so old messages still show them.
-EXTRA_EMOTES = ("lux-curious", "lux-thinking")
+EXTRA_EMOTES = ("curious", "thinking", "lux-curious", "lux-thinking")
 
 
 def core_names(who: str) -> dict[str, list[str]]:

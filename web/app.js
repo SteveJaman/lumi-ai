@@ -2094,7 +2094,7 @@ const STICKERS = {
 // The Alt Rig pack (modules/stickers.py CORE_*): emotes are headshots, stickers are full body.
 const CORE_EMOTES = ['neutral', 'happy', 'laughing', 'love', 'sad', 'angry', 'surprised', 'confused'];
 const CORE_STICKERS = ['greeting', 'yes-or-no', 'working', 'resting'];
-const EXTRA_EMOTES = ['lux-curious', 'lux-thinking'];   // Lux's other two official emotes (she has ten)
+const EXTRA_EMOTES = ['curious', 'thinking', 'lux-curious', 'lux-thinking'];   // two more for each sister (ten in all)
 // The same mood in whoever's set is speaking: "happy" <-> "lux-happy".
 function stickerOf(name, lux) {
   const plain = name.replace(/^lux-/, '');

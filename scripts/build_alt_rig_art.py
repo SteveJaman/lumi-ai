@@ -50,17 +50,17 @@ STICKERS = [("greeting", "greeting", "greeting"), ("yes_no", "yes-or-no", "yes_o
 WEB_ALIASES = {"lumi": {"wave": "greeting", "brb": "resting"}, "lux": {"brb": "resting"}}
 DISCORD_ALIASES = {"lumi": {"hi": "greeting", "brb": "resting"}, "lux": {"brb": "resting", "laugh": "laugh"}}   # lux_laugh is the alias of lux_laughing
 
-# Two Lux extras beside the core pack (the selected _Clear.png; the _Green.png originals are kept): web id -> (file label, Discord name, quote id).
-LUX_EXTRAS = {"lux-curious": ("Curious", "lux_curious"), "lux-thinking": ("Thinking", "lux_thinking")}
+# Two extras per sister beside the core pack (the selected _Clear.png; Lux's _Green.png originals are kept):
+# web id -> (who, file label, Discord names; the first is the main one, the rest are older names for it).
+EXTRAS = {"curious": ("lumi", "Curious", ("lumi_curious",)), "thinking": ("lumi", "Thinking", ("lumi_thinking", "lumi_hmm")),
+          "lux-curious": ("lux", "Curious", ("lux_curious",)), "lux-thinking": ("lux", "Thinking", ("lux_thinking",))}
 
 # Earlier ChatGPT emotes for moods the 8-emote pack doesn't cover: id -> file (local, optional).
 LEGACY_EMOTES = {
-    "lumi": {"smug": "Smug", "curious": "Curious", "thinking": "Thinking", "annoyed": "Annoyed",
-             "sleepy": "Dozing", "flustered": "Flustered"},
+    "lumi": {"smug": "Smug", "annoyed": "Annoyed", "sleepy": "Dozing", "flustered": "Flustered"},
     "lux": {"smug": "Smug", "annoyed": "Annoyed", "flustered": "Flustered", "gaming": "Gaming", "sleepy": "Sleepy"},
 }
-LEGACY_DISCORD = {"lumi": {"grumpy": "annoyed", "glare": "annoyed", "hmm": "thinking", "smug": "smug",
-                           "thinking": "thinking", "curious": "curious", "sleepy": "sleepy",
+LEGACY_DISCORD = {"lumi": {"grumpy": "annoyed", "glare": "annoyed", "smug": "smug", "sleepy": "sleepy",
                            "flustered": "flustered"},
                   "lux": {"smug": "smug", "annoyed": "annoyed", "flustered": "flustered",
                           "gaming": "gaming", "sleepy": "sleepy"}}
@@ -138,6 +138,11 @@ def web_id(who: str, suffix: str) -> str:
     return suffix if who == "lumi" else f"lux-{suffix}"
 
 
+def mood_file(wid: str) -> str:
+    """The website's mood picture for a web id: mood-curious.webp, lux-mood-curious.webp."""
+    return wid.replace("lux-", "lux-mood-") + ".webp" if wid.startswith("lux-") else f"mood-{wid}.webp"
+
+
 def discord_name(who: str, suffix: str) -> str:
     if who == "lux" and suffix == "laugh":      # her old Discord name is lux_laughing
         suffix = "laughing"
@@ -161,7 +166,7 @@ def _save_discord(name: str, im: Image.Image) -> None:
 
 
 def build() -> dict:
-    manifest: dict = {"core": {}, "web_aliases": {}, "discord_aliases": {}, "kept_old_names": []}
+    manifest: dict = {"core": {}, "web_aliases": {}, "discord_aliases": {}, "extras": {}, "kept_old_names": []}
     for who in ("lumi", "lux"):
         core = {"emotes": [], "stickers": []}
         loaded: dict[str, Image.Image] = {}
@@ -197,21 +202,24 @@ def build() -> dict:
         for dname, mood in LEGACY_DISCORD[who].items():
             if mood in legacy_imgs:
                 _save_discord(discord_name(who, dname), legacy_imgs[mood])
-        if who == "lux":
-            manifest["extras"] = {}
-            for wid, (label, dname) in LUX_EXTRAS.items():
-                base = os.path.join(ART, "lux", "emotes", f"Lux_Alt_Emote_{label}")
-                if os.path.isfile(base + "_Clear.png"):          # the selected transparent version
-                    src = base + "_Clear.png"
-                    cut = Image.open(src).convert("RGBA")
-                elif os.path.isfile(base + "_Green.png"):        # fallback: key the green original
-                    src = base + "_Green.png"
-                    cut = key_green(src)
-                else:
-                    continue
-                _save_web(wid, web_picture(cut, 320), lossless=True)
+        for wid, (owner, label, dnames) in EXTRAS.items():
+            if owner != who:
+                continue
+            base = os.path.join(ART, who, "emotes", f"{who.capitalize()}_Alt_Emote_{label}")
+            if os.path.isfile(base + "_Clear.png"):              # the selected transparent version
+                src = base + "_Clear.png"
+                cut = Image.open(src).convert("RGBA")
+            elif who == "lux" and os.path.isfile(base + "_Green.png"):   # fallback: key the green original
+                src = base + "_Green.png"
+                cut = key_green(src)
+            else:
+                continue
+            _save_web(wid, web_picture(cut, 320), lossless=True)
+            for dname in dnames:
                 _save_discord(dname, cut)
-                manifest["extras"][wid] = {"discord": dname, "source": os.path.relpath(src, ROOT).replace(os.sep, "/")}
+                if dname != dnames[0]:
+                    manifest["discord_aliases"][dname] = dnames[0]
+            manifest["extras"][wid] = {"discord": dnames[0], "source": os.path.relpath(src, ROOT).replace(os.sep, "/")}
         manifest["kept_old_names"].append(who)
     path = os.path.join(DISCORD, "manifest.json")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -299,7 +307,7 @@ def build_gallery() -> None:
         ids = []
         for who in ("lumi", "lux"):
             ids += [web_id(who, w) for _s, w, _d in EMOTES + STICKERS]
-        ids += list(LUX_EXTRAS)
+        ids += list(EXTRAS)
         for wid in ids:
             p = os.path.join(src, f"{wid}.webp")
             if not os.path.isfile(p):
@@ -307,16 +315,16 @@ def build_gallery() -> None:
             im = Image.open(p).convert("RGBA")
             full_body = wid.split("-")[-1] in ("greeting", "working", "resting") or wid.endswith("yes-or-no")
             im.thumbnail((200, 260) if full_body else (220, 220), Image.LANCZOS)
-            if wid in LUX_EXTRAS:
+            if wid in EXTRAS:
                 im.save(os.path.join(out, f"{wid}.webp"), lossless=True, method=4)
             else:
                 im.save(os.path.join(out, f"{wid}.webp"), quality=86, method=4)
-    for wid in LUX_EXTRAS:                        # the website's mood buttons (40 px shown, 200 px stored)
+    for wid in EXTRAS:                        # the website's mood buttons (40 px shown, 200 px stored)
         p = os.path.join(WEB_DIRS[0], f"{wid}.webp")
         if os.path.isfile(p):
             im = Image.open(p).convert("RGBA")
             im.thumbnail((200, 200), Image.LANCZOS)
-            im.save(os.path.join(ROOT, "site", "art", wid.replace("lux-", "lux-mood-") + ".webp"), lossless=True, method=4)
+            im.save(os.path.join(ROOT, "site", "art", mood_file(wid)), lossless=True, method=4)
 
 
 def check() -> list[str]:
