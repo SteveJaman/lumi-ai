@@ -9,7 +9,7 @@
 <link rel="icon" href="../icon-192.png">
 <meta property="og:title" content="Try Lumi">
 <meta property="og:description" content="Chat with Lumi in your browser. No account, no install.">
-<meta property="og:image" content="lumi.png">
+<meta property="og:image" content="https://stevejaman.github.io/lumi-ai/art/og.jpg">
 <link rel="stylesheet" href="try.css">
 <!-- The live avatar's libraries (live2d.js), pinned. Cubism Core comes from Live2D's CDN. -->
 <script type="importmap">
@@ -24,9 +24,7 @@
 </script>
 </head>
 <body>
-<video class="room" autoplay loop muted playsinline preload="metadata" aria-hidden="true" tabindex="-1">
-  <source src="lumi_room_loop.mp4" type="video/mp4">
-</video>
+<div class="room" aria-hidden="true"></div>
 <div class="veil" aria-hidden="true"></div>
 
 <header class="top">
@@ -49,7 +47,7 @@
 <main class="stage">
   <section class="avatar" aria-label="Lumi">
     <div class="halo" id="halo"></div>
-    <img class="portrait" id="portrait" src="lumi.png" alt="Lumi" width="800" height="800">
+    <img class="portrait" id="portrait" src="lumi.webp" alt="Lumi" width="512" height="512">
     <div class="live2d-host" id="live2d-host"></div>
     <div class="mood" id="mood" aria-live="polite"><span id="mood-emoji">🌙</span><span id="mood-name">calm</span></div>
     <div class="speaking" id="speaking" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>

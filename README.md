@@ -42,12 +42,12 @@ and gets real work done, all on your own PC, with your own models.
 
 - **Codex page.** Chat with Codex on your ChatGPT plan, not an API key. It shows your plan
   usage and your Codex threads, and sits with Claude under **AI assistants** in the sidebar.
-- **A new website**, and the fixes from the 1.3.0 audit. [Release notes](RELEASE_NOTES_v1.4.0.md).
+- **A new website**, and the fixes from the 1.3.0 audit. [Release notes](docs/releases/RELEASE_NOTES_v1.4.0.md).
 
 ### New in 1.3.0
 
 Presence and continuity: she sleeps on the day, wakes to her name, takes calls, browses where
-you can watch, and goes on stream. [Release notes](RELEASE_NOTES_v1.3.0.md).
+you can watch, and goes on stream. [Release notes](docs/releases/RELEASE_NOTES_v1.3.0.md).
 
 - **Memory consolidation.** Once a night she writes a short diary and keeps a few lasting facts
   about you, then lets old, faded memories go. Shared facts still wait for your OK.
@@ -78,7 +78,7 @@ you can watch, and goes on stream. [Release notes](RELEASE_NOTES_v1.3.0.md).
 #### Earlier: 1.2.0
 
 Cards in the chat, a calmer avatar, whole-turn memory, and Lumi playing Minecraft with a goal
-of her own. [Release notes](RELEASE_NOTES_v1.2.0.md).
+of her own. [Release notes](docs/releases/RELEASE_NOTES_v1.2.0.md).
 
 <table>
 <tr>
@@ -137,7 +137,7 @@ to keep a 14B local model on track.
 
 <p align="center"><img src="site/art/scene-duo.webp" alt="Lumi and Lux at one desk, sharing a monitor while Lux points at the screen" width="80%"></p>
 
-The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for each of Lumi and Lux, plus two extra Lux emotes, curious and thinking. The chat's sticker picker keeps them in separate sections, and the [website](https://stevejaman.github.io/lumi-ai/#pack) has a gallery. Where the originals and the Discord exports live, how to rebuild them and what to upload to a server: [`docs/art-pack.md`](docs/art-pack.md).
+The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for each of Lumi and Lux, plus two extra Lux emotes, curious and thinking. The chat's sticker picker keeps them in separate sections, and the [website](https://stevejaman.github.io/lumi-ai/models/) has a gallery and both models to download for VTube Studio. Where the originals and the Discord exports live, how to rebuild them and what to upload to a server: [`docs/art-pack.md`](docs/art-pack.md).
 
 <div align="center">
 <img src="site/art/mood-happy.webp" height="84" alt="happy">

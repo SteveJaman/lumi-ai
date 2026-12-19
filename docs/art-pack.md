@@ -14,7 +14,7 @@ categories, and the apps keep them apart:
 and **thinking** (finger on her chin, an ellipsis bubble). They are not the pack's *confused* emote.
 The ids are `lux-curious` and `lux-thinking` (Discord `lux_curious`, `lux_thinking`), the older
 ids for those moods, so old messages show the new art. They sit in their own "Extra emotes" section of the picker and
-in their own row of the website gallery.
+in their own row of the gallery on the website's models page.
 
 Ids: Lumi's are plain (`happy`, `greeting`), Lux's start with `lux-` (`lux-happy`, `lux-greeting`).
 `modules/stickers.py` holds the list (`CORE_EMOTES`, `CORE_STICKERS`, `core_names("lux")`); the
@@ -31,10 +31,10 @@ checks that).
 - **Discord.** The bot reacts with the usual emoji and sometimes attaches Lux's picture
   (`modules/discord_extras.py` `_LUX_MOODS` maps a mood tag to `lux_<name>`). See
   [`assets/branding/discord/README.md`](../assets/branding/discord/README.md) for the upload list.
-- **Website.** The mood buttons (Lux has eight, including the two extras), the profile cards, a
-  "View emotes and stickers" gallery (switch between Lumi and Lux; Emotes, Stickers and Lux's extras are
-  separate groups; thumbnails are `site/art/pack/<id>.webp`, lazy-loaded) and the Duo scene. The skyline banner has a
-  separate phone crop (`banner-mobile.webp`, about 2:1) so Lumi's face and halo stay in view.
+- **Website.** The home page has both sisters in the hero and eight mood buttons for each; Lux's
+  include the two extras. The models page (`site/models/`) has the emote and sticker gallery
+  (thumbnails `site/art/pack/<id>.webp`) and the VTube Studio downloads, which
+  `scripts/build_model_packs.py` packs from the Alt Rig runtime files.
 
 ## Keeping old things working
 

@@ -35,6 +35,7 @@ htmlcov/
 
 # --- Models & weights ---
 models/
+!site/models/
 *.whl
 deepspeed-*.whl
 *.pt

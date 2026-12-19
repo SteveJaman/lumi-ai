@@ -15,7 +15,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 [hidden] { display: none !important; }
 
-.room { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: .35; filter: blur(2px) saturate(.9); }
+.room { position: fixed; inset: 0; z-index: -2; background: radial-gradient(60% 90% at 22% 50%, #1f4f52, transparent 100%), #12151c; }
 .veil { position: fixed; inset: 0; z-index: -1; background:
   radial-gradient(900px 500px at 30% 40%, color-mix(in srgb, var(--mood) 14%, transparent), transparent 70%),
   linear-gradient(180deg, rgba(6, 9, 19, .55), rgba(6, 9, 19, .92)); transition: background 1.2s ease; }

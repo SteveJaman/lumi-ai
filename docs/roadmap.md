@@ -25,7 +25,7 @@ iteration against real use, not new subsystems.
   Reverse chronological. What shipped, when, and why.
 
   2026-12-14  (v1.0.1)
-    - Hardening release (RELEASE_NOTES_v1.0.1.md): Minecraft control
+    - Hardening release (docs/releases/RELEASE_NOTES_v1.0.1.md): Minecraft control
       API on :5058 with a token; chat archive, "Load older" and
       socket push (no duplicate emit); VTS-down web avatar; Discord
       DAVE follows the session, !voice_reconnect and a watchdog;

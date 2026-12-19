@@ -83,13 +83,22 @@ def test_web_and_island_lists_match_the_server():
     assert "CORE_EMOTES" in app and "CORE_STICKERS" in app
 
 
-def test_site_images_exist_and_have_alt_text():
-    html = open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8").read()
-    for src in re.findall(r'(?:src|srcset)="(art/[^"]+)"', html):
-        assert os.path.isfile(os.path.join(ROOT, "site", src)), src
-    assert 'art/scene-duo.webp' in html and 'art/banner-mobile.webp' in html
-    banner = re.search(r'<img src="art/banner-wide.webp"[^>]*alt="([^"]+)"', html)
-    assert banner and len(banner.group(1)) > 20
+def _page(*rel):
+    return open(os.path.join(ROOT, "site", *rel), encoding="utf-8").read()
+
+
+def test_site_pages_link_only_to_files_that_exist():
+    for rel in (("index.html",), ("models", "index.html"), ("try", "index.html")):
+        html, base = _page(*rel), os.path.join(ROOT, "site", *rel[:-1])
+        for tag in re.findall(r"<img [^>]+>", html):
+            assert re.search(r'\balt="', tag), tag
+        for url in re.findall(r'(?:src|href)="([^"]+)"', html):
+            path = url.split("#")[0].split("?")[0]
+            if not path or re.match(r"[a-z]+:", path) or "icon-" in path:      # the deploy copies the icons in
+                continue
+            assert os.path.exists(os.path.join(base, path)), (rel, url)
+    for hero in ("lumi-hero", "lux-standing", "scene-duo"):
+        assert f"art/{hero}.webp" in _page("index.html")
 
 
 def test_two_lux_extras_are_clean_cutouts_and_separate_from_the_core():
@@ -111,12 +120,29 @@ def test_two_lux_extras_are_clean_cutouts_and_separate_from_the_core():
             assert im.getchannel("A").getpixel((0, 0)) == 0
 
 
-def test_site_lux_picker_has_eight_moods_and_a_gallery():
-    html = open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8").read()
-    lux = html[html.index('id="lux-moods-label"'):html.index('id="lux-quote"')]
-    assert lux.count("<button") == 8 and 'alt="curious"' in lux and 'alt="thinking"' in lux
-    assert "View emotes and stickers" in html and 'id="pack-lumi"' in html and 'id="pack-lux"' in html
+def test_site_moods_and_gallery():
+    html = _page("index.html")
     for who in ("lumi", "lux"):
-        panel = html[html.index(f'id="pack-{who}"'):]
-        panel = panel[:panel.index("</div>")]
-        assert panel.count('class="pack-grid"') + panel.count('class="pack-grid stickers"') >= 2
+        block = re.search(rf'<div class="moods"[^>]*data-quote="{who}-quote">.*?</div>', html, re.S).group(0)
+        assert block.count("<button") == 8, who
+    assert 'alt="curious"' in block and 'alt="thinking"' in block
+    models = _page("models", "index.html")
+    for who, n in (("lumi", 12), ("lux", 14)):                 # 8 emotes + 4 stickers, and Lux's two extras
+        panel = models[models.index(f'id="pack-{who}"'):]
+        assert panel[:panel.index("</div>")].count("<li>") == n, who
+
+
+def test_model_downloads_are_complete_and_hold_only_the_alt_rigs():
+    import json
+    import zipfile
+    for who in ("Lumi", "Lux"):
+        z = zipfile.ZipFile(os.path.join(ROOT, "site", "models", f"{who}-VTube-Studio.zip"))
+        root, names = f"{who} Alt Rig/", set(z.namelist())
+        assert z.testzip() is None and all(n.startswith(root) for n in names)
+        refs = json.loads(z.read(f"{root}{who}.model3.json"))["FileReferences"]
+        files = [refs["Moc"], refs["Physics"], *refs["Textures"], *(e["File"] for e in refs.get("Expressions", []))]
+        files += [f"{who} Alt Rig.vtube.json", "TERMS.txt", "icon.png"]
+        assert not [f for f in files if root + f not in names]
+        config = json.loads(z.read(f"{root}{who} Alt Rig.vtube.json"))
+        assert "ModelSaveMetadata" not in config
+        assert not [n for n in names if "ariu" in n.lower() or n.endswith(("token.txt", "items_pinned_to_model.json"))]

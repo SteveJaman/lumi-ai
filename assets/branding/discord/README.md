@@ -34,20 +34,20 @@ gives 30, level 3 gives 60. The table is in order of use, so upload from the top
 |---|---|---|---|
 | `lumi_happy.png` | Lumi happy | 😊 | Lumi beaming with a little heart |
 | `lumi_laugh.png` | Lumi laugh | 😂 | Lumi laughing |
-| `lumi_smug.png` | Lumi smug | 😏 | Lumi looking smug with sparkles |
-| `lumi_thinking.png` | Lumi thinking | 🤔 | Lumi thinking, typing dots |
-| `lumi_hi.png` | Lumi hi | 👋 | Lumi waving from a tablet |
+| `lumi_smug.png` | Lumi smug | 😏 | Lumi looking smug |
+| `lumi_thinking.png` | Lumi thinking | 🤔 | Lumi thinking, finger on her chin |
+| `lumi_hi.png` | Lumi hi | 👋 | Lumi waving hello |
 | `lumi_curious.png` | Lumi curious | ❓ | Lumi tilting her head at a question |
-| `lumi_grumpy.png` | Lumi grumpy | 😤 | Lumi grumpy with an anger mark |
-| `lumi_sleepy.png` | Lumi sleepy | 😴 | Lumi dozing on a pillow |
-| `lumi_flustered.png` | Lumi flustered | 😳 | Lumi huffing, eyes shut |
-| `lumi_huh.png` | Lumi huh | ⁉️ | Lumi with a flashlight behind a giant question mark |
+| `lumi_grumpy.png` | Lumi grumpy | 😤 | Lumi annoyed |
+| `lumi_sleepy.png` | Lumi sleepy | 😴 | Lumi dozing on a cushion |
+| `lumi_flustered.png` | Lumi flustered | 😳 | Lumi flustered, hands on her cheeks |
+| `lumi_huh.png` | Lumi huh | ⁉️ | Lumi reading a map, question marks around her |
 | `lumi_yes_or_no.png` | Lumi yes or no | ✅ | Lumi holding up a check and a cross |
-| `lumi_brb.png` | Lumi brb | 💤 | Lumi asleep in a glowing ring |
-| `lumi_texting.png` | Lumi texting | 📱 | Lumi sitting on a phone with a heart |
-| `lumi_confused.png` | Lumi confused | 😕 | Lumi hugging a question mark |
+| `lumi_brb.png` | Lumi brb | 💤 | Lumi curled up on a cushion |
+| `lumi_texting.png` | Lumi texting | 📱 | Lumi lying down with her phone |
+| `lumi_confused.png` | Lumi confused | 😕 | Lumi puzzled, hand to her mouth |
 | `lumi_glare.png` | Lumi glare | 😒 | Lumi glaring |
-| `lumi_hmm.png` | Lumi hmm | 🧐 | Lumi pondering, typing dots |
+| `lumi_hmm.png` | Lumi hmm | 🧐 | Lumi thinking, finger on her chin |
 
 ## The Alt Rig pack (current art)
 
@@ -85,8 +85,9 @@ resting stickers are only for you to use in the server. If the server has emoji 
  `lumi_hi` and `lumi_brb`, and `lux_brb`, now
 show the greeting and resting pictures; `lux_laugh` is the same picture as `lux_laughing`;
 `lumi_texting`, `lumi_huh`, `lumi_curious`, `lumi_smug`, `lumi_thinking`, `lumi_hmm`, `lumi_grumpy`,
-`lumi_glare`, `lumi_sleepy`, `lumi_flustered`, and Lux's older gaming, smug, annoyed, flustered,
-sleepy, shocked, cold, lost, frustrated and scarf files stay where they were. Anything already
+`lumi_glare`, `lumi_sleepy`, `lumi_flustered`, and Lux's older gaming, smug, annoyed, flustered and
+sleepy files show the new design too. Lux's cold, frustrated, lost, scarf and shocked
+pictures existed only in the old design and are gone. Anything already
 uploaded to a server is unchanged until someone replaces it there.
 
 **Rebuild.** `python scripts/build_alt_rig_art.py` (also what `python scripts/build_art_assets.py`

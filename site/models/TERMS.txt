@@ -1,0 +1,17 @@
+Lumi and Lux, Alt Rig models (Project Lumi)
+https://stevejaman.github.io/lumi-ai/models/
+
+You may:
+- use the models for free in VTube Studio and other Live2D apps, including on monetized streams and videos
+- change colours, expressions and hotkeys for your own use
+
+Please don't:
+- sell the models, or parts of them
+- upload them somewhere else; link to the page above instead
+- use them for sexual content, harassment or hate
+- claim that you made them
+
+Credit: "Lumi / Lux by Anthony Nguyen (Project Lumi)".
+
+The models come as they are, without a warranty. Project Lumi's code has its own license (MIT),
+which does not cover these models.

@@ -10,6 +10,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Ears and a wing that move, for avatars that have them: they follow her mood, trail head turns and
   flick or flutter now and then. VTube Studio gets three inputs (`LumiEarLeft`, `LumiEarRight`,
   `LumiWing`; map them to your model once), the web avatar uses `ParamEarL`, `ParamEarR` and `ParamWing`.
+- **Lumi and Lux for VTube Studio.** Both Alt Rig models can be downloaded from the website's new models
+  page, which also has the emote and sticker gallery (`scripts/build_model_packs.py`).
+
+### Changed
+- A new, simpler website, and the browser demo now uses the new Lumi model.
+- Release notes live in `docs/releases/`.
 
 ### Fixed
 - The Live2D avatar on the web (Stage, the VTube Studio fallback, calls and the OBS overlay) moves again:
@@ -59,7 +65,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - VTube Studio: the idle squint is fixed.
 - Tests: the consolidation dry-run CLI test pins its clock, so it passes on any day.
 
-Notes: [RELEASE_NOTES_v1.4.0.md](RELEASE_NOTES_v1.4.0.md)
+Notes: [RELEASE_NOTES_v1.4.0.md](docs/releases/RELEASE_NOTES_v1.4.0.md)
 
 ## [1.3.0] - 2026-12-17
 
@@ -92,7 +98,7 @@ Notes: [RELEASE_NOTES_v1.4.0.md](RELEASE_NOTES_v1.4.0.md)
   end for the captions overlay; `live2d-stage.js` takes `base`, `frameEvent` and `passive`.
 - Island 1.3.0.
 
-Notes: [RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md)
+Notes: [RELEASE_NOTES_v1.3.0.md](docs/releases/RELEASE_NOTES_v1.3.0.md)
 
 ## [1.2.0] - 2026-12-17
 
@@ -125,7 +131,7 @@ Notes: [RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md)
 - `agent_tools._safe_path` refuses absolute paths outside the workspace on every OS
   (drive-relative `C:foo` and UNC included).
 
-Notes: [RELEASE_NOTES_v1.2.0.md](RELEASE_NOTES_v1.2.0.md)
+Notes: [RELEASE_NOTES_v1.2.0.md](docs/releases/RELEASE_NOTES_v1.2.0.md)
 
 ## [1.1.2] - 2026-12-15
 
@@ -147,7 +153,7 @@ Notes: [RELEASE_NOTES_v1.2.0.md](RELEASE_NOTES_v1.2.0.md)
 - A second Live2D canvas drew nothing: `pixi-live2d-display` keeps one global shader set tied
   to the first WebGL context.
 
-Notes: [RELEASE_NOTES_v1.1.2.md](RELEASE_NOTES_v1.1.2.md)
+Notes: [RELEASE_NOTES_v1.1.2.md](docs/releases/RELEASE_NOTES_v1.1.2.md)
 
 ## [1.1.1] - 2026-12-15
 
@@ -161,7 +167,7 @@ Notes: [RELEASE_NOTES_v1.1.2.md](RELEASE_NOTES_v1.1.2.md)
 - Web typing bubble names whoever is writing (`/api/status` `thinking_speaker`).
 - Relational recall reads entries directly when Chroma's vector index lags a fresh write.
 
-Notes: [RELEASE_NOTES_v1.1.1.md](RELEASE_NOTES_v1.1.1.md)
+Notes: [RELEASE_NOTES_v1.1.1.md](docs/releases/RELEASE_NOTES_v1.1.1.md)
 
 ## [1.1.0] - 2026-12-15
 
@@ -178,7 +184,7 @@ Notes: [RELEASE_NOTES_v1.1.1.md](RELEASE_NOTES_v1.1.1.md)
 ### Changed
 - Curiosity notes have an owner; each sister surfaces only her own.
 
-Notes: [RELEASE_NOTES_v1.1.0.md](RELEASE_NOTES_v1.1.0.md)
+Notes: [RELEASE_NOTES_v1.1.0.md](docs/releases/RELEASE_NOTES_v1.1.0.md)
 
 ## [1.0.1] - 2026-12-14
 
@@ -194,14 +200,14 @@ Notes: [RELEASE_NOTES_v1.1.0.md](RELEASE_NOTES_v1.1.0.md)
 - Discord voice survives DAVE resets and reconnects; barge-in ignores coughs; memory
   reflection drops her own words.
 
-Notes: [RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)
+Notes: [RELEASE_NOTES_v1.0.1.md](docs/releases/RELEASE_NOTES_v1.0.1.md)
 
 ## [1.0.0] - 2026-12-14
 
 First complete release: Lumi and Lux together (profiles, Duo routing, separate memories),
 custom personas, voice and loop fixes, and a phone-ready web app.
 
-Notes: [RELEASE_NOTES_v1.0.md](RELEASE_NOTES_v1.0.md)
+Notes: [RELEASE_NOTES_v1.0.md](docs/releases/RELEASE_NOTES_v1.0.md)
 
 [1.1.2]: https://github.com/SteveJaman/lumi-ai/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/SteveJaman/lumi-ai/compare/v1.1.0...v1.1.1

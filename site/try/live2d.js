@@ -2,7 +2,8 @@
  *
  * Libraries: Pixi 7 and pixi-live2d-display-advanced from jsDelivr (pinned; the import map
  * in index.html). Cubism Core is Live2D's own runtime, loaded from Live2D's CDN, not copied
- * into this site. The model is avatar/ariu (Cubism 4).
+ * into this site. The model is avatar/lumi, the Alt Rig
+ * (built by scripts/build_model_packs.py).
  *
  * The model has no motion files, so she is moved here: breathing, a slow sway, blinks, eyes
  * and head that follow the pointer, a mouth that moves while she talks, and a face per mood
@@ -13,7 +14,7 @@
  */
 
 const CORE_SRC = 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js';
-const MODEL_URL = new URL('avatar/ariu/ariu.model3.json', import.meta.url).href;
+const MODEL_URL = new URL('avatar/lumi/Lumi.model3.json', import.meta.url).href;
 const FPS = 30;
 // Mouth openings to hop between while talking (0 = a closed beat between syllables).
 const SYLLABLES = [0, 0.5, 0.6, 0.75, 0.5, 0.65];
@@ -22,12 +23,12 @@ const SYLLABLES = [0, 0.5, 0.6, 0.75, 0.5, 0.65];
 const FACE = {
   calm: { form: 0.2, tilt: 0 },
   happy: { form: 1, tilt: 4 },
-  excited: { form: 1, tilt: 6, exp: 'Heart Eyes' },
+  excited: { form: 1, tilt: 6, exp: 'exp_heart_eyes' },
   sad: { form: -0.8, tilt: -3, droop: 0.25 },
-  annoyed: { form: -0.6, tilt: -2, exp: 'Shadow Face' },
+  annoyed: { form: -0.6, tilt: -2, exp: 'exp_shadow_face' },
   smug: { form: 0.7, tilt: 7 },
   curious: { form: 0.1, tilt: 9 },
-  surprised: { form: 0, tilt: 0, open: 0.55, exp: 'Dizzy Eyes' },
+  surprised: { form: 0, tilt: 0, open: 0.55, exp: 'surprised' },
   sleepy: { form: 0, tilt: -5, droop: 0.45 },
 };
 

@@ -7,7 +7,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRY = os.path.join(ROOT, "site", "try")
-MODEL_DIR = os.path.join(TRY, "avatar", "ariu")
+MODEL_DIR = os.path.join(TRY, "avatar", "lumi")
 
 
 def _read(*parts):
@@ -16,7 +16,7 @@ def _read(*parts):
 
 
 def test_every_file_the_model_names_is_shipped():
-    with open(os.path.join(MODEL_DIR, "ariu.model3.json"), encoding="utf-8") as f:
+    with open(os.path.join(MODEL_DIR, "Lumi.model3.json"), encoding="utf-8") as f:
         refs = json.load(f)["FileReferences"]
     files = [refs["Moc"], refs["Physics"], refs["DisplayInfo"], *refs["Textures"],
              *(e["File"] for e in refs["Expressions"])]
@@ -25,7 +25,7 @@ def test_every_file_the_model_names_is_shipped():
 
 
 def test_the_moods_use_expressions_the_model_has():
-    with open(os.path.join(MODEL_DIR, "ariu.model3.json"), encoding="utf-8") as f:
+    with open(os.path.join(MODEL_DIR, "Lumi.model3.json"), encoding="utf-8") as f:
         names = {e["Name"] for e in json.load(f)["FileReferences"]["Expressions"]}
     used = set(re.findall(r"exp: '([^']+)'", _read("live2d.js")))
     assert used and used <= names
