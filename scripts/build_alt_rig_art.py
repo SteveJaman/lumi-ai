@@ -50,6 +50,9 @@ STICKERS = [("greeting", "greeting", "greeting"), ("yes_no", "yes-or-no", "yes_o
 WEB_ALIASES = {"lumi": {"wave": "greeting", "brb": "resting"}, "lux": {"brb": "resting"}}
 DISCORD_ALIASES = {"lumi": {"hi": "greeting", "brb": "resting"}, "lux": {"brb": "resting", "laugh": "laugh"}}   # lux_laugh is the alias of lux_laughing
 
+# Two Lux extras beside the core pack (the selected _Clear.png; the _Green.png originals are kept): web id -> (file label, Discord name, quote id).
+LUX_EXTRAS = {"lux-curious": ("Curious", "lux_curious"), "lux-thinking": ("Thinking", "lux_thinking")}
+
 # Earlier ChatGPT emotes for moods the 8-emote pack doesn't cover: id -> file (local, optional).
 LEGACY_EMOTES = {
     "lumi": {"smug": "Smug", "curious": "Curious", "thinking": "Thinking", "annoyed": "Annoyed",
@@ -72,6 +75,32 @@ def _trim(im: Image.Image, pad: int = 0) -> Image.Image:
     out = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
     out.alpha_composite(im, (pad, pad))
     return out
+
+
+def key_green(path: str) -> Image.Image:
+    """Cut a picture drawn on flat green (the two Lux extras) out to transparent.
+
+    The green differs a little from file to file, so the key is how far green leads the
+    other two channels, not a fixed colour. The white sticker outline and the red art have
+    no green lead; a blended edge pixel is un-mixed back to the outline's white (no green fringe).
+    """
+    import numpy as np
+    px = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    lead = g - np.maximum(r, b)
+    bg = np.median(lead[:8, :8]) or 240.0           # the corner is background
+    f = np.clip(lead / bg, 0.0, 1.0)                # 1 = pure background
+    f = np.where(f < 0.04, 0.0, f)
+    f = np.where(f > 0.96, 1.0, f)
+    alpha = 1.0 - f
+    corner = np.array([np.median(px[:8, :8, c]) for c in range(3)], np.float32)
+    colour = (px - f[..., None] * corner) / np.maximum(alpha[..., None], 0.05)
+    edge = (f > 0)[..., None] & (alpha[..., None] < 0.98)
+    colour = np.where(edge, np.maximum(colour, 235.0), colour)       # edge pixels sit on the white outline
+    # despill: nothing left may be greener than it is red or blue
+    colour[..., 1] = np.minimum(colour[..., 1], np.maximum(colour[..., 0], colour[..., 2]) + 6)
+    colour = np.where(alpha[..., None] < 0.02, 255.0, colour)
+    return Image.fromarray(np.dstack([np.clip(colour, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
 
 
 def web_picture(im: Image.Image, longest: int) -> Image.Image:
@@ -115,10 +144,13 @@ def discord_name(who: str, suffix: str) -> str:
     return f"{who}_{suffix}"
 
 
-def _save_web(name: str, im: Image.Image) -> None:
+def _save_web(name: str, im: Image.Image, lossless: bool = False) -> None:
     for d in WEB_DIRS:
         os.makedirs(d, exist_ok=True)
-        im.save(os.path.join(d, f"{name}.webp"), quality=88, method=4)
+        if lossless:        # the keyed extras: lossy WebP tints the soft edge pixels
+            im.save(os.path.join(d, f"{name}.webp"), lossless=True, method=4)
+        else:
+            im.save(os.path.join(d, f"{name}.webp"), quality=88, method=4)
 
 
 def _save_discord(name: str, im: Image.Image) -> None:
@@ -165,6 +197,21 @@ def build() -> dict:
         for dname, mood in LEGACY_DISCORD[who].items():
             if mood in legacy_imgs:
                 _save_discord(discord_name(who, dname), legacy_imgs[mood])
+        if who == "lux":
+            manifest["extras"] = {}
+            for wid, (label, dname) in LUX_EXTRAS.items():
+                base = os.path.join(ART, "lux", "emotes", f"Lux_Alt_Emote_{label}")
+                if os.path.isfile(base + "_Clear.png"):          # the selected transparent version
+                    src = base + "_Clear.png"
+                    cut = Image.open(src).convert("RGBA")
+                elif os.path.isfile(base + "_Green.png"):        # fallback: key the green original
+                    src = base + "_Green.png"
+                    cut = key_green(src)
+                else:
+                    continue
+                _save_web(wid, web_picture(cut, 320), lossless=True)
+                _save_discord(dname, cut)
+                manifest["extras"][wid] = {"discord": dname, "source": os.path.relpath(src, ROOT).replace(os.sep, "/")}
         manifest["kept_old_names"].append(who)
     path = os.path.join(DISCORD, "manifest.json")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -190,6 +237,34 @@ def build_site() -> None:
         crop = im.crop((round(im.width * 0.32), 0, im.width, im.height))
         crop.resize((1000, round(crop.height * 1000 / crop.width)), Image.LANCZOS).save(
             os.path.join(out, "banner-mobile.webp"), quality=84, method=4)
+
+
+def build_gallery() -> None:
+    """Small pictures for the website's emote and sticker gallery: site/art/pack/<id>.webp."""
+    out = os.path.join(ROOT, "site", "art", "pack")
+    os.makedirs(out, exist_ok=True)
+    for src in (os.path.join(ROOT, "web", "stickers"),):
+        ids = []
+        for who in ("lumi", "lux"):
+            ids += [web_id(who, w) for _s, w, _d in EMOTES + STICKERS]
+        ids += list(LUX_EXTRAS)
+        for wid in ids:
+            p = os.path.join(src, f"{wid}.webp")
+            if not os.path.isfile(p):
+                continue
+            im = Image.open(p).convert("RGBA")
+            full_body = wid.split("-")[-1] in ("greeting", "working", "resting") or wid.endswith("yes-or-no")
+            im.thumbnail((200, 260) if full_body else (220, 220), Image.LANCZOS)
+            if wid in LUX_EXTRAS:
+                im.save(os.path.join(out, f"{wid}.webp"), lossless=True, method=4)
+            else:
+                im.save(os.path.join(out, f"{wid}.webp"), quality=86, method=4)
+    for wid in LUX_EXTRAS:                        # the website's mood buttons (40 px shown, 200 px stored)
+        p = os.path.join(WEB_DIRS[0], f"{wid}.webp")
+        if os.path.isfile(p):
+            im = Image.open(p).convert("RGBA")
+            im.thumbnail((200, 200), Image.LANCZOS)
+            im.save(os.path.join(ROOT, "site", "art", wid.replace("lux-", "lux-mood-") + ".webp"), lossless=True, method=4)
 
 
 def check() -> list[str]:
@@ -223,6 +298,7 @@ def main() -> None:
         else:
             build()
             build_site()
+            build_gallery()
     bad = check()
     for line in bad:
         print("PROBLEM:", line)

@@ -2094,6 +2094,7 @@ const STICKERS = {
 // The Alt Rig pack (modules/stickers.py CORE_*): emotes are headshots, stickers are full body.
 const CORE_EMOTES = ['neutral', 'happy', 'laughing', 'love', 'sad', 'angry', 'surprised', 'confused'];
 const CORE_STICKERS = ['greeting', 'yes-or-no', 'working', 'resting'];
+const EXTRA_EMOTES = ['lux-curious', 'lux-thinking'];   // Lux's two extras beside the core pack
 // The same mood in whoever's set is speaking: "happy" <-> "lux-happy".
 function stickerOf(name, lux) {
   const plain = name.replace(/^lux-/, '');
@@ -2186,9 +2187,10 @@ function setupStickerPicker() {
   for (const [who, pre] of [['Lumi', ''], ['Lux', 'lux-']]) {
     const emotes = CORE_EMOTES.map((n) => pre + n);
     const stickers = CORE_STICKERS.map((n) => pre + n);
-    const core = new Set([...emotes, ...stickers]);
+    const extras = EXTRA_EMOTES.filter((n) => stickerWho(n) === who);
+    const core = new Set([...emotes, ...stickers, ...extras]);
     const more = Object.keys(STICKERS).filter((n) => stickerWho(n) === who && !core.has(n));
-    for (const [title, names] of [['Emotes', emotes], ['Stickers', stickers], ['More moods', more]]) {
+    for (const [title, names] of [['Emotes', emotes], ['Stickers', stickers], ['Extra emotes', extras], ['More moods', more]]) {
       const present = names.filter((n) => STICKER_NAMES.has(n));
       if (!present.length) continue;
       addHeading(`${who} · ${title}`);

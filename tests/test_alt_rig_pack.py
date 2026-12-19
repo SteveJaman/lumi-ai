@@ -90,3 +90,33 @@ def test_site_images_exist_and_have_alt_text():
     assert 'art/scene-duo.webp' in html and 'art/banner-mobile.webp' in html
     banner = re.search(r'<img src="art/banner-wide.webp"[^>]*alt="([^"]+)"', html)
     assert banner and len(banner.group(1)) > 20
+
+
+def test_two_lux_extras_are_clean_cutouts_and_separate_from_the_core():
+    extras = _manifest()["extras"]
+    assert set(extras) == set(stickers.EXTRA_EMOTES) == {"lux-curious", "lux-thinking"}
+    assert not set(extras) & set(stickers.core_names("lux")["emotes"])        # not the core confused/thinking
+    for wid, item in extras.items():
+        assert wid in stickers.STICKERS
+        for kind, n in (("stickers", 320), ("emoji", 128)):
+            p = os.path.join(DISCORD, kind, f"{item['discord']}.png")
+            assert Image.open(p).size == (n, n)
+        for rel in (("web", "stickers", f"{wid}.webp"), ("island", "src", "stickers", f"{wid}.webp"),
+                    ("site", "art", "pack", f"{wid}.webp"),
+                    ("site", "art", wid.replace("lux-", "lux-mood-") + ".webp")):
+            im = Image.open(os.path.join(ROOT, *rel)).convert("RGBA")
+            edge = [p for p in im.getdata() if 40 < p[3] < 250]     # fainter pixels are invisible
+            # no green fringe: nothing semi-transparent may be greener than it is red or blue
+            assert all(p[1] <= max(p[0], p[2]) + 20 for p in edge), rel
+            assert im.getchannel("A").getpixel((0, 0)) == 0
+
+
+def test_site_lux_picker_has_eight_moods_and_a_gallery():
+    html = open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8").read()
+    lux = html[html.index('id="lux-moods-label"'):html.index('id="lux-quote"')]
+    assert lux.count("<button") == 8 and 'alt="curious"' in lux and 'alt="thinking"' in lux
+    assert "View emotes and stickers" in html and 'id="pack-lumi"' in html and 'id="pack-lux"' in html
+    for who in ("lumi", "lux"):
+        panel = html[html.index(f'id="pack-{who}"'):]
+        panel = panel[:panel.index("</div>")]
+        assert panel.count('class="pack-grid"') + panel.count('class="pack-grid stickers"') >= 2

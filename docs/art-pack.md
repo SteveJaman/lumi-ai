@@ -1,6 +1,7 @@
 # The Alt Rig art pack
 
-Lumi and Lux each have a 12-picture core pack (24 in all) drawn to match their Alt Rig models. It
+Lumi and Lux each have a 12-picture core pack (24 in all) drawn to match their Alt Rig models, and Lux has
+two extra emotes beside it (26 pictures). It
 feeds the web chat, the Island, the Discord bot and the website. The pictures come in two separate
 categories, and the apps keep them apart:
 
@@ -8,6 +9,12 @@ categories, and the apps keep them apart:
 |---|---|---|---|
 | **Emotes** | headshot, transparent, white sticker outline | 8 | neutral, happy, laughing, love, sad, angry, surprised, confused |
 | **Stickers** | full body, transparent, white sticker outline | 4 | greeting, yes-or-no, working, resting |
+
+**Lux's two extras** are separate from the core pack: **curious** (a question mark floats beside her)
+and **thinking** (finger on her chin, an ellipsis bubble). They are not the pack's *confused* emote.
+The ids are `lux-curious` and `lux-thinking` (Discord `lux_curious`, `lux_thinking`), the older
+ids for those moods, so old messages show the new art. They sit in their own "Extra emotes" section of the picker and
+in their own row of the website gallery.
 
 Ids: Lumi's are plain (`happy`, `greeting`), Lux's start with `lux-` (`lux-happy`, `lux-greeting`).
 `modules/stickers.py` holds the list (`CORE_EMOTES`, `CORE_STICKERS`, `core_names("lux")`); the
@@ -24,7 +31,9 @@ checks that).
 - **Discord.** The bot reacts with the usual emoji and sometimes attaches Lux's picture
   (`modules/discord_extras.py` `_LUX_MOODS` maps a mood tag to `lux_<name>`). See
   [`assets/branding/discord/README.md`](../assets/branding/discord/README.md) for the upload list.
-- **Website.** The mood buttons, the profile cards and the Duo scene. The skyline banner has a
+- **Website.** The mood buttons (Lux has eight, including the two extras), the profile cards, a
+  "View emotes and stickers" gallery (switch between Lumi and Lux; Emotes, Stickers and Lux's extras are
+  separate groups; thumbnails are `site/art/pack/<id>.webp`, lazy-loaded) and the Duo scene. The skyline banner has a
   separate phone crop (`banner-mobile.webp`, about 2:1) so Lumi's face and halo stay in view.
 
 ## Keeping old things working
@@ -36,6 +45,12 @@ old Lux set) keep their earlier art. `assets/branding/discord/manifest.json` lis
 aliases and the old names that are kept.
 
 ## Rebuilding the files
+
+The two Lux extras are drawn on flat green (`alt_model_art/lux/emotes/Lux_Alt_Emote_{Curious,Thinking}_Green.png`,
+kept as they are); the selected transparent versions are `Lux_Alt_Emote_{Curious,Thinking}_Clear.png`, which the build uses. If a `_Clear` file is missing it falls back to cutting the green one out with a tolerant chroma key (how far green leads red and blue, so the
+slightly different greens of the two files both work; edge pixels are blended back to the white outline,
+so no green fringe). They are saved losslessly, because lossy
+WebP tints soft edges.
 
 The sources stay on your machine (about 150 MB; they are not in the repo):
 
@@ -52,8 +67,9 @@ C:/Users/anguy/anaconda3/envs/lumi/python.exe scripts/build_alt_rig_art.py
 
 (`scripts/build_art_assets.py` runs the same thing when `alt_model_art/` exists; its old
 sheet-based build now needs `--legacy`.) The build writes `web/stickers/*.webp`,
-`island/src/stickers/*.webp`, `assets/branding/discord/{stickers,emoji}/*.png`, the manifest, and
-`site/art/scene-duo.webp`, `banner-wide.webp` and `banner-mobile.webp`, then checks every file:
+`island/src/stickers/*.webp`, `assets/branding/discord/{stickers,emoji}/*.png`, the manifest, the
+website gallery thumbnails, and `site/art/scene-duo.webp`, `banner-wide.webp` and `banner-mobile.webp`, then
+checks every file:
 Discord stickers 320 x 320 and at most 512 KB, emoji 128 x 128 and at most 256 KB, a transparent corner,
 the outline kept, a small margin. `scripts/build_alt_rig_art.py --check` only verifies.
 

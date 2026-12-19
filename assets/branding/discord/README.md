@@ -68,6 +68,9 @@ Upload the emotes as server **emoji** (Discord uses the file name, so type `:lux
 stickers as server **stickers**. Server slots are limited (see above), so start with the ones you
 want most; nothing is uploaded for you, and the bot never uploads anything.
 
+**Lux's two extras.** `lux_curious` and `lux_thinking` (in both folders) are her curious and thinking
+emotes, separate from the pack's `lux_confused`. Upload them as emoji with the rest if you want them.
+
 **What the bot sends.** Lumi answers with a normal Unicode reaction (`MOOD_EMOJI`) and no picture.
 When Lux speaks, about one tagged reply in three gets her picture attached, `stickers/lux_<mood>.png`.
 Her mood-to-picture map (`modules/discord_extras.py` `_LUX_MOODS`) now has angry, sad, love
@@ -77,7 +80,9 @@ Attachments need no upload, and the bot sends them as files, so her greeting, ye
 resting stickers are only for you to use in the server. If the server has emoji named
 `lux_<mood>`, she also reacts with those.
 
-**Names that were already in use keep working.** `lumi_hi` and `lumi_brb`, and `lux_brb`, now
+**Names that were already in use keep working.** The new aliases are `lux_laugh` (same picture as
+`lux_laughing`); `lux_curious` and `lux_thinking` now show the new extras.
+ `lumi_hi` and `lumi_brb`, and `lux_brb`, now
 show the greeting and resting pictures; `lux_laugh` is the same picture as `lux_laughing`;
 `lumi_texting`, `lumi_huh`, `lumi_curious`, `lumi_smug`, `lumi_thinking`, `lumi_hmm`, `lumi_grumpy`,
 `lumi_glare`, `lumi_sleepy`, `lumi_flustered`, and Lux's older gaming, smug, annoyed, flustered,

@@ -141,7 +141,7 @@
                 <img src="art/app/chat.webp" width="1600" height="950" loading="lazy" alt="The web app with its sidebar, chat channels and the Lumi, Duo, Lux switch: Lumi answers in mint-edged bubbles, Lux in crimson ones, above the message box.">
               </div>
               <figcaption><b>Talk to Lumi, Lux, or both.</b> The Lumi, Duo and Lux switch decides who answers. Channels for
-                general chat, research, code and games keep topics apart, while memory and mood are shared.</figcaption>
+                general chat, research, code and games keep topics apart, while memory and mood carry across all of them. Lumi and Lux keep their own memories (see below).</figcaption>
             </figure>
           </div>
           <div class="show-panel" role="tabpanel" id="p-voice" aria-labelledby="t-voice" hidden>
@@ -329,6 +329,7 @@
           <dl class="facts">
             <div><dt>Thinks with</dt><dd>Your own models through Ollama, or a cloud model when you choose</dd></div>
             <div><dt>Voice</dt><dd>Her own voice, and you can switch voices while she talks</dd></div>
+            <div><dt>Memory</dt><dd>Her own, plus any fact you approve to share with Lux</dd></div>
             <div><dt>Motif</dt><dd>A halo, an ice-blue crystal wing and a hairclip she never takes off</dd></div>
           </dl>
         </article>
@@ -349,7 +350,9 @@
               <button type="button" aria-pressed="false" data-line="no fair. you asked HER first."><img src="art/lux-mood-annoyed.webp" width="40" height="40" alt="annoyed"></button>
               <button type="button" aria-pressed="false" data-line="i'm not cute. take that back."><img src="art/lux-mood-flustered.webp" width="40" height="40" alt="flustered"></button>
               <button type="button" aria-pressed="false" data-line="one more round. the last one didn't count."><img src="art/lux-mood-gaming.webp" width="40" height="40" alt="gaming"></button>
-              <button type="button" aria-pressed="false" data-line="'m not tired. you're tired."><img src="art/lux-mood-sleepy.webp" width="40" height="40" alt="sleepy"></button>
+              <button type="button" aria-pressed="false" data-line="i'm not tired. you're tired."><img src="art/lux-mood-sleepy.webp" width="40" height="40" alt="sleepy"></button>
+              <button type="button" aria-pressed="false" data-line="wait. what did she just say about me? tell me everything."><img src="art/lux-mood-curious.webp" width="40" height="40" alt="curious"></button>
+              <button type="button" aria-pressed="false" data-line="hold on. i'm planning something. don't look."><img src="art/lux-mood-thinking.webp" width="40" height="40" alt="thinking"></button>
             </div>
               <p class="mood-quote" id="lux-quote" aria-live="polite"><span class="mood-name">happy</span><span class="mood-line">“ha. i win. write it in the ledger.”</span></p>
             </div>
@@ -357,11 +360,35 @@
           <dl class="facts">
             <div><dt>Turn her on</dt><dd>The Lux or Duo switch in the chat, or <code>!lux_on</code></dd></div>
             <div><dt>Voice</dt><dd>Her own, picked from your saved voices</dd></div>
-            <div><dt>Memory</dt><dd>Her own, kept apart from Lumi's</dd></div>
+            <div><dt>Memory</dt><dd>Her own memories, kept apart from Lumi's. Only facts you approve to share (your name, say) and the gags and grudges between the two of them are read by both</dd></div>
           </dl>
         </article>
       </div>
 
+      <details class="gallery" id="pack">
+        <summary>View emotes and stickers</summary>
+        <div class="gallery-body">
+          <div class="seg" role="group" aria-label="Whose pictures" id="pack-seg">
+            <button type="button" data-who="lumi" aria-pressed="true">Lumi</button>
+            <button type="button" data-who="lux" aria-pressed="false">Lux</button>
+          </div>
+          <div class="pack-panel" id="pack-lumi">
+            <h4>Emotes <small>8 headshots</small></h4>
+            <ul class="pack-grid"><li><img src="art/pack/neutral.webp" width="120" height="120" loading="lazy" alt="Lumi neutral"><span>neutral</span></li><li><img src="art/pack/happy.webp" width="120" height="120" loading="lazy" alt="Lumi happy"><span>happy</span></li><li><img src="art/pack/laughing.webp" width="120" height="120" loading="lazy" alt="Lumi laughing"><span>laughing</span></li><li><img src="art/pack/love.webp" width="120" height="120" loading="lazy" alt="Lumi love"><span>love</span></li><li><img src="art/pack/sad.webp" width="120" height="120" loading="lazy" alt="Lumi sad"><span>sad</span></li><li><img src="art/pack/angry.webp" width="120" height="120" loading="lazy" alt="Lumi angry"><span>angry</span></li><li><img src="art/pack/surprised.webp" width="120" height="120" loading="lazy" alt="Lumi surprised"><span>surprised</span></li><li><img src="art/pack/confused.webp" width="120" height="120" loading="lazy" alt="Lumi confused"><span>confused</span></li></ul>
+            <h4>Stickers <small>4 full body</small></h4>
+            <ul class="pack-grid stickers"><li><img src="art/pack/greeting.webp" width="150" height="150" loading="lazy" alt="Lumi greeting"><span>greeting</span></li><li><img src="art/pack/yes-or-no.webp" width="150" height="150" loading="lazy" alt="Lumi yes or no"><span>yes or no</span></li><li><img src="art/pack/working.webp" width="150" height="150" loading="lazy" alt="Lumi working"><span>working</span></li><li><img src="art/pack/resting.webp" width="150" height="150" loading="lazy" alt="Lumi resting"><span>resting</span></li></ul>
+          </div>
+          <div class="pack-panel" id="pack-lux" hidden>
+            <h4>Emotes <small>8 headshots</small></h4>
+            <ul class="pack-grid"><li><img src="art/pack/lux-neutral.webp" width="120" height="120" loading="lazy" alt="Lux neutral"><span>neutral</span></li><li><img src="art/pack/lux-happy.webp" width="120" height="120" loading="lazy" alt="Lux happy"><span>happy</span></li><li><img src="art/pack/lux-laughing.webp" width="120" height="120" loading="lazy" alt="Lux laughing"><span>laughing</span></li><li><img src="art/pack/lux-love.webp" width="120" height="120" loading="lazy" alt="Lux love"><span>love</span></li><li><img src="art/pack/lux-sad.webp" width="120" height="120" loading="lazy" alt="Lux sad"><span>sad</span></li><li><img src="art/pack/lux-angry.webp" width="120" height="120" loading="lazy" alt="Lux angry"><span>angry</span></li><li><img src="art/pack/lux-surprised.webp" width="120" height="120" loading="lazy" alt="Lux surprised"><span>surprised</span></li><li><img src="art/pack/lux-confused.webp" width="120" height="120" loading="lazy" alt="Lux confused"><span>confused</span></li></ul>
+            <h4>Stickers <small>4 full body</small></h4>
+            <ul class="pack-grid stickers"><li><img src="art/pack/lux-greeting.webp" width="150" height="150" loading="lazy" alt="Lux greeting"><span>greeting</span></li><li><img src="art/pack/lux-yes-or-no.webp" width="150" height="150" loading="lazy" alt="Lux yes or no"><span>yes or no</span></li><li><img src="art/pack/lux-working.webp" width="150" height="150" loading="lazy" alt="Lux working"><span>working</span></li><li><img src="art/pack/lux-resting.webp" width="150" height="150" loading="lazy" alt="Lux resting"><span>resting</span></li></ul>
+            <h4>Extra reactions <small>2 more, separate from the core pack</small></h4>
+            <ul class="pack-grid"><li><img src="art/pack/lux-curious.webp" width="120" height="120" loading="lazy" alt="Lux curious"><span>curious</span></li><li><img src="art/pack/lux-thinking.webp" width="120" height="120" loading="lazy" alt="Lux thinking"><span>thinking</span></li></ul>
+          </div>
+        </div>
+      </details>
+
       <figure class="art-figure">
         <img src="art/scene-duo.webp" width="1100" height="619" loading="lazy" alt="Lumi and Lux at one desk in front of a night skyline: Lumi sits calmly at the keyboard while Lux leans over her shoulder, pointing at the shared monitor">
       </figure>
@@ -811,6 +838,14 @@
       quote.querySelector('.mood-name').textContent = b.querySelector('img').alt;
       quote.querySelector('.mood-line').textContent = `“${b.dataset.line}”`;
     });
+  });
+
+  // Emote and sticker gallery: switch between Lumi's and Lux's pictures.
+  const packSeg = $('pack-seg');
+  if (packSeg) packSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    packSeg.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    ['lumi', 'lux'].forEach((w) => { $('pack-' + w).hidden = w !== b.dataset.who; });
   });
 
   // Duo: who is in the chat decides who answers.

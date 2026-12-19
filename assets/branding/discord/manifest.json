@@ -147,5 +147,15 @@
   "kept_old_names": [
     "lumi",
     "lux"
-  ]
+  ],
+  "extras": {
+    "lux-curious": {
+      "discord": "lux_curious",
+      "source": "assets/branding/alt_model_art/lux/emotes/Lux_Alt_Emote_Curious_Clear.png"
+    },
+    "lux-thinking": {
+      "discord": "lux_thinking",
+      "source": "assets/branding/alt_model_art/lux/emotes/Lux_Alt_Emote_Thinking_Clear.png"
+    }
+  }
 }

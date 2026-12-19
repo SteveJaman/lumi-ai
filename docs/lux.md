@@ -132,10 +132,20 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - In the stream room a bare grunt ("mmhm", "ehh?") is never a whole line: they're asked once
   for a real one.
 
+## What Duo shares and what stays hers
+
+- **Hers alone:** her memories (`lux_memories`, with Lumi's in `neuro_collection`), her persona state file
+  (goals, her own mood note, how she feels about Lumi), her voice, her avatar and her prompt.
+- **Shared:** core facts you approve to share (`shared_facts`, your name for example, asked through an
+  approval card), the relational memories between the two of them (a gag, grudge, promise or argument, each
+  sister keeping her own view), the chat history, and the app's one overall mood (`data/mood_state.json`).
+- **Across chat channels** (#general, #research, #coding, #gaming) memory and mood carry over: channels
+  split topics, not memories. The website's chat caption means channels; Lumi and Lux still keep their own.
+
 ## Her art and stickers
 
-Lux has her own avatar and her half of the Alt Rig pack: eight emotes (headshots) and four
-stickers (full body), plus the older moods that are kept for old messages and servers. See
+Lux has her own avatar and her half of the Alt Rig pack: eight emotes (headshots), four
+stickers (full body) and two extra emotes (curious, thinking), plus the older moods that are kept for old messages and servers. See
 [the art pack](art-pack.md) for the list, the export workflow (`scripts/build_alt_rig_art.py`) and the
 Discord upload list.
 
