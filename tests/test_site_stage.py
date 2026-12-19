@@ -55,6 +55,21 @@ def test_pages_share_the_demos_pinned_libraries():
     assert maps[0] == maps[1] == maps[2]
 
 
+def test_home_scenes_are_sized_responsive_and_lazy():
+    from PIL import Image
+    html = _read("index.html")
+    pics = re.findall(r"<picture>.*?</picture>", html, re.S)
+    assert len(pics) == 4                                   # Lumi, Lux, the rooftop and the app screenshot
+    for pic in pics:
+        assert 'loading="lazy"' in pic and re.search(r'alt="[^"]{20,}"', pic)
+        for tag in re.findall(r"<(?:source|img) [^>]*>", pic):
+            w, h = (int(re.search(rf'{k}="(\d+)"', tag).group(1)) for k in ("width", "height"))
+            for path, wide in re.findall(r"(art/[\w/-]+\.webp)(?: (\d+)w)?", tag):
+                with Image.open(os.path.join(SITE, *path.split("/"))) as im:
+                    assert abs(im.width / im.height - w / h) < 0.01, path
+                    assert not wide or im.width == int(wide), path
+
+
 def test_feature_player_tabs_and_scenes_match():
     html = _read("index.html")
     tabs = dict(re.findall(r'id="(f-\w+)" aria-controls="(s-\w+)"', html))

@@ -82,26 +82,39 @@ code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 0.9375rem
 .c-lux { color: var(--lux); }
 .amp { font-size: 0.55em; font-weight: 700; vertical-align: 0.16em; }
 
-/* One band per sister */
-.sister { overflow: hidden; }
-.sister.lumi { background: radial-gradient(70% 130% at 78% 60%, #2a6a69 0%, var(--lumi-deep) 60%, #142830 100%); }
-.sister.lux { background: radial-gradient(70% 130% at 22% 60%, #7a2742 0%, var(--lux-deep) 60%, #28131d 100%); }
-.sister .wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(24px, 6vw, 88px); height: 560px; }
+/* One band per sister: her scene fills it, with the words on its dark left side. The scene is never taller
+   than the screen, so the halo and the boots are in view together. */
+.sister { --h: clamp(580px, min(56.25vw, 100svh - var(--nav-h)), 820px); position: relative; isolation: isolate; overflow: clip; background: var(--edge); }
+.sister.lumi { --edge: #0f1e30; }
+.sister.lux { --edge: #0b0a1f; }
+.sister .wrap { display: grid; align-items: center; height: var(--h); }
 .sister h2 { font-size: clamp(3rem, 5vw, 4.25rem); }
 .sister.lumi h2 { color: var(--lumi); }
 .sister.lux h2 { color: var(--lux); }
-.sister-copy { display: grid; gap: 22px; max-width: 34rem; }
-.sister.lux .sister-copy { order: 2; }
-.sister-art { align-self: start; height: 560px; padding-top: 28px; }
-.sister-art img { width: min(100%, 440px); margin-inline: auto; }
+.sister-copy { display: grid; gap: 18px; max-width: 400px; }
+.sister-art { position: absolute; z-index: -1; top: 0; left: 50%; height: 100%; aspect-ratio: 1672 / 941; margin-left: calc(var(--h) * -0.8884); mask: linear-gradient(90deg, transparent, #000 12% 90%, transparent); }
+.sister-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--edge) 12%, transparent 50%); }
+.sister-art picture { display: block; height: 100%; }
+.sister-art picture img { width: 100%; height: 100%; object-fit: cover; }
 .mood-quote { min-height: 3em; font-weight: 700; font-size: 1.25rem; line-height: 1.5; }
 .mood-name { font-weight: 500; font-size: 1rem; opacity: 0.8; margin-left: 6px; }
-.moods { display: flex; flex-wrap: wrap; gap: 8px; }
-.moods button { width: 56px; height: 56px; padding: 5px; border: 2px solid transparent; border-radius: 16px; background: rgba(0, 0, 0, 0.22); cursor: pointer; transition: border-color 160ms, background 160ms; }
-.moods button:hover { background: rgba(0, 0, 0, 0.4); }
+.moods { display: grid; grid-template-columns: repeat(4, 60px); gap: 8px; }
+.moods button { width: 60px; height: 60px; padding: 5px; border: 2px solid transparent; border-radius: 16px; background: rgba(0, 0, 0, 0.35); cursor: pointer; transition: border-color 160ms, background 160ms; }
+.moods button:hover { background: rgba(255, 255, 255, 0.12); }
 .moods button[aria-pressed="true"] { border-color: var(--lumi); }
 .lux .moods button[aria-pressed="true"] { border-color: var(--lux); }
 .moods img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Duo: the rooftop leads, the real app follows */
+#duo > .wrap > h2 { margin-bottom: 12px; }
+#duo .lead { margin-bottom: 36px; }
+.duo-art { width: min(100% - 2 * var(--gutter), 1400px, (100svh - var(--nav-h) - 24px) * 1.777); min-width: min(100% - 2 * var(--gutter), 760px); margin-inline: auto; border-radius: 28px; overflow: hidden; }
+.duo-art img { width: 100%; }
+.duo-app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: clamp(28px, 5vw, 64px); margin-top: clamp(36px, 5vw, 64px); }
+.duo-app ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; }
+.duo-app p { margin-top: 4px; color: var(--muted); }
+.duo-app code { color: var(--text); }
+.duo-app img { width: 100%; border-radius: 20px; border: 1px solid var(--line); }
 
 /* Sections */
 .section { padding-block: clamp(64px, 9vw, 112px); }
@@ -122,6 +135,7 @@ code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 0.9375rem
 .seg [aria-selected="true"], .seg [aria-pressed="true"],
 .seg [aria-selected="true"]:hover, .seg [aria-pressed="true"]:hover { background: var(--lumi); color: var(--ink); }
 .seg [data-who="lux"][aria-pressed="true"] { background: var(--lux); }
+.seg [data-who="lux"]:focus-visible { outline-color: var(--lux); }
 
 #install .wrap { text-align: center; }
 #install .small { margin-top: 16px; }
@@ -191,8 +205,14 @@ details p { padding: 0 4px 22px; color: var(--muted); }
   .hero-cast img { top: 0; height: auto; width: min(56vw, 380px); }
   .hero-lumi { right: calc(50% - 14px); }
   .hero-lux { left: calc(50% - 14px); }
-  .sister .wrap { height: 520px; gap: 24px; }
-  .sister-art { height: 520px; }
+  .sister .wrap { display: block; height: auto; padding-block: 56px 0; }
+  .moods { grid-template-columns: repeat(8, 60px); }
+  .sister-copy { max-width: 34rem; }
+  .sister-art { position: relative; left: auto; height: auto; margin: 20px calc(50% - 50vw) 0; aspect-ratio: 3 / 2; mask: linear-gradient(transparent, #000 3%); }
+  .sister-art::after { content: none; }
+  .sister-art picture img { object-position: 100% 50%; }
+  .duo-app { grid-template-columns: 1fr; }
+  .duo-app ul { grid-template-columns: repeat(3, 1fr); }
   .feats { grid-template-columns: 1fr 1fr; }
   .links { grid-template-columns: 1fr 1fr; }
   .promo { grid-template-columns: 1fr; }
@@ -208,11 +228,13 @@ details p { padding: 0 4px 22px; color: var(--muted); }
   .hero h1 { font-size: clamp(3rem, 16vw, 4.25rem); }
   .hero-copy p { font-size: 1.0625rem; }
   .hero-copy p br { display: none; }
-  .hero .btn { min-height: 50px; padding: 0 24px; }
-  .sister .wrap { grid-template-columns: 1fr; height: auto; padding-top: 48px; gap: 8px; }
-  .sister.lux .sister-copy { order: 0; }
-  .sister-art { height: 400px; overflow: hidden; }
-  .sister-art img { width: min(88%, 330px); }
+  .hero .btn { min-height: 50px; padding: 0 clamp(12px, 4.6vw, 24px); font-size: 1rem; white-space: nowrap; }
+  .hero .actions { flex-wrap: nowrap; gap: 10px; }
+  .sister .wrap { padding-top: 48px; }
+  .sister-art { aspect-ratio: 753 / 941; }
+  .moods { grid-template-columns: repeat(4, minmax(0, 64px)); }
+  .moods button { width: auto; height: auto; aspect-ratio: 1; }
+  .duo-app ul { grid-template-columns: 1fr; gap: 18px; }
   .feats { grid-template-columns: 1fr; gap: 28px; }
   .model-cards, .two-col { grid-template-columns: 1fr; }
   .links { gap: 12px; }
@@ -265,17 +287,13 @@ details p { padding: 0 4px 22px; color: var(--muted); }
 .say-lumi { right: calc(50% + 10px); border-bottom-left-radius: 4px; transform-origin: 0 100%; }
 .say-lux { left: calc(50% + 10px); border-bottom-right-radius: 4px; transform-origin: 100% 100%; background: #ffd9e0; }
 
-/* Sisters: her art rises a little as the band scrolls in; the mood you pick pops up beside her. */
-.sister-art { position: relative; }
-.mood-pop { position: absolute; top: 70px; left: -10px; width: clamp(120px, 13vw, 180px) !important; height: auto; object-fit: contain; }
-.sister.lux .mood-pop { left: auto; right: -10px; }
+/* Sisters: her scene settles as the band scrolls in; the mood you pick pops up beside her. */
+.mood-pop { position: absolute; z-index: 1; top: 9%; left: 43%; width: clamp(120px, 13vw, 170px); height: auto; object-fit: contain; }
 .moods button { transition: border-color 160ms, background 160ms, transform 160ms; }
 .moods button:hover { transform: translateY(-4px); }
 @supports (animation-timeline: view()) {
-  @keyframes lift { from { transform: translateY(70px); } to { transform: none; } }
-  @keyframes settle { from { transform: scale(1.14); } to { transform: none; } }
-  .sister-art > img:first-child { animation: lift linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-  .promo img { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 60%; }
+  @keyframes settle { from { transform: scale(1.08); } to { transform: none; } }
+  .sister-art picture img, .duo-art img, .promo img { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 60%; }
 }
 
 /* Feature player */
@@ -393,8 +411,7 @@ details p { padding: 0 4px 22px; color: var(--muted); }
   .feat-tabs b { font-size: 1.125rem; }
   .strip img { width: 84px; height: 84px; }
   .strip span { gap: 18px; padding-right: 18px; }
-  .mood-pop { width: 112px !important; top: 24px; left: 0; }
-  .sister.lux .mood-pop { right: 0; }
+  .mood-pop { width: 28%; top: auto; bottom: 10%; left: 3%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

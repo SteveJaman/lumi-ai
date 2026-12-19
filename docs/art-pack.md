@@ -70,7 +70,8 @@ C:/Users/anguy/anaconda3/envs/lumi/python.exe scripts/build_alt_rig_art.py
 (`scripts/build_art_assets.py` runs the same thing when `alt_model_art/` exists; its old
 sheet-based build now needs `--legacy`.) The build writes `web/stickers/*.webp`,
 `island/src/stickers/*.webp`, `assets/branding/discord/{stickers,emoji}/*.png`, the manifest, the
-website gallery thumbnails, and `site/art/scene-duo.webp`, `banner-wide.webp` and `banner-mobile.webp`, then
+website gallery thumbnails, `site/art/scene-duo.webp`, `banner-wide.webp` and `banner-mobile.webp`, and the
+home page scenes (`lumi-observatory`, `lux-arcade`, `duo-rooftop`: 1672 px, 1100 px and a full-height phone `-crop`), then
 checks every file:
 Discord stickers 320 x 320 and at most 512 KB, emoji 128 x 128 and at most 256 KB, a transparent corner,
 the outline kept, a small margin. `scripts/build_alt_rig_art.py --check` only verifies.

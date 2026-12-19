@@ -17,6 +17,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - A new, simpler website. Lumi and Lux are live in the hero (they follow the cursor, talk and react
   to clicks), an animated player shows what they do, and the models page lets you try their
   expressions. Phones, data savers and reduced motion get still pictures. The browser demo uses the new Lumi.
+  Each sister has her own full-body scene, and Duo has its own section with a real chat screenshot.
 - Curious and thinking are regular Lux emotes: ten in all, with no separate section.
 - Release notes live in `docs/releases/`.
 

@@ -220,6 +220,29 @@ def build() -> dict:
     return manifest
 
 
+# Website scenes: source, name, and the phone crop as (left, right) in source pixels. Crops keep the full
+# height, so the halo and the boots stay in.
+WEB_SCENES = (
+    ("lumi/banners/Lumi_Web_Observatory.png", "lumi-observatory", (900, 1653)),
+    ("lux/banners/Lux_Web_Arcade.png", "lux-arcade", (833, 1586)),
+    ("duo/banners/Lumi_Lux_Web_Rooftop.png", "duo-rooftop", (376, 1317)),
+)
+
+
+def build_web_scenes() -> None:
+    """The full-body website scenes: site/art/<name>-1672.webp, -1100.webp and the phone crop -crop.webp."""
+    out = os.path.join(ROOT, "site", "art")
+    for rel, name, (left, right) in WEB_SCENES:
+        src = os.path.join(ART, *rel.split("/"))
+        if not os.path.isfile(src):
+            continue
+        im = Image.open(src).convert("RGB")
+        im.save(os.path.join(out, f"{name}-1672.webp"), quality=84, method=6)
+        im.resize((1100, round(im.height * 1100 / im.width)), Image.LANCZOS).save(
+            os.path.join(out, f"{name}-1100.webp"), quality=84, method=6)
+        im.crop((left, 0, right, im.height)).save(os.path.join(out, f"{name}-crop.webp"), quality=84, method=6)
+
+
 def build_site() -> None:
     """Website art from the shared pictures: the Duo scene and the skyline banner with a phone crop."""
     scene = os.path.join(ART, "duo", "scenes", "Lumi_Lux_Scene_Shared_Monitor_Wide.png")
@@ -298,6 +321,7 @@ def main() -> None:
         else:
             build()
             build_site()
+            build_web_scenes()
             build_gallery()
     bad = check()
     for line in bad:
