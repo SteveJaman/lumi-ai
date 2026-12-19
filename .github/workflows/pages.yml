@@ -27,8 +27,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Add Lumi's icons
-        run: cp web/icons/icon-180.png web/icons/icon-192.png web/icons/icon-512.png site/
+      - name: Add the Project Lumi icons      # web/icons/ is the only source; site/icon-*.png is never committed
+        run: cp web/icons/icon-*.png site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

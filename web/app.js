@@ -7956,7 +7956,7 @@ function renderAboutTab(panel, data) {
   const brand = document.createElement('div');
   brand.className = 'settings-about-brand';
   brand.innerHTML = `
-    <div class="settings-about-logo">◆</div>
+    <img class="settings-about-logo" src="/web/icons/icon-192.png" alt="">
     <div>
       <div class="settings-about-name">Lumi</div>
       <div class="settings-about-version">v${escapeHtml(String(data.version))}</div>

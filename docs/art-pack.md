@@ -47,6 +47,19 @@ pack doesn't cover (smug, annoyed, sleepy, flustered, gaming and the rest of the
 old Lux set) keep their earlier art. `assets/branding/discord/manifest.json` lists the pack, the
 aliases and the old names that are kept.
 
+## The Project Lumi icon
+
+The brand icon is `assets/branding/Project_Lumi_Logo_Icon.png` (mint halo and ice-blue crystal on navy; never
+edited). `scripts/build_alt_rig_art.py --brand` makes every size from it, centred on the mark:
+
+- `web/icons/icon-{16,32,48}.png` and `icon-brand-96.png`: a tighter crop for favicons and the small mark in
+  headers, the sidebar and footers.
+- `web/icons/icon-{180,192,512}.png`: touch and Home Screen icons, with room for round and maskable crops.
+- `assets/branding/discord/server-icon.png`: the Discord server icon, 512 x 512.
+
+The website has no copies of its own in the repo: `.github/workflows/pages.yml` copies `web/icons/icon-*.png` into
+`site/` on each deploy. The Island, desktop app and Windows installer still use Lumi's portrait as their icon.
+
 ## Rebuilding the files
 
 All four extras build from `alt_model_art/<who>/emotes/<Who>_Alt_Emote_{Curious,Thinking}_Clear.png`. The two Lux ones were drawn on flat green (`alt_model_art/lux/emotes/Lux_Alt_Emote_{Curious,Thinking}_Green.png`,
@@ -77,5 +90,5 @@ checks every file:
 Discord stickers 320 x 320 and at most 512 KB, emoji 128 x 128 and at most 256 KB, a transparent corner,
 the outline kept, a small margin. `scripts/build_alt_rig_art.py --check` only verifies.
 
-Pictures for the website's scenes, chibi stickers and character art, and the app icons, were cut
+Pictures for the website's scenes, chibi stickers and character art, and the app portraits, were cut
 and sized once from the ChatGPT art and the rig renders; they are plain files in `site/art/` and `web/`.

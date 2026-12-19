@@ -105,7 +105,7 @@ function renderAccount() {
   setProgress('account');
   $('#setup-body').innerHTML = `
     <div class="setup-header">
-      <div class="auth-logo">◆</div>
+      <div class="auth-logo"><span class="auth-logo-mark">◆</span><img src="/web/icons/icon-192.png" alt="" class="auth-logo-img" onerror="this.style.display='none'"></div>
       <div class="setup-title">Welcome to Lumi</div>
       <div class="setup-sub">Create the first account on this machine.</div>
     </div>
@@ -403,7 +403,7 @@ function renderDone() {
   setProgress('done');
   $('#setup-body').innerHTML = `
     <div class="setup-header">
-      <div class="auth-logo">◆</div>
+      <div class="auth-logo"><span class="auth-logo-mark">◆</span><img src="/web/icons/icon-192.png" alt="" class="auth-logo-img" onerror="this.style.display='none'"></div>
       <div class="setup-title">Setup complete</div>
       <div class="setup-sub">
         Lumi is ready. You can change any of these settings later

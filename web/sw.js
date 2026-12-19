@@ -3,7 +3,7 @@
    works offline beyond that page: pages and files always come from the network first and
    the cache is only a fallback. API calls, sign-in and the live socket are never touched.
    Served at /sw.js (modules/socketIO.py) so its scope is the whole app. */
-const VERSION = 'lumi-1.0.0';
+const VERSION = 'lumi-1.0.1';
 const SHELL = ['/web/manifest.json', '/web/icons/icon-192.png', '/web/icons/icon-512.png'];
 const NEVER = /^\/(api|auth|socket\.io|login|register|setup|setup-status|logout|healthz|ide|event)(\/|$)/;
 

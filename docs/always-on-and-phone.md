@@ -59,7 +59,7 @@ buttons (`LUMI_PHONE_NOTIFY`).
 2. Open the `https://….ts.net` address in Safari and log in.
 3. Tap **Share**, then **Add to Home Screen**.
 
-Lumi then opens full screen with her own icon (`web/manifest.json`, `web/icons/`). Other
+Lumi then opens full screen with the Project Lumi icon (`web/manifest.json`, `web/icons/`). Other
 computers work the same way: join the tailnet and open the address.
 
 ## Calling her from the phone

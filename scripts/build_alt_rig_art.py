@@ -2,6 +2,7 @@
 
     python scripts/build_alt_rig_art.py          # everything
     python scripts/build_alt_rig_art.py --check  # only verify what is on disk
+    python scripts/build_alt_rig_art.py --brand  # only the Project Lumi brand icon's sizes
 
 Sources (kept local, not in the repo; see docs/art-pack.md):
   assets/branding/alt_model_art/<who>/emotes/balanced_pack/        8 headshot emotes each
@@ -280,9 +281,35 @@ def build_readme_picture() -> None:
     im.save(os.path.join(ROOT, "site", "art", "readme-lumi.webp"), "WEBP", quality=90, method=6)
 
 
+# The Project Lumi brand icon (halo and crystal on navy): the crop's centre is the mark's own centre.
+LOGO = os.path.join(BRAND, "Project_Lumi_Logo_Icon.png")
+LOGO_CENTRE = (626.5, 614.0)
+LOGO_FULL, LOGO_TIGHT = 1228, 960      # crop sides: room for round and maskable crops; small sizes fill more
+
+
+def _logo(side: int, n: int) -> Image.Image:
+    cx, cy = LOGO_CENTRE
+    box = (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
+    return Image.open(LOGO).convert("RGB").resize((n, n), Image.LANCZOS, box=box, reducing_gap=3.0)
+
+
+def build_brand_icons() -> None:
+    """The brand icon's sizes: web/icons/ (the web app; the website's deploy copies them into site/)
+    and the Discord server icon. The original PNG is only read."""
+    if not os.path.isfile(LOGO):
+        return
+    folder = os.path.join(ROOT, "web", "icons")
+    for name, side, n in (("icon-16", LOGO_TIGHT, 16), ("icon-32", LOGO_TIGHT, 32), ("icon-48", LOGO_TIGHT, 48),
+                          ("icon-brand-96", LOGO_TIGHT, 96), ("icon-180", LOGO_FULL, 180),
+                          ("icon-192", LOGO_FULL, 192), ("icon-512", LOGO_FULL, 512)):
+        _logo(side, n).save(os.path.join(folder, f"{name}.png"), optimize=True)
+    _logo(LOGO_FULL, 512).save(os.path.join(DISCORD, "server-icon.png"), optimize=True)
+
+
 def build_app_icons() -> None:
     """The Island's and desktop app's portraits and icons, from the web app's own pictures
-    (web/Lumi-avatar.png, web/Lux.png, web/icons/icon-512.png), so every app shows one face."""
+    (web/Lumi-avatar.png, web/Lux.png), so every app shows one face. The icon files keep Lumi's portrait
+    (island/src-tauri/icons/icon.png is the original); the brand icon is build_brand_icons."""
     for src, outs in (("web/Lumi-avatar.png", ("island/src/lumi-avatar.png", "island/src/lumi.png", "desktop/src/lumi.png")),
                       ("web/Lux.png", ("island/src/lux.png",))):
         for out in outs:
@@ -290,7 +317,7 @@ def build_app_icons() -> None:
             with Image.open(path) as old:
                 size = old.size
             Image.open(os.path.join(ROOT, *src.split("/"))).convert("RGBA").resize(size, Image.LANCZOS).save(path, optimize=True)
-    icon = Image.open(os.path.join(ROOT, "web", "icons", "icon-512.png")).convert("RGBA")
+    icon = Image.open(os.path.join(ROOT, "island", "src-tauri", "icons", "icon.png")).convert("RGBA")
     for app in ("island", "desktop"):
         folder = os.path.join(ROOT, app, "src-tauri", "icons")
         for name, n in (("32x32.png", 32), ("128x128.png", 128), ("128x128@2x.png", 256), ("icon.png", 512)):
@@ -352,7 +379,10 @@ def check() -> list[str]:
 
 
 def main() -> None:
+    if "--brand" in sys.argv:          # only the Project Lumi brand icon
+        return build_brand_icons()
     if "--check" not in sys.argv:
+        build_brand_icons()
         if not os.path.isdir(ART):
             print("alt_model_art/ not found: skipping the Alt Rig pack")
         else:

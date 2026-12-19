@@ -170,6 +170,7 @@ details p { padding: 0 4px 22px; color: var(--muted); }
 .foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; }
 .foot nav { display: flex; gap: 24px; }
 .foot a { color: var(--text); }
+.foot-mark { display: inline-block; width: 32px; height: 32px; margin-right: 12px; border-radius: 8px; vertical-align: middle; }
 
 /* Models page */
 .page-top { padding-top: clamp(36px, 5vw, 64px); }

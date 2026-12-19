@@ -22,6 +22,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - The Island, the desktop app and the Windows installer show Lumi and Lux's new portraits and icon, and
   every README and docs screenshot was retaken with the new models.
 - Curious and thinking are regular emotes for both sisters, drawn as matching pairs: ten each, with no separate section.
+- Project Lumi has a new icon, a mint halo over an ice-blue crystal: on the website, the web app, its Home Screen
+  icon and the Discord server icon file.
 - Release notes live in `docs/releases/`.
 
 ### Fixed

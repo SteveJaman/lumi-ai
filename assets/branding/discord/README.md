@@ -8,7 +8,8 @@ the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`; the current art
 | `stickers/` | PNG, exactly 320 × 320, 512 KB at most | 320 × 320, 112–195 KB |
 | `emoji/` | 128 × 128 recommended, 256 KB at most | 128 × 128, 21–38 KB |
 
-`server-icon.png` (512 × 512) is the server icon: chibi Lumi on a mint glow, made to read as a circle.
+`server-icon.png` (512 × 512) is the server icon: the Project Lumi mark (mint halo, ice-blue crystal) on navy, with room for
+Discord's round crop. It comes from `../Project_Lumi_Logo_Icon.png`.
 
 ## Lux
 
