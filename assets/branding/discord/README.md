@@ -51,3 +51,11 @@ gives 30, level 3 gives 60. The table is in order of use, so upload from the top
 
 To rebuild them from the source art (for example after new art arrives), run
 `python scripts/build_art_assets.py`. It also rebuilds the website pictures and chat stickers.
+
+## Alt Rig art (Dec 2026)
+
+The Lumi faces (happy, laugh, smug, thinking, hmm, curious, grumpy, glare, sleepy, flustered) and Lux's
+happy, smug, annoyed, flustered, gaming and sleepy are now rendered from the Alt Rig models. `lumi_yes_or_no`,
+`lumi_brb`, `lumi_texting`, `lumi_confused` and `lumi_huh` come from the new chibi stickers. `lumi_hi` and the
+rest of Lux's set are still the old art; the full request list is in `character_design/SITE_ART_PROMPT.md`.
+`scripts/build_art_assets.py` regenerates the old set, so don't run it over these files.

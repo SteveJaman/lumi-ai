@@ -22,7 +22,7 @@ and gets real work done, all on your own PC, with your own models.
 [![MIT](https://img.shields.io/badge/license-MIT-C2F5F7?labelColor=0D1322)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Lumi's%20Lounge-5865F2?logo=discord&logoColor=white&labelColor=0D1322)](https://discord.gg/by3EZ8uAdx)
 
-<img src="site/art/banner-wide.webp" alt="Lumi lounging over the ALLIUM skyline" width="100%">
+<img src="site/art/banner-wide.webp" alt="Lumi and Lux over a night city skyline" width="100%">
 
 </div>
 
@@ -130,7 +130,7 @@ to keep a 14B local model on track.
 </tr>
 <tr>
 <td align="center"><img src="site/art/scene-games.webp" alt="Lumi playing a block game"><br><b>Plays with you</b><br><sub>Her own Minecraft bot, mini games, a pixel office</sub></td>
-<td align="center"><img src="site/art/chibi-phone.webp" alt="Chibi Lumi waving from a tablet"><br><b>On your phone</b><br><sub>Web app over Tailscale, Lumi Island on the desktop</sub></td>
+<td align="center"><img src="site/art/chibi-phone.webp" alt="Chibi Lumi texting"><br><b>On your phone</b><br><sub>Web app over Tailscale, Lumi Island on the desktop</sub></td>
 <td align="center"><img src="site/art/chibi-approve.webp" alt="Chibi Lumi holding a check and a cross"><br><b>Asks first</b><br><sub>Writes, commands, mail and money wait for your yes</sub></td>
 </tr>
 </table>
