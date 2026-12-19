@@ -134,18 +134,19 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 
 ## Her art and stickers
 
-Lux has her own avatar and 17 stickers, built by `python scripts/build_art_assets.py` from
-`assets/branding/Lux_Separated_Art_Assets/`. The build puts each one on an even white sticker
-border like Lumi's (the source cut-outs have a ragged edge).
+Lux has her own avatar and her half of the Alt Rig pack: eight emotes (headshots) and four
+stickers (full body), plus the older moods that are kept for old messages and servers. See
+[the art pack](art-pack.md) for the list, the export workflow (`scripts/build_alt_rig_art.py`) and the
+Discord upload list.
 
-Her look, written into `LUX.md` so she describes herself the way the art shows her: crimson twin
-tails with an X clip, cat ears, a crooked pink halo, one pink eye and one amber, pink crystal
-wings, and an oversized black "ALLIUM" jacket over a white shirt and red tie. Lumi's own look
-(silver-white hair with a mint streak, ice-blue eyes, a mint halo, ice wings and a white
-"ALLIUM" jacket) is in `config/lumi.yaml` under `appearance`.
+Her current look is crimson and silver hair, cat ears, a crimson halo and one crimson crystal wing,
+in a black and crimson cropped jacket with a pleated skirt and tall black boots. Note: the look
+written into `LUX.md` (and Lumi's `appearance` in `config/lumi.yaml`) still describes the earlier
+design with the "ALLIUM" jacket; that text is part of her prompt, so it is left as is until it is
+rewritten on purpose.
 
 - **Chat (web and Island):** her messages use her face, and a tagged reply sometimes carries her
-  sticker. The web picker has a Lumi set and a Lux set.
+  sticker. The web picker has a Lumi set and a Lux set, each split into Emotes, Stickers and More moods.
 - **Discord:** her replies sometimes attach her sticker. If the server has emoji named
   `lux_<mood>` (upload them from `assets/branding/discord/emoji/`), she reacts with those.
 

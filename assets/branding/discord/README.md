@@ -1,7 +1,7 @@
 # Lumi stickers and emoji for Discord
 
-Ready to upload to a Discord server. Both folders hold the same 16 pictures, made from
-the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`.
+Ready to upload to a Discord server. Both folders hold the same pictures (the older set came from
+the chibi art in `../Lumi_Separated_Art_Assets/Chibi_Stickers/`; the current art is the pack below).
 
 | Folder | Discord's rule | These files |
 |---|---|---|
@@ -49,13 +49,41 @@ gives 30, level 3 gives 60. The table is in order of use, so upload from the top
 | `lumi_glare.png` | Lumi glare | 😒 | Lumi glaring |
 | `lumi_hmm.png` | Lumi hmm | 🧐 | Lumi pondering, typing dots |
 
-To rebuild them from the source art (for example after new art arrives), run
-`python scripts/build_art_assets.py`. It also rebuilds the website pictures and chat stickers.
+## The Alt Rig pack (current art)
 
-## Alt Rig art (Dec 2026)
+The current Lumi and Lux art is the 24-asset Alt Rig pack ([docs/art-pack.md](../../../docs/art-pack.md)):
+eight **emotes** (headshots) and four **stickers** (full body) for each of them. The files are in
+`emoji/` (128 x 128, at most 256 KB; all well under) and `stickers/` (320 x 320, at most 512 KB), both
+with a transparent background and the white outline kept. `manifest.json` lists them.
 
-The Lumi faces (happy, laugh, smug, thinking, hmm, curious, grumpy, glare, sleepy, flustered) and Lux's
-happy, smug, annoyed, flustered, gaming and sleepy are now rendered from the Alt Rig models. `lumi_yes_or_no`,
-`lumi_brb`, `lumi_texting`, `lumi_confused` and `lumi_huh` come from the new chibi stickers. `lumi_hi` and the
-rest of Lux's set are still the old art; the full request list is in `character_design/SITE_ART_PROMPT.md`.
-`scripts/build_art_assets.py` regenerates the old set, so don't run it over these files.
+| Category | Lumi (upload from `emoji/`) | Lux (upload from `emoji/`) |
+|---|---|---|
+| Emotes | `lumi_neutral` `lumi_happy` `lumi_laugh` `lumi_love` `lumi_sad` `lumi_angry` `lumi_surprised` `lumi_confused` | `lux_neutral` `lux_happy` `lux_laughing` `lux_love` `lux_sad` `lux_angry` `lux_surprised` `lux_confused` |
+
+| Category | Lumi (upload from `stickers/`) | Lux (upload from `stickers/`) |
+|---|---|---|
+| Stickers | `lumi_greeting` `lumi_yes_or_no` `lumi_working` `lumi_resting` | `lux_greeting` `lux_yes_or_no` `lux_working` `lux_resting` |
+
+Upload the emotes as server **emoji** (Discord uses the file name, so type `:lux_angry:`), and the
+stickers as server **stickers**. Server slots are limited (see above), so start with the ones you
+want most; nothing is uploaded for you, and the bot never uploads anything.
+
+**What the bot sends.** Lumi answers with a normal Unicode reaction (`MOOD_EMOJI`) and no picture.
+When Lux speaks, about one tagged reply in three gets her picture attached, `stickers/lux_<mood>.png`.
+Her mood-to-picture map (`modules/discord_extras.py` `_LUX_MOODS`) now has angry, sad, love
+(moved, sympathetic, compassionate, empathetic), surprised, confused and neutral (calm,
+indifferent) beside the older happy, laughing, smug, curious, thinking, annoyed, sleepy and flustered.
+Attachments need no upload, and the bot sends them as files, so her greeting, yes/no, working and
+resting stickers are only for you to use in the server. If the server has emoji named
+`lux_<mood>`, she also reacts with those.
+
+**Names that were already in use keep working.** `lumi_hi` and `lumi_brb`, and `lux_brb`, now
+show the greeting and resting pictures; `lux_laugh` is the same picture as `lux_laughing`;
+`lumi_texting`, `lumi_huh`, `lumi_curious`, `lumi_smug`, `lumi_thinking`, `lumi_hmm`, `lumi_grumpy`,
+`lumi_glare`, `lumi_sleepy`, `lumi_flustered`, and Lux's older gaming, smug, annoyed, flustered,
+sleepy, shocked, cold, lost, frustrated and scarf files stay where they were. Anything already
+uploaded to a server is unchanged until someone replaces it there.
+
+**Rebuild.** `python scripts/build_alt_rig_art.py` (also what `python scripts/build_art_assets.py`
+runs when `assets/branding/alt_model_art/` exists; the old sheet build needs `--legacy`). It
+re-checks the sizes and the transparent corner. The full-size sources stay local.

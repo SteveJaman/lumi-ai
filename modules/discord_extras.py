@@ -67,12 +67,20 @@ def reaction_for(tag: Optional[str]) -> Optional[str]:
 
 # Lux's pictures (assets/branding/discord, "lux_<mood>"): the mood tags that have one.
 _LUX_MOODS = {
-    "happy": ("happy", "delighted", "excited", "grateful", "hopeful", "optimistic", "moved"),
+    # The Alt Rig pack (docs/art-pack.md) first: a tag in two groups takes the first one.
+    "angry": ("angry", "shouting", "screaming"),
+    "sad": ("sad", "depressed", "lonely", "disappointed", "regretful", "sobbing", "unhappy"),
+    "love": ("moved", "sympathetic", "compassionate", "empathetic"),
+    "surprised": ("surprised", "gasping"),
+    "confused": ("confused",),
+    "neutral": ("calm", "indifferent"),
+    # The older moods, kept so servers that already use those pictures still get them.
+    "happy": ("happy", "delighted", "excited", "grateful", "hopeful", "optimistic"),
     "laughing": ("laughing", "chuckling"),
     "smug": ("confident", "proud", "sarcastic", "satisfied", "smug"),
-    "curious": ("curious", "surprised", "confused", "uncertain"),
+    "curious": ("curious", "uncertain"),
     "thinking": ("doubtful", "determined"),
-    "annoyed": ("angry", "frustrated", "upset", "disdainful", "contemptuous", "disgusted", "annoyed"),
+    "annoyed": ("frustrated", "upset", "disdainful", "contemptuous", "disgusted", "annoyed"),
     "sleepy": ("bored", "yawning", "snoring", "relaxed", "sleepy"),
     "flustered": ("embarrassed", "nervous", "ashamed"),
 }

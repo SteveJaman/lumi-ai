@@ -1,0 +1,235 @@
+"""Export the Alt Rig art pack (Lumi and Lux) to the web chat, the Island and Discord.
+
+    python scripts/build_alt_rig_art.py          # everything
+    python scripts/build_alt_rig_art.py --check  # only verify what is on disk
+
+Sources (kept local, not in the repo; see docs/art-pack.md):
+  assets/branding/alt_model_art/<who>/emotes/balanced_pack/        8 headshot emotes each
+  assets/branding/alt_model_art/<who>/chibi_stikers/balanced_pack/ 4 full-body stickers each
+  assets/branding/discord/<who>/<kind>/alt_rig_sources/balanced_pack/  the same files, full size
+
+Writes, for the 24 core assets:
+  web/stickers/<id>.webp and island/src/stickers/<id>.webp   (chat picker, reactions, pet)
+  assets/branding/discord/stickers/<name>.png  320 x 320, <= 512 KB
+  assets/branding/discord/emoji/<name>.png     128 x 128, <= 256 KB
+  assets/branding/discord/manifest.json        the pack, its aliases and the old names kept
+
+Old ids and Discord names stay: they are re-pointed at the closest new picture (aliases) or keep
+their earlier art, so old messages, integrations and servers that already use them keep working.
+Missing sources are skipped, so a checkout without the local art folders is left as it is.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import build_art_assets as legacy  # noqa: E402  (clean / stray_pieces)
+
+BRAND = os.path.join(ROOT, "assets", "branding")
+ART = os.path.join(BRAND, "alt_model_art")
+DISCORD = os.path.join(BRAND, "discord")
+WEB_DIRS = (os.path.join(ROOT, "web", "stickers"), os.path.join(ROOT, "island", "src", "stickers"))
+
+STICKER_MAX = 512 * 1024      # Discord: PNG, 320 x 320
+EMOJI_MAX = 256 * 1024        # Discord: 128 x 128 recommended
+MARGIN = 14                   # transparent margin on web art (keeps the outline off the edge)
+
+# Pack file stem -> (web id suffix, Discord name suffix). Lumi's ids have no prefix, Lux's start "lux-".
+EMOTES = [("neutral", "neutral", "neutral"), ("happy", "happy", "happy"), ("laugh", "laughing", "laugh"),
+          ("love", "love", "love"), ("sad", "sad", "sad"), ("angry", "angry", "angry"),
+          ("surprised", "surprised", "surprised"), ("confused", "confused", "confused")]
+STICKERS = [("greeting", "greeting", "greeting"), ("yes_no", "yes-or-no", "yes_or_no"),
+            ("working", "working", "working"), ("resting", "resting", "resting")]
+
+# Old ids and names that now show the closest new picture (pack stem), per character.
+WEB_ALIASES = {"lumi": {"wave": "greeting", "brb": "resting"}, "lux": {"brb": "resting"}}
+DISCORD_ALIASES = {"lumi": {"hi": "greeting", "brb": "resting"}, "lux": {"brb": "resting", "laugh": "laugh"}}   # lux_laugh is the alias of lux_laughing
+
+# Earlier ChatGPT emotes for moods the 8-emote pack doesn't cover: id -> file (local, optional).
+LEGACY_EMOTES = {
+    "lumi": {"smug": "Smug", "curious": "Curious", "thinking": "Thinking", "annoyed": "Annoyed",
+             "sleepy": "Dozing", "flustered": "Flustered"},
+    "lux": {"smug": "Smug", "annoyed": "Annoyed", "flustered": "Flustered", "gaming": "Gaming", "sleepy": "Sleepy"},
+}
+LEGACY_DISCORD = {"lumi": {"grumpy": "annoyed", "glare": "annoyed", "hmm": "thinking", "smug": "smug",
+                           "thinking": "thinking", "curious": "curious", "sleepy": "sleepy",
+                           "flustered": "flustered"},
+                  "lux": {"smug": "smug", "annoyed": "annoyed", "flustered": "flustered",
+                          "gaming": "gaming", "sleepy": "sleepy"}}
+
+
+def _trim(im: Image.Image, pad: int = 0) -> Image.Image:
+    im = im.convert("RGBA")
+    box = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    im = im.crop(box) if box else im
+    if not pad:
+        return im
+    out = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    out.alpha_composite(im, (pad, pad))
+    return out
+
+
+def web_picture(im: Image.Image, longest: int) -> Image.Image:
+    """Trim, scale to `longest` px, add a transparent margin, drop specks."""
+    im = _trim(im)
+    im.thumbnail((longest, longest), Image.LANCZOS)
+    return legacy.clean(_trim(im, MARGIN))
+
+
+def discord_square(im: Image.Image, n: int, pad: float = 0.03) -> Image.Image:
+    """The picture centred on an n x n canvas with a small margin, outline and alpha kept."""
+    im = _trim(im)
+    side = max(im.size)
+    sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    sq.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
+    inner = round(n * (1 - 2 * pad))
+    sq = sq.resize((inner, inner), Image.LANCZOS)
+    out = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    out.alpha_composite(sq, ((n - inner) // 2, (n - inner) // 2))
+    return out
+
+
+def _pack_file(who: str, kind: str, stem: str) -> str | None:
+    """The pack picture for a stem ("neutral", "yes_no"), full size from the Discord sources first."""
+    folder = "emotes" if kind == "emote" else "chibi_stikers"
+    for base in (os.path.join(DISCORD, who, folder, "alt_rig_sources", "balanced_pack"),
+                 os.path.join(ART, who, folder, "balanced_pack")):
+        for f in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            if f.lower().endswith(".png") and f[len(who) + 4:-4] == stem:    # lumi_01_neutral.png
+                return os.path.join(base, f)
+    return None
+
+
+def web_id(who: str, suffix: str) -> str:
+    return suffix if who == "lumi" else f"lux-{suffix}"
+
+
+def discord_name(who: str, suffix: str) -> str:
+    if who == "lux" and suffix == "laugh":      # her old Discord name is lux_laughing
+        suffix = "laughing"
+    return f"{who}_{suffix}"
+
+
+def _save_web(name: str, im: Image.Image) -> None:
+    for d in WEB_DIRS:
+        os.makedirs(d, exist_ok=True)
+        im.save(os.path.join(d, f"{name}.webp"), quality=88, method=4)
+
+
+def _save_discord(name: str, im: Image.Image) -> None:
+    for kind, n in (("stickers", 320), ("emoji", 128)):
+        d = os.path.join(DISCORD, kind)
+        os.makedirs(d, exist_ok=True)
+        discord_square(im, n).save(os.path.join(d, f"{name}.png"), optimize=True)
+
+
+def build() -> dict:
+    manifest: dict = {"core": {}, "web_aliases": {}, "discord_aliases": {}, "kept_old_names": []}
+    for who in ("lumi", "lux"):
+        core = {"emotes": [], "stickers": []}
+        loaded: dict[str, Image.Image] = {}
+        for kind, table, key in (("emote", EMOTES, "emotes"), ("sticker", STICKERS, "stickers")):
+            for stem, wid, dname in table:
+                src = _pack_file(who, kind, stem)
+                if not src:
+                    print(f"  missing {who} {kind} {stem}: skipped")
+                    continue
+                im = Image.open(src).convert("RGBA")
+                loaded[stem] = im
+                _save_web(web_id(who, wid), web_picture(im, 320 if kind == "emote" else 400))
+                _save_discord(discord_name(who, dname), im)
+                core[key].append({"web_id": web_id(who, wid), "discord": discord_name(who, dname),
+                                  "source": os.path.relpath(src, ROOT).replace(os.sep, "/")})
+        manifest["core"][who] = core
+        for old, stem in WEB_ALIASES[who].items():
+            if stem in loaded:
+                _save_web(web_id(who, old), web_picture(loaded[stem], 400))
+                manifest["web_aliases"][web_id(who, old)] = web_id(who, {s: w for s, w, _ in EMOTES + STICKERS}[stem])
+        for old, stem in DISCORD_ALIASES[who].items():
+            if stem in loaded:
+                _save_discord(f"{who}_{old}", loaded[stem])
+                target = {s: d for s, _, d in EMOTES + STICKERS}[stem]
+                manifest["discord_aliases"][f"{who}_{old}"] = discord_name(who, target)
+        # moods the pack does not cover keep their earlier ChatGPT emote (when the local file is there)
+        legacy_imgs: dict[str, Image.Image] = {}
+        for mood, label in LEGACY_EMOTES[who].items():
+            p = os.path.join(ART, who, "emotes", f"{who.capitalize()}_Alt_Emote_{label}_Transparent.png")
+            if os.path.isfile(p):
+                legacy_imgs[mood] = Image.open(p).convert("RGBA")
+                _save_web(web_id(who, mood), web_picture(legacy_imgs[mood], 320))
+        for dname, mood in LEGACY_DISCORD[who].items():
+            if mood in legacy_imgs:
+                _save_discord(discord_name(who, dname), legacy_imgs[mood])
+        manifest["kept_old_names"].append(who)
+    path = os.path.join(DISCORD, "manifest.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest, f, indent=2)
+        f.write("\n")
+    return manifest
+
+
+def build_site() -> None:
+    """Website art from the shared pictures: the Duo scene and the skyline banner with a phone crop."""
+    scene = os.path.join(ART, "duo", "scenes", "Lumi_Lux_Scene_Shared_Monitor_Wide.png")
+    banner = os.path.join(ART, "duo", "banners", "Lumi_Lux_Banner_Night_Skyline.png")
+    out = os.path.join(ROOT, "site", "art")
+    if os.path.isfile(scene):
+        im = Image.open(scene).convert("RGB")
+        im.resize((1100, round(im.height * 1100 / im.width)), Image.LANCZOS).save(
+            os.path.join(out, "scene-duo.webp"), quality=84, method=4)
+    if os.path.isfile(banner):
+        im = Image.open(banner).convert("RGB")
+        im.resize((1800, round(im.height * 1800 / im.width)), Image.LANCZOS).save(
+            os.path.join(out, "banner-wide.webp"), quality=84, method=4)
+        # Phones get a tighter crop (about 2:1) that keeps Lumi's face, her halo and Lux, not a squeezed 3:1.
+        crop = im.crop((round(im.width * 0.32), 0, im.width, im.height))
+        crop.resize((1000, round(crop.height * 1000 / crop.width)), Image.LANCZOS).save(
+            os.path.join(out, "banner-mobile.webp"), quality=84, method=4)
+
+
+def check() -> list[str]:
+    """Problems with the exported pack (empty when it is all there and inside Discord's limits)."""
+    problems: list[str] = []
+    for who in ("lumi", "lux"):
+        for table in (EMOTES, STICKERS):
+            for _s, wid, dname in table:
+                for d in WEB_DIRS:
+                    if not os.path.isfile(os.path.join(d, f"{web_id(who, wid)}.webp")):
+                        problems.append(f"missing {os.path.relpath(d, ROOT)}/{web_id(who, wid)}.webp")
+                for kind, n, cap in (("stickers", 320, STICKER_MAX), ("emoji", 128, EMOJI_MAX)):
+                    p = os.path.join(DISCORD, kind, f"{discord_name(who, dname)}.png")
+                    if not os.path.isfile(p):
+                        problems.append(f"missing {kind}/{discord_name(who, dname)}.png")
+                        continue
+                    im = Image.open(p)
+                    if im.size != (n, n):
+                        problems.append(f"{kind}/{os.path.basename(p)} is {im.size}, not {n}x{n}")
+                    if os.path.getsize(p) > cap:
+                        problems.append(f"{kind}/{os.path.basename(p)} is over {cap // 1024} KB")
+                    if im.mode != "RGBA" or im.getchannel("A").getpixel((0, 0)) != 0:
+                        problems.append(f"{kind}/{os.path.basename(p)} has no transparent corner")
+    return problems
+
+
+def main() -> None:
+    if "--check" not in sys.argv:
+        if not os.path.isdir(ART):
+            print("alt_model_art/ not found: skipping the Alt Rig pack")
+        else:
+            build()
+            build_site()
+    bad = check()
+    for line in bad:
+        print("PROBLEM:", line)
+    print("Alt Rig pack OK" if not bad else f"{len(bad)} problem(s)")
+    if bad:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

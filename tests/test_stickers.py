@@ -111,7 +111,7 @@ def test_lux_has_her_own_set():
     assert any(sent) and not all(sent)              # now and then, not every reply
     for name in STICKERS:
         if name.startswith("lux-"):
-            stem = name.replace("-", "_", 1)
+            stem = name.replace("-", "_")
             for kind in ("stickers", "emoji"):
                 assert os.path.isfile(os.path.join(ROOT, "assets", "branding", "discord", kind, f"{stem}.png")), stem
     island = open(os.path.join(ROOT, "island", "src", "island.js"), encoding="utf-8").read()

@@ -41,7 +41,7 @@
   let reactUntil = 0, reactTimer = null;
   // Lux on (modules/shadow.py): the pet is her, with her own stickers and lines.
   let lux = false, faceName = 'happy';
-  const LUX_FACES = { wave: 'happy' };   // her set has no wave
+  const LUX_FACES = { wave: 'greeting' };   // her greeting sticker is the wave
   function setFace(name) {
     faceName = name;
     const img = $('face');

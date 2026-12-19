@@ -2081,12 +2081,19 @@ const STICKERS = {
   happy: 'happy', laughing: 'laughing', smug: 'smug', curious: 'curious',
   thinking: 'thinking', annoyed: 'annoyed', sleepy: 'sleepy', flustered: 'flustered',
   wave: 'waving', lost: 'confused', brb: 'be-right-back', 'yes-or-no': 'yes-or-no',
+  neutral: 'neutral', love: 'loving', sad: 'sad', angry: 'angry', surprised: 'surprised',
+  confused: 'confused', greeting: 'greeting', working: 'working', resting: 'resting',
   'lux-happy': 'happy', 'lux-laughing': 'laughing', 'lux-smug': 'smug', 'lux-curious': 'curious',
   'lux-thinking': 'thinking', 'lux-annoyed': 'annoyed', 'lux-sleepy': 'sleepy', 'lux-flustered': 'flustered',
   'lux-lost': 'confused', 'lux-angry': 'angry', 'lux-frustrated': 'frustrated', 'lux-surprised': 'surprised',
   'lux-shocked': 'shocked', 'lux-gaming': 'gaming', 'lux-cold': 'cold', 'lux-brb': 'be-right-back',
   'lux-scarf': 'bundled-up',
+  'lux-neutral': 'neutral', 'lux-love': 'loving', 'lux-sad': 'sad', 'lux-confused': 'confused',
+  'lux-greeting': 'greeting', 'lux-yes-or-no': 'yes-or-no', 'lux-working': 'working', 'lux-resting': 'resting',
 };
+// The Alt Rig pack (modules/stickers.py CORE_*): emotes are headshots, stickers are full body.
+const CORE_EMOTES = ['neutral', 'happy', 'laughing', 'love', 'sad', 'angry', 'surprised', 'confused'];
+const CORE_STICKERS = ['greeting', 'yes-or-no', 'working', 'resting'];
 // The same mood in whoever's set is speaking: "happy" <-> "lux-happy".
 function stickerOf(name, lux) {
   const plain = name.replace(/^lux-/, '');
@@ -2118,13 +2125,19 @@ function isChatCommand(text) {
 // Lumi's emotion tags -> the sticker that matches her mood.
 const MOOD_STICKERS = {
   happy: 'happy', delighted: 'happy', excited: 'happy', grateful: 'happy',
-  hopeful: 'happy', optimistic: 'happy', moved: 'happy',
+  hopeful: 'happy', optimistic: 'happy',
   laughing: 'laughing', chuckling: 'laughing',
   confident: 'smug', proud: 'smug', sarcastic: 'smug', satisfied: 'smug',
-  curious: 'curious', surprised: 'curious', confused: 'curious', uncertain: 'curious',
+  curious: 'curious', uncertain: 'curious',
+  surprised: 'surprised', gasping: 'surprised',
+  confused: 'confused',
   doubtful: 'thinking', determined: 'thinking',
-  angry: 'annoyed', frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
+  angry: 'angry', shouting: 'angry', screaming: 'angry',
+  frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
   contemptuous: 'annoyed', disgusted: 'annoyed',
+  sad: 'sad', depressed: 'sad', lonely: 'sad', disappointed: 'sad', regretful: 'sad', sobbing: 'sad', unhappy: 'sad',
+  moved: 'love', sympathetic: 'love', compassionate: 'love', empathetic: 'love',
+  calm: 'neutral', indifferent: 'neutral',
   bored: 'sleepy', yawning: 'sleepy', snoring: 'sleepy', relaxed: 'sleepy',
   embarrassed: 'flustered', nervous: 'flustered', ashamed: 'flustered',
 };
@@ -2156,12 +2169,8 @@ function setupStickerPicker() {
   const box = $('#sticker-picker');
   if (!btn || !box) return;
   box.innerHTML = '';
-  let who = '';
-  for (const [name, label] of Object.entries(STICKERS)) {
-    if (stickerWho(name) !== who) {
-      who = stickerWho(name);
-      box.appendChild(Object.assign(document.createElement('div'), { className: 'sticker-set', textContent: who }));
-    }
+  const addOption = (name, who) => {
+    const label = STICKERS[name];
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'sticker-option';
@@ -2170,6 +2179,21 @@ function setupStickerPicker() {
     b.innerHTML = `<img src="/web/stickers/${name}.webp" alt="${label}" loading="lazy">`;
     b.addEventListener('click', () => { close(); stageSticker(name); });
     box.appendChild(b);
+  };
+  const addHeading = (text) => box.appendChild(Object.assign(document.createElement('div'),
+    { className: 'sticker-set', textContent: text }));
+  // Each sister: her emotes (headshots), her stickers (full body), then the older moods.
+  for (const [who, pre] of [['Lumi', ''], ['Lux', 'lux-']]) {
+    const emotes = CORE_EMOTES.map((n) => pre + n);
+    const stickers = CORE_STICKERS.map((n) => pre + n);
+    const core = new Set([...emotes, ...stickers]);
+    const more = Object.keys(STICKERS).filter((n) => stickerWho(n) === who && !core.has(n));
+    for (const [title, names] of [['Emotes', emotes], ['Stickers', stickers], ['More moods', more]]) {
+      const present = names.filter((n) => STICKER_NAMES.has(n));
+      if (!present.length) continue;
+      addHeading(`${who} · ${title}`);
+      present.forEach((n) => addOption(n, who));
+    }
   }
   const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => {

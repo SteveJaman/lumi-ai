@@ -15,6 +15,7 @@ Usage: python scripts/build_art_assets.py
 from __future__ import annotations
 
 import os
+import sys
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -273,6 +274,13 @@ def _fit(im: Image.Image, size: int, pad: int) -> Image.Image:
 
 
 def main() -> None:
+    alt = os.path.join(ROOT, "assets", "branding", "alt_model_art")
+    if os.path.isdir(alt) and "--legacy" not in sys.argv:
+        # The Alt Rig art replaced these pictures; this old build would put the old ones back.
+        print("alt_model_art/ found: building the Alt Rig pack (pass --legacy for the old sheets)")
+        import build_alt_rig_art
+        build_alt_rig_art.main()
+        return
     site = os.path.join(ROOT, "site", "art")
     chat = os.path.join(ROOT, "web", "stickers")
     disc = os.path.join(ROOT, "assets", "branding", "discord")

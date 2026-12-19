@@ -1,0 +1,151 @@
+{
+  "core": {
+    "lumi": {
+      "emotes": [
+        {
+          "web_id": "neutral",
+          "discord": "lumi_neutral",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_01_neutral.png"
+        },
+        {
+          "web_id": "happy",
+          "discord": "lumi_happy",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_02_happy.png"
+        },
+        {
+          "web_id": "laughing",
+          "discord": "lumi_laugh",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_03_laugh.png"
+        },
+        {
+          "web_id": "love",
+          "discord": "lumi_love",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_04_love.png"
+        },
+        {
+          "web_id": "sad",
+          "discord": "lumi_sad",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_05_sad.png"
+        },
+        {
+          "web_id": "angry",
+          "discord": "lumi_angry",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_06_angry.png"
+        },
+        {
+          "web_id": "surprised",
+          "discord": "lumi_surprised",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_07_surprised.png"
+        },
+        {
+          "web_id": "confused",
+          "discord": "lumi_confused",
+          "source": "assets/branding/discord/lumi/emotes/alt_rig_sources/balanced_pack/lumi_08_confused.png"
+        }
+      ],
+      "stickers": [
+        {
+          "web_id": "greeting",
+          "discord": "lumi_greeting",
+          "source": "assets/branding/discord/lumi/chibi_stikers/alt_rig_sources/balanced_pack/lumi_01_greeting.png"
+        },
+        {
+          "web_id": "yes-or-no",
+          "discord": "lumi_yes_or_no",
+          "source": "assets/branding/discord/lumi/chibi_stikers/alt_rig_sources/balanced_pack/lumi_02_yes_no.png"
+        },
+        {
+          "web_id": "working",
+          "discord": "lumi_working",
+          "source": "assets/branding/discord/lumi/chibi_stikers/alt_rig_sources/balanced_pack/lumi_03_working.png"
+        },
+        {
+          "web_id": "resting",
+          "discord": "lumi_resting",
+          "source": "assets/branding/discord/lumi/chibi_stikers/alt_rig_sources/balanced_pack/lumi_04_resting.png"
+        }
+      ]
+    },
+    "lux": {
+      "emotes": [
+        {
+          "web_id": "lux-neutral",
+          "discord": "lux_neutral",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_01_neutral.png"
+        },
+        {
+          "web_id": "lux-happy",
+          "discord": "lux_happy",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_02_happy.png"
+        },
+        {
+          "web_id": "lux-laughing",
+          "discord": "lux_laughing",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_03_laugh.png"
+        },
+        {
+          "web_id": "lux-love",
+          "discord": "lux_love",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_04_love.png"
+        },
+        {
+          "web_id": "lux-sad",
+          "discord": "lux_sad",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_05_sad.png"
+        },
+        {
+          "web_id": "lux-angry",
+          "discord": "lux_angry",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_06_angry.png"
+        },
+        {
+          "web_id": "lux-surprised",
+          "discord": "lux_surprised",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_07_surprised.png"
+        },
+        {
+          "web_id": "lux-confused",
+          "discord": "lux_confused",
+          "source": "assets/branding/discord/lux/emotes/alt_rig_sources/balanced_pack/lux_08_confused.png"
+        }
+      ],
+      "stickers": [
+        {
+          "web_id": "lux-greeting",
+          "discord": "lux_greeting",
+          "source": "assets/branding/discord/lux/chibi_stikers/alt_rig_sources/balanced_pack/lux_01_greeting.png"
+        },
+        {
+          "web_id": "lux-yes-or-no",
+          "discord": "lux_yes_or_no",
+          "source": "assets/branding/discord/lux/chibi_stikers/alt_rig_sources/balanced_pack/lux_02_yes_no.png"
+        },
+        {
+          "web_id": "lux-working",
+          "discord": "lux_working",
+          "source": "assets/branding/discord/lux/chibi_stikers/alt_rig_sources/balanced_pack/lux_03_working.png"
+        },
+        {
+          "web_id": "lux-resting",
+          "discord": "lux_resting",
+          "source": "assets/branding/discord/lux/chibi_stikers/alt_rig_sources/balanced_pack/lux_04_resting.png"
+        }
+      ]
+    }
+  },
+  "web_aliases": {
+    "wave": "greeting",
+    "brb": "resting",
+    "lux-brb": "lux-resting"
+  },
+  "discord_aliases": {
+    "lumi_hi": "lumi_greeting",
+    "lumi_brb": "lumi_resting",
+    "lux_brb": "lux_resting",
+    "lux_laugh": "lux_laughing"
+  },
+  "kept_old_names": [
+    "lumi",
+    "lux"
+  ]
+}

@@ -1,0 +1,61 @@
+# The Alt Rig art pack
+
+Lumi and Lux each have a 12-picture core pack (24 in all) drawn to match their Alt Rig models. It
+feeds the web chat, the Island, the Discord bot and the website. The pictures come in two separate
+categories, and the apps keep them apart:
+
+| Category | Shape | Count per sister | Names |
+|---|---|---|---|
+| **Emotes** | headshot, transparent, white sticker outline | 8 | neutral, happy, laughing, love, sad, angry, surprised, confused |
+| **Stickers** | full body, transparent, white sticker outline | 4 | greeting, yes-or-no, working, resting |
+
+Ids: Lumi's are plain (`happy`, `greeting`), Lux's start with `lux-` (`lux-happy`, `lux-greeting`).
+`modules/stickers.py` holds the list (`CORE_EMOTES`, `CORE_STICKERS`, `core_names("lux")`); the
+copy in `web/app.js` and the one in `island/src/island.js` must match it (`tests/test_alt_rig_pack.py`
+checks that).
+
+## Where each surface uses it
+
+- **Web chat.** The sticker picker has a section for each sister's Emotes, her Stickers and, last,
+  "More moods". Lumi and Lux each have every core id, so a reply in Lux's voice never falls back to a
+  Lumi picture. Mood tags pick the picture: angry, sad, surprised, confused, calm and the soft
+  feelings (moved, sympathetic) each have their own, and the older tags still map as before.
+- **Island.** The pet's face and chat stickers use the same files (`island/src/stickers/`).
+- **Discord.** The bot reacts with the usual emoji and sometimes attaches Lux's picture
+  (`modules/discord_extras.py` `_LUX_MOODS` maps a mood tag to `lux_<name>`). See
+  [`assets/branding/discord/README.md`](../assets/branding/discord/README.md) for the upload list.
+- **Website.** The mood buttons, the profile cards and the Duo scene. The skyline banner has a
+  separate phone crop (`banner-mobile.webp`, about 2:1) so Lumi's face and halo stay in view.
+
+## Keeping old things working
+
+Nothing was renamed. Ids and Discord names that already existed keep working: the ones the pack
+covers (`wave`, `brb`, `lux-brb`, `lumi_hi`, `lumi_brb`) now show the closest new picture; moods the
+pack doesn't cover (smug, curious, thinking, annoyed, sleepy, flustered, gaming and the rest of the
+old Lux set) keep their earlier art. `assets/branding/discord/manifest.json` lists the pack, the
+aliases and the old names that are kept.
+
+## Rebuilding the files
+
+The sources stay on your machine (about 150 MB; they are not in the repo):
+
+```
+assets/branding/alt_model_art/<lumi|lux>/emotes/balanced_pack/
+assets/branding/alt_model_art/<lumi|lux>/chibi_stikers/balanced_pack/     (the folder name is spelled that way)
+assets/branding/discord/<lumi|lux>/<emotes|chibi_stikers>/alt_rig_sources/balanced_pack/   (full size)
+assets/branding/alt_model_art/duo/{scenes,banners}/
+```
+
+```powershell
+C:/Users/anguy/anaconda3/envs/lumi/python.exe scripts/build_alt_rig_art.py
+```
+
+(`scripts/build_art_assets.py` runs the same thing when `alt_model_art/` exists; its old
+sheet-based build now needs `--legacy`.) The build writes `web/stickers/*.webp`,
+`island/src/stickers/*.webp`, `assets/branding/discord/{stickers,emoji}/*.png`, the manifest, and
+`site/art/scene-duo.webp`, `banner-wide.webp` and `banner-mobile.webp`, then checks every file:
+Discord stickers 320 x 320 and at most 512 KB, emoji 128 x 128 and at most 256 KB, a transparent corner,
+the outline kept, a small margin. `scripts/build_alt_rig_art.py --check` only verifies.
+
+Pictures for the website's scenes, chibi stickers and character art, and the app icons, were cut
+and sized once from the ChatGPT art and the rig renders; they are plain files in `site/art/` and `web/`.

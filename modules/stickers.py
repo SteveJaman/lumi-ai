@@ -24,6 +24,15 @@ STICKERS: dict[str, str] = {
     "lost": "confused",
     "brb": "be-right-back",
     "yes-or-no": "yes-or-no",
+    "neutral": "neutral",
+    "love": "loving",
+    "sad": "sad",
+    "angry": "angry",
+    "surprised": "surprised",
+    "confused": "confused",
+    "greeting": "greeting",
+    "working": "working",
+    "resting": "resting",
     "lux-happy": "happy",
     "lux-laughing": "laughing",
     "lux-smug": "smug",
@@ -41,7 +50,27 @@ STICKERS: dict[str, str] = {
     "lux-cold": "cold",
     "lux-brb": "be-right-back",
     "lux-scarf": "bundled-up",
+    "lux-neutral": "neutral",
+    "lux-love": "loving",
+    "lux-sad": "sad",
+    "lux-confused": "confused",
+    "lux-greeting": "greeting",
+    "lux-yes-or-no": "yes-or-no",
+    "lux-working": "working",
+    "lux-resting": "resting",
 }
+
+# The Alt Rig pack (docs/art-pack.md): eight headshot emotes and four full-body stickers for each
+# of them, shown in separate sections of the picker. Every other name above is an older mood kept
+# so old messages, integrations and the Island keep working; it is listed under "More".
+CORE_EMOTES = ("neutral", "happy", "laughing", "love", "sad", "angry", "surprised", "confused")
+CORE_STICKERS = ("greeting", "yes-or-no", "working", "resting")
+
+
+def core_names(who: str) -> dict[str, list[str]]:
+    """The pack for "lumi" or "lux": {"emotes": [...], "stickers": [...]} as sticker names."""
+    pre = "lux-" if who == "lux" else ""
+    return {"emotes": [pre + n for n in CORE_EMOTES], "stickers": [pre + n for n in CORE_STICKERS]}
 
 
 def clean_sticker(value) -> str | None:

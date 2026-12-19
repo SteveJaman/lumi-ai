@@ -317,7 +317,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 Built as a personal project. Architecture inspired by Neuro-sama (Vedal987), and the README
 and site by [AIRI](https://github.com/moeru-ai/airi).
 
-- Character art: Lumi's own branding in [`assets/branding/`](assets/branding/)
+- Character art: Lumi's own branding in [`assets/branding/`](assets/branding/); the Alt Rig pack of 24 emotes and stickers is described in [`docs/art-pack.md`](docs/art-pack.md)
 - VTube model: [Arii / Ariu (Booth)](https://booth.pm/en/items/5879420)
 - SDK protocol modeled on Vedal's Neuro SDK (VedalAI/neuro-sdk)
 - Discord voice receive owes a lot to `davey` and AIRI's TypeScript implementation

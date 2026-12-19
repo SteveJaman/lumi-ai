@@ -880,9 +880,12 @@
   // Lumi's from her mood, always when she answers one of yours, else on about a third of replies.
   const STICKER_NAMES = new Set(['happy', 'laughing', 'smug', 'curious', 'thinking', 'annoyed', 'sleepy',
     'flustered', 'wave', 'lost', 'brb', 'yes-or-no',
+    'neutral', 'love', 'sad', 'angry', 'surprised', 'confused', 'greeting', 'working', 'resting',
     'lux-happy', 'lux-laughing', 'lux-smug', 'lux-curious', 'lux-thinking', 'lux-annoyed',
     'lux-sleepy', 'lux-flustered', 'lux-lost', 'lux-angry', 'lux-frustrated', 'lux-surprised',
-    'lux-shocked', 'lux-gaming', 'lux-cold', 'lux-brb', 'lux-scarf']);
+    'lux-shocked', 'lux-gaming', 'lux-cold', 'lux-brb', 'lux-scarf',
+    'lux-neutral', 'lux-love', 'lux-sad', 'lux-confused', 'lux-greeting', 'lux-yes-or-no',
+    'lux-working', 'lux-resting']);
   function stickerOf(name, lux) {                        // the same mood in the speaker's set
     const plain = name.replace(/^lux-/, '');
     if (lux) return STICKER_NAMES.has(`lux-${plain}`) ? `lux-${plain}` : name;
@@ -890,13 +893,19 @@
   }
   const MOOD_STICKERS = {
     happy: 'happy', delighted: 'happy', excited: 'happy', grateful: 'happy',
-    hopeful: 'happy', optimistic: 'happy', moved: 'happy',
+    hopeful: 'happy', optimistic: 'happy',
     laughing: 'laughing', chuckling: 'laughing',
     confident: 'smug', proud: 'smug', sarcastic: 'smug', satisfied: 'smug',
-    curious: 'curious', surprised: 'curious', confused: 'curious', uncertain: 'curious',
+    curious: 'curious', uncertain: 'curious',
+    surprised: 'surprised', gasping: 'surprised',
+    confused: 'confused',
     doubtful: 'thinking', determined: 'thinking',
-    angry: 'annoyed', frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
+    angry: 'angry', shouting: 'angry', screaming: 'angry',
+    frustrated: 'annoyed', upset: 'annoyed', disdainful: 'annoyed',
     contemptuous: 'annoyed', disgusted: 'annoyed',
+    sad: 'sad', depressed: 'sad', lonely: 'sad', disappointed: 'sad', regretful: 'sad', sobbing: 'sad', unhappy: 'sad',
+    moved: 'love', sympathetic: 'love', compassionate: 'love', empathetic: 'love',
+    calm: 'neutral', indifferent: 'neutral',
     bored: 'sleepy', yawning: 'sleepy', snoring: 'sleepy', relaxed: 'sleepy',
     embarrassed: 'flustered', nervous: 'flustered', ashamed: 'flustered',
   };
