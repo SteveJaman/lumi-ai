@@ -3,7 +3,7 @@
 Reads the finished bundles in character_design/sheet_restart/cubism/runtime/ (kept on this PC, not in
 git) and writes:
   site/models/Lumi-VTube-Studio.zip, Lux-VTube-Studio.zip   unzip into VTube Studio's Live2DModels
-  site/try/avatar/lumi/                                     the same Lumi model for the browser demo
+  site/try/avatar/{lumi,lux}/                               the same models for the website's live avatars
 
 VTube Studio's save times, counters and pinned items are left out. Only the Alt Rig
 models are packaged; the older models in VTube Studio are not.   Run: python scripts/build_model_packs.py
@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNTIME = os.path.join(ROOT, "character_design", "sheet_restart", "cubism", "runtime")
 OUT = os.path.join(ROOT, "site", "models")
-DEMO = os.path.join(ROOT, "site", "try", "avatar", "lumi")
+DEMO = os.path.join(ROOT, "site", "try", "avatar")
 STAMP = (2026, 1, 1, 0, 0, 0)          # fixed, so a rebuild without changes gives the same zip
 
 
@@ -62,27 +62,29 @@ def build(who: str) -> str:
     return out
 
 
-def build_demo() -> None:
-    """Lumi for site/try: only what the page loads, with the texture as WebP."""
-    shutil.rmtree(DEMO, ignore_errors=True)
-    for rel, data in files("Lumi").items():
+def build_web(who: str) -> str:
+    """One model for the web pages: only what they load, with the texture as WebP."""
+    out = os.path.join(DEMO, who.lower())
+    shutil.rmtree(out, ignore_errors=True)
+    for rel, data in files(who).items():
         if rel == "icon.png" or rel.endswith(".vtube.json"):
             continue
         if rel.endswith(".png"):
             buf = io.BytesIO()
             Image.open(io.BytesIO(data)).save(buf, "WEBP", quality=92, alpha_quality=100, method=6)
             rel, data = rel[:-4] + ".webp", buf.getvalue()
-        elif rel == "Lumi.model3.json":
+        elif rel == f"{who}.model3.json":
             data = data.replace(b".png", b".webp")
-        path = os.path.join(DEMO, *rel.split("/"))
+        path = os.path.join(out, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)
+    return out
 
 
 if __name__ == "__main__":
     for name in ("Lumi", "Lux"):
         made = build(name)
         print(os.path.relpath(made, ROOT), os.path.getsize(made) // 1024, "KB")
-    build_demo()
-    print("demo avatar:", sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(DEMO) for f in fs) // 1024, "KB")
+        web = build_web(name)
+        print(os.path.relpath(web, ROOT), sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(web) for f in fs) // 1024, "KB")

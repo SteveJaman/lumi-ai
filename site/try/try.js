@@ -389,7 +389,6 @@ $('brain-go').onclick = async () => {
 
 /* ── boot ──────────────────────────────────────────────────── */
 restore();
-document.addEventListener('visibilitychange', () => { const v = document.querySelector('.room'); if (v) document.hidden ? v.pause() : v.play().catch(() => {}); });
 (async () => {
   const saved = store.get(KEY.brain);
   if (saved && saved.kind && saved.model) {

@@ -15,6 +15,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site.css">
+<!-- The live models (stage.js), pinned. Cubism Core comes from Live2D's CDN. -->
+<script type="importmap">
+{ "imports": {
+    "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/core": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/display": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/assets": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/sound": "https://cdn.jsdelivr.net/npm/@pixi/sound@5.2.3/dist/pixi-sound.mjs",
+    "pixi-live2d-display-advanced/cubism4": "https://cdn.jsdelivr.net/npm/pixi-live2d-display-advanced@1.1.0/dist/cubism4.es.js"
+} }
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,16 +49,18 @@
     <div class="wrap">
       <h1 id="m-title">Lumi and Lux for VTube Studio</h1>
       <p class="lead">Both Live2D models, free to use on your streams and videos.</p>
-      <div class="model-cards">
+      <div class="model-cards" id="cards">
         <article class="model lumi">
-          <img src="../art/lumi-standing.webp" width="713" height="1528" alt="Lumi's model">
+          <img data-live="lumi" data-art="20,26,693" src="../art/lumi-standing.webp" width="713" height="1528" alt="Lumi's model">
           <div><h2>Lumi</h2><p>12 expressions, hair physics, blinking and lip sync</p>
-            <a class="btn" href="Lumi-VTube-Studio.zip" download>Download Lumi</a><p class="small">Zip, 4.6 MB</p></div>
+            <a class="btn" href="Lumi-VTube-Studio.zip" download>Download Lumi</a><p class="small">Zip, 4.6 MB</p>
+            <button class="face" type="button" data-face="lumi" hidden>Try an expression</button></div>
         </article>
         <article class="model lux">
-          <img src="../art/lux-standing.webp" width="806" height="1728" alt="Lux's model">
+          <img data-live="lux" data-art="21,21,785" src="../art/lux-standing.webp" width="806" height="1728" alt="Lux's model">
           <div><h2>Lux</h2><p>13 expressions, hair physics, blinking and lip sync</p>
-            <a class="btn" href="Lux-VTube-Studio.zip" download>Download Lux</a><p class="small">Zip, 4.6 MB</p></div>
+            <a class="btn" href="Lux-VTube-Studio.zip" download>Download Lux</a><p class="small">Zip, 4.6 MB</p>
+            <button class="face" type="button" data-face="lux" hidden>Try an expression</button></div>
         </article>
       </div>
     </div>
@@ -137,22 +150,34 @@
   </div>
 </footer>
 
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
+<script type="module" src="../nav.js"></script>
+<script type="module">
+import { mountStage } from '../stage.js';
+const $ = (id) => document.getElementById(id);
 
-  const nav = $('nav'), menuBtn = $('menu-btn');
-  const setMenu = (open) => { nav.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
-  menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
-  $('nav-links').addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+$('pack-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('pack-seg').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  ['lumi', 'lux'].forEach((w) => { $('pack-' + w).hidden = w !== b.dataset.who; });
+});
 
-  $('pack-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    $('pack-seg').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-    ['lumi', 'lux'].forEach((w) => { $('pack-' + w).hidden = w !== b.dataset.who; });
+// The cards hold the real models when the browser can draw them; then each can show her faces.
+const FACES = {
+  lumi: [['gentle_laugh', 'Gentle laugh'], ['sleepy', 'Sleepy'], ['exp_heart_eyes', 'Blushing'], ['surprised', 'Surprised'], ['confident', 'Confident'], ['caring', 'Caring'], ['', 'Neutral']],
+  lux: [['annoyed', 'Annoyed'], ['embarrassed', 'Embarrassed'], ['smug', 'Smug'], ['pout', 'Pout'], ['sleepy', 'Sleepy'], ['competitive', 'Competitive'], ['', 'Neutral']],
+};
+addEventListener('load', async () => {
+  const stage = await mountStage($('cards'));
+  if (!stage) return;
+  document.querySelectorAll('[data-face]').forEach((b) => {
+    let i = 0; const who = b.dataset.face;
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      const [face, label] = FACES[who][i++ % FACES[who].length];
+      stage.face(who, face); b.textContent = label;
+    });
   });
-})();
+});
 </script>
 </body>
 </html>

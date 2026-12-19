@@ -1,0 +1,82 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Lux.moc3",
+    "Textures": [
+      "Lux.2048/texture_00.webp"
+    ],
+    "Physics": "Lux.physics3.json",
+    "DisplayInfo": "Lux.cdi3.json",
+    "Expressions": [
+      {
+        "Name": "pondering",
+        "File": "pondering.exp3.json"
+      },
+      {
+        "Name": "look_at_camera",
+        "File": "look_at_camera.exp3.json"
+      },
+      {
+        "Name": "focused",
+        "File": "focused.exp3.json"
+      },
+      {
+        "Name": "surprised",
+        "File": "surprised.exp3.json"
+      },
+      {
+        "Name": "sleepy",
+        "File": "sleepy.exp3.json"
+      },
+      {
+        "Name": "exp_shadow_face",
+        "File": "exp_shadow_face.exp3.json"
+      },
+      {
+        "Name": "exp_heart_eyes",
+        "File": "exp_heart_eyes.exp3.json"
+      },
+      {
+        "Name": "exp_dizzy_eyes",
+        "File": "exp_dizzy_eyes.exp3.json"
+      },
+      {
+        "Name": "smug",
+        "File": "smug.exp3.json"
+      },
+      {
+        "Name": "pout",
+        "File": "pout.exp3.json"
+      },
+      {
+        "Name": "embarrassed",
+        "File": "embarrassed.exp3.json"
+      },
+      {
+        "Name": "annoyed",
+        "File": "annoyed.exp3.json"
+      },
+      {
+        "Name": "competitive",
+        "File": "competitive.exp3.json"
+      }
+    ]
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ]
+}

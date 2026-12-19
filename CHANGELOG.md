@@ -14,7 +14,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   page, which also has the emote and sticker gallery (`scripts/build_model_packs.py`).
 
 ### Changed
-- A new, simpler website, and the browser demo now uses the new Lumi model.
+- A new, simpler website. Lumi and Lux are live in the hero (they follow the cursor, talk and react
+  to clicks), an animated player shows what they do, and the models page lets you try their
+  expressions. Phones, data savers and reduced motion get still pictures. The browser demo uses the new Lumi.
+- Curious and thinking are regular Lux emotes: ten in all, with no separate section.
 - Release notes live in `docs/releases/`.
 
 ### Fixed

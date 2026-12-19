@@ -51,6 +51,17 @@
 <link rel="preload" as="image" href="art/lumi-hero.webp">
 <link rel="preload" as="image" href="art/lux-standing.webp">
 <link rel="stylesheet" href="site.css">
+<!-- The live models (stage.js), pinned. Cubism Core comes from Live2D's CDN. -->
+<script type="importmap">
+{ "imports": {
+    "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/core": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/display": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/assets": "https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.mjs",
+    "@pixi/sound": "https://cdn.jsdelivr.net/npm/@pixi/sound@5.2.3/dist/pixi-sound.mjs",
+    "pixi-live2d-display-advanced/cubism4": "https://cdn.jsdelivr.net/npm/pixi-live2d-display-advanced@1.1.0/dist/cubism4.es.js"
+} }
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -71,7 +82,10 @@
 
 <main id="main">
   <section class="hero" id="top" aria-labelledby="hero-title">
-    <div class="hero-sky" aria-hidden="true"></div>
+    <div class="hero-sky" aria-hidden="true">
+      <i class="shard"></i><i class="shard"></i><i class="shard"></i><i class="shard"></i><i class="shard"></i>
+      <i class="shard r"></i><i class="shard r"></i><i class="shard r"></i><i class="shard r"></i><i class="shard r"></i>
+    </div>
     <div class="hero-copy">
       <h1 id="hero-title"><span class="c-lumi">Lumi</span> <span class="amp">&amp;</span> <span class="c-lux">Lux</span></h1>
       <p>Two AI sisters who live on your PC.<br> They talk, play games and help you get things done.</p>
@@ -80,10 +94,14 @@
         <a class="btn ghost" href="try/">Try the demo</a>
       </div>
     </div>
-    <div class="hero-cast">
-      <img class="hero-lumi" src="art/lumi-hero.webp" width="621" height="1328" alt="Lumi: long silver and mint hair, white cat ears, a mint halo and a crystal wing, in a white jacket with a mint tie">
-      <img class="hero-lux" src="art/lux-standing.webp" width="806" height="1728" alt="Lux: long crimson and silver hair, cat ears, a red halo and a crimson crystal wing, in a black and crimson jacket">
+    <div class="hero-cast" id="cast">
+      <img class="hero-lumi" data-live="lumi" data-art="19,24,602" src="art/lumi-hero.webp" width="621" height="1328" alt="Lumi: long silver and mint hair, white cat ears, a mint halo and a crystal wing, in a white jacket with a mint tie">
+      <img class="hero-lux" data-live="lux" data-art="21,21,785" src="art/lux-standing.webp" width="806" height="1728" alt="Lux: long crimson and silver hair, cat ears, a red halo and a crimson crystal wing, in a black and crimson jacket">
     </div>
+    <button class="poke poke-lumi" type="button" data-poke="lumi" aria-label="Say hi to Lumi"></button>
+    <button class="poke poke-lux" type="button" data-poke="lux" aria-label="Say hi to Lux"></button>
+    <p class="say say-lumi" id="say-lumi" aria-live="polite"></p>
+    <p class="say say-lux" id="say-lux" aria-live="polite"></p>
   </section>
 
   <section class="sister lumi" id="lumi" aria-labelledby="lumi-name">
@@ -105,7 +123,7 @@
           <button type="button" aria-pressed="false" data-line="final_final2.docx? really?"><img src="art/mood-laughing.webp" width="40" height="40" alt="laughing"></button>
           </div>
       </div>
-      <div class="sister-art"><img src="art/lumi-standing.webp" width="713" height="1528" loading="lazy" alt=""></div>
+      <div class="sister-art"><img src="art/lumi-standing.webp" width="713" height="1528" loading="lazy" alt=""><img class="mood-pop" alt="" width="200" height="200" hidden></div>
     </div>
   </section>
 
@@ -128,22 +146,47 @@
           <button type="button" aria-pressed="false" data-line="hold on. i'm planning something. don't look."><img src="art/lux-mood-thinking.webp" width="40" height="40" alt="thinking"></button>
           </div>
       </div>
-      <div class="sister-art"><img src="art/lux-standing.webp" width="806" height="1728" loading="lazy" alt=""></div>
+      <div class="sister-art"><img src="art/lux-standing.webp" width="806" height="1728" loading="lazy" alt=""><img class="mood-pop" alt="" width="200" height="200" hidden></div>
     </div>
   </section>
 
   <section class="section" id="features" aria-labelledby="feat-title">
     <div class="wrap">
       <h2 id="feat-title">What they can do</h2>
-      <img class="shot" src="art/app/chat-duo.webp" width="1200" height="680" loading="lazy"
-           alt="The web chat: you ask whether to deploy on Friday, Lumi says to wait for Monday, Lux says to ship it, and Lumi sets a reminder.">
+      <div class="player" id="player">
+        <div class="feat-tabs" role="tablist" aria-orientation="vertical" aria-label="Features">
+          <button role="tab" type="button" id="f-talk" aria-controls="s-talk" aria-selected="true">
+            <b>Talk out loud</b><span class="what"><span>Say "Hey Lumi" and talk. Interrupt her any time and she stops to listen. They join Discord voice too.</span></span><i class="bar" aria-hidden="true"></i>
+          </button>
+          <button role="tab" type="button" id="f-duo" aria-controls="s-duo" aria-selected="false" tabindex="-1">
+            <b>Two voices, one chat</b><span class="what"><span>Chat with Lumi, with Lux, or with both at once. They answer you, and each other.</span></span><i class="bar" aria-hidden="true"></i>
+          </button>
+          <button role="tab" type="button" id="f-work" aria-controls="s-work" aria-selected="false" tabindex="-1">
+            <b>Get things done</b><span class="what"><span>Lumi searches, reads, writes and plans. She asks before anything that changes your PC.</span></span><i class="bar" aria-hidden="true"></i>
+          </button>
+          <button role="tab" type="button" id="f-mem" aria-controls="s-mem" aria-selected="false" tabindex="-1">
+            <b>Remember you</b><span class="what"><span>Each sister keeps her own memories and diary. Facts are shared only after you approve.</span></span><i class="bar" aria-hidden="true"></i>
+          </button>
+          <button role="tab" type="button" id="f-game" aria-controls="s-game" aria-selected="false" tabindex="-1">
+            <b>Play games</b><span class="what"><span>Lumi joins your Minecraft world with her own goals, and comments on the games you play.</span></span><i class="bar" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="screen">
+          <div class="scene on" role="tabpanel" id="s-talk" aria-labelledby="f-talk"><div class="call">
+            <span class="ring"><img src="art/pack/happy.webp" alt="" width="150" height="150" loading="lazy"></span>
+            <b>Lumi</b><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <div class="caps"><p style="--d:500ms"><b>You</b> Hey Lumi, will it rain later?</p><p style="--d:2300ms"><b class="c-lumi">Lumi</b> After four. Take the umbrella you keep forgetting.</p><p style="--d:4600ms"><b>You</b> wait, which one</p><p style="--d:5500ms"><b class="c-lumi">Lumi</b> The blue one, by the door.</p></div>
+          </div></div>
+          <div class="scene" role="tabpanel" id="s-duo" aria-labelledby="f-duo" inert><div class="chat"><p class="msg you" style="--d:300ms">should i deploy on friday?</p><p class="msg lumi" style="--d:1300ms"><img src="art/face-lumi.webp" alt="" width="36" height="36" loading="lazy"><span>You should sleep on Friday. Deploy Monday, when someone is awake to fix it.</span></p><p class="msg lux" style="--d:2900ms"><img src="art/face-lux.webp" alt="" width="36" height="36" loading="lazy"><span>ignore her. ship it at 4:59 and turn your phone off.</span></p><p class="msg lumi" style="--d:4300ms"><img src="art/face-lumi.webp" alt="" width="36" height="36" loading="lazy"><span>That is exactly how you got the last bug.</span></p><p class="msg lux" style="--d:5600ms"><img src="art/face-lux.webp" alt="" width="36" height="36" loading="lazy"><span>that bug had personality.</span></p></div></div>
+          <div class="scene" role="tabpanel" id="s-work" aria-labelledby="f-work" inert><div class="chat"><p class="msg you" style="--d:300ms">Lumi, save my notes from today</p><p class="msg lumi" style="--d:1200ms"><img src="art/face-lumi.webp" alt="" width="36" height="36" loading="lazy"><span>On it. I just need your OK to write the file.</span></p><div class="card" style="--d:2200ms"><b>Write notes.md?</b><code>Lecture 12: dynamic programming</code><span class="ok">Approve</span><span class="no">Deny</span></div><p class="msg lumi" style="--d:5000ms"><img src="art/face-lumi.webp" alt="" width="36" height="36" loading="lazy"><span>Saved. Now go eat something.</span></p></div></div>
+          <div class="scene" role="tabpanel" id="s-mem" aria-labelledby="f-mem" inert><div class="chat mem"><div class="note lumi" style="--d:400ms"><b>Lumi's diary</b><p>They told me about the cello lessons. A little shy about it, so I didn't push.</p></div><div class="note lux" style="--d:1900ms"><b>Lux's diary</b><p>They owe me a Mario Kart rematch. Pineapple on pizza: still not a crime, apparently.</p></div><div class="card" style="--d:3600ms"><b>Share this with Lux?</b><code>Their exam is on Thursday</code><span class="ok">Approve</span><span class="no">Deny</span></div></div></div>
+          <div class="scene" role="tabpanel" id="s-game" aria-labelledby="f-game" inert><div class="chat"><p class="msg you" style="--d:200ms">what are you up to?</p><p class="msg lumi" style="--d:900ms"><img src="art/face-lumi.webp" alt="" width="36" height="36" loading="lazy"><span>Getting us an iron pickaxe. You keep breaking yours.</span></p><div class="card quest" style="--d:1300ms"><b>Co-op Minecraft</b><span class="track"><i></i></span><ol><li style="--t:1500ms">Get some wood</li><li style="--t:2500ms">Make a stone pickaxe</li><li style="--t:3500ms">Build a furnace</li><li style="--t:4500ms">Mine for iron</li><li style="--t:5500ms">Make an iron pickaxe</li></ol></div></div></div>
+        </div>
+      </div>
       <ul class="feats">
-        <li><h3>Talk out loud</h3><p>Say "Hey Lumi" and talk. Interrupt her any time and she stops to listen. They join Discord voice too.</p></li>
-        <li><h3>Remember you</h3><p>Each sister keeps her own memories. Facts are shared between them only after you approve.</p></li>
-        <li><h3>Get things done</h3><p>Lumi searches, reads, writes and plans. She asks before anything that changes your PC.</p></li>
-        <li><h3>Play games</h3><p>Lumi joins your Minecraft world with her own goals, and comments on the games you play.</p></li>
-        <li><h3>Move like VTubers</h3><p>Live avatars in VTube Studio or your browser, with moods, OBS overlays and karaoke.</p></li>
-        <li><h3>Stay on your PC</h3><p>Chats, memories and files stay with you. Cloud models and accounts are optional.</p></li>
+        <li><h3>Stays on your PC</h3><p>Chats, memories and files stay with you. Cloud models and accounts are optional.</p></li>
+        <li><h3>Moves like a VTuber</h3><p>Live avatars in VTube Studio or your browser, with moods, OBS overlays and karaoke.</p></li>
+        <li><h3>Works with your setup</h3><p>Ollama, Discord, VTube Studio, OBS, Minecraft, Twitch and YouTube chat, and VS Code.</p></li>
       </ul>
       <p class="more"><a href="https://github.com/SteveJaman/lumi-ai#readme" rel="noopener">See the full feature list</a></p>
     </div>
@@ -159,6 +202,8 @@
       </div>
     </div>
   </section>
+
+  <a class="strip" id="strip" href="models/#stickers" aria-label="See every emote and sticker"><span><img src="art/pack/happy.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/love.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-laughing.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/surprised.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-curious.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/working.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-angry.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/laughing.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-thinking.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/greeting.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-love.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/confused.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-greeting.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/neutral.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-surprised.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/resting.webp" alt="" width="120" height="120" loading="lazy"><img src="art/pack/lux-happy.webp" alt="" width="120" height="120" loading="lazy"></span></a>
 
   <section class="section" id="install" aria-labelledby="install-title">
     <div class="wrap narrow">
@@ -223,64 +268,7 @@
   </div>
 </footer>
 
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
-
-  const nav = $('nav'), menuBtn = $('menu-btn');
-  const setMenu = (open) => { nav.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
-  menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
-  $('nav-links').addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
-
-  // Install tabs: click, arrow keys, Home and End. Starts on the visitor's system.
-  const tabs = [...$('os-tabs').querySelectorAll('[role="tab"]')];
-  const pick = (b, focus) => {
-    tabs.forEach((o) => {
-      const on = o === b;
-      o.setAttribute('aria-selected', String(on)); o.tabIndex = on ? 0 : -1;
-      $(o.getAttribute('aria-controls')).hidden = !on;
-    });
-    if (focus) b.focus();
-  };
-  tabs.forEach((b, i) => {
-    b.addEventListener('click', () => pick(b));
-    b.addEventListener('keydown', (e) => {
-      const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-      if (n === undefined) return;
-      e.preventDefault(); pick(tabs[(n + tabs.length) % tabs.length], true);
-    });
-  });
-  const ua = navigator.userAgent;
-  pick($('o-' + (/iPhone|iPad|iPod|Android/.test(ua) ? 'ios' : /Mac|Linux|X11|CrOS/.test(ua) ? 'mac' : 'win')));
-
-  // Moods: each face changes her line.
-  document.querySelectorAll('.moods').forEach((group) => {
-    const quote = $(group.dataset.quote);
-    group.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      group.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-      quote.querySelector('.mood-name').textContent = b.querySelector('img').alt;
-      quote.querySelector('.mood-line').textContent = `“${b.dataset.line}”`;
-    });
-  });
-
-  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; }
-    catch (_) { b.textContent = 'Select and copy it'; }
-    setTimeout(() => { b.textContent = 'Copy'; }, 2400);
-  }));
-
-  // The newest release: its version, and the installer button when it has one.
-  fetch('https://api.github.com/repos/SteveJaman/lumi-ai/releases/latest')
-    .then((r) => (r.ok ? r.json() : null)).then((rel) => {
-      if (!rel || !rel.tag_name) return;
-      $('ver').textContent = rel.tag_name;
-      if ((rel.assets || []).some((a) => a.name === 'LumiSetup.exe')) {
-        $('setup-exe').hidden = false; $('cmd-intro').textContent = 'Or open PowerShell and paste this:';
-      }
-    }).catch(() => {});
-})();
-</script>
+<script type="module" src="nav.js"></script>
+<script type="module" src="home.js"></script>
 </body>
 </html>

@@ -34,7 +34,9 @@ checks that).
 - **Website.** The home page has both sisters in the hero and eight mood buttons for each; Lux's
   include curious and thinking. The models page (`site/models/`) has the emote and sticker gallery
   (thumbnails `site/art/pack/<id>.webp`) and the VTube Studio downloads, which
-  `scripts/build_model_packs.py` packs from the Alt Rig runtime files.
+  `scripts/build_model_packs.py` packs from the Alt Rig runtime files. The same script writes the
+  web copies in `site/try/avatar/{lumi,lux}/`, which `site/stage.js` draws live over the still pictures
+  (`data-live`, with `data-art` giving the left, top and right edge of the art inside that picture).
 
 ## Keeping old things working
 
