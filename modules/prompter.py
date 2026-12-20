@@ -3460,12 +3460,21 @@ class Prompter:
         # pop a second approval card (declines count for nothing in the hook registry until the 2nd).
         declined = getattr(self, "_declined_calls", None)
         key = name + "|" + json.dumps(arguments or {}, sort_keys=True, default=str)
-        if declined is not None and key in declined:
-            return ("The user already said no to this exact action in this task. Don't ask again: "
-                    "try a different step, or call task_fail for this task and say what you could not do.")
+        if declined is not None:
+            # a decline covers its target too: another tool (or a shell command) naming the same
+            # file or folder is not a way round the "no"
+            text = " ".join(str(v) for v in (arguments or {}).values())   # raw values: paths keep their slashes
+            targets = [t[len("target:"):] for t in declined if t.startswith("target:")]
+            if key in declined or any(t in text for t in targets):
+                return ("The user already said no to this in this task. Don't ask again, and don't try "
+                        "another tool for the same file: try a different step, or call task_fail for this "
+                        "task and say what you could not do.")
         result = await self._run_tool_checked(name, arguments)
         if declined is not None and str(result).startswith("The user declined"):
             declined.add(key)
+            for v in (arguments or {}).values():
+                if isinstance(v, str) and ("/" in v or "\\" in v) and len(v) >= 3:   # a path, not a sentence
+                    declined.add("target:" + v)
         return result
 
     async def _run_tool_checked(self, name, arguments):

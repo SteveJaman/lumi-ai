@@ -56,6 +56,21 @@ def test_a_declined_action_is_not_asked_again_in_the_same_turn(monkeypatch):
     assert len(calls) == 1                       # the second identical call never reached the card
 
 
+def test_a_declined_file_is_not_written_by_another_tool(monkeypatch):
+    p = _prompter()
+    calls = []
+
+    async def checked(name, args):
+        calls.append(name)
+        return "The user declined to allow this action."
+
+    monkeypatch.setattr(p, "_run_tool_checked", checked)
+    asyncio.run(p._run_tool("write_file", {"path": "data/tasks/loop_check.md", "content": "x"}))
+    again = asyncio.run(p._run_tool("run_command", {"command": "echo x > data/tasks/loop_check.md"}))
+    assert "already said no" in again
+    assert calls == ["write_file"]               # the shell command never reached the approval gate
+
+
 def test_a_different_action_is_still_asked(monkeypatch):
     p = _prompter()
     calls = []
