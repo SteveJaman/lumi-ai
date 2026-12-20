@@ -51,6 +51,13 @@ def halt_reason() -> str:
     return _reason
 
 
+def reset_flag() -> None:
+    """A new message from you: the earlier halt no longer blocks tools. Doesn't touch a running agent."""
+    global _halted, _reason
+    with _lock:
+        _halted, _reason = False, ""
+
+
 def clear() -> None:
     global _halted, _reason
     with _lock:

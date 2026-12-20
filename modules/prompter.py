@@ -3428,7 +3428,37 @@ class Prompter:
         except Exception:
             pass  # a signals stand-in without the flag
 
+    async def _policy_gate(self, name, arguments):
+        """Phase 1 policy (modules/standing_rules.py, action_critic.py, action_journal.py), before any tool runs.
+        Returns (refusal_text_or_None, preapproved). A refusal is the tool's result. A standing rule that the
+        critic approves skips the approval card for that one call; everything else keeps its usual approval."""
+        from modules import automation_stop, standing_rules as sr, action_critic as ac, action_journal as aj
+        if automation_stop.halted():
+            return (f"Stopped ({automation_stop.halt_reason()}). I didn't run {name}.", False)
+        decision = sr.classify(name, arguments or {})
+        if decision.tier == sr.USER_TAKEOVER:
+            return ("A person needs to do this step (a login, password, code, CAPTCHA or payment). "
+                    "I've stopped here and won't touch it.", False)
+        if decision.tier == sr.AUTO_ALLOW:
+            return (None, False)
+        folder = None
+        if decision.tier == sr.PREAPPROVED_RULE:
+            folder = next((r["scope_value"] for r in sr.rules() if r["id"] == decision.rule_id), None)
+        verdict = ac.check(name, arguments or {}, folder=folder)
+        preapproved = decision.tier == sr.PREAPPROVED_RULE and verdict["approve_to_proceed"]
+        if verdict["tier"] == sr.USER_TAKEOVER:
+            return ("A person needs to do this step. I've stopped here.", False)
+        run_id = getattr(self, "_journal_run_id", None) or "chat"
+        rollback = None
+        if preapproved and name in ac.sr.PATH_WRITE_TOOLS:
+            rollback = aj.snapshot_file(run_id, (arguments or {}).get("path", "")) if (arguments or {}).get("path") else None
+        aj.record(run_id, name, arguments or {}, verdict["tier"], rollback)
+        return (None, preapproved)
+
     async def _run_tool(self, name, arguments):
+        refusal, preapproved = await self._policy_gate(name, arguments)
+        if refusal:
+            return refusal
         # Each executor call below gets the tool's deadline (tool_timeout_s); Claude Code
         # hand-offs keep their own, longer limit.
         loop = _TimedLoop(asyncio.get_running_loop(), name, tool_timeout_s(name), exempt=(claude_code.run,))
@@ -3750,7 +3780,7 @@ class Prompter:
             if refusal:
                 return refusal
 
-        if name in CONFIRM_REQUIRED_TOOLS:
+        if name in CONFIRM_REQUIRED_TOOLS and not preapproved:
             if self._harness_yolo_active() and name in _YOLO_TOOLS:
                 # LUMI_AGENT_YOLO=1 inside a harness run: the harness's PreToolUse
                 # hooks (data/hooks/, e.g. block_rm_rf) already vetted this call.
@@ -4095,6 +4125,7 @@ class Prompter:
         activity_feed.run_started(latest_user_text)
         from modules import voice_handoff     # the Alt chord and "stop" can cancel this run (docs/voice-hotkey-mode.md)
         voice_handoff.begin()
+        self._journal_run_id = getattr(harness, "session_id", None) or "harness"
         try:
             res = await harness.run(latest_user_text, base_messages)
         except BaseException as e:
@@ -4594,7 +4625,8 @@ class Prompter:
                 self.signals.AI_thinking = True
                 self.signals.new_message = False
                 self.signals.last_message_time = time.time()
-                from modules import turn_log
+                from modules import turn_log, automation_stop
+                automation_stop.reset_flag()          # a new message: an earlier Ctrl+Alt+M no longer blocks tools
                 turn_log.log("reply_start", self.signals)
 
                 if self.signals.history and self.signals.history[-1].get("role") == "user":

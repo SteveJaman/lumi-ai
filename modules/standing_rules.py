@@ -145,10 +145,11 @@ def is_takeover(tool: str, args: Dict[str, Any]) -> bool:
 def classify(tool: str, args: Optional[Dict[str, Any]] = None, db_path: Optional[str] = None) -> Decision:
     """The tier for one tool call. Takeover first, then reads, then standing rules, else ask."""
     args = dict(args or {})
+    host = _domain_of(args)
+    if tool in READ_ONLY_TOOLS and not (host and _blocked_domain(host)):
+        return Decision(AUTO_ALLOW, "read-only")      # a search for "log in" is still a search
     if is_takeover(tool, args):
         return Decision(USER_TAKEOVER, "a login, password, code, CAPTCHA, checkout or payment step: a person does this")
-    if tool in READ_ONLY_TOOLS:
-        return Decision(AUTO_ALLOW, "read-only")
     if tool == "run_command":
         cmd = str(args.get("command") or "").strip()
         if any(p.match(cmd) for p in READ_ONLY_COMMANDS):
