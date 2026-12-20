@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi browser control</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; margin: 0; padding: 20px; width: 360px; color: #1b1b1f; background: #fff; }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; font-weight: 600; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input, button { font: inherit; padding: 12px; border-radius: 8px; box-sizing: border-box; width: 100%; }
+  input { border: 2px solid #555; }
+  button { margin-top: 12px; border: 2px solid #3b2a8f; background: #3b2a8f; color: #fff; cursor: pointer; font-weight: 600; }
+  button.secondary { background: #fff; color: #3b2a8f; }
+  :focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
+  #status { margin-top: 16px; padding: 12px; border-radius: 8px; background: #eee; font-weight: 600; transition: opacity .2s; }
+  #status.ok { background: #d8f5df; }
+  #status.bad { background: #fbdada; }
+  #status.fade { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { #status { transition: none; } }
+  p.hint { margin: 8px 0 0; font-size: .85rem; color: #444; }
+</style>
+</head>
+<body>
+  <h1>Lumi browser control</h1>
+  <form id="form">
+    <label for="token">Pairing token</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <p class="hint">Paste the token from Lumi's dashboard.</p>
+    <button type="submit" id="save">Save</button>
+    <button type="button" id="clear" class="secondary">Forget token</button>
+  </form>
+  <div id="status" role="status" aria-live="polite">Not paired</div>
+  <script src="popup.js"></script>
+</body>
+</html>
