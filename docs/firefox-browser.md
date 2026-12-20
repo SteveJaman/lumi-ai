@@ -1,0 +1,42 @@
+# Lumi in your own Firefox
+
+Lumi can use the Firefox you already have open, so you can browse by voice without touching the mouse or keyboard. This works through a small Firefox add-on in the `extension/firefox` folder, and it needs Lumi's agent mode to be on.
+
+## What Lumi can do
+
+- **Search** the web and **open** pages.
+- **Read** a page to you: its title, the main text and the links, buttons and boxes you can use.
+- **Scroll** up and down, and **go back**.
+- **Click and type**, but only after you say yes each time. She tells you what she is about to click or type first.
+
+## What Lumi can never do
+
+- Fill in or read **passwords**, **payment card details** or **ID numbers** (passport, social security, licence, tax, PIN, one-time codes). These show up as "Protected field" and she will not touch them. Type those yourself.
+- See your **cookies or saved logins**.
+- Read other tabs or sites in the background. She only looks at the page you ask about, when you ask.
+- Send what is on a page anywhere on its own.
+
+## Install
+
+You need the `extension/firefox` folder from Lumi.
+
+**To try it (temporary):** open `about:debugging` in Firefox, choose **This Firefox**, then **Load Temporary Add-on**, and pick the `manifest.json` file inside `extension/firefox`. It goes away when Firefox closes.
+
+**To keep it:** Firefox only keeps add-ons that are signed. Sign it as an unlisted add-on at addons.mozilla.org. This step needs your own Mozilla account. Then open the signed `.xpi` file in Firefox to install it.
+
+## Pair it
+
+1. Open the Lumi dashboard and find the Firefox pairing token.
+2. Click the Lumi icon in Firefox and paste the token.
+3. Turn on agent mode in Lumi.
+
+## Turn it off
+
+Remove the add-on in `about:addons`, or click **Forget token** in the add-on's popup. Either one stops Lumi from reaching your browser at once.
+
+## Known limits
+
+- Some pages (games, maps, heavily animated sites) have buttons Lumi cannot see.
+- After a page changes, ask her to read it again; old numbers stop working and she will say so.
+- Only about 4,000 characters of a page are read at a time.
+- Firefox's own pages (settings, `about:` pages) and the add-on store block add-ons, so she cannot use those.

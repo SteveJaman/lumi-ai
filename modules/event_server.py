@@ -144,6 +144,12 @@ def handle_browser(body: dict) -> dict:
     return activity_feed.notify(text, title, state, f"chat-{site}-{tab}")
 
 
+def handle_browser_result(body: dict) -> dict:
+    """The Firefox add-on's outcome for a queued command (modules/firefox_control.py)."""
+    from modules import firefox_control
+    return firefox_control.handle_result(body)
+
+
 def handle_codex(body: dict) -> dict:
     from modules import claude_hooks
     return claude_hooks.handle_codex(body)
@@ -172,10 +178,14 @@ def handle_ide_diagnostic(body: dict) -> dict:
 
 ROUTES = {"/notify": handle_notify, "/progress": handle_progress, "/event": handle_event,
           "/hook/claude": handle_claude_hook, "/hook/claude/permission": handle_claude_permission,
-          "/hook/codex": handle_codex, "/browser": handle_browser, "/terminal": handle_terminal,
+          "/hook/codex": handle_codex, "/browser": handle_browser, "/browser/result": handle_browser_result, "/terminal": handle_terminal,
           "/ide/diagnostic": handle_ide_diagnostic}
 # Routes whose answer is the raw result (a Claude Code hook prints it), not {"ok", "item"}.
 RAW_ROUTES = {"/hook/claude/permission"}
+
+
+EXTENSION_ROUTES = {("POST", "/browser"), ("POST", "/browser/result"), ("GET", "/browser/next")}
+EXTENSION_ORIGINS = ("chrome-extension://", "moz-extension://")
 
 
 def check_request(method: str, path: str, headers) -> Optional[Tuple[int, str]]:
@@ -185,9 +195,9 @@ def check_request(method: str, path: str, headers) -> Optional[Tuple[int, str]]:
         return 403, "only local requests"
     origin = (headers.get("Origin") or "").lower()
     if origin or headers.get("Sec-Fetch-Site"):
-        if not (method == "POST" and path == "/browser" and origin.startswith(("chrome-extension://", "moz-extension://"))):
+        if not ((method, path) in EXTENSION_ROUTES and origin.startswith(EXTENSION_ORIGINS)):
             return 403, "requests from web pages are refused"
-    if path == "/browser" and method == "POST":
+    if (method, path) in EXTENSION_ROUTES:
         sent = headers.get("X-Lumi-Token") or ""
         if not hmac.compare_digest(sent.encode(), extension_token().encode()):
             return 403, "pair the extension first (token from Lumi's dashboard)"
@@ -223,10 +233,20 @@ class _Handler(BaseHTTPRequestHandler):
             self.rfile.read(n)
 
     def do_GET(self):
-        refused = check_request("GET", self.path, self.headers)
+        path, _, query = self.path.partition("?")
+        refused = check_request("GET", path, self.headers)
         if refused:
             return self._reply(refused[0], {"ok": False, "error": refused[1]})
-        path = self.path.split("?")[0]
+        if path == "/browser/next":      # long poll from the Firefox add-on
+            from urllib.parse import parse_qs
+            from modules import firefox_control
+            cmd = firefox_control.handle_next((parse_qs(query).get("wait") or ["25"])[0])
+            if cmd is None:
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self._reply(200, cmd)
         if path == "/health":
             return self._reply(200, {"ok": True, "service": "lumi-events"})
         if path.startswith("/ide/fix/"):

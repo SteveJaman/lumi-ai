@@ -7,6 +7,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Added
+- Lumi can search, open, read, scroll and go back in your own Firefox through the new Firefox add-on,
+  with clicks and typing needing your yes each time (`docs/firefox-browser.md`).
 - Ears and a wing that move, for avatars that have them: they follow her mood, trail head turns and
   flick or flutter now and then. VTube Studio gets three inputs (`LumiEarLeft`, `LumiEarRight`,
   `LumiWing`; map them to your model once), the web avatar uses `ParamEarL`, `ParamEarR` and `ParamWing`.
