@@ -12,7 +12,7 @@ Rules this module enforces (they are the point of it):
   - only gated tiers can be requested (AUTO_ALLOW and PREAPPROVED_RULE never need a button)
 
 Nothing here is registered with the live bot. `make_view()` builds the buttons for the
-bot to send once that wiring is approved (see docs/autonomy-phase3.md).
+bot to send once that wiring is approved (see docs/autonomy-phases-3-5.md).
 """
 
 from __future__ import annotations
