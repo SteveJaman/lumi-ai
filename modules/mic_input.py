@@ -240,11 +240,34 @@ class MicInput(Module):
             print(f"\033[90mMic mute hotkey off. {reason}; mute from the web app instead.\033[0m")
             return False
         try:
-            keyboard.add_hotkey('\\', self.toggle_mic)
+            from modules import hotkey_config
+            key = hotkey_config.load()["bindings"]["mic_toggle"]
+            self._mic_hotkey = keyboard.add_hotkey(key, self.toggle_mic)
+            self._mic_key = key
             return True
         except Exception as e:
             print(f"\033[93mWarning: Could not register global hotkey: {e}\033[0m")
             return False
+
+    def reload_mute_key(self, new_key: str) -> str:
+        """Live reload of the mic toggle key. Keeps the old key when the new one won't register."""
+        if keyboard is None:
+            return "not applied (no keyboard hooks)"
+        old_key = getattr(self, "_mic_key", None)
+        old_handle = getattr(self, "_mic_hotkey", None)
+        try:
+            if old_handle is not None:
+                keyboard.remove_hotkey(old_handle)
+            self._mic_hotkey = keyboard.add_hotkey(new_key, self.toggle_mic)
+            self._mic_key = new_key
+            return "applied"
+        except Exception as e:
+            try:
+                if old_key:
+                    self._mic_hotkey = keyboard.add_hotkey(old_key, self.toggle_mic)
+            except Exception:
+                pass
+            return f"not applied ({e}); the old key is back"
 
     def toggle_mic(self):
         """Toggles the microphone listening state when '\\' is pressed (debounced)."""

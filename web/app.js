@@ -26,6 +26,7 @@ import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
 import { renderStagePage } from './stage_page.js';
+import { renderHotkeysSettings } from './hotkeys_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
@@ -122,6 +123,7 @@ async function api(path, { method = 'GET', body, csrf = false } = {}) {
     const msg = (data && data.error) || `HTTP ${res.status}`;
     const err = new Error(msg);
     err.status = res.status;
+    err.data = data;
     if (res.status >= 500 && !path.startsWith('/api/debug/')) {
       setTimeout(() => reportClientError({ message: `${method} ${path} failed: ${msg}`, source: 'api' }), 0);
     }
@@ -275,6 +277,7 @@ const NAV = [
   { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true, group: 'Lumi' },
   { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
   { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
+  { id: 'hotkeys',      label: 'Hotkeys',      icon: 'settings',  hostOnly: true, group: 'Lumi', desc: 'Change the keys Lumi listens for. Changes apply live.' },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
   { id: 'integrations', label: 'Integrations', icon: 'plugs',     hostOnly: true },
@@ -7278,6 +7281,8 @@ async function loadSettingsTab() {
     if (tab === 'profile') {
       await profile.ready();
       panel.replaceChildren(settingsGroup('About you', null, [profile.buildEditor()]));
+    } else if (tab === 'hotkeys') {
+      await renderHotkeysSettings(panel, { api, csrf: () => state.csrf || '' });
     } else if (tab === 'appearance' || tab === 'ai') {
       const data = await api('/api/settings/general');
       _settingsState.general = data;

@@ -275,8 +275,12 @@ def test_swap_persona_turns_lux_on_then_off(monkeypatch):
     assert vh.swap_persona() == "lux off"
 
 
-def test_ctrl_alt_keys_are_the_documented_combos():
+def test_ctrl_alt_keys_are_the_documented_combos(monkeypatch, tmp_path):
     pytest.importorskip("pynput")
+    from modules import hotkey_config
+    monkeypatch.setattr(hotkey_config, "PATH", str(tmp_path / "hotkeys.json"))
+    # Push-to-talk's listener follows LUMI_PUSH_TO_TALK by default (Settings -> Hotkeys can change it).
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", "1")
     specs, _ = vh.CtrlAltHotkeys.combos(None)
     from pynput.keyboard import Key, KeyCode
     keys = [sorted(str(k) for k in keys_) for keys_, _ in specs]

@@ -211,20 +211,41 @@ class CtrlAltHotkeys:
     the letter arrives without its character while Ctrl is held. Keys are matched after canonicalising,
     as pynput's own listener does."""
 
-    def __init__(self, signals=None):
+    def __init__(self, signals=None, bindings=None):
         self.signals = signals
         self._listener = None
         self._hotkeys = []
+        self._bindings = bindings
+
+    def _ptt_letter(self) -> str:
+        from modules import hotkey_config
+        combo = (self._bindings or hotkey_config.load())["bindings"]["push_to_talk"]
+        return combo.split("+")[-1].strip("<>") or PTT_KEYS_LETTER
 
     @staticmethod
-    def combos(signals=None):
-        """[(key set, action)] for the Ctrl+Alt keys (pynput objects; built only when pynput is there)."""
-        from pynput.keyboard import HotKey, Key, KeyCode
-        return [
-            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("m")]), lambda: mute_and_stop(signals)),
-            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("s")]), lambda: swap_persona(signals)),
-            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char(PTT_KEYS_LETTER)]), lambda: ptt_press(signals)),
-        ], HotKey
+    def combos(signals=None, bindings=None):
+        """[(key set, action)] from the hotkey config (pynput objects; built only when pynput is there).
+        Push-to-talk is left out when it is turned off in Settings -> Hotkeys."""
+        from pynput.keyboard import HotKey
+        from modules import hotkey_config
+        b = bindings or hotkey_config.load()
+        eff = b["bindings"]
+        table = [
+            ("mute_and_stop", lambda: mute_and_stop(signals)),
+            ("swap_persona", lambda: swap_persona(signals)),
+            ("push_to_talk", lambda: ptt_press(signals)),
+        ]
+        specs = []
+        for action, fn in table:
+            if action == "push_to_talk" and not b["enabled"].get("push_to_talk", push_to_talk_only()):
+                continue
+            specs.append((pynput_keys(eff[action]), fn))
+        return specs, HotKey
+
+    def stop_listener(self) -> None:
+        if self._listener is not None:
+            self._listener.stop()
+            self._listener = None
 
     def start(self) -> bool:
         try:
@@ -232,7 +253,7 @@ class CtrlAltHotkeys:
         except ImportError:
             return False
         try:
-            specs, HotKey = self.combos(self.signals)
+            specs, HotKey = self.combos(self.signals, self._bindings)
             self._hotkeys = [HotKey(keys, action) for keys, action in specs]
 
             from modules import automation_stop
@@ -253,7 +274,7 @@ class CtrlAltHotkeys:
                     hk.release(ck)
                 # letting go of any of the three keys ends a push-to-talk hold
                 from pynput.keyboard import Key, KeyCode
-                if ck in (Key.ctrl, Key.alt, KeyCode.from_char(PTT_KEYS_LETTER)):
+                if ck in (Key.ctrl, Key.alt, KeyCode.from_char(self._ptt_letter())):
                     ptt_release(self.signals)
 
             self._listener = keyboard.Listener(on_press=on_press, on_release=on_release)
@@ -275,6 +296,49 @@ class CtrlAltHotkeys:
 
 _hotkey: Optional[VoiceHotkey] = None
 _ctrl_alt: Optional[CtrlAltHotkeys] = None
+_signals_ref = None
+
+
+def pynput_keys(combo: str) -> frozenset:
+    """'<ctrl>+<alt>+m' -> pynput key set (Key.ctrl, Key.alt, KeyCode 'm')."""
+    from pynput.keyboard import Key, KeyCode
+    mods = {"ctrl": Key.ctrl, "alt": Key.alt, "shift": Key.shift}
+    parts = [p.strip("<>") for p in combo.split("+")]
+    keys = [mods[p] for p in parts[:-1]]
+    key = parts[-1]
+    if key.startswith("f") and key[1:].isdigit():
+        keys.append(getattr(Key, key))
+    elif key == "space":
+        keys.append(Key.space)
+    elif key == "esc":
+        keys.append(Key.esc)
+    else:
+        keys.append(KeyCode.from_char(key))
+    return frozenset(keys)
+
+
+def reload_ctrl_alt() -> str:
+    """Live reload of the Ctrl+Alt keys from Settings -> Hotkeys. Builds the new listener first; if
+    that fails, the previous working listener is restarted and the error is returned."""
+    global _ctrl_alt
+    from modules import hotkey_config
+    new_bindings = hotkey_config.load()
+    old = _ctrl_alt
+    try:
+        candidate = CtrlAltHotkeys(_signals_ref, bindings=new_bindings)
+        candidate.combos(_signals_ref, new_bindings)          # validates the keys build
+    except Exception as e:
+        return f"not applied (keys didn't build: {e})"
+    if old is not None:
+        old.stop_listener()
+    if candidate.start():
+        _ctrl_alt = candidate
+        return "applied"
+    # roll back to the previous working set
+    if old is not None:
+        if old.start():
+            _ctrl_alt = old
+    return "not applied (the new keys didn't register; the old ones are back)"
 
 
 def install(signals=None) -> Optional[VoiceHotkey]:
@@ -286,6 +350,8 @@ def install(signals=None) -> Optional[VoiceHotkey]:
         return None
     _hotkey = VoiceHotkey(lambda: toggle_voice(signals))
     global _ctrl_alt
+    global _signals_ref
+    _signals_ref = signals
     _ctrl_alt = CtrlAltHotkeys(signals)
     _ctrl_alt.start()
     return _hotkey if _hotkey.start() else None

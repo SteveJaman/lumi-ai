@@ -791,6 +791,9 @@ class SocketIOServer:
         r.add_post("/api/tts/interrupt", self._handle_tts_interrupt)
         r.add_post("/api/agent/toggle", self._handle_agent_toggle)
         r.add_get("/api/gaming_mode",   self._handle_gaming_mode_get)
+        r.add_get("/api/settings/hotkeys",          self._handle_hotkeys_get)      # host only
+        r.add_post("/api/settings/hotkeys",         self._handle_hotkeys_set)
+        r.add_post("/api/settings/hotkeys/reset",   self._handle_hotkeys_reset)
         r.add_post("/api/gaming_mode",  self._handle_gaming_mode_toggle)
         r.add_get("/api/thinking",      self._handle_thinking_get)
         r.add_post("/api/thinking",     self._handle_thinking_set)
@@ -1691,6 +1694,89 @@ class SocketIOServer:
         return web.json_response({
             "enabled": self.prompter.agent_mode_enabled,
         })
+
+    def _hotkeys_guard(self, request):
+        """Settings -> Hotkeys is host only: the same machine, a signed-in owner, a same-origin page."""
+        if not self._is_local(request):
+            return _json_error(403, "Hotkey settings are only for the PC itself.")
+        if not self._origin_ok(request):
+            return _json_error(403, "Bad origin.")
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        return None
+
+    def _apply_hotkeys(self) -> dict:
+        """Push the saved bindings into the live listeners. Each reports applied or the reason it isn't."""
+        from modules import hotkey_config, voice_hotkey, screen_lasso
+        bindings = hotkey_config.load()["bindings"]
+        out = {}
+        try:
+            out["ctrl_alt"] = voice_hotkey.reload_ctrl_alt()
+        except Exception as e:
+            out["ctrl_alt"] = f"not applied ({e})"
+        try:
+            out["circle_to_ask"] = screen_lasso.reload_lasso(bindings["screen_lasso"])
+        except Exception as e:
+            out["circle_to_ask"] = f"not applied ({e})"
+        mic = getattr(self.signals, "mic_input", None)
+        if mic is not None and hasattr(mic, "reload_mute_key"):
+            out["mic_toggle"] = mic.reload_mute_key(bindings["mic_toggle"])
+        else:
+            out["mic_toggle"] = "applied on next start"
+        return out
+
+    async def _handle_hotkeys_get(self, request):
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        from modules import hotkey_config
+        return web.json_response({"hotkeys": hotkey_config.describe(), "defaults": hotkey_config.defaults()})
+
+    async def _handle_hotkeys_set(self, request):
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            return _json_error(400, "Send a JSON object.")
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, err)
+        from modules import hotkey_config
+        bindings, enabled = body.get("bindings") or {}, body.get("enabled") or {}
+        if not isinstance(bindings, dict) or not isinstance(enabled, dict):
+            return _json_error(400, "'bindings' and 'enabled' must be objects.")
+        saved, problems = hotkey_config.save(bindings, enabled)
+        if not saved:
+            status = 409 if any(p["code"] == "duplicate" for p in problems) else 400
+            return web.json_response({"ok": False, "problems": problems}, status=status)
+        applied = self._apply_hotkeys()
+        return web.json_response({"ok": True, "problems": problems, "applied": applied,
+                                  "hotkeys": hotkey_config.describe()})
+
+    async def _handle_hotkeys_reset(self, request):
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, err)
+        from modules import hotkey_config
+        action = body.get("action")
+        if action is not None and action not in hotkey_config.ACTIONS:
+            return _json_error(400, "Unknown action.")
+        hotkey_config.reset(None if action is None else [action])
+        applied = self._apply_hotkeys()
+        return web.json_response({"ok": True, "applied": applied, "hotkeys": hotkey_config.describe()})
 
     async def _handle_gaming_mode_get(self, request):
         if not self._current_user(request):

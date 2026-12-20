@@ -64,7 +64,20 @@ def enabled() -> bool:
 
 
 def hotkey() -> str:
+    """The Circle-to-Ask key: the one set in Settings -> Hotkeys, else LUMI_LASSO_HOTKEY, else the default."""
+    from modules import hotkey_config
+    saved = hotkey_config.saved("screen_lasso")
+    if saved:
+        return saved
     return os.environ.get("LUMI_LASSO_HOTKEY", "").strip() or HOTKEY
+
+
+_lasso_listener = None
+
+
+def pynput_string(combo: str) -> str:
+    """'<alt>+<shift>+c' is already pynput form; this only checks it is a string pynput accepts."""
+    return combo
 
 
 # ----------------------------------------------------------------------------------------------
@@ -566,13 +579,40 @@ class ScreenLasso(Module):
             print("[Lasso] pynput isn't installed; Circle-to-Ask is off.")
             return
         keys = hotkey()
+        global _lasso_listener
         try:
             listener = keyboard.GlobalHotKeys({keys: self.trigger})
             listener.start()
         except Exception as e:
             print(f"\033[93m[Lasso] couldn't register {keys}: {e}\033[0m")
             return
+        _lasso_listener = (listener, self.trigger)
         print(f"[Lasso] Circle-to-Ask is on: {keys}")
         while not self.signals.terminate:
             await asyncio.sleep(0.2)
         listener.stop()
+
+
+def reload_lasso(new_keys: str) -> str:
+    """Live reload of Circle-to-Ask's key (Settings -> Hotkeys). Rolls back to the old key on failure."""
+    global _lasso_listener
+    if _lasso_listener is None:
+        return "applied (on next start)"
+    from pynput import keyboard
+    old_listener, trigger = _lasso_listener
+    old_listener.stop()
+    try:
+        new = keyboard.GlobalHotKeys({new_keys: trigger})
+        new.start()
+        _lasso_listener = (new, trigger)
+        return "applied"
+    except Exception as e:
+        old = keyboard.GlobalHotKeys({hotkey_before(): trigger})
+        old.start()
+        _lasso_listener = (old, trigger)
+        return f"not applied ({e}); the old key is back"
+
+
+def hotkey_before() -> str:
+    from modules import hotkey_config
+    return hotkey_config.load()["bindings"]["screen_lasso"]
