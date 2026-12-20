@@ -282,9 +282,26 @@ class Session:
             if not self.card_id:
                 return {"ok": False, "error": "The live view has ended."}
             self.controller = "lumi"
+            if self.card_id:
+                _handoff().resume(self.card_id)        # clears the paused record (browser_handoff)
             self._card()
         self._browser()._note("you handed the browser back", "you")
         return {"ok": True}
+
+    def hand_to_person_if_blocked(self, page_text: str, url: str, tool: str) -> Optional[Dict[str, Any]]:
+        """After a model browser call: a CAPTCHA or 2FA page hands the browser to the person. Login alone
+        does not (too many pages mention signing in). Returns the handoff record, or None."""
+        from modules import browser_handoff
+        block = browser_handoff.detect_block(page_text, url)
+        if block not in ("captcha", "2fa"):
+            return None
+        with self.lock:
+            if not self.card_id or self.controller == "you":
+                return None
+            rec = _handoff().pause(self.card_id, block, {"url": url, "tool": tool})
+            self.controller = "you"
+            self._card(note=rec["message"])
+        return rec
 
     def close(self, note: str = "Closed.") -> None:
         """End the live view: the card ends and the stream stops. The browser itself stays."""
@@ -377,6 +394,12 @@ _LABEL = {"web_search": "Searching", "browse_url": "Opening a page", "browser_cl
 _session = Session()
 
 
+def _handoff():
+    """The takeover record (browser_handoff): one per live card, in data/tasks/autonomous_queue.db."""
+    from modules import browser_handoff
+    return browser_handoff.Handoff()
+
+
 def session() -> Session:
     return _session
 
@@ -421,9 +444,17 @@ async def run(prompter, name: str, args: Dict[str, Any], call: Callable[[], Any]
             return "The user declined to allow this browser action."
     s.begin_action(name)
     try:
-        return await call()
+        result = await call()
     finally:
         s.end_action()
+    if isinstance(result, str) and not s.controller == "you":
+        # A CAPTCHA or 2FA page: the person finishes it (browser_handoff); the model waits until Hand back.
+        try:
+            page = s._browser().url
+        except Exception:
+            page = current
+        s.hand_to_person_if_blocked(result, page, name)
+    return result
 
 
 # ===============================================================
