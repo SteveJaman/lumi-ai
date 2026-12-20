@@ -4189,6 +4189,14 @@ class Prompter:
         voice_handoff.begin()
         self._declined_calls = set()           # declines this turn; cleared in the finally below
         self._journal_run_id = getattr(harness, "session_id", None) or "harness"
+        # Lessons from earlier cancels, denials and corrections (modules/lessons_memory.py), as a note to planning
+        from modules import lessons_memory
+        try:
+            lessons = lessons_memory.planning_block(latest_user_text)
+        except Exception:
+            lessons = ""
+        if lessons:
+            base_messages = list(base_messages) + [{"role": "system", "content": lessons}]
         try:
             res = await harness.run(latest_user_text, base_messages)
         except BaseException as e:
@@ -4215,6 +4223,11 @@ class Prompter:
                     [(res.termination_reason in ("task_complete", "turn_complete"), "harness")])
             except Exception:
                 pass
+        if res.termination_reason == "cancelled":       # a cancel teaches a lesson (Phase 5)
+            try:
+                lessons_memory.record_event("cancel", latest_user_text)
+            except Exception as e:
+                print(f"{GRAY}[lessons] could not record the cancel: {e}{RESET}")
         reply = res.final_text
         if res.termination_reason == "cancelled":
             reply = f"{reply}\n\n(Stopped, as you asked. Nothing more was run after that.)"
