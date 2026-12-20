@@ -62,7 +62,7 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
                      "browser_firefox_search", "browser_firefox_open", "browser_firefox_read",
                      "browser_firefox_scroll", "browser_firefox_back", "browser_firefox_click",
                      "browser_firefox_type", "browser_firefox_video", "browser_firefox_like",
-                     "browser_firefox_tab"}
+                     "browser_firefox_tab", "vision_click"}
     agents = agent_tools.EVERYDAY_TOOL_AGENT
     assert {n for n, a in agents.items() if a == "research"} == {
         "summarize_meeting", "extract_action_items", "draft_follow_up_email", "find_local_deals",
@@ -73,7 +73,7 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
     assert all(a in agent_tracker.AGENTS for a in agents.values())
     gated = {"auto_draft_reply", "reschedule_event", "add_to_wishlist", "click_button", "restart_crashed_game",
              "find_local_deals", "capture_screen_context", "fill_job_application",
-             "browser_firefox_click", "browser_firefox_type", "browser_firefox_like"}
+             "browser_firefox_click", "browser_firefox_type", "browser_firefox_like", "vision_click"}
     assert agent_tools.EVERYDAY_CONFIRM_TOOLS == gated
     assert gated <= agent_tools.CONFIRM_REQUIRED_TOOLS
 

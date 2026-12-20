@@ -396,7 +396,7 @@ CONFIRM_REQUIRED_TOOLS = {"write_file", "run_command", "run_in_terminal"}
 # actions join CONFIRM_REQUIRED_TOOLS; those tools ask for HITL
 # approval themselves, once they know exactly what they'll do.
 # ===============================================================
-from modules import email_agent, finance_agent, meeting_agent, windows_agent  # noqa: E402
+from modules import email_agent, finance_agent, meeting_agent, vision_click, windows_agent  # noqa: E402
 from modules import watchdog_agent  # noqa: E402
 from modules import deal_finder  # noqa: E402
 from modules import spotify  # noqa: E402
@@ -415,7 +415,7 @@ from modules import firefox_control  # noqa: E402  (drives the user's own Firefo
 EVERYDAY_MODULES = (email_agent, finance_agent, meeting_agent, windows_agent, watchdog_agent,
                     deal_finder, spotify, screen_tool, fl_studio_tools, vocaloid_tools,
                     song_composer, song_analyzer, song_generator, calendar_awareness, job_tracker,
-                    trading_scanner, quick_timer, sports, github_ci, firefox_control)
+                    trading_scanner, quick_timer, sports, github_ci, firefox_control, vision_click)
 EVERYDAY_TOOL_MODULE = {
     s["function"]["name"]: m for m in EVERYDAY_MODULES for s in m.TOOL_SCHEMAS
 }
