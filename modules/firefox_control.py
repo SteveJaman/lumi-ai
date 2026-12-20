@@ -5,8 +5,10 @@ The add-on long-polls the Event API (GET /browser/next), runs one command in the
 posts the outcome (POST /browser/result). Lumi's agent tools queue a command and wait for it.
 Commands run one at a time; nothing typed is stored. Page text is untrusted data.
 
-Tools (agent mode): browser_firefox_search/open/read/scroll/back (no approval) and
-browser_firefox_click/type (approval each time, never "always allow").
+Tools (agent mode): browser_firefox_search/open/read/scroll/back/video (no approval) and
+browser_firefox_click/type/like (approval each time, never "always allow"). `video` only plays,
+pauses, seeks, changes the sound or goes full screen; `like` changes the user's account, so it asks
+and only likes the video that was approved.
 """
 
 from __future__ import annotations
@@ -24,8 +26,11 @@ AGENT = "operate"
 TASKS = {"browser_firefox_search": "Searching in Firefox", "browser_firefox_open": "Opening a page in Firefox",
          "browser_firefox_read": "Reading the Firefox page", "browser_firefox_scroll": "Scrolling Firefox",
          "browser_firefox_back": "Going back in Firefox", "browser_firefox_click": "Clicking in Firefox",
-         "browser_firefox_type": "Typing in Firefox"}
-CONFIRM_TOOLS = frozenset({"browser_firefox_click", "browser_firefox_type"})
+         "browser_firefox_type": "Typing in Firefox", "browser_firefox_video": "Controlling the video in Firefox",
+         "browser_firefox_like": "Liking the video in Firefox"}
+CONFIRM_TOOLS = frozenset({"browser_firefox_click", "browser_firefox_type", "browser_firefox_like"})
+VIDEO_OPS = ("play", "pause", "forward", "back", "goto", "volume", "mute", "unmute", "fullscreen",
+             "exit_fullscreen", "status")
 NOT_CONNECTED = "Firefox isn't connected. Pair the Lumi Firefox add-on from the dashboard."
 
 CONNECT_WINDOW_S = 60.0     # the add-on counts as connected if it polled this recently
@@ -129,6 +134,25 @@ def _clean_args(action: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if looks_like_card(text):
             raise FirefoxError("That looks like a card number; Lumi won't type it into a page.")
         return {"n": n, "text": text}
+    if action == "video":
+        op = str(args.get("action") or args.get("op") or "").strip().lower()
+        if op not in VIDEO_OPS:
+            raise FirefoxError("action must be one of: " + ", ".join(VIDEO_OPS) + ".")
+        if op not in ("forward", "back", "goto", "volume"):
+            return {"op": op}
+        value = args.get("value")
+        if value is None and op in ("forward", "back"):
+            value = 10
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = float("nan")
+        if not 0 <= value <= (100 if op == "volume" else 86400):        # also refuses nan
+            raise FirefoxError("value must be a percent from 0 to 100." if op == "volume"
+                               else "value must be a number of seconds.")
+        return {"op": op, "value": value}
+    if action == "like":
+        return {"url": str(args.get("url") or "")[:500]}
     if action in ("read", "back"):
         return {}
     raise FirefoxError(f"Unknown action {action}.")
@@ -245,6 +269,8 @@ def _clean_result(body: dict) -> dict:
     out = {"ok": bool(body.get("ok")), "title": str(body.get("title") or "")[:200],
            "url": str(body.get("url") or "")[:500], "text": str(body.get("text") or "")[:MAX_TEXT],
            "elements": elements}
+    if body.get("note"):
+        out["note"] = " ".join(str(body["note"]).split())[:200]
     if body.get("error"):
         out["error"] = str(body["error"])[:300]
     return out
@@ -262,6 +288,8 @@ def format_result(result: dict) -> str:
     if not result.get("ok"):
         return f"Error: {result.get('error') or 'Firefox could not do that.'}"
     lines = []
+    if result.get("note"):
+        lines.append(result["note"])
     if result.get("title"):
         lines.append(f"Title: {result['title']}")
     if result.get("url"):
@@ -314,8 +342,13 @@ TOOL_SCHEMAS = [
     _fn("browser_firefox_type", "Type text into a numbered field from the last read; the user approves each time.",
         {"n": {"type": "integer", "description": "element number from browser_firefox_read"},
          "text": {"type": "string", "description": "the text to type"}}, ["n", "text"]),
+    _fn("browser_firefox_video", "Control the video playing in the user's Firefox (YouTube and others): play, pause, skip, volume, full screen.",
+        {"action": {"type": "string", "enum": list(VIDEO_OPS)},
+         "value": {"type": "number", "description": "forward/back: seconds to skip (default 10); goto: position in seconds; volume: 0 to 100"}},
+        ["action"]),
+    _fn("browser_firefox_like", "Like the YouTube video open in the user's Firefox; the user approves each time.", {}, []),
 ]
-_ACTION = {"browser_firefox_" + a: a for a in ("search", "open", "read", "scroll", "back", "click", "type")}
+_ACTION = {"browser_firefox_" + a: a for a in ("search", "open", "read", "scroll", "back", "click", "type", "video", "like")}
 
 
 def available(ctx=None) -> bool:
@@ -345,6 +378,8 @@ def _preview(name: str, args: dict) -> dict:
 
 async def run_tool(name: str, args, ctx=None) -> str:
     args = args if isinstance(args, dict) else {}
+    if name == "browser_firefox_video" and str(args.get("action") or "").strip().lower() == "like":
+        name = "browser_firefox_like"           # the model mixes these up; liking still asks first
     action = _ACTION.get(name)
     if action is None:
         return f"Error: unknown Firefox tool {name}."
@@ -357,8 +392,15 @@ async def run_tool(name: str, args, ctx=None) -> str:
                 el = _bridge.element(clean["n"])
                 if el and (el.get("sensitive") or str(el.get("kind", "")).lower() == "password"):
                     return "Error: That field is marked sensitive (password or payment); Lumi won't type into it."
+            preview = _preview(name, args)
+            if action == "like":                    # name the video, and like only that one
+                now = await asyncio.to_thread(_bridge.submit, "video", {"action": "status"})
+                if not now.get("ok"):
+                    return format_result(now)
+                args = {"url": now.get("url", "")}
+                preview = {"action": "like", "video": now.get("title", ""), "url": args["url"]}
             confirm = getattr(ctx, "confirm", None)
-            if confirm is None or not await confirm(name, _preview(name, args)):
+            if confirm is None or not await confirm(name, preview):
                 return "The user declined to allow this action."
         result = await asyncio.to_thread(_bridge.submit, action, args)
         return format_result(result)

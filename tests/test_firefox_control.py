@@ -156,3 +156,43 @@ def test_registered_and_schemas():
         f = s["function"]
         assert f["parameters"]["type"] == "object"
         assert f["description"].count(".") <= 2 and len(f["description"].split(". ")) <= 2
+
+
+def test_video_controls_need_no_approval_and_check_their_values(fresh):
+    b = fresh
+    b._last_poll = time.time()
+    seen = []
+    t = fake_extension(b, lambda c: seen.append(c["args"]) or {"ok": True, "note": "Paused at 0:05 of 1:00, volume 50%."})
+    assert asyncio.run(fc.run_tool("browser_firefox_video", {"action": "back"})).startswith("Paused at 0:05")
+    t.join(2)
+    assert seen == [{"op": "back", "value": 10.0}]
+    for bad in ({"action": "explode"}, {}, {"action": "goto"}, {"action": "volume", "value": 101},
+                {"action": "forward", "value": -5}, {"action": "forward", "value": "nan"}):
+        assert asyncio.run(fc.run_tool("browser_firefox_video", bad)).startswith("Error: ")
+    assert not b._queue
+
+
+def test_video_failure_is_reported(fresh):
+    fresh._last_poll = time.time()
+    fake_extension(fresh, lambda c: {"ok": False, "error": "the video is NOT playing"})
+    assert asyncio.run(fc.run_tool("browser_firefox_video", {"action": "play"})) == "Error: the video is NOT playing"
+
+
+@pytest.mark.parametrize("yes", [True, False])
+@pytest.mark.parametrize("tool,extra", [("browser_firefox_like", {}), ("browser_firefox_video", {"action": "like"})])
+def test_like_asks_with_the_video_named_and_sends_only_that_video(fresh, yes, tool, extra):
+    fresh._last_poll = time.time()
+    seen, asked = [], []
+    fake_extension(fresh, lambda c: seen.append(c) or {"ok": True, "title": "Cats", "url": "https://www.youtube.com/watch?v=abc"}, 2)
+
+    class Ctx:
+        async def confirm(self, name, preview):
+            asked.append((name, preview["video"]))
+            assert [c["action"] for c in seen] == ["video"]      # nothing was liked before the answer
+            return yes
+
+    out = asyncio.run(fc.run_tool(tool, {**extra, "url": "https://www.youtube.com/watch?v=other"}, Ctx()))
+    assert asked == [("browser_firefox_like", "Cats")]
+    assert ("declined" in out) is (not yes)
+    likes = [c["args"] for c in seen if c["action"] == "like"]
+    assert likes == ([{"url": "https://www.youtube.com/watch?v=abc"}] if yes else [])

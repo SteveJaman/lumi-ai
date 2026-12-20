@@ -1,6 +1,6 @@
 # Lumi in your own Firefox
 
-Lumi can use the Firefox you already have open, so you can browse by voice without touching the mouse or keyboard. This works through a small Firefox add-on in the `extension/firefox` folder, and it needs Lumi's agent mode to be on.
+Lumi can use the Firefox you already have open, so you can ask her to browse for you. Clicking and typing still need you to press a button to approve them. This works through a small Firefox add-on in the `extension/firefox` folder, and it needs Lumi's agent mode to be on.
 
 ## What Lumi can do
 
@@ -8,6 +8,13 @@ Lumi can use the Firefox you already have open, so you can browse by voice witho
 - **Read** a page to you: its title, the main text and the links, buttons and boxes you can use.
 - **Scroll** up and down, and **go back**.
 - **Click and type**, but only after you say yes each time. She tells you what she is about to click or type first.
+
+- **Control the video** on the page, on YouTube and most other sites, without asking each time: play, pause, skip forward or back, jump to a time, volume, mute and full screen. She tells you what really happened, not just that she tried.
+- **Like** a YouTube video, but only after you say yes, because it changes your YouTube account. You need to be signed in to YouTube.
+
+### Let videos start with sound
+
+Firefox stops videos with sound from starting until you click the page yourself, so "play" fails until you allow it. You only do this once per site: open YouTube, click the icon left of the address, and set **Autoplay** to **Allow Audio and Video**.
 
 ## What Lumi can never do
 
@@ -38,5 +45,7 @@ Remove the add-on in `about:addons`, or click **Forget token** in the add-on's p
 
 - Some pages (games, maps, heavily animated sites) have buttons Lumi cannot see.
 - After a page changes, ask her to read it again; old numbers stop working and she will say so.
+- Full screen makes the Firefox window full screen and fills the page with the video. Firefox's tab bar may stay visible, because websites only allow true video full screen on your own click.
+- Video controls work on the tab you are looking at, not on videos embedded from another site, and can't skip ads.
 - Only about 4,000 characters of a page are read at a time.
 - Firefox's own pages (settings, `about:` pages) and the add-on store block add-ons, so she cannot use those.

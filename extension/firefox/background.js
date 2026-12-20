@@ -84,6 +84,21 @@ async function toContent(action, args) {
   return res;
 }
 
+let windowBefore = 'normal'; // how the window was before full screen
+
+async function video(a) {
+  if (a.op !== 'fullscreen' && a.op !== 'exit_fullscreen') return toContent('video', { op: a.op, value: a.value });
+  // Pages may only go full screen on the user's own click, so Lumi makes the Firefox window full screen instead.
+  const full = a.op === 'fullscreen';
+  const res = await toContent('video', { op: full ? 'theater' : 'leave_full' });
+  if (res.ok === false) return res;
+  const win = await browser.windows.get((await browser.tabs.get(await activeTabId())).windowId);
+  if (full && win.state !== 'fullscreen') { windowBefore = win.state; await browser.windows.update(win.id, { state: 'fullscreen' }); }
+  if (!full && win.state === 'fullscreen') await browser.windows.update(win.id, { state: windowBefore === 'maximized' ? 'maximized' : 'normal' });
+  res.note = (full ? 'Firefox is full screen. ' : 'Left full screen. ') + (res.note || '');
+  return res;
+}
+
 async function runCommand(cmd) {
   const a = cmd.args || {};
   switch (cmd.action) {
@@ -93,6 +108,8 @@ async function runCommand(cmd) {
     case 'scroll': return toContent('scroll', { direction: a.direction, amount: a.amount });
     case 'click': return toContent('click', { n: a.n });
     case 'type': return toContent('type', { n: a.n, text: a.text });
+    case 'video': return video(a);
+    case 'like': return toContent('like', { url: a.url });
     case 'back': {
       const tabId = await activeTabId();
       await browser.tabs.goBack(tabId);
@@ -111,6 +128,7 @@ function shape(id, r, error) {
     title: (r && r.title) || '',
     url: (r && r.url) || '',
     text: (r && r.text) || '',
+    note: (r && r.note) || '',
     elements: Array.isArray(r && r.elements) ? r.elements : []
   };
   const err = error || (r && r.ok === false ? (r.error || 'Failed') : '');
