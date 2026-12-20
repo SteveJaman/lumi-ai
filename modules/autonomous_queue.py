@@ -29,7 +29,7 @@ from modules import sqlite_util
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "tasks", "autonomous_queue.db")
-STATUSES = ("running", "paused", "done", "cancelled", "failed", "stopped")
+STATUSES = ("running", "paused", "done", "cancelled", "failed", "stopped", "queued")
 _lock = threading.Lock()
 
 
@@ -47,6 +47,9 @@ def _conn(db_path: Optional[str] = None) -> sqlite3.Connection:
         " summary TEXT NOT NULL DEFAULT '',"
         " created_at REAL NOT NULL,"
         " updated_at REAL NOT NULL)")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(runs)").fetchall()}
+    if "source" not in cols:                       # databases from before triggers: "user" for every old run
+        conn.execute("ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'user'")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS steers ("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -228,3 +231,23 @@ def command(text: str, db_path: Optional[str] = None) -> Dict[str, Any]:
         return {"reply": "Noted. I'll take that into my next step.", "cancel_now": False}
     return {"reply": "Try: !run, !run pause, !run resume, !run cancel, !run steer <note>.",
             "cancel_now": False}
+
+
+def enqueue(goal: str, source: str = "trigger", db_path: Optional[str] = None) -> str:
+    """A run waiting to be started (a trigger's request). Nothing runs it by itself: the user starts
+    queued goals, and each run's tools still go through the policy gate when it runs."""
+    sid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+    now = time.time()
+    with _lock, _conn(db_path) as c:
+        c.execute("INSERT INTO runs (session_id, goal, status, budgets_json, created_at, updated_at, source)"
+                  " VALUES (?,?,?,?,?,?,?)",
+                  (sid, str(goal)[:2000], "queued", "{}", now, now, str(source)[:20]))
+    return sid
+
+
+def queued_runs(limit: int = 20, db_path: Optional[str] = None) -> List[Dict[str, Any]]:
+    with _conn(db_path) as c:
+        c.row_factory = sqlite3.Row
+        rows = c.execute("SELECT * FROM runs WHERE status = 'queued' ORDER BY created_at LIMIT ?",
+                         (int(limit),)).fetchall()
+    return [_row(r) for r in rows]
