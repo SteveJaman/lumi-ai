@@ -15,6 +15,7 @@ Replaces the fixed 6-step loop. The loop runs until one of these, checked every 
     safety_cap     max_safety_steps model calls (default 200)
     time_budget    wall-clock budget exceeded (default 2 h)
     error          the model request itself failed
+    cancelled      the user cancelled it (Alt chord, or "stop" in voice), checked between steps
 
 The current task is read from the TaskStore every cycle and shown to the model in
 an ephemeral message that is never stored in history. Every tool call passes the
@@ -428,6 +429,10 @@ class AgentHarness:
         last_resolution = None
 
         while True:
+            from modules import voice_handoff     # cancel from the Alt chord or "stop" (docs/voice-hotkey-mode.md)
+            if voice_handoff.cancel_requested():
+                reason = "cancelled"
+                break
             if self.clock() - start >= self.time_budget_s:
                 reason = "time_budget"
                 break

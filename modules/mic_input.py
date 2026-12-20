@@ -384,6 +384,12 @@ class MicInput(Module):
         (_release_held); speech in the meantime joins it."""
         if getattr(self.signals, "call_muted", False):
             return False                # muted mid-sentence: the final that lands afterwards isn't sent
+        from modules import voice_handoff
+        if voice_handoff.agent_running() and voice_handoff.is_stop_phrase(text):
+            # "stop" during agent work: cancel it now, before the turn waits behind it (docs/voice-hotkey-mode.md)
+            voice_handoff.request_cancel("you said stop")
+            self._final_kind = ""
+            return False
         now = self._clock()
         kind, self._final_kind = self._final_kind, ""
         merged = self._turnhold().final(text, now)

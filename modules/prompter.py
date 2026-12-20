@@ -4093,6 +4093,8 @@ class Prompter:
         )
         self._harness = harness
         activity_feed.run_started(latest_user_text)
+        from modules import voice_handoff     # the Alt chord and "stop" can cancel this run (docs/voice-hotkey-mode.md)
+        voice_handoff.begin()
         try:
             res = await harness.run(latest_user_text, base_messages)
         except BaseException as e:
@@ -4100,6 +4102,7 @@ class Prompter:
             raise
         finally:
             self._harness = None
+            voice_handoff.end()
         activity_feed.run_finished(res.termination_reason, res.final_text, res.steps, res.duration_s)
         print(f"{GRAY}[harness] session {res.session_id} ended: {res.termination_reason} "
               f"after {res.steps} step(s), {res.duration_s:.1f}s{RESET}")
@@ -4114,7 +4117,9 @@ class Prompter:
             except Exception:
                 pass
         reply = res.final_text
-        if res.termination_reason in ("model_stalled", "stagnant", "safety_cap", "time_budget"):
+        if res.termination_reason == "cancelled":
+            reply = f"{reply}\n\n(Stopped, as you asked. Nothing more was run after that.)"
+        elif res.termination_reason in ("model_stalled", "stagnant", "safety_cap", "time_budget"):
             reply = (f"{reply}\n\n(I stopped: {res.termination_reason.replace('_', ' ')}. "
                      f"Open tasks are saved; say \"continue\" to pick them back up.)")
         return reply
@@ -4202,7 +4207,8 @@ class Prompter:
         # Session agent mode runs the long-horizon harness (modules/harness/).
         # One-shot turns (!agent <task>, a Minecraft mention) and LUMI_HARNESS=0
         # keep the bounded legacy loop below.
-        if self.agent_mode_enabled and harness_config.harness_enabled():
+        # A voice hand-off (on a call, a clear request for tools) gets the harness too, for this turn only.
+        if (self.agent_mode_enabled or getattr(self, "_handoff_turn", False)) and harness_config.harness_enabled():
             # Her browser's click/type/scroll/back/read tools: harness only, so the legacy
             # loop's tool list stays as tests/test_mode_shapes.py pins it.
             all_tools = all_tools + lumi_browser.TOOL_SCHEMAS
@@ -5292,6 +5298,16 @@ class Prompter:
                         # Talking about Minecraft while the game is on: this turn
                         # gets dispatch_game_command, so the model can pass it on.
                         force_agent = True
+                    # On a call, a clear request for tools is a hand-off: the agent runs this one
+                    # request (through the harness) and agent mode stays as it was. Chat stays chat.
+                    from modules import call_mode, voice_handoff
+                    handoff = bool(not is_sdk_event and not force_agent and not self.agent_mode_enabled
+                                   and call_mode.in_call(self.signals)
+                                   and voice_handoff.wants_agent(latest_user_text))
+                    self._handoff_turn = handoff
+                    if handoff:
+                        force_agent = True
+                        self._push_to_tts("On it.")
                     use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event
                     # A plain math question needs no tools: the calculator answers it
                     # (modules/quick_math.py) and a chat turn says it, in seconds.
