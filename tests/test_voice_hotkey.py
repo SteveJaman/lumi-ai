@@ -1,6 +1,7 @@
 """Left + Right Alt chord (modules/voice_hotkey.py): timing, other keys, repeats, re-arm, toggle."""
 
 import pytest
+from types import SimpleNamespace
 
 from modules import voice_hotkey as vh
 from modules.voice_hotkey import ChordDetector, VoiceHotkey, LEFT_ALT, RIGHT_ALT
@@ -217,3 +218,54 @@ def test_stop_phrases(text):
 @pytest.mark.parametrize("text", ["stop the music", "don't stop now", "I can't stop laughing"])
 def test_other_speech_is_not_a_stop(text):
     assert vo.is_stop_phrase(text) is False
+
+
+# ---------- Ctrl+Alt keys ----------
+
+class _Tts:
+    def __init__(self, speaking=True):
+        self.speaking, self.calls = speaking, []
+
+    def interrupt(self, source="voice"):
+        self.calls.append(source)
+        return self.speaking
+
+
+class _Mic:
+    def __init__(self):
+        self.toggles = 0
+
+    def toggle_mic(self):
+        self.toggles += 1
+
+
+def test_mute_and_stop_interrupts_her_and_toggles_the_mic():
+    tts, mic = _Tts(speaking=True), _Mic()
+    sig = SimpleNamespace(tts_instance=tts, mic_input=mic)
+    assert vh.mute_and_stop(sig) == "stopped"
+    assert tts.calls == ["hotkey"] and mic.toggles == 1
+
+
+def test_mute_and_stop_when_she_is_quiet_still_toggles_the_mic():
+    tts, mic = _Tts(speaking=False), _Mic()
+    sig = SimpleNamespace(tts_instance=tts, mic_input=mic)
+    assert vh.mute_and_stop(sig) == "mic toggled"
+    assert mic.toggles == 1
+
+
+def test_mute_and_stop_without_a_voice_or_mic_does_not_raise():
+    assert vh.mute_and_stop(SimpleNamespace()) == "mic toggled"
+
+
+def test_swap_persona_turns_lux_on_then_off(monkeypatch):
+    from modules import shadow
+    state = {"on": False}
+    monkeypatch.setattr(shadow, "active", lambda: state["on"])
+    monkeypatch.setattr(shadow, "set_active", lambda on: state.update(on=on))
+    assert vh.swap_persona() == "lux on"
+    assert vh.swap_persona() == "lux off"
+
+
+def test_ctrl_alt_keys_are_the_documented_combos():
+    assert vh.MUTE_KEYS == "<ctrl>+<alt>+m"
+    assert vh.SWAP_KEYS == "<ctrl>+<alt>+s"

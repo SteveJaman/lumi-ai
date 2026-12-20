@@ -142,7 +142,69 @@ def toggle_voice(signals=None) -> str:
     return "started"
 
 
+# ---------- Ctrl+Alt keys (docs/voice-hotkey-mode.md) ----------
+# Ctrl+Alt+M: stop her right now and toggle the mic. Ctrl+Alt+S: switch Lux on or off (the Lumi /
+# Lux swap). Both reuse what the web app already does; no new model or tool.
+MUTE_KEYS = "<ctrl>+<alt>+m"
+SWAP_KEYS = "<ctrl>+<alt>+s"
+
+
+def mute_and_stop(signals=None) -> str:
+    """Cut her off mid-sentence (same as you talking over her) and toggle the mic."""
+    tts = getattr(signals, "tts_instance", None)
+    stopped = False
+    if tts is not None and hasattr(tts, "interrupt"):
+        try:
+            stopped = bool(tts.interrupt(source="hotkey"))
+        except Exception as e:
+            print(f"\033[91m[Hotkey] stop failed: {e}\033[0m")
+    mic = getattr(signals, "mic_input", None)
+    if mic is not None and hasattr(mic, "toggle_mic"):
+        mic.toggle_mic()
+    return "stopped" if stopped else "mic toggled"
+
+
+def swap_persona(signals=None) -> str:
+    """Ctrl+Alt+S: Lux on or off. Lumi's own chat is the default; Lux takes the chat when this is on."""
+    from modules import shadow
+    shadow.set_active(not shadow.active())
+    return "lux on" if shadow.active() else "lux off"
+
+
+class CtrlAltHotkeys:
+    """pynput GlobalHotKeys for the Ctrl+Alt keys. Runs on its own listener thread."""
+
+    def __init__(self, signals=None):
+        self.signals = signals
+        self._listener = None
+
+    def start(self) -> bool:
+        try:
+            from pynput import keyboard
+        except ImportError:
+            return False
+        try:
+            self._listener = keyboard.GlobalHotKeys({
+                MUTE_KEYS: lambda: mute_and_stop(self.signals),
+                SWAP_KEYS: lambda: swap_persona(self.signals),
+            })
+            self._listener.daemon = True
+            self._listener.start()
+        except Exception as e:
+            print(f"\033[93m[Hotkey] couldn't register Ctrl+Alt keys: {e}\033[0m")
+            self._listener = None
+            return False
+        print(f"[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off.")
+        return True
+
+    def stop(self) -> None:
+        if self._listener is not None:
+            self._listener.stop()
+            self._listener = None
+
+
 _hotkey: Optional[VoiceHotkey] = None
+_ctrl_alt: Optional[CtrlAltHotkeys] = None
 
 
 def install(signals=None) -> Optional[VoiceHotkey]:
@@ -153,4 +215,7 @@ def install(signals=None) -> Optional[VoiceHotkey]:
     if not enabled():
         return None
     _hotkey = VoiceHotkey(lambda: toggle_voice(signals))
+    global _ctrl_alt
+    _ctrl_alt = CtrlAltHotkeys(signals)
+    _ctrl_alt.start()
     return _hotkey if _hotkey.start() else None
