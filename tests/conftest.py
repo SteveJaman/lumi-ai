@@ -28,6 +28,7 @@ os.environ.setdefault("LUMI_MODEL_ROSTER", "0")
 os.environ.setdefault("LUMI_LIVE_BROWSER", "0")            # v1.3 M4 live browser card + domain policy; tests/test_live_browser.py turns it on
 os.environ.setdefault("LUMI_CHAT_CARDS", "0")               # tests/test_chat_cards.py turns it on
 os.environ.setdefault("LUMI_SHARED_MEMORY_APPROVAL", "0")   # tests/test_shared_memory_approval.py turns it on
+os.environ.setdefault("LUMI_CRITIC_MODEL", "0")   # the critic's model pass (action_critic.model_check) calls Ollama; tests/test_autonomy_phase2.py turns it on with a stub
 os.environ.setdefault("LUMI_TOM", "0")      # Milestone 4 state files: never written by tests
 os.environ.setdefault("LUMI_COOP", "0")     # co-op Minecraft (data/tasks/coop_state.json); tests/test_coop.py turns it on
 # Nor do memory and library searches embed with nomic-embed-text through Ollama

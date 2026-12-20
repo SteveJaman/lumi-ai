@@ -69,10 +69,13 @@ def test_write_under_a_rule_is_pre_approved_and_snapshotted(env):
     sr.add_rule("write_file", "path_prefix", str(folder), "summaries")
     target = folder / "summary.md"
     target.write_text("old", encoding="utf-8")
-    refusal, pre = gate(p, "write_file", {"path": str(target), "content": "new summary"})
+    args = {"path": str(target), "content": "new summary"}
+    refusal, pre = gate(p, "write_file", args)
     assert refusal is None and pre is True
+    p._snapshot_before_write("write_file", args)     # what runs after the gate, before the write
     rows = aj.entries("test-run")
-    assert rows and rows[-1]["tier"] == sr.PREAPPROVED_RULE
+    writes = [r for r in rows if r["tool"] == "write_file"]
+    assert writes and writes[-1]["tier"] == sr.PREAPPROVED_RULE
     snap = [r for r in rows if r["tool"] == "snapshot_file"]
     assert snap and snap[-1]["rollback"]["kind"] == "restore_file"     # the undo lives on the snapshot row
 

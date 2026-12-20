@@ -161,6 +161,7 @@ COMMANDS = {
     "Agent Mode": {
         "!agent_on": "Enable agent mode for the session — Lumi can use tools",
         "!run": "Agent runs: !run (status), pause, resume, cancel, steer <note>",
+        "!undo": "Put back the files the last agent run changed (host only)",
         "!agent_off": "Disable agent mode — pure conversation only",
         "!agent": "Toggle agent mode on/off",
         "!agent <task>": "One-shot agent turn for <task>, then return to current mode",
@@ -3445,16 +3446,46 @@ class Prompter:
         folder = None
         if decision.tier == sr.PREAPPROVED_RULE:
             folder = next((r["scope_value"] for r in sr.rules() if r["id"] == decision.rule_id), None)
-        verdict = ac.check(name, arguments or {}, folder=folder)
+        # The critic's model pass runs only for a pre-approved call: an approval card already
+        # shows the user everything else. It runs off the event loop (a small model call).
+        llm = self._critic_llm() if (decision.tier == sr.PREAPPROVED_RULE
+                                     and os.environ.get("LUMI_CRITIC_MODEL", "1") != "0") else None
+        verdict = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: ac.check(name, arguments or {}, folder=folder, llm=llm))
         preapproved = decision.tier == sr.PREAPPROVED_RULE and verdict["approve_to_proceed"]
         if verdict["tier"] == sr.USER_TAKEOVER:
             return ("A person needs to do this step. I've stopped here.", False)
         run_id = getattr(self, "_journal_run_id", None) or "chat"
-        rollback = None
-        if preapproved and name in ac.sr.PATH_WRITE_TOOLS:
-            rollback = aj.snapshot_file(run_id, (arguments or {}).get("path", "")) if (arguments or {}).get("path") else None
-        aj.record(run_id, name, arguments or {}, verdict["tier"], None)   # rollback is on the snapshot row
+        aj.record(run_id, name, arguments or {}, verdict["tier"], None)   # the snapshot is taken after approval
         return (None, preapproved)
+
+    def _critic_llm(self):
+        """The critic's model pass (action_critic.model_check) on the resident small classifier:
+        one short tools-free call. Returns prompt -> reply text."""
+        from modules import router as _router
+        model = _router.classifier_model()
+
+        def ask(prompt):
+            resp = chat_sync(model, [{"role": "user", "content": prompt}], think=False,
+                             keep_alive="30m", options={"temperature": 0})
+            return getattr(resp, "content", "") or ""
+        return ask
+
+    def _snapshot_before_write(self, name, arguments):
+        """Keep a copy of the file a write is about to change, so `!undo` can put it back.
+        Runs after the call is approved (or pre-approved) and before it executes."""
+        from modules import standing_rules as sr, action_journal as aj, agent_tools
+        raw = (arguments or {}).get("path") if isinstance(arguments, dict) else None
+        if name not in sr.PATH_WRITE_TOOLS or not raw:
+            return
+        try:
+            full = agent_tools._safe_path(str(raw))     # the same resolver the write itself uses
+        except Exception:
+            return
+        try:
+            aj.snapshot_file(getattr(self, "_journal_run_id", None) or "chat", full)
+        except Exception as e:
+            print(f"{GRAY}[journal] could not snapshot {full}: {e}{RESET}")
 
     async def _run_tool(self, name, arguments):
         # A call the user already declined in this harness turn is not asked again: the retry would
@@ -3816,6 +3847,7 @@ class Prompter:
                 if not allowed:
                     return "The user declined to allow this action."
 
+        self._snapshot_before_write(name, arguments)
         return await loop.run_in_executor(
             None, execute_tool, name, arguments, self.signals
         )
@@ -3967,7 +3999,7 @@ class Prompter:
                 for attempt in (1, 2):
                     try:
                         return chat_sync(model, msgs, tools=send_tools, think=think,
-                                         keep_alive=gaming_mode.keep_alive("30s"), options=opts,
+                                         keep_alive=gaming_mode.keep_alive(-1), options=opts,
                                          timeout=timeout)
                     except requests.exceptions.Timeout:
                         print(f"{GRAY}[agent] {model} didn't answer within {timeout:.0f}s "
@@ -5139,6 +5171,19 @@ class Prompter:
                             reply = "Only the host can let her out."
                         else:
                             reply = shadow.command(re.sub(r"^!(shadow|lux)", "", stripped, flags=re.I))
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self._push_to_tts(reply)
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !undo: put back the files the last agent run changed (modules/action_journal.py), host only
+                    if stripped_lower == "!undo":
+                        from modules import action_journal as aj
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can undo file changes."
+                        else:
+                            reply = aj.undo_last()
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self._push_to_tts(reply)

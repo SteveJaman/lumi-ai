@@ -86,6 +86,27 @@ def snapshot_file(run_id: str, path: str, db_path: Optional[str] = None, snap_ro
     return payload
 
 
+def latest_run_with_changes(db_path: Optional[str] = None) -> Optional[str]:
+    """The newest run that still has a file change to undo."""
+    with _conn(db_path) as c:
+        r = c.execute("SELECT run_id FROM action_journal WHERE rollback_json IS NOT NULL"
+                      " AND status != 'rolled_back' ORDER BY id DESC LIMIT 1").fetchone()
+    return str(r[0]) if r else None
+
+
+def undo_last(db_path: Optional[str] = None) -> str:
+    """The reply for `!undo`: rolls back the newest run that changed files."""
+    run_id = latest_run_with_changes(db_path)
+    if not run_id:
+        return "Nothing to undo: no agent run has changed a file that's still waiting to be put back."
+    out = rollback_run(run_id, db_path)
+    parts = [f"restored {d['restored']}" for d in out["undone"] if "restored" in d]
+    parts += [f"removed {d['removed']}" for d in out["undone"] if "removed" in d]
+    if out["failed"]:
+        parts.append(f"{len(out['failed'])} could not be put back")
+    return f"Undid run {run_id}: " + ("; ".join(parts) if parts else "nothing to change") + "."
+
+
 def rollback_run(run_id: str, db_path: Optional[str] = None) -> Dict[str, Any]:
     """Undo the file changes of one run, newest first. Returns what was restored or removed."""
     done, failed = [], []

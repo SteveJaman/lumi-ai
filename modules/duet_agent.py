@@ -587,9 +587,11 @@ class DuetAgent(Module):
         if tid in self._paused:
             return "paused"
         try:
-            from modules import gaming_mode
+            from modules import gaming_mode, automation_stop
             if gaming_mode.is_enabled():
                 return "Gaming Mode is on"
+            if automation_stop.should_yield(self.signals):     # a fullscreen game in front
+                return "a game is in front"
         except Exception:
             pass
         if getattr(self.signals, "AI_thinking", False) or getattr(self.signals, "AI_speaking", False):

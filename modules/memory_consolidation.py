@@ -728,8 +728,8 @@ class ConsolidationJob(Module):
 
     def _busy(self) -> bool:
         try:
-            from modules import gaming_mode
-            if gaming_mode.is_enabled():
+            from modules import automation_stop
+            if automation_stop.should_yield():
                 return True
         except Exception:
             pass

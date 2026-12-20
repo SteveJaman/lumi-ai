@@ -212,3 +212,103 @@ def test_no_control_fn_keeps_the_old_behaviour(tmp_path):
     h = _harness(tmp_path, lambda m, t: LLMResponse(content="hi there"), lambda n, a: "ok")
     res = _run(h)
     assert res.termination_reason != "paused" and res.termination_reason != "cancelled"
+
+
+# ---------- critic model pass, snapshots, undo, yielding, resident model ----------
+
+import asyncio as _asyncio  # noqa: E402
+
+from modules import action_journal as aj  # noqa: E402
+from modules import automation_stop, standing_rules as sr  # noqa: E402
+import constants as _constants  # noqa: E402
+from modules import gaming_mode  # noqa: E402
+from modules.prompter import Prompter  # noqa: E402
+
+
+@pytest.fixture
+def journal(tmp_path, monkeypatch):
+    monkeypatch.setattr(aj, "DB_PATH", str(tmp_path / "journal.db"))
+    monkeypatch.setattr(aj, "SNAP_ROOT", str(tmp_path / "snaps"))
+    monkeypatch.setattr(sr, "DB_PATH", str(tmp_path / "rules.db"))
+    from modules import agent_tools
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))   # paths resolve inside the temp folder
+    return tmp_path
+
+
+def _prompter(run_id="run-1"):
+    p = Prompter.__new__(Prompter)
+    p._journal_run_id = run_id
+    return p
+
+
+def test_latest_run_with_changes_is_none_on_an_empty_journal(journal):
+    assert aj.latest_run_with_changes() is None
+    assert "Nothing to undo" in aj.undo_last()
+
+
+def test_undo_puts_back_the_file_a_run_changed(journal):
+    target = journal / "notes.md"
+    target.write_text("before", encoding="utf-8")
+    p = _prompter("run-undo")
+    p._snapshot_before_write("write_file", {"path": str(target)})   # taken before the write
+    target.write_text("after", encoding="utf-8")
+    assert aj.latest_run_with_changes() == "run-undo"
+    reply = aj.undo_last()
+    assert target.read_text(encoding="utf-8") == "before"
+    assert "Undid run run-undo" in reply and "restored" in reply
+    assert aj.latest_run_with_changes() is None            # nothing left to undo after that
+
+
+def test_undo_removes_a_file_the_run_created(journal):
+    target = journal / "made.md"
+    p = _prompter("run-new")
+    p._snapshot_before_write("write_file", {"path": str(target)})   # no file yet: undo deletes it
+    target.write_text("made by the run", encoding="utf-8")
+    aj.undo_last()
+    assert not target.exists()
+
+
+def test_only_write_tools_take_a_snapshot(journal):
+    target = journal / "keep.md"
+    target.write_text("x", encoding="utf-8")
+    _prompter("run-read")._snapshot_before_write("read_file", {"path": str(target)})
+    assert aj.entries("run-read") == []
+
+
+def test_critic_model_pass_runs_for_a_pre_approved_write(journal, monkeypatch):
+    monkeypatch.setenv("LUMI_CRITIC_MODEL", "1")
+    sr.add_rule("write_file", "path_prefix", str(journal), "notes")
+    seen = []
+    p = _prompter()
+    monkeypatch.setattr(p, "_critic_llm", lambda: (lambda prompt: seen.append(prompt) or
+                        '{"approve_to_proceed": false, "risk_level": "medium", "reason": "not a note", "injection": false}'))
+    refusal, pre = _asyncio.run(p._policy_gate("write_file", {"path": str(journal / "a.md"), "content": "x"}))
+    assert refusal is None
+    assert pre is False                       # the critic objected: the usual approval card applies instead
+    assert seen                               # and the model was asked
+
+
+def test_critic_model_pass_is_skipped_in_tests_by_default(journal, monkeypatch):
+    monkeypatch.delenv("LUMI_CRITIC_MODEL", raising=False)
+    monkeypatch.setenv("LUMI_CRITIC_MODEL", "0")
+    sr.add_rule("write_file", "path_prefix", str(journal), "notes")
+    p = _prompter()
+    called = []
+    monkeypatch.setattr(p, "_critic_llm", lambda: called.append(1) or (lambda prompt: ""))
+    _asyncio.run(p._policy_gate("write_file", {"path": str(journal / "b.md"), "content": "x"}))
+    assert called == []
+
+
+def test_should_yield_when_gaming_mode_is_on(monkeypatch):
+    monkeypatch.setattr(_constants, "GAMING_MODE", True)
+    assert automation_stop.should_yield() is True
+    monkeypatch.setattr(_constants, "GAMING_MODE", False)
+    monkeypatch.setattr(automation_stop, "fullscreen_foreground", lambda: False)
+    assert automation_stop.should_yield() is False
+
+
+def test_resident_model_keeps_alive_except_in_gaming_mode(monkeypatch):
+    monkeypatch.setattr(_constants, "GAMING_MODE", False)
+    assert gaming_mode.keep_alive(-1) == -1
+    monkeypatch.setattr(_constants, "GAMING_MODE", True)
+    assert gaming_mode.keep_alive(-1) == 0
