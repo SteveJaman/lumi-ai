@@ -138,6 +138,9 @@ class MicInput(Module):
         (PC + Discord mode: Discord already hears you, so the PC mic would double you)."""
         if not self.is_listening:
             return False
+        from modules import voice_hotkey
+        if voice_hotkey.push_to_talk_only() and not voice_hotkey.ptt_open(self.signals):
+            return False                # push-to-talk: only while Ctrl+Alt+P is held (docs/voice-hotkey-mode.md)
         if getattr(self.signals, "call_muted", False):
             return False                # muted in a call: nothing is heard or delivered
         from modules import audio_route

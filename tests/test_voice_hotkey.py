@@ -271,5 +271,59 @@ def test_ctrl_alt_keys_are_the_documented_combos():
     specs, _ = vh.CtrlAltHotkeys.combos(None)
     from pynput.keyboard import Key, KeyCode
     keys = [sorted(str(k) for k in keys_) for keys_, _ in specs]
-    assert keys == [sorted(str(k) for k in {Key.ctrl, Key.alt, KeyCode.from_char("m")}),
-                    sorted(str(k) for k in {Key.ctrl, Key.alt, KeyCode.from_char("s")})]
+    assert keys == [sorted(str(k) for k in {Key.ctrl, Key.alt, KeyCode.from_char(c)}) for c in "msp"]
+
+
+# ---------- push-to-talk (Ctrl+Alt+P) ----------
+
+def test_push_to_talk_is_off_unless_switched_on(monkeypatch):
+    monkeypatch.delenv("LUMI_PUSH_TO_TALK", raising=False)
+    assert vh.push_to_talk_only() is False
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", "1")
+    assert vh.push_to_talk_only() is True
+
+
+def test_ptt_open_while_held_and_for_the_grace_after_release():
+    sig = SimpleNamespace()
+    assert vh.ptt_open(sig, now=10.0) is False
+    vh.ptt_press(sig)
+    assert vh.ptt_open(sig, now=10.5) is True
+    vh.ptt_release(sig, now=11.0)
+    assert vh.ptt_open(sig, now=11.0 + vh.PTT_RELEASE_GRACE_S - 0.1) is True
+    assert vh.ptt_open(sig, now=11.0 + vh.PTT_RELEASE_GRACE_S + 0.1) is False
+
+
+def test_ptt_release_without_press_changes_nothing():
+    sig = SimpleNamespace()
+    vh.ptt_release(sig, now=5.0)
+    assert not hasattr(sig, "ptt_until")
+
+
+def test_mic_hears_nothing_outside_push_to_talk_when_switched_on(monkeypatch):
+    from modules import audio_route
+    from modules.mic_input import MicInput
+    monkeypatch.setattr(audio_route, "pc_mic_paused", lambda s: False)
+    mic = MicInput.__new__(MicInput)
+    mic.is_listening = True
+    mic.signals = SimpleNamespace(call_muted=False)
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", "1")
+    assert mic._hearing() is False                      # not held
+    vh.ptt_press(mic.signals)
+    assert mic._hearing() is True                       # held
+    vh.ptt_release(mic.signals)
+    assert mic._hearing() is True                       # grace after release
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", "0")
+    mic.signals.ptt_until = 0.0
+    mic.signals.ptt_held = False
+    assert mic._hearing() is True                       # mode off: open mic as before
+
+
+def test_mute_still_wins_over_push_to_talk(monkeypatch):
+    from modules import audio_route
+    from modules.mic_input import MicInput
+    monkeypatch.setattr(audio_route, "pc_mic_paused", lambda s: False)
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", "1")
+    mic = MicInput.__new__(MicInput)
+    mic.is_listening = False
+    mic.signals = SimpleNamespace(call_muted=False, ptt_held=True)
+    assert mic._hearing() is False

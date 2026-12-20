@@ -147,6 +147,39 @@ def toggle_voice(signals=None) -> str:
 # Lux swap). Both reuse what the web app already does; no new model or tool.
 MUTE_KEYS = "<ctrl>+<alt>+m"
 SWAP_KEYS = "<ctrl>+<alt>+s"
+# Push-to-talk: hold Ctrl+Alt+P. With LUMI_PUSH_TO_TALK=1 her PC mic hears you only while it's held
+# (plus a short grace after release), so the video's own sound through speakers isn't taken as you.
+PTT_KEYS_LETTER = "p"
+PTT_RELEASE_GRACE_S = 1.5
+
+
+def push_to_talk_only() -> bool:
+    """LUMI_PUSH_TO_TALK=1: the PC mic is heard only while Ctrl+Alt+P is held. Off by default."""
+    return os.environ.get("LUMI_PUSH_TO_TALK", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+def ptt_press(signals=None) -> None:
+    if signals is not None and not getattr(signals, "ptt_held", False):
+        signals.ptt_held = True
+        print("\033[90m[PTT] talking\033[0m")
+
+
+def ptt_release(signals=None, now: Optional[float] = None) -> None:
+    if signals is None or not getattr(signals, "ptt_held", False):
+        return
+    signals.ptt_held = False
+    signals.ptt_until = (time.monotonic() if now is None else now) + PTT_RELEASE_GRACE_S
+    print("\033[90m[PTT] released\033[0m")
+
+
+def ptt_open(signals=None, now: Optional[float] = None) -> bool:
+    """True while the push-to-talk keys are held, or within the grace after release."""
+    if signals is None:
+        return False
+    if getattr(signals, "ptt_held", False):
+        return True
+    now = time.monotonic() if now is None else now
+    return now < getattr(signals, "ptt_until", 0.0)
 
 
 def mute_and_stop(signals=None) -> str:
@@ -189,6 +222,7 @@ class CtrlAltHotkeys:
         return [
             (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("m")]), lambda: mute_and_stop(signals)),
             (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("s")]), lambda: swap_persona(signals)),
+            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char(PTT_KEYS_LETTER)]), lambda: ptt_press(signals)),
         ], HotKey
 
     def start(self) -> bool:
@@ -205,8 +239,13 @@ class CtrlAltHotkeys:
                     hk.press(self._listener.canonical(key))
 
             def on_release(key):
+                ck = self._listener.canonical(key)
                 for hk in self._hotkeys:
-                    hk.release(self._listener.canonical(key))
+                    hk.release(ck)
+                # letting go of any of the three keys ends a push-to-talk hold
+                from pynput.keyboard import Key, KeyCode
+                if ck in (Key.ctrl, Key.alt, KeyCode.from_char(PTT_KEYS_LETTER)):
+                    ptt_release(self.signals)
 
             self._listener = keyboard.Listener(on_press=on_press, on_release=on_release)
             self._listener.daemon = True
@@ -215,7 +254,8 @@ class CtrlAltHotkeys:
             print(f"\033[93m[Hotkey] couldn't register Ctrl+Alt keys: {e}\033[0m")
             self._listener = None
             return False
-        print("[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off.")
+        print("[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off; "
+              "hold Ctrl+Alt+P to talk" + (" (push-to-talk only: LUMI_PUSH_TO_TALK=1)" if push_to_talk_only() else "") + ".")
         return True
 
     def stop(self) -> None:
