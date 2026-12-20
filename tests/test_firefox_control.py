@@ -31,6 +31,29 @@ def fake_extension(b, reply, n=1):
     return t
 
 
+def test_the_poll_real_firefox_sends_is_accepted_only_with_the_token():
+    """Firefox puts no Origin on an add-on's GET, only Sec-Fetch-Site: same-origin."""
+    def ask(method="GET", path="/browser/next", **h):
+        return event_server.check_request(method, path, {**HOST, **{k.replace("_", "-"): v for k, v in h.items()}})
+    assert ask(Sec_Fetch_Site="same-origin", X_Lumi_Token=TOKEN) is None
+    assert ask(Sec_Fetch_Site="same-origin", X_Lumi_Token="wrong")[0] == 403
+    for site in ("cross-site", "same-site", "none"):
+        assert ask(Sec_Fetch_Site=site, X_Lumi_Token=TOKEN)[0] == 403
+    assert ask(path="/health", Sec_Fetch_Site="same-origin", X_Lumi_Token=TOKEN)[0] == 403
+    assert ask("POST", "/browser/result", Sec_Fetch_Site="same-origin", X_Lumi_Token=TOKEN)[0] == 403
+
+
+def test_add_on_stays_awake_and_flags_protected_fields():
+    import json
+    import pathlib
+    ext = pathlib.Path(__file__).parent.parent / "extension" / "firefox"
+    m = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
+    assert m["manifest_version"] == 2 and m["background"]["persistent"] is True
+    assert "sensitive: true" in (ext / "content.js").read_text(encoding="utf-8")
+    cap = int((ext / "background.js").read_text(encoding="utf-8").split("MAX_BODY = ")[1].split(";")[0])
+    assert cap < event_server.MAX_BODY
+
+
 def test_roundtrip(fresh):
     b = fresh
     b._last_poll = time.time()

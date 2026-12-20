@@ -195,7 +195,11 @@ def check_request(method: str, path: str, headers) -> Optional[Tuple[int, str]]:
         return 403, "only local requests"
     origin = (headers.get("Origin") or "").lower()
     if origin or headers.get("Sec-Fetch-Site"):
-        if not ((method, path) in EXTENSION_ROUTES and origin.startswith(EXTENSION_ORIGINS)):
+        # Firefox leaves Origin off an add-on's GET and marks it same-origin. No page is ever served from
+        # this port, so no web page can send that; the token below is still required.
+        addon_poll = (not origin and (method, path) == ("GET", "/browser/next")
+                      and headers.get("Sec-Fetch-Site") == "same-origin")
+        if not addon_poll and not ((method, path) in EXTENSION_ROUTES and origin.startswith(EXTENSION_ORIGINS)):
             return 403, "requests from web pages are refused"
     if (method, path) in EXTENSION_ROUTES:
         sent = headers.get("X-Lumi-Token") or ""

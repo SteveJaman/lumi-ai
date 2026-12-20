@@ -1,15 +1,14 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "Lumi: browser control",
   "version": "1.0.0",
   "description": "Lets Lumi on this PC open pages, search, read, scroll and click in your Firefox, for hands-free browsing.",
   "browser_specific_settings": {
-    "gecko": { "id": "lumi-firefox@lumi.local" }
+    "gecko": { "id": "lumi-firefox@lumi.local", "strict_min_version": "115.0" }
   },
-  "permissions": ["tabs", "storage", "activeTab"],
-  "host_permissions": ["http://127.0.0.1:5057/*", "<all_urls>"],
-  "background": { "scripts": ["background.js"] },
-  "action": { "default_title": "Lumi", "default_popup": "popup.html" },
+  "permissions": ["tabs", "storage", "<all_urls>"],
+  "background": { "scripts": ["background.js"], "persistent": true },
+  "browser_action": { "default_title": "Lumi", "default_popup": "popup.html" },
   "content_scripts": [{
     "matches": ["<all_urls>"],
     "js": ["content.js"],

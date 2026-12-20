@@ -1,23 +1,19 @@
 // Lumi browser control: long-polls Lumi's local Event API for commands and runs them in this Firefox.
 // The pairing token lives only in browser.storage.local and is never logged.
+// Manifest 2 on purpose: Firefox stops idle Manifest 3 background pages, which would end the long poll.
 const BASE = 'http://127.0.0.1:5057/browser';
 const LOAD_CAP_MS = 15000;
 const BACKOFF_MS = 5000;
+const MAX_BODY = 15500;
 
 let status = 'unpaired'; // unpaired | connected | failed | offline
 let generation = 0;      // bumped to stop an old loop when the token changes
 let loopRunning = false;
-let lastTabId = null;
+let readTabId = null;    // the tab the current item numbers belong to
+let polling = null;      // AbortController of the waiting poll
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errText = (e) => String((e && e.message) || e || 'unknown error');
-
-// Remember the last tab the user (or Lumi) used.
-try {
-  browser.tabs.onActivated.addListener((i) => { lastTabId = i.tabId; });
-  browser.tabs.onCreated.addListener((t) => { if (t.active) lastTabId = t.id; });
-  browser.tabs.onRemoved.addListener((id) => { if (id === lastTabId) lastTabId = null; });
-} catch (e) { /* keep going */ }
 
 async function getToken() {
   try { const { token } = await browser.storage.local.get('token'); return token || ''; }
@@ -36,10 +32,12 @@ function waitForLoad(tabId) {
       clearTimeout(timer);
       resolve();
     };
-    const onUpd = (id, info) => { if (id === tabId && info.status === 'complete') finish(); };
+    const onUpd = (id, info) => { if (id === tabId && info.status === 'complete') check(); };
+    // A new tab first reports its empty about:blank as complete.
+    const check = () => browser.tabs.get(tabId).then((t) => { if (t.status === 'complete' && t.url !== 'about:blank') finish(); }, finish);
     const timer = setTimeout(finish, LOAD_CAP_MS);
     try { browser.tabs.onUpdated.addListener(onUpd); } catch (e) { finish(); return; }
-    browser.tabs.get(tabId).then((t) => { if (t && t.status === 'complete' && t.url !== 'about:blank') finish(); }, finish);
+    check();
   });
 }
 
@@ -49,9 +47,6 @@ async function tabInfo(tabId) {
 }
 
 async function activeTabId() {
-  if (lastTabId !== null) {
-    try { const t = await browser.tabs.get(lastTabId); if (t) return t.id; } catch (e) { lastTabId = null; }
-  }
   let tabs = [];
   try { tabs = await browser.tabs.query({ active: true, lastFocusedWindow: true }); } catch (e) {}
   if (!tabs.length) { try { tabs = await browser.tabs.query({ active: true }); } catch (e) {} }
@@ -65,13 +60,16 @@ async function openUrl(url) {
   try { u = new URL(String(url)); } catch (e) { throw new Error('Not a valid URL.'); }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Only http and https pages can be opened.');
   const tab = await browser.tabs.create({ url: u.href, active: true });
-  lastTabId = tab.id;
   await waitForLoad(tab.id);
   return tabInfo(tab.id);
 }
 
 async function toContent(action, args) {
   const tabId = await activeTabId();
+  // Numbers only mean something in the tab they were read from: never click another tab's item 3.
+  if ((action === 'click' || action === 'type') && tabId !== readTabId) {
+    throw new Error('You switched tabs. Ask Lumi to read this page first.');
+  }
   let res;
   try {
     res = await browser.tabs.sendMessage(tabId, { type: 'lumi', action, args: args || {} });
@@ -79,6 +77,7 @@ async function toContent(action, args) {
     throw new Error("Can't use this page (it may be a browser page or still loading).");
   }
   if (!res || typeof res !== 'object') throw new Error('The page did not answer.');
+  if (action === 'read') readTabId = tabId;
   if (!res.title || !res.url) {
     try { const t = await browser.tabs.get(tabId); res.title = res.title || t.title || ''; res.url = res.url || t.url || ''; } catch (e) {}
   }
@@ -116,6 +115,8 @@ function shape(id, r, error) {
   };
   const err = error || (r && r.ok === false ? (r.error || 'Failed') : '');
   if (err) { out.ok = false; out.error = err; }
+  // Lumi takes at most 16 KB, and pages can have hundreds of links: keep the first ones that fit.
+  while (out.elements.length && new TextEncoder().encode(JSON.stringify(out)).length > MAX_BODY) out.elements.pop();
   return out;
 }
 
@@ -138,10 +139,10 @@ async function loop() {
       const token = await getToken();
       if (!token) { setStatus('unpaired'); break; }
       let resp;
-      const ctl = new AbortController();
+      const ctl = polling = new AbortController();
       const killer = setTimeout(() => ctl.abort(), 35000);
       try {
-        resp = await fetch(BASE + '/next?wait=25', { headers: { 'X-Lumi-Token': token }, signal: ctl.signal });
+        resp = await fetch(BASE + '/next?wait=' + (status === 'connected' ? 25 : 0), { headers: { 'X-Lumi-Token': token }, signal: ctl.signal });
       } catch (e) {
         clearTimeout(killer);
         if (myGen !== generation) break;
@@ -178,13 +179,13 @@ browser.runtime.onMessage.addListener((msg) => {
     const t = String(msg.token || '').trim();
     if (!t) return Promise.resolve({ ok: false });
     return browser.storage.local.set({ token: t }).then(() => {
-      generation++; setStatus('offline'); loop();
+      generation++; setStatus('offline'); if (polling) polling.abort(); loop();
       return { ok: true, last4: t.slice(-4) };
     }, () => ({ ok: false }));
   }
   if (msg.type === 'clear') {
     return browser.storage.local.remove('token').then(() => {
-      generation++; setStatus('unpaired'); return { ok: true };
+      generation++; setStatus('unpaired'); if (polling) polling.abort(); return { ok: true };
     }, () => ({ ok: false }));
   }
 });

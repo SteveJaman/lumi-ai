@@ -26,7 +26,7 @@ You need the `extension/firefox` folder from Lumi.
 
 ## Pair it
 
-1. Open the Lumi dashboard and find the Firefox pairing token.
+1. Restart Lumi after updating, open the dashboard's Connections card and click **Browser extension pairing token** to show it.
 2. Click the Lumi icon in Firefox and paste the token.
 3. Turn on agent mode in Lumi.
 

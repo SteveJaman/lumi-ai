@@ -15,7 +15,7 @@
 
   const MAX_TEXT = 4000;
   const MAX_LABEL = 120;
-  const MAX_HREF = 300;
+  const MAX_HREF = 120;
   const MAX_TYPE = 500;
   const STALE = "That number is out of date. Ask Lumi to read the page again.";
   const PROTECTED = "Lumi does not fill protected fields like passwords or payment details.";
@@ -137,7 +137,7 @@
       n += 1;
       elementMap.set(n, el);
       if (prot) {
-        elements.push({ n, kind: "other", label: "Protected field" });
+        elements.push({ n, kind: "other", label: "Protected field", sensitive: true });
         continue;
       }
       const item = { n, kind: kindOf(el), label: labelFor(el).slice(0, MAX_LABEL) };
