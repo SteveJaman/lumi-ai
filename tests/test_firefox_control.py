@@ -196,3 +196,68 @@ def test_like_asks_with_the_video_named_and_sends_only_that_video(fresh, yes, to
     assert ("declined" in out) is (not yes)
     likes = [c["args"] for c in seen if c["action"] == "like"]
     assert likes == ([{"url": "https://www.youtube.com/watch?v=abc"}] if yes else [])
+
+
+@pytest.mark.parametrize("said,args", [
+    ("Pause the video in my Firefox", {"action": "pause"}),
+    ("Hey Lumi, can you pause the YouTube video please?", {"action": "pause"}),
+    ("play the video", {"action": "play"}),
+    ("resume my youtube video", {"action": "play"}),
+    ("skip ahead 30 seconds on youtube", {"action": "forward", "value": 30}),
+    ("Skip the video forward 1 minute and 30 seconds", {"action": "forward", "value": 90}),
+    ("go back ten seconds in the video", {"action": "back", "value": 10}),
+    ("rewind the video 2 minutes", {"action": "back", "value": 120}),
+    ("rewind the video", {"action": "back"}),
+    ("go to 1:02:03 in the video", {"action": "goto", "value": 3723}),
+    ("jump to 2 minutes in this video", {"action": "goto", "value": 120}),
+    ("turn the video volume down to 20", {"action": "volume", "value": 20}),
+    ("set the volume of the video to 50%", {"action": "volume", "value": 50}),
+    ("mute the youtube video", {"action": "mute"}),
+    ("unmute the video", {"action": "unmute"}),
+    ("make the video full screen", {"action": "fullscreen"}),
+    ("exit full screen on youtube", {"action": "exit_fullscreen"}),
+    ("like this video", {"action": "like"}),
+])
+def test_clear_video_commands_skip_the_model(said, args):
+    assert fc.direct_command(said) == args
+
+
+@pytest.mark.parametrize("said", [
+    "pause", "pause the music", "pause my spotify", "play video games with me", "play lofi on youtube",
+    "I like this video", "do you like this video?", "pause the video and open my email", "don't pause the video",
+    "what is this video about", "should I stop the video?", "play a video about cats", "turn the video volume to 900", "",
+])
+def test_anything_else_goes_to_the_model(said):
+    assert fc.direct_command(said) is None
+
+
+def test_video_command_runs_without_a_model_and_stays_quiet(fresh):
+    from types import SimpleNamespace
+    from modules import prompter
+    p = prompter.Prompter.__new__(prompter.Prompter)
+    p.signals = SimpleNamespace(history=[], last_message_time=0)
+    ran, said = [], []
+    result = ["Paused at 0:05 of 1:00, volume 50%.\nTitle: x\nURL: y"]
+
+    async def run(name, args):
+        ran.append((name, args))
+        return result[0]
+
+    p._run_everyday_tool, p._push_to_tts = run, said.append
+    handle = lambda text, **e: asyncio.run(p._handle_video_command({"role": "user", "content": text, **e}, text))
+    assert not handle("pause the video", from_host=True)             # Firefox isn't connected
+    fresh._last_poll = time.time()
+    assert not handle("pause the video")                             # not from this PC (Discord, phone)
+    assert not handle("what's the video about", from_host=True)
+    assert not ran and not p.signals.history
+    assert handle("Pause the video in my Firefox", from_host=True)
+    assert ran == [("browser_firefox_video", {"action": "pause"})]
+    assert p.signals.history == [{"role": "assistant", "content": "Paused at 0:05 of 1:00, volume 50%."}]
+    assert said == []                                                # she doesn't talk over the video
+    result[0] = "Error: The video would not start."
+    assert handle("play the video", from_host=True) and said == ["The video would not start."]
+
+
+def test_spoken_result():
+    assert fc.spoken("Error: X. The user can allow it.") == "X. You can allow it."
+    assert fc.spoken("The user declined to allow this action.") == "Okay, I won't."

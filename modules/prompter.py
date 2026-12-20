@@ -3393,6 +3393,8 @@ class Prompter:
         this turn (Chat, or Plan in agent mode) reads the result."""
         # The Island and the desktop pet show which tool is running
         # (lumi_status "tool_use"); every mode's tool calls pass through here.
+        if name == "browser_video":               # the local model shortens this one
+            name = "browser_firefox_video"
         self._set_tool(name)
         try:
             own_card = (name == claude_code.TOOL_NAME or name in workspace_hub.TOOL_NAMES
@@ -4117,6 +4119,27 @@ class Prompter:
                      f"Open tasks are saved; say \"continue\" to pick them back up.)")
         return reply
 
+    async def _handle_video_command(self, entry, text):
+        """"Pause the video" from this PC: run it on the user's Firefox at once, in chat or agent mode,
+        with no model (modules/firefox_control.py). She writes the result but doesn't talk over the
+        video; only a failure is spoken. False when it's anything more than that, so the turn goes on."""
+        from modules import firefox_control
+        if not entry.get("from_host") or entry.get("attachments"):
+            return False
+        args = firefox_control.direct_command(text)
+        if args is None or not firefox_control.bridge().connected():
+            return False
+        self._driver = "chat"
+        result = await self._run_everyday_tool("browser_firefox_video", args)
+        agent_tracker.settle("chat")
+        reply = firefox_control.spoken(result)
+        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}\n")
+        self.signals.history.append({"role": "assistant", "content": reply})
+        if str(result).startswith("Error"):
+            self._push_to_tts(reply)
+        self.signals.last_message_time = time.time()
+        return True
+
     async def run_agent_turn(self, latest_user_text):
         # Agent turns always run on the main model (it has the tools); the tier
         # still shows on the Pipeline view and picks Claude Code's model if she
@@ -4595,6 +4618,11 @@ class Prompter:
                     # Watchdog (modules/watchdog_agent.py): speak its line now,
                     # no model call, and remember a restart offer.
                     if await self._handle_watchdog_turn(self.signals.history[-1], stripped):
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # "Pause the video": straight to their Firefox, no model call.
+                    if await self._handle_video_command(self.signals.history[-1], stripped):
                         self.signals.AI_thinking = False
                         continue
 

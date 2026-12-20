@@ -1,6 +1,6 @@
 # Lumi in your own Firefox
 
-Lumi can use the Firefox you already have open, so you can ask her to browse for you. Clicking and typing still need you to press a button to approve them. This works through a small Firefox add-on in the `extension/firefox` folder, and it needs Lumi's agent mode to be on.
+Lumi can use the Firefox you already have open, so you can ask her to browse for you. Clicking and typing still need you to press a button to approve them. This works through a small Firefox add-on in the `extension/firefox` folder, and everything except the short video commands below needs Lumi's agent mode to be on.
 
 ## What Lumi can do
 
@@ -9,7 +9,8 @@ Lumi can use the Firefox you already have open, so you can ask her to browse for
 - **Scroll** up and down, and **go back**.
 - **Click and type**, but only after you say yes each time. She tells you what she is about to click or type first.
 
-- **Control the video** on the page, on YouTube and most other sites, without asking each time: play, pause, skip forward or back, jump to a time, volume, mute and full screen. She tells you what really happened, not just that she tried.
+- **Control the video** on the page, on YouTube and most other sites, without asking each time: play, pause, skip forward or back, jump to a time, volume, mute and full screen. She writes what really happened, not just that she tried.
+  Short commands like "pause the video", "skip ahead 30 seconds on YouTube", "go to 20 minutes in the video" or "turn the video volume down to 40" run at once, typed or spoken, with agent mode on or off. They skip the AI model, and she stays quiet unless something failed. They only work from this PC, not from Discord or your phone.
 - **Like** a YouTube video, but only after you say yes, because it changes your YouTube account. You need to be signed in to YouTube.
 
 ### Let videos start with sound

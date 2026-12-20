@@ -406,3 +406,78 @@ async def run_tool(name: str, args, ctx=None) -> str:
         return format_result(result)
     except FirefoxError as e:
         return f"Error: {e}"
+
+
+# ---------------------------------------------------------------- plain video commands, no model
+# "pause the video" must not wait for a planning model (or be guessed into Spotify): when the whole
+# message is one clear video command, it runs at once. Anything else goes to the model as usual.
+_NAMES_VIDEO = re.compile(r"\b(video|youtube)\b", re.I)
+_FILLER = re.compile(
+    r"^(?:(?:hey|hi|ok|okay|yo|lumi|please|now|just|(?:can|could|would|will) you)\b[\s,]*)+"
+    r"|[\s,]*\b(?:please|for me|right now|now|thanks|thank you|lumi)(?=[\s,]*$)", re.I)
+_TARGET = re.compile(
+    r"\b(?:(?:in|on|of|from)\s+)?(?:(?:the|my|this|that)\s+)?(?:current\s+)?(?:you\s?tube|video|firefox|browser)"
+    r"(?:\s+video)?(?:'s)?\b", re.I)
+_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20,
+          "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "ninety": 90}
+_NUM = r"(\d+(?:\.\d+)?|" + "|".join(_WORDS) + r")"
+_SPAN = re.compile(rf"{_NUM}\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?|[hms])\b", re.I)
+_SPANS = rf"((?:(?:and\s+)?{_NUM}\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|[hms])\s*)+)"
+_AHEAD = re.compile(rf"(?:skip|jump|go|move|fast[\s-]?forward)(?:\s+(?:ahead|forwards?))?(?:\s+by)?\s+{_SPANS}(?:ahead|forwards?)?", re.I)
+_BACK = re.compile(rf"(?:(?:skip|jump|go|move)\s+back(?:wards?)?|rewind)(?:\s+by)?\s+{_SPANS}", re.I)
+_BACK_AFTER = re.compile(rf"(?:skip|jump|go|move)\s+{_SPANS}back(?:wards?)?", re.I)
+_GOTO = re.compile(rf"(?:go|jump|skip|seek|move)\s+to\s+(?:(\d+(?::\d\d){{1,2}})|{_SPANS})", re.I)
+_VOLUME = re.compile(r"(?:(?:set|turn|put|change|lower|raise)\s+)?(?:(?:up|down)\s+)?(?:the\s+)?volume\s+(?:(?:up|down)\s+)?(?:to|at)\s+(\d{1,3})\s*(?:%|percent)?", re.I)
+_SIMPLE = (
+    (r"pause|stop|pause it", "pause"), (r"play|resume|unpause|start|continue|keep playing", "play"),
+    (r"mute", "mute"), (r"unmute", "unmute"),
+    (r"fast[\s-]?forward|skip (?:ahead|forwards?)", "forward"), (r"rewind|(?:skip|go) back a bit", "back"),
+    (r"(?:(?:make|put|go|turn on|open)\s*)?(?:it\s+)?(?:in\s*)?(?:to\s*)?full[\s-]?screen(?: mode)?", "fullscreen"),
+    (r"(?:exit|leave|close|get out of|turn off|stop) full[\s-]?screen(?: mode)?", "exit_fullscreen"),
+    (r"like|give a (?:like|thumbs up)", "like"),
+)
+
+
+def _seconds(text: str) -> float:
+    total = 0.0
+    for num, unit in _SPAN.findall(text or ""):
+        n = _WORDS.get(num.lower())
+        total += (float(num) if n is None else n) * {"h": 3600, "m": 60, "s": 1}[unit[0].lower()]
+    return total
+
+
+def direct_command(text: str) -> Optional[dict]:
+    """The browser_firefox_video arguments if the message is nothing but one clear video command."""
+    t = " ".join(str(text or "").split())
+    if len(t) > 120 or not _NAMES_VIDEO.search(t):
+        return None
+    t = t.strip(" .!?,")
+    t = _FILLER.sub("", _FILLER.sub("", t))
+    t = " ".join(_TARGET.sub(" ", t).split()).strip(" .!?,")
+    for pattern, op in _SIMPLE:
+        if re.fullmatch(pattern, t, re.I):
+            return {"action": op}
+    m = _VOLUME.fullmatch(t)
+    if m:
+        return {"action": "volume", "value": int(m.group(1))} if int(m.group(1)) <= 100 else None
+    m = _GOTO.fullmatch(t)
+    if m:
+        if m.group(1):
+            value = 0
+            for part in m.group(1).split(":"):
+                value = value * 60 + int(part)
+            return {"action": "goto", "value": value}
+        return {"action": "goto", "value": _seconds(m.group(2))}
+    for pattern, op in ((_BACK, "back"), (_BACK_AFTER, "back"), (_AHEAD, "forward")):
+        m = pattern.fullmatch(t)
+        if m:
+            return {"action": op, "value": _seconds(m.group(1))}
+    return None
+
+
+def spoken(result: str) -> str:
+    """One line for the user from a video tool's result: what happened, no page title or URL."""
+    line = str(result or "").split("\n", 1)[0].strip()
+    if line.startswith("The user declined"):
+        return "Okay, I won't."
+    return line.removeprefix("Error: ").replace("The user can ", "You can ").replace("The user may ", "You may ")
