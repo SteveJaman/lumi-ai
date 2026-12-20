@@ -184,9 +184,10 @@ def ptt_open(signals=None, now: Optional[float] = None) -> bool:
 
 def mute_and_stop(signals=None) -> str:
     """Cut her off mid-sentence (same as you talking over her) and toggle the mic."""
+    from modules import automation_stop
+    stopped = automation_stop.halt("Ctrl+Alt+M", signals)     # cancels a run, stops speech (Phase 1 kill switch)
     tts = getattr(signals, "tts_instance", None)
-    stopped = False
-    if tts is not None and hasattr(tts, "interrupt"):
+    if not stopped and tts is not None and hasattr(tts, "interrupt"):
         try:
             stopped = bool(tts.interrupt(source="hotkey"))
         except Exception as e:
@@ -234,9 +235,17 @@ class CtrlAltHotkeys:
             specs, HotKey = self.combos(self.signals)
             self._hotkeys = [HotKey(keys, action) for keys, action in specs]
 
+            from modules import automation_stop
+            esc = automation_stop.EscWatch()
+
             def on_press(key):
+                ck = self._listener.canonical(key)
                 for hk in self._hotkeys:
-                    hk.press(self._listener.canonical(key))
+                    hk.press(ck)
+                # double Esc halts automation while it runs (docs/voice-hotkey-mode.md)
+                from pynput.keyboard import Key
+                if ck == Key.esc and esc.press() and automation_stop.automation_active(self.signals):
+                    automation_stop.halt("double Esc", self.signals)
 
             def on_release(key):
                 ck = self._listener.canonical(key)

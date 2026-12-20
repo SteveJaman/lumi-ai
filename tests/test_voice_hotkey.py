@@ -243,7 +243,7 @@ def test_mute_and_stop_interrupts_her_and_toggles_the_mic():
     tts, mic = _Tts(speaking=True), _Mic()
     sig = SimpleNamespace(tts_instance=tts, mic_input=mic)
     assert vh.mute_and_stop(sig) == "stopped"
-    assert tts.calls == ["hotkey"] and mic.toggles == 1
+    assert tts.calls == ["Ctrl+Alt+M"] and mic.toggles == 1
 
 
 def test_mute_and_stop_when_she_is_quiet_still_toggles_the_mic():
