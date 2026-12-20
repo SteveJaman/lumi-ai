@@ -160,6 +160,7 @@ def _get_local_now():
 COMMANDS = {
     "Agent Mode": {
         "!agent_on": "Enable agent mode for the session — Lumi can use tools",
+        "!run": "Agent runs: !run (status), pause, resume, cancel, steer <note>",
         "!agent_off": "Disable agent mode — pure conversation only",
         "!agent": "Toggle agent mode on/off",
         "!agent <task>": "One-shot agent turn for <task>, then return to current mode",
@@ -4134,6 +4135,10 @@ class Prompter:
                                    failure_fn=_result_looks_like_failure,
                                    recover_fn=_recover_text_tool_calls,
                                    plan_chat_fn=plan_chat)
+        # A durable run record (modules/autonomous_queue.py): pause, resume, steer and cancel act on it
+        from modules import autonomous_queue
+        run_id = autonomous_queue.start(latest_user_text, budgets=getattr(self, "_next_run_budgets", None))
+        self._next_run_budgets = None
         harness = AgentHarness(
             chat, dispatch, tools=all_tools,
             recover_fn=_recover_text_tool_calls,
@@ -4142,6 +4147,9 @@ class Prompter:
             on_step=on_step,
             subagents=subagents,
             num_ctx=router.num_ctx,              # compaction follows the turn's task tier
+            session_id=run_id,
+            control_fn=lambda: autonomous_queue.control(run_id),
+            budgets=(autonomous_queue.get(run_id) or {}).get("budgets"),
         )
         self._harness = harness
         activity_feed.run_started(latest_user_text)
@@ -4158,6 +4166,10 @@ class Prompter:
             self._harness = None
             self._declined_calls = None
             voice_handoff.end()
+        try:
+            autonomous_queue.finish(res.session_id, res.termination_reason, res.final_text, res.steps)
+        except Exception as e:
+            print(f"{GRAY}[queue] could not record the run: {e}{RESET}")
         activity_feed.run_finished(res.termination_reason, res.final_text, res.steps, res.duration_s)
         print(f"{GRAY}[harness] session {res.session_id} ended: {res.termination_reason} "
               f"after {res.steps} step(s), {res.duration_s:.1f}s{RESET}")
@@ -5133,6 +5145,19 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # !run / !run pause|resume|cancel|steer <note>: the agent run record (modules/autonomous_queue.py)
+                    if re.match(r"!run( |$)", stripped_lower):
+                        from modules import autonomous_queue, voice_handoff
+                        out = autonomous_queue.command(stripped)
+                        if out.get("cancel_now"):
+                            voice_handoff.request_cancel("!run cancel")
+                        reply = out["reply"]
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self._push_to_tts(reply)
+                        self.signals.AI_thinking = False
+                        continue
+
                     # !stream_on / !stream_off / !stream: Streamer Mode (modules/streamer_mode.py), host only
                     if stripped_lower in ("!stream", "!stream_off") or stripped_lower.startswith(("!stream_on", "!stream ")):
                         from modules import streamer_mode
@@ -5354,16 +5379,17 @@ class Prompter:
                         # Talking about Minecraft while the game is on: this turn
                         # gets dispatch_game_command, so the model can pass it on.
                         force_agent = True
-                    # On a call, a clear request for tools is a hand-off: the agent runs this one
-                    # request (through the harness) and agent mode stays as it was. Chat stays chat.
-                    from modules import call_mode, voice_handoff
+                    # A clear request for tools (modules/intent.py) is a hand-off: the harness runs this
+                    # one request and agent mode stays as it was. No magic phrase is needed, in chat or
+                    # on a call. Questions and small talk stay chat.
+                    from modules import call_mode, intent
                     handoff = bool(not is_sdk_event and not force_agent and not self.agent_mode_enabled
-                                   and call_mode.in_call(self.signals)
-                                   and voice_handoff.wants_agent(latest_user_text))
+                                   and intent.classify(latest_user_text) == "agent_goal")
                     self._handoff_turn = handoff
                     if handoff:
                         force_agent = True
-                        self._push_to_tts("On it.")
+                        if call_mode.in_call(self.signals):
+                            self._push_to_tts("On it.")
                     use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event
                     # A plain math question needs no tools: the calculator answers it
                     # (modules/quick_math.py) and a chat turn says it, in seconds.

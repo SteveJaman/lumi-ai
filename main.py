@@ -354,6 +354,14 @@ def main():
     set_duet_agent(duet)
     from modules import voice_hotkey       # Left + Right Alt: start or end voice mode (LUMI_VOICE_HOTKEY=0 off)
     voice_hotkey.install(signals)
+    # Agent runs cut off by a restart become paused, so "continue" picks them back up (Phase 2)
+    try:
+        from modules import autonomous_queue
+        _n = autonomous_queue.recover_on_boot()
+        if _n:
+            print(f"[runs] {_n} agent run(s) were cut off by a restart; they're paused.")
+    except Exception as _e:
+        print(f"[runs] restart recovery skipped: {_e}")
 
     # Multi-model roster (modules/router.py): load the small intent classifier now and
     # keep it resident, so it can sort messages inside its 200 ms budget. Not in Gaming Mode.

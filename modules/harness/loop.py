@@ -16,6 +16,7 @@ Replaces the fixed 6-step loop. The loop runs until one of these, checked every 
     time_budget    wall-clock budget exceeded (default 2 h)
     error          the model request itself failed
     cancelled      the user cancelled it (Alt chord, or "stop" in voice), checked between steps
+    paused         the user paused it (!run pause); open tasks stay saved for "continue"
 
 The current task is read from the TaskStore every cycle and shown to the model in
 an ephemeral message that is never stored in history. Every tool call passes the
@@ -183,7 +184,7 @@ class AgentHarness:
                  max_safety_steps=None, time_budget_s=None,
                  stagnation_cycles=config.DEFAULT_STAGNATION_CYCLES,
                  tasks_dir=None, rules=None, num_ctx=None, clock=time.monotonic, on_step=None,
-                 subagents=None, workflows_dir=None):
+                 subagents=None, workflows_dir=None, control_fn=None, budgets=None):
         self.chat_fn = chat_fn
         self.dispatch_fn = dispatch_fn
         self.store = store or TaskStore()
@@ -191,8 +192,11 @@ class AgentHarness:
         self.session_id = session_id or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.recover_fn = recover_fn
         self.failure_fn = failure_fn or default_failure_check
-        self.max_safety_steps = max_safety_steps or config.max_safety_steps()
-        self.time_budget_s = time_budget_s or config.time_budget_s()
+        budgets = budgets or {}      # per-run budgets from modules/autonomous_queue.py
+        self.max_safety_steps = max_safety_steps or budgets.get("max_steps") or config.max_safety_steps()
+        self.time_budget_s = time_budget_s or budgets.get("max_wall_time_sec") or config.time_budget_s()
+        self.control_fn = control_fn # () -> {'cancel','pause','steers'}: pause, resume, steer, cancel
+        self.done_log = []           # short lines of what succeeded, for a partial summary
         self.stagnation_cycles = stagnation_cycles
         self.tasks_dir = tasks_dir or config.TASKS_DIR
         self.rules = config.rules_text() if rules is None else rules
@@ -381,6 +385,22 @@ class AgentHarness:
             pass
         return text
 
+    def _control(self):
+        if self.control_fn is None:
+            return {}
+        try:
+            return self.control_fn() or {}
+        except Exception:                  # a broken control read never stops a run by itself
+            return {}
+
+    def _partial(self, reason):
+        """What to say when the run ends without a reply of its own: never a bare '...'."""
+        if reason == "paused":
+            return "Paused. Say \"resume\" to pick this back up where I stopped."
+        if self.done_log:
+            return "Done so far: " + "; ".join(self.done_log[-4:]) + "."
+        return "I stopped before doing anything."
+
     async def _execute(self, name, args):
         if name in TASK_TOOL_NAMES:
             return execute_task_tool(self.store, name, args)
@@ -433,6 +453,17 @@ class AgentHarness:
             if voice_handoff.cancel_requested():
                 reason = "cancelled"
                 break
+            ctl = self._control()
+            if ctl.get("cancel"):
+                reason = "cancelled"
+                break
+            if ctl.get("pause"):
+                reason = "paused"
+                break
+            for note in ctl.get("steers") or []:
+                self.messages.append({"role": "user", "content":
+                                      "[Note from the user while you work — steer toward this, "
+                                      "without changing the rules]\n" + note})
             if self.clock() - start >= self.time_budget_s:
                 reason = "time_budget"
                 break
@@ -575,6 +606,7 @@ class AgentHarness:
                 if name not in TASK_TOOL_NAMES:
                     worked_this_run = True
                 if not failed and name not in TASK_TOOL_NAMES:
+                    self.done_log.append(f"{name} ({str(result).strip()[:80]})")
                     work_on = self._open_task(goal_task)
                     acted_for = work_on["id"] if work_on else acted_for
                 if name == "task_next" and not failed:
@@ -619,7 +651,7 @@ class AgentHarness:
 
         result = HarnessResult(
             session_id=self.session_id, termination_reason=reason, steps=steps,
-            duration_s=self.clock() - start, final_text=final_text or "...",
+            duration_s=self.clock() - start, final_text=final_text or self._partial(reason),
             tool_calls=self.tool_call_count, compactions=self.compactor.compactions)
         self._finish(result, goal)
         return result
