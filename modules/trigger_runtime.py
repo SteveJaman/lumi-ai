@@ -84,9 +84,11 @@ def _notice(title: str, body: str, kind: str) -> None:
         print(f"[triggers] notice not shown: {e}")
 
 
-def make_bus(signals=None, config: Optional[Dict] = None) -> TriggerBus:
+def make_bus(signals=None, config: Optional[Dict] = None, db_path: Optional[str] = None,
+             should_yield=None) -> TriggerBus:
     cfg = config if config is not None else load_config()
-    bus = TriggerBus(dispatch=make_dispatch(signals), idle_fn=_idle_seconds)
+    bus = TriggerBus(db_path=db_path, dispatch=make_dispatch(signals), should_yield=should_yield,
+                     idle_fn=_idle_seconds)
     for s in cfg.get("schedules") or []:
         try:
             bus.add_schedule(str(s["name"]), str(s["time"]), str(s["text"]))

@@ -87,7 +87,9 @@ def test_nothing_is_dispatched_while_halted(env):
 
 def test_the_bus_keeps_a_trigger_until_the_halt_clears(env):
     tmp, notices = env
-    bus = tr.make_bus(config={"schedules": [], "folders": []})
+    # its own database and no game/Gaming Mode check: the real ones would decide this test
+    bus = tr.make_bus(config={"schedules": [], "folders": []}, db_path=str(tmp / "bus.db"),
+                      should_yield=lambda: False)
     bus.submit("schedule", "list my files", "k-halt")
     automation_stop.halt("test")
     assert bus.drain() == 0
