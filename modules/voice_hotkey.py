@@ -172,11 +172,24 @@ def swap_persona(signals=None) -> str:
 
 
 class CtrlAltHotkeys:
-    """pynput GlobalHotKeys for the Ctrl+Alt keys. Runs on its own listener thread."""
+    """Ctrl+Alt+letter keys on their own listener thread. Built from explicit pynput HotKey objects:
+    the string form ("<ctrl>+<alt>+s", GlobalHotKeys) did not fire on Windows in a live test, because
+    the letter arrives without its character while Ctrl is held. Keys are matched after canonicalising,
+    as pynput's own listener does."""
 
     def __init__(self, signals=None):
         self.signals = signals
         self._listener = None
+        self._hotkeys = []
+
+    @staticmethod
+    def combos(signals=None):
+        """[(key set, action)] for the Ctrl+Alt keys (pynput objects; built only when pynput is there)."""
+        from pynput.keyboard import HotKey, Key, KeyCode
+        return [
+            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("m")]), lambda: mute_and_stop(signals)),
+            (frozenset([Key.ctrl, Key.alt, KeyCode.from_char("s")]), lambda: swap_persona(signals)),
+        ], HotKey
 
     def start(self) -> bool:
         try:
@@ -184,17 +197,25 @@ class CtrlAltHotkeys:
         except ImportError:
             return False
         try:
-            self._listener = keyboard.GlobalHotKeys({
-                MUTE_KEYS: lambda: mute_and_stop(self.signals),
-                SWAP_KEYS: lambda: swap_persona(self.signals),
-            })
+            specs, HotKey = self.combos(self.signals)
+            self._hotkeys = [HotKey(keys, action) for keys, action in specs]
+
+            def on_press(key):
+                for hk in self._hotkeys:
+                    hk.press(self._listener.canonical(key))
+
+            def on_release(key):
+                for hk in self._hotkeys:
+                    hk.release(self._listener.canonical(key))
+
+            self._listener = keyboard.Listener(on_press=on_press, on_release=on_release)
             self._listener.daemon = True
             self._listener.start()
         except Exception as e:
             print(f"\033[93m[Hotkey] couldn't register Ctrl+Alt keys: {e}\033[0m")
             self._listener = None
             return False
-        print(f"[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off.")
+        print("[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off.")
         return True
 
     def stop(self) -> None:

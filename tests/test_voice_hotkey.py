@@ -267,5 +267,9 @@ def test_swap_persona_turns_lux_on_then_off(monkeypatch):
 
 
 def test_ctrl_alt_keys_are_the_documented_combos():
-    assert vh.MUTE_KEYS == "<ctrl>+<alt>+m"
-    assert vh.SWAP_KEYS == "<ctrl>+<alt>+s"
+    pytest.importorskip("pynput")
+    specs, _ = vh.CtrlAltHotkeys.combos(None)
+    from pynput.keyboard import Key, KeyCode
+    keys = [sorted(str(k) for k in keys_) for keys_, _ in specs]
+    assert keys == [sorted(str(k) for k in {Key.ctrl, Key.alt, KeyCode.from_char("m")}),
+                    sorted(str(k) for k in {Key.ctrl, Key.alt, KeyCode.from_char("s")})]
