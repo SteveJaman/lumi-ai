@@ -943,6 +943,16 @@ class DiscordClient(Module):
                     owner = ""
             self.signals.discord_owner_id = owner
 
+            # Approve / Deny / Cancel buttons for Lumi's approval cards, DM to the owner only
+            # (modules/discord_approval_bridge.py; LUMI_DISCORD_APPROVALS=0 turns it off)
+            if getattr(self, "_approval_bridge", None) is None:
+                try:
+                    from modules import discord_approval_bridge
+                    self._approval_bridge = discord_approval_bridge.attach(self.bot, owner) or False
+                except Exception as e:
+                    self._approval_bridge = False
+                    print(f"DISCORD: approval buttons not attached: {e}")
+
             self.bot.loop.create_task(self._tts_playback_loop())
             self.bot.loop.create_task(self._tts_listener_loop())
             self.bot.loop.create_task(self._shutdown_watchdog())

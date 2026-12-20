@@ -87,6 +87,16 @@ class ApprovalBook:
             self._notify(req)
         return expired
 
+    def expire_one(self, action_id: str) -> bool:
+        """The approval server timed this request out: close it as denied (timeout). Returns whether it was open."""
+        with self._lock:
+            req = self._items.get(str(action_id))
+            if req is None or req.decision is not None:
+                return False
+            req.decision, req.decided_by, req.auto = "deny", "timeout", True
+        self._notify(req)
+        return True
+
     def decide(self, action_id: str, decision: str, source: str, user_id: str = "") -> tuple:
         """(ok, reason). The one place a decision is accepted."""
         if decision not in DECISIONS:
