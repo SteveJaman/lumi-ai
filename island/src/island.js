@@ -429,6 +429,11 @@
       case 'knowledge_ingest_finish':
         if (msg.source !== 'island' && !focus.running) feed(msg.ok ? `Lumi learned ${msg.file} · ${msg.chunks} passages` : `Couldn't learn ${msg.file}: ${msg.error}`, 1, msg.ok ? 'ok' : 'error');
         break;
+      case 'overlay_annotation':
+      case 'overlay_annotation_clear':
+        // Desktop overlay (LUMI_DESKTOP_OVERLAY=1): hand the event to the overlay window.
+        if (invoke) invoke('overlay_show', { payload: JSON.stringify(msg) }).catch(() => {});
+        break;
       case 'lumi_status':
         if (STATUS_TEXT[msg.state]) {
           lumiState = msg.state; lumiTool = msg.tool || null;

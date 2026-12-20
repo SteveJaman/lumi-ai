@@ -481,6 +481,96 @@ mod tests {
     }
 }
 
+// ── Desktop overlay (off unless LUMI_DESKTOP_OVERLAY=1) ─────────────────────
+// A transparent, click-through window over the primary screen that draws the
+// boxes and labels Lumi sends (modules/desktop_overlay.py, forwarded by the
+// page as `overlay_show`). It must never take focus, so on Windows it gets
+// WS_EX_NOACTIVATE before it is shown. The window is made only when the env
+// switch is set, so the default app is unchanged.
+
+fn overlay_enabled() -> bool {
+    std::env::var("LUMI_DESKTOP_OVERLAY").map(|v| v.trim() == "1").unwrap_or(false)
+}
+
+#[cfg(windows)]
+mod overlay_win {
+    use std::ffi::c_void;
+
+    extern "system" {
+        fn FindWindowW(class: *const u16, name: *const u16) -> *mut c_void;
+        fn GetWindowLongPtrW(hwnd: *mut c_void, index: i32) -> isize;
+        fn SetWindowLongPtrW(hwnd: *mut c_void, index: i32, value: isize) -> isize;
+    }
+
+    const GWL_EXSTYLE: i32 = -20;
+    const WS_EX_TRANSPARENT: isize = 0x0000_0020;
+    const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
+    const WS_EX_NOACTIVATE: isize = 0x0800_0000;
+
+    /// Find the overlay by its unique title and add the no-focus, click-through styles.
+    pub fn no_activate(title: &str) -> bool {
+        let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            let hwnd = FindWindowW(std::ptr::null(), wide.as_ptr());
+            if hwnd.is_null() {
+                return false;
+            }
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            SetWindowLongPtrW(
+                hwnd,
+                GWL_EXSTYLE,
+                ex | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW,
+            );
+            true
+        }
+    }
+}
+
+fn open_overlay(app: &tauri::App) {
+    // Unique title: FindWindowW needs it to find this exact window.
+    let title = format!("LumiDesktopOverlay-{}", std::process::id());
+    let (x, y, w, h) = match app.get_webview_window("island").map(|w| w.primary_monitor()) {
+        Some(Ok(Some(m))) => {
+            let scale = m.scale_factor();
+            let (p, s) = (m.position(), m.size());
+            (p.x as f64 / scale, p.y as f64 / scale, s.width as f64 / scale, s.height as f64 / scale)
+        }
+        _ => (0.0, 0.0, 1920.0, 1080.0),
+    };
+    let built = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::App("overlay.html".into()))
+        .title(&title)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .resizable(false)
+        .visible(false)
+        .position(x, y)
+        .inner_size(w, h)
+        .build();
+    match built {
+        Ok(win) => {
+            let _ = win.set_ignore_cursor_events(true);
+            #[cfg(windows)]
+            {
+                if !overlay_win::no_activate(&title) {
+                    eprintln!("[island] overlay opened but not made no-focus");
+                }
+            }
+            let _ = win.show();
+        }
+        Err(e) => eprintln!("[island] desktop overlay not opened: {e}"),
+    }
+}
+
+/// The page passes one overlay event (a JSON string) to the overlay window.
+#[tauri::command]
+fn overlay_show(app: AppHandle, payload: String) {
+    let _ = app.emit_to("overlay", "overlay-annotation", payload);
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(
@@ -503,13 +593,17 @@ fn main() {
             pet_show,
             pet_hit,
             pet_drag_begin,
-            pet_drag_end
+            pet_drag_end,
+            overlay_show
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("island") {
                 // The window keeps the island's widest size (island.js WIN_W) and
                 // only its height changes, so re-centring never shifts the island.
                 let _ = fit(window, 480.0, 8.0);
+            }
+            if overlay_enabled() {
+                open_overlay(app);
             }
             if let Some(pet) = app.get_webview_window("pet") {
                 let _ = pet.set_size(LogicalSize::new(PET_W, PET_H));

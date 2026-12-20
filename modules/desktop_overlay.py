@@ -11,6 +11,7 @@ and is NOT in this module; until it lands, listeners render to the existing Isla
 from __future__ import annotations
 
 import itertools
+import os
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -95,3 +96,28 @@ class Overlay:
         self.sweep()
         with self._lock:
             return [a.as_event() for a in self._items.values()]
+
+
+# ---------------------------------------------------------------- wiring (off by default)
+ENV_SWITCH = "LUMI_DESKTOP_OVERLAY"
+_default = Overlay()
+
+
+def enabled() -> bool:
+    """LUMI_DESKTOP_OVERLAY=1 turns the overlay on. Off by default: nothing is drawn or sent."""
+    return os.getenv(ENV_SWITCH, "0").strip() == "1"
+
+
+def default() -> Overlay:
+    return _default
+
+
+def attach_to_island(overlay: Optional[Overlay] = None, send: Optional[Callable[[Dict], None]] = None) -> bool:
+    """Send the overlay's events to Island over the approval socket. Returns False when the switch is off."""
+    if not enabled():
+        return False
+    if send is None:
+        from modules import hitl_server
+        send = hitl_server.broadcast_threadsafe
+    (overlay or _default).attach(send)
+    return True

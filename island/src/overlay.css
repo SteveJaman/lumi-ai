@@ -1,0 +1,31 @@
+/* Desktop overlay: transparent, click-through, never focused (see island/src-tauri open_overlay). */
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+}
+#layer { position: fixed; inset: 0; }
+.ann-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #8fe3d0;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(20, 30, 40, 0.35), 0 0 16px rgba(143, 227, 208, 0.45);
+  transition: opacity 0.2s ease;
+}
+.ann-label, .ann-status {
+  position: absolute;
+  font: 600 13px/1.2 "Segoe UI", system-ui, sans-serif;
+  color: #0f1b22;
+  background: rgba(230, 249, 245, 0.95);
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+.ann-status { left: 50%; bottom: 36px; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) {
+  .ann-box, .ann-label, .ann-status { transition: none; }
+}

@@ -360,6 +360,13 @@ def main():
         trigger_runtime.start(signals)
     except Exception as _e:
         print(f"[triggers] not started: {_e}")
+    # Desktop overlay events to Island (LUMI_DESKTOP_OVERLAY=1; off by default, modules/desktop_overlay.py)
+    try:
+        from modules import desktop_overlay
+        if desktop_overlay.attach_to_island():
+            print("[overlay] desktop overlay on (LUMI_DESKTOP_OVERLAY=1)")
+    except Exception as _e:
+        print(f"[overlay] not attached: {_e}")
     # Agent runs cut off by a restart become paused, so "continue" picks them back up (Phase 2)
     try:
         from modules import autonomous_queue
