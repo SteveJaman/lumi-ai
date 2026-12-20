@@ -10,6 +10,13 @@ from modules import automation_stop as stop
 from modules import standing_rules as sr
 
 
+@pytest.fixture(autouse=True)
+def _workspace(tmp_path, monkeypatch):
+    """The write tool only reaches inside WORKSPACE_ROOT; point it at this test's temp folder."""
+    from modules import agent_tools
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+
+
 @pytest.fixture
 def db(tmp_path):
     return str(tmp_path / "rules.db")

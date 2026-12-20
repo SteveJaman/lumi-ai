@@ -3452,7 +3452,7 @@ class Prompter:
         rollback = None
         if preapproved and name in ac.sr.PATH_WRITE_TOOLS:
             rollback = aj.snapshot_file(run_id, (arguments or {}).get("path", "")) if (arguments or {}).get("path") else None
-        aj.record(run_id, name, arguments or {}, verdict["tier"], rollback)
+        aj.record(run_id, name, arguments or {}, verdict["tier"], None)   # rollback is on the snapshot row
         return (None, preapproved)
 
     async def _run_tool(self, name, arguments):

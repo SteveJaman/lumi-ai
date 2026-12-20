@@ -116,12 +116,24 @@ def _path_of(args: Dict[str, Any]) -> str:
     return str(args.get("path") or args.get("file") or args.get("filename") or "")
 
 
+def _resolve(path: str) -> Optional[str]:
+    """The real file the write tool would touch: the same resolver (agent_tools._safe_path), so a relative
+    path means the same place here as there. None when the tool would refuse it (it's outside the workspace)."""
+    try:
+        from modules import agent_tools
+        return os.path.normcase(os.path.realpath(agent_tools._safe_path(path)))
+    except Exception:
+        return None
+
+
 def _inside(path: str, folder: str) -> bool:
     if not path:
         return False
-    full = os.path.normpath(os.path.join(folder, path)) if not os.path.isabs(path) else os.path.normpath(path)
-    base = os.path.normpath(folder)
-    return full == base or full.startswith(base + os.sep)
+    target = _resolve(path)
+    if target is None:
+        return False
+    base = os.path.normcase(os.path.realpath(folder))
+    return target == base or target.startswith(base + os.sep)
 
 
 def _domain_of(args: Dict[str, Any]) -> str:

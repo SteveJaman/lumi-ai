@@ -11,6 +11,13 @@ from modules import standing_rules as sr
 from modules.prompter import Prompter
 
 
+@pytest.fixture(autouse=True)
+def _workspace(tmp_path, monkeypatch):
+    """The write tool only reaches inside WORKSPACE_ROOT; point it at this test's temp folder."""
+    from modules import agent_tools
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(sr, "DB_PATH", str(tmp_path / "rules.db"))
@@ -66,7 +73,8 @@ def test_write_under_a_rule_is_pre_approved_and_snapshotted(env):
     assert refusal is None and pre is True
     rows = aj.entries("test-run")
     assert rows and rows[-1]["tier"] == sr.PREAPPROVED_RULE
-    assert rows[-1]["rollback"]["kind"] == "restore_file"
+    snap = [r for r in rows if r["tool"] == "snapshot_file"]
+    assert snap and snap[-1]["rollback"]["kind"] == "restore_file"     # the undo lives on the snapshot row
 
 
 def test_write_outside_a_rule_still_asks(env):
@@ -97,6 +105,14 @@ def test_reads_are_not_journaled(env):
     p, _, _ = env
     gate(p, "read_file", {"path": "notes.txt"})
     assert aj.entries("test-run") == []
+
+
+def test_a_relative_path_that_escapes_the_rule_folder_is_not_pre_approved(env):
+    # the write tool resolves "lumi_output/../../b.md" from the workspace root: outside the rule folder
+    p, folder, tmp = env
+    sr.add_rule("write_file", "path_prefix", str(folder), "summaries")
+    refusal, pre = gate(p, "write_file", {"path": "lumi_output/../../b.md", "content": "x"})
+    assert refusal is None and pre is False
 
 
 def test_a_rule_for_one_folder_does_not_cover_a_path_escape(env):
