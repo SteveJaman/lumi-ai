@@ -3456,6 +3456,28 @@ class Prompter:
         return (None, preapproved)
 
     async def _run_tool(self, name, arguments):
+        # A call the user already declined in this harness turn is not asked again: the retry would
+        # pop a second approval card (declines count for nothing in the hook registry until the 2nd).
+        declined = getattr(self, "_declined_calls", None)
+        key = name + "|" + json.dumps(arguments or {}, sort_keys=True, default=str)
+        if declined is not None:
+            # a decline covers its target too: another tool (or a shell command) naming the same
+            # file or folder is not a way round the "no"
+            text = " ".join(str(v) for v in (arguments or {}).values())   # raw values: paths keep their slashes
+            targets = [t[len("target:"):] for t in declined if t.startswith("target:")]
+            if key in declined or any(t in text for t in targets):
+                return ("The user already said no to this in this task. Don't ask again, and don't try "
+                        "another tool for the same file: try a different step, or call task_fail for this "
+                        "task and say what you could not do.")
+        result = await self._run_tool_checked(name, arguments)
+        if declined is not None and str(result).startswith("The user declined"):
+            declined.add(key)
+            for v in (arguments or {}).values():
+                if isinstance(v, str) and ("/" in v or "\\" in v) and len(v) >= 3:   # a path, not a sentence
+                    declined.add("target:" + v)
+        return result
+
+    async def _run_tool_checked(self, name, arguments):
         refusal, preapproved = await self._policy_gate(name, arguments)
         if refusal:
             return refusal
@@ -4125,6 +4147,7 @@ class Prompter:
         activity_feed.run_started(latest_user_text)
         from modules import voice_handoff     # the Alt chord and "stop" can cancel this run (docs/voice-hotkey-mode.md)
         voice_handoff.begin()
+        self._declined_calls = set()           # declines this turn; cleared in the finally below
         self._journal_run_id = getattr(harness, "session_id", None) or "harness"
         try:
             res = await harness.run(latest_user_text, base_messages)
@@ -4133,6 +4156,7 @@ class Prompter:
             raise
         finally:
             self._harness = None
+            self._declined_calls = None
             voice_handoff.end()
         activity_feed.run_finished(res.termination_reason, res.final_text, res.steps, res.duration_s)
         print(f"{GRAY}[harness] session {res.session_id} ended: {res.termination_reason} "

@@ -364,11 +364,27 @@ def _safe(kind: str, query: str, fn: Callable):
         return None
 
 
+def _takeover_target(text: str) -> bool:
+    """True when the message names a bank/broker/sign-in/payment host or a login, code, CAPTCHA or
+    checkout step. Such a message gets no web search (modules/standing_rules.py holds the lists)."""
+    from modules import standing_rules as sr
+    low = " ".join(str(text or "").split()).lower()
+    if sr.is_takeover("lookup", {"text": low}):
+        return True
+    for host in re.findall(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", low):
+        if sr._blocked_domain(host):
+            return True
+    return False
+
+
 def lookup(text: str, *, wiki_fn: Callable = wikipedia, web_fn: Callable = bing,
            budget_s: Optional[float] = None, force: bool = False) -> Optional[Lookup]:
     """Blocking, at most budget_s. None when the message needs no lookup or nothing was found.
     force: search even if needs_lookup says no (the router sorted it as RESEARCH)."""
     if not _on("LUMI_LIVE_LOOKUP"):
+        return None
+    if _takeover_target(text):
+        print("\033[90m[Lookup] skipped: a bank, login, payment or code step (the policy gate)\033[0m")
         return None
     need = needs_lookup(text)
     if not need and force:

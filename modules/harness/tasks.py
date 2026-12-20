@@ -158,6 +158,19 @@ class TaskStore:
             self._save(data)          # validates; raises before writing on a bad graph
             return task
 
+    def find_same(self, description):
+        """An existing task with this description (case and spacing ignored) that is still
+        pending, running or done. None when there is none."""
+        key = " ".join(str(description or "").split()).casefold()
+        if not key:
+            return None
+        with self._lock:
+            for t in self._load()["tasks"]:
+                same = " ".join(str(t.get("description") or "").split()).casefold() == key
+                if same and t.get("status") in ("pending", "in_progress", "done"):
+                    return t
+        return None
+
     def park_open(self, keep=()):
         """Set every open task except `keep` (ids) aside as parked. Returns the ids parked."""
         keep = {_as_id(k) for k in keep}
@@ -304,6 +317,12 @@ def execute_task_tool(store, name, args):
             status = args.get("status") or None
             return json.dumps([_brief(t) for t in store.list(status)], ensure_ascii=False)
         if name == "task_add":
+            same = store.find_same(args.get("description"))
+            if same is not None:
+                return json.dumps({"exists": _brief(same),
+                                   "note": "This task is already on the list. Don't add it again: "
+                                           "work on it, then call task_complete with its id."},
+                                  ensure_ascii=False)
             deps = args.get("depends_on") or []
             if isinstance(deps, (str, int)):
                 deps = [deps]
