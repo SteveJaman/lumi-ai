@@ -87,6 +87,7 @@ async function toContent(action, args) {
 let windowBefore = 'normal'; // how the window was before full screen
 
 async function video(a) {
+  if (a.op === 'transcript') return toContent('transcript', {});
   if (a.op !== 'fullscreen' && a.op !== 'exit_fullscreen') return toContent('video', { op: a.op, value: a.value });
   // Pages may only go full screen on the user's own click, so Lumi makes the Firefox window full screen instead.
   const full = a.op === 'fullscreen';
@@ -99,9 +100,42 @@ async function video(a) {
   return res;
 }
 
+// Tabs of this window. Numbers come from the last "list", so a closed or moved tab is never guessed.
+let tabListIds = [];
+
+async function tabOp(a) {
+  const op = String(a.op || '');
+  if (op === 'list') {
+    const tabs = await browser.tabs.query({ currentWindow: true });
+    tabListIds = tabs.map((t) => t.id);
+    const text = tabs.map((t, i) => (i + 1) + '. ' + String(t.title || '').slice(0, 120) + (t.active ? ' (current)' : '')).join('\n');
+    return { ok: true, title: '', url: '', text, note: tabs.length + ' tabs open.' };
+  }
+  if (op === 'reload' || op === 'forward') {
+    const tabId = await activeTabId();
+    if (op === 'reload') await browser.tabs.reload(tabId); else await browser.tabs.goForward(tabId);
+    await sleep(150);
+    await waitForLoad(tabId);
+    return tabInfo(tabId);
+  }
+  const n = Number(a.n);
+  if (!Number.isInteger(n) || n < 1 || n > tabListIds.length) {
+    throw new Error('Ask Lumi to list the tabs first, then pick a number from that list.');
+  }
+  const tabId = tabListIds[n - 1];
+  if (op === 'switch') { await browser.tabs.update(tabId, { active: true }); return tabInfo(tabId); }
+  if (op === 'close') {
+    await browser.tabs.remove(tabId);
+    tabListIds = tabListIds.filter((x) => x !== tabId);
+    return { ok: true, note: 'Closed tab ' + n + '.' };
+  }
+  throw new Error('Unknown tab action.');
+}
+
 async function runCommand(cmd) {
   const a = cmd.args || {};
   switch (cmd.action) {
+    case 'tab': return tabOp(a);
     case 'open': return openUrl(a.url);
     case 'search': return openUrl('https://duckduckgo.com/html/?q=' + encodeURIComponent(String(a.query || '')));
     case 'read': return toContent('read', {});
@@ -131,6 +165,10 @@ function shape(id, r, error) {
     note: (r && r.note) || '',
     elements: Array.isArray(r && r.elements) ? r.elements : []
   };
+  // Video transcript data (chapters, caption address) and the playback position, for the Python side.
+  if (r && Array.isArray(r.chapters)) out.chapters = r.chapters.slice(0, 60);
+  if (r && typeof r.caption_url === 'string') out.caption_url = r.caption_url.slice(0, 1000);
+  if (r && typeof r.position === 'number') out.position = r.position;
   const err = error || (r && r.ok === false ? (r.error || 'Failed') : '');
   if (err) { out.ok = false; out.error = err; }
   // Lumi takes at most 16 KB, and pages can have hundreds of links: keep the first ones that fit.

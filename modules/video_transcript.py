@@ -90,3 +90,21 @@ def find_jump(query: str, chapters: Optional[Iterable[Dict]] = None,
             return {"seek": seek, "source": "caption", "matched": text[:120],
                     "say": f"Jumping to that part at {_hms(seek)}."}
     return None
+
+
+def parse_json3(body) -> List[Dict]:
+    """Caption lines from a YouTube json3 caption file: [{"start": seconds, "text"}], in order.
+    The file is page data: anything that is not the expected shape is skipped."""
+    events = body.get("events") if isinstance(body, dict) else None
+    out: List[Dict] = []
+    for ev in events if isinstance(events, list) else []:
+        if not isinstance(ev, dict) or not isinstance(ev.get("segs"), list):
+            continue
+        text = " ".join("".join(str(s.get("utf8", "")) for s in ev["segs"] if isinstance(s, dict)).split())
+        try:
+            start = float(ev.get("tStartMs")) / 1000.0
+        except (TypeError, ValueError):
+            continue
+        if text and start >= 0:
+            out.append({"start": start, "text": text[:200]})
+    return out

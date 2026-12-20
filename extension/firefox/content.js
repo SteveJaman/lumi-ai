@@ -250,6 +250,41 @@
     if (!on) madeTheater = false;
   }
 
+  // A global from the page's own inline script (ytInitialData, ytInitialPlayerResponse), read as data.
+  function pageData(name) {
+    for (const s of Array.from(document.querySelectorAll("script"))) {
+      const t = s.textContent || "";
+      if (t.indexOf(name + " = ") < 0) continue;
+      const j = extractAssignedJson(t, name);
+      if (j) return j;
+    }
+    return null;
+  }
+
+  // Chapters and the caption file's address. The add-on's background script fetches the captions
+  // and matches the request; nothing here changes the page.
+  function transcript() {
+    if (!onYouTube()) return { ok: false, error: "Lumi can only read chapters and captions on YouTube." };
+    const chapters = findChapters(pageData("ytInitialData") || {});
+    const captionUrl = captionTrackUrl(pageData("ytInitialPlayerResponse") || {});
+    return {
+      ok: true,
+      title: document.title.replace(/\s*-\s*YouTube\s*$/, ""),
+      url: location.href,
+      chapters,
+      caption_url: captionUrl,
+      note: chapters.length ? chapters.length + " chapters." : (captionUrl ? "No chapters; captions only." : "No chapters or captions on this page.")
+    };
+  }
+
+  // Turns captions on or off with the player's own button, the same click a viewer makes.
+  function setCaptions(on) {
+    const b = document.querySelector(".ytp-subtitles-button");
+    if (!b || b.getAttribute("aria-disabled") === "true") return "There are no captions for this video.";
+    if ((b.getAttribute("aria-pressed") === "true") !== on) b.click();
+    return "";
+  }
+
   async function video(op, value) {
     const v = mainVideo();
     if (!v) return { ok: false, error: "There is no video on this page that Lumi can control." };
@@ -265,6 +300,8 @@
     else if (op === "mute") v.muted = true;
     else if (op === "unmute") v.muted = false;
     else if (op === "volume") { v.volume = value / 100; if (value > 0) v.muted = false; }
+    else if (op === "rate") v.playbackRate = Math.min(3, Math.max(0.25, value));
+    else if (op === "captions") error = setCaptions(value === 1);
     else if (op === "theater") {
       // The closest to full screen a page allows without the user's own click.
       theater(true);
@@ -280,7 +317,7 @@
     if (op === "play" && v.paused && !v.ended) return { ok: false, error: "The video is still paused; it did not start." };
     if (op === "pause" && !v.paused) return { ok: false, error: "The video is still playing; it did not pause." };
     if ((op === "unmute" || op === "volume") && wasPlaying && v.paused) return { ok: false, error: BLOCKED };
-    return { ok: true, note: videoNote(v) };
+    return { ok: true, note: videoNote(v), position: Math.round(v.currentTime * 10) / 10, url: location.href };
   }
 
   function videoKey(href) {
@@ -313,6 +350,7 @@
         case "type": return Promise.resolve(type(args.n, args.text));
         case "scroll": return Promise.resolve(scroll(args.direction, args.amount));
         case "video": return video(args.op, args.value);
+        case "transcript": return Promise.resolve(transcript());
         case "like": return like(args.url);
         default: return undefined;
       }
