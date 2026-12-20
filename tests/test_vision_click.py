@@ -36,6 +36,8 @@ def on(monkeypatch):
     clicks = []
     monkeypatch.setattr(vc, "click_at", lambda x, y: clicks.append((x, y)))
     monkeypatch.setattr(vc, "_look", lambda target, model: ((100, 200, 40, 20), (0, 0)))
+    from modules import dpi_map
+    monkeypatch.setattr(dpi_map, "process_awareness", lambda: dpi_map.PER_MONITOR_AWARE)
     yield clicks
     HALT["on"] = False
     automation_stop.clear()

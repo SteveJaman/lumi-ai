@@ -3,8 +3,17 @@
 import pytest
 from types import SimpleNamespace
 
+from modules import automation_stop
 from modules import voice_hotkey as vh
 from modules.voice_hotkey import ChordDetector, VoiceHotkey, LEFT_ALT, RIGHT_ALT
+
+
+@pytest.fixture(autouse=True)
+def _clear_halt_after_each_test():
+    # Ctrl+Alt+M and double Esc call automation_stop.halt(), a process-wide flag. Clear it so a later test
+    # file (e.g. the everyday tools) doesn't start halted.
+    yield
+    automation_stop.clear()
 
 
 def fire(det, *presses):

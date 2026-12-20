@@ -33,6 +33,7 @@ MODEL_ENV = "LUMI_VISION_ACTOR_MODEL"
 DEFAULT_MODEL = "qwen3.5:9b"          # the same vision model Circle-to-Ask uses (LUMI_LASSO_MODEL)
 OLLAMA = "http://127.0.0.1:11434"
 LOOK_TIMEOUT_S = 120.0
+MODEL_MAX_SIDE = 1280         # the longer side the model sees; boxes map back by the exact ratio
 CLICK_TIMEOUT_S = 10.0
 CONFIRM_TOOLS = {"vision_click"}
 TASKS = {"vision_click": "Clicking on the screen"}
@@ -81,15 +82,29 @@ def swap_to(model: str) -> List[str]:
 
 
 # ---------------------------------------------------------------- screen, locate, click
-def capture() -> Tuple[bytes, int, int, int, int]:
-    """The primary screen as PNG, in memory only: (png, left, top, width, height)."""
+def capture() -> Tuple[bytes, Tuple[int, int], Tuple[int, int], Tuple[int, int]]:
+    """Every monitor as one image, in memory only. Returns (png_for_model, sent_size, captured_size, origin).
+
+    sct.monitors[0] is the virtual screen (all monitors, origin may be negative). The model gets a copy
+    scaled to MODEL_MAX_SIDE; dpi_map maps its answer back with the exact ratio. Physical pixels, because
+    the process is per-monitor DPI aware (checked before this runs).
+    """
+    import io
     import mss
-    import mss.tools
+    from PIL import Image
+    from modules import dpi_map
     with mss.mss() as sct:
-        mon = sct.monitors[1]
-        shot = sct.grab(mon)
-        png = mss.tools.to_png(shot.rgb, shot.size)
-        return png, int(mon["left"]), int(mon["top"]), int(shot.size[0]), int(shot.size[1])
+        virt = sct.monitors[0]
+        shot = sct.grab(virt)
+        captured = (int(shot.size[0]), int(shot.size[1]))
+        origin = (int(virt["left"]), int(virt["top"]))
+        img = Image.frombytes("RGB", captured, shot.rgb)
+    sent = dpi_map.model_size(captured[0], captured[1], MODEL_MAX_SIDE)
+    if sent != captured:
+        img = img.resize(sent)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue(), sent, captured, origin
 
 
 PROMPT = ("Find this on the screenshot: {target}. Reply with only JSON, the box in image pixels: "
@@ -121,16 +136,20 @@ def locate(png: bytes, target: str, model: str) -> Optional[Tuple[int, int, int,
 
 
 def _look(target: str, model: str) -> Optional[Tuple[Tuple[int, int, int, int], Tuple[int, int]]]:
-    """Blocking: one model loaded, the screen captured, the target located. Box is absolute screen px."""
+    """Blocking: one model loaded, the screen captured, the target located.
+
+    Returns (box in absolute physical screen pixels, centre-to-click point source), or None.
+    """
+    from modules import dpi_map
     swap_to(model)
     if automation_stop.halted():
         return None
-    png, left, top, _w, _h = capture()
+    png, sent, captured, origin = capture()
     box = locate(png, target, model)
     if box is None:
         return None
-    x, y, w, h = box
-    return (x + left, y + top, w, h), (left, top)
+    screen_box = dpi_map.to_screen(box, sent, captured, origin)
+    return screen_box, origin
 
 
 def click_at(x: int, y: int) -> None:
@@ -157,6 +176,11 @@ async def run_tool(name: str, args: Dict[str, Any], ctx) -> str:
         return "Stopped: Lumi was halted (Ctrl+Alt+M or double Esc). Nothing was clicked."
     if automation_stop.should_yield():
         return "Not now: Gaming Mode is on or a game is in front."
+    from modules import dpi_map
+    if dpi_map.process_awareness() != dpi_map.PER_MONITOR_AWARE:
+        # Captures and clicks would be in different coordinate spaces. Never click blind.
+        return ("Error: vision clicks need per-monitor DPI awareness, set at startup. "
+                "Restart Lumi with LUMI_VISION_ACTOR=1 set.")
     if vision_actor.decide(target) == sr.USER_TAKEOVER:
         return "A person needs to do this step."
     model = os.getenv(MODEL_ENV, DEFAULT_MODEL).strip() or DEFAULT_MODEL
