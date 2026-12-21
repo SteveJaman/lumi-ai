@@ -271,7 +271,9 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-ac
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; margin-bottom: 16px;
 }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act > :not(.act-card),
-html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-result { grid-column: 1 / -1; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-result,
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card:first-child,
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card.hx { grid-column: 1 / -1; }   /* Agent activity and Holodex span the row */
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell #dash-activity .act-row { gap: 16px; }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .cast { gap: 12px; padding-bottom: 4px; }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .cast-card {
@@ -473,3 +475,286 @@ html[data-lumi-theme="default"][data-surface="island"] .island {
   backdrop-filter: blur(20px) saturate(1.2);
   -webkit-backdrop-filter: blur(20px) saturate(1.2);
 }
+
+/* ── Chat page: hero banner, persona switch and right rail (web/chat_rail.js) ─────────
+   The chat column in the middle, the night-skyline banner over it (framed on whoever is in
+   the chat), and on wide screens a rail with who you're talking to, what she's doing (real
+   voice levels), places to go and the parts she runs on. */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .page.chat-page { flex-direction: row; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .page.chat-page > .chat-wrap { flex: 1; min-width: 0; }
+
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero {
+  display: block; position: relative; z-index: 1; flex: none;
+  height: clamp(150px, 27vh, 290px); margin: 14px max(16px, calc((100% - var(--lumi-chat-col) - 120px) / 2)) 0;
+  border-radius: 20px; overflow: hidden; isolation: isolate;
+  background: #0B1220; box-shadow: var(--lumi-float);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero[hidden] { display: none; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-art {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% 42%;
+  transition: object-position .7s var(--ease-out);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero[data-mode="duo"] .chat-hero-art { object-position: 50% 40%; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero[data-mode="shadow"] .chat-hero-art { object-position: 70% 40%; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(6,10,21,.78) 0%, rgba(6,10,21,.35) 38%, transparent 62%),
+              linear-gradient(0deg, rgba(6,10,21,.55), transparent 45%);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-card {
+  position: absolute; z-index: 1; left: 24px; bottom: 22px; max-width: min(360px, 46%);
+  padding: 16px 18px; border-radius: 16px;
+  background: rgba(10, 16, 30, .58); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(185, 241, 250, .14); color: #E6EEF8;
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-title { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-line { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: #B6C3D6; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-hide {
+  position: absolute; z-index: 1; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: rgba(10,16,30,.5); color: #E6EEF8; font-size: 18px; line-height: 1; cursor: pointer; opacity: .7;
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-hide:hover,
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-hide:focus-visible { opacity: 1; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-show {
+  display: inline-flex; margin-left: auto; border: 0; background: none; color: var(--text-mute); font-size: 12px; cursor: pointer;
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-show[hidden] { display: none; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-show:hover { color: var(--text); }
+@media (max-height: 640px), (max-width: 760px) {
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero { height: 110px; }
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-line { display: none; }
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-title { font-size: 17px; }
+}
+
+/* Rail */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-rail {
+  flex: none; width: 320px; flex-direction: column; gap: 14px; padding: 16px 16px 20px;
+  overflow-y: auto; border-left: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 82%, var(--bg-elev));
+}
+@media (min-width: 1280px) {
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-rail { display: flex; }
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-h { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--text-dim); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-card { padding: 14px; border-radius: 16px; background: var(--bg-elev); box-shadow: var(--lumi-card-lift); }
+
+/* who: two portrait cards with a Both pill between */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-who { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona {
+  position: relative; padding: 0; height: 96px; border-radius: 14px; overflow: hidden; cursor: pointer;
+  border: 2px solid transparent; background: var(--bg-inset); opacity: .55; filter: saturate(.6);
+  transition: opacity var(--duration-base) var(--ease-standard), filter var(--duration-base), border-color var(--duration-base);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona-name {
+  position: absolute; right: 8px; bottom: 6px; font-size: 13px; font-weight: 650; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.7);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona:hover { opacity: .85; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona[aria-pressed="true"] { opacity: 1; filter: none; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona[data-mode="lumi"][aria-pressed="true"] { border-color: var(--persona-lumi); box-shadow: 0 0 18px -4px color-mix(in srgb, var(--persona-lumi) 60%, transparent); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-persona[data-mode="shadow"][aria-pressed="true"] { border-color: var(--persona-lux); box-shadow: 0 0 18px -4px color-mix(in srgb, var(--persona-lux) 60%, transparent); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-both {
+  border: 0; border-radius: 999px; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+  background: var(--lumi-tone); color: var(--text-mute);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-both[aria-pressed="true"] {
+  color: #0B1220; background: linear-gradient(90deg, var(--persona-lumi), var(--persona-lux));
+}
+html[data-lumi-theme="default"][data-surface="web"] body:has(#duo-bar[hidden]) #app-shell .rail-who { display: none; }
+
+/* now: face, name, presence, the live wave */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-top { display: flex; gap: 12px; align-items: center; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-face {
+  width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none;
+  box-shadow: 0 0 0 2px var(--persona-lumi), 0 0 16px -2px color-mix(in srgb, var(--persona-lumi) 55%, transparent);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now[data-persona="shadow"] .rail-now-face {
+  box-shadow: 0 0 0 2px var(--persona-lux), 0 0 16px -2px color-mix(in srgb, var(--persona-lux) 55%, transparent);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-text { min-width: 0; flex: 1; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-name { font-size: 16px; font-weight: 650; color: var(--text); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-presence { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent); white-space: nowrap; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-presence::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-presence:is([data-state="busy"], [data-state="processing"], [data-state="loading"], [data-state="connecting"]) { color: #F0B35A; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-presence:is([data-state="muted"], [data-state="disconnected"]) { color: var(--text-mute); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now-mood { margin-top: 3px; font-size: 12px; color: var(--text-mute); text-transform: none; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-wave { display: flex; align-items: center; gap: 3px; height: 34px; margin-top: 12px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-wave span {
+  flex: 1; height: 100%; border-radius: 2px; transform: scaleY(.08); transform-origin: center;
+  background: linear-gradient(180deg, var(--persona-lumi-ice), var(--persona-lumi)); opacity: .85;
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-now[data-persona="shadow"] .rail-wave[data-who="her"] span { background: linear-gradient(180deg, var(--persona-lux-rose), var(--persona-lux)); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-wave[data-who="you"] span { background: linear-gradient(180deg, #E6EEF8, var(--persona-lumi-ice)); }
+
+/* places */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tile {
+  position: relative; height: 78px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--bg-inset);
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--duration-slow) var(--ease-out); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,10,21,.78), transparent 60%); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tile span { position: absolute; z-index: 1; left: 9px; bottom: 7px; font-size: 12.5px; font-weight: 600; color: #fff; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tile:hover img { transform: scale(1.06); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tool {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--bg-elev); color: var(--text-dim); font-size: 11.5px; font-weight: 550;
+}
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tool:hover { background: var(--bg-hover); color: var(--text); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-tool-icon svg { width: 20px; height: 20px; color: var(--accent); }
+
+/* health */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-health { margin-top: auto; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-part { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-part-label { flex: 1; color: var(--text-dim); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-part-val { color: var(--text-mute); font-size: 12px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-mute); opacity: .5; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-dot[data-state="ready"] { background: #3DDC97; opacity: 1; box-shadow: 0 0 8px #3DDC9799; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-dot[data-state="error"] { background: var(--live); opacity: 1; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-dot[data-state="loading"] { background: #F0B35A; opacity: 1; }
+
+/* the Lumi / Duo / Lux switch sits under the composer, like the concept's persona chips */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-page .chat-wrap > .duo-bar { order: 10; padding-top: 0 !important; padding-bottom: 12px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-status, .chat-attachments, .chat-input) { order: 9; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-bg, .chat-hero, .chat-channels, .chat-scroll-wrap) { order: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell :is(.chat-hero-art, .rail-tile img, .rail-persona) { transition: none; }
+}
+
+/* With the rail showing, the round buttons sit at the chat column's right edge, not over the rail */
+@media (min-width: 1280px) {
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .gx-dock:not([style*="left"]) { right: calc(320px + 18px) !important; }
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .notices-toggle { right: calc(320px + 22px); }
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .notices { right: calc(320px + 16px); }
+}
+
+/* ══ Revamp (concept boards, Dec 2026): a bolder shell ═════════════════════════════════
+   Bigger wordmark and nav, "Message Lumi", your channels, a Lumi / Both / Lux switch at the
+   sidebar's foot (web/shell_revamp.js), an art banner behind each main page's header, and
+   cards with a faint mint edge. */
+@media (min-width: 761px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) { --ds-side-w: 272px; }
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-logo { width: 44px !important; height: 44px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-name {
+  font-size: 26px !important; font-weight: 650 !important; letter-spacing: .12em !important; text-transform: uppercase !important; line-height: 1;
+  background: linear-gradient(100deg, #E6EEF8 10%, var(--persona-lumi-ice) 55%, var(--persona-lumi)); -webkit-background-clip: text; background-clip: text; color: transparent !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .brand-name {
+  background: linear-gradient(100deg, #0F1D2B 10%, var(--accent)); -webkit-background-clip: text; background-clip: text;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-sub { margin-top: 4px; font-size: 12px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item {
+  min-height: 44px !important; font-size: 15px !important; gap: 14px !important; border-radius: 14px !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item svg { width: 21px !important; height: 21px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)) !important;
+}
+
+/* Message Lumi */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 44px; margin: 4px 0 16px;
+  border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 0 22px -10px var(--accent);
+  transition: background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk svg { width: 18px; height: 18px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: 0 0 26px -8px var(--accent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Channels */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-recent { display: block; margin: 14px 0 0; padding-top: 14px; box-shadow: 0 -1px 0 var(--lumi-glass-edge); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-recent[hidden] { display: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-h { margin: 0 12px 6px; font-size: 12px; font-weight: 500; color: var(--text-mute); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--text-dim); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel:hover { background: var(--lumi-tone); color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel.is-active { color: var(--text); background: var(--lumi-tone); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-hash {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font-weight: 700; font-size: 12px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Lumi / Both / Lux */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 999px; background: var(--lumi-tone);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: none; color: var(--text-mute); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; opacity: .7; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn:hover { color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[aria-pressed="true"] { color: var(--text); background: var(--bg-elev); box-shadow: var(--lumi-card-lift); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[aria-pressed="true"] img { opacity: 1; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="lumi"][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--persona-lumi); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="shadow"][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--persona-lux); color: var(--persona-lux-rose); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="duo"][aria-pressed="true"] { color: #0B1220; background: linear-gradient(90deg, var(--persona-lumi), var(--persona-lux)); }
+
+/* collapsed rail and phones: the extras step aside */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body.ds-collapsed #app-shell :is(.shell-recent, .shell-who) { display: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body.ds-collapsed #app-shell .shell-talk { width: 44px; padding: 0; margin: 4px auto 16px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body.ds-collapsed #app-shell .shell-talk span { display: none; }
+@media (max-width: 760px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.shell-talk, .shell-recent, .shell-who) { display: none; }
+}
+
+/* Page banners: the scene behind the header, the title on its dark side */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 210px;
+  margin: 16px max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)) 0;
+  padding: 28px 32px 28px !important; border-radius: 22px; align-items: flex-end;
+  background: #0B1220 var(--banner) 70% 30% / cover no-repeat !important;
+  box-shadow: var(--lumi-float);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(6,10,21,.86) 0%, rgba(6,10,21,.55) 34%, rgba(6,10,21,0) 62%),
+              linear-gradient(0deg, rgba(6,10,21,.5), transparent 50%);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title {
+  color: #F2F7FC !important; font-size: 36px !important; line-height: 42px; text-shadow: 0 2px 18px rgba(0,0,0,.45);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-sub { color: #C3D0E0 !important; max-width: 46ch; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .btn {
+  background: rgba(10,16,30,.55) !important; color: #E6EEF8 !important; backdrop-filter: blur(10px);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip + .page .page-header.has-banner,
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip ~ .page .page-header.has-banner { margin-top: 8px; }
+@media (max-width: 760px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner { min-height: 150px; margin: 10px 10px 0; padding: 18px !important; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: 26px !important; line-height: 30px; }
+}
+
+/* cards: a faint mint edge and a breath of colour, as in the boards */
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell :is(.card, .act-card, .rail-card, .cast-card) {
+  border: 1px solid rgba(92, 242, 210, .09) !important;
+  background-image: linear-gradient(160deg, rgba(92, 242, 210, .045), transparent 45%) !important;
+}
+
+/* Studio's launch row (web/shell_revamp.js decoratePage) */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: var(--bg-elev);
+  border: 1px solid rgba(92, 242, 210, .12); box-shadow: var(--lumi-card-lift);
+  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card:hover { border-color: rgba(92, 242, 210, .4); box-shadow: 0 0 28px -12px var(--persona-lumi); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card img { width: 100%; aspect-ratio: 1.9; object-fit: cover; display: block; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px 18px; flex: 1; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-body h3 { margin: 0; font-size: 20px; font-weight: 650; color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-body p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; color: var(--text-dim); flex: 1; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go {
+  align-self: stretch; min-height: 40px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

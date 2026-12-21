@@ -33,6 +33,8 @@ import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
+import * as chatRail from './chat_rail.js';
+import * as shell from './shell_revamp.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -317,11 +319,26 @@ function primaryOf(view) {
 }
 
 // Section strip: the secondary views of the open primary destination, current one highlighted.
+// Pages fill #main-content with main.innerHTML = `...`, which would wipe a strip mounted before
+// them; an observer puts it back as the first child whenever a page re-renders.
+let _strip = null, _stripObserver = null;
+function keepStripFirst(main) {
+  if (_stripObserver) return;
+  _stripObserver = new MutationObserver(() => {
+    if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
+    shell.decorateHeader(main, state.view);
+    shell.decoratePage(main, state.view, { navigate, canSee: (id) => visibleNav().some((n) => n.id === id) });
+  });
+  _stripObserver.observe(main, { childList: true });
+}
 function mountSectionStrip(main) {
+  _strip = null;
   const prim = primaryOf(state.view);
   if (!PRIMARY_OWNS[prim]) return;
   _lastPrimary = prim;
-  const shown = visibleNav().filter(n => PRIMARY_OWNS[prim].includes(n.id) && !UTILITY_VIEWS.includes(n.id));
+  if (state.view === 'chat') return;      // the chat fills the page and has its own Lumi / Duo / Lux bar
+  const vis = visibleNav();          // in the destination's own order: its main page first
+  const shown = PRIMARY_OWNS[prim].map(id => vis.find(n => n.id === id)).filter(n => n && !UTILITY_VIEWS.includes(n.id));
   if (shown.length < 2) return;
   const strip = document.createElement('nav');
   strip.className = 'section-strip';
@@ -331,12 +348,14 @@ function mountSectionStrip(main) {
     b.type = 'button';
     b.className = 'section-strip-item' + (n.id === state.view ? ' active' : '');
     b.dataset.section = n.id;
-    b.textContent = n.label;
+    b.textContent = PRIMARY_LABELS[n.id] || n.label;
     if (n.id === state.view) b.setAttribute('aria-current', 'page');
     b.addEventListener('click', () => navigate(n.id));
     strip.appendChild(b);
   }
-  main.appendChild(strip);
+  _strip = strip;
+  main.prepend(strip);
+  keepStripFirst(main);
 }
 
 function visibleNav() {
@@ -358,6 +377,7 @@ function showShell() {
   places.setUser(state.user?.username);
   registerPages();
   renderNav();
+  mountShell();
 
   navigate(state.view, true);
   startStatusPolling();
@@ -1026,6 +1046,8 @@ async function startStatusPolling() {
 
       // Sidebar pills react to boot state on every poll
       if (s.boot) updateStatusPills(s.boot);
+      if (_chatRail) _chatRail.update(s);
+      refreshShell();
 
       const uiSlice = {
         thinking_level: s.thinking_level || null,
@@ -1134,7 +1156,39 @@ const CHANNEL_HELP = {
   gaming: 'Games and banter',
 };
 
+/* The shell (web/shell_revamp.js): Message Lumi, the channels and the Lumi / Both / Lux switch
+   in the sidebar. They act through the same calls the chat page uses. */
+let _shell = null;
+function mountShell() {
+  _shell = shell.mountSidebar({
+    navigate,
+    focusChat: () => {
+      if (state.view !== 'chat') navigate('chat');
+      setTimeout(() => { const i = $('#chat-input'); if (i) i.focus(); }, 120);
+    },
+    openChannel: async (name) => {
+      if (!_channels) await loadChannels();
+      await switchChannel(name);
+      if (state.view !== 'chat') navigate('chat');
+      refreshShell();
+    },
+    setMode: async (id) => {
+      await setPersona(id);
+      state.status = { ...(state.status || {}), chat_mode: id };
+      refreshShell();
+    },
+  });
+  if (!_channels) loadChannels();
+  refreshShell();
+}
+function refreshShell() {
+  // On the chat page its own switch is the newest word; elsewhere the last status poll.
+  const mode = state.view === 'chat' && $('#duo-bar') ? chatMode : ((state.status && state.status.chat_mode) || chatMode);
+  if (_shell) _shell.refresh({ view: state.view, channels: _channels, mode });
+}
+
 function renderChannels() {
+  refreshShell();
   const bar = $('#chat-channels');
   if (!bar || !_channels) return;
   bar.replaceChildren();
@@ -1296,6 +1350,8 @@ function render() {
   document.body.classList.toggle('view-claude', state.view === 'claude');   // the page replaces the floating panel
   document.body.classList.toggle('view-chat', state.view === 'chat');       // the quick dock moves above Send
   mountSectionStrip(main);
+  keepStripFirst(main);           // also gives each page header its banner
+  refreshShell();
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
@@ -1726,6 +1782,7 @@ function drawDuoBar(shadow, personaMode) {
   const custom = personaMode && PERSONAS.has(personaMode) ? PERSONAS.get(personaMode) : null;
   if (custom) shadow = { ...shadow, mode: 'lumi' };
   chatMode = custom ? custom.id : shadow.mode;
+  refreshShell();
   // Lux's slot in the VTube Studio fallback (web/vts-fallback.js) follows who's in the chat.
   window.dispatchEvent(new CustomEvent('lumi:chatmode', { detail: { mode: custom ? 'lumi' : shadow.mode } }));
   drawPersonaButtons(chatMode);
@@ -1774,6 +1831,27 @@ async function setupDuoBar() {
   await loadDuo();
   // Your personas' names and colours arrive after the first draw: redraw their lines.
   if (state.history.some((m) => m.speaker && m.speaker !== 'shadow')) renderChat();
+}
+
+/* The hero banner and right rail around the chat (web/chat_rail.js); the default theme shows
+   them, other themes hide them. They follow the chat's Lumi / Duo / Lux switch. */
+let _chatRail = null;
+function mountChatExtras(main) {
+  const page = main.querySelector('.page');
+  const wrap = main.querySelector('.chat-wrap');
+  if (!page || !wrap) return;
+  page.classList.add('chat-page');
+  const hero = chatRail.mountHero(wrap, { hostName: state.host?.name || '' });
+  const rail = chatRail.mountRail(page, {
+    icons: ICONS, navigate,
+    canSee: (id) => visibleNav().some((n) => n.id === id),
+    socket: () => lumiUi.socket(),
+  });
+  rail.update(state.status || {});
+  _chatRail = rail;
+  const stop = chatRail.followMode((m) => { hero.setMode(m); rail.setMode(m); });
+  const prev = _pageTeardown;
+  _pageTeardown = () => { stop(); rail.teardown(); if (_chatRail === rail) _chatRail = null; if (prev) prev(); };
 }
 
 async function renderChatView(main) {
@@ -1847,6 +1925,7 @@ async function renderChatView(main) {
 
   $('#chat-host').textContent = `as ${state.host?.name || ''}`;
   setupDuoBar();
+  mountChatExtras(main);
   updateThinkingChip();
   updateTypingIndicator();
 
@@ -3032,7 +3111,7 @@ async function renderDashboard(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Dashboard</div>
+          <div class="page-title">Home</div>
           <div class="page-sub">What Lumi is doing, what's coming up, and who's live.</div>
         </div>
         <button class="btn btn-sm" id="dash-refresh">Refresh</button>

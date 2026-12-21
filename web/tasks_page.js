@@ -87,7 +87,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('div', 'page-title', 'Tasks'),
+  titles.append(el('div', 'page-title', 'Activity'),
     el('div', 'page-sub', "Background tasks Lumi works on while you do something else. She only reads (search, pages, memory); anything that writes or sends asks you first."));
   header.append(titles);
   const body = el('div', 'page-scroll');

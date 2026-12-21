@@ -69,3 +69,40 @@ def test_no_nav_entry_was_removed():
                  "robinhood", "games", "stream", "stage", "personas", "persona", "voice", "hotkeys",
                  "instant", "memory", "models", "integrations", "pipeline", "settings"):
         assert want in nav, want
+
+
+def test_chat_rail_uses_real_state_and_its_art_ships():
+    import re
+    rail = read("web", "chat_rail.js")
+    app = read("web", "app.js")
+    assert "import * as chatRail from './chat_rail.js';" in app
+    assert "mountChatExtras(main);" in app and "if (_chatRail) _chatRail.update(s);" in app
+    assert "sock.on('voice_state', onVoice)" in rail and "sock.off('voice_state', onVoice)" in rail
+    for key in ("'tts'", "'mic'", "'vts'", "'memory'"):                # the /api/status boot block
+        assert key in rail
+    for art in re.findall(r"'([a-z-]+\.webp)'", rail):
+        assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
+    for view in re.findall(r"view: '([a-z]+)'", rail):                  # every tile goes somewhere real
+        assert view in _nav_ids(app), view
+    assert ".chat-hero, .chat-hero-show, .chat-rail { display: none; }" in read("web", "style.css")
+
+
+def test_section_strip_survives_pages_that_replace_main():
+    app = read("web", "app.js")
+    assert "main.prepend(strip);" in app and "keepStripFirst(main);" in app
+    assert "if (state.view === 'chat') return;" in app
+
+
+def test_shell_revamp_is_wired_and_its_art_ships():
+    import re
+    app = read("web", "app.js")
+    shell = read("web", "shell_revamp.js")
+    assert "import * as shell from './shell_revamp.js';" in app
+    assert "mountShell();" in app and "shell.decorateHeader(main, state.view);" in app
+    assert "await switchChannel(name);" in app and "await setPersona(id);" in app    # the real calls
+    for art in re.findall(r"'([a-z-]+\.webp)'", shell):
+        assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
+    nav = _nav_ids(app)
+    for view in re.findall(r"view: '([a-z]+)'", shell):
+        assert view in nav, view
+    assert ".shell-talk, .shell-recent, .shell-who { display: none; }" in read("web", "style.css")
