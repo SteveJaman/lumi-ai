@@ -117,6 +117,12 @@ def mode() -> str:
     return shadow.mode()
 
 
+def mode_for_status() -> str:
+    """The one chat-mode value /api/status reports: your persona's id if it has the chat,
+    else lumi / duo / shadow. Read only; same resolution as mode()."""
+    return mode()
+
+
 def reply_speaker() -> str:
     """The `speaker` a chat reply's history entry gets: "shadow" for Lux, your persona's id, or ""."""
     from modules import shadow

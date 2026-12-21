@@ -172,10 +172,10 @@ else:
 
 
 def _chat_mode() -> str:
-    """Who's in the chat: "lumi", "duo" or "shadow" (Lux) (modules/shadow.mode)."""
+    """Who's in the chat: "lumi", "duo", "shadow" (Lux) or a custom persona's id (modules/personas.mode_for_status)."""
     try:
-        from modules import shadow
-        return shadow.mode()
+        from modules import personas
+        return personas.mode_for_status()
     except Exception:
         return "lumi"
 

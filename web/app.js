@@ -1268,6 +1268,17 @@ function render() {
     case 'integrations': return renderIntegrations(main);
     case 'stream':       return renderStream(main);
     case 'settings':     return renderSettings(main);
+    case 'hotkeys':
+    case 'instant':      _settingsState.activeTab = state.view; return renderSettings(main);
+    default: {
+      const box = document.createElement('div');
+      box.className = 'page';
+      const msg = document.createElement('div');
+      msg.className = 'integration-empty';
+      msg.textContent = `This page isn't available yet (${String(state.view)}).`;
+      box.appendChild(msg);
+      main.appendChild(box);
+    }
   }
 }
 
@@ -7186,6 +7197,10 @@ const SETTINGS_TABS = [
     desc: 'Where Lumi thinks: local models, Cloud Escalation and Gaming Mode.' },
   { id: 'devices', label: 'Devices', icon: _SI('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
     desc: 'Lumi Island on this PC and on your other devices.' },
+  { id: 'hotkeys', label: 'Hotkeys', icon: _SI('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+    desc: 'Global keyboard shortcuts for Lumi.' },
+  { id: 'instant', label: 'Instant control', icon: _SI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+    desc: 'Spoken commands that run without a model call.' },
   { id: 'security', group: 'System', label: 'Security', icon: _SI('<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>'),
     desc: 'Signed-in sessions and your password.' },
   { id: 'advanced', label: 'Advanced', icon: _SI('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
