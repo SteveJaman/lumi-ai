@@ -340,3 +340,14 @@ def test_mute_still_wins_over_push_to_talk(monkeypatch):
     mic.is_listening = False
     mic.signals = SimpleNamespace(call_muted=False, ptt_held=True)
     assert mic._hearing() is False
+
+
+def test_named_keys_match_what_the_listener_reports():
+    # Found live: the listener reports F8 as <119>, so a set built with Key.f8 never fired.
+    pytest.importorskip("pynput")
+    from pynput import keyboard
+    from pynput.keyboard import Key
+    canon = keyboard.Listener().canonical
+    keys = vh.pynput_keys("<ctrl>+<alt>+<f8>")
+    assert canon(Key.f8) in keys and Key.ctrl in keys and Key.alt in keys
+    assert canon(Key.space) in vh.pynput_keys("<ctrl>+<shift>+<space>")

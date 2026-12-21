@@ -82,43 +82,67 @@ def swap_to(model: str) -> List[str]:
 
 
 # ---------------------------------------------------------------- screen, locate, click
-def capture() -> Tuple[bytes, Tuple[int, int], Tuple[int, int], Tuple[int, int]]:
-    """Every monitor as one image, in memory only. Returns (png_for_model, sent_size, captured_size, origin).
+def capture() -> List[Tuple[bytes, Tuple[int, int], Tuple[int, int], Tuple[int, int]]]:
+    """Each monitor as its own image, primary first, in memory only: [(png, sent, captured, origin)].
 
-    sct.monitors[0] is the virtual screen (all monitors, origin may be negative). The model gets a copy
-    scaled to MODEL_MAX_SIDE; dpi_map maps its answer back with the exact ratio. Physical pixels, because
-    the process is per-monitor DPI aware (checked before this runs).
+    One monitor per image: two side by side squeezed into one 1280 px picture left taskbar icons about
+    16 px wide, and the model missed them by 100+ px in a live test. Origins are physical and may be
+    negative (a monitor left of the primary). The model gets a copy scaled to MODEL_MAX_SIDE; dpi_map maps
+    its answer back with the exact ratio.
     """
     import io
     import mss
     from PIL import Image
     from modules import dpi_map
-    with mss.mss() as sct:
-        virt = sct.monitors[0]
-        shot = sct.grab(virt)
-        captured = (int(shot.size[0]), int(shot.size[1]))
-        origin = (int(virt["left"]), int(virt["top"]))
-        img = Image.frombytes("RGB", captured, shot.rgb)
-    sent = dpi_map.model_size(captured[0], captured[1], MODEL_MAX_SIDE)
-    if sent != captured:
-        img = img.resize(sent)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue(), sent, captured, origin
+    grabber = getattr(mss, "MSS", None) or mss.mss
+    out = []
+    with grabber() as sct:
+        mons = sct.monitors[1:] or sct.monitors[:1]
+        mons = sorted(mons, key=lambda m: (not m.get("is_primary", m["left"] == 0 and m["top"] == 0)))
+        for mon in mons:
+            shot = sct.grab(mon)
+            captured = (int(shot.size[0]), int(shot.size[1]))
+            origin = (int(mon["left"]), int(mon["top"]))
+            img = Image.frombytes("RGB", captured, shot.rgb)
+            sent = dpi_map.model_size(captured[0], captured[1], MODEL_MAX_SIDE)
+            if sent != captured:
+                img = img.resize(sent)
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            out.append((buf.getvalue(), sent, captured, origin))
+    return out
 
 
-PROMPT = ("Find this on the screenshot: {target}. Reply with only JSON, the box in image pixels: "
-          '{{"found": true, "x": left, "y": top, "w": width, "h": height}}, '
-          'or {{"found": false}} when it is not visible.')
+# Qwen's vision models answer grounding questions in their own format whatever the prompt asks:
+# [{"bbox_2d": [x1, y1, x2, y2], "label": ...}]. Qwen3 / Qwen3.5 put the box on a 0-1000 grid over the
+# image; Qwen2.5-VL uses pixels of the image it was sent. Asking for that format is what works.
+PROMPT = ('Locate {target} in this screenshot. Reply with only JSON: '
+          '[{{"bbox_2d": [x1, y1, x2, y2], "label": "..."}}], or [] when it is not visible.')
 
 
-def locate(png: bytes, target: str, model: str) -> Optional[Tuple[int, int, int, int]]:
-    """The box the model reports for the target, or None. Only numbers are taken from the reply."""
-    body = {"model": model, "stream": False, "keep_alive": "30s", "think": False,
-            "messages": [{"role": "user", "content": PROMPT.format(target=target),
-                          "images": [base64.b64encode(png).decode("ascii")]}]}
-    reply = _ollama("/api/chat", body, timeout=LOOK_TIMEOUT_S)
-    text = str((reply.get("message") or {}).get("content") or "")
+def _grid(model: str) -> Optional[float]:
+    """1000 for models that answer on a 0-1000 grid, None for ones that answer in pixels."""
+    return None if model.lower().startswith("qwen2.5vl") or "2.5-vl" in model.lower() else 1000.0
+
+
+def parse_box(text: str, sent: Tuple[int, int], model: str) -> Optional[Tuple[int, int, int, int]]:
+    """The first box in a reply, as (x, y, w, h) in pixels of the sent image, or None. Only numbers are
+    read: a bbox_2d list (grid or pixels, by model) or the older {"found", "x", "y", "w", "h"} object."""
+    sw, sh = sent
+    m = re.search(r'"bbox_2d"\s*:\s*\[([^\]]*)\]', text)
+    if m:
+        try:
+            x1, y1, x2, y2 = (float(v) for v in m.group(1).split(","))
+        except ValueError:
+            return None
+        g = _grid(model)
+        if g:
+            x1, x2, y1, y2 = x1 * sw / g, x2 * sw / g, y1 * sh / g, y2 * sh / g
+        x1, x2 = sorted((max(0.0, min(sw, x1)), max(0.0, min(sw, x2))))
+        y1, y2 = sorted((max(0.0, min(sh, y1)), max(0.0, min(sh, y2))))
+        if x2 - x1 < 1 or y2 - y1 < 1:
+            return None
+        return round(x1), round(y1), round(x2 - x1), round(y2 - y1)
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         return None
@@ -135,6 +159,16 @@ def locate(png: bytes, target: str, model: str) -> Optional[Tuple[int, int, int,
     return x, y, w, h
 
 
+def locate(png: bytes, target: str, model: str,
+           sent: Tuple[int, int] = (1000, 1000)) -> Optional[Tuple[int, int, int, int]]:
+    """The box the model reports for the target, in pixels of the sent image, or None."""
+    body = {"model": model, "stream": False, "keep_alive": "30s", "think": False,
+            "messages": [{"role": "user", "content": PROMPT.format(target=target),
+                          "images": [base64.b64encode(png).decode("ascii")]}]}
+    reply = _ollama("/api/chat", body, timeout=LOOK_TIMEOUT_S)
+    return parse_box(str((reply.get("message") or {}).get("content") or ""), sent, model)
+
+
 def _look(target: str, model: str) -> Optional[Tuple[Tuple[int, int, int, int], Tuple[int, int]]]:
     """Blocking: one model loaded, the screen captured, the target located.
 
@@ -144,12 +178,13 @@ def _look(target: str, model: str) -> Optional[Tuple[Tuple[int, int, int, int], 
     swap_to(model)
     if automation_stop.halted():
         return None
-    png, sent, captured, origin = capture()
-    box = locate(png, target, model)
-    if box is None:
-        return None
-    screen_box = dpi_map.to_screen(box, sent, captured, origin)
-    return screen_box, origin
+    for png, sent, captured, origin in capture():          # primary monitor first
+        if automation_stop.halted():
+            return None
+        box = locate(png, target, model, sent)
+        if box is not None:
+            return dpi_map.to_screen(box, sent, captured, origin), origin
+    return None
 
 
 def click_at(x: int, y: int) -> None:

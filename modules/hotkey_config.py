@@ -211,6 +211,18 @@ def reset(actions: Optional[List[str]] = None) -> None:
             json.dump(saved, f, indent=2)
 
 
+def pretty(combo: str) -> str:
+    """'<ctrl>+<alt>+m' -> 'Ctrl+Alt+M' for log lines."""
+    if combo == "\\":
+        return "\\"
+    names = {"alt_l": "Left Alt", "alt_r": "Right Alt", "esc": "Esc", "space": "Space"}
+    out = []
+    for part in combo.split("+"):
+        t = part.strip("<>")
+        out.append(names.get(t) or (t.upper() if len(t) == 1 or t.startswith("f") else t.capitalize()))
+    return "+".join(out)
+
+
 def saved(action: str) -> Optional[str]:
     """The user's own saved value for one action, or None when they never changed it."""
     val = _read().get(action)

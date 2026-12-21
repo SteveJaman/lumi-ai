@@ -284,8 +284,12 @@ class CtrlAltHotkeys:
             print(f"\033[93m[Hotkey] couldn't register Ctrl+Alt keys: {e}\033[0m")
             self._listener = None
             return False
-        print("[Hotkey] Ctrl+Alt+M stops her and toggles the mic; Ctrl+Alt+S swaps Lux on/off; "
-              "hold Ctrl+Alt+P to talk" + (" (push-to-talk only: LUMI_PUSH_TO_TALK=1)" if push_to_talk_only() else "") + ".")
+        from modules import hotkey_config
+        b = self._bindings or hotkey_config.load()
+        show = lambda a: hotkey_config.pretty(b["bindings"][a])
+        ptt_on = b["enabled"].get("push_to_talk", push_to_talk_only())
+        print(f"[Hotkey] {show('mute_and_stop')} stops her and toggles the mic; {show('swap_persona')} swaps Lux "
+              f"on/off" + (f"; hold {show('push_to_talk')} to talk" if ptt_on else "; push to talk is off") + ".")
         return True
 
     def stop(self) -> None:
@@ -300,18 +304,22 @@ _signals_ref = None
 
 
 def pynput_keys(combo: str) -> frozenset:
-    """'<ctrl>+<alt>+m' -> pynput key set (Key.ctrl, Key.alt, KeyCode 'm')."""
+    """'<ctrl>+<alt>+m' -> pynput key set, in the canonical form the listener reports. Named keys
+    (F1-F12, Space, Esc) arrive canonicalised as raw key codes (F8 is <119>), not Key.f8, so they
+    are passed through the same canonical() here or they would never match."""
+    from pynput import keyboard
     from pynput.keyboard import Key, KeyCode
+    canon = keyboard.Listener().canonical       # never started: only its key mapping is used
     mods = {"ctrl": Key.ctrl, "alt": Key.alt, "shift": Key.shift}
     parts = [p.strip("<>") for p in combo.split("+")]
     keys = [mods[p] for p in parts[:-1]]
     key = parts[-1]
     if key.startswith("f") and key[1:].isdigit():
-        keys.append(getattr(Key, key))
+        keys.append(canon(getattr(Key, key)))
     elif key == "space":
-        keys.append(Key.space)
+        keys.append(canon(Key.space))
     elif key == "esc":
-        keys.append(Key.esc)
+        keys.append(canon(Key.esc))
     else:
         keys.append(KeyCode.from_char(key))
     return frozenset(keys)

@@ -152,3 +152,40 @@ def test_it_is_never_always_allowed():
     from modules import hitl_server
     assert "vision_click" in hitl_server.NEVER_ALWAYS_ALLOW
     assert "vision_click" in vc.CONFIRM_TOOLS
+
+
+# ---- found live: Qwen answers in its own box format, and one monitor per image ----------------
+def test_qwen35_boxes_are_on_a_0_to_1000_grid():
+    # qwen3.5:9b's real reply for a window on the right half of a 1280x720 image
+    box = vc.parse_box('```json\n[{"bbox_2d": [510, 6, 998, 972], "label": "the Discord window"}]\n```',
+                       (1280, 720), "qwen3.5:9b")
+    assert box == (653, 4, 625, 696)
+
+
+def test_qwen25vl_boxes_are_in_pixels():
+    assert vc.parse_box('[{"bbox_2d": [10, 20, 50, 60]}]', (1280, 720), "qwen2.5vl:latest") == (10, 20, 40, 40)
+
+
+def test_no_box_or_an_empty_box_is_not_found():
+    assert vc.parse_box("[]", (1280, 720), "qwen3.5:9b") is None
+    assert vc.parse_box('[{"bbox_2d": [5, 5, 5, 5]}]', (1280, 720), "qwen3.5:9b") is None
+    assert vc.parse_box('[{"bbox_2d": ["a", 1, 2, 3]}]', (1280, 720), "qwen3.5:9b") is None
+
+
+def test_each_monitor_is_tried_primary_first_and_mapped_with_its_own_origin(monkeypatch):
+    monkeypatch.setattr(vc, "swap_to", lambda model: [])
+    monkeypatch.setattr(automation_stop, "halted", lambda: False)
+    primary = (b"p", (1280, 720), (1920, 1080), (0, 0))
+    left = (b"l", (1280, 720), (1920, 1080), (-1920, 0))
+    monkeypatch.setattr(vc, "capture", lambda: [primary, left])
+    asked = []
+
+    def fake_locate(png, target, model, sent):
+        asked.append(png)
+        return None if png == b"p" else (640, 360, 20, 20)     # only on the left monitor
+
+    monkeypatch.setattr(vc, "locate", fake_locate)
+    (x, y, w, h), origin = vc._look("Save", "m")
+    assert asked == [b"p", b"l"]
+    assert origin == (-1920, 0)
+    assert (x, y) == (-1920 + 960, 540) and (w, h) == (30, 30)

@@ -545,6 +545,9 @@ fn open_overlay(app: &tauri::App) {
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(false)
+        // WS_EX_NOACTIVATE through tao's own flags: tao rebuilds the extended style from its flags on
+        // show() and other changes, which dropped the bit when it was only set by FFI (live test).
+        .focusable(false)
         .resizable(false)
         .visible(false)
         .position(x, y)
@@ -553,13 +556,14 @@ fn open_overlay(app: &tauri::App) {
     match built {
         Ok(win) => {
             let _ = win.set_ignore_cursor_events(true);
+            let _ = win.show();
+            // After show(), so tao doesn't overwrite it: keeps the overlay out of Alt+Tab (TOOLWINDOW).
             #[cfg(windows)]
             {
                 if !overlay_win::no_activate(&title) {
                     eprintln!("[island] overlay opened but not made no-focus");
                 }
             }
-            let _ = win.show();
         }
         Err(e) => eprintln!("[island] desktop overlay not opened: {e}"),
     }

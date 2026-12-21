@@ -77,3 +77,11 @@ def test_island_forwards_overlay_events_and_the_page_exists():
     assert (ROOT / "island" / "src" / "overlay.html").exists()
     ov = (ROOT / "island" / "src" / "overlay.js").read_text(encoding="utf-8")
     assert "overlay-annotation" in ov and "overlay_annotation_clear" in ov
+
+
+def test_the_overlay_is_not_focusable_through_tao():
+    # Found live: tao rebuilds the extended style on show(), dropping WS_EX_NOACTIVATE set only by FFI.
+    import pathlib
+    rs = (pathlib.Path(__file__).resolve().parents[1] / "island" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
+    assert ".focusable(false)" in rs
+    assert rs.index("win.show()") < rs.index("overlay_win::no_activate(&title)")
