@@ -110,3 +110,21 @@ html, body {
 .pet.swap .face { animation: swap 420ms var(--ease-float, ease-out); }
 @keyframes swap { 0% { transform: scale(0.6) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.08) rotate(3deg); opacity: 1; } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pet.swap .face { animation: none; } }
+
+/* Voice (pet.js "pet-voice"): --lvl 0..1 is the real mic / playback level. `scale` is its own
+   property, so the bob and the hop keep their transform. Glow grows with the level. */
+.pet[data-voice] .face {
+  scale: calc(1 + var(--lvl, 0) * 0.14);
+  --glow: var(--mint);
+  filter: drop-shadow(0 0 calc(4px + var(--lvl, 0) * 22px) color-mix(in srgb, var(--glow) calc(25% + var(--lvl, 0) * 70%), transparent))
+          drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+  transition: filter 120ms linear;
+}
+.pet.lux[data-voice] .face { --glow: #ff4d5e; }
+.pet[data-voice="user_speaking"] .face { --glow: var(--ice); }
+.pet[data-voice="assistant_speaking"] .face { --glow: var(--mint); }
+.pet.lux[data-voice="assistant_speaking"] .face { --glow: #ff8896; }
+.pet[data-voice="muted"] { opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) {
+  .pet[data-voice] .face { scale: none; }   /* glow only */
+}

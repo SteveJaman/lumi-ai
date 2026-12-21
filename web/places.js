@@ -55,7 +55,19 @@ function addCodexOnce() {
   } catch (_) { /* storage off: nothing to move */ }
 }
 
-export function sidePins() { addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+/* Lumi 2.0 moved the sidebar to five destinations (Home, Chat, Workspace, Activity, Studio).
+ * A sidebar saved before that would hide them, so once per user the saved pins are set to the
+ * new default. Changes made after that stick. */
+const PRIMARY_APPLIED = () => `lumi-nav-primary-v2:${user}`;
+function applyPrimaryOnce() {
+  try {
+    if (localStorage.getItem(PRIMARY_APPLIED())) return;
+    if (localStorage.getItem(sideKey())) savePins(sideKey(), [...SIDE_DEFAULT]);
+    localStorage.setItem(PRIMARY_APPLIED(), '1');
+  } catch (_) { /* storage off: the default already applies */ }
+}
+
+export function sidePins() { applyPrimaryOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
 
 export function dockPins() { return loadPins(dockKey(), DOCK_DEFAULT, ids()); }
 

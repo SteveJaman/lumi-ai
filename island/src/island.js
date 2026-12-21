@@ -107,18 +107,16 @@
   const heightOf = (st, a = app) => (st === 'open' && a === 'hub' ? HUB_OPEN_H : SIZES[st][1]);
   const islandClass = (st) => `island ${st}${app === 'hub' ? ' tall' : ''}${island.classList.contains('danger') ? ' danger' : ''}`;
 
-  // Minimized voice bubble (bubble.html, main.rs bubble_*): shown while a voice session is
-  // live and the island is hidden; the latest voice_state is forwarded to it.
-  const voice = { msg: null, shown: false };
-  function bubbleSync(send) {
-    const t = window.__TAURI__;
-    if (!t || !t.core || !t.event) return;
-    const want = !!(voice.msg && voice.msg.session_on) && state === 'hidden';
-    if (want !== voice.shown) {
-      voice.shown = want;
-      t.core.invoke('bubble_show', { show: want }).catch(() => {});
-    }
-    if (want && send) t.event.emitTo('bubble', 'voice-state', voice.msg).catch(() => {});
+  // Voice presence: the desktop pet reacts to voice_state (pet.js "pet-voice"). While a
+  // session is live and the island is minimized she is shown even if Floating Lumi is
+  // off; petSync recomputes visibility from the saved setting, so it restores itself.
+  const voice = { msg: null, force: false };
+  function voiceSync() {
+    const m = voice.msg;
+    const force = !!(m && m.session_on) && (state === 'hidden' || state === 'peek');
+    if (force !== voice.force) { voice.force = force; petSync(); }
+    const t = petApi();
+    if (t && m && pet.shown) t.event.emitTo('pet', 'pet-voice', m).catch(() => {});
   }
 
   function setState(next) {
@@ -135,7 +133,7 @@
     if (!grows) setTimeout(() => { if (state === next) fit(WIN_W, h); }, MORPH_MS);
     syncVideo();
     syncClock();
-    bubbleSync(true);
+    voiceSync();
     if (next === 'open' && app === 'chat') focusComposer();
   }
 
@@ -170,7 +168,7 @@
   // that PC's screen, not this one).
   const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function petApi() { const t = window.__TAURI__; return t && t.core && t.event ? t : null; }
-  function petWanted() { return pet.allowed && !remote && conn === 'online' && !gaming; }
+  function petWanted() { return (pet.allowed || voice.force) && !remote && conn === 'online' && !gaming; }
   function petMove(instant) {
     const t = petApi();
     if (t && pet.shown) t.core.invoke('pet_move', {
@@ -197,6 +195,7 @@
     }
     if (want) t.event.emitTo('pet', 'pet-state', { state: lumiState, tool: lumiTool }).catch(() => {});
     if (want) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux(), quiet: true }).catch(() => {});
+    if (want && voice.msg) t.event.emitTo('pet', 'pet-voice', voice.msg).catch(() => {});
   }
   // In Duo the pet is whoever is talking, then the other sister once she's done (pet_speaker);
   // otherwise it follows the Lumi / Lux switch.
@@ -495,7 +494,7 @@
         applyRuntime(msg);
         break;
       case 'voice_state':                          // voice_session.py: authoritative voice state
-        voice.msg = msg; bubbleSync(true);
+        voice.msg = msg; voiceSync();
         break;
       case 'lumi_mode':
         gaming = !!msg.gaming; render();
@@ -2196,7 +2195,6 @@
     $('hotkey-msg').textContent = ''; $('hotkey-msg').classList.remove('bad');
   });
   if (window.__TAURI__ && window.__TAURI__.event) window.__TAURI__.event.listen('quick-capture', openCapture);
-  if (window.__TAURI__ && window.__TAURI__.event) window.__TAURI__.event.listen('bubble-expand', () => openApp('home'));
   applyHotkey(store.get(HOTKEY_KEY, ''));
 
   // ── Focus Mode ─────────────────────────────────────────────────

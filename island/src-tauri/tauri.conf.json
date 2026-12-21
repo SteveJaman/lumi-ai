@@ -44,25 +44,6 @@
         "focus": false,
         "focusable": false,
         "dragDropEnabled": false
-      },
-      {
-        "label": "bubble",
-        "title": "Lumi voice",
-        "url": "bubble.html",
-        "width": 96,
-        "height": 96,
-        "x": 0,
-        "y": 0,
-        "visible": false,
-        "transparent": true,
-        "decorations": false,
-        "shadow": false,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "focus": false,
-        "focusable": false,
-        "dragDropEnabled": false
       }
     ],
     "security": {

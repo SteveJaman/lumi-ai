@@ -41,6 +41,7 @@
   let reactUntil = 0, reactTimer = null;
   // Lux on (modules/shadow.py): the pet is her, with her own stickers and lines.
   let lux = false, faceName = 'happy';
+  let chatLux = false, voiceLux = false;   // chatLux: what pet-shadow last said; voiceLux: Duo speaker override
   const LUX_FACES = { wave: 'greeting' };   // her greeting sticker is the wave
   function setFace(name) {
     faceName = name;
@@ -121,13 +122,55 @@
     else apply(st);
   }
 
+  // ── Voice (voice_session.py via island.js "pet-voice") ──────────
+  // --lvl follows the real level: playback while she speaks, mic while you do. The
+  // loop only runs while the level is non-zero or still settling; no idle loop.
+  const MUTE_ICON = SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 11.5 5.3M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/>');
+  let lvl = 0, lvlTarget = 0, lvlRaf = 0;
+  function lvlStep() {
+    lvlRaf = 0;
+    lvl += (lvlTarget - lvl) * 0.35;
+    if (Math.abs(lvlTarget - lvl) < 0.004) lvl = lvlTarget;
+    pet.style.setProperty('--lvl', lvl.toFixed(3));
+    if (lvl !== lvlTarget || lvl !== 0) lvlRaf = requestAnimationFrame(lvlStep);
+  }
+  function setLevel(target) {
+    lvlTarget = Math.max(0, Math.min(1, Number(target) || 0));
+    if (!lvlRaf && (lvl !== lvlTarget)) lvlRaf = requestAnimationFrame(lvlStep);
+  }
+  let wasMuted = false;
+  function onVoice(m) {
+    const st = String(m.state || 'inactive');
+    pet.dataset.voice = st;
+    const speaking = st === 'assistant_speaking';
+    setLevel(speaking ? m.playback_level : st === 'user_speaking' ? m.mic_level : 0);
+    // Duo: the sister who is talking wears her face; afterwards the chat-mode flag returns.
+    const who = speaking ? String(m.speaker || '') : '';
+    voiceLux = who === 'lux' || who === 'shadow';
+    const wantLux = who === 'lumi' ? false : (voiceLux || chatLux);
+    setLux(wantLux, true);
+    const muted = st === 'muted';
+    if (muted) {
+      show('note', '', faceName, MUTE_ICON, 'Muted');
+      clearTimeout(reactTimer); reactUntil = 0;   // stays up while muted
+      wasMuted = true;
+    } else if (wasMuted) {
+      wasMuted = false;
+      apply(lastState);                            // the bubble goes back to thinking / tools / nothing
+    }
+  }
+
   const ev = window.__TAURI__ && window.__TAURI__.event;
   if (ev) {
     ev.listen('pet-state', (e) => onState(e.payload));
     ev.listen('pet-react', (e) => react(e.payload || {}));
     ev.listen('pet-moving', () => pet.classList.remove('settled'));
     ev.listen('pet-arrived', () => pet.classList.add('settled'));
-    ev.listen('pet-shadow', (e) => setLux(!!(e.payload && e.payload.active), !!(e.payload && e.payload.quiet)));   // Lux
+    ev.listen('pet-shadow', (e) => {   // Lux
+      chatLux = !!(e.payload && e.payload.active);
+      setLux(voiceLux || chatLux, !!(e.payload && e.payload.quiet));
+    });
+    ev.listen('pet-voice', (e) => onVoice(e.payload || {}));
   }
   pet.classList.add('settled');
   $('face').addEventListener('animationend', (e) => { if (e.animationName === 'swap') pet.classList.remove('swap'); });

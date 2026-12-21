@@ -149,7 +149,7 @@ def test_island_has_a_click_through_pet_window():
     assert pet["url"] == "pet.html" and pet["visible"] is False and pet["transparent"] is True
     assert pet["alwaysOnTop"] is True and pet["focus"] is False
     caps = json.load(open(os.path.join(ISLAND, "src-tauri", "capabilities", "default.json"), encoding="utf-8"))
-    assert caps["windows"] == ["island", "pet", "bubble"]   # the voice bubble is a third window
+    assert caps["windows"] == ["island", "pet"]
     rs = open(os.path.join(ISLAND, "src-tauri", "src", "main.rs"), encoding="utf-8").read()
     assert "set_ignore_cursor_events(true)" in rs and "pet_move" in rs and "std::thread::spawn" in rs
     html = open(os.path.join(ISLAND, "src", "pet.html"), encoding="utf-8").read()
