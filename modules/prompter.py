@@ -4267,7 +4267,19 @@ class Prompter:
         except Exception:
             return False
 
-    async def _handle_video_command(self, entry, text):
+    def _instant_from_thread(self, text) -> bool:
+        """Called from the mic thread with what you just said. A clear browser command is run right away on the
+        prompter's loop, even while she is thinking or speaking: it never waits for her reply to finish.
+        True when it was taken (the caller then posts no turn); False leaves it to the normal queue."""
+        loop = getattr(self, "_loop", None)
+        entry = {"role": "user", "content": text, "from_host": True, "voice": True}
+        if loop is None or not loop.is_running() or self._instant_action(entry, text) is None:
+            return False
+        busy = bool(getattr(self.signals, "AI_thinking", False))
+        asyncio.run_coroutine_threadsafe(self._handle_video_command(entry, text, concurrent=busy), loop)
+        return True
+
+    async def _handle_video_command(self, entry, text, concurrent=False):
         """"Pause the video", "go back ten seconds", "scroll down": run it on the user's Firefox at once, in chat
         or agent mode, with no model (modules/firefox_control.py). A command that worked is silent (no chat line,
         no voice) unless Instant control is set to acknowledge; a failure is written and spoken. False when it's
@@ -4279,14 +4291,18 @@ class Prompter:
             return False
         tool, args = act
         latency_probe.mark("route")
-        runtime_state.stage("intent", str(args.get("action") or args.get("direction") or ""), route="command")
-        self._driver = "chat"
+        what = str(args.get("action") or args.get("direction") or "")
+        if not concurrent:            # while a reply is being written, the activity feed belongs to that reply
+            runtime_state.stage("intent", what, route="command")
+            self._driver = "chat"
         latency_probe.mark("tool_sent")
-        sid, label = runtime_state.stage_for_tool(tool)
-        runtime_state.stage(sid, str(args.get("action") or args.get("direction") or ""), tool=tool)
+        if not concurrent:
+            sid, label = runtime_state.stage_for_tool(tool)
+            runtime_state.stage(sid, what, tool=tool)
         result = await self._run_everyday_tool(tool, args)
         latency_probe.mark("tool_done")
-        agent_tracker.settle("chat")
+        if not concurrent:
+            agent_tracker.settle("chat")
         failed = str(result).startswith("Error")
         reply = firefox_control.spoken(result)
         if not failed:
@@ -4303,7 +4319,8 @@ class Prompter:
         self.signals.last_message_time = time.time()
         latency_probe.mark("reply_done")
         latency_probe.finish("direct_video", "error" if failed else "ok")
-        runtime_state.finish("error" if failed else "complete", reply if failed else "")
+        if not concurrent:
+            runtime_state.finish("error" if failed else "complete", reply if failed else "")
         return True
 
     async def run_agent_turn(self, latest_user_text):
@@ -4741,6 +4758,8 @@ class Prompter:
         # The HITL server must share this loop so approval Futures
         # resolve here without cross-thread hand-offs.
         await hitl_server.start(self.signals)
+        self._loop = asyncio.get_running_loop()
+        self.signals.instant_hook = self._instant_from_thread     # the mic runs clear commands without queueing
         island_bridge.install(self.signals)    # Lumi Island: chat, calendar, home
         from modules import ui_routes, knowledge
         ui_routes.install_island_handlers()     # theme + cloud escalation switch

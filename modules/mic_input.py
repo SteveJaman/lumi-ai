@@ -443,6 +443,16 @@ class MicInput(Module):
             # Speculative turn: accept or reject the run started
             # from the partial (no-op unless the flag is on).
             self.speculative.on_final(text)
+            hook = getattr(self.signals, "instant_hook", None)
+            if hook is not None:
+                try:
+                    taken = bool(hook(text))
+                except Exception:
+                    taken = False
+                if taken:               # a clear command: run now, never queued behind her reply
+                    self.signals.add_message("user", text, from_host=True, voice=True)
+                    turn_log.log("turn_posted", self.signals, text=text, instant=True)
+                    return
             while getattr(self.signals, 'AI_thinking', False) and not getattr(self.signals, 'terminate', False):
                 time.sleep(0.1)
             # The local mic is the host: spoken Minecraft

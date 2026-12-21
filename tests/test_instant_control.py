@@ -268,3 +268,67 @@ def test_get_and_reset_round_trip():
     assert _call("_handle_instant_reset", _srv(csrf=False), {}).status == 403
     assert _call("_handle_instant_reset", _srv(), {}).status == 200
     assert ic.control_window_s() == 120
+
+
+# ---- a command never waits behind her reply ----
+
+def _mic(signals):
+    from modules.mic_input import MicInput
+    m = MicInput.__new__(MicInput)
+    m.signals = signals
+    m.speculative = SimpleNamespace(on_final=lambda t: None)
+    return m
+
+
+class _Sig(SimpleNamespace):
+    def add_message(self, role, content, **kw):
+        self.history.append({"role": role, "content": content, **kw})
+
+
+def test_a_command_posted_while_she_is_thinking_runs_at_once_and_queues_no_turn(bridge, firefox_front):
+    """Before: _post_turn waited for AI_thinking to clear (3.9-9.2 s measured). Now the hook runs it."""
+    import threading
+    p = make_prompter()
+    p.signals = _Sig(history=[], last_message_time=0, AI_thinking=True, new_message=False, terminate=False)
+    loop = asyncio.new_event_loop()
+    t = threading.Thread(target=loop.run_forever, daemon=True)
+    t.start()
+    try:
+        p._loop = loop
+        p.signals.instant_hook = p._instant_from_thread
+        m = _mic(p.signals)
+        start = time.time()
+        m._post_turn("pause")                                    # returns at once even though AI_thinking is True
+        assert time.time() - start < 1.0
+        deadline = time.time() + 3
+        while not p.ran and time.time() < deadline:
+            time.sleep(0.02)
+        assert p.ran == [("browser_firefox_video", {"action": "pause"})]
+        assert p.signals.new_message is False                    # no second turn queued
+        assert p.signals.history[-1]["content"] == "pause" and p.signals.history[-1]["voice"] is True
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
+
+
+def test_the_hook_leaves_ordinary_speech_to_the_queue(bridge, firefox_front):
+    p = make_prompter()
+    p._loop = SimpleNamespace(is_running=lambda: True)
+    assert p._instant_from_thread("tell me about Firefox") is False
+
+
+def test_no_hook_means_the_normal_post(bridge, firefox_front):
+    sig = _Sig(history=[], last_message_time=0, AI_thinking=False, new_message=False, terminate=False)
+    m = _mic(sig)
+    m._post_turn("pause")
+    assert sig.new_message is True and sig.history[-1]["content"] == "pause"
+
+
+def test_a_concurrent_command_leaves_the_running_turns_feed_alone(bridge, firefox_front):
+    from modules import runtime_state
+    runtime_state.begin("typed")
+    runtime_state.stage("inference", "", model="qwen", route="chat")
+    p = make_prompter()
+    assert asyncio.run(p._handle_video_command({"role": "user", "content": "pause", "from_host": True, "voice": True},
+                                               "pause", concurrent=True))
+    snap = runtime_state.snapshot()
+    assert snap["route"] == "chat" and snap["active"] and snap["outcome"] is None   # her reply's feed is untouched
