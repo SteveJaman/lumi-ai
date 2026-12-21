@@ -38,6 +38,16 @@ const CSS = `
 .vc-muted { color:var(--text-dim); font-size:12px; }
 .vc-err { color:#e5534b; font-size:12px; }
 .vc-ok { color:#3ddc84; font-size:12px; }
+.vc-cast { display:flex; flex-direction:column; gap:8px; }
+.vc-cast-row { display:grid; grid-template-columns:minmax(0,120px) minmax(0,1fr); gap:10px; align-items:center; }
+.vc-cast-row label { font-weight:650; display:flex; align-items:center; gap:8px; min-width:0; }
+.vc-cast-row label::before { content:""; width:10px; height:10px; border-radius:50%; flex:none; background:var(--persona-lumi, #5CF2D2); }
+.vc-cast-row[data-who="shadow"] label::before { background:var(--persona-lux, #FF5A64); }
+.vc-cast-row[data-who="custom"] label::before { background:var(--text-dim); }
+.vc-cast-row select { font:inherit; font-size:13px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; min-width:0; }
+.vc-who { display:flex; flex-wrap:wrap; gap:4px; margin-top:3px; }
+.vc-who span { font-size:10.5px; font-weight:700; border-radius:6px; padding:1px 7px; background:var(--accent-bg); color:var(--accent); }
+.vc-who span[data-who="shadow"] { background:color-mix(in srgb, var(--persona-lux, #FF5A64) 16%, transparent); color:var(--persona-lux, #FF5A64); }
 .vc-pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:8px; }
 @media (max-width: 1100px) { .vc { grid-template-columns:1fr; } }
 `;
@@ -95,7 +105,7 @@ export async function renderVoicesPage(main, { api }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Voice'),
-    el('div', 'page-sub', 'Pick the Fish Audio voice Lumi speaks with. A switch is heard on her next line; no restart. In chat: !voice <name>.'));
+    el('div', 'page-sub', 'Pick the Fish Audio voice each of them speaks with. A switch is heard on their next line; no restart. In chat: !voice <name> (Lumi), !lux voice <name> (Lux).'));
   header.append(titles);
   const body = el('div', 'page-scroll');
   const grid = el('div', 'vc');
@@ -105,6 +115,13 @@ export async function renderVoicesPage(main, { api }) {
   body.appendChild(grid);
   page.append(header, body);
   main.appendChild(page);
+
+  // ---------------- who speaks with which voice ----------------
+  const castCard = el('div', 'vc-card');
+  castCard.append(el('h3', '', 'Who speaks with which voice'));
+  const castList = el('div', 'vc-cast');
+  const castMsg = el('div', 'vc-muted', 'Lux and your own personas use Lumi’s voice until you give them one.');
+  castCard.append(castList, castMsg);
 
   // ---------------- saved voices ----------------
   const savedCard = el('div', 'vc-card');
@@ -123,13 +140,57 @@ export async function renderVoicesPage(main, { api }) {
   const addMsg = el('div', 'vc-muted',
     'Open a voice on fish.audio and copy the id from its link (fish.audio/m/<id>), or paste the whole link. With no name, Lumi asks Fish Audio for it.');
   addCard.append(addRow, addMsg);
-  left.append(savedCard, addCard);
+  left.append(castCard, savedCard, addCard);
 
-  let state = { active: null, voices: [] };
+  let state = { active: null, voices: [], cast: [] };
+  const keep = (res) => ({ active: res.active, voices: res.voices, cast: res.cast || state.cast || [] });
+
+  function renderCast() {
+    castList.innerHTML = '';
+    const cast = state.cast || [];
+    if (!cast.length || !state.voices.length) {
+      castList.append(el('div', 'vc-muted', state.voices.length ? 'No one to assign yet.' : 'Add a voice first, then pick who speaks with it.'));
+      return;
+    }
+    for (const c of cast) {
+      const row = el('div', 'vc-cast-row');
+      row.dataset.who = c.id === 'lumi' || c.id === 'shadow' ? c.id : 'custom';
+      const sel = el('select');
+      sel.id = `vc-cast-${c.id}`;
+      const lab = el('label', '', c.name);
+      lab.htmlFor = sel.id;
+      if (c.id !== 'lumi') {
+        const o = el('option', '', 'Same as Lumi'); o.value = ''; sel.append(o);
+      }
+      for (const v of state.voices) {
+        const o = el('option', '', v.name); o.value = v.id; sel.append(o);
+      }
+      if (c.voice && !state.voices.some((v) => v.id === c.voice)) {
+        const o = el('option', '', `Unsaved voice ${c.voice.slice(0, 6)}…`); o.value = c.voice; sel.append(o);
+      }
+      sel.value = c.voice || '';
+      sel.addEventListener('change', async () => {
+        const name = sel.value ? sel.options[sel.selectedIndex].textContent : 'Lumi’s voice';
+        sel.disabled = true;
+        try {
+          const res = await api('/api/voices/assign', { method: 'POST', body: { persona: c.id, id: sel.value }, csrf: true });
+          state = keep(res);
+          renderSaved(); markSaved();
+          say(castMsg, `${c.name} now speaks with ${name}.`, 'vc-ok');
+        } catch (e) {
+          sel.value = c.voice || '';
+          say(castMsg, e.message, 'vc-err');
+        } finally { sel.disabled = false; }
+      });
+      row.append(lab, sel);
+      castList.append(row);
+    }
+  }
 
   function say(node, text, cls = 'vc-muted') { node.className = cls; node.textContent = text; }
 
   function renderSaved() {
+    renderCast();
     list.innerHTML = '';
     if (!state.voices.length) { list.append(el('div', 'vc-muted', 'No voices yet. Add one below or from the library.')); return; }
     for (const v of state.voices) {
@@ -138,6 +199,12 @@ export async function renderVoicesPage(main, { api }) {
       const mid = el('div');
       mid.style.minWidth = '0';
       mid.append(el('div', 'vc-name', v.name), el('div', 'vc-sub', v.id));
+      const users = (state.cast || []).filter((c) => c.voice && c.voice === v.id);
+      if (users.length) {
+        const who = el('div', 'vc-who');
+        for (const c of users) { const t = el('span', '', c.name); t.dataset.who = c.id; who.append(t); }
+        mid.append(who);
+      }
       const acts = el('div', 'vc-acts');
       if (v.sample) {
         const s = el('button', 'btn btn-sm', '▶ Sample');
@@ -146,9 +213,9 @@ export async function renderVoicesPage(main, { api }) {
         acts.append(s);
       }
       if (on) {
-        acts.append(el('span', 'vc-badge', 'IN USE'));
+        acts.append(el('span', 'vc-badge', 'Lumi’s voice'));
       } else {
-        const use = el('button', 'btn btn-primary btn-sm', 'Use');
+        const use = el('button', 'btn btn-primary btn-sm', 'Use for Lumi');
         use.addEventListener('click', () => act('/api/voices/active', { id: v.id }, `Lumi now speaks as ${v.name}.`, use));
         acts.append(use);
       }
@@ -175,7 +242,7 @@ export async function renderVoicesPage(main, { api }) {
     if (btn) btn.disabled = true;
     try {
       const res = await api(path, { method: 'POST', body: payload, csrf: true });
-      state = { active: res.active, voices: res.voices };
+      state = keep(res);
       renderSaved();
       markSaved();
       say(savedMsg, okText, 'vc-ok');
@@ -204,7 +271,7 @@ export async function renderVoicesPage(main, { api }) {
     addBtn.disabled = true;
     try {
       const res = await api('/api/voices/add', { method: 'POST', body: { id, name: nameIn.value.trim() }, csrf: true });
-      state = { active: res.active, voices: res.voices };
+      state = keep(res);
       renderSaved();
       markSaved();
       idIn.value = ''; nameIn.value = '';

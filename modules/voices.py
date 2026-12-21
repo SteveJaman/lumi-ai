@@ -14,6 +14,10 @@ Paste an id or a fish.audio link, or search the library with your API key
 (`search_library`, GET https://api.fish.audio/model). Only read calls are made to
 Fish Audio here; nothing is liked, saved or changed on your account.
 
+Each persona can speak with her own saved voice (`cast`, `assign`): Lumi's is the active one
+above; Lux's is kept in data/tasks/shadow_state.json and your own personas' in
+data/tasks/personas.json, where tts.py already reads them. Empty means "same as Lumi".
+
 Used by the web Voice page (`register`, /api/voices*) and the `!voice` chat command.
 """
 
@@ -211,6 +215,10 @@ def remove(key: str) -> None:
             raise VoiceError("That voice isn't in the list.")
         if v["id"] == st["active"]:
             raise VoiceError("That's the voice she's using. Switch to another one first.")
+        users = [c["name"] for c in cast() if c["id"] != "lumi" and c["voice"] == v["id"]]
+        if users:
+            raise VoiceError(f"{' and '.join(users)} speak{'s' if len(users) == 1 else ''} with that voice. "
+                             "Give them another one first.")
         st["voices"] = [x for x in st["voices"] if x["id"] != v["id"]]
         _save()
 
@@ -237,6 +245,56 @@ def set_active(key: str, write_env=None) -> Dict[str, Any]:
     except Exception:
         pass                                          # the list is the source of truth anyway
     return dict(v)
+
+
+# ===============================================================
+# Who speaks with which voice
+# ===============================================================
+def cast() -> List[Dict[str, Any]]:
+    """Lumi, Lux and your own personas with the voice id each speaks with ("" = same as Lumi)."""
+    out = [{"id": "lumi", "name": "Lumi", "voice": active_id() or ""}]
+    try:
+        from modules import shadow
+        out.append({"id": "shadow", "name": "Lux", "voice": shadow.voice_id()})
+    except Exception:
+        pass
+    try:
+        from modules import personas
+        for p in personas.custom_list():
+            out.append({"id": p["id"], "name": p.get("name") or p["id"], "voice": str(p.get("voice") or "")})
+    except Exception:
+        pass
+    return out
+
+
+def assign(persona: str, key: str) -> Dict[str, Any]:
+    """Give one persona a saved voice (by id, link or name); for anyone but Lumi, an empty key
+    means she speaks with Lumi's voice again. Heard from her next line."""
+    persona = str(persona or "").strip()
+    key = str(key or "").strip()
+    if persona == "lumi":
+        if not key:
+            raise VoiceError("Lumi always needs a voice. Pick one of yours.")
+        set_active(key)
+        return {"persona": "lumi", "voice": active_id() or ""}
+    vid = ""
+    if key:
+        v = find(key)
+        if v is None:
+            raise VoiceError("Save that voice to your list first.")
+        vid = v["id"]
+    if persona in ("shadow", "lux"):
+        from modules import shadow
+        shadow.set_voice(vid)
+        return {"persona": "shadow", "voice": vid}
+    from modules import personas
+    if not personas.get(persona) or persona in ("lumi", "shadow"):
+        raise VoiceError("There's no persona with that id.")
+    try:
+        personas.update(persona, {"voice": vid})
+    except ValueError as e:
+        raise VoiceError(str(e))
+    return {"persona": persona, "voice": vid}
 
 
 # ===============================================================
@@ -403,8 +461,11 @@ def register(router, server) -> None:
         except VoiceError as e:
             return _json_error(400, str(e))
 
+    def listing():
+        return {**list_voices(), "cast": cast()}
+
     async def get_list(request):
-        return gate(request) or web.json_response(list_voices())
+        return gate(request) or web.json_response(listing())
 
     async def get_library(request):
         err = gate(request)
@@ -425,20 +486,20 @@ def register(router, server) -> None:
             v = add(body.get("id", ""), body.get("name", ""), body.get("cover", ""), body.get("sample", ""))
             if body.get("activate"):
                 v = set_active(v["id"])
-            return {"voice": v, **list_voices()}
+            return {"voice": v, **listing()}
         return await guarded(do)
 
     async def post_active(request):
         body, err = await body_of(request)
         if err:
             return err
-        return await guarded(lambda: {"voice": set_active(body.get("id", "")), **list_voices()})
+        return await guarded(lambda: {"voice": set_active(body.get("id", "")), **listing()})
 
     async def post_rename(request):
         body, err = await body_of(request)
         if err:
             return err
-        return await guarded(lambda: {"voice": rename(body.get("id", ""), body.get("name", "")), **list_voices()})
+        return await guarded(lambda: {"voice": rename(body.get("id", ""), body.get("name", "")), **listing()})
 
     async def post_remove(request):
         body, err = await body_of(request)
@@ -447,7 +508,7 @@ def register(router, server) -> None:
 
         def do():
             remove(body.get("id", ""))
-            return list_voices()
+            return listing()
         return await guarded(do)
 
     router.add_get("/api/voices", get_list)
@@ -456,3 +517,14 @@ def register(router, server) -> None:
     router.add_post("/api/voices/active", post_active)
     router.add_post("/api/voices/rename", post_rename)
     router.add_post("/api/voices/remove", post_remove)
+
+    async def post_assign(request):
+        body, err = await body_of(request)
+        if err:
+            return err
+
+        def do():
+            assign(body.get("persona", ""), body.get("id", ""))
+            return listing()
+        return await guarded(do)
+    router.add_post("/api/voices/assign", post_assign)

@@ -182,3 +182,71 @@ def test_routes_need_login_and_csrf(store, live_lumi):
                                   headers={"Origin": "http://127.0.0.1:5000", "X-CSRF-Token": csrf})
         assert r.status == 400
     live_lumi(scenario)
+
+
+@pytest.fixture
+def cast_store(store, tmp_path, monkeypatch):
+    """Lux's state and your personas in temp files too, so assigning never touches data/."""
+    from modules import personas as P, shadow as S
+    monkeypatch.setattr(S, "STATE_PATH", str(tmp_path / "shadow_state.json"))
+    monkeypatch.setattr(P, "STORE_PATH", str(tmp_path / "personas.json"))
+    for attr in ("_state", "_cache"):
+        if hasattr(S, attr):
+            monkeypatch.setattr(S, attr, None)
+    return store
+
+
+def test_each_persona_can_have_her_own_voice(cast_store):
+    from modules import personas as P, shadow as S
+    V.add(BAELZ, "Baelz", look_up=no_lookup)
+    V.add(BIJOU, "Bijou", look_up=no_lookup)
+    nova = P.create({"name": "Nova", "personality": "A calm navigator."})
+    cast = {c["id"]: c["voice"] for c in V.cast()}
+    assert cast == {"lumi": OLD, "shadow": "", nova["id"]: ""}         # empty = Lumi's voice
+
+    V.assign("shadow", "baelz")                                         # by name
+    V.assign(nova["id"], BIJOU)                                         # by id
+    assert S.voice_id() == BAELZ and P.get(nova["id"])["voice"] == BIJOU
+    assert V.active_id() == OLD                                         # Lumi unchanged
+    V.assign("lumi", "bijou")
+    assert V.active_id() == BIJOU
+
+    with pytest.raises(V.VoiceError):
+        V.remove(BAELZ)                                                 # Lux still speaks with it
+    V.assign("shadow", "")                                              # back to Lumi's voice
+    assert S.voice_id() == ""
+    V.remove(BAELZ)
+
+    with pytest.raises(V.VoiceError):
+        V.assign("lumi", "")                                            # Lumi always has one
+    with pytest.raises(V.VoiceError):
+        V.assign("shadow", "c" * 32)                                    # not in the list
+    with pytest.raises(V.VoiceError):
+        V.assign("nobody", BIJOU)
+
+
+def test_tts_speaks_lux_in_her_assigned_voice(cast_store, monkeypatch):
+    from modules import tts, shadow as S
+    V.add(BAELZ, "Baelz", look_up=no_lookup)
+    V.assign("shadow", BAELZ)
+    monkeypatch.setattr(S, "active", lambda: True)                      # Lux has the chat
+    t = tts.TTS.__new__(tts.TTS)
+    assert t._reference_for("hello") == BAELZ
+
+
+def test_assign_route(cast_store, live_lumi):
+    V.add(BAELZ, "Baelz", look_up=no_lookup)
+
+    async def scenario(live):
+        csrf = await live.register()
+        h = {"Origin": "http://127.0.0.1:5000", "X-CSRF-Token": csrf}
+        r = await live.local.post("/api/voices/assign", json={"persona": "shadow", "id": BAELZ},
+                                  headers={"Origin": "http://127.0.0.1:5000"})
+        assert r.status == 403                                          # no CSRF token
+        r = await live.local.post("/api/voices/assign", json={"persona": "shadow", "id": BAELZ}, headers=h)
+        body = await r.json()
+        assert r.status == 200, body
+        assert {c["id"]: c["voice"] for c in body["cast"]}["shadow"] == BAELZ
+        r = await live.local.get("/api/voices")
+        assert any(c["id"] == "shadow" for c in (await r.json())["cast"])
+    live_lumi(scenario)
