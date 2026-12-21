@@ -332,3 +332,35 @@ def test_a_concurrent_command_leaves_the_running_turns_feed_alone(bridge, firefo
                                                "pause", concurrent=True))
     snap = runtime_state.snapshot()
     assert snap["route"] == "chat" and snap["active"] and snap["outcome"] is None   # her reply's feed is untouched
+
+
+# ---- spoken lead-ins and ordinal seeks ----
+
+@pytest.mark.parametrize("said,args", [
+    ("I'll mute the video.", {"action": "mute"}),
+    ("I mute the video.", {"action": "mute"}),
+    ("No, play the video.", {"action": "play"}),
+    ("I'll pause", {"action": "pause"}),
+])
+def test_lead_ins_are_read(said, args):
+    assert fc.direct_action(said, bare=True) == ("browser_firefox_video", args)
+
+
+@pytest.mark.parametrize("said,args", [
+    ("Rewind 22nd.", {"action": "back", "value": 22.0}),
+    ("skip forward 30th", {"action": "forward", "value": 30.0}),
+    ("go back 20th", {"action": "back", "value": 20.0}),
+])
+def test_ordinal_seeks_mean_seconds(said, args):
+    assert fc.direct_action(said, bare=True) == ("browser_firefox_video", args)
+
+
+@pytest.mark.parametrize("said", ["No.", "I", "I'm going to mute the video.", "Somewhere in the video.",
+                                  "3, 1, 10, 2, 1."])
+def test_lead_ins_and_ordinals_do_not_invent_commands(said):
+    assert fc.direct_action(said, bare=True) is None
+
+
+def test_an_ordinal_with_a_unit_is_left_alone():
+    assert fc.direct_action("rewind 22 seconds", bare=True) == ("browser_firefox_video", {"action": "back", "value": 22.0})
+    assert fc.direct_action("go to 38 minutes", bare=True) == ("browser_firefox_video", {"action": "goto", "value": 2280.0})

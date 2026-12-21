@@ -662,9 +662,33 @@ def direct_command(text: str, bare: bool = False) -> Optional[dict]:
     return None
 
 
+# A spoken lead-in before the command ("I'll mute the video", "No, play the video"); tried only when the
+# message as said isn't a command, so ordinary sentences keep their meaning.
+_LEAD_IN = re.compile(r"^\s*(?:i['’]ll|i|no)\b[\s,]*", re.I)
+# "rewind 22nd" / "skip forward 30th": an ordinal with no unit means seconds.
+_ORDINAL_SEEK = re.compile(r"\b((?:rewind|skip|jump|go\s+back|fast[\s-]?forward|forward|back|ahead|go)\s+(?:back\s+|forward\s+|ahead\s+)?)(\d+)(?:st|nd|rd|th)\b(?!\s*(?:minute|second|sec|min|hour|hr))", re.I)
+
+
 def direct_action(text: str, bare: bool = False):
     """(tool name, arguments) when the message is one clear browser command, else None. Video controls first
-    (browser_firefox_video), then the page ones: reload, scroll, go to the start. No model is involved."""
+    (browser_firefox_video), then the page ones: reload, scroll, go to the start. No model is involved.
+    A spoken lead-in ("I'll", "I", "No,") or an ordinal seek ("rewind 22nd") is read only when the plain
+    message isn't a command."""
+    found = _direct_action(text, bare)
+    if found is not None:
+        return found
+    plain = _ORDINAL_SEEK.sub(lambda m: m.group(1) + m.group(2) + " seconds", str(text or ""))
+    if plain != str(text or ""):
+        found = _direct_action(plain, bare)
+        if found is not None:
+            return found
+    stripped = _LEAD_IN.sub("", plain, count=1)
+    if stripped != plain and stripped.strip():
+        return _direct_action(stripped, bare)
+    return None
+
+
+def _direct_action(text: str, bare: bool = False):
     args = direct_command(text, bare)
     if args is not None:
         return "browser_firefox_video", args
