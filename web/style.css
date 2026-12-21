@@ -5039,3 +5039,12 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .cast-card .ps-av { border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--c); border: 2px solid var(--c); }
 .persona-who { display: inline-flex; margin-top: 8px; }
 .persona-who [data-who="shadow"][aria-pressed="true"] { background: #ff4d5e; color: #fff; }
+
+/* Section strip: the secondary views of the open primary destination (sidebar: Home, Chat, Workspace, Activity, Studio) */
+.section-strip { flex: none; display: flex; gap: var(--s-1, 4px); padding: 6px var(--s-4, 16px); overflow-x: auto;
+  border-bottom: 1px solid var(--border); background: var(--bg); }
+.section-strip-item { flex: none; padding: 5px 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--text-mute, #8a94a6); font: inherit; font-size: 13px; cursor: pointer; }
+.section-strip-item:hover { background: var(--bg-hover, rgba(127,127,127,.15)); color: var(--text, inherit); }
+.section-strip-item.active { background: var(--accent-bg); color: var(--accent); }
+.section-strip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -17,7 +17,7 @@
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
-export const SIDE_DEFAULT = ['chat', 'dashboard', 'claude', 'codex', 'workspace', 'browser', 'tasks', 'jobs'];
+export const SIDE_DEFAULT = ['dashboard', 'chat', 'workspace', 'tasks', 'stage'];   // Home, Chat, Workspace, Activity, Studio
 export const DOCK_DEFAULT = ['browser', 'screenshots'];   // short; add more from its More
 export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
 

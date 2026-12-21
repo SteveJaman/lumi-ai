@@ -292,6 +292,53 @@ const NAV = [
 const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
+/* Five primary destinations (places.SIDE_DEFAULT), each owning a set of secondary views. A
+ * secondary view keeps its own id, route and render function; the section strip at the top of
+ * a primary page lists its views. Settings, Hotkeys and Instant control are utilities: they
+ * stay under Settings and light their own sidebar item, not a primary one. Personas is owned by
+ * Chat (reachable from its strip) and Studio (its sidebar owner). */
+const PRIMARY_OWNS = {
+  dashboard: ['dashboard', 'settings', 'hotkeys', 'instant'],
+  chat:      ['chat', 'personas', 'persona'],
+  workspace: ['workspace', 'claude', 'codex', 'browser', 'jobs', 'integrations', 'robinhood'],
+  tasks:     ['tasks', 'pipeline', 'memory'],
+  stage:     ['stage', 'games', 'stream', 'voice', 'personas', 'models'],
+};
+const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', tasks: 'Activity', stage: 'Studio' };
+const UTILITY_VIEWS = ['settings', 'hotkeys', 'instant'];
+let _lastPrimary = 'chat';
+
+// The primary destination that owns `view`. A view with two owners keeps the one you came
+// from when it owns it; otherwise the first owner listed (Studio, not Chat, for Personas).
+function primaryOf(view) {
+  if (UTILITY_VIEWS.includes(view)) return view;
+  if ((PRIMARY_OWNS[_lastPrimary] || []).includes(view)) return _lastPrimary;
+  return Object.keys(PRIMARY_OWNS).find(p => PRIMARY_OWNS[p].includes(view) && !(view === 'personas' && p === 'chat')) || view;
+}
+
+// Section strip: the secondary views of the open primary destination, current one highlighted.
+function mountSectionStrip(main) {
+  const prim = primaryOf(state.view);
+  if (!PRIMARY_OWNS[prim]) return;
+  _lastPrimary = prim;
+  const shown = visibleNav().filter(n => PRIMARY_OWNS[prim].includes(n.id) && !UTILITY_VIEWS.includes(n.id));
+  if (shown.length < 2) return;
+  const strip = document.createElement('nav');
+  strip.className = 'section-strip';
+  strip.setAttribute('aria-label', `${PRIMARY_LABELS[prim] || prim} sections`);
+  for (const n of shown) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'section-strip-item' + (n.id === state.view ? ' active' : '');
+    b.dataset.section = n.id;
+    b.textContent = n.label;
+    if (n.id === state.view) b.setAttribute('aria-current', 'page');
+    b.addEventListener('click', () => navigate(n.id));
+    strip.appendChild(b);
+  }
+  main.appendChild(strip);
+}
+
 function visibleNav() {
   return NAV.filter(n =>
     (state.isLocal || !n.hostOnly) &&
@@ -323,7 +370,7 @@ function registerPages() {
   for (const n of NAV) {
     if (n.group) group = n.group;
     if (!visibleNav().includes(n)) continue;
-    list.push({ id: n.id, label: n.label, icon: ICONS[n.icon], kind: 'page', group,
+    list.push({ id: n.id, label: PRIMARY_LABELS[n.id] || n.label, icon: ICONS[n.icon], kind: 'page', group,
                 open: () => { location.hash = `#/${n.id}`; } });
   }
   places.register(list);
@@ -341,7 +388,7 @@ function navRow(p) {
     el.href = `#/${p.id}`;
     el.dataset.view = p.id;
     el.draggable = false;
-    if (p.id === state.view) el.classList.add('active');
+    if (p.id === primaryOf(state.view)) el.classList.add('active');
   } else {
     el = document.createElement('button');
     el.type = 'button';
@@ -396,7 +443,7 @@ function renderNav() {
   const open = moreIsOpen();
   const more = document.createElement('button');
   more.type = 'button';
-  more.className = 'nav-item nav-more' + (rest.some(p => p.id === state.view) ? ' has-active' : '');
+  more.className = 'nav-item nav-more' + (rest.some(p => p.id === primaryOf(state.view)) ? ' has-active' : '');
   more.setAttribute('aria-expanded', String(open));
   more.setAttribute('aria-controls', 'nav-more-list');
   more.title = 'More pages and tools';
@@ -519,10 +566,11 @@ function navigate(view, replace = false) {
     _modelsState.routingDirty = false;
   }
   if (!replace) location.hash = `#/${view}`;
+  const owner = primaryOf(view);   // opening Claude lights Workspace
   const moreBtn = document.querySelector('.nav-more');
-  if (moreBtn) moreBtn.classList.toggle('has-active', !!document.querySelector(`.nav-more-list [data-view="${view}"]`));
+  if (moreBtn) moreBtn.classList.toggle('has-active', !!document.querySelector(`.nav-more-list [data-view="${owner}"]`));
   $$('.nav-item[data-view]').forEach(el => {
-    const on = el.dataset.view === view;
+    const on = el.dataset.view === owner;
     el.classList.toggle('active', on);
     if (on) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
@@ -1247,6 +1295,7 @@ function render() {
   main.innerHTML = '';
   document.body.classList.toggle('view-claude', state.view === 'claude');   // the page replaces the floating panel
   document.body.classList.toggle('view-chat', state.view === 'chat');       // the quick dock moves above Send
+  mountSectionStrip(main);
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);

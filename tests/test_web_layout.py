@@ -35,3 +35,37 @@ def test_sidebar_fits_the_window():
     assert ".app > .sidebar { overflow: hidden;" in block            # the page itself never scrolls
     assert ".sidebar .nav { flex: 1 1 auto; min-height: 0; overflow-y: auto;" in block
     assert ".sidebar .sidebar-footer { flex: none;" in block          # player and you stay pinned
+
+
+def _nav_ids(app):
+    block = app[app.index("const NAV = ["):app.index("];", app.index("const NAV = ["))]
+    import re
+    return re.findall(r"\{ id: '([a-z]+)'", block)
+
+
+def test_sidebar_has_five_primary_destinations():
+    import re
+    places = read("web", "places.js")
+    m = re.search(r"export const SIDE_DEFAULT = \[([^\]]*)\]", places)
+    ids = re.findall(r"'([a-z]+)'", m.group(1))
+    assert ids == ["dashboard", "chat", "workspace", "tasks", "stage"]
+
+
+def test_every_nav_id_is_owned_by_a_primary_destination():
+    import re
+    app = read("web", "app.js")
+    owns = app[app.index("const PRIMARY_OWNS = {"):]
+    owns = owns[:owns.index("};")]
+    owned = set(re.findall(r"'([a-z]+)'", owns))
+    nav = _nav_ids(app)
+    for pid in ["dashboard", "chat", "workspace", "tasks", "stage"]:
+        assert re.search(rf"\b{pid}:\s*\[", owns)
+    assert set(nav) <= owned, set(nav) - owned
+
+
+def test_no_nav_entry_was_removed():
+    nav = _nav_ids(read("web", "app.js"))
+    for want in ("chat", "dashboard", "claude", "codex", "workspace", "browser", "tasks", "jobs",
+                 "robinhood", "games", "stream", "stage", "personas", "persona", "voice", "hotkeys",
+                 "instant", "memory", "models", "integrations", "pipeline", "settings"):
+        assert want in nav, want
