@@ -156,6 +156,11 @@ class MicInput(Module):
         recorder's worker, so it stays cheap."""
         if not self._hearing():
             return
+        try:
+            from modules import voice_session
+            voice_session.get_session().set_mic_level(duplex_rms(data))
+        except Exception:
+            pass
         gate = self._wake_gate()
         if gate is not None:
             self._wake_chunk(gate, data)
@@ -201,6 +206,11 @@ class MicInput(Module):
 
     def _on_recording_stop(self):
         self._recording = False
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_user_speaking(False)
+        except Exception:
+            pass
         self._turnhold().end(self._clock())
         turn_log.log("utterance_end", self.signals)
         from modules import latency_probe, runtime_state
@@ -293,6 +303,11 @@ class MicInput(Module):
         her right here, like before."""
         if not self._hearing():
             return
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_user_speaking(True)
+        except Exception:
+            pass
         gate = self._wake_gate()
         if gate is not None:
             if gate.blocking():
@@ -341,6 +356,11 @@ class MicInput(Module):
         from modules import mood_engine
         mood_engine.record("barge_in")
         now = time.time()
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_interrupt()
+        except Exception:
+            pass
         if now - self._last_interrupt_time < self._interrupt_cooldown:
             turn_log.log("barge_fire", self.signals, why=why, suppressed="cooldown")
             return

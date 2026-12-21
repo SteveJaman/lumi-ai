@@ -403,6 +403,23 @@ def main():
         prompter=prompter,
         modules=_build_module_map(modules),
     )
+    try:
+        from modules import voice_session
+        voice_session.attach_transports()
+        voice_session.bind_socketio(sio_server)
+
+        def _voice_session_tick():
+            sess = voice_session.get_session()
+            while True:
+                try:
+                    sess.tick(signals)
+                except Exception:
+                    pass
+                time.sleep(0.5)
+
+        threading.Thread(target=_voice_session_tick, daemon=True, name="voice-session-tick").start()
+    except Exception as e:
+        print(f"[voice_session] not started: {e}")
     threading.Thread(target=sio_server.run, daemon=True).start()
     try:
         from modules import activity_wiring

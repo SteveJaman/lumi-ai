@@ -444,6 +444,11 @@ class TTS:
             self.playback_level.note(_pcm_rms(chunk))
         except Exception:
             pass
+        try:
+            from modules import voice_session
+            voice_session.get_session().set_playback_level(_pcm_rms(chunk))
+        except Exception:
+            pass
 
     def _fetch_local_fast(self, text):
         """WAV bytes from Kokoro, a local TTS model, or None. Not installed
@@ -915,6 +920,11 @@ class TTS:
                 pass
 
         self.signals.AI_speaking = False
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_assistant(False)
+        except Exception:
+            pass
         self.subtitles.clear()
         overlays.line_ended()
 
@@ -932,6 +942,12 @@ class TTS:
             from modules import turn_log
             turn_log.log("speech_start", self.signals)
         self.signals.AI_speaking = True
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_assistant(
+                True, getattr(self.signals, "speaking_as", None) or "lumi")
+        except Exception:
+            pass
 
     def _pet_speaker(self, message):
         """The floating pet shows who is saying this line (Duo: Lumi or Lux)."""
@@ -958,6 +974,11 @@ class TTS:
         self.last_audio_end = time.time()       # backchannels keep their distance from her speech
         self.signals.last_message_time = time.time()
         self.signals.AI_speaking = False
+        try:
+            from modules import voice_session
+            voice_session.get_session().note_assistant(False)
+        except Exception:
+            pass
 
         # Smoothly close the mouth. The VTS loop will decay the target
         # to zero over the next few frames.
