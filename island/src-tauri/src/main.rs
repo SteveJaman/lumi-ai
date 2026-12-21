@@ -365,6 +365,78 @@ fn pet_show(app: AppHandle, show: bool) -> Result<(), String> {
     }
 }
 
+// ── Voice bubble ──────────────────────────────────────────────────────
+// A third small window ("bubble", bubble.html): the minimized voice session. The
+// island page shows it while a voice session is live and the island is hidden,
+// and sends it the latest voice_state (event "voice-state"). Click expands the
+// island (bubble_expand); press-and-move drags it like the pet (bubble_drag_*),
+// following the real cursor from a worker thread.
+static BUBBLE_DRAG_FROM: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+static BUBBLE_DRAGGING: AtomicBool = AtomicBool::new(false);
+static BUBBLE_PLACED: AtomicBool = AtomicBool::new(false); // placed once: later shows keep its spot
+
+#[tauri::command]
+fn bubble_show(app: AppHandle, show: bool) -> Result<(), String> {
+    let window = app.get_webview_window("bubble").ok_or("no bubble window")?;
+    if !show {
+        return window.hide().map_err(|e| e.to_string());
+    }
+    if !BUBBLE_PLACED.swap(true, Ordering::SeqCst) {
+        // First time: bottom-right of the work area, above the taskbar.
+        if let Ok(Some(m)) = window.primary_monitor() {
+            let wa = m.work_area();
+            let size = window.outer_size().map_err(|e| e.to_string())?;
+            let x = wa.position.x + wa.size.width as i32 - size.width as i32 - 24;
+            let y = wa.position.y + wa.size.height as i32 - size.height as i32 - 24;
+            let _ = window.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+    window.show().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn bubble_expand(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("bubble") {
+        let _ = w.hide();
+    }
+    let _ = app.emit_to("island", "bubble-expand", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn bubble_drag_begin(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("bubble").ok_or("no bubble window")?;
+    let at = window.outer_position().map_err(|e| e.to_string())?;
+    let c = app.cursor_position().map_err(|e| e.to_string())?;
+    let offset = (at.x - c.x.round() as i32, at.y - c.y.round() as i32);
+    *BUBBLE_DRAG_FROM.lock().map_err(|e| e.to_string())? = Some(offset);
+    if BUBBLE_DRAGGING.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    std::thread::spawn(move || {
+        while BUBBLE_DRAGGING.load(Ordering::SeqCst) {
+            if !left_button_down() {
+                let _ = bubble_drag_end(app.clone());
+                break;
+            }
+            let off = BUBBLE_DRAG_FROM.lock().ok().and_then(|o| *o);
+            if let (Some((ox, oy)), Ok(c)) = (off, app.cursor_position()) {
+                let _ = window.set_position(PhysicalPosition::new(c.x.round() as i32 + ox, c.y.round() as i32 + oy));
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn bubble_drag_end(app: AppHandle) -> Result<(), String> {
+    BUBBLE_DRAG_FROM.lock().map_err(|e| e.to_string())?.take();
+    BUBBLE_DRAGGING.store(false, Ordering::SeqCst);
+    let _ = app.emit_to("bubble", "bubble-dropped", ());
+    Ok(())
+}
+
 // ── Hub shortcuts ─────────────────────────────────────────────────────
 // Open a link in the user's default browser (never inside the island).
 // Only plain http(s) URLs: a page that went wrong can't use this to start a
@@ -598,6 +670,10 @@ fn main() {
             pet_hit,
             pet_drag_begin,
             pet_drag_end,
+            bubble_show,
+            bubble_expand,
+            bubble_drag_begin,
+            bubble_drag_end,
             overlay_show
         ])
         .setup(|app| {

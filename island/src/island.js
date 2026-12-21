@@ -107,6 +107,20 @@
   const heightOf = (st, a = app) => (st === 'open' && a === 'hub' ? HUB_OPEN_H : SIZES[st][1]);
   const islandClass = (st) => `island ${st}${app === 'hub' ? ' tall' : ''}${island.classList.contains('danger') ? ' danger' : ''}`;
 
+  // Minimized voice bubble (bubble.html, main.rs bubble_*): shown while a voice session is
+  // live and the island is hidden; the latest voice_state is forwarded to it.
+  const voice = { msg: null, shown: false };
+  function bubbleSync(send) {
+    const t = window.__TAURI__;
+    if (!t || !t.core || !t.event) return;
+    const want = !!(voice.msg && voice.msg.session_on) && state === 'hidden';
+    if (want !== voice.shown) {
+      voice.shown = want;
+      t.core.invoke('bubble_show', { show: want }).catch(() => {});
+    }
+    if (want && send) t.event.emitTo('bubble', 'voice-state', voice.msg).catch(() => {});
+  }
+
   function setState(next) {
     if (next === state) return;
     const h = heightOf(next);
@@ -121,6 +135,7 @@
     if (!grows) setTimeout(() => { if (state === next) fit(WIN_W, h); }, MORPH_MS);
     syncVideo();
     syncClock();
+    bubbleSync(true);
     if (next === 'open' && app === 'chat') focusComposer();
   }
 
@@ -478,6 +493,9 @@
         break;
       case 'runtime_state':
         applyRuntime(msg);
+        break;
+      case 'voice_state':                          // voice_session.py: authoritative voice state
+        voice.msg = msg; bubbleSync(true);
         break;
       case 'lumi_mode':
         gaming = !!msg.gaming; render();
@@ -2178,6 +2196,7 @@
     $('hotkey-msg').textContent = ''; $('hotkey-msg').classList.remove('bad');
   });
   if (window.__TAURI__ && window.__TAURI__.event) window.__TAURI__.event.listen('quick-capture', openCapture);
+  if (window.__TAURI__ && window.__TAURI__.event) window.__TAURI__.event.listen('bubble-expand', () => openApp('home'));
   applyHotkey(store.get(HOTKEY_KEY, ''));
 
   // ── Focus Mode ─────────────────────────────────────────────────

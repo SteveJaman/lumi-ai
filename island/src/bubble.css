@@ -1,0 +1,4 @@
+/* The voice bubble (bubble.html). The window is 96 x 96 and transparent. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+#orb { display: block; width: 96px; height: 96px; cursor: pointer; touch-action: none; }
