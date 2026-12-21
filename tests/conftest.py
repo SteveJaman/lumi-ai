@@ -35,6 +35,8 @@ os.environ.setdefault("LUMI_COOP", "0")     # co-op Minecraft (data/tasks/coop_s
 # (modules/rag); tests/test_rag.py passes a fake embedder instead.
 os.environ.setdefault("LUMI_RAG_VECTORS", "0")
 os.environ.setdefault("LUMI_TURN_LOG", "0")             # [Turn] voice timing lines (modules/turn_log.py)
+os.environ.setdefault("LUMI_LATENCY", "0")              # per-command latency lines (data/tasks/latency.jsonl); tests/test_latency_probe.py turns it on
+os.environ.setdefault("LUMI_RUNTIME_STATE", "1")        # the shared what-is-she-doing feed (modules/runtime_state.py): on, it is in-memory
 # Temporal rhythm buffer (modules/temporal_memory.py) writes data/tasks/: off in tests.
 os.environ.setdefault("LUMI_TEMPORAL", "0")
 # Lux (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
@@ -208,3 +210,17 @@ def _fresh_touch_gates():
     avatar_touch.reset_gates()
     yield
     avatar_touch.reset_gates()
+
+
+@pytest.fixture(autouse=True)
+def _own_instant_control(tmp_path, monkeypatch):
+    """Tests never read or write your Instant control settings (data/tasks/instant_control.json), and
+    every test starts with no control session open (modules/instant_control.py)."""
+    from modules import instant_control
+    monkeypatch.setattr(instant_control, "PATH", str(tmp_path / "instant_control.json"))
+    for var in ("LUMI_INSTANT_ACTIONS", "LUMI_SILENT_SUCCESS", "LUMI_ACKNOWLEDGE",
+                "LUMI_CONTROL_WINDOW_S", "LUMI_COMMAND_SILENCE_S"):
+        monkeypatch.delenv(var, raising=False)
+    instant_control.end_session()
+    yield
+    instant_control.end_session()

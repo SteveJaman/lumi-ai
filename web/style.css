@@ -1059,6 +1059,21 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .chat-status .mode-chip.agent:hover {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
+/* What she is doing right now: the backend's real trail of stages (modules/runtime_state.py). */
+.chat-status .activity {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  font-size: var(--fs-sm); color: var(--text-dim);
+}
+.chat-status .activity[hidden] { display: none; }
+.activity .act-who { font-weight: 600; color: var(--accent-hi); margin-right: 2px; }
+.activity .act-step {
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elev);
+}
+.activity .act-step.now { color: var(--accent-hi); border-color: var(--accent); background: var(--accent-bg); }
+.activity .act-step.end-complete { color: var(--text); }
+.activity .act-step.end-error { color: var(--danger, #ff6b8a); border-color: var(--danger, #ff6b8a); }
+.activity .act-step.end-cancelled { color: var(--warn, #ffc46b); border-color: var(--warn, #ffc46b); }
+.activity .act-arrow { color: var(--text-dim); opacity: 0.7; }
 /* Thinking level: high is tinted so it's obvious replies will be slower. */
 .chat-status .think-chip[data-level="high"] {
   border-color: var(--accent);

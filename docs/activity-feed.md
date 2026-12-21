@@ -32,7 +32,7 @@ bottom right (Ctrl+Shift+O): the screenshot shelf, the file shelf, clipboard his
 
 ## Agent Activity Feed
 
-While agent mode (`!agent_on`) is working, the feed shows:
+While an agent task is working (she starts one by herself, or `!agent_on`), the feed shows:
 
 - the current step and task, and the tool that's running, with its arguments shortened;
 - tools waiting for approval, with **Approve**, **Always allow** and **Deny**;

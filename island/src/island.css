@@ -363,9 +363,6 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 
 /* model badge, top right */
 .badge { padding: 2px 6px; border-radius: 3px; font: 700 9px/1.2 var(--display); letter-spacing: 0.14em; color: var(--mute); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); }
-.b-opus   { color: #E6D8FF; border-color: #A78BFF; background: rgba(167, 139, 255, 0.24); box-shadow: 0 0 10px rgba(167, 139, 255, 0.35); }
-.b-sonnet { color: #D8EEFF; border-color: #5AA9FF; background: rgba(90, 169, 255, 0.22); box-shadow: 0 0 10px rgba(90, 169, 255, 0.3); }
-.b-haiku  { color: #D5FFE9; border-color: #4DF0A8; background: rgba(77, 240, 168, 0.2);  box-shadow: 0 0 10px rgba(77, 240, 168, 0.3); }
 
 /* states */
 .s-idle      { --edge: var(--line-hi); }
@@ -393,7 +390,20 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font: 10px var(--mono); color: var(--mute); }
 .legend .lg { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
-.lg.haiku { background: #4DF0A8; } .lg.sonnet { background: #5AA9FF; } .lg.opus { background: #A78BFF; }
+.legend .lg { background: var(--ice); }
+.legend[hidden] { display: none; }
+
+/* what she is doing right now (runtime_state): only the stages that really happened */
+.run-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 8px; padding: 0; list-style: none; font: 11px var(--mono); }
+.run-trail[hidden] { display: none; }
+.run-trail li { padding: 2px 8px; border-radius: 10px; color: var(--dim); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.run-trail li + li::before { content: "\2192"; margin-right: 6px; margin-left: -2px; color: var(--mute); }
+.run-trail li { display: inline-flex; align-items: center; }
+.run-trail li.now { color: var(--ink); background: var(--teal); border-color: var(--teal); }
+.run-trail li.end-complete { color: var(--teal); border-color: var(--teal); }
+.run-trail li.end-error { color: var(--danger); border-color: var(--danger); }
+.run-trail li.end-cancelled { color: var(--amber); border-color: var(--amber); }
+.run-trail li .who { color: var(--violet); margin-right: 4px; }
 
 @keyframes pulse-blue   { 0%, 100% { box-shadow: 0 0 0 rgba(90, 169, 255, 0); border-color: rgba(90, 169, 255, 0.45); }
                           50% { box-shadow: 0 0 22px rgba(90, 169, 255, 0.45); border-color: #5AA9FF; } }

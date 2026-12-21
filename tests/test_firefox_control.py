@@ -252,10 +252,11 @@ def test_video_command_runs_without_a_model_and_stays_quiet(fresh):
     assert not ran and not p.signals.history
     assert handle("Pause the video in my Firefox", from_host=True)
     assert ran == [("browser_firefox_video", {"action": "pause"})]
-    assert p.signals.history == [{"role": "assistant", "content": "Paused at 0:05 of 1:00, volume 50%."}]
+    assert p.signals.history == []                                   # a command that worked is silent
     assert said == []                                                # she doesn't talk over the video
     result[0] = "Error: The video would not start."
     assert handle("play the video", from_host=True) and said == ["The video would not start."]
+    assert p.signals.history == [{"role": "assistant", "content": "The video would not start."}]   # a failure is written
 
 
 def test_spoken_result():

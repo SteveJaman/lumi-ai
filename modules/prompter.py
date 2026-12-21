@@ -3,6 +3,8 @@ import functools
 import time
 import requests
 import signals as signals_mod      # history window and cap (v1.0.1)
+from modules import latency_probe   # per-command timing (data/tasks/latency.jsonl)
+from modules import runtime_state   # what Lumi is doing now: one trail for the web app and the Island
 import re
 import json
 from modules import vts_toggle_manager
@@ -2469,6 +2471,7 @@ class Prompter:
         model, label, think_flag = req["model"], req["label"], req["think"]
         keep_alive, messages, options = req["keep_alive"], req["messages"], req["options"]
         reply_cap = req["reply_cap"]
+        runtime_state.stage("inference", label or "", model=model, route="chat")
 
         loop = asyncio.get_running_loop()
         tools = self._chat_vision_tools(req, latest_user_text) if tools_ok else None
@@ -3429,6 +3432,9 @@ class Prompter:
             self.signals.AI_tool = name
         except Exception:
             pass  # a signals stand-in without the flag
+        if name:
+            sid, detail = runtime_state.stage_for_tool(name)
+            runtime_state.stage(sid, detail, tool=name)
 
     async def _policy_gate(self, name, arguments):
         """Phase 1 policy (modules/standing_rules.py, action_critic.py, action_journal.py), before any tool runs.
@@ -3758,11 +3764,12 @@ class Prompter:
             return f"Moved avatar to: {loc}"
 
         if name == claude_code.TOOL_NAME:
-            if not self.agent_mode_enabled:
-                # Hard gate: Claude Code spends your Claude plan, so it only runs
-                # while AI agent mode is switched on in the web app.
-                return ("Claude Code is only available when AI agent mode is switched on in Lumi's web app. "
-                        "Tell the user to turn it on if they want this.")
+            if not (self.agent_mode_enabled or getattr(self, "_handoff_turn", False) or self._driver == "plan"):
+                # Hard gate: Claude Code spends your Claude plan, so it only runs inside an agent turn
+                # (one that activated itself for a clear request, or a session turned on with !agent_on)
+                # and then only after you approve the hand-off card below.
+                return ("Claude Code is only available during an agent task. Ask for the task directly "
+                        "(for example \"have Claude Code fix this\") and approve the hand-off.")
             if not claude_code.available():
                 return "Claude Code isn't available on this PC (or it's switched off in constants.py)."
             if not hybrid_mode.claude_code_allowed():
@@ -4236,25 +4243,67 @@ class Prompter:
                      f"Open tasks are saved; say \"continue\" to pick them back up.)")
         return reply
 
+    def _instant_action(self, entry, text):
+        """(tool, args) when this message is one clear browser command to run with no model, else None.
+        Commands that name the video work anywhere; bare ones ("pause", "go back ten seconds", "scroll down")
+        only when you said them into the mic with Firefox in front, or within the control window of the last
+        command (continuous control, modules/instant_control.py). Never for other people's messages."""
+        from modules import firefox_control, instant_control
+        if not instant_control.enabled() or not entry.get("from_host") or entry.get("attachments"):
+            return None
+        bare = instant_control.session_open() or (bool(entry.get("voice")) and firefox_control.firefox_in_front())
+        act = firefox_control.direct_action(text, bare=bare)
+        if act is None or not firefox_control.bridge().connected():
+            return None
+        return act
+
+    def _instant_waiting(self):
+        """True when the newest message is an instant command: it doesn't wait for her to stop talking."""
+        try:
+            h = self.signals.history
+            if not h or h[-1].get("role") != "user":
+                return False
+            return self._instant_action(h[-1], str(h[-1].get("content", ""))) is not None
+        except Exception:
+            return False
+
     async def _handle_video_command(self, entry, text):
-        """"Pause the video" from this PC: run it on the user's Firefox at once, in chat or agent mode,
-        with no model (modules/firefox_control.py). She writes the result but doesn't talk over the
-        video; only a failure is spoken. False when it's anything more than that, so the turn goes on."""
-        from modules import firefox_control
-        if not entry.get("from_host") or entry.get("attachments"):
+        """"Pause the video", "go back ten seconds", "scroll down": run it on the user's Firefox at once, in chat
+        or agent mode, with no model (modules/firefox_control.py). A command that worked is silent (no chat line,
+        no voice) unless Instant control is set to acknowledge; a failure is written and spoken. False when it's
+        anything more than a command, so the turn goes on."""
+        from modules import firefox_control, instant_control
+        act = self._instant_action(entry, text)
+        if act is None:
+            latency_probe.finish("model")       # not a direct command: the model turn follows
             return False
-        args = firefox_control.direct_command(text)
-        if args is None or not firefox_control.bridge().connected():
-            return False
+        tool, args = act
+        latency_probe.mark("route")
+        runtime_state.stage("intent", str(args.get("action") or args.get("direction") or ""), route="command")
         self._driver = "chat"
-        result = await self._run_everyday_tool("browser_firefox_video", args)
+        latency_probe.mark("tool_sent")
+        sid, label = runtime_state.stage_for_tool(tool)
+        runtime_state.stage(sid, str(args.get("action") or args.get("direction") or ""), tool=tool)
+        result = await self._run_everyday_tool(tool, args)
+        latency_probe.mark("tool_done")
         agent_tracker.settle("chat")
+        failed = str(result).startswith("Error")
         reply = firefox_control.spoken(result)
-        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}\n")
-        self.signals.history.append({"role": "assistant", "content": reply})
-        if str(result).startswith("Error"):
+        if not failed:
+            instant_control.touch()                  # bare follow-ups keep working for the control window
+        if failed or not instant_control.silent_success():
+            print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}\n")
+            self.signals.history.append({"role": "assistant", "content": reply})
+        else:
+            print(f"{GRAY}[control] {tool.replace('browser_firefox_', '')} {args}{RESET}")
+        if failed:
             self._push_to_tts(reply)
+        elif instant_control.acknowledge():
+            self._push_to_tts("Done.")
         self.signals.last_message_time = time.time()
+        latency_probe.mark("reply_done")
+        latency_probe.finish("direct_video", "error" if failed else "ok")
+        runtime_state.finish("error" if failed else "complete", reply if failed else "")
         return True
 
     async def run_agent_turn(self, latest_user_text):
@@ -4266,6 +4315,7 @@ class Prompter:
         self._route_tier = tier
         agent_model = hybrid_mode.model_for(tier, AGENT_MODEL_NAME)    # cloud only for opus, with escalation on
         agent_tracker.update("plan", "thinking", task="Planning", progress=0, model=tier, model_name=agent_model)
+        runtime_state.stage("planning", "", model=agent_model, route="agent")
         context_injections = self.gather_injections(latest_user_text, agent_context=True)
         messages = [{"role": "system", "content": f"{get_chat_system_prompt(agent=True)}\n\n{context_injections}"}]
 
@@ -4292,7 +4342,7 @@ class Prompter:
         if hub is not None and hub.any_connected():
             all_tools = all_tools + workspace_hub.TOOL_SCHEMAS
         all_tools = all_tools + everyday_tool_schemas(self._everyday_ctx())
-        if self.agent_mode_enabled and claude_code.available() and hybrid_mode.claude_code_allowed():      # never offered while agent mode is off
+        if claude_code.available() and hybrid_mode.claude_code_allowed():      # only in agent turns (this function); each use asks first
             all_tools = all_tools + [claude_code.TOOL_SCHEMA]
         sdk = getattr(self.signals, "sdk", None)
         if sdk is not None:
@@ -4702,7 +4752,8 @@ class Prompter:
         from modules import chat_channels
         chat_channels.install_island(self.signals)    # chat tab: the channel bar
         while not self.signals.terminate:
-            if self.signals.new_message and not self.signals.AI_thinking and not self.signals.AI_speaking:
+            if (self.signals.new_message and not self.signals.AI_thinking
+                    and (not self.signals.AI_speaking or self._instant_waiting())):
                 self.signals.AI_thinking = True
                 self.signals.new_message = False
                 self.signals.last_message_time = time.time()
@@ -4740,6 +4791,10 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # Latency probe: a typed message starts its own timing; a voice one was started at speech end.
+                    latency_probe.start_if_idle("typed")
+                    latency_probe.mark("turn_start")
+                    runtime_state.begin_if_idle("typed")
                     # "Pause the video": straight to their Firefox, no model call.
                     if await self._handle_video_command(self.signals.history[-1], stripped):
                         self.signals.AI_thinking = False
@@ -5487,8 +5542,10 @@ class Prompter:
                             raw_reply = await self.run_conversational(latest_user_text)
                     except Exception as e:
                         agent_tracker.update(self._driver, "error", task=f"{type(e).__name__}: {e}")
+                        runtime_state.finish("error", type(e).__name__)
                         raise
                     agent_tracker.settle(self._driver)      # idle again, unless the turn ended in an error
+                    runtime_state.finish("complete")
                     if self._reply_posted:                  # Duo: Lux answered; it's already in the chat
                         print()
                         self.signals.last_message_time = time.time()

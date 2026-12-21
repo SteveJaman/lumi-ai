@@ -35,7 +35,7 @@
  * task interrupts whatever she's doing. Ambient time only runs while the canvas is
  * drawn, so it stops while the page is hidden.
  *
- * Click a Lumi for a card: status, task, model and tier, time in this state, her last
+ * Click a Lumi for a card: status, task, model, time in this state, her last
  * 5 changes (kept here, not on the server). Click elsewhere or Esc to close.
  *
  * Scale: the 320x192 room is laid out at 2x (a 640x384 "buffer" space); Lumis are 48x96
@@ -822,8 +822,7 @@
       pill.className = `lumi-pl-pill s-${STATUS_LABEL[a.status] ? a.status : 'idle'}`;
       const doing = !busyOf(a) && a.beh ? AMBIENT_LABEL[a.beh.kind] : '';
       q('.lumi-pl-in-task').textContent = a.task || (doing ? `(${doing})` : 'Nothing right now');
-      const tier = a.model ? `${a.model} tier` : '';
-      q('.lumi-pl-in-model').textContent = [a.modelName, tier].filter(Boolean).join(' · ') || '—';
+      q('.lumi-pl-in-model').textContent = a.modelName || '—';       // the model that really runs it
       q('.lumi-pl-in-since').textContent = ago(t - a.since);
       const ol = q('.lumi-pl-in-hist');
       ol.textContent = '';

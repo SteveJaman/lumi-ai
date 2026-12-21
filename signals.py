@@ -325,7 +325,7 @@ class Signals:
             print(f"\033[90mHISTORY: Quantization skipped due to connection error: {e}\033[0m")
 
     def add_message(self, role, content, speaker=None, source=None, from_host=False,
-                    attachments=None):
+                    attachments=None, voice=False):
         msg = {"role": role, "content": content}
         if attachments:
             msg["attachments"] = list(attachments)    # same shape as web uploads (socketIO.py)
@@ -335,6 +335,8 @@ class Signals:
             msg["source"] = source
         if from_host:
             msg["from_host"] = True     # may give Minecraft orders (game_orders.py)
+        if voice:
+            msg["voice"] = True         # said into the mic (modules/instant_control.py: bare commands)
         self.history.append(msg)
 
         if len(self.history) > SUMMARIZE_AT:

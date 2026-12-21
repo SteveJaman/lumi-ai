@@ -338,7 +338,10 @@
     try { sock = new WebSocket(url); } catch (_) { scheduleReconnect(); return; }
     ws = sock; ready = false;
 
-    sock.onopen = () => sock.send(JSON.stringify(remote ? { type: 'hello', pair: remote.code || '' } : { type: 'hello', token }));
+    sock.onopen = () => {
+      runtimeSeq = -1;                              // a fresh connection: the first runtime_state is the truth
+      sock.send(JSON.stringify(remote ? { type: 'hello', pair: remote.code || '' } : { type: 'hello', token }));
+    };
     sock.onmessage = (e) => {
       let msg;
       try { msg = JSON.parse(e.data); } catch (_) { return; }
@@ -349,6 +352,7 @@
       ready = false; lastClose = ev.code;
       failAll(new Error('offline'));
       conn = 'offline'; lumiState = 'idle';
+      runtime = null; renderRuntime();                        // no trail from a backend that is gone
       if (queue.length) { queue = []; renderApproval(); }     // Lumi fell back to the terminal
       render();
       // A rejected pairing code won't get better by retrying (and five tries
@@ -465,6 +469,9 @@
         break;
       case 'agent_update':
         agents = msg.agents || agents; renderPipeline();
+        break;
+      case 'runtime_state':
+        applyRuntime(msg);
         break;
       case 'lumi_mode':
         gaming = !!msg.gaming; render();
@@ -1793,7 +1800,63 @@
   let agents = {};
   let pixel = null;
 
+  // ── What she is doing right now (modules/runtime_state.py) ─────────
+  // The backend sends the real trail of stages; nothing here is timed or simulated. A message older than
+  // the last one shown (seq) is dropped, a closed connection clears it, and a finished trail leaves the
+  // screen LINGER_S after the backend's own finished_at (the server clock, so this PC's clock can't skew it).
+  const LINGER_S = 6;
+  const WHO = { lumi: 'Lumi', shadow: 'Lux' };
+  let runtime = null, runtimeSeq = -1, runtimeTimer = null;
+
+  function applyRuntime(msg) {
+    if (typeof msg.seq !== 'number' || msg.seq < runtimeSeq) return;       // stale
+    runtimeSeq = msg.seq; runtime = msg; renderRuntime();
+    clearTimeout(runtimeTimer);
+    if (msg.outcome && msg.finished_at && !msg.speaking && !msg.approval) {
+      const left = (msg.finished_at + LINGER_S - msg.now) * 1000;
+      runtimeTimer = setTimeout(() => { if (runtime === msg) { runtime = null; renderRuntime(); } }, Math.max(0, left));
+    }
+  }
+
+  function renderRuntime() {
+    const ol = $('run-trail');
+    if (ol) {
+      const show = !!(runtime && runtime.active && runtime.stages && runtime.stages.length);
+      ol.hidden = !show;
+      ol.textContent = '';
+      if (show) {
+        const who = WHO[runtime.character] || (runtime.character ? String(runtime.character) : '');
+        runtime.stages.forEach((st, i) => {
+          const last = i === runtime.stages.length - 1;
+          const end = ['complete', 'error', 'cancelled'].includes(st.id);
+          const li = el('li', (last && !end ? 'now ' : '') + (end ? `end-${st.id}` : ''));
+          if (i === 0 && who) li.append(el('span', 'who', who), document.createTextNode(' '));
+          li.append(document.createTextNode(st.detail && !end ? `${st.label} · ${st.detail}` : st.label));
+          if (st.id === 'inference' && runtime.model) li.append(document.createTextNode(` · ${runtime.model}`));
+          if (last) li.setAttribute('aria-current', 'step');
+          ol.append(li);
+        });
+      }
+    }
+    renderLegend();
+  }
+
+  // Models in use right now: what the backend reports, never a fixed list of names.
+  function renderLegend() {
+    const box = $('pipe-legend');
+    if (!box) return;
+    const names = new Set();
+    if (runtime && runtime.active && runtime.model) names.add(runtime.model);
+    if (conn === 'online') {                              // a backend that is gone has no models running
+      for (const a of Object.values(agents)) if (a && a.status && a.status !== 'idle' && a.model_name) names.add(a.model_name);
+    }
+    box.hidden = names.size === 0;
+    box.textContent = '';
+    for (const n of names) { const sp = el('span', ''); sp.append(el('i', 'lg'), document.createTextNode(n)); box.append(sp); }
+  }
+
   function renderPipeline() {
+    renderLegend();
     if (!pixel && window.LumiPipeline && app === 'pipeline') {
       pixel = window.LumiPipeline.mount($('pipe'), {
         base: 'pixel-office/',

@@ -14,8 +14,8 @@ explaining code, planning a change.
 
 1. Install Claude Code (`npm install -g @anthropic-ai/claude-code`).
 2. Run `claude` once in a terminal and sign in with your Claude account.
-3. Turn on agent mode in Lumi (`!agent_on`). That's it. The tool is offered to
-   her automatically while `claude` is found. To remove it, set
+3. That's it. The tool is offered to her automatically during an agent task
+   (she starts one by herself when a request needs tools; `!agent_on` also works) while `claude` is found. To remove it, set
    `CLAUDE_CODE_ENABLED = False` in `constants.py`.
 
 ## What happens when she uses it
@@ -77,6 +77,6 @@ the credentials folder could not be read, and writes into `modules/` and
 | "Claude Code isn't signed in" | Run `claude` in a terminal and log in |
 | "ran out of steps" | Give her a smaller task |
 | "already used 8 times this hour" | Wait, or do it in your editor |
-| The tool never appears | Agent mode is off, `CLAUDE_CODE_ENABLED` is `False`, or `claude` isn't found |
+| The tool never appears | The request didn't turn into an agent task, `CLAUDE_CODE_ENABLED` is `False`, or `claude` isn't found |
 
 The code is `modules/claude_code.py`; tests are `tests/test_claude_code.py`.

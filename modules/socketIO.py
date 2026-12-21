@@ -83,6 +83,7 @@ from constants import (PATIENCE, HOST, WORKSPACE_ROOT, LUMI_VERSION,
                        TUNNEL_PORT, REMOTE_ALLOW_REGISTRATION,
                        TRUST_CLOUDFLARE_ACCESS, STREAMING_ENABLED,
                        OBS_SUBTITLES_ENABLED, OBS_SUBTITLE_FILE)
+from modules import runtime_state
 from modules.user_auth import UserDB
 from modules.stickers import clean_sticker, message_with_sticker
 
@@ -689,6 +690,7 @@ class SocketIOServer:
         from modules import agent_tracker, hitl_server
         self._pipeline_sids = set()
         agent_tracker.register(lambda snap: self._emit_pipeline_threadsafe("agent_update", {"agents": snap}))
+        runtime_state.subscribe(lambda snap: self._broadcast_event("runtime_state", snap))
         hitl_server.add_approver(
             lambda payload: self._emit_pipeline_threadsafe(payload.get("type", "approval_request"), payload),
             lambda: len(self._pipeline_sids),
@@ -794,6 +796,9 @@ class SocketIOServer:
         r.add_get("/api/settings/hotkeys",          self._handle_hotkeys_get)      # host only
         r.add_post("/api/settings/hotkeys",         self._handle_hotkeys_set)
         r.add_post("/api/settings/hotkeys/reset",   self._handle_hotkeys_reset)
+        r.add_get("/api/settings/instant-control",  self._handle_instant_get)      # host only
+        r.add_post("/api/settings/instant-control", self._handle_instant_set)
+        r.add_post("/api/settings/instant-control/reset", self._handle_instant_reset)
         r.add_post("/api/gaming_mode",  self._handle_gaming_mode_toggle)
         r.add_get("/api/thinking",      self._handle_thinking_get)
         r.add_post("/api/thinking",     self._handle_thinking_set)
@@ -1213,6 +1218,7 @@ class SocketIOServer:
                              "detail": getattr(signals, "vts_lux_detail", "") or "",
                              "connected": bool(getattr(signals, "vts_lux_ready", False))},
             "ai_speaking":  bool(getattr(signals, "AI_speaking", False)),
+            "runtime":      runtime_state.snapshot(signals),
             "history_len":  len(getattr(signals, "history", [])),
             "boot":        _boot_block(self.signals), 
             "agent_mode":   bool(getattr(
@@ -1777,6 +1783,52 @@ class SocketIOServer:
         hotkey_config.reset(None if action is None else [action])
         applied = self._apply_hotkeys()
         return web.json_response({"ok": True, "applied": applied, "hotkeys": hotkey_config.describe()})
+
+    async def _handle_instant_get(self, request):
+        """Settings -> Instant control (host only, like Hotkeys): how spoken commands behave."""
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        from modules import instant_control
+        return web.json_response({"settings": instant_control.all_settings(),
+                                  "defaults": dict(instant_control.DEFAULTS),
+                                  "ranges": {k: list(v) for k, v in instant_control._RANGES.items()}})
+
+    async def _handle_instant_set(self, request):
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            return _json_error(400, "Send a JSON object.")
+        ok, err = self._require_csrf(request, body)
+        if not ok:
+            return _json_error(403, err)
+        patch = body.get("settings")
+        if not isinstance(patch, dict):
+            return _json_error(400, "'settings' must be an object.")
+        from modules import instant_control
+        saved, problem, settings = instant_control.save(patch)
+        if not saved:
+            return web.json_response({"ok": False, "error": problem}, status=400)
+        return web.json_response({"ok": True, "settings": settings})
+
+    async def _handle_instant_reset(self, request):
+        bad = self._hotkeys_guard(request)
+        if bad:
+            return bad
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        ok, err = self._require_csrf(request, body if isinstance(body, dict) else {})
+        if not ok:
+            return _json_error(403, err)
+        from modules import instant_control
+        return web.json_response({"ok": True, "settings": instant_control.reset()})
 
     async def _handle_gaming_mode_get(self, request):
         if not self._current_user(request):

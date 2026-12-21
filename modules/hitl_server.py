@@ -27,7 +27,7 @@ from urllib.parse import urlparse
 
 from aiohttp import web, WSMsgType
 
-from modules import agent_tracker, island_remote
+from modules import agent_tracker, island_remote, runtime_state
 
 HITL_HOST = "127.0.0.1"
 HITL_PORT = 5090
@@ -83,6 +83,7 @@ class HITLServer:
         self._terminal_lock: Optional[asyncio.Lock] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._status = "idle"
+        self._signals_ref = None                    # the last signals seen (for the runtime_state replay on connect)
         self._status_msg = {"type": "lumi_status", "state": "idle"}
         self._token: Optional[str] = None
         self._remote_site: Optional[web.TCPSite] = None     # the Tailscale listener, when turned on
@@ -217,6 +218,7 @@ class HITLServer:
         if self._tracking is None:
             self._tracking = lambda snap: self.broadcast_threadsafe({"type": "agent_update", "agents": snap})
             agent_tracker.register(self._tracking)
+            runtime_state.subscribe(lambda snap: self.broadcast_threadsafe({"type": "runtime_state", **snap}))
         err = await self.apply_remote()
         if err:
             print(f"{YELLOW}[HITL] remote island: {err}{RESET}")
@@ -291,6 +293,7 @@ class HITLServer:
         await self._safe_send(ws, {**self._hello_payload(), "remote": remote})
         await self._safe_send(ws, dict(self._status_msg))
         await self._safe_send(ws, {"type": "agent_update", "agents": agent_tracker.snapshot()})
+        await self._safe_send(ws, {"type": "runtime_state", **runtime_state.snapshot(self._signals_ref)})
 
         # A client that connects while requests are already waiting
         # should see them; otherwise they'd only ever time out.
@@ -474,6 +477,8 @@ class HITLServer:
 
     def _on_signals(self, signals) -> None:
         """Called from whichever thread flipped a flag; hop to our loop."""
+        self._signals_ref = signals
+        runtime_state.notify(signals)
         msg = self.status_message(signals)
         if msg == self._status_msg or self._loop is None:
             return
@@ -500,9 +505,11 @@ class HITLServer:
         agent = agent if agent in agent_tracker.AGENTS else agent_tracker.DEFAULT_AGENT
         before = agent_tracker.get(agent)
         agent_tracker.update(agent, "waiting_approval", task=f"Approve {tool_name}?")
+        runtime_state.approval(True)
         try:
             return await self._ask(tool_name, preview_text, timeout, agent)
         finally:
+            runtime_state.approval(False)
             agent_tracker.update(agent, before["status"], task=before["task"], progress=before["progress"])
 
     async def _ask(self, tool_name: str, preview_text: str, timeout: float, agent: str) -> bool:

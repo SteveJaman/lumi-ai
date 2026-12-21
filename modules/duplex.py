@@ -84,6 +84,22 @@ maybe well actually basically gonna wanna
 ENDS_A_SENTENCE = frozenset("that i we you they".split())
 
 
+def command_silence(text: str):
+    """The short wait for a message that is already a complete browser command ("pause", "go back ten
+    seconds"), or None. A command is the whole message, so nothing more is expected: waiting 0.9-2 s for a
+    sentence that is not coming is the biggest fixed delay on a spoken command (modules/instant_control.py)."""
+    try:
+        from modules import firefox_control, instant_control
+        if not instant_control.enabled():
+            return None
+        bare = instant_control.session_open() or firefox_control.firefox_in_front()
+        if firefox_control.direct_action(text, bare=bare) is None:
+            return None
+        return instant_control.command_silence_s()
+    except Exception:
+        return None
+
+
 def end_of_turn_silence(partial: str) -> float:
     """Seconds of silence that end the user's turn, given what they've said."""
     fast = float(_cfg("TURN_SILENCE_FAST", 0.6))
@@ -92,6 +108,9 @@ def end_of_turn_silence(partial: str) -> float:
     text = (partial or "").strip()
     if not text:
         return default
+    quick = command_silence(text)
+    if quick is not None:
+        return quick
     words = _words(text)
     if not words:
         return default

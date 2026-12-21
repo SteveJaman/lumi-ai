@@ -348,17 +348,14 @@
           <span class="label">Agent pipeline</span>
           <span id="pipe-note" class="pipe-note"></span>
         </div>
+        <ol id="run-trail" class="run-trail" aria-label="What she is doing right now" aria-live="polite" hidden></ol>
         <details id="act-strip" class="act-strip">
           <summary id="act-sum">Agent idle</summary>
           <ul id="act-list" class="act-list" aria-live="polite"></ul>
         </details>
         <div id="pipe" class="pipe-stage" aria-label="Lumi's agents at work"><canvas id="pipeline-canvas"></canvas></div>
         <ul id="pipe-tasks" class="pipe-tasks" aria-live="polite"></ul>
-        <div class="legend">
-          <span><i class="lg haiku"></i>Haiku · fast local</span>
-          <span><i class="lg sonnet"></i>Sonnet · main local</span>
-          <span><i class="lg opus"></i>Opus · deep / Claude Code</span>
-        </div>
+        <div id="pipe-legend" class="legend" aria-label="Models in use right now" hidden></div>
       </section>
 
       <!-- Connection settings (the gear): this PC, or another PC over Tailscale -->

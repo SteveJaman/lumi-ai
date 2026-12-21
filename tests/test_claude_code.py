@@ -351,21 +351,28 @@ def test_the_office_card_follows_the_run(monkeypatch):
     assert agent_tracker.get("build")["status"] == "error"          # stays on show until the next run
 
 
-def test_claude_code_never_runs_while_agent_mode_is_off(monkeypatch):
+def test_claude_code_never_runs_outside_an_agent_task(monkeypatch):
+    """No Agent mode button any more: the gate is "inside an agent turn" (a session turned on with
+    !agent_on, or a request that handed itself off), never chat or a bare instant command."""
     ran = []
     p, asked = make_prompter(True, monkeypatch, ran)
     p.agent_mode_enabled = False
+    p._handoff_turn = False
     out = dispatch(p, {"task": "explain the reconnect loop"})
-    assert "agent mode" in out and ran == [] and asked == []        # no approval prompt, no Claude call
-    p.agent_mode_enabled = True
+    assert "agent task" in out and ran == [] and asked == []        # no approval prompt, no Claude call
+    p._handoff_turn = True                                          # a request that activated the agent by itself
+    assert dispatch(p, {"task": "explain the reconnect loop"}) == "done" and len(asked) == 1   # still asks first
+    p._handoff_turn = False
+    p.agent_mode_enabled = True                                     # the advanced !agent_on session
     assert dispatch(p, {"task": "explain the reconnect loop"}) == "done"
 
 
-def test_the_tool_isnt_even_offered_while_agent_mode_is_off():
+def test_the_tool_is_only_offered_inside_an_agent_turn():
     import inspect
     from modules import prompter
-    src = inspect.getsource(prompter.Prompter)
-    assert "self.agent_mode_enabled and claude_code.available()" in src
+    src = inspect.getsource(prompter.Prompter.run_agent_turn)
+    assert "claude_code.available() and hybrid_mode.claude_code_allowed()" in src
+    assert "agent_mode_enabled and claude_code.available()" not in inspect.getsource(prompter.Prompter)
 
 
 def test_claude_code_is_refused_in_100_percent_local_mode(monkeypatch):

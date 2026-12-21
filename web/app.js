@@ -27,6 +27,7 @@ import { renderVoicesPage } from './voices_page.js';
 import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
 import { renderStagePage } from './stage_page.js';
 import { renderHotkeysSettings } from './hotkeys_page.js';
+import { renderInstantControlSettings } from './instant_control_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
@@ -278,6 +279,7 @@ const NAV = [
   { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
   { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
   { id: 'hotkeys',      label: 'Hotkeys',      icon: 'settings',  hostOnly: true, group: 'Lumi', desc: 'Change the keys Lumi listens for. Changes apply live.' },
+  { id: 'instant',      label: 'Instant control', icon: 'settings', hostOnly: true, group: 'Lumi', desc: 'How spoken commands like "pause" or "scroll down" behave.' },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
   { id: 'integrations', label: 'Integrations', icon: 'plugs',     hostOnly: true },
@@ -978,7 +980,6 @@ async function startStatusPolling() {
       if (s.boot) updateStatusPills(s.boot);
 
       const uiSlice = {
-        agent_mode:  !!s.agent_mode,
         thinking_level: s.thinking_level || null,
         ai_thinking: !!s.ai_thinking,
         ai_speaking: !!s.ai_speaking,
@@ -987,9 +988,9 @@ async function startStatusPolling() {
       const fp = fingerprint(uiSlice);
       if (fp !== _statusFp.value) {
         _statusFp.value = fp;
-        updateAgentChip();
         updateThinkingChip();
       }
+      applyRuntime(s.runtime);               // the same trail the Island shows (modules/runtime_state.py)
       // Cheap, and its answer depends on history as well as status,
       // so run it every tick rather than only when status changes.
       updateTypingIndicator();
@@ -999,20 +1000,41 @@ async function startStatusPolling() {
   tick();
 }
 
-function updateAgentChip() {
-  const chip = $('#agent-chip');
-  if (!chip) return;
-  const on = !!state.status.agent_mode;
-  chip.classList.toggle('agent', on);
-  chip.textContent = on ? '⚡ Agent mode: ON' : '⚡ Agent mode: OFF';
-  if (!state.isLocal) {
-    chip.disabled = true;
-    chip.title = 'Agent mode can only be changed on the host machine.';
-    return;
+// What she is doing right now (modules/runtime_state.py): the real trail of stages, shared with the Island.
+// A message older than the last one shown is dropped; a finished trail leaves LINGER_S after the backend's
+// own finished_at (server clock); nothing here is timed or animated to look busy.
+const RUNTIME_LINGER_S = 6;
+const RUNTIME_WHO = { lumi: 'Lumi', shadow: 'Lux' };
+let _runtimeSeq = -1, _runtimeTimer = null;
+
+function applyRuntime(rt) {
+  const box = $('#activity');
+  clearTimeout(_runtimeTimer);
+  if (!rt || typeof rt.seq !== 'number') { _runtimeSeq = -1; if (box) box.hidden = true; return; }
+  if (rt.seq < _runtimeSeq) return;                                     // stale
+  _runtimeSeq = rt.seq;
+  if (!box) return;
+  const show = !!(rt.active && rt.stages && rt.stages.length);
+  box.hidden = !show;
+  if (!show) return;
+  const who = RUNTIME_WHO[rt.character] || rt.character || '';
+  box.innerHTML = (who ? `<span class="act-who">${escapeHtml(who)}</span>` : '') +
+    rt.stages.map((st, i) => {
+      const last = i === rt.stages.length - 1;
+      const end = ['complete', 'error', 'cancelled'].includes(st.id);
+      const extra = st.id === 'inference' && rt.model ? ` · ${rt.model}` : (st.detail && !end ? ` · ${st.detail}` : '');
+      return `<span class="act-step${last && !end ? ' now' : ''}${end ? ' end-' + st.id : ''}"` +
+             `${last ? ' aria-current="step"' : ''}>${escapeHtml(st.label + extra)}</span>`;
+    }).join('<span class="act-arrow" aria-hidden="true">→</span>');
+  if (rt.outcome && rt.finished_at && !rt.speaking && !rt.approval) {
+    const left = (rt.finished_at + RUNTIME_LINGER_S - rt.now) * 1000;
+    _runtimeTimer = setTimeout(() => applyRuntime(null), Math.max(0, left));
   }
-  chip.title = on
-    ? 'Agent mode is ON — Lumi can use tools. Click to disable.'
-    : 'Agent mode is OFF — conversation only. Click to enable.';
+}
+
+function runtimeSummary(rt) {
+  if (!rt || !rt.active || !rt.stages || !rt.stages.length) return 'idle';
+  return rt.stages[rt.stages.length - 1].label.toLowerCase();
 }
 
 // How hard Lumi thinks (modules/thinking_level.py): one click moves to the next level.
@@ -1193,30 +1215,6 @@ function updateTypingIndicator() {
   if (wasAtBottom) scroll.scrollTop = scroll.scrollHeight;
 }
 
-async function toggleAgentMode() {
-  if (state._agentToggling) return;
-  state._agentToggling = true;
-  const chip = $('#agent-chip');
-  if (chip) chip.style.opacity = '0.5';
-  try {
-    const res = await api('/api/agent/toggle', {
-      method: 'POST', body: {}, csrf: true,
-    });
-    state.status.agent_mode = res.enabled;
-    _statusFp.value = null;
-    updateAgentChip();
-  } catch (e) {
-    console.warn('agent toggle failed', e);
-    if (chip) {
-      const prev = chip.textContent;
-      chip.textContent = 'toggle failed';
-      setTimeout(() => { chip.textContent = prev; updateAgentChip(); }, 1500);
-    }
-  } finally {
-    state._agentToggling = false;
-    if (chip) chip.style.opacity = '';
-  }
-}
 
 /* --------------------------------------------------------------
    View dispatcher
@@ -1465,6 +1463,8 @@ function listenForChat() {
   sock.on('chat_message', (d) => onChatPush(d && d.message, false));
   sock.on('chat_edit', (d) => onChatPush(d && d.message, true));
   sock.on('chat_reset', () => { if (state.view === 'chat') { _chatFp = null; refreshHistory(); } });
+  sock.on('runtime_state', applyRuntime);
+  sock.on('disconnect', () => applyRuntime(null));                  // a backend that is gone shows no trail
   sock.on('connect', () => { if (state.view === 'chat') refreshHistory(); });   // missed pushes while away
 }
 
@@ -1752,8 +1752,7 @@ async function renderChatView(main) {
         </div>
 
         <div class="chat-status">
-          <button class="mode-chip" id="agent-chip"
-                  title="Toggle agent mode">⚡ Agent mode: OFF</button>
+          <div class="activity" id="activity" role="status" aria-live="polite" hidden></div>
           <button class="mode-chip" id="tts-toggle"
                   title="Toggle voice playback in this tab">🔇 Voice: OFF</button>
           <button class="mode-chip" id="mic-toggle"
@@ -1788,7 +1787,6 @@ async function renderChatView(main) {
 
   $('#chat-host').textContent = `as ${state.host?.name || ''}`;
   setupDuoBar();
-  updateAgentChip();
   updateThinkingChip();
   updateTypingIndicator();
 
@@ -1867,7 +1865,6 @@ async function renderChatView(main) {
   });
 
   $('#chat-send').addEventListener('click', sendChat);
-  $('#agent-chip').addEventListener('click', toggleAgentMode);
   $('#think-chip').addEventListener('click', cycleThinkingLevel);
 
   const chatScroll = $('#chat-scroll');
@@ -3814,7 +3811,7 @@ function renderDashboardStats() {
     { label: 'History',     value: s.history_len ?? '—' },
     { label: 'AI thinking', value: s.ai_thinking ? 'yes' : 'no' },
     { label: 'AI speaking', value: s.ai_speaking ? 'yes' : 'no' },
-    { label: 'Agent mode',  value: s.agent_mode ? 'ON' : 'OFF' },
+    { label: 'Activity',    value: runtimeSummary(s.runtime) },
     { label: 'Events',      value: state.events.length },
   ];
   $('#dash-stats').innerHTML = stats.map(st => `
@@ -7283,6 +7280,8 @@ async function loadSettingsTab() {
       panel.replaceChildren(settingsGroup('About you', null, [profile.buildEditor()]));
     } else if (tab === 'hotkeys') {
       await renderHotkeysSettings(panel, { api, csrf: () => state.csrf || '' });
+    } else if (tab === 'instant') {
+      await renderInstantControlSettings(panel, { api });
     } else if (tab === 'appearance' || tab === 'ai') {
       const data = await api('/api/settings/general');
       _settingsState.general = data;

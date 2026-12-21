@@ -203,6 +203,9 @@ class MicInput(Module):
         self._recording = False
         self._turnhold().end(self._clock())
         turn_log.log("utterance_end", self.signals)
+        from modules import latency_probe, runtime_state
+        latency_probe.speech_end()
+        runtime_state.stage("transcribing")
         self.backchannel.on_utterance_end()
 
     def _on_partial(self, text):
@@ -296,6 +299,9 @@ class MicInput(Module):
                 return      # not armed: not a turn, and never a barge-in
             gate.note_speech()
         self._recording = True
+        from modules import runtime_state
+        runtime_state.begin("voice")
+        runtime_state.stage("listening")
         self._last_partial = self._stable_sent = ""
         continuing = self._turnhold().start(self._clock())
         turn_log.log("utterance_start", self.signals, continuing=continuing,
@@ -441,7 +447,7 @@ class MicInput(Module):
                 time.sleep(0.1)
             # The local mic is the host: spoken Minecraft
             # orders go through the same gate as typed ones.
-            self.signals.add_message("user", text, from_host=True)
+            self.signals.add_message("user", text, from_host=True, voice=True)
             self.signals.new_message = True
             turn_log.log("turn_posted", self.signals, text=text)
 
@@ -568,6 +574,8 @@ class MicInput(Module):
                     # recorder is shut down by the watchdog. If shutdown
                     # happened, it raises — we catch that below.
                     spoken_text = self.recorder.text()
+                    from modules import latency_probe
+                    latency_probe.mark("stt_done")
 
                     if not self._hearing():
                         continue
@@ -588,6 +596,8 @@ class MicInput(Module):
                             if not ok:
                                 hub_emit(self.signals, "mic", "wake word: " + (
                                     "armed, waiting for your request" if who else "not armed, speech dropped"))
+                                from modules import runtime_state
+                                runtime_state.finish("cancelled", "wake word not heard")
                                 continue
                             cleaned_text = wake_word.route_text(wake_word.resolve_persona(who), body)
                         print(f"\nAnthony (Voice): {cleaned_text}")
@@ -624,6 +634,9 @@ class MicInput(Module):
                         # --------------------------------
 
                         self._deliver(cleaned_text)
+                    else:
+                        from modules import runtime_state
+                        runtime_state.finish("cancelled", "no speech recognised")
 
                 except Exception as e:
                     # If terminate is set, the watchdog shut the recorder down.

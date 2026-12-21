@@ -1,0 +1,66 @@
+import json
+import os
+
+import pytest
+
+from modules import latency_probe as lp
+
+
+@pytest.fixture(autouse=True)
+def probe_file(tmp_path, monkeypatch):
+    p = tmp_path / "latency.jsonl"
+    monkeypatch.setenv("LUMI_LATENCY_PATH", str(p))
+    monkeypatch.setenv("LUMI_LATENCY", "1")
+    lp._cur = None
+    yield p
+    lp._cur = None
+
+
+def test_a_voice_command_records_stages_from_speech_end(probe_file):
+    lp.speech_end(now=10.0)
+    lp.mark("stt_done", now=10.4)
+    lp.mark("route", now=10.45)
+    lp.mark("tool_sent", now=10.46)
+    lp.mark("tool_done", now=10.9)
+    rec = lp.finish("direct_video")
+    assert rec["stages"] == {"stt_done": 0.4, "route": 0.45, "tool_sent": 0.46, "tool_done": 0.9}
+    row = json.loads(probe_file.read_text(encoding="utf-8").splitlines()[0])
+    assert row["source"] == "voice" and row["route"] == "direct_video" and row["outcome"] == "ok"
+
+
+def test_the_first_mark_of_a_stage_wins_and_marks_outside_a_command_are_ignored(probe_file):
+    lp.mark("stt_done", now=1.0)            # no command in progress: ignored
+    assert lp.finish("model") is None
+    lp.speech_end(now=5.0)
+    lp.mark("stt_done", now=5.2)
+    lp.mark("stt_done", now=9.0)            # a second stt_done in the same command is ignored
+    assert lp.finish("model")["stages"] == {"stt_done": 0.2}
+
+
+def test_a_typed_command_does_not_replace_a_voice_one_in_progress():
+    lp.speech_end(now=1.0)
+    lp.start_if_idle("typed", now=2.0)
+    rec = lp.finish("model")
+    assert rec["source"] == "voice"
+
+
+def test_a_typed_command_is_timed_from_its_start():
+    lp.start_if_idle("typed", now=3.0)
+    lp.mark("route", now=3.1)
+    assert lp.finish("direct_video")["stages"] == {"route": 0.1}
+
+
+def test_summary_gives_median_and_p95_per_stage(probe_file):
+    rows = [{"route": "direct_video", "stages": {"tool_done": v}} for v in (0.1, 0.2, 0.3, 0.4, 1.0)]
+    rows.append({"route": "model", "stages": {"tool_done": 9.0}})
+    probe_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    s = lp.summary("direct_video")["tool_done"]
+    assert s["n"] == 5 and s["median"] == 0.3 and s["p95"] == 1.0
+
+
+def test_switched_off_writes_nothing(probe_file, monkeypatch):
+    monkeypatch.setenv("LUMI_LATENCY", "0")
+    lp.speech_end(now=1.0)
+    lp.mark("route", now=1.1)
+    assert lp.finish("direct_video") is None
+    assert not probe_file.exists()

@@ -573,8 +573,10 @@ _FILLER = re.compile(
 _TARGET = re.compile(
     r"\b(?:(?:in|on|of|from)\s+)?(?:(?:the|my|this|that)\s+)?(?:current\s+)?(?:you\s?tube|video|firefox|browser)"
     r"(?:\s+video)?(?:'s)?\b", re.I)
-_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20,
-          "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "ninety": 90}
+_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+          "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+          "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
+          "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
 _NUM = r"(\d+(?:\.\d+)?|" + "|".join(_WORDS) + r")"
 _SPAN = re.compile(rf"{_NUM}\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?|[hms])\b", re.I)
 _SPANS = rf"((?:(?:and\s+)?{_NUM}\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|[hms])\s*)+)"
@@ -604,14 +606,32 @@ def _seconds(text: str) -> float:
     return total
 
 
-def direct_command(text: str) -> Optional[dict]:
-    """The browser_firefox_video arguments if the message is nothing but one clear video command."""
+# Words that mean something else when the video isn't named ("stop" cancels her, "start" opens things, "like"
+# is a social action), so a bare command never reads them as video controls.
+_NOT_BARE = frozenset({"stop", "start", "like", "play it", "continue"})
+_BARE_PLAY = re.compile(r"(?:continue|keep)\s+playing|play\s+it|play\s+again", re.I)
+_RELOAD = re.compile(r"(?:refresh|reload)(?:\s+(?:the|this)\s+(?:page|tab|site))?|(?:refresh|reload)\s+(?:it|page)", re.I)
+_SCROLL = re.compile(r"scroll\s+(up|down)(?:\s+(?:a\s+(?:little|bit)|(?:the\s+)?page))?", re.I)
+_TO_START = re.compile(
+    r"(?:go|jump|skip|seek|move|take\s+me)\s+(?:back\s+)?to\s+(?:the\s+)?(?:beginning|start)(?:\s+of(?:\s+the)?\s+video)?"
+    r"|restart(?:\s+the)?(?:\s+video)?|start\s+(?:the\s+video\s+)?over|play\s+(?:it\s+)?from\s+the\s+(?:beginning|start)", re.I)
+
+
+def direct_command(text: str, bare: bool = False) -> Optional[dict]:
+    """The browser_firefox_video arguments if the message is nothing but one clear video command.
+    bare=True also accepts commands that don't name the video ("pause", "go back ten seconds"): the caller
+    passes it only when a video is in play (Firefox in front, or a control session just ran a command)."""
     t = " ".join(str(text or "").split())
-    if len(t) > 120 or not _NAMES_VIDEO.search(t):
+    if len(t) > 120 or (not bare and not _NAMES_VIDEO.search(t)):
         return None
     t = t.strip(" .!?,")
     t = _FILLER.sub("", _FILLER.sub("", t))
     t = " ".join(_TARGET.sub(" ", t).split()).strip(" .!?,")
+    if bare:
+        if t.lower() in _NOT_BARE:
+            return None
+        if _BARE_PLAY.fullmatch(t):
+            return {"action": "play"}
     for pattern, op in _SIMPLE:
         if re.fullmatch(pattern, t, re.I):
             return {"action": op}
@@ -640,6 +660,43 @@ def direct_command(text: str) -> Optional[dict]:
         if m:
             return {"action": op, "value": _seconds(m.group(1))}
     return None
+
+
+def direct_action(text: str, bare: bool = False):
+    """(tool name, arguments) when the message is one clear browser command, else None. Video controls first
+    (browser_firefox_video), then the page ones: reload, scroll, go to the start. No model is involved."""
+    args = direct_command(text, bare)
+    if args is not None:
+        return "browser_firefox_video", args
+    t = " ".join(str(text or "").split())
+    if len(t) > 120:
+        return None
+    t = _FILLER.sub("", _FILLER.sub("", t.strip(" .!?,")))
+    t = " ".join(t.split()).strip(" .!?,")
+    if _RELOAD.fullmatch(t) and (bare or re.search(r"\b(?:page|tab|site)\b", t, re.I)):
+        return "browser_firefox_tab", {"action": "reload"}
+    m = _SCROLL.fullmatch(t)
+    if m and bare:                                   # "scroll down" alone is for whatever is in front
+        return "browser_firefox_scroll", {"direction": m.group(1).lower(), "amount": 3}
+    if bare and _TO_START.fullmatch(_TARGET.sub(" ", t).strip(" .!?,")):
+        return "browser_firefox_video", {"action": "goto", "value": 0}
+    return None
+
+
+def firefox_in_front() -> bool:
+    """True when Firefox is the window you are using (Windows: the foreground window's title)."""
+    import sys
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        hwnd = u.GetForegroundWindow()
+        buf = ctypes.create_unicode_buffer(512)
+        u.GetWindowTextW(hwnd, buf, 512)
+        return buf.value.rstrip().endswith("Mozilla Firefox")
+    except Exception:
+        return False
 
 
 def spoken(result: str) -> str:

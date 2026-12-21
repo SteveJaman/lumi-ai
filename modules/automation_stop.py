@@ -40,6 +40,11 @@ def halt(reason: str = "stop", signals=None) -> bool:
         except Exception:
             pass
     print(f"\033[93m[Stop] halted ({reason})\033[0m")
+    try:
+        from modules import runtime_state
+        runtime_state.finish("cancelled", str(reason))
+    except Exception:
+        pass
     return stopped
 
 

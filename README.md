@@ -117,8 +117,10 @@ database you can read and edit, and anything that writes files, runs commands or
 mail asks you first.
 
 She uses **real structured tool calls**: when she says she did something, it ran, and you can
-check the log. Agent mode is a long-running loop with a task list, subagents and hooks, built
-to keep a 14B local model on track.
+check the log. When a request needs tools, she switches to a long-running loop with a task list,
+subagents and hooks by herself, built to keep a 14B local model on track. There is no Agent mode
+button to press: simple commands run instantly, questions get answered, and bigger jobs hand off.
+`!agent_on` stays as an advanced override. See [docs/instant-control.md](docs/instant-control.md).
 
 ## Gallery
 
@@ -304,7 +306,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 
 | Command | Effect |
 |---|---|
-| `!agent_on` / `!agent_off` | Turn agent mode on or off |
+| `!agent_on` / `!agent_off` | Advanced: keep the agent loop on for every message (normally she decides per request) |
 | `!agent <task>` | One agent turn, then back to chat |
 | `!recall <query>` | Search her long-term memory |
 | `!state` | Her mood, traits and current frame |
