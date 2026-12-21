@@ -1806,8 +1806,6 @@ function drawDuoBar(shadow, personaMode) {
   bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!custom && b.dataset.mode === shadow.mode)));
   $('#duo-note').textContent = custom ? `${custom.name} has the chat` : (DUO_NOTES[shadow.mode] || '');
   $('#duo-talk').hidden = shadow.mode !== 'duo';
-  $('#duo-voice').hidden = shadow.mode === 'lumi';
-  $('#duo-voice').value = shadow.voice || '';
   const input = $('#chat-input');
   if (input) input.placeholder = custom ? `Message ${custom.name} — Enter to send` : (DUO_PLACEHOLDERS[shadow.mode] || DUO_PLACEHOLDERS.lumi);
 }
@@ -1832,17 +1830,14 @@ async function setupDuoBar() {
   const bar = $('#duo-bar');
   if (!bar) return;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setDuo({ mode: b.dataset.mode })));
-  $('#duo-voice').addEventListener('change', (e) => setDuo({ voice: e.target.value }));
+  // Voices are chosen on the Voice page (Who speaks with which voice / Use for…), not here.
+  $('#duo-voices').addEventListener('click', () => navigate('voice'));
   $('#duo-talk').addEventListener('click', () => {
     const input = $('#chat-input');
     const topic = input.value.trim();
     input.value = `!duo ${topic}`.trim();
     $('#chat-send').click();
   });
-  const select = $('#duo-voice');
-  const add = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; select.append(o); };
-  add('', 'Lux: Lumi’s voice');
-  try { ((await api('/api/voices')).voices || []).forEach((v) => add(v.id, `Lux: ${v.name || v.id}`)); } catch (_) { /* keeps the one choice */ }
   await loadDuo();
   // Your personas' names and colours arrive after the first draw: redraw their lines.
   if (state.history.some((m) => m.speaker && m.speaker !== 'shadow')) renderChat();
@@ -1904,7 +1899,7 @@ async function renderChatView(main) {
           </div>
           <span class="duo-note" id="duo-note"></span>
           <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
-          <select id="duo-voice" aria-label="Lux's voice"></select>
+          <button type="button" class="duo-voices" id="duo-voices" title="Pick who speaks with which voice on the Voice page">Voices</button>
         </div>
         <div class="chat-scroll-wrap">
           <div class="chat-scroll" id="chat-scroll" aria-live="polite"></div>

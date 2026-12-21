@@ -173,3 +173,14 @@ def test_celestial_pass_uses_real_pages_and_shipped_art():
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
     theme = read("web", "themes", "default", "style.css")
     assert "Celestial (concept boards" in theme
+
+
+def test_voices_are_picked_on_the_voice_page_not_in_chat():
+    """The chat bar links to the Voice page; every saved and library voice has a Use for…
+    picker (Lumi, Lux, your personas) that saves a library voice first, then assigns it."""
+    app = read("web", "app.js")
+    page = read("web", "voices_page.js")
+    assert 'id="duo-voice"' not in app and "navigate('voice')" in app
+    assert "function useForPicker(" in page
+    assert page.count("useForPicker(") >= 3
+    assert "/api/voices/assign" in page and "'/api/voices/add'" in page

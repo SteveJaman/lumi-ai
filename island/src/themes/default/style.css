@@ -410,7 +410,7 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .duo-seg
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .duo-bar[data-mode="duo"] .duo-seg button[aria-pressed="true"] {
   background: linear-gradient(90deg, var(--persona-lumi), var(--persona-lux)); color: #160A12;
 }
-html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.duo-talk, .duo-bar select) { border: 0; background: var(--lumi-tone); color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.duo-talk, .duo-voices, .duo-bar select) { border: 0; background: var(--lumi-tone); color: var(--text); }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .duo-note { color: var(--text-mute); }
 
 /* chips above the composer: plain text until touched */

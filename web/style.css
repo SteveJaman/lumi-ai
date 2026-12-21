@@ -4946,7 +4946,7 @@ html:root .chat-scroll .msg-sticker { display: block; width: 150px; height: 150p
 .duo-bar[data-mode="shadow"] .duo-seg button[aria-pressed="true"] { background: #ff4d5e; color: #fff; }
 .duo-bar[data-mode="duo"] .duo-seg button[aria-pressed="true"] { background: linear-gradient(90deg, var(--accent), #ff4d5e); color: #fff; }
 .duo-note { font-size: 12px; color: var(--text-dim); flex: 1; min-width: 0; }
-.duo-talk, .duo-bar select { font: inherit; font-size: 12px; color: var(--text); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; max-width: 220px; }
+.duo-talk, .duo-voices, .duo-bar select { font: inherit; font-size: 12px; color: var(--text); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; max-width: 220px; }
 /* her other half: red, and never merged into Lumi's run of bubbles (or Lumi's into hers) */
 html:root .chat-scroll .msg.from-shadow .msg-avatar { border-color: #ff4d5e !important; box-shadow: 0 0 12px rgba(255, 77, 94, .45) !important; }
 .msg.from-shadow .msg-name { color: #ff6b7a; }
@@ -4989,7 +4989,7 @@ html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-sha
 
   .sidebar-footer .btn-sm, html[data-ds][data-surface="web"] .sidebar-footer .btn-sm, .sidebar-footer .user-me, html[data-ds][data-surface="web"] .sidebar-footer .user-me, .notices-toggle, html[data-ds][data-surface="web"] .notices-toggle, .chat-attach-btn, html[data-ds][data-surface="web"] .chat-attach-btn, #chat-send, html[data-ds][data-surface="web"] #chat-send {
     min-width: 44px !important; min-height: 44px !important; }
-  .chat-channel, html[data-ds][data-surface="web"] .chat-channel, .duo-seg > button, html[data-ds][data-surface="web"] .duo-seg > button, .duo-talk, html[data-ds][data-surface="web"] .duo-talk, .chat-jump, html[data-ds][data-surface="web"] .chat-jump, .duo-bar select, html[data-ds][data-surface="web"] .duo-bar select { min-height: 44px !important; }
+  .chat-channel, html[data-ds][data-surface="web"] .chat-channel, .duo-seg > button, html[data-ds][data-surface="web"] .duo-seg > button, .duo-talk, html[data-ds][data-surface="web"] .duo-talk, .duo-voices, .chat-jump, html[data-ds][data-surface="web"] .chat-jump, .duo-bar select, html[data-ds][data-surface="web"] .duo-bar select { min-height: 44px !important; }
   /* The mode chips stay on one line and scroll sideways rather than stacking. */
   .chat-status { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .chat-status::-webkit-scrollbar { display: none; }

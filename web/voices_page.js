@@ -48,6 +48,9 @@ const CSS = `
 .vc-who { display:flex; flex-wrap:wrap; gap:4px; margin-top:3px; }
 .vc-who span { font-size:10.5px; font-weight:700; border-radius:6px; padding:1px 7px; background:var(--accent-bg); color:var(--accent); }
 .vc-who span[data-who="shadow"] { background:color-mix(in srgb, var(--persona-lux, #FF5A64) 16%, transparent); color:var(--persona-lux, #FF5A64); }
+.vc-usefor { font:inherit; font-size:12.5px; font-weight:650; color:var(--on-accent, #06362F); background:var(--accent); border:0; border-radius:8px; padding:5px 8px; cursor:pointer; max-width:150px; }
+.vc-usefor:disabled { opacity:.6; cursor:default; }
+.vc-usefor option { color:var(--text); background:var(--bg-elev); }
 .vc-pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:8px; }
 @media (max-width: 1100px) { .vc { grid-template-columns:1fr; } }
 `;
@@ -145,6 +148,38 @@ export async function renderVoicesPage(main, { api }) {
   let state = { active: null, voices: [], cast: [] };
   const keep = (res) => ({ active: res.active, voices: res.voices, cast: res.cast || state.cast || [] });
 
+  // "Use for…": give one voice to Lumi, Lux or one of your personas, saving it first if it's
+  // a library voice you haven't added yet. One picker on every saved and library voice.
+  function useForPicker(voice, msgNode) {
+    const sel = el('select', 'vc-usefor');
+    sel.setAttribute('aria-label', `Use ${voice.name} for…`);
+    const head = el('option', '', 'Use for…'); head.value = ''; sel.append(head);
+    for (const c of state.cast || []) {
+      const o = el('option', '', c.voice === voice.id ? `${c.name} ✓` : c.name);
+      o.value = c.id;
+      o.disabled = c.voice === voice.id;
+      sel.append(o);
+    }
+    sel.addEventListener('change', async () => {
+      const who = (state.cast || []).find((c) => c.id === sel.value);
+      if (!who) return;
+      sel.disabled = true;
+      try {
+        if (!state.voices.some((v) => v.id === voice.id)) {
+          state = keep(await api('/api/voices/add', { method: 'POST', csrf: true,
+            body: { id: voice.id, name: voice.name, cover: voice.cover || '', sample: voice.sample || '' } }));
+        }
+        state = keep(await api('/api/voices/assign', { method: 'POST', body: { persona: who.id, id: voice.id }, csrf: true }));
+        renderSaved(); markSaved();
+        say(msgNode, `${who.name} now speaks with ${voice.name}.`, 'vc-ok');
+      } catch (e) {
+        say(msgNode, e.message, 'vc-err');
+        sel.value = '';
+      } finally { sel.disabled = false; }
+    });
+    return sel;
+  }
+
   function renderCast() {
     castList.innerHTML = '';
     const cast = state.cast || [];
@@ -212,13 +247,7 @@ export async function renderVoicesPage(main, { api }) {
         s.addEventListener('click', () => playSample(v.sample, s));
         acts.append(s);
       }
-      if (on) {
-        acts.append(el('span', 'vc-badge', 'Lumi’s voice'));
-      } else {
-        const use = el('button', 'btn btn-primary btn-sm', 'Use for Lumi');
-        use.addEventListener('click', () => act('/api/voices/active', { id: v.id }, `Lumi now speaks as ${v.name}.`, use));
-        acts.append(use);
-      }
+      acts.append(useForPicker(v, savedMsg));
       const ren = el('button', 'btn btn-sm', 'Rename');
       ren.addEventListener('click', () => {
         const name = prompt('New name for this voice', v.name);
@@ -275,7 +304,7 @@ export async function renderVoicesPage(main, { api }) {
       renderSaved();
       markSaved();
       idIn.value = ''; nameIn.value = '';
-      say(addMsg, `Added ${res.voice.name}. Press Use to switch to it.`, 'vc-ok');
+      say(addMsg, `Added ${res.voice.name}. Pick who speaks with it from Use for….`, 'vc-ok');
     } catch (e) {
       say(addMsg, e.message, 'vc-err');
     } finally {
@@ -298,7 +327,7 @@ export async function renderVoicesPage(main, { api }) {
   }
   const goBtn = el('button', 'btn btn-sm', 'Search');
   search.append(qIn, sortSel, goBtn);
-  const libMsg = el('div', 'vc-muted', 'Uses your Fish Audio API key. Listen to a sample, then Add or Add & use.');
+  const libMsg = el('div', 'vc-muted', 'Uses your Fish Audio API key. Listen to a sample, then Add it, or give it to Lumi, Lux or one of your personas with Use for….');
   const lib = el('div', 'vc-lib');
   const pager = el('div', 'vc-pager');
   const prev = el('button', 'btn btn-sm', '‹ Prev');
@@ -322,8 +351,7 @@ export async function renderVoicesPage(main, { api }) {
       const saved = ids.has(id);
       btns.add.textContent = saved ? 'Saved' : 'Add';
       btns.add.disabled = saved;
-      btns.use.textContent = id === state.active ? 'In use' : (saved ? 'Use' : 'Add & use');
-      btns.use.disabled = id === state.active;
+      btns.slot.replaceChildren(useForPicker(btns.voice, libMsg));
     }
   }
 
@@ -352,16 +380,11 @@ export async function renderVoicesPage(main, { api }) {
         acts.append(s);
       }
       const add = el('button', 'btn btn-sm', 'Add');
-      const use = el('button', 'btn btn-primary btn-sm', 'Add & use');
       const payload = { id: it.id, name: it.title, cover: it.cover, sample: it.sample };
       add.addEventListener('click', () => act('/api/voices/add', payload, `Added ${it.title}.`, add));
-      use.addEventListener('click', () => {
-        const saved = state.voices.some(v => v.id === it.id);
-        if (saved) act('/api/voices/active', { id: it.id }, `Lumi now speaks as ${it.title}.`, use);
-        else act('/api/voices/add', { ...payload, activate: true }, `Lumi now speaks as ${it.title}.`, use);
-      });
-      acts.append(add, use);
-      itemButtons.set(it.id, { add, use });
+      const slot = el('span');
+      acts.append(add, slot);
+      itemButtons.set(it.id, { add, slot, voice: { id: it.id, name: it.title, cover: it.cover, sample: it.sample } });
       card.append(acts);
       lib.append(card);
     }
