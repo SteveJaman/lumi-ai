@@ -38,8 +38,8 @@ const IslandState = (() => {
         return c.queueLength > 0 ? 'approval' : 'open';
       case 'collapse':                       // island.js:129
         return restState(c);
-      case 'approval_arrive':                // island.js:1519; capture outranks it
-        return s === 'capture' ? s : 'approval';
+      case 'approval_arrive':                // island.js:1519; renderApproval sets it even during capture
+        return 'approval';
       case 'approval_answered': {            // island.js:1501-1502
         if (s !== 'approval') return s;
         if (c.queueLength > 0) return 'approval';
@@ -50,7 +50,7 @@ const IslandState = (() => {
       case 'karaoke_stop':                   // island.js:295
         return s === 'karaoke' ? restState(c) : s;
       case 'notice':                         // island.js:1944-1947
-        return s === 'approval' || s === 'capture' || s === 'open' || s === 'bubble' ? s : 'flash';
+        return s === 'approval' || s === 'capture' || s === 'open' ? s : 'flash';
       case 'notice_done':                    // island.js:1950
         return s === 'flash' ? restState(c) : s;
       case 'capture_start':                  // island.js:1969-1976
@@ -58,7 +58,7 @@ const IslandState = (() => {
       case 'capture_end': {                  // island.js:1983-1985
         if (s !== 'capture') return s;
         const p = normalize(c.previous) || 'hidden';
-        if (p === 'open' || p === 'bubble') return p;
+        if (p === 'open' || (p === 'bubble' && c.voiceActive)) return p;
         return c.hovering || p === 'peek' ? 'peek' : 'hidden';
       }
       case 'minimize':                       // new: no island.js rule

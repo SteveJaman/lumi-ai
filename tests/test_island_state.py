@@ -41,7 +41,7 @@ def test_approval_preempts_karaoke_and_peek():
     assert nxt("karaoke", "approval_arrive", queueLength=1) == "approval"
     assert nxt("peek", "approval_arrive", queueLength=1) == "approval"
     assert nxt("hidden", "approval_arrive", queueLength=1) == "approval"
-    assert nxt("capture", "approval_arrive", queueLength=1) == "capture"
+    assert nxt("capture", "approval_arrive", queueLength=1) == "approval"  # renderApproval overrides capture
     assert nxt("hidden", "capture_start") == "capture"
     assert nxt("approval", "capture_start") == "approval"
 
@@ -51,6 +51,8 @@ def test_capture_restores_previous():
     assert nxt("capture", "capture_end", previous="peek") == "peek"
     assert nxt("capture", "capture_end", previous="hidden") == "hidden"
     assert nxt("capture", "capture_end", previous="hidden", hovering=True) == "peek"
+    assert nxt("capture", "capture_end", previous="bubble") == "hidden"
+    assert nxt("capture", "capture_end", previous="bubble", voiceActive=True) == "bubble"
 
 
 def test_approval_answered():

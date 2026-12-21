@@ -125,7 +125,13 @@
   }
 
   // Where the island rests when nothing is open: an approval first, then the lyrics while she sings.
-  const restState = () => (queue.length ? 'approval' : kara.on ? 'karaoke' : hovering ? 'peek' : 'hidden');
+  // Rules live in island_state.js (window.IslandState); the old expressions stay as a fallback.
+  const stateCtx = (x) => ({ queueLength: queue.length, karaokeOn: kara.on, hovering, voiceActive: false, minimized: false, ...x });
+  const restState = () => (window.IslandState
+    ? window.IslandState.restState(stateCtx())
+    : (queue.length ? 'approval' : kara.on ? 'karaoke' : hovering ? 'peek' : 'hidden'));
+  const goState = (event, x, fallback) =>
+    setState(window.IslandState ? window.IslandState.next(state, event, stateCtx(x)) : fallback);
   function collapse() { setState(restState()); }
 
   // ── Status, video ──────────────────────────────────────────────
@@ -286,13 +292,13 @@
     Object.assign(kara, { on: true, lines: Array.isArray(msg.lines) ? msg.lines : [], at: +msg.at || Date.now(),
                           dur: +msg.duration || 0, line: -2 });
     $('kara-title').textContent = msg.title || 'Karaoke';
-    if (state === 'hidden' || state === 'peek' || state === 'flash') setState('karaoke');
+    if (state === 'hidden' || state === 'peek' || state === 'flash') goState('karaoke_start', null, 'karaoke');
     karaTick();
   }
   function karaStop() {
     kara.on = false;
     cancelAnimationFrame(kara.raf);
-    if (state === 'karaoke') setState(restState());
+    if (state === 'karaoke') goState('karaoke_stop', null, restState());
   }
 
   function petPlace(msg) {
@@ -531,7 +537,7 @@
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
     if (name === 'tasks') tasksOpen(); else tasksClose();
   }
-  function openApp(name) { setApp(name); setState(queue.length ? 'approval' : 'open'); }
+  function openApp(name) { setApp(name); goState('open_app', null, queue.length ? 'approval' : 'open'); }
 
   // ── Lumi's brain: theme sync, Cloud Escalation, drag-and-drop learning ──
   // Theme: follows the desktop ("Sync with Desktop", the default) or keeps its own
@@ -691,11 +697,11 @@
 
   island.addEventListener('mouseenter', () => {
     hovering = true; clearTimeout(leaveTimer);
-    if (state === 'hidden') setState('peek');     // the lyrics stay up while she sings
+    if (state === 'hidden') goState('hover_in', null, 'peek');     // the lyrics stay up while she sings
   });
   island.addEventListener('mouseleave', () => {
     hovering = false; clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) setState(restState()); }, LEAVE_MS);
+    leaveTimer = setTimeout(() => { if (state === 'peek' && !hovering) goState('hover_out', { hovering: false }, restState()); }, LEAVE_MS);
   });
   // An open island stays put while you work in it; it tucks away on Esc, the
   // collapse button, or once you click back into your game.
@@ -1499,7 +1505,8 @@
       island.classList.remove('danger');
       renderPipeline();
       if (state !== 'approval') return;                      // answered on a Pipeline card: stay where we are
-      return setState(beforeApproval === 'open' ? 'open' : hovering ? 'peek' : 'hidden');
+      return goState('approval_answered', { previous: beforeApproval },
+        beforeApproval === 'open' ? 'open' : hovering ? 'peek' : 'hidden');
     }
     const danger = DANGER.test(cur.tool);
     island.classList.toggle('danger', danger);
@@ -1516,7 +1523,7 @@
     renderPipeline();
     if (state === 'open' && app === 'pipeline') return;      // answered on the agent's card instead
     if (state !== 'approval') beforeApproval = state;
-    setState('approval');
+    goState('approval_arrive', null, 'approval');
   }
   function respond(decision, id) {
     const i = id ? queue.findIndex((r) => r.id === id) : 0;
@@ -1944,10 +1951,10 @@
     if (state === 'approval') return;
     const n = $('notice');
     n.textContent = text; n.className = `notice ${kind} on`;
-    if (state !== 'open') setState('flash');
+    if (state !== 'open') goState('notice', null, 'flash');
     noticeTimer = setTimeout(() => {
       n.className = 'notice';
-      if (state === 'flash') setState(restState());
+      if (state === 'flash') goState('notice_done', null, restState());
     }, NOTICE_MS);
   }
 
@@ -1973,7 +1980,7 @@
       clearTimeout(noticeTimer);
       $('qc-input').value = '';
       $('qc-hint').textContent = HINT; $('qc-hint').className = 'qc-hint';
-      setState('capture');
+      goState('capture_start', null, 'capture');
     }
     setTimeout(() => $('qc-input').focus(), 30);
   }
@@ -1982,7 +1989,7 @@
     clearTimeout(noticeTimer);
     const prev = (capPrev && capPrev.state) || 'hidden';
     capPrev = null;
-    setState(prev === 'open' ? 'open' : hovering || prev === 'peek' ? 'peek' : 'hidden');
+    goState('capture_end', { previous: prev }, prev === 'open' ? 'open' : hovering || prev === 'peek' ? 'peek' : 'hidden');
     // Back to the tab that was showing, not to whatever app is behind the island.
     const tab = document.querySelector(`.tab[data-app="${app}"]`);
     if (tab && state !== 'hidden') tab.focus({ preventScroll: true });
