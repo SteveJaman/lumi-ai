@@ -14,12 +14,12 @@ const el = (tag, cls, text) => {
 const ART = '/web/art/';
 
 // The banner behind each main destination's header: a scene that fits what the page is for.
+// Full-bleed on the destinations' own pages (the concept boards); sub-pages stay plain.
 const BANNERS = {
   dashboard: 'home-night.webp',
-  stage:     'banner-studio.webp',
+  workspace: 'banner-workspace.webp',
   games:     'banner-studio.webp',
-  voice:     'banner-studio.webp',
-  personas:  'banner-studio.webp',
+  stage:     'banner-home.webp',
 };
 
 const MODES = [
@@ -103,20 +103,29 @@ export function decorateHeader(main, view) {
 // Activities: the two places you play with her, each opening the real controls. The state
 // line is read from the same endpoints those pages use; nothing is assumed connected.
 const PLAY = [
-  { id: 'minecraft', label: 'Minecraft', art: 'block-world-duo.webp', blurb: 'Co-op with her game agent in your own world.', go: 'Open Minecraft controls' },
+  { id: 'minecraft', label: 'Minecraft', art: 'block-world-duo.webp', blurb: 'Explore and build together. Her game agent plays in your own world.', go: 'Launch' },
   { id: 'karaoke', label: 'Karaoke', art: 'karaoke-duo.webp', blurb: 'Songs in her own voice, the lyrics lit as she sings.', go: 'Pick a song' },
+];
+
+// More activities: real pages only, shown when you can open them.
+const MORE = [
+  { view: 'pipeline', label: 'Pixel Office', art: 'tile-office.webp', blurb: 'See her agents at work.' },
+  { view: 'memory', label: 'Memories', art: 'tile-memory.webp', blurb: 'What they remember about you.' },
+  { view: 'stream', label: 'Stream', art: 'launch-karaoke.webp', blurb: 'Read your stream chat with them.' },
+  { view: 'voice', label: 'Voices', art: 'tile-karaoke.webp', blurb: 'Preview the voices they speak with.' },
 ];
 
 // Studio: who she is and how she sounds; each card opens its own page.
 const STUDIO = [
-  { view: 'persona', label: 'Lumi', art: 'card-lumi.webp', blurb: 'Her profile, personality and lore.', go: 'Open Lumi profile' },
-  { view: 'personas', label: 'Lux', art: 'card-lux.webp', blurb: 'Her sister, and any companions you add.', go: 'Open personas' },
-  { view: 'voice', label: 'Voice library', art: 'hero-duo.webp', blurb: 'Preview and pick the voices they speak with.', go: 'Open voice library' },
+  { view: 'persona', who: 'lumi', label: 'Lumi', art: 'card-lumi.webp', blurb: 'Your older sister AI companion: her profile, personality and lore.', go: 'Edit profile' },
+  { view: 'personas', who: 'lux', label: 'Lux', art: 'card-lux.webp', blurb: 'The little sister who keeps things interesting, and any companions you add.', go: 'Open personas' },
+  { view: 'voice', who: 'voice', label: 'Voice library', art: 'hero-duo.webp', blurb: 'Preview and pick the voices they speak with.', go: 'Open voice library' },
 ];
 
 function card(t, onGo) {
   const c = el('article', 'shell-launch-card');
   c.dataset.launch = t.id || t.view;
+  if (t.who) c.dataset.who = t.who;
   const img = el('img');
   img.src = ART + t.art;
   img.alt = '';
@@ -163,6 +172,7 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
   const scroll = main.querySelector('.page > .page-scroll');
   if (!scroll || scroll.querySelector(':scope > .shell-launch')) return;
   const row = el('section', 'shell-launch');
+  let extra = null;
   if (view === 'games') {
     row.setAttribute('aria-label', 'Activities');
     const states = {};
@@ -185,6 +195,26 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
       row.appendChild(c);
     }
     fillPlayState(states, api);
+    const more = MORE.filter((t) => canSee(t.view));
+    if (more.length) {
+      const sec = el('section', 'shell-more');
+      sec.setAttribute('aria-label', 'More activities');
+      sec.append(el('h2', 'shell-more-h', 'More activities'));
+      const grid = el('div', 'shell-more-grid');
+      for (const t of more) {
+        const b = el('button', 'shell-more-card');
+        b.type = 'button';
+        const img = el('img');
+        img.src = ART + t.art; img.alt = ''; img.loading = 'lazy';
+        const txt = el('span', 'shell-more-text');
+        txt.append(el('b', '', t.label), el('span', '', t.blurb));
+        b.append(img, txt, el('span', 'shell-more-go', '→'));
+        b.addEventListener('click', () => navigate(t.view));
+        grid.appendChild(b);
+      }
+      sec.appendChild(grid);
+      extra = sec;
+    }
   } else {
     row.setAttribute('aria-label', 'Characters and voices');
     row.classList.add('is-studio');
@@ -193,5 +223,8 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
       row.appendChild(card(t, () => navigate(t.view)).card);
     }
   }
-  if (row.childElementCount) scroll.prepend(row);
+  if (row.childElementCount) {
+    scroll.prepend(row);
+    if (extra) row.after(extra);
+  }
 }

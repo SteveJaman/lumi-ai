@@ -332,8 +332,11 @@ let _strip = null, _stripObserver = null;
 function keepStripFirst(main) {
   if (_stripObserver) return;
   _stripObserver = new MutationObserver(() => {
-    if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
     shell.decorateHeader(main, state.view);
+    // Under a full-bleed art header the strip sits below the art, as tabs; otherwise first.
+    const hero = main.querySelector('.page > .page-header.has-banner');
+    if (_strip && hero) { if (hero.nextElementSibling !== _strip) hero.after(_strip); }
+    else if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
     shell.decoratePage(main, state.view, { navigate, api, canSee: (id) => visibleNav().some((n) => n.id === id) });
   });
   _stripObserver.observe(main, { childList: true });
@@ -1058,7 +1061,7 @@ async function startStatusPolling() {
       // Sidebar pills react to boot state on every poll
       if (s.boot) updateStatusPills(s.boot);
       if (_chatRail) _chatRail.update(s);
-      if (_home) _home.update(s);
+      if (_home) { _home.update(s); greetWho(s); }
       refreshShell();
 
       const uiSlice = {
@@ -1848,7 +1851,14 @@ async function setupDuoBar() {
 /* The hero banner and right rail around the chat (web/chat_rail.js); the default theme shows
    them, other themes hide them. They follow the chat's Lumi / Duo / Lux switch. */
 let _chatRail = null;
-let _home = null;          // Home's Today row while Home is open (web/home_summary.js)
+let _home = null;
+// Home's greeting line names who is in the chat (Lumi / Duo / Lux), kept current by the status tick.
+function greetWho(st) {
+  const sub = document.getElementById('dash-greeting')?.nextElementSibling;
+  if (!sub || !st) return;
+  const mode = st.chat_mode;
+  sub.textContent = mode === 'shadow' ? 'Lux is here with you.' : mode === 'duo' ? 'Lumi and Lux are here with you.' : 'Lumi is here with you.';
+}          // Home's Today row while Home is open (web/home_summary.js)
 function mountChatExtras(main) {
   const page = main.querySelector('.page');
   const wrap = main.querySelector('.chat-wrap');
@@ -3124,7 +3134,7 @@ async function renderDashboard(main) {
     <div class="page dashboard-page">
       <div class="page-header">
         <div>
-          <div class="page-title">Home</div>
+          <div class="page-title" id="dash-greeting">Home</div>
           <div class="page-sub">See who’s here, what’s next, and how your tasks are going.</div>
         </div>
         <div class="dashboard-actions">
@@ -3139,6 +3149,14 @@ async function renderDashboard(main) {
     </div>
   `;
   $('#dash-chat').addEventListener('click', () => navigate('chat'));
+  {
+    // The greeting in the hero: time of day and your name; "Home" stays the page's name in the nav.
+    const h = new Date().getHours();
+    const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const who = state.user?.display_name || state.user?.username || '';
+    $('#dash-greeting').textContent = who ? `${part}, ${who}` : part;
+    greetWho(state.status);
+  }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
   drawCast();
   // Today: companion, next up, active work and the brief lead the page (web/home_summary.js)

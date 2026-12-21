@@ -959,6 +959,7 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-mor
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-recent { margin-top: 10px; padding-top: 10px; box-shadow: 0 -1px 0 var(--border); }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel { min-height: 32px; font-size: 13.5px; }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar-footer { display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -1px 0 var(--border); }
+@media (min-width: 901px) {
 html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills {
   display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; padding: 0 6px; margin: 0;
 }
@@ -981,4 +982,165 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .setting
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-link svg { opacity: .6; }
 @media (max-width: 760px) {
   html[data-lumi-theme="default"][data-ds][data-surface="web"] body.nav-open #app-shell .nav-more { order: 0; width: 100%; }
+}
+
+/* ══ Celestial (concept boards, Dec 2026, second pass) ══════════════════════════════════
+   On top of the control room: full-bleed art headers that fade into the page, panels with a
+   faint glowing edge, pill tabs under the art, a brighter sidebar, art on the Home tiles and
+   art-backed cards on Activities and Studio. Glow only in dark; light keeps clean edges. */
+
+/* full-bleed hero: the art runs edge to edge and fades into the page */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner {
+  margin: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  min-height: clamp(190px, 30vh, 300px) !important;
+  padding: 28px max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)) 30px !important;
+  background: var(--bg) var(--banner) 70% 32% / cover no-repeat !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent);
+          mask-image: linear-gradient(to bottom, #000 84%, transparent);
+  align-items: flex-end;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before {
+  background: linear-gradient(90deg, rgba(6,10,21,.92) 0%, rgba(6,10,21,.62) 32%, rgba(6,10,21,.08) 62%, transparent 80%) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title {
+  font-size: clamp(30px, 3.4vw, 46px) !important; line-height: 1.08 !important; font-weight: 700 !important; letter-spacing: -.02em !important;
+  color: #F4F9FF !important; text-shadow: 0 0 28px rgba(92,242,210,.35), 0 2px 18px rgba(0,0,0,.55);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title::after { content: " ✦"; color: var(--persona-lumi-ice); font-size: .6em; vertical-align: .35em; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-sub { color: #D3DEEA !important; font-size: 15px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner { min-height: clamp(200px, 32vh, 310px) !important;
+  padding: 28px max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)) 40px !important; background-position: 70% 30% !important; }
+/* the destination's tabs sit right under the art */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page > .page-header.has-banner + .section-strip { margin-top: -18px; position: relative; z-index: 2; padding-bottom: 6px; }
+
+/* pill tabs with icons-free labels; the current one glows */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip { gap: 8px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip-item {
+  padding: 8px 18px !important; border-radius: 12px !important; font-size: 13.5px; font-weight: 600;
+  border: 1px solid var(--border-hi); background: color-mix(in srgb, var(--bg-elev) 80%, transparent); color: var(--text-dim);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip-item:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip-item.active {
+  border-color: color-mix(in srgb, var(--accent) 75%, transparent); color: var(--text) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .section-strip-item.active { box-shadow: 0 0 18px -6px var(--accent); }
+
+/* panels: rounded, navy glass with a faint glowing edge */
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .rh-card, .jb-card, .cp-card, .integration-card, .models-section, .shell-launch-card, .shell-more-card) {
+  border: 1px solid rgba(92, 242, 210, .16) !important;
+  background-color: rgba(13, 21, 37, .88) !important;
+  background-image: linear-gradient(180deg, rgba(92, 242, 210, .05), transparent 38%) !important;
+  box-shadow: inset 0 1px 0 rgba(185, 241, 250, .05), 0 14px 34px -24px rgba(92, 242, 210, .45) !important;
+  border-radius: 16px !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .rh-card, .jb-card, .cp-card, .integration-card, .models-section, .shell-launch-card, .shell-more-card) {
+  border-radius: 16px !important; box-shadow: 0 10px 28px -22px rgba(7, 107, 90, .45) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .home-tile-h, .rh-card h3) { font-size: 16px !important; font-weight: 650 !important; color: var(--text) !important; }
+
+/* sidebar: brighter brand, glowing current item, a status card at the foot */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-name {
+  font-size: 24px !important; font-style: italic; font-weight: 750 !important; letter-spacing: -.01em !important;
+  background: linear-gradient(100deg, var(--text) 20%, var(--persona-lumi-ice) 60%, var(--persona-lumi)) !important;
+  -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .brand-name { background: linear-gradient(100deg, #142A37 30%, #076B5A) !important; -webkit-background-clip: text !important; background-clip: text !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-logo { width: 40px !important; height: 40px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item { min-height: 42px !important; font-size: 15px !important; border-radius: 12px !important; border: 1px solid transparent; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item.active {
+  color: var(--text) !important; border-color: color-mix(in srgb, var(--accent) 70%, transparent) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 5%, transparent)) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .nav-item.active { box-shadow: 0 0 20px -8px var(--accent) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item.active svg { color: var(--accent) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk { border-radius: 12px; min-height: 44px; font-size: 15px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .shell-talk { box-shadow: 0 0 24px -10px var(--accent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who { border-radius: 14px; padding: 5px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn { border-radius: 10px; min-height: 40px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn img { width: 26px; height: 26px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[aria-pressed="true"] { border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="shadow"][aria-pressed="true"] { border-color: color-mix(in srgb, var(--persona-lux) 65%, transparent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills {
+  display: grid !important; grid-template-columns: 1fr 1fr 1fr; gap: 6px 8px; padding: 10px 12px !important;
+  border: 1px solid var(--border-hi); border-radius: 12px; background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills > :not(.pill) { grid-column: 1 / -1; }
+}
+
+/* Home tiles: art on top of the work and brief tiles */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .home-today { gap: 16px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .home-tile { padding: 18px 20px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .home-tile-art {
+  width: calc(100% + 40px); margin: -18px -20px 6px; height: 104px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .home-big { font-size: 18px; }
+
+/* Activities: the art fills the card, the words sit on its dark side */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card { position: relative; min-height: 300px; justify-content: flex-end; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-position: 60% 30%; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, rgba(6,10,21,.9) 0%, rgba(6,10,21,.55) 42%, transparent 70%), linear-gradient(0deg, rgba(6,10,21,.7), transparent 55%);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body { position: relative; z-index: 2; max-width: 300px; background: none; padding: 22px 24px 24px; color: #EDF5FA; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body h3 { font-size: 28px; font-weight: 750; color: #F4F9FF; text-shadow: 0 2px 14px rgba(0,0,0,.5); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body p { color: #D3DEEA; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-state { color: #D3DEEA !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-go {
+  align-self: flex-start; min-width: 150px; border-radius: 12px; border: 0; font-weight: 700; font-size: 15px;
+  background: #5CF2D2 !important; color: #06362F !important; filter: none;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="karaoke"] { border-color: rgba(255, 107, 122, .35) !important; box-shadow: 0 14px 34px -22px rgba(255, 90, 100, .6) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="karaoke"] .shell-launch-go { background: #FF6B9A !important; color: #2A0612 !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="minecraft"] { border-color: rgba(92, 242, 210, .4) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more { display: block; margin-top: 28px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-h { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: var(--text); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-card {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: 110px auto; overflow: hidden; padding: 0;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-card img { grid-column: 1 / -1; width: 100%; height: 110px; object-fit: cover; object-position: 50% 30%; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-text { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-text b { font-size: 15px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-text span { font-size: 12.5px; color: var(--text-mute); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-go {
+  align-self: center; margin-right: 14px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); font-weight: 700;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-more-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
+
+/* Studio: Lumi and Lux as character cards, art on the right */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio { grid-template-columns: 1fr 1fr; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] { grid-column: 1 / -1; flex-direction: row; min-height: 0; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] img { width: 40%; aspect-ratio: auto; height: auto; order: 2; object-position: 50% 40%; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:is([data-who="lumi"], [data-who="lux"]) { position: relative; min-height: 240px; justify-content: center; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:is([data-who="lumi"], [data-who="lux"]) img {
+  position: absolute; right: 0; top: 0; width: 58%; height: 100%; aspect-ratio: auto; object-position: 50% 20%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:is([data-who="lumi"], [data-who="lux"]) .shell-launch-body { position: relative; z-index: 1; max-width: 52%; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-body h3 { font-size: 26px; font-weight: 750; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio [data-who="lumi"] .shell-launch-body h3 { color: var(--persona-lumi); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio [data-who="lux"] .shell-launch-body h3 { color: var(--persona-lux-rose); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .shell-launch.is-studio [data-who="lumi"] .shell-launch-body h3 { color: #076B5A; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .shell-launch.is-studio [data-who="lux"] .shell-launch-body h3 { color: #AE284C; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-go { align-self: flex-start; min-width: 150px; border-radius: 12px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio [data-who="lumi"] .shell-launch-go { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio [data-who="lux"] .shell-launch-go { background: #FF5A64; color: #22040A; border-color: transparent; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .shell-launch.is-studio [data-who="lux"] { border-color: rgba(255, 90, 100, .35) !important; box-shadow: 0 14px 34px -22px rgba(255, 90, 100, .6) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:first-child .shell-launch-go:hover { filter: brightness(.94); }
+
+@media (max-width: 760px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio { grid-template-columns: 1fr; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] { flex-direction: column; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] img { width: 100%; order: 0; aspect-ratio: 2.4; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner { min-height: 170px !important; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: 28px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.shell-more-card, .section-strip-item, .nav-item) { transition: none !important; }
 }

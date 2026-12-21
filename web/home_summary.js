@@ -26,10 +26,26 @@ function ago(ts) {
   return `${Math.round(s / 86400)} d ago`;
 }
 
-function tile(title, cls) {
+// Line icons for the tile headings (24 px grid, stroke follows the text colour).
+const ICON = {
+  who:   '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  next:  '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  work:  '<path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/>',
+  brief: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+};
+const ART = '/web/art/';
+
+function tile(title, cls, icon, art) {
   const t = el('section', `home-tile ${cls || ''}`);
   t.setAttribute('aria-label', title);
-  const h = el('h2', 'home-tile-h', title);
+  if (art) {
+    const img = el('img', 'home-tile-art');
+    img.src = ART + art; img.alt = ''; img.loading = 'lazy';
+    t.appendChild(img);
+  }
+  const h = el('h2', 'home-tile-h');
+  if (icon) h.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg>`;
+  h.append(title);
   const body = el('div', 'home-tile-body');
   const foot = el('div', 'home-tile-foot');
   t.append(h, body, foot);
@@ -49,7 +65,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal }) {
   row.setAttribute('aria-label', 'Today');
   root.prepend(row);
 
-  const who = tile('Companion', 'is-who');
+  const who = tile('Companion', 'is-who', 'who');
   row.appendChild(who.t);
   const whoName = el('div', 'home-big');
   const whoLine = el('p', 'home-line');
@@ -59,9 +75,9 @@ export function mount(root, { api, socket, navigate, canSee, isLocal }) {
 
   let next = null, work = null, brief = null;
   if (isLocal) {
-    next = tile('Next up', 'is-next');
-    work = tile('Active work', 'is-work');
-    brief = tile('Daily brief', 'is-brief');
+    next = tile('Next up', 'is-next', 'next');
+    work = tile('Active work', 'is-work', 'work', 'tile-office.webp');
+    brief = tile('Daily brief', 'is-brief', 'brief', 'banner-home.webp');
     row.append(next.t, work.t, brief.t);
     if (canSee('tasks')) work.foot.appendChild(button('Open tasks', () => navigate('tasks')));
     if (canSee('pipeline')) work.foot.appendChild(button('Pixel Office', () => navigate('pipeline')));

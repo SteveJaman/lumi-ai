@@ -5078,3 +5078,8 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .shell-launch-state[data-tone="ok"]::before { background: var(--success, #3FB68B); }
 .shell-launch-state[data-tone="busy"]::before { background: var(--warn, #E0A84A); }
 .shell-launch-state[data-tone="bad"]::before { background: var(--error, #E5484D); }
+.home-tile { position: relative; overflow: hidden; }
+.home-tile-h { display: flex; align-items: center; gap: 8px; }
+.home-tile-h svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.home-tile-art { display: block; width: calc(100% + 36px); margin: -16px -18px 4px; height: 92px; object-fit: cover; object-position: 50% 35%; }
+.shell-more { display: none; }

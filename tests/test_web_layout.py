@@ -115,7 +115,7 @@ def test_redesign_home_today_reads_real_state():
     for src in ("/api/duet", "/api/brief", "activity_update", "next_event", "due_soon"):
         assert src in home, src
     app = read("web", "app.js")
-    assert "homeSummary.mount($('#dash-scroll')" in app and "if (_home) _home.update(s);" in app
+    assert "homeSummary.mount($('#dash-scroll')" in app and "if (_home) { _home.update(s); greetWho(s); }" in app
 
 
 def test_brief_endpoint_is_read_only_and_host_only():
@@ -157,3 +157,19 @@ def test_chat_rail_is_optional():
     rail = read("web", "chat_rail.js")
     assert "lumi-chat-rail" in rail and "Hide companion panel" in rail
     assert ".chat-rail[hidden] { display: none !important; }" in read("web", "style.css")
+
+
+def test_celestial_pass_uses_real_pages_and_shipped_art():
+    """The second pass: More activities only link real routes the user can open, Studio cards
+    say whose card they are, and every art file the code names ships in web/art."""
+    shell = read("web", "shell_revamp.js")
+    home = read("web", "home_summary.js")
+    assert "MORE.filter((t) => canSee(t.view))" in shell
+    for view in ("pipeline", "memory", "stream", "voice"):
+        assert f"view: '{view}'" in shell
+    assert "c.dataset.who = t.who" in shell
+    import re
+    for art in set(re.findall(r"'([\w-]+\.webp)'", shell + home)):
+        assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
+    theme = read("web", "themes", "default", "style.css")
+    assert "Celestial (concept boards" in theme
