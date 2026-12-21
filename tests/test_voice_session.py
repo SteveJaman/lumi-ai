@@ -182,8 +182,9 @@ def test_tick_nothing_set_is_inactive():
     assert _ticked() == "inactive"
 
 
-def test_tick_mic_open_is_listening():
-    assert _ticked(mic_input=object()) == "listening"
+def test_tick_open_mic_alone_is_not_a_session():
+    # The mic runs from boot; the bubble must not show for that alone.
+    assert _ticked(mic_input=object()) == "inactive"
 
 
 def test_tick_call_active_is_listening():
@@ -192,12 +193,39 @@ def test_tick_call_active_is_listening():
 
 def test_tick_call_muted_is_muted():
     assert _ticked(call_active=True, call_muted=True) == "muted"
-    assert _ticked(mic_input=object(), mic_muted=True) == "muted"
+    assert _ticked(call_active=True, mic_muted=True) == "muted"
 
 
-def test_tick_thinking_is_processing():
-    assert _ticked(mic_input=object(), AI_thinking=True) == "processing"
-
-
-def test_tick_thinking_without_session_stays_inactive():
+def test_tick_thinking_without_conversation_stays_inactive():
+    # A typed chat message sets AI_thinking too; it must not open a voice session.
+    assert _ticked(mic_input=object(), AI_thinking=True) == "inactive"
     assert _ticked(AI_thinking=True) == "inactive"
+
+
+def _clocked():
+    t = [1000.0]
+    s = vs.VoiceSession(clock=lambda: t[0])
+    return s, t
+
+
+def test_recent_speech_keeps_the_session_live_then_it_idles():
+    s, t = _clocked()
+    s.note_user_speaking(True)
+    s.note_user_speaking(False)
+    s.tick(_Sig(mic_input=object()))
+    assert s.state() == "listening"          # speech 0 s ago
+    t[0] += vs.VOICE_IDLE_S - 1
+    s.tick(_Sig(mic_input=object()))
+    assert s.session_on is True              # still inside the idle window
+    t[0] += 2
+    s.tick(_Sig(mic_input=object()))
+    assert s.session_on is False and s.state() == "inactive"
+
+
+def test_assistant_speech_counts_as_activity():
+    s, t = _clocked()
+    s.note_assistant(True, "lumi")
+    s.note_assistant(False)
+    t[0] += 5
+    s.tick(_Sig(mic_input=object()))
+    assert s.session_on is True

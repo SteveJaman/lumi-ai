@@ -11,6 +11,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 INTERRUPT_HOLD_S = 1.2
+VOICE_IDLE_S = 60.0                 # a conversation counts as live this long after its last speech or thought
 LEVEL_DELTA = 0.02
 LEVEL_MIN_INTERVAL_S = 0.1          # at most 10 level notifications a second
 LEVEL_FULL_SCALE = 8000.0           # 16-bit RMS that maps to 1.0
@@ -64,6 +65,7 @@ class VoiceSession:
         self.processing = False
         self.assistant_speaking = False
         self._interrupt_at: Optional[float] = None
+        self._last_activity: Optional[float] = None   # last speech or thought in the conversation
         self.speaker = ""
         self.mic_level = 0.0
         self.playback_level = 0.0
@@ -140,24 +142,34 @@ class VoiceSession:
         self.playback_level = _clamp(float(rms) / LEVEL_FULL_SCALE)
         self._publish(level=True)
 
+    def _touch(self) -> None:
+        self._last_activity = self._clock()
+
     def note_user_speaking(self, on: bool) -> None:
         self.user_speaking = bool(on)
+        if on:
+            self._touch()
         self._publish()
 
     def note_interrupt(self) -> None:
         self._interrupt_at = self._clock()
+        self._touch()
         self._publish(force=True)
 
     def note_assistant(self, on: bool, persona: Optional[str] = None) -> None:
         self.assistant_speaking = bool(on)
         if on and persona is not None:
             self.speaker = str(persona)
+        if on:
+            self._touch()
         if not on:
             self.playback_level = 0.0
         self._publish()
 
     def note_processing(self, on: bool) -> None:
         self.processing = bool(on)
+        if on:
+            self._touch()
         self._publish()
 
     def set_session(self, on: bool) -> None:
@@ -178,17 +190,22 @@ class VoiceSession:
 
     def tick(self, sig=None) -> None:
         """Call periodically. Lets a held 'interrupted' fall back, and, given the signals object,
-        mirrors it: session on while the mic is open or a call is active, muted from
+        mirrors it. Session on only while a call is active or the conversation was live within
+        VOICE_IDLE_S (a speech or thought in note_* or AI_thinking). An open mic alone is not a
+        session: the bubble must not show just because the mic runs. Muted from
         mic_muted/call_muted, processing from AI_thinking, assistant_speaking from AI_speaking
         (the TTS hook sets it too, with a persona; this only fills a gap)."""
         if sig is not None:
             g = lambda n: getattr(sig, n, None)
             mic = g("mic_input")
             call = bool(g("call_active"))
-            on = bool(call or mic is not None)
+            # AI_thinking is not activity here: typed chat sets it too. Only voice speech counts.
+            recent = (self._last_activity is not None
+                      and self._clock() - self._last_activity < VOICE_IDLE_S)
+            on = bool(call or recent)
             if mic is not None:
                 self._had_mic = True
-            self.connected = bool(on or not getattr(self, "_had_mic", False))
+            self.connected = bool(mic is not None or not getattr(self, "_had_mic", False))
             self.muted = bool(g("call_muted") or g("mic_muted"))
             self.processing = bool(g("AI_thinking")) and on
             if on != self.session_on:
