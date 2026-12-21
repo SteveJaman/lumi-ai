@@ -401,6 +401,28 @@ def lookup(vid: str, http=None) -> Optional[Dict[str, Any]]:
     return {"title": it["title"], "cover": it["cover"], "sample": it["sample"]}
 
 
+def import_mine(http=None) -> Dict[str, Any]:
+    """Save every voice owned by the API key's Fish Audio account that isn't saved yet.
+    Saved voices keep the names you gave them; nothing is removed or switched."""
+    added, found, full, page = 0, 0, False, 1
+    while True:
+        res = search_library(mine=True, page=page, page_size=30, sort="created_at", http=http)
+        for it in res["items"]:
+            found += 1
+            with _lock:
+                st = _load()
+                if any(v["id"] == it["id"].lower() for v in st["voices"]):
+                    continue
+                if len(st["voices"]) >= MAX_VOICES:
+                    full = True
+                    continue
+            add(it["id"], it["title"], it["cover"], it["sample"])
+            added += 1
+        if not res["items"] or page * res["page_size"] >= res["total"] or page >= 100:
+            return {"added": added, "found": found, "full": full}
+        page += 1
+
+
 # ===============================================================
 # Chat: !voice
 # ===============================================================
@@ -489,6 +511,12 @@ def register(router, server) -> None:
             return {"voice": v, **listing()}
         return await guarded(do)
 
+    async def post_import(request):
+        _, err = await body_of(request)
+        if err:
+            return err
+        return await guarded(lambda: {**import_mine(), **listing()})
+
     async def post_active(request):
         body, err = await body_of(request)
         if err:
@@ -514,6 +542,7 @@ def register(router, server) -> None:
     router.add_get("/api/voices", get_list)
     router.add_get("/api/voices/library", get_library)
     router.add_post("/api/voices/add", post_add)
+    router.add_post("/api/voices/import", post_import)
     router.add_post("/api/voices/active", post_active)
     router.add_post("/api/voices/rename", post_rename)
     router.add_post("/api/voices/remove", post_remove)

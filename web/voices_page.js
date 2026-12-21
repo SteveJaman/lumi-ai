@@ -336,6 +336,27 @@ export async function renderVoicesPage(main, { api }) {
   pager.append(prev, pageInfo, next);
   const open = el('a', 'vc-muted', 'Browse it on fish.audio ↗');
   open.href = 'https://fish.audio/app/voice-library/'; open.target = '_blank'; open.rel = 'noopener noreferrer';
+  const importBtn = el('button', 'btn btn-sm', 'Import my voices');
+  importBtn.title = "Save every voice made by your API key's Fish Audio account to Lumi's list";
+  importBtn.addEventListener('click', async () => {
+    importBtn.disabled = true;
+    say(libMsg, 'Importing your voices… (Fish Audio can take up to a minute for this)');
+    try {
+      const res = await api('/api/voices/import', { method: 'POST', body: {}, csrf: true });
+      state = keep(res);
+      renderSaved();
+      markSaved();
+      if (!res.found) say(libMsg, "This API key's Fish Audio account has no voices of its own. If you made them on another account, add that account's key in Integrations.", 'vc-err');
+      else if (res.full) say(libMsg, `Imported ${res.added}. Your list is full, so some were left out.`, 'vc-err');
+      else if (!res.added) say(libMsg, 'All your voices are already saved.', 'vc-ok');
+      else say(libMsg, `Imported ${res.added} voice${res.added === 1 ? '' : 's'}.`, 'vc-ok');
+    } catch (e) {
+      say(libMsg, e.message, 'vc-err');
+    } finally {
+      importBtn.disabled = false;
+    }
+  });
+  tabs.append(importBtn);
   libCard.append(tabs, search, libMsg, lib, pager, open);
   right.append(libCard);
 

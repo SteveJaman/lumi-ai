@@ -250,3 +250,46 @@ def test_assign_route(cast_store, live_lumi):
         r = await live.local.get("/api/voices")
         assert any(c["id"] == "shadow" for c in (await r.json())["cast"])
     live_lumi(scenario)
+
+
+class PagedHttp:
+    """Two pages of the account's own voices."""
+    def __init__(self, ids):
+        self.ids = ids
+
+    def get(self, url, params=None, timeout=None, headers=None):
+        assert params["self"] == "true"
+        i = params["page_number"] - 1
+        chunk = self.ids[i * 30:(i + 1) * 30]
+        payload = {"total": len(self.ids), "items": [{"_id": v, "title": f"Mine {v[-2:]}"} for v in chunk]}
+        return FakeHttp(payload).get(url)
+
+
+def test_import_mine_adds_only_new_voices(store, monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "k")
+    ids = [f"{n:032x}" for n in range(1, 33)]
+    V.add(ids[0], "Kept name", look_up=no_lookup)
+    active = V.active_id()
+    assert V.import_mine(http=PagedHttp(ids)) == {"added": 31, "found": 32, "full": False}
+    assert V.find(ids[0])["name"] == "Kept name"
+    assert V.find(ids[31]) and V.active_id() == active
+    assert V.import_mine(http=PagedHttp(ids))["added"] == 0
+
+
+def test_import_mine_with_no_voices(store, monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "k")
+    assert V.import_mine(http=PagedHttp([])) == {"added": 0, "found": 0, "full": False}
+
+
+def test_import_route_needs_csrf(cast_store, live_lumi, monkeypatch):
+    monkeypatch.setattr(V, "import_mine", lambda: {"added": 0, "found": 0, "full": False})
+
+    async def scenario(live):
+        csrf = await live.register()
+        origin = {"Origin": "http://127.0.0.1:5000"}
+        r = await live.local.post("/api/voices/import", json={}, headers=origin)
+        assert r.status == 403
+        r = await live.local.post("/api/voices/import", json={}, headers={**origin, "X-CSRF-Token": csrf})
+        body = await r.json()
+        assert r.status == 200 and "voices" in body and body["added"] == 0, body
+    live_lumi(scenario)
