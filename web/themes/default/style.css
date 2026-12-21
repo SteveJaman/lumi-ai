@@ -1144,3 +1144,74 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-l
 @media (prefers-reduced-motion: reduce) {
   html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.shell-more-card, .section-strip-item, .nav-item) { transition: none !important; }
 }
+
+/* ══ The sky back on (Dec 2026, third pass) ═════════════════════════════════════════════
+   The control-room pass held the animated night sky down to 16-30% behind a near-solid veil.
+   It's back at the original strength under every page: lighter veils, a glass sidebar, and
+   panels translucent enough to let it through. Layout and art are unchanged. */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #lumi-bg { opacity: .4 !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #lumi-bg { opacity: .66 !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] { --lumi-veil: color-mix(in srgb, var(--bg) 70%, transparent); --lumi-veil-chat: color-mix(in srgb, var(--bg) 56%, transparent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] { --lumi-veil: color-mix(in srgb, var(--bg) 72%, transparent); --lumi-veil-chat: color-mix(in srgb, var(--bg) 56%, transparent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .sidebar {
+  background: color-mix(in srgb, var(--lumi-glass) 72%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.2) !important; -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .rh-card, .jb-card, .cp-card, .integration-card, .models-section, .shell-more-card) {
+  background-color: rgba(13, 21, 37, .74) !important;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .rh-card, .jb-card, .cp-card, .integration-card, .models-section, .shell-more-card) {
+  background-color: rgba(248, 252, 254, .82) !important;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+
+/* ══ Settings, redone ═══════════════════════════════════════════════════════════════════
+   Art header like the other destinations (shorter, so the form keeps the room), the section
+   list as a floating glass card with coloured group dots, and the form in glowing panels over
+   the sky. Same sections, same fields, same order. */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-page .page-header.has-banner,
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 38% !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-wrap {
+  grid-template-columns: 252px minmax(0, 1fr); gap: 22px;
+  padding: 10px max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)) 0;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-sidebar {
+  align-self: start; max-height: calc(100% - 16px); margin-bottom: 16px;
+  border: 1px solid var(--border-hi) !important; border-radius: 18px !important; padding: 12px !important;
+  background: color-mix(in srgb, var(--bg-elev) 74%, transparent) !important;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .settings-sidebar { border-color: rgba(92, 242, 210, .16) !important; box-shadow: 0 18px 40px -28px rgba(92, 242, 210, .5); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-group {
+  display: flex; align-items: center; gap: 8px; margin: 12px 6px 6px !important; padding: 0 !important;
+  font-size: 12px !important; font-weight: 700 !important; color: var(--text-mute) !important; letter-spacing: 0 !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-group:first-child { margin-top: 2px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-group::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-item {
+  display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 8px 12px !important;
+  border-radius: 11px !important; border: 1px solid transparent; font-size: 14px !important; color: var(--text-dim) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-item:hover { background: var(--bg-hover) !important; color: var(--text) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-item.active {
+  color: var(--text) !important; border-color: color-mix(in srgb, var(--accent) 65%, transparent) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 5%, transparent)) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .settings-nav-item.active { box-shadow: 0 0 18px -8px var(--accent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-item.active svg { color: var(--accent); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-link { color: var(--text-mute) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-main { background: transparent !important; padding: 6px 4px 40px 0 !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-fields { max-width: 860px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-head { margin: 4px 0 18px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-head__title { font-size: 26px !important; font-weight: 700 !important; letter-spacing: -.02em !important; color: var(--text) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-head__desc { color: var(--text-dim) !important; font-size: 14px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-group { margin-bottom: 22px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-group__title { font-size: 15px !important; font-weight: 650 !important; color: var(--text) !important; text-transform: none !important; letter-spacing: 0 !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-group__card { padding: 20px 22px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-group__card :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]) { border-radius: 10px !important; }
+@media (max-width: 900px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 1fr; gap: 12px; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-sidebar { max-height: none; flex-direction: row !important; flex-wrap: wrap; }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-group { width: 100%; }
+}

@@ -20,6 +20,7 @@ const BANNERS = {
   workspace: 'banner-workspace.webp',
   games:     'banner-studio.webp',
   stage:     'banner-home.webp',
+  settings:  'banner-agents.webp',
 };
 
 const MODES = [
