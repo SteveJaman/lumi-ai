@@ -311,8 +311,15 @@
       theater(false);
     }
     if (error) return { ok: false, error };
-    await sleep(500);
-    for (let i = 0; i < 24 && !v.paused && loading(v); i++) await sleep(250);
+    // Check as soon as the page shows the new state, not after a fixed half second (that wait was the whole
+    // 0.5 s of every video command). Play and seeks poll until they take; the rest are set at once.
+    const poll = async (done, capMs) => { for (let t = 0; t < capMs && !done(); t += 25) await sleep(25); };
+    const seeks = op === "forward" || op === "back" || op === "goto";
+    if (op === "play") await poll(() => !v.paused, 500);
+    else if (seeks) await poll(() => !v.seeking, 500);
+    else if (op === "unmute" || op === "volume") await sleep(150);   // the browser may pause a video it won't let play with sound
+    else await sleep(40);
+    if (op === "play" || seeks) for (let i = 0; i < 24 && !v.paused && loading(v); i++) await sleep(250);
     // Report what really happened, not what was asked.
     if (op === "play" && v.paused && !v.ended) return { ok: false, error: "The video is still paused; it did not start." };
     if (op === "pause" && !v.paused) return { ok: false, error: "The video is still playing; it did not pause." };
