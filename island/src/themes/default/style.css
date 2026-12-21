@@ -625,9 +625,9 @@ html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-page .chat-
 
 /* With the rail showing, the round buttons sit at the chat column's right edge, not over the rail */
 @media (min-width: 1280px) {
-  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .gx-dock:not([style*="left"]) { right: calc(320px + 18px) !important; }
-  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .notices-toggle { right: calc(320px + 22px); }
-  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail) .notices { right: calc(320px + 16px); }
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .gx-dock:not([style*="left"]) { right: calc(320px + 18px) !important; }
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .notices-toggle { right: calc(320px + 22px); }
+  html[data-lumi-theme="default"][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .notices { right: calc(320px + 16px); }
 }
 
 /* ══ Revamp (concept boards, Dec 2026): a bolder shell ═════════════════════════════════
@@ -758,3 +758,227 @@ html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-l
 }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Compact control-room layout on the default theme. Functional pages keep
+   their existing headers and widgets. Artwork is reserved for Home and Studio. */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
+  min-height: clamp(142px, 16vw, 212px);
+  padding: clamp(16px, 2.4vw, 30px) !important;
+  border-radius: 16px;
+  background-position: 72% 34% !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner::before {
+  background: linear-gradient(90deg, rgba(6, 10, 21, .94), rgba(6, 10, 21, .60) 47%, rgba(6, 10, 21, .06) 81%);
+}
+.dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .dashboard-chat {
+  background: #5cf2d2 !important;
+  color: #06362f !important;
+  border-color: transparent !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page :is(.act-card, .cast-card) {
+  background-image: none !important;
+  border-radius: 14px;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .act-card h4 {
+  font-size: 0.9rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+@media (max-width: 600px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner::before {
+    background: linear-gradient(90deg, rgba(6, 10, 21, .94), rgba(6, 10, 21, .71) 57%, rgba(6, 10, 21, .22));
+  }
+}
+
+/* ══ Control room (design/lumi-redesign, Dec 2026) ═════════════════════════════════════
+   The calmer system from the design reference, on top of everything above: navy surfaces with
+   a hairline edge, raised tone for where you are, mint (Lumi) and crimson (Lux) kept for state
+   and the one primary action, 8 px controls and 14 px panels, and art only on Home, Activities
+   and Studio. Later rules win, so the revamp's gradients and glow step back here. */
+html[data-lumi-theme="default"][data-surface="web"][data-theme="dark"] {
+  --bg: #060A15;
+  --bg-elev: #101827;
+  --bg-inset: #0B1220;
+  --bg-hover: #172334;
+  --border: #1C2B3B;
+  --border-hi: #283747;
+  --text: #EDF5FA;
+  --text-dim: #C2D0DC;
+  --text-mute: #9CAEC0;
+  --lumi-msg: #101827;
+  --lumi-tone: #131D2C;
+  --lumi-tone-hi: #172334;
+  --lumi-glass: #0B1220;
+  --lumi-glass-edge: #1C2B3B;
+  --lumi-veil: color-mix(in srgb, var(--bg) 92%, transparent);
+  --lumi-veil-chat: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+html[data-lumi-theme="default"][data-surface="web"][data-theme="light"] {
+  --bg: #E9F1F5;
+  --bg-elev: #F8FCFE;
+  --bg-inset: #E7F1F3;
+  --bg-hover: #DCE9EE;
+  --border: #D1E0E8;
+  --border-hi: #B5C9D2;
+  --text: #142A37;
+  --text-dim: #2E4552;
+  --text-mute: #4D6472;
+  --accent: #076B5A;
+  --accent-hi: #055446;
+  --accent-bg: rgba(7, 107, 90, .10);
+  --live: #AE284C;
+  --lumi-msg: #F8FCFE;
+  --lumi-tone: #E1ECF0;
+  --lumi-tone-hi: #D5E4EA;
+  --lumi-glass: #F0F6F8;
+  --lumi-glass-edge: #D1E0E8;
+  --lumi-veil: color-mix(in srgb, var(--bg) 94%, transparent);
+  --lumi-veil-chat: color-mix(in srgb, var(--bg) 90%, transparent);
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #lumi-bg { opacity: .16; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="dark"] #lumi-bg { opacity: .3; }
+
+/* type: one family, a tighter display size for page titles */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] .page-title {
+  font-size: clamp(26px, 2.4vw, 34px) !important; line-height: 1.1; font-weight: 650 !important; letter-spacing: -.03em !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header { padding-top: 28px !important; }
+
+/* sidebar: solid rail, compact rows, raised tone + mint for where you are */
+@media (min-width: 761px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) { --ds-side-w: 248px; }
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .sidebar {
+  background: var(--lumi-glass) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: inset -1px 0 0 var(--border) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-logo { width: 34px !important; height: 34px !important; border-radius: 9px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .brand-name {
+  font-size: 16px !important; font-weight: 650 !important; letter-spacing: -.01em !important; text-transform: none !important;
+  background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--text) !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item {
+  min-height: 38px !important; font-size: 14px !important; gap: 12px !important; border-radius: 8px !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item svg { width: 19px !important; height: 19px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item.active {
+  background: var(--bg-hover) !important; color: var(--accent) !important; box-shadow: none !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-item.active::after { display: none !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk {
+  min-height: 40px; margin: 2px 0 14px; border: 0; border-radius: 8px; box-shadow: none;
+  background: var(--accent); color: var(--on-accent); font-size: 14px;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-talk:hover { background: var(--accent); box-shadow: none; filter: brightness(.94); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who { border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn { border-radius: 8px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[aria-pressed="true"] { background: var(--bg-hover); box-shadow: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="lumi"][aria-pressed="true"] { color: var(--persona-lumi); box-shadow: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .shell-who-btn[data-mode="lumi"][aria-pressed="true"] { color: #076B5A; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="shadow"][aria-pressed="true"] { color: var(--persona-lux-rose); box-shadow: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"][data-theme="light"] #app-shell .shell-who-btn[data-mode="shadow"][aria-pressed="true"] { color: #AE284C; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-who-btn[data-mode="duo"][aria-pressed="true"] { color: var(--text); background: var(--bg-hover); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel { border-radius: 8px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel.is-active { background: var(--bg-hover); color: var(--accent); }
+
+/* section strip: compact tabs with the same raised state */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: 8px; padding: 7px 12px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .section-strip-item.active { background: var(--bg-hover); color: var(--accent); }
+
+/* panels and controls: hairline edge, no glow or wash */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .stat-card, .act-card, .settings-group__card,
+  .models-section, .rh-card, .jb-card, .cp-card, .rail-card, .cast-card, .home-tile) {
+  border: 1px solid var(--border) !important; background-image: none !important; border-radius: 14px !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] .btn {
+  background: var(--bg-hover) !important; border: 1px solid var(--border) !important; border-radius: 8px !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] .btn:hover { background: var(--lumi-tone-hi) !important; border-color: var(--border-hi) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] .btn-primary { background: var(--accent) !important; border-color: transparent !important; color: var(--on-accent) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] .btn-primary:hover { background: var(--accent) !important; filter: brightness(.94); }
+
+/* focus is always visible, never only a glow */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: 2px !important;
+}
+
+/* banners: shorter, only where art helps (Home and Studio, web/shell_revamp.js) */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner {
+  min-height: clamp(140px, 15vw, 196px); border-radius: 14px; box-shadow: none;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: clamp(26px, 2.6vw, 34px) !important; line-height: 1.1; }
+
+/* chat: the conversation leads; the welcome is a compact strip, the rail optional */
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero { height: clamp(96px, 14vh, 140px); border-radius: 14px; box-shadow: none; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-card { left: 16px; bottom: 14px; padding: 10px 14px; border-radius: 10px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-title { font-size: 18px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-hero-line { font-size: 13px; }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-rail { background: var(--bg-inset); }
+html[data-lumi-theme="default"][data-surface="web"] #app-shell .rail-card { border-radius: 14px; box-shadow: none; }
+@media (min-width: 1280px) {
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-rail-toggle {
+    display: inline-flex; margin-left: 8px; border: 0; background: none; color: var(--text-mute); font: inherit; font-size: 12px; cursor: pointer;
+  }
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell .chat-rail-toggle:hover { color: var(--text); }
+}
+
+/* launch rows on Activities and Studio */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card { border-radius: 14px; border: 1px solid var(--border); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card:hover { border-color: var(--border-hi); box-shadow: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card img { aspect-ratio: 2.4; object-position: 50% 22%; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-body h3 { font-size: 17px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go {
+  min-height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-hover); font-size: 13.5px;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-go:hover { background: var(--lumi-tone-hi); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go:hover { background: var(--accent); filter: brightness(.94); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-lumi-theme="default"][data-surface="web"] #app-shell :is(.shell-launch-card, .shell-talk, .chat-hero-art, .home-tile) { transition: none !important; }
+}
+
+/* sidebar, cleaned up: brand, Message Lumi, the six destinations, More (pages and quick tools,
+   closed until you open it), your channels; the foot is one status line and one row for you.
+   The set-up pages sit inside Settings, and Discord / GitHub under Settings > About. */
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-more { margin-top: 6px; color: var(--text-mute) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-label { margin: 12px 12px 4px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-item { min-height: 34px !important; font-size: 13.5px !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-recent { margin-top: 10px; padding-top: 10px; box-shadow: 0 -1px 0 var(--border); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .shell-channel { min-height: 32px; font-size: 13.5px; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar-footer { display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -1px 0 var(--border); }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills {
+  display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; padding: 0 6px; margin: 0;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills .pill {
+  padding: 0 !important; background: none !important; border: 0 !important; font-size: 12px; color: var(--text-mute); gap: 6px;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip {
+  display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 0; background: none !important; border: 0 !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-row { display: contents; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me { flex: 1; min-width: 0; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me__sub { display: none; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-tools { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; order: 1; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .user-tools .github-link { display: none !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip :is(.user-row, .user-tools) .btn-sm {
+  width: 32px; height: 32px; justify-content: center; font-size: 16px; background: none !important; border-color: transparent !important;
+}
+html[data-lumi-theme="default"][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip .user-signout { order: 2; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-group { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600 !important; color: var(--text-mute) !important; }
+html[data-lumi-theme="default"][data-ds][data-surface="web"] #app-shell .settings-nav-link svg { opacity: .6; }
+@media (max-width: 760px) {
+  html[data-lumi-theme="default"][data-ds][data-surface="web"] body.nav-open #app-shell .nav-more { order: 0; width: 100%; }
+}

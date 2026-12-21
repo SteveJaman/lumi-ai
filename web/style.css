@@ -5050,6 +5050,31 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .section-strip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Chat hero and right rail (web/chat_rail.js): only the default theme shows them. */
-.chat-hero, .chat-hero-show, .chat-rail { display: none; }
+.chat-hero, .chat-hero-show, .chat-rail, .chat-rail-toggle { display: none; }
+.chat-rail[hidden] { display: none !important; }
 .shell-talk, .shell-recent, .shell-who { display: none; }
 .shell-launch { display: none; }
+
+/* Home's Today row (web/home_summary.js): shown in every theme, from theme tokens. */
+.home-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.home-tile { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: 14px;
+  background: var(--bg-elev); border: 1px solid var(--border); }
+.home-tile-h { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-mute); letter-spacing: 0; text-transform: none; }
+.home-tile-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.home-tile-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-tile-foot:empty { display: none; }
+.home-big { font-size: 17px; font-weight: 650; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
+.home-tile.is-who .home-big[data-mode="shadow"] { color: var(--live, #FF6B7A); }
+.home-line { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-dim); overflow-wrap: anywhere; }
+.home-sub { margin: 0; font-size: 12.5px; color: var(--text-mute); }
+.home-sub[data-tone]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--text-mute); }
+.home-sub[data-tone="ok"]::before { background: var(--success, #3FB68B); }
+.home-sub[data-tone="busy"]::before { background: var(--warn, #E0A84A); }
+.home-sub[data-tone="bad"]::before { background: var(--error, #E5484D); }
+.home-sub[data-tone=""]::before { display: none; }
+.home-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.shell-launch-state { margin: 0 !important; font-size: 12.5px !important; color: var(--text-mute) !important; flex: none !important; }
+.shell-launch-state::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--text-mute); }
+.shell-launch-state[data-tone="ok"]::before { background: var(--success, #3FB68B); }
+.shell-launch-state[data-tone="busy"]::before { background: var(--warn, #E0A84A); }
+.shell-launch-state[data-tone="bad"]::before { background: var(--error, #E5484D); }

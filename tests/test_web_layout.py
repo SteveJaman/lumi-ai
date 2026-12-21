@@ -43,12 +43,14 @@ def _nav_ids(app):
     return re.findall(r"\{ id: '([a-z]+)'", block)
 
 
-def test_sidebar_has_five_primary_destinations():
+def test_sidebar_has_six_primary_destinations():
     import re
     places = read("web", "places.js")
     m = re.search(r"export const SIDE_DEFAULT = \[([^\]]*)\]", places)
     ids = re.findall(r"'([a-z]+)'", m.group(1))
-    assert ids == ["dashboard", "chat", "workspace", "tasks", "stage"]
+    assert ids == ["dashboard", "chat", "workspace", "games", "stage", "settings"]
+    # a sidebar left on the old five-destination default moves once; one you arranged stays
+    assert "lumi-nav-primary-v3" in places and "SIDE_DEFAULT_V2" in places
 
 
 def test_every_nav_id_is_owned_by_a_primary_destination():
@@ -58,7 +60,7 @@ def test_every_nav_id_is_owned_by_a_primary_destination():
     owns = owns[:owns.index("};")]
     owned = set(re.findall(r"'([a-z]+)'", owns))
     nav = _nav_ids(app)
-    for pid in ["dashboard", "chat", "workspace", "tasks", "stage"]:
+    for pid in ["dashboard", "chat", "workspace", "games", "stage", "settings"]:
         assert re.search(rf"\b{pid}:\s*\[", owns)
     assert set(nav) <= owned, set(nav) - owned
 
@@ -84,7 +86,7 @@ def test_chat_rail_uses_real_state_and_its_art_ships():
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
     for view in re.findall(r"view: '([a-z]+)'", rail):                  # every tile goes somewhere real
         assert view in _nav_ids(app), view
-    assert ".chat-hero, .chat-hero-show, .chat-rail { display: none; }" in read("web", "style.css")
+    assert ".chat-hero, .chat-hero-show, .chat-rail, .chat-rail-toggle { display: none; }" in read("web", "style.css")
 
 
 def test_section_strip_survives_pages_that_replace_main():
@@ -106,3 +108,52 @@ def test_shell_revamp_is_wired_and_its_art_ships():
     for view in re.findall(r"view: '([a-z]+)'", shell):
         assert view in nav, view
     assert ".shell-talk, .shell-recent, .shell-who { display: none; }" in read("web", "style.css")
+
+
+def test_redesign_home_today_reads_real_state():
+    home = read("web", "home_summary.js")
+    for src in ("/api/duet", "/api/brief", "activity_update", "next_event", "due_soon"):
+        assert src in home, src
+    app = read("web", "app.js")
+    assert "homeSummary.mount($('#dash-scroll')" in app and "if (_home) _home.update(s);" in app
+
+
+def test_brief_endpoint_is_read_only_and_host_only():
+    import re
+    sio = read("modules", "socketIO.py")
+    assert 'r.add_get("/api/brief",' in sio
+    assert not re.search(r'r\.add_post\("/api/brief"', sio)
+    allow = sio[sio.index("_REMOTE_API_ALLOW = frozenset({"):]
+    allow = allow[:allow.index("})")]
+    assert "/api/brief" not in allow                                 # paired devices don't get it
+
+
+def test_sidebar_more_is_short_and_settings_are_grouped():
+    app = read("web", "app.js")
+    assert "!REACHED_BY_STRIP(p)" in app                              # sub-pages open from their strip
+    assert "visibleNav().some((n) => n.id === prim)" in app           # unless their destination is hidden
+    tabs = app[app.index("const SETTINGS_TABS = ["):app.index("const _SETTINGS_ALIASES")]
+    for link in ("link: 'personas'", "link: 'voice'", "link: 'models'", "link: 'memory'", "link: 'integrations'"):
+        assert link in tabs, link                                    # every option reachable from Settings
+    assert "if (t.link && !visibleNav().some((n) => n.id === t.link)) continue;" in app
+
+
+def test_activities_and_studio_use_real_state_and_ship_their_art():
+    shell = read("web", "shell_revamp.js")
+    assert "/api/game/status?game=minecraft" in shell and "'/api/stage'" in shell
+    for art in ("block-world-duo.webp", "karaoke-duo.webp", "card-lumi.webp", "card-lux.webp", "hero-duo.webp"):
+        assert art in shell and os.path.exists(os.path.join(ROOT, "web", "art", art)), art
+
+
+def test_access_pages_load_the_redesign_styles_only():
+    for page in ("login.html", "setup.html"):
+        html = read("web", page)
+        assert '<link rel="stylesheet" href="/web/access.css">' in html
+        assert html.index("studio.css") < html.index("access.css")    # loaded last
+    assert "/auth/" not in read("web", "access.css")
+
+
+def test_chat_rail_is_optional():
+    rail = read("web", "chat_rail.js")
+    assert "lumi-chat-rail" in rail and "Hide companion panel" in rail
+    assert ".chat-rail[hidden] { display: none !important; }" in read("web", "style.css")

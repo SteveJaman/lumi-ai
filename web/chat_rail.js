@@ -18,6 +18,7 @@ const el = (tag, cls, text) => {
 
 const ART = '/web/art/';
 const HERO_KEY = 'lumi-chat-hero';
+const RAIL_KEY = 'lumi-chat-rail';   // 'hidden' when you closed the companion panel
 const BARS = 28;
 
 const PERSONAS = {
@@ -32,7 +33,7 @@ const HERO_LINE = {
 };
 
 const PLAY = [
-  { view: 'games',    label: 'Minecraft',    art: 'tile-minecraft.webp' },
+  { view: 'games',    label: 'Minecraft',    art: 'block-world-duo-thumb.webp' },
   { view: 'stage',    label: 'Karaoke',      art: 'tile-karaoke.webp' },
   { view: 'pipeline', label: 'Agent office', art: 'tile-office.webp' },
   { view: 'memory',   label: 'Memories',     art: 'tile-memory.webp' },
@@ -306,11 +307,38 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
   }
 
   setMode(mode);
+
+  // The panel is optional: a toggle in the channel bar hides it, remembered on this browser.
+  const toggle = el('button', 'chat-rail-toggle');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-controls', 'chat-rail');
+  rail.id = 'chat-rail';
+  const applyRail = (hidden, save) => {
+    rail.hidden = hidden;
+    toggle.setAttribute('aria-pressed', String(!hidden));
+    toggle.textContent = hidden ? 'Show companion panel' : 'Hide companion panel';
+    if (save) { try { localStorage.setItem(RAIL_KEY, hidden ? 'hidden' : 'shown'); } catch (_) {} }
+  };
+  toggle.addEventListener('click', () => applyRail(!rail.hidden, true));
+  let railSaved = null;
+  try { railSaved = localStorage.getItem(RAIL_KEY); } catch (_) {}
+  applyRail(railSaved === 'hidden', false);
+  // The channel bar redraws its children (renderChannels), so the toggle puts itself back.
+  const bar = page.querySelector('.chat-channels');
+  let barWatch = null;
+  if (bar) {
+    bar.appendChild(toggle);
+    barWatch = new MutationObserver(() => { if (toggle.parentElement !== bar) bar.appendChild(toggle); });
+    barWatch.observe(bar, { childList: true });
+  }
+
   return {
     update, setMode,
     teardown() {
       if (sock) sock.off('voice_state', onVoice);
       if (raf) cancelAnimationFrame(raf);
+      if (barWatch) barWatch.disconnect();
+      toggle.remove();
     },
   };
 }

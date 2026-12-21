@@ -17,7 +17,8 @@
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
-export const SIDE_DEFAULT = ['dashboard', 'chat', 'workspace', 'tasks', 'stage'];   // Home, Chat, Workspace, Activity, Studio
+export const SIDE_DEFAULT = ['dashboard', 'chat', 'workspace', 'games', 'stage', 'settings'];   // Home, Chat, Workspace, Activities, Studio, Settings
+const SIDE_DEFAULT_V2 = ['dashboard', 'chat', 'workspace', 'tasks', 'stage'];
 export const DOCK_DEFAULT = ['browser', 'screenshots'];   // short; add more from its More
 export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
 
@@ -67,7 +68,21 @@ function applyPrimaryOnce() {
   } catch (_) { /* storage off: the default already applies */ }
 }
 
-export function sidePins() { applyPrimaryOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+/* The redesign (design/lumi-redesign) has six destinations: Activities and Settings joined, and
+ * Tasks moved under Workspace. Once per user, a sidebar still on the five-destination default
+ * becomes the new default; a sidebar you arranged yourself is left as it is. */
+const SIX_APPLIED = () => `lumi-nav-primary-v3:${user}`;
+function applySixOnce() {
+  try {
+    if (localStorage.getItem(SIX_APPLIED())) return;
+    const raw = JSON.parse(localStorage.getItem(sideKey()) || 'null');
+    const saved = raw && Array.isArray(raw.ids) ? raw.ids : null;
+    if (saved && saved.join() === SIDE_DEFAULT_V2.join()) savePins(sideKey(), [...SIDE_DEFAULT]);
+    localStorage.setItem(SIX_APPLIED(), '1');
+  } catch (_) { /* storage off: the default already applies */ }
+}
+
+export function sidePins() { applyPrimaryOnce(); applySixOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
 
 export function dockPins() { return loadPins(dockKey(), DOCK_DEFAULT, ids()); }
 

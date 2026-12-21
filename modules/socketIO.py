@@ -804,6 +804,7 @@ class SocketIOServer:
         r.add_post("/api/thinking",     self._handle_thinking_set)
         r.add_get("/api/island",        self._handle_island_get)
         r.add_get("/api/cards",                     self._handle_cards_list)       # chat cards (host only)
+        r.add_get("/api/brief",                     self._handle_brief_latest)     # Home: the last daily brief (host only, read only)
         r.add_get("/api/cards/image/{card_id}",     self._handle_card_image)
         r.add_get("/api/screenshots",               self._handle_screenshots_list)
         r.add_get("/api/screenshots/file/{name}",   self._handle_screenshot_file)
@@ -1898,6 +1899,21 @@ class SocketIOServer:
                                   "description": thinking_level.describe(lv)})
 
     # ── Screenshot Shelf (host only: not in _REMOTE_API_ALLOW) ──────────
+
+    async def _handle_brief_latest(self, request):
+        """GET /api/brief: the newest daily brief (modules/daily_brief.py), read only. Not in the
+        remote allowlist: the Home page on this PC shows it."""
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import daily_brief
+        loop = asyncio.get_running_loop()
+        try:
+            brief = await loop.run_in_executor(None, daily_brief.latest)
+        except Exception:
+            brief = None
+        if brief:
+            brief = {k: v for k, v in brief.items() if not str(k).startswith("_")}
+        return web.json_response({"enabled": daily_brief.enabled(), "brief": brief})
 
     async def _handle_cards_list(self, request):
         """GET /api/cards?limit=: the chat's cards (modules/chat_cards.py), oldest first."""

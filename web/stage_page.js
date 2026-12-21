@@ -78,7 +78,7 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Studio'),
-    el('div', 'page-sub', 'Karaoke, stream chat, and what your editor and games are telling her. Lux lives in the chat.'));
+    el('div', 'page-sub', 'Characters, voices, the stage and stream chat. Karaoke songs live here too.'));
   header.append(titles);
   const body = el('div', 'page-scroll');
   const grid = el('div', 'stg');

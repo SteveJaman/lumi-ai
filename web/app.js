@@ -34,6 +34,7 @@ import { renderRobinhoodPage } from './robinhood_page.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
 import * as chatRail from './chat_rail.js';
+import * as homeSummary from './home_summary.js';
 import * as shell from './shell_revamp.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
@@ -266,27 +267,27 @@ document.addEventListener('click', (e) => {
 const ASSISTANTS = 'AI assistants';
 const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
-  { id: 'dashboard',    label: 'Dashboard',    icon: 'dashboard' },
+  { id: 'dashboard',    label: 'Home',         icon: 'dashboard' },
+  { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true, group: 'Workspace' },
+  { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
+  { id: 'pipeline',     label: 'Pixel Office', icon: 'pipeline',  hostOnly: true },
+  { id: 'browser',      label: 'Live browser', icon: 'globe',     hostOnly: true },
+  { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
+  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
+  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart' },
   { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: ASSISTANTS },
   { id: 'codex',        label: 'Codex',        icon: 'codex',     hostOnly: true },
-  { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true, group: 'Tools' },
-  { id: 'browser',      label: 'Browser',      icon: 'globe',     hostOnly: true },
-  { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
-  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
-  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart',     group: 'Tools' },
-  { id: 'games',        label: 'Games',        icon: 'gamepad',   hostOnly: true, group: 'Tools' },
-  { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream', group: 'Tools' },
-  { id: 'stage',        label: 'Stage',        icon: 'stage',     hostOnly: true },
-  { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true, group: 'Lumi' },
+  { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
+  { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
+  { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true },
   { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
-  { id: 'voice',        label: 'Voice',        icon: 'voice',     hostOnly: true },
-  { id: 'hotkeys',      label: 'Hotkeys',      icon: 'settings',  hostOnly: true, group: 'Lumi', desc: 'Change the keys Lumi listens for. Changes apply live.' },
-  { id: 'instant',      label: 'Instant control', icon: 'settings', hostOnly: true, group: 'Lumi', desc: 'How spoken commands like "pause" or "scroll down" behave.' },
-  { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
+  { id: 'voice',        label: 'Voice library', icon: 'voice',    hostOnly: true },
+  { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream' },
+  { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, group: 'Settings' },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
-  { id: 'integrations', label: 'Integrations', icon: 'plugs',     hostOnly: true },
-  { id: 'pipeline',     label: 'Pipeline',     icon: 'pipeline',  hostOnly: true },
-  { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, group: 'Lumi' },
+  { id: 'integrations', label: 'Connections',  icon: 'plugs',     hostOnly: true },
+  { id: 'hotkeys',      label: 'Hotkeys',      icon: 'settings',  hostOnly: true, desc: 'Change the keys Lumi listens for. Changes apply live.' },
+  { id: 'instant',      label: 'Instant control', icon: 'settings', hostOnly: true, desc: 'How spoken commands like "pause" or "scroll down" behave.' },
 ];
 // The default sidebar (places.SIDE_DEFAULT) is what most chat apps and dashboards keep in view
 // (ChatGPT, Claude, DeepSeek: the chat itself; GitHub, Linear: a home dashboard; then the few
@@ -294,28 +295,34 @@ const NAV = [
 const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
-/* Five primary destinations (places.SIDE_DEFAULT), each owning a set of secondary views. A
- * secondary view keeps its own id, route and render function; the section strip at the top of
- * a primary page lists its views. Settings, Hotkeys and Instant control are utilities: they
- * stay under Settings and light their own sidebar item, not a primary one. Personas is owned by
- * Chat (reachable from its strip) and Studio (its sidebar owner). */
+/* Six primary destinations (places.SIDE_DEFAULT), each owning a set of secondary views, as in
+ * design/lumi-redesign: Home, Chat, Workspace, Activities, Studio, Settings. A secondary view
+ * keeps its own id, route, access gate and render function; the section strip at the top of a
+ * primary page lists its views. Activities is the Games route and Studio the Stage route, so old
+ * links keep working. Hotkeys and Instant control are Settings tabs with their own routes: they
+ * stay out of the strip (STRIP_HIDDEN) and light Settings. Personas is owned by Studio. */
 const PRIMARY_OWNS = {
-  dashboard: ['dashboard', 'settings', 'hotkeys', 'instant'],
-  chat:      ['chat', 'personas', 'persona'],
-  workspace: ['workspace', 'claude', 'codex', 'browser', 'jobs', 'integrations', 'robinhood'],
-  tasks:     ['tasks', 'pipeline', 'memory'],
-  stage:     ['stage', 'games', 'stream', 'voice', 'personas', 'models'],
+  dashboard: ['dashboard'],
+  chat:      ['chat'],
+  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'memory', 'jobs', 'claude', 'codex', 'robinhood'],
+  games:     ['games'],
+  stage:     ['stage', 'personas', 'persona', 'voice', 'stream'],
+  settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
 };
-const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', tasks: 'Activity', stage: 'Studio' };
-const UTILITY_VIEWS = ['settings', 'hotkeys', 'instant'];
+const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
+// The strip names a destination's own page by what it holds, not by the destination again.
+const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
+const STRIP_HIDDEN = ['hotkeys', 'instant'];
+// A secondary page the open sidebar already reaches: one of its destinations is visible here.
+const REACHED_BY_STRIP = (p) => p.kind === 'page' && !PRIMARY_OWNS[p.id] &&
+  Object.keys(PRIMARY_OWNS).some((prim) => PRIMARY_OWNS[prim].includes(p.id) && visibleNav().some((n) => n.id === prim));
 let _lastPrimary = 'chat';
 
 // The primary destination that owns `view`. A view with two owners keeps the one you came
 // from when it owns it; otherwise the first owner listed (Studio, not Chat, for Personas).
 function primaryOf(view) {
-  if (UTILITY_VIEWS.includes(view)) return view;
   if ((PRIMARY_OWNS[_lastPrimary] || []).includes(view)) return _lastPrimary;
-  return Object.keys(PRIMARY_OWNS).find(p => PRIMARY_OWNS[p].includes(view) && !(view === 'personas' && p === 'chat')) || view;
+  return Object.keys(PRIMARY_OWNS).find(p => PRIMARY_OWNS[p].includes(view)) || view;
 }
 
 // Section strip: the secondary views of the open primary destination, current one highlighted.
@@ -327,7 +334,7 @@ function keepStripFirst(main) {
   _stripObserver = new MutationObserver(() => {
     if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
     shell.decorateHeader(main, state.view);
-    shell.decoratePage(main, state.view, { navigate, canSee: (id) => visibleNav().some((n) => n.id === id) });
+    shell.decoratePage(main, state.view, { navigate, api, canSee: (id) => visibleNav().some((n) => n.id === id) });
   });
   _stripObserver.observe(main, { childList: true });
 }
@@ -338,7 +345,7 @@ function mountSectionStrip(main) {
   _lastPrimary = prim;
   if (state.view === 'chat') return;      // the chat fills the page and has its own Lumi / Duo / Lux bar
   const vis = visibleNav();          // in the destination's own order: its main page first
-  const shown = PRIMARY_OWNS[prim].map(id => vis.find(n => n.id === id)).filter(n => n && !UTILITY_VIEWS.includes(n.id));
+  const shown = PRIMARY_OWNS[prim].map(id => vis.find(n => n.id === id)).filter(n => n && !STRIP_HIDDEN.includes(n.id));
   if (shown.length < 2) return;
   const strip = document.createElement('nav');
   strip.className = 'section-strip';
@@ -348,7 +355,7 @@ function mountSectionStrip(main) {
     b.type = 'button';
     b.className = 'section-strip-item' + (n.id === state.view ? ' active' : '');
     b.dataset.section = n.id;
-    b.textContent = PRIMARY_LABELS[n.id] || n.label;
+    b.textContent = STRIP_LABELS[n.id] || (n.id !== prim && PRIMARY_LABELS[n.id]) || n.label;
     if (n.id === state.view) b.setAttribute('aria-current', 'page');
     b.addEventListener('click', () => navigate(n.id));
     strip.appendChild(b);
@@ -459,14 +466,18 @@ function renderNav() {
   }
   nav.appendChild(pinned);
 
-  const rest = places.all().filter(p => !pins.includes(p.id));
+  // More stays short: quick tools, any destination you unpinned, and a page whose destination you
+  // can't open here (Robinhood on a paired phone). Every other page opens from its destination's
+  // section strip (Tasks, Claude, Jobs under Workspace; Personas, Voice under Studio; Models,
+  // Connections, Hotkeys under Settings). Pages you pinned yourself stay pinned above.
+  const rest = places.all().filter(p => !pins.includes(p.id) && !REACHED_BY_STRIP(p));
   const open = moreIsOpen();
   const more = document.createElement('button');
   more.type = 'button';
   more.className = 'nav-item nav-more' + (rest.some(p => p.id === primaryOf(state.view)) ? ' has-active' : '');
   more.setAttribute('aria-expanded', String(open));
   more.setAttribute('aria-controls', 'nav-more-list');
-  more.title = 'More pages and tools';
+  more.title = 'More pages and quick tools';
   more.innerHTML = `${MORE_ICON}<span>More</span><b class="nav-more-count">${rest.length || ''}</b>`;
   nav.appendChild(more);
 
@@ -1047,6 +1058,7 @@ async function startStatusPolling() {
       // Sidebar pills react to boot state on every poll
       if (s.boot) updateStatusPills(s.boot);
       if (_chatRail) _chatRail.update(s);
+      if (_home) _home.update(s);
       refreshShell();
 
       const uiSlice = {
@@ -1836,6 +1848,7 @@ async function setupDuoBar() {
 /* The hero banner and right rail around the chat (web/chat_rail.js); the default theme shows
    them, other themes hide them. They follow the chat's Lumi / Duo / Lux switch. */
 let _chatRail = null;
+let _home = null;          // Home's Today row while Home is open (web/home_summary.js)
 function mountChatExtras(main) {
   const page = main.querySelector('.page');
   const wrap = main.querySelector('.chat-wrap');
@@ -3108,22 +3121,38 @@ function mountDiagnostics() {
    ============================================================== */
 async function renderDashboard(main) {
   main.innerHTML = `
-    <div class="page">
+    <div class="page dashboard-page">
       <div class="page-header">
         <div>
           <div class="page-title">Home</div>
-          <div class="page-sub">What Lumi is doing, what's coming up, and who's live.</div>
+          <div class="page-sub">See who’s here, what’s next, and how your tasks are going.</div>
         </div>
-        <button class="btn btn-sm" id="dash-refresh">Refresh</button>
+        <div class="dashboard-actions">
+          <button class="btn btn-sm dashboard-chat" type="button" id="dash-chat">Open chat</button>
+          <button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button>
+        </div>
       </div>
-      <div class="page-scroll">
+      <div class="page-scroll" id="dash-scroll">
         <div class="cast" id="dash-cast" role="list" aria-label="Who is in the chat"></div>
         <div id="dash-activity"></div>
       </div>
     </div>
   `;
+  $('#dash-chat').addEventListener('click', () => navigate('chat'));
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
   drawCast();
+  // Today: companion, next up, active work and the brief lead the page (web/home_summary.js)
+  if (_home) _home.teardown();
+  const home = homeSummary.mount($('#dash-scroll'), {
+    api, socket: lumiUi.socket, navigate, isLocal: state.isLocal,
+    canSee: (id) => visibleNav().some((n) => n.id === id),
+  });
+  _home = home;
+  if (state.status) home.update(state.status);
+  {
+    const prev = _pageTeardown;
+    _pageTeardown = () => { home.teardown(); if (_home === home) _home = null; if (prev) prev(); };
+  }
 
   if (!state.isLocal) {
     $('#dash-activity').innerHTML = '<div class="empty" style="padding:24px">The live dashboard is on the PC running Lumi.</div>';
@@ -3237,8 +3266,8 @@ function renderGames(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Games</div>
-          <div class="page-sub">Lumi's other half: game agents that play in the background.</div>
+          <div class="page-title">Activities</div>
+          <div class="page-sub">Play and sing with them. Game agents keep playing in the background.</div>
         </div>
       </div>
       <div class="page-scroll">
@@ -7317,21 +7346,31 @@ const _settingsState = {
 
 const _SI = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const SETTINGS_TABS = [
-  { id: 'profile', group: 'Account', label: 'Profile', icon: _SI('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  { id: 'profile', group: 'You', label: 'Account', icon: _SI('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     desc: 'Your photo and the things you’d like Lumi to know about you.' },
-  { id: 'appearance', group: 'Lumi', label: 'Appearance', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>'),
+  { id: 'security', label: 'Security', icon: _SI('<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>'),
+    desc: 'Signed-in sessions and your password.' },
+  { id: 'appearance', group: 'Look and feel', label: 'Appearance', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>'),
     desc: 'Theme, clock, units, weather city and timezone.' },
+  { id: 'go-personas', group: 'Companion', link: 'personas', label: 'Characters', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
+    desc: 'Lumi, Lux and your own companions (Studio).' },
+  { id: 'go-voice', link: 'voice', label: 'Voice and audio', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
+    desc: 'Voice library and the voices they speak with (Studio).' },
   { id: 'ai', label: 'AI & models', icon: _SI('<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>'),
     desc: 'Where Lumi thinks: local models, Cloud Escalation and Gaming Mode.' },
-  { id: 'devices', label: 'Devices', icon: _SI('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  { id: 'go-models', link: 'models', label: 'Local models', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
+    desc: 'Models on this PC and how chat is routed.' },
+  { id: 'go-memory', link: 'memory', label: 'Memory', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
+    desc: 'What they remember, and the diary (Workspace).' },
+  { id: 'go-integrations', group: 'Connections', link: 'integrations', label: 'Connections', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
+    desc: 'Discord, Spotify, calendar, mail and other accounts.' },
+  { id: 'devices', label: 'Desktop Island and devices', icon: _SI('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
     desc: 'Lumi Island on this PC and on your other devices.' },
-  { id: 'hotkeys', label: 'Hotkeys', icon: _SI('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+  { id: 'hotkeys', group: 'Controls', label: 'Hotkeys', icon: _SI('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
     desc: 'Global keyboard shortcuts for Lumi.' },
   { id: 'instant', label: 'Instant control', icon: _SI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
     desc: 'Spoken commands that run without a model call.' },
-  { id: 'security', group: 'System', label: 'Security', icon: _SI('<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>'),
-    desc: 'Signed-in sessions and your password.' },
-  { id: 'advanced', label: 'Advanced', icon: _SI('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+  { id: 'advanced', group: 'System', label: 'Advanced', icon: _SI('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     desc: 'Debug tools, and resetting parts of Lumi’s data.' },
   { id: 'about', label: 'About', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'),
     desc: 'Version and system details.' },
@@ -7344,7 +7383,7 @@ async function renderSettings(main) {
     return navigate('integrations');
   }
   _settingsState.activeTab = _SETTINGS_ALIASES[_settingsState.activeTab] || _settingsState.activeTab;
-  if (!SETTINGS_TABS.some((t) => t.id === _settingsState.activeTab)) _settingsState.activeTab = 'profile';
+  if (!SETTINGS_TABS.some((t) => !t.link && t.id === _settingsState.activeTab)) _settingsState.activeTab = 'profile';
   main.innerHTML = `
     <div class="page">
       <div class="page-header">
@@ -7383,15 +7422,23 @@ function renderSettingsSidebar() {
       g.textContent = t.group;
       side.appendChild(g);
     }
+    if (t.link && !visibleNav().some((n) => n.id === t.link)) continue;
     const el = document.createElement('button');
     el.type = 'button';
-    const on = t.id === _settingsState.activeTab;
+    const on = !t.link && t.id === _settingsState.activeTab;
     el.className = 'settings-nav-item' + (on ? ' active' : '');
     if (on) el.setAttribute('aria-current', 'page');
     el.innerHTML = t.icon;
     const span = document.createElement('span');
     span.textContent = t.label;
     el.appendChild(span);
+    if (t.link) {
+      el.classList.add('settings-nav-link');
+      el.title = t.desc;
+      el.addEventListener('click', () => navigate(t.link));
+      side.appendChild(el);
+      continue;
+    }
     el.addEventListener('click', () => {
       _settingsState.activeTab = t.id;
       renderSettingsSidebar();

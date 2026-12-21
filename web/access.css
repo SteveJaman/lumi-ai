@@ -1,0 +1,41 @@
+/* Access pages (login.html, setup.html): the redesign's control-room panel
+   (design/lumi-redesign, "Access"). Visual only: forms, ids, validation and the
+   auth endpoints are untouched (web/login.js, web/setup.js). Loaded last. */
+html[data-theme="dark"] {
+  --acc-base: #060A15; --acc-panel: #101827; --acc-raised: #172334; --acc-line: #283747; --acc-edge: #1C2B3B;
+  --acc-ink: #EDF5FA; --acc-muted: #9CAEC0; --acc-accent: #5CF2D2; --acc-accent-ink: #06362F; --acc-rose: #FF6B7A;
+}
+html[data-theme="light"] {
+  --acc-base: #E9F1F5; --acc-panel: #F8FCFE; --acc-raised: #E7F1F3; --acc-line: #B5C9D2; --acc-edge: #D1E0E8;
+  --acc-ink: #142A37; --acc-muted: #4D6472; --acc-accent: #076B5A; --acc-accent-ink: #FFFFFF; --acc-rose: #AE284C;
+}
+.auth-screen, .setup-screen { background: var(--acc-base) !important; color: var(--acc-ink); }
+.auth-screen::before, .auth-screen::after, .setup-screen::before, .setup-screen::after { display: none !important; }
+.auth-card, .setup-card {
+  background: var(--acc-panel) !important; border: 1px solid var(--acc-edge) !important; border-radius: 14px !important;
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .55) !important; color: var(--acc-ink);
+}
+.auth-card { max-width: 400px; padding: 32px 28px !important; }
+.auth-logo, .auth-logo-img { border-radius: 12px !important; box-shadow: none !important; }
+.auth-title { font-size: 26px !important; font-weight: 650 !important; letter-spacing: -.03em !important; color: var(--acc-ink) !important;
+  text-transform: none !important; background: none !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+.auth-sub, .auth-switch { color: var(--acc-muted) !important; }
+.auth-switch a { color: var(--acc-accent) !important; text-decoration: underline; text-underline-offset: 3px; }
+.auth-screen .label, .setup-screen .label { color: var(--acc-muted) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
+.auth-screen .input, .setup-screen .input, .setup-screen select, .setup-screen textarea {
+  background: var(--acc-base) !important; border: 1px solid var(--acc-line) !important; border-radius: 8px !important;
+  color: var(--acc-ink) !important; box-shadow: none !important;
+}
+.auth-screen .btn, .setup-screen .btn {
+  border-radius: 8px !important; background: var(--acc-raised) !important; border: 1px solid var(--acc-edge) !important;
+  color: var(--acc-ink) !important; box-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important;
+}
+.auth-screen .btn-primary, .setup-screen .btn-primary {
+  background: var(--acc-accent) !important; color: var(--acc-accent-ink) !important; border-color: transparent !important; font-weight: 600 !important;
+}
+.auth-screen .btn-primary:hover, .setup-screen .btn-primary:hover { filter: brightness(.94); }
+.auth-error { color: var(--acc-rose) !important; }
+.setup-step-dot { box-shadow: none !important; }
+.auth-screen :is(a, button, input, select, textarea):focus-visible,
+.setup-screen :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--acc-accent) !important; outline-offset: 2px !important; }
+@media (prefers-reduced-motion: reduce) { .auth-screen *, .setup-screen * { transition: none !important; animation: none !important; } }
