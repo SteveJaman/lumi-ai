@@ -31,13 +31,13 @@ import { renderInstantControlSettings } from './instant_control_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
-import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
 import * as chatRail from './chat_rail.js';
 import { looksLikeMarkdown, renderMarkdown } from './md.js';
 import * as homeSummary from './home_summary.js';
 import * as shell from './shell_revamp.js';
 import { createChats } from './chats.js';
+import { createSidebar } from './sidebar.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -88,10 +88,7 @@ function applyTheme(theme, { persist = false } = {}) {
   const btn = document.getElementById('theme-toggle');
   if (btn) {
     // Icon shows the mode you'll switch TO (GitHub/Vercel convention)
-    btn.textContent = theme === 'dark' ? '☀' : '☾';
-    btn.title = theme === 'dark'
-      ? 'Switch to light mode'
-      : 'Switch to dark mode';
+    btn.textContent = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
   }
 }
 
@@ -295,8 +292,6 @@ const NAV = [
 // The default sidebar (places.SIDE_DEFAULT) is what most chat apps and dashboards keep in view
 // (ChatGPT, Claude, DeepSeek: the chat itself; GitHub, Linear: a home dashboard; then the few
 // tools used every day). Set-up pages, games and money live under More.
-const MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
-const MORE_OPEN_KEY = 'lumi-nav-more-open';
 
 /* Six primary destinations (places.SIDE_DEFAULT), each owning a set of secondary views, as in
  * design/lumi-redesign: Home, Chat, Workspace, Activities, Studio, Settings. A secondary view
@@ -317,8 +312,6 @@ const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace'
 const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
 const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects'];   // projects open from the sidebar's own list
 // A secondary page the open sidebar already reaches: one of its destinations is visible here.
-const REACHED_BY_STRIP = (p) => p.kind === 'page' && !PRIMARY_OWNS[p.id] &&
-  Object.keys(PRIMARY_OWNS).some((prim) => PRIMARY_OWNS[prim].includes(p.id) && visibleNav().some((n) => n.id === prim));
 let _lastPrimary = 'chat';
 
 // The primary destination that owns `view`. A view with two owners keeps the one you came
@@ -409,149 +402,13 @@ function registerPages() {
   places.register(list);
 }
 
-function navRow(p) {
-  const row = document.createElement('div');
-  row.className = 'nav-row';
-  row.dataset.pin = p.id;
-  row.dataset.label = p.label;
-  let el;
-  if (p.kind === 'page') {
-    // Real links: keyboard/focus/middle-click work for free, and the hashchange listener routes.
-    el = document.createElement('a');
-    el.href = `#/${p.id}`;
-    el.dataset.view = p.id;
-    el.draggable = false;
-    if (p.id === primaryOf(state.view)) el.classList.add('active');
-  } else {
-    el = document.createElement('button');
-    el.type = 'button';
-    el.addEventListener('click', () => p.open());
-  }
-  el.classList.add('nav-item');
-  el.title = `${p.label} (drag to move)`;
-  el.innerHTML = `${p.icon}<span>${p.label}</span>`;
-  row.append(el, places.actionButtons(p.id));
-  return row;
-}
-
-function moreIsOpen() {
-  try { return localStorage.getItem(MORE_OPEN_KEY) === '1'; } catch (_) { return false; }
-}
-function setMoreOpen(on) {
-  try { localStorage.setItem(MORE_OPEN_KEY, on ? '1' : '0'); } catch (_) {}
-}
-
-let _navReady = false;
+let _sidebar = null;
 function renderNav() {
-  const nav = $('#nav');
-  const pins = places.sidePins();
-  nav.innerHTML = '';
-
-  const pinned = document.createElement('div');
-  pinned.className = 'nav-pins pin-zone';
-  pinned.dataset.zone = 'side-pinned';
-  // Pinned pages in your order; a run of assistants (Claude, Codex) sits under its own label
-  // and is closed by a rule. Labels aren't [data-pin], so drag indexes only count the pages.
-  let inAssistants = false;
-  for (const id of pins) {
-    const p = places.get(id);
-    const isAssistant = p.group === ASSISTANTS;
-    if (isAssistant && !inAssistants) {
-      const label = document.createElement('div');
-      label.className = 'nav-label nav-section-label';
-      label.textContent = ASSISTANTS;
-      pinned.appendChild(label);
-    } else if (!isAssistant && inAssistants) {
-      const end = document.createElement('div');
-      end.className = 'nav-section-end';
-      end.setAttribute('aria-hidden', 'true');
-      pinned.appendChild(end);
-    }
-    inAssistants = isAssistant;
-    pinned.appendChild(navRow(p));
-  }
-  nav.appendChild(pinned);
-
-  // More stays short: quick tools, any destination you unpinned, and a page whose destination you
-  // can't open here (Robinhood on a paired phone). Every other page opens from its destination's
-  // section strip (Tasks, Claude, Jobs under Workspace; Personas, Voice under Studio; Models,
-  // Connections, Hotkeys under Settings). Pages you pinned yourself stay pinned above.
-  const rest = places.all().filter(p => !pins.includes(p.id) && !REACHED_BY_STRIP(p));
-  const open = moreIsOpen();
-  const more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'nav-item nav-more' + (rest.some(p => p.id === primaryOf(state.view)) ? ' has-active' : '');
-  more.setAttribute('aria-expanded', String(open));
-  more.setAttribute('aria-controls', 'nav-more-list');
-  more.title = 'More pages and quick tools';
-  more.innerHTML = `${MORE_ICON}<span>More</span><b class="nav-more-count">${rest.length || ''}</b>`;
-  nav.appendChild(more);
-
-  const list = document.createElement('div');
-  list.className = 'nav-more-list pin-zone';
-  list.id = 'nav-more-list';
-  list.dataset.zone = 'side-more';
-  list.hidden = !open;
-  // More keeps everything in its usual order, labelled by group
-  let labelled = null;
-  for (const p of rest) {
-    if (p.group !== labelled) {
-      labelled = p.group;
-      const label = document.createElement('div');
-      label.className = 'nav-label';
-      label.textContent = p.group;
-      list.appendChild(label);
-    }
-    list.appendChild(navRow(p));
-  }
-  if (!rest.length) {
-    const empty = document.createElement('div');
-    empty.className = 'nav-more-empty';
-    empty.textContent = 'Drag a page here to tuck it away';
-    list.appendChild(empty);
-  }
-  const foot = document.createElement('div');
-  foot.className = 'nav-more-foot';
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.className = 'nav-more-reset';
-  reset.textContent = 'Reset';
-  reset.title = 'Back to the default sidebar';
-  reset.addEventListener('click', () => places.reset('side'));
-  foot.appendChild(reset);
-  list.appendChild(foot);
-  nav.appendChild(list);
-
-  more.addEventListener('click', () => {
-    const on = list.hidden;
-    list.hidden = !on;
-    more.setAttribute('aria-expanded', String(on));
-    setMoreOpen(on);
+  _sidebar = _sidebar || createSidebar({
+    nav: $('#nav'), view: () => state.view, canSee: (id) => visibleNav().some((n) => n.id === id),
+    search: () => chats.search(), editProfile: () => profile.openDialog(),
   });
-
-  if (document.body.classList.contains('ds-collapsed')) {
-    nav.querySelectorAll('.nav-item').forEach(n => {
-      n.setAttribute('aria-label', (n.querySelector('span') || n).textContent.trim());
-    });
-  }
-
-  if (_navReady) return;
-  _navReady = true;
-  places.onChange(renderNav);
-  // More opens while anything is dragged, so a place can be dropped into it
-  window.addEventListener('lumi-place-drag', (e) => {
-    const l = nav.querySelector('.nav-more-list');
-    if (l) l.hidden = e.detail.on ? false : !moreIsOpen();
-  });
-  enableHoldDrag(nav, {
-    zones: () => [...document.querySelectorAll('[data-zone]')],
-    onStart: () => places.dragging(true),
-    onEnd: () => places.dragging(false),
-    onDrop: (id, zone, index, el) => {
-      if (zone === 'side-more') setMoreOpen(true);   // show where it went
-      places.drop(id, zone, index, el);
-    },
-  });
+  _sidebar.render();
 }
 
 // Phones (the top bar under 761 px): the nav is a drawer behind the ☰ button. Picking a
@@ -603,15 +460,7 @@ function navigate(view, replace = false) {
     _modelsState.routingDirty = false;
   }
   if (!replace) location.hash = `#/${view}`;
-  const owner = primaryOf(view);   // opening Claude lights Workspace
-  const moreBtn = document.querySelector('.nav-more');
-  if (moreBtn) moreBtn.classList.toggle('has-active', !!document.querySelector(`.nav-more-list [data-view="${owner}"]`));
-  $$('.nav-item[data-view]').forEach(el => {
-    const on = el.dataset.view === owner;
-    el.classList.toggle('active', on);
-    if (on) el.setAttribute('aria-current', 'page');
-    else el.removeAttribute('aria-current');
-  });
+  if (_sidebar) _sidebar.mark();
   render();
 }
 

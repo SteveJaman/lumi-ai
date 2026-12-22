@@ -5,22 +5,22 @@
  *   starred  (★)   shows in the quick dock        lumi-dock-pins:<user>
  *
  * Both are ordered lists of place ids, saved per user in localStorage. A place can be in
- * both, one or neither (then it waits under More in each). Pages (Chat, Jobs...) come from
+ * both, one or neither: every one of them is in the sidebar's Apps panel (web/sidebar.js) and in
+ * the dock's More. Pages (Chat, Jobs...) come from
  * web/app.js; quick tools (Screenshots, Files...) from web/activity.js.
  *
- * Moving things: press and hold any place in the sidebar, its More list, the dock or the
- * dock's More panel, and drop it on any of those four (web/pin_lists.js). Dropping on the
- * sidebar pins it there, on the dock stars it, on a More list takes it out of that one;
- * the other list keeps it. In the sidebar, the 📌 button next to each place pins or unpins it
- * with a click; quick access has no buttons, only drag. Each list keeps at least MIN_ITEMS.
+ * Moving things: press and hold a place pinned in the sidebar, in the dock or in the dock's More
+ * panel, and drop it on any of those three (web/pin_lists.js). Dropping on the sidebar pins it
+ * there, on the dock stars it, on More takes it out of the dock; the other list keeps it. In the sidebar, the 📌 button next to each place pins or unpins it
+ * with a click, as it does in the Apps panel; quick access has no buttons, only drag.
  */
 
 import { loadPins, savePins, resetPins } from './pin_lists.js';
 
-export const SIDE_DEFAULT = ['dashboard', 'chat', 'workspace', 'games', 'stage', 'settings'];   // Home, Chat, Workspace, Activities, Studio, Settings
-const SIDE_DEFAULT_V2 = ['dashboard', 'chat', 'workspace', 'tasks', 'stage'];
+export const SIDE_DEFAULT = [];   // the sidebar is your chats; apps join it when you pin them
+const OLD_PRIMARY = ['dashboard', 'chat', 'workspace', 'games', 'stage', 'settings', 'tasks'];
 export const DOCK_DEFAULT = ['browser', 'screenshots'];   // short; add more from its More
-export const MIN_ITEMS = 1;   // the sidebar and the dock each keep at least this many
+export const MIN_ITEMS = { side: 0, dock: 1 };   // the least each list keeps
 
 const places = new Map();     // id -> { id, label, icon (svg markup), kind: 'page'|'tool', group, open() }
 let user = '';
@@ -56,33 +56,19 @@ function addCodexOnce() {
   } catch (_) { /* storage off: nothing to move */ }
 }
 
-/* Lumi 2.0 moved the sidebar to five destinations (Home, Chat, Workspace, Activity, Studio).
- * A sidebar saved before that would hide them, so once per user the saved pins are set to the
- * new default. Changes made after that stick. */
-const PRIMARY_APPLIED = () => `lumi-nav-primary-v2:${user}`;
-function applyPrimaryOnce() {
+/* The sidebar became chats first: every page now opens from Apps. Once per user, the old main
+ * destinations leave the saved pins; anything else you pinned yourself stays. */
+const CHATS_FIRST = () => `lumi-nav-chats-first:${user}`;
+function applyChatsFirstOnce() {
   try {
-    if (localStorage.getItem(PRIMARY_APPLIED())) return;
-    if (localStorage.getItem(sideKey())) savePins(sideKey(), [...SIDE_DEFAULT]);
-    localStorage.setItem(PRIMARY_APPLIED(), '1');
-  } catch (_) { /* storage off: the default already applies */ }
-}
-
-/* The redesign (design/lumi-redesign) has six destinations: Activities and Settings joined, and
- * Tasks moved under Workspace. Once per user, a sidebar still on the five-destination default
- * becomes the new default; a sidebar you arranged yourself is left as it is. */
-const SIX_APPLIED = () => `lumi-nav-primary-v3:${user}`;
-function applySixOnce() {
-  try {
-    if (localStorage.getItem(SIX_APPLIED())) return;
+    if (localStorage.getItem(CHATS_FIRST())) return;
     const raw = JSON.parse(localStorage.getItem(sideKey()) || 'null');
-    const saved = raw && Array.isArray(raw.ids) ? raw.ids : null;
-    if (saved && saved.join() === SIDE_DEFAULT_V2.join()) savePins(sideKey(), [...SIDE_DEFAULT]);
-    localStorage.setItem(SIX_APPLIED(), '1');
+    if (raw && Array.isArray(raw.ids)) savePins(sideKey(), raw.ids.filter((id) => !OLD_PRIMARY.includes(id)));
+    localStorage.setItem(CHATS_FIRST(), '1');
   } catch (_) { /* storage off: the default already applies */ }
 }
 
-export function sidePins() { applyPrimaryOnce(); applySixOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+export function sidePins() { applyChatsFirstOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
 
 export function dockPins() { return loadPins(dockKey(), DOCK_DEFAULT, ids()); }
 
@@ -92,7 +78,7 @@ export const isStarred = (id) => dockPins().includes(id);
 function put(which, id, index) {
   const cur = (which === 'side' ? sidePins() : dockPins()).filter((x) => x !== id);
   if (index === null) {                                       // take it out
-    if (cur.length < MIN_ITEMS) { refused(which); return false; }   // keep at least one
+    if (cur.length < MIN_ITEMS[which]) { refused(which); return false; }   // keep at least one
   } else {
     cur.splice(Math.max(0, Math.min(index ?? cur.length, cur.length)), 0, id);
   }
@@ -114,7 +100,7 @@ function refused(which) {
 }
 export const isLast = (which, id) => {
   const cur = which === 'side' ? sidePins() : dockPins();
-  return cur.length <= MIN_ITEMS && cur.includes(id);
+  return cur.length <= MIN_ITEMS[which] && cur.includes(id);
 };
 
 export const pin = (id, index) => put('side', id, index);
@@ -129,7 +115,7 @@ export function reset(which) {
   changed();
 }
 
-/* A drop from pin_lists.enableHoldDrag. Zones: side-pinned, side-more, dock-pinned,
+/* A drop from pin_lists.enableHoldDrag. Zones: side-pinned, dock-pinned,
  * dock-more. A zone with data-reverse="1" is drawn bottom-up (the dock grows up from its
  * button), so its DOM index counts from the other end. */
 let lastDropZone = null;
@@ -138,7 +124,6 @@ export const lastDrop = () => lastDropZone;
 export function drop(id, zoneName, index, zoneEl) {
   lastDropZone = zoneName;
   if (zoneName === 'side-pinned') return pin(id, index);
-  if (zoneName === 'side-more') return unpin(id);
   if (zoneName === 'dock-pinned') {
     const n = dockPins().filter((x) => x !== id).length;
     return star(id, zoneEl && zoneEl.dataset.reverse ? n - index : index);
@@ -150,7 +135,7 @@ export function drop(id, zoneName, index, zoneEl) {
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function changed() { for (const fn of [...listeners]) { try { fn(); } catch (e) { console.error('[places]', e); } } }
 
-/* While a drag is on, both menus open so any of the four spots can take the drop. */
+/* While a drag is on, both menus open so any of the spots can take the drop. */
 export function dragging(on) {
   if (on) lastDropZone = null;
   window.dispatchEvent(new CustomEvent('lumi-place-drag', { detail: { on } }));

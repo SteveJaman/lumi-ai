@@ -46,19 +46,19 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 
 ## Shell
 
-- **Sidebar**: grouped nav, a collapse button on the brand row (72 px rail; remembered in
-  `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top row with group
-  labels hidden.
+- **Sidebar** (`web/sidebar.js`): your chats. New chat, Search chats, Apps, the apps you pinned, then
+  projects and chats, which scroll on their own. **Apps** opens a panel with every page and quick
+  tool in named groups; its pin keeps one in the sidebar. A collapse button on the brand row leaves
+  a 72 px rail (remembered in `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top
+  bar and the ☰ drawer lists the apps.
 - **Quick tools**: a round floating button in the bottom-right corner. Hovering widens it
   to show its name; opening turns its sparkle into an x and fans the tools
   (Screenshots, Files, Clipboard, Connections) up one by one. Lumi's notices bell sits above
   it, the notices panel opens to its left, and it steps aside while the Spotify
   library or the Quick access drawer is open. There is no top bar, so pages get the full
   height.
-- **Sidebar footer**: as before: the status pills, the Spotify player and your account
-  chip with its buttons, styled with the theme's tokens. In the collapsed rail they shrink
-  to three status dots, the cover with play/pause and the library button, and your avatar
-  with its buttons stacked.
+- **Sidebar footer**: the Spotify player, then your name and the mic switch. Your name opens a menu:
+  profile, Settings, light/dark, the VTube / Mic / Ollama dots, links, sign out.
 - **Spotify library**: covers the page area only (not the sidebar), with an X at the top
   right; Esc, the X, or going to any page closes it.
 - **Claude replies**: ``` fenced code renders as a highlighted block (`msgNode` in

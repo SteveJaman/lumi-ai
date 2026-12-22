@@ -128,3 +128,39 @@ def test_continue_desktop_only_for_this_folder(projects):
     assert active["sid"] == SID_A
     with pytest.raises(claude_chat.ClaudeChatError):
         claude_chat.continue_desktop(SID_B, path=projects["state"], root=projects["root"])
+
+
+ORGS = [{"name": "Hololive"}, {"name": "VSpo"}, {"name": "Phase Connect"}]
+
+
+def _card(monkeypatch, tmp_path):
+    monkeypatch.setattr(holodex, "CONFIG_PATH", str(tmp_path / "holodex.json"))
+    monkeypatch.setattr(holodex, "_state", {"live": [], "upcoming": [], "checked": None, "groups": []})
+    monkeypatch.setattr(holodex.activity_feed, "touch", lambda: None)
+    return lambda path, params: ORGS
+
+
+def test_adding_and_removing_a_group_changes_the_chips(monkeypatch, tmp_path):
+    http = _card(monkeypatch, tmp_path)
+    holodex.set_groups(["Hololive"])                       # a saved list used to hide any change
+    assert holodex.add_group("vspo", http) == ["Hololive", "VSpo"]            # Holodex's own spelling
+    assert holodex.shown_groups() == ["Hololive", "VSpo"]
+    assert [g["name"] for g in holodex._state["groups"]] == ["Hololive", "VSpo"]
+    assert holodex.remove_group("Hololive") == ["VSpo"]
+    with pytest.raises(ValueError):
+        holodex.remove_group("VSpo")                       # the last one stays
+
+
+def test_an_unknown_group_is_refused_not_shown_empty(monkeypatch, tmp_path):
+    http = _card(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="no group"):
+        holodex.add_group("Not A Group", http)
+    assert holodex.canonical_org("Anything", lambda p, q: []) == "Anything"   # list unreachable
+
+
+def test_refresh_skips_the_group_cache(monkeypatch):
+    calls = []
+    monkeypatch.setattr(holodex, "_get", lambda *a, **k: calls.append(1) or [])
+    monkeypatch.setattr(holodex, "_org_cache", {"Hololive": {"at": holodex.time.time() - 30, "data": {"old": 1}}})
+    assert holodex.org_streams("Hololive") == {"old": 1} and not calls
+    assert "old" not in holodex.org_streams("Hololive", fresh=True) and calls

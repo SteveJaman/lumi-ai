@@ -6,9 +6,21 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Changed
+- New sidebar: only your chats and projects, with Search chats on top. Every page is one click away in the
+  **Apps** panel, where the pin keeps one in the sidebar. Settings, light/dark, what's connected and sign out
+  are in the menu behind your name.
+
+### Added
+- Live English subtitles for Japanese streams, all local: Watch with subtitles on the Holodex card, or
+  Subtitles for any sound on this PC (`docs/activity-feed.md`).
+
 ### Fixed
 - Push to talk: the switch in Settings, Hotkeys now controls the mic (it only listens while the keys are held),
   letting go of a function key ends the hold, and changing another shortcut no longer turns it off.
+- On a phone the ☰ menu opened as a sliver behind the page.
+- Holodex: clicks were lost when the card redrew under the pointer; adding or removing a group did nothing
+  once a group list was saved; refresh on a group returned an old copy; a failed group never retried.
 
 ## [1.5.0] - 2026-12-21
 

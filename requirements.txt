@@ -43,6 +43,7 @@ python-docx>=1.1.0                 # agent_tools.py — DOCX reader
 # --- Speech-to-text (local) ---
 RealtimeSTT==0.3.7                 # mic_input.py — Whisper tiny.en + VAD barge-in
 faster-whisper>=1.0.0              # discordClient.py, socketIO.py — Discord + browser voice transcription
+SoundCard>=0.4.3                  # live_translate.py — hears what this PC plays, for subtitles
 numpy>=1.26.0                      # tts.py envelope, timezonefinder
 # torch                            # transitive via faster-whisper + RealtimeSTT — see note at top for CUDA
 

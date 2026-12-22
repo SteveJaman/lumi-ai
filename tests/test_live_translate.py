@@ -1,0 +1,89 @@
+"""Live subtitles (modules/live_translate.py): phrase cutting, ghosts, model choice. No audio, GPU or Ollama."""
+import numpy as np
+import pytest
+
+from modules import live_translate as lt
+
+
+def _seg():
+    # the "speech probability" of a window is simply how loud the test audio is there
+    return lt.Segmenter(lambda a: np.abs(a.reshape(-1, lt.WIN)).max(axis=1))
+
+
+def _tone(seconds, level):
+    return np.full(int(seconds * lt.RATE), level, dtype=np.float32)
+
+
+def _feed(seg, audio):
+    out = []
+    for i in range(0, len(audio), lt.RATE // 5):
+        out += seg.feed(audio[i:i + lt.RATE // 5])
+    return out
+
+
+def test_a_pause_ends_a_phrase():
+    clips = _feed(_seg(), np.concatenate([_tone(1, 0), _tone(2, .9), _tone(1, 0), _tone(1.5, .9), _tone(1, 0)]))
+    assert [round(len(c) / lt.RATE) for c in clips] == [2, 2]
+
+
+def test_talking_without_a_pause_is_cut_and_nothing_is_lost():
+    seg = _seg()
+    clips = _feed(seg, _tone(16, .9))
+    assert len(clips) >= 2 and max(len(c) for c in clips) <= (lt.MAX_S + .3) * lt.RATE
+    assert sum(len(c) for c in clips) + len(seg.buf) == pytest.approx(16 * lt.RATE, abs=lt.WIN * 3)
+
+
+def test_silence_and_a_click_make_no_phrase():
+    seg = _seg()
+    assert _feed(seg, np.concatenate([_tone(5, 0), _tone(.1, .9), _tone(1, 0)])) == []
+    assert len(seg.buf) < lt.RATE * 2
+
+
+def test_ghost_lines_are_dropped():
+    assert lt.is_ghost("ご視聴ありがとうございました。") and lt.is_ghost("ああああああああああ") and lt.is_ghost("。")
+    assert lt.is_ghost("こんにちは", 0.95)
+    assert not lt.is_ghost("このボス強すぎない？")
+
+
+def test_model_choice(monkeypatch):
+    monkeypatch.delenv("LUMI_TRANSLATE_MODEL", raising=False)
+    assert lt.pick_model(8000) == lt.MODELS[0]
+    assert lt.pick_model(5000) == lt.pick_model(None) == lt.MODELS[1]
+    monkeypatch.setenv("LUMI_TRANSLATE_MODEL", "mine")
+    assert lt.pick_model(8000) == "mine"
+
+
+def test_gaming_mode_refuses(monkeypatch):
+    from modules import gaming_mode
+    monkeypatch.setattr(gaming_mode, "is_enabled", lambda: True)
+    with pytest.raises(ValueError):
+        lt.Translator().start()
+
+
+def test_a_line_streams_then_finishes(monkeypatch):
+    sent = []
+    t = lt.Translator(emit=lambda e, p: sent.append((e, p)))
+    seg = type("S", (), {"text": "こんばんは", "no_speech_prob": 0.0})
+    whisper = type("W", (), {"transcribe": lambda self, *a, **k: ([seg], None)})()
+    monkeypatch.setattr(lt, "translate", lambda text, ctx, model, grow: grow("Good") or "Good evening")
+    ctx = lt.deque(maxlen=3)
+    t._line(whisper, np.zeros(10), lt.time.time(), ctx)
+    assert [p["en"] for _, p in sent] == ["", "Good", "Good evening"] and sent[-1][1]["done"]
+    assert list(ctx) == [("こんばんは", "Good evening")]
+
+
+def test_an_answer_that_is_not_english_is_redone_and_never_shown(monkeypatch):
+    sent, answers = [], ["大家晚上好", "Good evening everyone"]
+    t = lt.Translator(emit=lambda e, p: sent.append(p["en"]))
+    seg = type("S", (), {"text": "みなさんこんばんは", "no_speech_prob": 0.0})
+    whisper = type("W", (), {"transcribe": lambda self, *a, **k: ([seg], None)})()
+
+    def fake(text, ctx, model, grow):
+        a = answers.pop(0)
+        grow(a)
+        return a
+    monkeypatch.setattr(lt, "translate", fake)
+    ctx = lt.deque([("x", "y")], maxlen=3)
+    t._line(whisper, np.zeros(10), lt.time.time(), ctx)
+    assert sent[-1] == "Good evening everyone" and not any(lt.not_english(s) for s in sent)
+    assert list(ctx) == [("みなさんこんばんは", "Good evening everyone")]

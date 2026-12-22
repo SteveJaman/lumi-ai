@@ -13,6 +13,7 @@
  * set with textContent, never innerHTML.
  */
 
+import { openWatch } from './watch_page.js';
 import { injectClaudeStyles } from './claude_ui.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
@@ -96,6 +97,14 @@ const STYLE = `
 .hx-empty { color:var(--text-mute); font-size:13px; padding:18px 0; text-align:center; }
 .hx-all { margin-top:12px; }
 .hx-more { margin-top:12px; }
+.hx-watch { position:absolute; left:6px; bottom:6px; padding:5px 9px; border:0; border-radius:6px; background:rgba(0,0,0,.78);
+  color:#fff; font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; opacity:0; transition:opacity .15s; }
+.hx-video:hover .hx-watch, .hx-watch:focus-visible { opacity:1; }
+.hx-watch:hover { background:#000; }
+@media (hover: none) { .hx-watch { opacity:1; } }
+.hx-spin { animation:hx-spin 1s linear infinite; }
+@keyframes hx-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hx-spin { animation:none; opacity:.5; } }
 @media (prefers-reduced-motion: reduce) { .hx-thumb img { transition:none; } }
 `;
 
@@ -257,8 +266,23 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   const hRe = el('button', 'btn btn-sm btn-ghost', '↻');
   hRe.title = 'Refresh';
   hRe.setAttribute('aria-label', 'Refresh Holodex');
-  hRe.onclick = () => { if (hGroup) loadGroup(hGroup, true); else holo({ action: 'refresh' }); };
-  hHead.append(hTabs, hSrc, hRe);
+  hRe.onclick = async () => {
+    if (hRe.disabled) return;
+    hRe.disabled = true; hRe.classList.add('hx-spin');
+    try {
+      if (hGroup) await loadGroup(hGroup, true);
+      else {
+        const r = await post('/api/holodex', { action: 'refresh' });
+        if (r.error) flash(`Holodex: ${r.error}`);
+      }
+    } catch (e) { flash(`Holodex: ${e.message}`); }
+    hRe.disabled = false; hRe.classList.remove('hx-spin');
+    drawSports(true);
+  };
+  const hSub = el('button', 'btn btn-sm btn-ghost', 'Subtitles');
+  hSub.title = 'English subtitles for Japanese playing on this PC';
+  hSub.onclick = () => openWatch({ api, socket });
+  hHead.append(hTabs, hSrc, hSub, hRe);
   sCard.appendChild(hHead);
   // Group switcher, like Holodex's org menu: your favorites, or one whole group.
   const hGroups = el('div', 'hx-groups');
@@ -273,8 +297,9 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     if (hit && !force && Date.now() - hit.at < 150000) return;
     groupData.set(org, { at: Date.now(), loading: true, data: hit && hit.data });
     drawSports();
-    try { groupData.set(org, { at: Date.now(), data: await api(`/api/holodex/org?name=${encodeURIComponent(org)}`) }); }
-    catch (e) { groupData.set(org, { at: Date.now(), error: e.message }); }
+    // A failed check keeps the streams already on the card and says so, with Try again.
+    try { groupData.set(org, { at: Date.now(), data: await api(`/api/holodex/org?name=${encodeURIComponent(org)}${force ? '&fresh=1' : ''}`) }); }
+    catch (e) { groupData.set(org, { at: Date.now(), error: e.message, data: hit && hit.data }); }
     drawSports();
   }
   function pickGroup(org) {
@@ -284,7 +309,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   }
   function drawGroups(h) {
     hGroups.innerHTML = '';
-    const list = [{ name: '', label: 'Favorites' }].concat((h.groups || []).map((g) => ({ name: g.name, label: g.name })));
+    const names = shownGroups || (h.groups || []).map((g) => g.name);
+    const list = [{ name: '', label: 'Favorites' }].concat(names.map((n) => ({ name: n, label: n })));
     if (hGroup && !list.some((g) => g.name === hGroup)) list.push({ name: hGroup, label: hGroup });
     for (const g of list) {
       const b = el('button', `hx-chip${g.name === hGroup ? ' on' : ''}`, g.label);
@@ -304,20 +330,26 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   hForm.append(hIn, hAdd);
   const hOrgs = el('ul', 'act-list');
   const gForm = el('div', 'act-form');
-  const gIn = el('input'); gIn.placeholder = 'Add a group by its Holodex name (e.g. Glitch Star)'; gIn.style.flex = '1'; gIn.maxLength = 40;
+  const gIn = el('input'); gIn.placeholder = 'Add a group (start typing its name)'; gIn.style.flex = '1'; gIn.maxLength = 40;
+  const gNames = el('datalist'); gNames.id = 'hx-group-names'; gIn.setAttribute('list', gNames.id);
   const gAdd = el('button', 'btn btn-sm', 'Add group');
-  let savedOrgs = [];
-  gAdd.onclick = () => {
+  let shownGroups = null;                    // the chips, as last saved (null until read)
+  gAdd.onclick = async () => {
     const name = gIn.value.trim();
-    if (!name || savedOrgs.includes(name)) return;
-    holo({ action: 'orgs', orgs: savedOrgs.concat(name) }).then((ok) => { if (ok) { gIn.value = ''; pickGroup(name); } });
+    if (!name) { gIn.focus(); return; }
+    const before = shownGroups || [];
+    if (!await holo({ action: 'group_add', group: name })) return;
+    gIn.value = '';
+    // The server answers with Holodex's own spelling of what you typed.
+    pickGroup(shownGroups.find((g) => !before.includes(g)) || shownGroups.find((g) => g.toLowerCase() === name.toLowerCase()) || hGroup);
   };
   gIn.onkeydown = (e) => { if (e.key === 'Enter') gAdd.click(); };
-  gForm.append(gIn, gAdd);
+  hIn.onkeydown = (e) => { if (e.key === 'Enter') hAdd.click(); };
+  gForm.append(gIn, gAdd, gNames);
   const hDetails = el('details', 'hx-more');
   hDetails.appendChild(el('summary', 'act-muted', 'Channels and groups'));
   hDetails.append(el('div', 'act-muted', 'Extra channels'), hChans, hForm,
-    el('div', 'act-muted', 'Saved groups (shown as chips, and used when Holodex can’t share your favorites)'), hOrgs, gForm);
+    el('div', 'act-muted', 'Groups on this card'), hOrgs, gForm);
   sCard.appendChild(hDetails);
   async function holo(body) {
     try { drawHoloCfg(body ? await post('/api/holodex', body) : await api('/api/holodex')); return true; }
@@ -329,22 +361,27 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       const li = el('li');
       li.appendChild(el('span', 'act-code', id));
       const x = el('button', 'act-x', '✕');
+      x.setAttribute('aria-label', `Remove channel ${id}`);
       x.onclick = () => holo({ action: 'remove', channel: id });
       li.appendChild(x);
       hChans.appendChild(li);
     }
-    savedOrgs = c.orgs || [];
+    shownGroups = c.shown || c.groups || [];
+    if (c.all_groups) gNames.replaceChildren(...c.all_groups.map((n) => { const o = el('option'); o.value = n; return o; }));
+    if (!(c.channels || []).length) hChans.appendChild(el('li', 'act-muted', 'None.'));
     hOrgs.innerHTML = '';
-    for (const o of savedOrgs) {
+    for (const o of shownGroups) {
       const li = el('li');
       li.appendChild(el('span', '', o));
       const x = el('button', 'act-x', '✕');
-      x.title = 'Remove this group';
-      x.onclick = () => holo({ action: 'orgs', orgs: savedOrgs.filter((n) => n !== o) });
+      x.title = `Remove ${o}`;
+      x.setAttribute('aria-label', x.title);
+      x.onclick = async () => { if (await holo({ action: 'group_remove', group: o }) && hGroup === o) pickGroup(''); };
       li.appendChild(x);
       hOrgs.appendChild(li);
     }
-    if (!savedOrgs.length) hOrgs.appendChild(el('li', 'act-muted', 'None.'));
+    if (!shownGroups.length) hOrgs.appendChild(el('li', 'act-muted', 'None.'));
+    drawSports();
   }
   const VID = /^[0-9A-Za-z_-]{6,20}$/;
   const PHOTO = /^https:\/\/[^/]*(ggpht|googleusercontent|ytimg)\.com\//;
@@ -378,7 +415,16 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       th.appendChild(img);
     }
     if (r.topic) th.appendChild(el('span', 'hx-topic', topicName(r.topic)));
-    th.appendChild(el('span', `hx-badge${live ? ' live' : ''}`, live ? (r.start ? elapsed(r.start) : 'LIVE') : until(r.start)));
+    const badge = el('span', `hx-badge${live ? ' live' : ''}`);
+    const tell = () => { badge.textContent = live ? (r.start ? elapsed(r.start) : 'LIVE') : until(r.start); };
+    tell(); hClocks.push(tell);
+    th.appendChild(badge);
+    if (live && r.id && VID.test(r.id)) {
+      const watch = el('button', 'hx-watch', 'Watch with subtitles');
+      watch.type = 'button';
+      watch.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openWatch({ api, socket, video: r }); };
+      th.appendChild(watch);
+    }
     a.appendChild(th);
     const meta = el('div', 'hx-meta');
     if (PHOTO.test(r.photo || '')) {
@@ -391,15 +437,34 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     text.appendChild(el('div', 'hx-title', r.title));
     text.appendChild(el('div', 'hx-channel', r.channel));
     const line = el('div', `hx-line${live ? ' live' : ''}`);
-    line.textContent = live ? `Live now${r.viewers ? ` · ${r.viewers.toLocaleString()} watching` : ''}` : `Starts ${until(r.start).replace(/^In /, 'in ')}`;
+    const say = () => { line.textContent = live ? `Live now${r.viewers ? ` · ${r.viewers.toLocaleString()} watching` : ''}` : `Starts ${until(r.start).replace(/^In /, 'in ')}`; };
+    say(); hClocks.push(say);
     text.appendChild(line);
     meta.appendChild(text);
     a.appendChild(meta);
     return a;
   }
-  function drawSports() {
-    hBody.innerHTML = '';
+  // The activity feed pushes often (every agent step). Rebuilding the card each time swapped the
+  // button out from under the pointer, and that click was lost. So: rebuild only when something it
+  // shows changed, never while the pointer is down on it; otherwise only the times move.
+  let hClocks = [], hShown = '', hPressed = false, hLate = false;
+  sCard.addEventListener('pointerdown', () => { hPressed = true; });
+  const hRelease = () => {
+    if (!hPressed) return;
+    setTimeout(() => { hPressed = false; if (hLate) { hLate = false; drawSports(); } }, 0);   // after the click
+  };
+  window.addEventListener('pointerup', hRelease);
+  window.addEventListener('pointercancel', hRelease);
+  function drawSports(force) {
     const h = snap && snap.holodex;
+    const g0 = hGroup ? groupData.get(hGroup) : null;
+    if (h && g0 && !g0.loading && Date.now() - g0.at > 150000) loadGroup(hGroup);      // keep a group current
+    const sig = JSON.stringify([hTab, hAll, hGroup, shownGroups, h && [h.groups, h.error, h.source, h.favorites, !!h.checked],
+      g0 ? [g0.error, !!g0.data, g0.data && [g0.data.live, g0.data.upcoming]] : h && [h.live, h.upcoming]]);
+    if (!force && sig === hShown) { for (const f of hClocks) f(); return; }
+    if (hPressed) { hLate = true; return; }
+    hShown = sig; hClocks = [];
+    hBody.innerHTML = '';
     if (!h) {
       hTabs.hidden = true;
       hBody.appendChild(el('div', 'act-muted', 'Sign in at holodex.net, open the account icon → Account Settings, copy your API key into .env as HOLODEX_API_KEY, then restart Lumi.'));
@@ -411,7 +476,14 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     if (hGroup) {
       const g = groupData.get(hGroup);
       if (!g) { loadGroup(hGroup); return; }
-      if (g.error) { hBody.appendChild(el('div', 'act-k-error', `${hGroup}: ${g.error}`)); return; }
+      if (g.error) {
+        const row = el('div', 'act-row');
+        const again = el('button', 'btn btn-sm', 'Try again');
+        again.onclick = () => loadGroup(hGroup, true);
+        row.append(el('span', 'act-k-error', `${hGroup}: ${g.error}`), again);
+        hBody.appendChild(row);
+        if (!g.data) return;
+      }
       if (!g.data) { hBody.appendChild(el('div', 'hx-empty', `Loading ${hGroup}…`)); return; }
       view = { ...g.data, checked: true };
     }
@@ -950,6 +1022,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   return () => {
     clearInterval(tick);
     clearInterval(tickTimers);
+    window.removeEventListener('pointerup', hRelease);
+    window.removeEventListener('pointercancel', hRelease);
     document.removeEventListener('keydown', onKey);
     _joined = Math.max(0, _joined - 1);
     if (!_joined) { try { sock.emit('activity_leave'); } catch (_) {} }

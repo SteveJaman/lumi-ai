@@ -364,6 +364,30 @@ export function createChats(deps) {
     row.append(b, g);
     return row;
   }
+  /* Search chats: the ones whose name, or project's name, has what you type. */
+  function search() {
+    const m = openModal({ title: 'Search chats' });
+    const i = input('', 'Name of a chat or project');
+    i.type = 'search';
+    i.setAttribute('aria-label', 'Name of a chat or project');
+    const box = el('div', 'cx-list is-sheet');
+    const find = () => {
+      const q = i.value.trim().toLowerCase();
+      const hits = (data ? data.chats : []).filter((c) => `${c.title} ${(project(c.project_id) || {}).name || ''}`.toLowerCase().includes(q));
+      box.replaceChildren(...(hits.length ? hits.map((c) => {
+        const row = chatRow(c), p = project(c.project_id);
+        if (p) row.querySelector('.cx-open').append(el('span', 'cx-hint', p.name));
+        row.querySelectorAll('.cx-more').forEach((b) => b.remove());
+        return row;
+      }) : [el('p', 'cx-hint', 'No chat has that in its name.')]));
+    };
+    i.addEventListener('input', find);
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = box.querySelector('.cx-open'); if (b) b.click(); } });
+    box.addEventListener('click', (e) => { if (e.target.closest('.cx-open')) m.close(); });
+    m.card.append(i, box);
+    find();
+    i.focus();
+  }
   function listSheet() {
     const m = openModal({ title: 'Chats' });
     const box = el('div', 'cx-list is-sheet');
@@ -630,7 +654,7 @@ export function createChats(deps) {
   }
 
   return {
-    mountSidebar, mountHead, renderProjects, listen, newChat, load, draw,
+    mountSidebar, search, mountHead, renderProjects, listen, newChat, load, draw,
     active, activeId: () => (data ? data.active : null),
     /** True when what you send in the open chat goes to the agent team. */
     teamOn: () => local() && !!(active() || {}).team,

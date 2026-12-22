@@ -260,17 +260,100 @@ def groups(favs: Optional[List[dict]], orgs: List[str], followed: Optional[List[
     return [{"name": n, "favorites": count.get(n, 0)} for n in names[:12]]
 
 
+ORGS_URL = "https://holodex.net/statics/orgs.json"
+NAMES_TTL_S = 24 * 3600
+_names_cache: Dict[str, Any] = {"at": 0.0, "names": []}
+
+
+def org_names(http=None) -> List[str]:
+    """Every group Holodex knows, spelled its way (public list, no key). [] when it can't be read."""
+    if _names_cache["names"] and http is None and time.time() - _names_cache["at"] < NAMES_TTL_S:
+        return _names_cache["names"]
+    try:
+        if http is not None:
+            data = http("/statics/orgs.json", {})
+        else:
+            import requests
+            r = requests.get(ORGS_URL, timeout=10)
+            r.raise_for_status()
+            data = r.json()
+    except Exception:
+        return _names_cache["names"] if http is None else []
+    names = [str(o["name"])[:40] for o in data if isinstance(o, dict) and o.get("name")] if isinstance(data, list) else []
+    if http is None and names:
+        _names_cache.update(at=time.time(), names=names)
+    return names
+
+
+def canonical_org(name: str, http=None) -> str:
+    """The group's name as Holodex spells it: its API is case sensitive and answers an unknown name
+    with an empty list, not an error."""
+    name = str(name or "").strip()[:40]
+    if not name:
+        raise ValueError("Type a group name.")
+    names = org_names(http)
+    if not names:
+        return name                         # the list is unreachable: take it as typed
+    squash = lambda s: re.sub(r"[^\w]+", "", s.casefold())
+    for n in names:
+        if n == name:
+            return n
+    for n in names:
+        if squash(n) == squash(name):
+            return n
+    raise ValueError(f"Holodex has no group called {name}. Pick one from the list.")
+
+
+def shown_groups() -> List[str]:
+    """The groups on the card right now: the ones you saved, else the automatic list."""
+    saved = load_config()["groups"]
+    if saved:
+        return saved
+    with _lock:
+        return [g["name"] for g in _state.get("groups") or []] or load_config()["orgs"]
+
+
+def _show_groups(names: List[str]) -> List[str]:
+    names = set_groups(names)
+    counts = {}
+    with _lock:
+        for g in _state.get("groups") or []:
+            counts[g["name"]] = g["favorites"]
+        _state["groups"] = [{"name": n, "favorites": counts.get(n, 0)} for n in names]
+    activity_feed.touch()
+    return names
+
+
+def add_group(name: str, http=None) -> List[str]:
+    name = canonical_org(name, http)
+    cur = shown_groups()
+    if name in cur:
+        return cur
+    if len(cur) >= 12:
+        raise ValueError("The card holds 12 groups. Remove one first.")
+    return _show_groups(cur + [name])
+
+
+def remove_group(name: str) -> List[str]:
+    cur = shown_groups()
+    left = [g for g in cur if g != name]
+    if not left:
+        raise ValueError("Keep at least one group.")
+    return _show_groups(left)
+
+
 _org_cache: Dict[str, Any] = {}
 ORG_TTL_S = 120
+FRESH_MIN_S = 5             # a refresh this soon after the last one reuses it
 
 
-def org_streams(org: str, http=None, hours: int = 24) -> Dict[str, Any]:
+def org_streams(org: str, http=None, hours: int = 24, fresh: bool = False) -> Dict[str, Any]:
     """Everyone live or starting within `hours` in one group, like Holodex's org view."""
     org = str(org or "").strip()[:40]
     if not org:
         raise ValueError("Pick a group.")
     hit = _org_cache.get(org)
-    if hit and http is None and time.time() - hit["at"] < ORG_TTL_S:
+    if hit and http is None and time.time() - hit["at"] < (FRESH_MIN_S if fresh else ORG_TTL_S):
         return hit["data"]
     data = _get("/live", {"org": org, "status": "live,upcoming", "type": "stream",
                           "max_upcoming_hours": hours, "limit": 100}, http=http)

@@ -43,14 +43,36 @@ def _nav_ids(app):
     return re.findall(r"\{ id: '([a-z]+)'", block)
 
 
-def test_sidebar_has_six_primary_destinations():
+def test_sidebar_is_chats_first():
+    places, side, html = read("web", "places.js"), read("web", "sidebar.js"), read("web", "index.html")
+    assert "export const SIDE_DEFAULT = [];" in places                 # nothing pinned until you pin it
+    assert "lumi-nav-chats-first" in places                            # old main pages leave saved pins once
+    assert "'Search chats'" in side and "'Apps'" in side
+    assert "sidebar.css" in html and html.index("shell.css") < html.index("sidebar.css")
+    menu = html[html.index('id="me-menu"'):html.index("</aside>")]
+    for part in ('data-act="profile"', 'href="#/settings"', 'id="theme-toggle"', 'id="dot-ollama"', 'id="btn-logout"'):
+        assert part in menu, part
+
+
+def test_every_page_is_reachable_from_apps_or_settings():
+    """A page is in a named Apps group or in ELSEWHERE; anything in neither lands under More."""
     import re
-    places = read("web", "places.js")
-    m = re.search(r"export const SIDE_DEFAULT = \[([^\]]*)\]", places)
-    ids = re.findall(r"'([a-z]+)'", m.group(1))
-    assert ids == ["dashboard", "chat", "workspace", "games", "stage", "settings"]
-    # a sidebar left on the old five-destination default moves once; one you arranged stays
-    assert "lumi-nav-primary-v3" in places and "SIDE_DEFAULT_V2" in places
+    side, app = read("web", "sidebar.js"), read("web", "app.js")
+    ids = lambda text: set(re.findall(r"'([a-z]+)'", text))
+    grouped = ids(side[side.index("const GROUPS = ["):side.index("const ELSEWHERE")])
+    elsewhere = ids(side[side.index("const ELSEWHERE"):side.index("function groups()")])
+    nav = set(_nav_ids(app))
+    assert grouped | elsewhere == nav and not grouped & elsewhere
+    assert "p.kind === 'page' && !named.has(p.id)" in side
+    owns = app[app.index("const PRIMARY_OWNS = {"):]
+    settings = ids(owns[owns.index("settings:"):owns.index("};")])
+    assert elsewhere - {"projects"} == settings                        # opened from Settings; projects from the list
+
+
+def test_phone_drawer_is_not_trapped_by_the_blurred_bar():
+    css = read("web", "sidebar.css")
+    assert "backdrop-filter: none !important" in css[css.index("@media (max-width: 760px)"):]
+    assert ".nav-open .nav-all" in css
 
 
 def test_every_nav_id_is_owned_by_a_primary_destination():
@@ -135,10 +157,8 @@ def test_brief_endpoint_is_read_only_and_host_only():
     assert "/api/brief" not in allow                                 # paired devices don't get it
 
 
-def test_sidebar_more_is_short_and_settings_are_grouped():
+def test_settings_are_grouped():
     app = read("web", "app.js")
-    assert "!REACHED_BY_STRIP(p)" in app                              # sub-pages open from their strip
-    assert "visibleNav().some((n) => n.id === prim)" in app           # unless their destination is hidden
     tabs = app[app.index("const SETTINGS_TABS = ["):app.index("const _SETTINGS_ALIASES")]
     for link in ("link: 'personas'", "link: 'voice'", "link: 'models'", "link: 'memory'", "link: 'integrations'"):
         assert link in tabs, link                                    # every option reachable from Settings

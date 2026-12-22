@@ -844,6 +844,8 @@ class SocketIOServer:
         from modules import stage
         from modules import audio_mixer
         audio_mixer.register(r, self)           # /api/audio: mic switch and sound mixer (host only)
+        from modules import live_translate
+        live_translate.register(r, self)        # /api/translate: English subtitles for this PC's sound (host only)
         stage.register(r, self)                 # /api/stage: Lux, Streamer Mode, Karaoke (host only)
         from modules import personas
         personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)

@@ -112,9 +112,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item.active {
   box-shadow: var(--nav-on-shadow) !important;
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item.active svg { color: var(--nav-on-icon, var(--accent)) !important; opacity: 1; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more { margin-top: 6px; color: var(--text-mute) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-label { margin: 12px 12px 4px !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-item { min-height: 34px !important; font-size: 13.5px !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] .ds-collapse:hover { background: var(--lumi-tone); }
 /* the foot: one status card and one row for you */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .sidebar-footer { border-top: 0 !important; box-shadow: 0 -1px 0 var(--lumi-glass-edge); padding-top: 12px; }
@@ -134,15 +131,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-link
   html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip {
     display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 0; background: none !important; border: 0 !important;
   }
-  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-row { display: contents; }
   html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me { flex: 1; min-width: 0; }
-  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me__sub { display: none; }
-  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-tools { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; order: 1; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .user-tools .github-link { display: none !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip :is(.user-row, .user-tools) .btn-sm {
-    width: 32px; height: 32px; justify-content: center; font-size: 16px; background: none !important; border-color: transparent !important;
-  }
-  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip .user-signout { order: 2; }
 }
 
 /* ── Page: one centred column, the header aligned with it ──────── */
@@ -415,7 +404,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-logo { width: 34px !important; height: 34px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-name { font-size: 16px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item { min-height: 38px !important; font-size: 14px !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-item { min-height: 34px !important; font-size: 13.5px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner { min-height: clamp(150px, 20vw, 196px) !important; padding: 24px var(--page-side) 24px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: clamp(26px, 2.6vw, 34px) !important; line-height: 1.1 !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item { padding: 7px 12px !important; font-size: var(--fs-2); }

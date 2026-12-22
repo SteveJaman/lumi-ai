@@ -152,8 +152,8 @@ async function openMixer(btn) {
 
 // ── placing them ──
 function mountSidebar() {
-  const out = document.getElementById('btn-logout');
-  if (out && !document.querySelector('.mic-switch--side')) out.before(micButton('btn btn-ghost btn-sm mic-switch--side', false));
+  const me = document.getElementById('user-me');
+  if (me && !document.querySelector('.mic-switch--side')) me.after(micButton('btn btn-ghost btn-sm mic-switch--side', false));
 }
 function mountChat() {
   const talk = document.getElementById('mic-toggle');

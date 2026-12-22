@@ -1,0 +1,63 @@
+/* The sidebar's Apps panel and profile menu (web/sidebar.js). Colours and corners come from the theme. */
+html[data-surface="web"] .nav-apps, html[data-surface="web"] .nav-search { width: 100%; border: 0; background: none; font: inherit; text-align: left; flex: none; }
+html[data-surface="web"] .nav-all { display: none; }
+html[data-surface="web"] .nav-pins:empty { min-height: 0; }
+html[data-surface="web"] body.pin-dragging .nav-pins { min-height: 40px; }
+
+:is(.apps-panel, .me-menu) {
+  position: fixed; z-index: 1200; box-sizing: border-box; border: 1px solid var(--border); border-radius: min(var(--shape-card, 14px), 16px);
+  background: var(--bg-elev); color: var(--text); box-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+}
+.me-menu[hidden] { display: none; }
+
+.apps-panel { width: min(560px, calc(100vw - 24px)); padding: 6px 14px 14px; overflow-y: auto; scrollbar-width: thin; }
+.apps-group h3 { margin: 12px 6px 4px; font: inherit; font-size: 12px; font-weight: 500; color: var(--text-mute, var(--text-dim)); }
+.apps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.apps-cell { position: relative; min-width: 0; }
+.apps-item {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; box-sizing: border-box; padding: 0 32px 0 10px; border: 0;
+  border-radius: min(var(--shape-nav, 10px), 12px); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer;
+}
+.apps-item svg { width: 19px; height: 19px; flex: none; color: var(--accent); }
+.apps-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apps-item:hover { background: var(--bg-hover); }
+.apps-item.active { background: var(--accent-bg); font-weight: 600; }
+.apps-cell .place-acts { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.apps-cell .place-pin.on { opacity: 1; }
+:is(.apps-item, .me-item):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.me-menu { width: 244px; padding: 6px; }
+.me-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer;
+}
+.me-item[hidden] { display: none; }
+.me-item:hover { background: var(--bg-hover); }
+.me-menu hr { height: 1px; margin: 6px 10px; border: 0; background: var(--border); }
+html[data-surface="web"] #me-menu .status-pills { display: flex; flex-flow: row wrap; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 10px; border: 0; background: none; }
+html[data-surface="web"] #me-menu .pill { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--text-dim); }
+html[data-surface="web"] #me-menu .lumi-privacy { display: block !important; flex: 1 0 100%; box-sizing: border-box; margin: 0; text-align: center; }
+
+html[data-surface="web"] .user-me[aria-expanded="true"], html[data-surface="web"] .user-me.active { background: var(--bg-hover); }
+
+@media (min-width: 761px) {
+  /* the chats scroll under a still top (New chat, Search, Apps, pinned) and foot (player, you) */
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell.app > .sidebar { overflow: hidden; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .app > .sidebar .nav { flex: 0 1 auto; max-height: 45vh; overflow: hidden auto; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-side { flex: 1 1 0; min-height: 0; border-top: 0; padding-top: 0; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-list { flex: 1; min-height: 0; overflow: hidden auto; }
+  html[data-surface="web"] body #app-shell#app-shell .sidebar .sidebar-footer { background: transparent; }
+  html[data-surface="web"] #app-shell .user-chip { display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 0; border: 0; background: none; }
+  html[data-surface="web"] #app-shell .user-me { flex: 1; min-width: 0; min-height: 44px; padding: 4px 8px; border-radius: min(var(--shape-nav, 10px), 12px); }
+  html[data-surface="web"] body.ds-collapsed #app-shell .user-me { padding: 4px; }
+}
+@media (max-width: 760px) {
+  html[data-surface="web"] .nav :is(.nav-apps, .nav-search, .nav-pins) { display: none !important; }
+  html[data-surface="web"] body.nav-open .nav-all { display: flex; flex-direction: column; gap: 2px; }
+  html[data-surface="web"] .me-item { min-height: 44px; }
+  /* a blurred bar would trap the fixed drawer inside itself, 25 px tall */
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell#app-shell .sidebar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--bg-elev) !important; }
+  html[data-surface="web"] body #app-shell#app-shell .sidebar .sidebar-footer { padding: 0; border: 0 !important; box-shadow: none; }
+  html[data-surface="web"] body #app-shell#app-shell .user-chip { padding: 0; border: 0; background: none; }
+  html[data-surface="web"] body #app-shell#app-shell .app > .sidebar .nav, html[data-surface="web"] .app > .sidebar .nav { top: 60px; }
+}

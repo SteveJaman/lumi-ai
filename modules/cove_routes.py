@@ -16,7 +16,7 @@ Web routes for the dashboard's Cove-style cards (host only: none is on the remot
     POST /api/ci                        {"action": rerun|deploy|repos|refresh, ...}  (button clicks only)
     GET  /api/holodex                   your Holodex channels and orgs
     GET  /api/holodex/org?name=Hololive everyone live / upcoming in one group (Holodex's org view)
-    POST /api/holodex                   {"action": add|remove|orgs|groups|refresh, ...}
+    POST /api/holodex                   {"action": add|remove|group_add|group_remove|orgs|groups|refresh, ...}
     GET  /api/connections               what is set up (hooks, GitHub token, mirrors, extension token)
 
 Logged in for all; POSTs also check the origin and the CSRF token.
@@ -274,14 +274,28 @@ def register(router, server) -> None:
     async def holo_get(request):
         if not logged(request):
             return _json_error(401, "Not logged in.")
-        return web.json_response({**holodex.load_config(), "key": bool(holodex.api_key())})
+        return web.json_response(await asyncio.get_running_loop().run_in_executor(None, holo_state, True))
+
+    def holo_state(names=False):
+        out = {**holodex.load_config(), "key": bool(holodex.api_key()), "shown": holodex.shown_groups()}
+        return {**out, "all_groups": holodex.org_names()} if names else out
 
     async def holo_post(request):
         body, err = await body_of(request)
         if err:
             return err
         action = str(body.get("action") or "")
+        loop = asyncio.get_running_loop()
         try:
+            if action == "refresh":             # wait for it, so the button can say how it went
+                if not holodex.api_key():
+                    return _json_error(400, "Add HOLODEX_API_KEY to .env first.")
+                await loop.run_in_executor(None, holodex.refresh)
+                return web.json_response({**holo_state(), "error": (holodex.snapshot_extra() or {}).get("error")})
+            if action in ("group_add", "group_remove"):
+                fn = holodex.add_group if action == "group_add" else holodex.remove_group
+                await loop.run_in_executor(None, fn, str(body.get("group") or ""))
+                return web.json_response(holo_state())
             if action == "add":
                 holodex.add_channel(str(body.get("channel") or ""))
             elif action == "remove":
@@ -290,12 +304,12 @@ def register(router, server) -> None:
                 holodex.set_orgs(body.get("orgs") if isinstance(body.get("orgs"), list) else [])
             elif action == "groups":
                 holodex.set_groups(body.get("groups") if isinstance(body.get("groups"), list) else [])
-            elif action != "refresh":
+            else:
                 return _json_error(400, "Unknown action.")
         except ValueError as e:
             return _json_error(400, str(e))
         holodex.poke()
-        return web.json_response({**holodex.load_config(), "key": bool(holodex.api_key())})
+        return web.json_response(holo_state())
 
     async def holo_org(request):
         if not logged(request):
@@ -305,7 +319,8 @@ def register(router, server) -> None:
         loop = asyncio.get_running_loop()
         try:
             return web.json_response(await loop.run_in_executor(
-                None, holodex.org_streams, request.query.get("name", "")))
+                None, lambda: holodex.org_streams(request.query.get("name", ""),
+                                                  fresh=request.query.get("fresh") == "1")))
         except ValueError as e:
             return _json_error(400, str(e))
         except holodex.HolodexError as e:
