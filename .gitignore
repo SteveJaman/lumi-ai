@@ -210,6 +210,8 @@ data/tasks/ics_cache/
 data/tasks/claude_recap.json
 data/tasks/github.json
 data/tasks/holodex.json
+data/tasks/steam_names.json
+data/tasks/steam_watch.json
 data/tasks/shelf/
 # Lumi Duet: background tasks, their harness DAGs and saved reports (modules/duet_agent.py)
 data/tasks/duet_tasks.db

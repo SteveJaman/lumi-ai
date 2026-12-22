@@ -1,6 +1,7 @@
 """Steam (modules/steam.py) on a made-up Steam folder: no real library, no network, nothing started."""
 import asyncio
 import os
+import struct
 
 import pytest
 
@@ -10,6 +11,26 @@ from modules.everyday_common import EverydayError, ToolContext
 
 def acf(i, name, flags=4, last=0):
     return f'"AppState"\n{{\n\t"appid"\t\t"{i}"\n\t"name"\t\t"{name}"\n\t"StateFlags"\t"{flags}"\n\t"SizeOnDisk"\t"2000000000"\n\t"LastPlayed"\t"{last}"\n}}'
+
+
+def binary(d):
+    out = b""
+    for k, v in d.items():
+        k = k.encode() + b"\0"
+        out += (b"\0" + k + binary(v) if isinstance(v, dict) else b"\2" + k + struct.pack("<I", v) if isinstance(v, int)
+                else b"\1" + k + v.encode() + b"\0")
+    return out + b"\x08"
+
+
+def stats(home_dir):
+    """Star Farm: two achievements earned (one only by its bit), one hidden and one open still to get."""
+    def one(name, title, hidden="0"):
+        return {"name": name, "display": {"name": {"token": "T", "english": title}, "desc": {"english": f"Do {title}"}, "hidden": hidden, "icon": "a" * 40 + ".jpg"}}
+    d = home_dir / "appcache" / "stats"
+    d.mkdir(parents=True)
+    bits = {"0": one("A", "First"), "1": one("B", "Second"), "2": one("C", "Secret", "1"), "31": one("D", "Last")}
+    (d / "UserGameStatsSchema_10.bin").write_bytes(binary({"10": {"stats": {"1": {"bits": bits}}}}))
+    (d / "UserGameStats_123_10.bin").write_bytes(binary({"cache": {"1": {"data": 3, "AchievementTimes": {"1": 500}}}}))
 
 
 @pytest.fixture
@@ -36,6 +57,7 @@ def home(tmp_path, monkeypatch):
     reg = {"RunningAppID": 0, "ActiveUser": 123}
     monkeypatch.setenv("LUMI_STEAM", "1")
     monkeypatch.setenv("LUMI_STEAM_DIR", str(main))
+    monkeypatch.setattr(steam, "DATA", str(tmp_path / "data"))
     monkeypatch.setattr(steam, "_reg", lambda path, name: reg.get(name))
     monkeypatch.setattr(steam, "_get", lambda url: (_ for _ in ()).throw(OSError("no network in tests")))
     opened = []
@@ -108,6 +130,7 @@ def test_store_and_news_are_cleaned(home, monkeypatch):
     assert steam.search("")[0]["image"].startswith("https://shared.") and "50% off" in steam.command("deals")
     n = steam.news(10)[0]
     assert n["text"] == "Big fix now" and n["url"] == ""
+    assert n["image"] == "https://clan.akamai.steamstatic.com/images/1/a.png"
 
 
 def test_no_network_is_said_plainly(home):
@@ -124,3 +147,105 @@ def test_off_switch_and_no_steam(home, monkeypatch):
 
 def test_broken_vdf_does_not_raise():
     assert steam.parse_vdf('"a" { "b" "1" } } } "c" "2" {') == {"a": {"b": "1"}, "c": "2"}
+
+
+def test_achievements_come_from_steams_files(home, tmp_path, monkeypatch):
+    stats(tmp_path / "Steam")
+    a = steam.achievements(10)
+    assert (a["done"], a["total"]) == (2, 4) and [x["key"] for x in a["items"][:2]] == ["B", "A"] and a["items"][0]["at"] == 500
+    secret = next(x for x in a["items"] if x["key"] == "C")
+    assert "Secret" not in str(secret) and secret["icon"] == ""
+    monkeypatch.setattr(steam, "_get", lambda url: {"achievementpercentages": {"achievements": [{"name": "D", "percent": "40.04"}, {"name": "C", "percent": "3"}]}})
+    todo = [x for x in steam.achievements_with_rarity(10)["items"] if not x["done"]]
+    assert [(x["key"], x["share"]) for x in todo] == [("D", 40.0), ("C", 3.0)]
+    assert steam.achievements(30)["total"] == 0
+    assert "2 of 4" in steam.command("achievements star farm") and "Secret" not in steam.command("achievements star farm")
+
+
+def test_broken_achievement_files_do_not_raise(home, tmp_path):
+    stats(tmp_path / "Steam")
+    whole = (tmp_path / "Steam" / "appcache" / "stats" / "UserGameStatsSchema_10.bin").read_bytes()
+    for cut in (0, 1, 7, 60, len(whole) // 2):
+        assert isinstance(steam.parse_binary(whole[:cut]), dict)
+
+
+def test_games_you_played_but_removed(home, tmp_path, monkeypatch):
+    p = tmp_path / "Steam" / "userdata" / "123" / "config" / "localconfig.vdf"
+    p.write_text(p.read_text().replace('"20" {', '"40" { "LastPlayed" "700" "Playtime" "120" } "41" { "LastPlayed" "1" } "20" {'))
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        if "GetTagList" in url:
+            return {"response": {"tags": [{"tagid": 1, "name": "Farming"}]}}
+        return {"response": {"store_items": [{"appid": 40, "name": "Old Quest™", "tagids": [1, 9]}]}}
+    monkeypatch.setattr(steam, "_get", get)
+    r = steam.everything()
+    assert [(g["id"], g["name"], g["hours"], g["ready"]) for g in r["games"]] == [(40, "Old Quest", 2.0, False)]
+    assert r["more"]["40"]["tags"] == ["Farming"] and not any("123" in u for u in asked)   # the account is never sent
+    before = len(asked)
+    assert steam.everything()["games"] and len(asked) == before                            # names are kept
+    assert steam.find("old quest", played=True)["id"] == 40
+
+
+def test_offline_still_shows_the_installed_games(home):
+    assert steam.everything()["games"] == [] and set(steam.everything()["more"]) == {"10", "20", "30"}
+
+
+def test_screenshots_stay_in_their_folder(home, tmp_path):
+    d = tmp_path / "Steam" / "userdata" / "123" / "760" / "remote" / "10" / "screenshots"
+    (d / "thumbnails").mkdir(parents=True)
+    for f in (d / "20260101120000_1.jpg", d / "thumbnails" / "20260101120000_1.jpg", d / "notes.jpg"):
+        f.write_bytes(b"\xff\xd8")
+    assert [(s["app"], s["file"]) for s in steam.screenshots()] == [(10, "20260101120000_1.jpg")]
+    assert "thumbnails" in steam.screenshot(10, "20260101120000_1.jpg", small=True)
+    assert steam.screenshot(10, "../../../config/localconfig.vdf") is None and steam.screenshot(10, "notes.jpg") is None
+
+
+def test_only_steams_own_links_and_never_a_purchase(home):
+    _, opened = home
+    steam.install(999), steam.uninstall(30), steam.verify(30), steam.guides(30), steam.open_window("friends")
+    assert opened == ["steam://install/999", "steam://uninstall/30", "steam://validate/30",
+                      "steam://openurl/https://steamcommunity.com/app/30/guides/", "steam://open/friends"]
+    for fn in (steam.uninstall, steam.verify):
+        with pytest.raises(EverydayError):
+            fn(777)
+    with pytest.raises(EverydayError, match="already"):
+        steam.install(30)
+    source = open(steam.__file__, encoding="utf-8").read()
+    assert "steam://purchase" not in source and "addtocart" not in source.lower()
+
+
+def test_price_watch(home, monkeypatch):
+    price = {"now": "5999"}
+
+    def get(url):
+        return {"response": {"store_items": [{"appid": 5, "name": "Hades", "best_purchase_option": {"final_price_in_cents": price["now"]}}]}}
+    monkeypatch.setattr(steam, "_get", get)
+    assert "Hades" in steam.watch(5) and steam.watching()[0]["drop"] == ""
+    price["now"] = "3899"
+    w = steam.watching()
+    assert (w[0]["price"], w[0]["drop"]) == ("$38.99", "$21.00")
+    steam.unwatch(5)
+    assert steam.watching() == []
+
+
+def test_store_page_is_plain_text_and_steam_links_only(home, monkeypatch):
+    page = {"5": {"success": True, "data": {
+        "name": "Hades", "about_the_game": "<h2>Hi</h2><script>bad()</script><ul><li>One</li><li>Two</li></ul>", "is_free": False,
+        "price_overview": {"currency": "USD", "initial": 2499, "final": 624, "discount_percent": 75}, "pc_requirements": [],
+        "screenshots": [{"path_thumbnail": "https://evil.example/a.jpg", "path_full": "https://evil.example/a.jpg"},
+                        {"path_thumbnail": "https://shared.akamai.steamstatic.com/s.jpg", "path_full": "https://shared.akamai.steamstatic.com/b.jpg"}],
+        "movies": [{"name": "T", "hls_h264": "https://evil.example/v.m3u8"}, {"name": "U", "hls_h264": "https://video.akamai.steamstatic.com/v.m3u8"}]}}}
+    monkeypatch.setattr(steam, "_get", lambda url: page if "appdetails" in url else {})
+    d = steam.store_page(5)
+    assert d["about"] == "Hi\n- One\n- Two" and (d["price"], d["was"]) == ("$6.24", "$24.99") and d["players"] is None
+    assert len(d["shots"]) == 1 and [m["name"] for m in d["movies"]] == ["U"] and "evil" not in str(d)
+    with pytest.raises(EverydayError):
+        steam.store_page(6)
+
+
+def test_downloads_show_how_far_they_are(home, tmp_path):
+    p = tmp_path / "Games" / "steamapps" / "appmanifest_30.acf"
+    p.write_text(acf(30, "Night Diner", flags=1026).replace('"SizeOnDisk"', '"BytesToDownload" "200"\n"BytesDownloaded" "50"\n"SizeOnDisk"'))
+    assert next(g for g in steam.library() if g["id"] == 30)["progress"] == 25

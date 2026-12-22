@@ -14,8 +14,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Added
 - PC control: press Ctrl+Alt+C in any app and type or say what Lumi should do; she clicks and types in your apps
   while you watch. Correct her, stop her or take over at any time. Lumi's own model, Codex or Claude decides the steps (`docs/pc-control.md`).
-- Steam: your installed games with hours, what's running, news, prices and deals, and Play, on a new Steam page and
-  with `!steam` (`docs/steam.md`).
+- Steam: every game you've played with hours, achievements, news and your screenshots, plus the store with trailers,
+  reviews and a price watch, on a new Steam page and with `!steam`. Play, install and uninstall from there; buying
+  stays in Steam (`docs/steam.md`).
 - Robinhood orders: preview and place a stock order from the Robinhood page. Off by default, capped per order,
   and sent only by your own click; Lumi and Lux can't place one (`docs/robinhood.md`).
 - Help me choose, on the Robinhood page: Lumi's own model, Claude or Codex reads real prices and news and explains

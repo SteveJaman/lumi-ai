@@ -1,41 +1,91 @@
-/* Steam (Apps, host only): your installed games with hours and artwork, what's running, a game's news, and
- * the store's prices and deals (modules/steam.py). Play starts the game in Steam; buying happens in Steam. */
+/* Steam (Apps, host only; modules/steam.py): your library with every game you've played, a page per game
+ * (achievements, news, your screenshots, install and uninstall), the store with a price watch, and your
+ * screenshots. Everything that changes something happens in Steam: buying and uninstalling are asked there. */
 
 const CSS = `
-.stm { max-width:1180px; margin:0 auto; display:grid; gap:22px; }
-.stm h3 { margin:0; font-size:16px; font-weight:600; }
-.stm-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-.stm-now { display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:14px; background:var(--accent-bg); border:1px solid var(--border); }
-.stm-now img { width:46px; height:64px; object-fit:cover; border-radius:7px; }
-.stm-now b { display:block; font-size:16px; }
-.stm-now span { font-size:13px; color:var(--text-dim); }
-.stm-games { display:grid; grid-template-columns:repeat(auto-fill, minmax(158px, 1fr)); gap:16px; }
-.stm-game { display:flex; flex-direction:column; min-width:0; }
-.stm-cover { position:relative; aspect-ratio:2/3; border-radius:12px; overflow:hidden; background:var(--bg-hover, #222a36); border:0; padding:0; cursor:pointer; width:100%;
-  display:grid; place-items:center; color:var(--text-dim); font:600 14px var(--font-sans, inherit); }
+.stm { max-width:1280px; margin:0 auto; display:grid; gap:26px; }
+.stm h3 { margin:0; font-size:17px; font-weight:600; }
+.stm button { font-family:inherit; }
+.stm-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.stm-row > .push { margin-left:auto; }
+.stm-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; max-width:1280px; margin-inline:auto; }
+#app-shell .stm-top .hx-tabs { display:flex; }
+#app-shell .stm-top .hx-tab { border:0; background:transparent; color:var(--text-dim); font-size:14.5px; font-weight:600; padding:8px 18px; cursor:pointer; } #app-shell .stm-top .hx-tab:hover { color:var(--text); }
+#app-shell .stm-top .hx-tab.on { background:var(--accent-bg); color:var(--text); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.stm-field { font:inherit; font-size:14px; color:var(--text); background:var(--bg-elev); border:1px solid var(--border); border-radius:var(--shape-input, 10px); padding:8px 12px; min-width:0; }
+.stm-search { flex:1 1 220px; max-width:340px; }
+.stm-dim { font-size:13.5px; color:var(--text-dim); margin:0; }
+.stm-msg { font-size:14px; color:var(--text-dim); margin:0; } .stm-msg:empty { display:none; } .stm-msg.err { color:var(--error-text, #e5534b); }
+
+.stm-hero { position:relative; border-radius:var(--shape-card, 16px); overflow:hidden; background:#10151d; color:#fff; min-height:clamp(240px, 27vw, 370px); display:flex; align-items:flex-end; isolation:isolate; }
+.stm-hero > img.bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 20%; z-index:-2; }
+.stm-hero::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(to top, rgba(6,9,14,.9) 0, rgba(6,9,14,.5) 34%, rgba(6,9,14,0) 72%); }
+.stm-hero .in { padding:22px 26px; width:100%; display:grid; gap:14px; }
+.stm-hero .logo { max-width:min(320px, 60%); max-height:110px; object-fit:contain; object-position:0 100%; filter:drop-shadow(0 2px 10px rgba(0,0,0,.55)); }
+.stm-hero h2 { margin:0; font-size:clamp(22px, 3vw, 34px); font-weight:700; line-height:1.15; text-wrap:balance; }
+.stm-hero p { margin:0; font-size:14px; color:#dde4ee; }
+.stm-hero .btn:not(.btn-primary) { background:rgba(14,19,27,.66); color:#fff; border-color:rgba(255,255,255,.28); }
+.stm-hero .btn:not(.btn-primary):hover { background:rgba(14,19,27,.9); }
+.stm-hero .btn, .stm-buy .btn { padding:9px 20px; font-size:14.5px; }
+
+.stm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(148px, 1fr)); gap:20px 16px; }
+.stm-game { position:relative; min-width:0; }
+.stm-cover { position:relative; display:grid; place-items:center; width:100%; aspect-ratio:2/3; padding:12px; border:0; border-radius:10px; overflow:hidden; cursor:pointer; background:var(--bg-hover); color:var(--text-dim); font-weight:600; font-size:14px; text-align:center; }
 .stm-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.stm-cover em { position:absolute; left:8px; bottom:8px; font:600 12px var(--font-sans, inherit); color:#fff; background:rgba(10,14,20,.78); border-radius:6px; padding:3px 7px; }
-.stm-game b { margin-top:9px; font-size:14px; font-weight:600; line-height:1.3; }
-.stm-game small { font-size:12.5px; color:var(--text-dim); margin:2px 0 9px; }
-.stm-game .btn { margin-top:auto; }
-.stm-game.on .stm-cover { outline:2px solid var(--accent); outline-offset:2px; }
-.stm-news { display:grid; gap:14px; }
-.stm-news article { max-width:75ch; }
-.stm-news a, .stm-news strong { color:var(--text); font-weight:600; font-size:14.5px; }
-.stm-news p { margin:3px 0 0; font-size:13.5px; line-height:1.5; color:var(--text-dim); }
-.stm-find { display:flex; gap:8px; flex:0 1 380px; }
-.stm-find input { flex:1; min-width:0; font:inherit; font-size:14px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:8px 12px; }
+.stm-game.away .stm-cover img { filter:saturate(.35) brightness(.82); }
+.stm-game.away .stm-cover:is(:hover, :focus-visible) img { filter:none; }
+.stm-cover em { position:absolute; left:8px; top:8px; font:600 12px/1.3 var(--font-sans, inherit); color:#fff; background:rgba(8,12,18,.82); border-radius:6px; padding:3px 7px; }
+.stm-go { position:absolute; right:8px; width:40px; height:40px; margin-top:-48px; border-radius:50%; border:0; cursor:pointer; background:var(--accent); color:var(--on-accent, #06221d); display:grid; place-items:center; box-shadow:0 3px 12px rgba(0,0,0,.45); }
+.stm-go svg { width:16px; height:16px; margin-left:2px; }
+.stm-game b { display:block; margin-top:9px; font-size:14px; font-weight:600; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stm-game small { display:block; font-size:12.5px; color:var(--text-dim); margin-top:2px; }
+.stm-bar { height:5px; border-radius:3px; background:var(--bg-hover); overflow:hidden; } .stm-bar i { display:block; height:100%; background:var(--accent); border-radius:3px; }
+.stm-game .stm-bar { margin-top:7px; height:3px; }
+
+.stm-shelf { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(230px, 270px); gap:14px; overflow-x:auto; padding:2px 2px 10px; scroll-snap-type:x proximity; scrollbar-width:thin; }
+.stm-shelf > * { scroll-snap-align:start; }
 .stm-shop { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px; }
-.stm-item { display:block; text-align:left; font:inherit; color:var(--text); background:var(--bg-elev); border:1px solid var(--border); border-radius:12px; overflow:hidden; padding:0; cursor:pointer; }
+.stm-item { position:relative; display:flex; flex-direction:column; text-align:left; font-size:14px; color:var(--text); background:var(--bg-elev); border:1px solid var(--border); border-radius:12px; overflow:hidden; padding:0; cursor:pointer; text-decoration:none; }
 .stm-item:hover { border-color:var(--accent); }
-.stm-item img { display:block; width:100%; aspect-ratio:460/215; object-fit:cover; background:var(--bg-hover, #222a36); }
-.stm-item div { padding:10px 12px 12px; }
-.stm-item b { display:block; font-size:14px; font-weight:600; margin-bottom:4px; }
-.stm-item s { color:var(--text-dim); margin-right:6px; } .stm-item span { font-size:13.5px; } .stm-item i { font-style:normal; color:#3aa76d; font-weight:600; margin-left:6px; }
-.stm-msg { font-size:13.5px; color:var(--text-dim); min-height:20px; margin:0; }
-.stm-msg:empty { display:none; }
-.stm-msg.err { color:#e5534b; }
-@media (max-width: 760px) { .stm-games { grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); } .stm-find { flex:1 1 100%; } }
+.stm-item > img, .stm-item > .none { display:block; width:100%; aspect-ratio:460/215; object-fit:cover; background:var(--bg-hover); }
+.stm-item > div:last-child { padding:10px 12px 12px; display:grid; gap:4px; }
+.stm-item b { font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.stm-item p { margin:0; font-size:13px; line-height:1.45; color:var(--text-dim); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.stm-price { font-size:14px; font-variant-numeric:tabular-nums; } .stm-price s { color:var(--text-dim); margin-right:6px; }
+.stm-price i { font-style:normal; font-weight:700; color:#0d2a17; background:#7fdc9c; border-radius:5px; padding:1px 6px; margin-left:8px; font-size:12.5px; }
+
+.stm-cols { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(300px, 1fr); gap:30px; align-items:start; }
+.stm-cols > div { display:grid; gap:26px; min-width:0; }
+.stm-part { display:grid; gap:12px; min-width:0; }
+.stm-stats { display:flex; flex-wrap:wrap; gap:14px 34px; margin:0; } .stm-stats div { min-width:0; }
+.stm-stats dt { font-size:13px; color:var(--text-dim); } .stm-stats dd { margin:2px 0 0; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+.stm-news { display:grid; grid-template-columns:150px minmax(0, 1fr); gap:14px; padding-bottom:16px; border-bottom:1px solid var(--border); } .stm-news.bare { grid-template-columns:1fr; } .stm-news:last-child { border:0; padding:0; }
+.stm-news img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:var(--bg-hover); }
+.stm-news a { color:var(--text); font-weight:600; font-size:15px; text-decoration:none; } .stm-news a:hover { text-decoration:underline; }
+.stm-news p { margin:4px 0 0; font-size:13.5px; line-height:1.55; color:var(--text-dim); max-width:70ch; }
+.stm-ach { display:grid; grid-template-columns:44px minmax(0, 1fr); gap:12px; align-items:center; font-size:14px; }
+.stm-ach img, .stm-ach .none { width:44px; height:44px; border-radius:7px; background:var(--bg-hover); display:block; } .stm-ach .none { display:grid; place-items:center; color:var(--text-dim); font-weight:600; } .stm-ach.no img { filter:grayscale(1); opacity:.6; }
+.stm-ach b { font-weight:600; } .stm-ach p { margin:1px 0 0; font-size:13px; line-height:1.4; color:var(--text-dim); }
+.stm-shots { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; } .stm-shots.big { grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); }
+.stm-shots button { padding:0; border:0; border-radius:9px; overflow:hidden; cursor:zoom-in; background:var(--bg-hover); aspect-ratio:16/9; position:relative; }
+.stm-shots img { width:100%; height:100%; object-fit:cover; display:block; }
+.stm-shots button.film::after { content:'Trailer'; position:absolute; left:8px; bottom:8px; font:600 12.5px var(--font-sans, inherit); color:#fff; background:rgba(8,12,18,.85); padding:3px 8px; border-radius:6px; }
+.stm-text { white-space:pre-line; font-size:14.5px; line-height:1.65; max-width:72ch; margin:0; } .stm-text.cut { max-height:15em; overflow:hidden; mask-image:linear-gradient(#000 70%, transparent); -webkit-mask-image:linear-gradient(#000 70%, transparent); }
+.stm-tags { display:flex; flex-wrap:wrap; gap:6px; } .stm-tags span { font-size:13px; color:var(--text-dim); background:var(--bg-hover); border-radius:6px; padding:4px 9px; }
+.stm-buy { display:grid; gap:12px; padding:18px; background:var(--bg-elev); border:1px solid var(--border); border-radius:var(--shape-card, 14px); } .stm-buy .stm-price { font-size:21px; font-weight:600; }
+.stm-more { position:relative; } .stm-more summary { list-style:none; cursor:pointer; } .stm-more summary::-webkit-details-marker { display:none; }
+.stm-menu { position:absolute; z-index:5; left:0; bottom:calc(100% + 6px); min-width:210px; display:grid; padding:6px; background:var(--bg-elev); border:1px solid var(--border-hi, var(--border)); border-radius:12px; box-shadow:0 10px 34px rgba(0,0,0,.35); }
+#app-shell .stm-menu button { text-align:left; border:0 !important; background:none !important; box-shadow:none !important; color:var(--text) !important; font-size:14px; font-weight:500; padding:9px 11px; border-radius:8px; cursor:pointer; } #app-shell .stm-menu button:hover { background:var(--bg-hover) !important; }
+.stm-hero.menu { overflow:visible; } .stm-hero.menu > img.bg, .stm-hero.menu::after { border-radius:inherit; }
+.stm-view { border:0; padding:0; max-width:min(96vw, 1600px); background:none; color:#fff; } .stm-view::backdrop { background:rgba(4,6,10,.9); }
+.stm-view :is(img, video) { display:block; max-width:96vw; max-height:84vh; margin:auto; border-radius:8px; } .stm-view .stm-row { justify-content:center; margin-top:12px; }
+.stm-view .btn { background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.3); }
+@media (max-width:900px) { .stm-cols { grid-template-columns:1fr; } }
+@media (max-width:760px) {
+  .stm-grid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 12px; } .stm-search { max-width:none; flex-basis:100%; }
+  .stm-hero .in { padding:16px; } .stm-hero .logo { max-height:74px; } .stm-news { grid-template-columns:96px minmax(0, 1fr); } .stm-shelf { grid-auto-columns:78%; }
+  .stm-shots, .stm-shots.big { grid-template-columns:repeat(2, 1fr); }
+}
 `;
 
 const el = (tag, cls, text) => {
@@ -44,12 +94,27 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = String(text);
   return n;
 };
-const ago = (t) => {
-  if (!t) return 'never played';
-  const d = Math.floor((Date.now() / 1000 - t) / 86400);
-  return d < 1 ? 'played today' : d === 1 ? 'played yesterday' : d < 60 ? `played ${d} days ago` : `played ${Math.floor(d / 30)} months ago`;
+const btn = (text, cls, fn) => {
+  const b = el('button', cls || 'btn', text);
+  b.type = 'button';
+  b.addEventListener('click', fn);
+  return b;
 };
-const hours = (h) => (h ? `${h >= 10 ? Math.round(h).toLocaleString() : h} hours` : 'No hours yet');
+const pic = (src, cls, alt = '') => {
+  const i = el('img', cls);
+  i.alt = alt;
+  i.loading = 'lazy';
+  i.src = src;
+  return i;
+};
+const day = (t) => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: new Date(t * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+const ago = (t) => {
+  if (!t) return 'Never';
+  const d = Math.floor((Date.now() / 1000 - t) / 86400);
+  return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d < 31 ? `${d} days ago` : day(t);
+};
+const hours = (h) => (!h ? 'Not played yet' : h < 1 ? `${Math.round(h * 60)} minutes` : `${h >= 10 ? Math.round(h).toLocaleString() : h} hours`);
+const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2v12l11-6z"/></svg>';
 
 export async function renderSteamPage(main, { api, setTeardown }) {
   if (!document.getElementById('stm-style')) {
@@ -58,123 +123,442 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     s.textContent = CSS;
     document.head.append(s);
   }
-  const page = el('div', 'page'), header = el('div', 'page-header'), titles = el('div');
-  titles.append(el('div', 'page-title', 'Steam'), el('div', 'page-sub', 'Your games on this PC. Ask Lumi to start one, or what to play.'));
-  header.append(titles);
-  const scroll = el('div', 'page-scroll'), root = el('div', 'stm');
-  scroll.append(root);
+  const page = el('div', 'page'), header = el('div', 'page-header'), titles = el('div'), tools = el('div', 'stm-row');
+  titles.append(el('div', 'page-title', 'Steam'), el('div', 'page-sub', 'Your games, the store and your screenshots.'));
+  header.append(titles, tools);
+  const scroll = el('div', 'page-scroll'), top = el('div', 'stm-top'), tabs = el('div', 'hx-tabs'), msg = el('p', 'stm-msg'), root = el('div', 'stm');
+  tabs.setAttribute('role', 'tablist');
+  msg.setAttribute('role', 'status');
+  top.append(tabs, msg);
+  scroll.append(top, root);
   page.append(header, scroll);
   main.replaceChildren(page);
 
-  let gone = false, timer = 0, sel = 0, data = null, drawn = '';
-  const msg = el('p', 'stm-msg');
-  msg.setAttribute('role', 'status');
-  const say = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('err', !!bad); };
-  const now = el('div', 'stm-now'), lib = el('section'), games = el('div', 'stm-games'), news = el('section'), shop = el('section');
-  news.hidden = true;
-  now.style.display = 'none';
-
-  async function act(body) {
-    try { say((await api('/api/steam', { method: 'POST', csrf: true, body })).message); } catch (e) { say(e.message, true); }
-  }
-  const cover = (g) => {
-    const i = el('img');
-    i.alt = '';
-    i.loading = 'lazy';
-    i.src = `/api/steam/art/${g.id}`;
-    i.addEventListener('error', () => i.remove());
-    return i;
+  let gone = false, timer = 0, quiet = 0, seq = 0, drawn = '';
+  let data = { games: [], playing: null, drives: [] }, all = { games: [], more: {} }, watched = null, shelves = null, feed = null;
+  let tab = 'library', open = null;                               // open: { game: id } or { store: id } over a tab
+  const back = [], f = { text: '', sort: 'last', show: 'all', tag: '' };
+  const say = (t, bad) => {
+    clearTimeout(quiet);
+    msg.textContent = t || '';
+    msg.classList.toggle('err', !!bad);
+    if (t && !bad) quiet = setTimeout(() => { msg.textContent = ''; }, 7000);
   };
+  const look = (q) => api(`/api/steam/look?${q}`);
+  async function act(what, id) {
+    try {
+      say((await api('/api/steam', { method: 'POST', csrf: true, body: { do: what, id } })).message);
+      return true;
+    } catch (e) { say(e.message, true); return false; }
+  }
+  const games = () => [...data.games, ...all.games.filter((g) => !data.games.some((x) => x.id === g.id))];
+  const more = (id) => all.more[id] || { tags: [], done: 0, total: 0, cover: '' };
+  const isOn = (g) => data.playing && data.playing.id === g.id;
+  const wait = () => el('p', 'stm-msg', 'Loading…');
+  const oops = (e, again) => { const box = el('div', 'stm-row'); box.append(el('p', 'stm-msg err', e.message), btn('Try again', 'btn btn-sm', again)); return box; };
 
-  function draw() {
-    const p = data.playing;
-    now.style.display = p ? '' : 'none';
-    if (p) {
-      const t = el('div');
-      t.append(el('span', '', 'Running now'), el('b', '', p.name));
-      now.replaceChildren(cover(p), t);
-    }
-    games.replaceChildren(...data.games.map((g) => {
-      const box = el('div', `stm-game${g.id === sel ? ' on' : ''}`), c = el('button', 'stm-cover', g.name);
-      c.type = 'button';
-      c.setAttribute('aria-label', `News about ${g.name}`);
-      c.title = 'Show its news';
-      c.append(cover(g));
-      if (g.update) c.append(el('em', '', 'Update waiting'));
-      c.addEventListener('click', () => showNews(g));
-      const running = p && p.id === g.id, b = el('button', 'btn btn-sm', running ? 'Running' : 'Play');
-      b.type = 'button';
-      b.disabled = !!running;
-      b.setAttribute('aria-label', running ? `${g.name} is running` : `Play ${g.name}`);
-      b.addEventListener('click', () => { say(`Starting ${g.name}…`); act({ do: 'play', id: g.id }); });
-      const small = el('small', '', `${hours(g.hours)}, ${ago(g.last)}`);
-      small.title = `${g.gb} GB on disk${g.recent ? `, ${g.recent} hours in the last two weeks` : ''}`;
-      box.append(c, el('b', '', g.name), small, b);
+  // ── getting around ──
+  const TABS = [['library', 'Library'], ['store', 'Store'], ['shots', 'Screenshots']];
+  for (const [id, name] of TABS) {
+    const b = btn(name, 'hx-tab', () => { back.length = 0; tab = id; open = null; show(); });
+    b.dataset.id = id;
+    b.setAttribute('role', 'tab');
+    tabs.append(b);
+  }
+  tools.append(btn('Friends', 'btn', () => act('friends')), btn('Downloads', 'btn', () => act('downloads')), btn('Big Picture', 'btn', () => act('bigpicture')));
+  function go(next) {
+    back.push({ tab, open, at: scroll.scrollTop });
+    open = next;
+    show();
+  }
+  function goBack() {
+    const b = back.pop() || { tab, open: null, at: 0 };
+    ({ tab, open } = b);
+    show();
+    scroll.scrollTop = b.at;
+  }
+  function show() {
+    seq += 1;
+    for (const b of tabs.children) { b.classList.toggle('on', b.dataset.id === tab); b.setAttribute('aria-selected', String(b.dataset.id === tab)); }
+    scroll.scrollTop = 0;
+    if (open?.game) return gamePage(open.game);
+    if (open?.store) return storePage(open.store);
+    return { library: libraryTab, store: storeTab, shots: shotsTab }[tab]();
+  }
+  const backRow = () => { const r = el('div', 'stm-row'); r.append(btn('Back', 'btn btn-sm', goBack)); return r; };
+  const onKey = (e) => {
+    if (e.key === 'Escape' && open && !document.querySelector('dialog[open]') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) goBack();
+  };
+  document.addEventListener('keydown', onKey);
+
+  // ── pieces ──
+  function cover(g, box) {
+    const i = pic(`/api/steam/art/${g.id}`);
+    i.addEventListener('error', () => {                           // not in Steam's cache: the store's picture, else the name
+      const other = more(g.id).cover;
+      if (other && i.src !== other) i.src = other; else i.remove();
+    });
+    box.append(i);
+  }
+  function playButton(g, cls = 'btn btn-primary') {
+    if (isOn(g)) { const b = btn('Running', cls, () => {}); b.disabled = true; return b; }
+    if (!g.ready && !g.drive) return btn('Install', cls, () => act('install', g.id));
+    return btn(g.progress ? `Downloading ${g.progress}%` : g.update ? 'Update and play' : 'Play', cls, () => { say(`Starting ${g.name}…`); act('play', g.id); });
+  }
+  function hero(g, line, buttons) {
+    const box = el('section', 'stm-hero'), into = el('div', 'in'), bg = pic(`/api/steam/art/${g.id}?kind=hero`, 'bg'), logo = pic(`/api/steam/art/${g.id}?kind=logo`, 'logo', g.name), row = el('div', 'stm-row');
+    bg.loading = logo.loading = 'eager';
+    bg.addEventListener('error', () => { if (!bg.src.includes('header')) bg.src = `/api/steam/art/${g.id}?kind=header`; else bg.remove(); });
+    logo.addEventListener('error', () => logo.replaceWith(el('h2', '', g.name)));
+    row.append(...buttons);
+    into.append(logo, el('p', '', line), row);
+    box.append(bg, into);
+    return box;
+  }
+  function price(g) {
+    const p = el('span', 'stm-price');
+    if (g.was) p.append(el('s', '', g.was));
+    p.append(g.price || 'No price yet');
+    if (g.off) p.append(el('i', '', `-${g.off}%`));
+    return p;
+  }
+  function shopCard(g) {
+    const b = btn('', 'stm-item', () => go({ store: g.id })), d = el('div');
+    b.append(g.image ? pic(g.image) : el('div', 'none'));
+    d.append(el('b', '', g.name), price(g));
+    if (g.players) d.append(el('p', '', `${g.players.toLocaleString()} at today’s busiest`));
+    if (g.drop) d.append(el('p', '', `${g.drop} cheaper than when you added it`));
+    const mine = games().find((x) => x.id === g.id);
+    if (mine) d.append(el('p', '', mine.drive ? 'Installed' : 'You’ve played it'));
+    b.append(d);
+    return b;
+  }
+  function part(title, ...inside) {
+    const s = el('section', 'stm-part');
+    s.append(el('h3', '', title), ...inside);
+    return s;
+  }
+  function newsRow(n) {
+    const a = el('article', `stm-news${n.image ? '' : ' bare'}`), d = el('div'), t = el('a', '', n.title);
+    if (n.image) { const i = pic(n.image); i.addEventListener('error', () => { i.remove(); a.classList.add('bare'); }); a.append(i); }
+    if (n.url) { t.href = n.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; }
+    d.append(t, el('p', '', `${day(n.at)}. ${n.text}`));
+    a.append(d);
+    return a;
+  }
+
+  // One viewer for screenshots and trailers.
+  const view = el('dialog', 'stm-view');
+  view.setAttribute('aria-label', 'Picture');
+  page.append(view);
+  view.addEventListener('close', () => view.replaceChildren());
+  view.addEventListener('click', (e) => { if (e.target === view) view.close(); });
+  function openView(list, at) {
+    const draw = () => {
+      const x = list[at], row = el('div', 'stm-row');
+      let big;
+      if (x.hls) {
+        big = el('video');
+        big.controls = big.autoplay = true;
+        big.poster = x.small;
+        big.src = x.hls;
+        big.addEventListener('error', () => { row.prepend(el('span', '', 'This browser can’t play the trailer.'), btn('Watch in Steam', 'btn', () => { view.close(); act('store', x.app); })); });
+      } else big = pic(x.full, '', x.name || 'Screenshot');
+      const step = (n) => { at = (at + n + list.length) % list.length; draw(); };
+      if (list.length > 1) row.append(btn('Previous', 'btn', () => step(-1)));
+      row.append(el('span', '', `${x.name ? `${x.name}, ` : ''}${at + 1} of ${list.length}`));
+      if (list.length > 1) row.append(btn('Next', 'btn', () => step(1)));
+      row.append(btn('Close', 'btn', () => view.close()));
+      view.replaceChildren(big, row);
+      view.onkeydown = (e) => { if (list.length > 1 && !x.hls && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) step(e.key === 'ArrowLeft' ? -1 : 1); };
+    };
+    draw();
+    if (!view.open) view.showModal();
+  }
+  function shotGrid(list, big) {
+    const g = el('div', `stm-shots${big ? ' big' : ''}`);
+    g.append(...list.map((x, n) => {
+      const b = btn('', x.hls || x.film ? 'film' : '', () => (x.film ? act('store', x.film) : openView(list.filter((y) => !y.film), list.slice(0, n).filter((y) => !y.film).length)));
+      b.setAttribute('aria-label', x.film ? `${x.name}: watch it in Steam` : x.hls ? `Play ${x.name}` : `Open screenshot ${n + 1}`);
+      b.append(pic(x.small));
+      return b;
+    }));
+    return g;
+  }
+  const myShot = (x) => ({ small: `/api/steam/shot/${x.app}/${x.file}?small=1`, full: `/api/steam/shot/${x.app}/${x.file}`, name: day(x.at) });
+
+  // ── the library ──
+  let grid, count, first;
+  function shown() {
+    const t = f.text.trim().toLowerCase();
+    const list = games().filter((g) => (!t || g.name.toLowerCase().includes(t)) && (!f.tag || more(g.id).tags.includes(f.tag))
+      && (f.show === 'all' || (f.show === 'here' && g.drive) || (f.show === 'away' && !g.drive) || (f.show === 'update' && (g.update || g.progress != null))));
+    const part = (g) => (more(g.id).total ? more(g.id).done / more(g.id).total : -1);
+    const by = { last: (a, b) => (b.last || 0) - (a.last || 0), name: (a, b) => a.name.localeCompare(b.name), hours: (a, b) => b.hours - a.hours, gb: (a, b) => b.gb - a.gb, done: (a, b) => part(b) - part(a) };
+    return list.sort(by[f.sort]);
+  }
+  function drawGrid() {
+    if (!grid?.isConnected) return;
+    const list = shown();
+    count.textContent = `${list.length} ${list.length === 1 ? 'game' : 'games'}`;
+    grid.replaceChildren(...list.map((g) => {
+      const m = more(g.id), box = el('div', `stm-game${g.drive ? '' : ' away'}`), c = btn(g.name, 'stm-cover', () => go({ game: g.id }));
+      c.setAttribute('aria-label', g.name);
+      cover(g, c);
+      const note = isOn(g) ? 'Running' : g.progress ? `Downloading ${g.progress}%` : g.update ? 'Update waiting' : '';
+      if (note) c.append(el('em', '', note));
+      box.append(c);
+      if (g.drive && !isOn(g)) {
+        const p = btn('', 'stm-go', () => { say(`Starting ${g.name}…`); act('play', g.id); });
+        p.innerHTML = PLAY;
+        p.setAttribute('aria-label', `Play ${g.name}`);
+        p.title = 'Play';
+        box.append(p);
+      }
+      const name = el('b', '', g.name);
+      name.title = g.name;
+      box.append(name, el('small', '', f.sort === 'gb' && g.gb ? `${g.gb} GB` : f.sort === 'last' ? ago(g.last) : f.sort === 'done' && m.total ? `${m.done} of ${m.total} achievements` : hours(g.hours)));
+      if (m.total) { const bar = el('div', 'stm-bar'), i = el('i'); i.style.width = `${(100 * m.done) / m.total}%`; bar.append(i); bar.title = `${m.done} of ${m.total} achievements`; box.append(bar); }
       return box;
     }));
-    if (!data.games.length) games.replaceChildren(el('p', 'stm-msg', 'No installed Steam games found.'));
+    if (!list.length) grid.replaceChildren(el('p', 'stm-msg', games().length ? 'No games match. Clear the search or pick another filter.' : 'No Steam games found on this PC.'));
+  }
+  function drawFirst() {
+    if (!first?.isConnected) return;
+    const g = games().find(isOn) || data.games[0];
+    if (!g) { first.replaceChildren(); return; }
+    const m = more(g.id), bits = [isOn(g) ? 'Running now' : g.last ? `Last played ${ago(g.last).toLowerCase()}` : 'Ready to play', hours(g.hours)];
+    if (m.total) bits.push(`${m.done} of ${m.total} achievements`);
+    first.replaceChildren(hero(g, bits.join(', '), [playButton(g), btn('Open game page', 'btn', () => go({ game: g.id }))]));
+  }
+  function libraryTab() {
+    const mine = seq, bar = el('div', 'stm-row'), q = el('input', 'stm-field stm-search'), newsBox = el('section', 'stm-part');
+    const pick = (label, opts, value, set) => {
+      const s = el('select', 'stm-field');
+      s.setAttribute('aria-label', label);
+      s.append(...opts.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+      s.value = value;
+      s.addEventListener('change', () => { set(s.value); drawGrid(); });
+      return s;
+    };
+    q.type = 'search';
+    q.placeholder = 'Search your games';
+    q.value = f.text;
+    q.setAttribute('aria-label', 'Search your games');
+    q.addEventListener('input', () => { f.text = q.value; drawGrid(); });
+    const tags = {};
+    for (const g of games()) for (const t of more(g.id).tags) tags[t] = (tags[t] || 0) + 1;
+    const top12 = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([t]) => t).sort();
+    if (f.tag && !top12.includes(f.tag)) f.tag = '';
+    grid = el('div', 'stm-grid');
+    count = el('p', 'stm-dim push');
+    first = el('div');
+    bar.append(q, pick('Which games', [['all', 'All games'], ['here', 'Installed'], ['away', 'Not installed'], ['update', 'Updates']], f.show, (v) => { f.show = v; }),
+      pick('Sort by', [['last', 'Last played'], ['name', 'Name'], ['hours', 'Most played'], ['done', 'Achievements'], ['gb', 'Size']], f.sort, (v) => { f.sort = v; }),
+      pick('Kind of game', [['', 'Any kind'], ...top12.map((t) => [t, t])], f.tag, (v) => { f.tag = v; }),
+      btn('Pick one for me', 'btn', () => {
+        const list = shown();
+        if (list.length) go({ game: list[Math.floor(Math.random() * list.length)].id });
+      }), count);
+    const lib = el('section', 'stm-part');
+    lib.append(bar, grid);
+    if (data.drives.length) lib.append(el('p', 'stm-dim', data.drives.map((d) => `${d.drive} ${Math.round(d.games)} GB of games, ${Math.round(d.free)} GB free`).join('. ')));
+    root.replaceChildren(first, newsBox, lib);
+    drawFirst();
+    drawGrid();
+    const news = () => {
+      if (mine !== seq || !feed?.length) return;
+      const shelf = el('div', 'stm-shelf');
+      shelf.append(...feed.map((n) => {
+        const a = el('a', 'stm-item'), d = el('div');
+        a.href = n.url || '#/steam';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const i = pic(n.image || `/api/steam/art/${n.app}?kind=header`);
+        i.addEventListener('error', () => { const alt = `/api/steam/art/${n.app}?kind=header`; if (!i.src.endsWith(alt)) i.src = alt; else i.replaceWith(el('div', 'none')); });
+        d.append(el('b', '', n.title), el('p', '', `${n.game}, ${day(n.at)}`));
+        a.append(i, d);
+        return a;
+      }));
+      newsBox.replaceChildren(el('h3', '', 'What’s new in your games'), shelf);
+    };
+    if (feed) news(); else look('list=feed').then((r) => { feed = r.items; news(); }).catch(() => {});
   }
 
-  async function showNews(g) {
-    sel = g.id;
-    draw();
-    news.hidden = false;
-    const box = el('div', 'stm-news'), head = el('div', 'stm-head');
-    head.append(el('h3', '', `${g.name} news`));
-    box.append(el('p', 'stm-msg', 'Loading…'));
-    news.replaceChildren(head, box);
-    news.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    try {
-      const { items } = await api(`/api/steam/look?news=${g.id}`);
-      if (sel !== g.id) return;
-      box.replaceChildren(...(items.length ? items.map((n) => {
-        const a = el('article'), t = n.url ? el('a', '', n.title) : el('strong', '', n.title);
-        if (n.url) { t.href = n.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; }
-        a.append(t, el('p', '', `${new Date(n.at * 1000).toLocaleDateString([], { month: 'long', day: 'numeric' })}. ${n.text}`));
-        return a;
-      }) : [el('p', 'stm-msg', 'No news for this game.')]));
-    } catch (e) { box.replaceChildren(el('p', 'stm-msg err', e.message)); }
+  // ── one of your games ──
+  async function gamePage(id) {
+    const mine = seq, g = games().find((x) => x.id === id);
+    if (!g) return goBack();
+    const m = more(id), menu = el('details', 'stm-more'), sum = el('summary', 'btn', 'More'), list = el('div', 'stm-menu');
+    const item = (t, fn) => list.append(btn(t, 'stm-mi', () => { menu.open = false; fn(); }));
+    item('Store page', () => go({ store: id }));
+    item('Community page', () => act('community', id));
+    item('Guides', () => act('guides', id));
+    if (g.drive) { item('Check the game files', () => act('verify', id)); item('Uninstall', () => act('uninstall', id)); }
+    menu.append(sum, list);
+    const top1 = hero(g, isOn(g) ? 'Running now' : g.progress ? `Downloading, ${g.progress}% done` : g.update ? 'An update is waiting' : g.drive ? 'Ready to play' : 'Not installed', [playButton(g), menu]);
+    top1.classList.add('menu');
+    const stats = el('dl', 'stm-stats');
+    for (const [k, v] of [['Last played', ago(g.last)], ['Play time', hours(g.hours)], ['Last two weeks', g.recent ? hours(g.recent) : 'None'], ...(m.total ? [['Achievements', `${m.done} of ${m.total}`]] : []), ...(g.gb ? [['On disk', `${g.gb} GB`]] : [])]) {
+      const d = el('div');
+      d.append(el('dt', '', k), el('dd', '', v));
+      stats.append(d);
+    }
+    const cols = el('div', 'stm-cols'), left = el('div'), right = el('div'), newsBox = part('News', wait()), achBox = part('Achievements', wait()), shotBox = el('div');
+    left.append(newsBox, shotBox);
+    right.append(achBox);
+    cols.append(left, right);
+    root.replaceChildren(backRow(), top1, stats, cols);
+    const news = async () => {
+      try {
+        const { items } = await look(`news=${id}`);
+        if (mine === seq) newsBox.replaceChildren(el('h3', '', 'News'), ...(items.length ? items.map(newsRow) : [el('p', 'stm-msg', 'No news for this game.')]));
+      } catch (e) { if (mine === seq) newsBox.replaceChildren(el('h3', '', 'News'), oops(e, news)); }
+    };
+    const own = async () => {
+      try {
+        const { achievements: a, shots } = await look(`game=${id}`);
+        if (mine !== seq) return;
+        if (shots.length) shotBox.replaceChildren(part('Your screenshots', shotGrid(shots.map(myShot))));
+        if (!a.total) { achBox.replaceChildren(el('h3', '', 'Achievements'), el('p', 'stm-msg', 'None for this game, or Steam hasn’t saved them on this PC yet.')); return; }
+        const bar = el('div', 'stm-bar'), i = el('i'), rows = el('div', 'stm-part');
+        i.style.width = `${(100 * a.done) / a.total}%`;
+        bar.append(i);
+        const line = (x) => {
+          const r = el('div', `stm-ach${x.done ? '' : ' no'}`), d = el('div');
+          r.append(x.icon ? pic(x.icon) : el('span', 'none', '?'));
+          d.append(el('b', '', x.name), el('p', '', [x.text, x.at ? `Got it ${day(x.at)}.` : '', x.share != null ? `${x.share}% of players have it.` : ''].filter(Boolean).join(' ')));
+          r.append(d);
+          return r;
+        };
+        const got = a.items.filter((x) => x.done), todo = a.items.filter((x) => !x.done);
+        const draw = (full) => {
+          const out = [];
+          if (todo.length) out.push(el('p', 'stm-dim', 'Still to get, most common first'), ...todo.slice(0, full ? undefined : 5).map(line));
+          if (got.length) out.push(el('p', 'stm-dim', 'You have'), ...got.slice(0, full ? undefined : 5).map(line));
+          if (!full && a.total > out.filter((x) => x.tagName === 'DIV').length) { const r = el('div', 'stm-row'); r.append(btn(`Show all ${a.total}`, 'btn btn-sm', () => draw(true))); out.push(r); }
+          rows.replaceChildren(...out);
+        };
+        draw(false);
+        achBox.replaceChildren(el('h3', '', 'Achievements'), el('p', 'stm-dim', a.done === a.total ? `All ${a.total}. You finished it.` : `${a.done} of ${a.total}, ${Math.round((100 * a.done) / a.total)}%`), bar, rows);
+      } catch (e) { if (mine === seq) achBox.replaceChildren(el('h3', '', 'Achievements'), oops(e, own)); }
+    };
+    news();
+    own();
   }
 
   // ── the store ──
-  const shopHead = el('div', 'stm-head'), shopTitle = el('h3', '', 'Deals today'), find = el('form', 'stm-find'), q = el('input'), items = el('div', 'stm-shop');
-  q.type = 'search';
-  q.placeholder = 'Search the Steam store';
-  q.setAttribute('aria-label', 'Search the Steam store');
-  find.append(q, el('button', 'btn', 'Search'));
-  shopHead.append(shopTitle, find);
-  shop.append(shopHead, items);
-  async function store() {
-    const text = q.value.trim();
-    shopTitle.textContent = text ? `Results for “${text}”` : 'Deals today';
-    items.replaceChildren(el('p', 'stm-msg', 'Loading…'));
-    try {
-      const r = await api(`/api/steam/look?q=${encodeURIComponent(text)}`);
-      if (gone || text !== q.value.trim()) return;
-      items.replaceChildren(...(r.items.length ? r.items.map((g) => {
-        const b = el('button', 'stm-item'), d = el('div'), line = el('span');
-        b.type = 'button';
-        b.title = 'Open in Steam';
-        if (g.image) { const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.src = g.image; b.append(i); }
-        if (g.was) line.append(el('s', '', g.was));
-        line.append(g.price || 'No price');
-        if (g.off) line.append(el('i', '', `${g.off}% off`));
-        d.append(el('b', '', g.name), line);
-        b.append(d);
-        b.addEventListener('click', () => act({ do: 'store', id: g.id }));
-        return b;
-      }) : [el('p', 'stm-msg', 'Nothing on Steam matches that.')]));
-    } catch (e) { items.replaceChildren(el('p', 'stm-msg err', e.message)); }
+  let query = '';
+  async function storeTab() {
+    const mine = seq, find = el('form', 'stm-row'), q = el('input', 'stm-field stm-search'), box = el('div', 'stm');
+    q.type = 'search';
+    q.placeholder = 'Search the Steam store';
+    q.value = query;
+    q.setAttribute('aria-label', 'Search the Steam store');
+    find.append(q, el('button', 'btn', 'Search'));
+    find.addEventListener('submit', (e) => { e.preventDefault(); query = q.value.trim(); fill(); });
+    q.addEventListener('input', () => { if (!q.value && query) { query = ''; fill(); } });
+    root.replaceChildren(find, box);
+    async function fill() {
+      const text = query, still = () => mine === seq && text === query;
+      box.replaceChildren(wait());
+      try {
+        if (text) {
+          const { items } = await look(`q=${encodeURIComponent(text)}`), g = el('div', 'stm-shop');
+          if (!still()) return;
+          g.append(...items.map(shopCard));
+          box.replaceChildren(part(`Results for “${text}”`, items.length ? g : el('p', 'stm-msg', 'Nothing on Steam matches that. Try fewer words.')));
+          return;
+        }
+        const [s, w] = await Promise.all([shelves || look('list=shelves').then((r) => r.items), look('list=watching').then((r) => r.items).catch(() => [])]);
+        shelves = s;
+        watched = w;
+        if (!still()) return;
+        box.replaceChildren(...[...(w.length ? [{ title: 'Your price watch', items: w }] : []), ...s].map((x) => {
+          const shelf = el('div', 'stm-shelf');
+          shelf.append(...x.items.map(shopCard));
+          return part(x.title, shelf);
+        }));
+      } catch (e) { if (still()) box.replaceChildren(oops(e, fill)); }
+    }
+    fill();
   }
-  find.addEventListener('submit', (e) => { e.preventDefault(); store(); });
+  async function storePage(id) {
+    const mine = seq;
+    root.replaceChildren(backRow(), wait());
+    try {
+      const [d, w] = await Promise.all([look(`page=${id}`), watched || look('list=watching').then((r) => r.items).catch(() => [])]);
+      if (mine !== seq) return;
+      watched = w;
+      const own = games().find((x) => x.id === id), box = el('section', 'stm-hero'), into = el('div', 'in'), row = el('div', 'stm-row');
+      if (d.back || d.image) box.append(pic(d.back || d.image, 'bg'));
+      into.append(el('h2', '', d.name), el('p', '', d.short));
+      if (own) { row.append(playButton(own), btn('Your game page', 'btn', () => go({ game: id }))); into.append(row); }
+      box.append(into);
+      const hls = document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
+      const media = [...d.movies.map((x) => (hls ? { small: x.image, hls: x.hls, name: x.name, app: id } : { small: x.image, film: id, name: x.name })), ...d.shots];
+      const cols = el('div', 'stm-cols'), left = el('div'), right = el('div'), about = el('p', 'stm-text cut', d.about);
+      if (media.length) left.append(part('Trailers and screenshots', shotGrid(media)));
+      if (d.about) {
+        const all1 = btn('Read all', 'btn btn-sm', () => { about.classList.remove('cut'); all1.remove(); }), r = el('div', 'stm-row');
+        r.append(all1);
+        left.append(part('About this game', about, r));
+        requestAnimationFrame(() => { if (about.scrollHeight <= about.clientHeight + 4) { about.classList.remove('cut'); all1.remove(); } });
+      }
+      const buy = el('div', 'stm-buy'), acts = el('div', 'stm-row'), eye = btn('', 'btn', async () => {
+        const on = watched.some((x) => x.id === id);
+        eye.disabled = true;
+        if (await act(on ? 'unwatch' : 'watch', id)) watched = on ? watched.filter((x) => x.id !== id) : [...watched, { id }];
+        eye.disabled = false;
+        label();
+      });
+      const label = () => { const on = watched.some((x) => x.id === id); eye.textContent = on ? 'Stop watching' : 'Watch the price'; };
+      label();
+      acts.append(btn(own ? 'See it in Steam' : 'Buy in Steam', 'btn btn-primary', () => act('store', id)));
+      if (d.price !== 'Free' && !own?.drive) acts.append(eye);
+      if (d.price === 'Free' && !own) acts.firstChild.textContent = 'Get it in Steam';
+      buy.append(d.price ? price(d) : el('span', 'stm-price', d.soon ? 'Coming soon' : 'No price here'), acts);
+      const facts = el('dl', 'stm-stats');
+      for (const [k, v] of [['Reviews', d.reviews && `${d.reviews.label}, ${d.reviews.percent}% of ${d.reviews.count.toLocaleString()}`], ['Playing now', d.players != null && d.players.toLocaleString()], ['Critics', d.score && `${d.score} of 100`],
+        [d.soon ? 'Coming' : 'Released', d.date], ['Made by', d.by], ['Published by', d.from !== d.by && d.from]]) {
+        if (!v) continue;
+        const x = el('div');
+        x.append(el('dt', '', k), el('dd', '', v));
+        facts.append(x);
+      }
+      right.append(buy, facts);
+      const chips = (l) => { const t = el('div', 'stm-tags'); t.append(...l.map((x) => el('span', '', x))); return t; };
+      if (d.tags.length || d.genres.length) right.append(part('Kind of game', chips(d.tags.length ? d.tags : d.genres)));
+      if (d.features.length) right.append(part('Features', chips(d.features)));
+      const need = d.needs.recommended || d.needs.minimum;
+      if (need) right.append(part('What your PC needs', el('p', 'stm-text', d.needs.recommended && d.needs.minimum ? `${d.needs.minimum}\n\n${d.needs.recommended}` : need)));
+      cols.append(left, right);
+      root.replaceChildren(backRow(), box, cols);
+    } catch (e) { if (mine === seq) root.replaceChildren(backRow(), oops(e, () => storePage(id))); }
+  }
 
+  // ── your screenshots ──
+  async function shotsTab() {
+    const mine = seq;
+    root.replaceChildren(wait());
+    try {
+      const { items } = await look('list=shots');
+      if (mine !== seq) return;
+      const by = new Map();
+      for (const x of items) by.set(x.app, [...(by.get(x.app) || []), x]);
+      root.replaceChildren(...[...by].map(([app, l]) => part(`${games().find((g) => g.id === app)?.name || 'Another game'} (${l.length})`, shotGrid(l.map(myShot), true))));
+      if (!items.length) root.replaceChildren(el('p', 'stm-msg', 'No screenshots yet. Press F12 in a Steam game to take one.'));
+    } catch (e) { if (mine === seq) root.replaceChildren(oops(e, shotsTab)); }
+  }
+
+  // ── what's running and downloading, every few seconds ──
   async function load() {
     const d = await api('/api/steam');
     if (gone) return false;
-    if (!d.found) { root.replaceChildren(el('p', 'stm-msg', 'Steam isn’t installed on this PC, or Steam is turned off in Lumi.')); return false; }
+    if (!d.found) { top.remove(); tools.remove(); root.replaceChildren(el('p', 'stm-msg', 'Steam isn’t installed on this PC, or Steam is turned off in Lumi.')); return false; }
     const key = JSON.stringify(d);
     data = d;
-    if (key !== drawn) { drawn = key; draw(); }
+    if (key !== drawn) { drawn = key; if (tab === 'library' && !open) { drawFirst(); drawGrid(); } }
     return true;
   }
   async function tick() {
@@ -182,13 +566,11 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     if (document.visibilityState === 'visible') { try { await load(); } catch { /* next time */ } }
     if (!gone) timer = setTimeout(tick, 6000);
   }
-  setTeardown(() => { gone = true; clearTimeout(timer); });
+  setTeardown(() => { gone = true; seq += 1; clearTimeout(timer); clearTimeout(quiet); document.removeEventListener('keydown', onKey); });
 
-  const head = el('div', 'stm-head');
-  head.append(el('h3', '', 'Installed'));
-  lib.append(head, games);
-  root.append(now, msg, lib, news, shop);
+  root.append(wait());
   try { if (!(await load())) return; } catch (e) { root.replaceChildren(el('p', 'stm-msg err', e.message)); return; }
-  store();
+  show();
   timer = setTimeout(tick, 6000);
+  try { all = (await look('list=all')).items; if (!gone && tab === 'library' && !open) show(); } catch { /* the installed games still show */ }
 }
