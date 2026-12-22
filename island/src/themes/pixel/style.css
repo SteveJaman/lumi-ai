@@ -1,5 +1,6 @@
-/* Pixel: Retro 8-bit to match the Pipeline office: square everything and chunky shadows.
-   Tokens only; the look comes from themes/ds.css (the design system). */
+/* Pixel: a cartridge from 1989. Stepped corners drawn with hard blocks, solid drop shadows,
+   buttons that sink when pressed, a ► cursor in the menu, and the art behind an LCD grid.
+   Sizes come from themes/shell.css; this file is only the look. */
 
 html[data-lumi-theme="pixel"][data-surface="web"],
 html[data-lumi-theme="pixel"][data-surface="web"][data-theme] {
@@ -25,22 +26,48 @@ html[data-lumi-theme="pixel"][data-surface="web"][data-theme] {
 html[data-lumi-theme="pixel"][data-surface="web"] { color-scheme: dark; }
 
 html[data-lumi-theme="pixel"][data-surface="web"] {
-  --r-sm: 0px;
-  --r-md: 0px;
-  --r-lg: 0px;
-  --ds-bubble: 0px;
-  --ds-shadow: 4px 4px 0 #0B0D20;
-  --ds-glow: 3px 3px 0 #0B0D20;
-  --ds-overlay: 6px 6px 0 #0B0D20;
-  --ds-head-weight: 700;
-  --ds-head-case: uppercase;
-  --ds-head-track: .04em;
+  --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --ds-bubble: 0px;
+  --shape-card: 0px; --shape-nav: 0px; --shape-tab: 0px; --shape-btn: 0px; --shape-input: 0px;
+  --shape-composer: 0px; --shape-send: 0px; --shape-modal: 0px; --shape-panel: 0px; --shape-nav-round: 0px; --shape-logo: 0px; --shape-dot: 0px;
+  --ink: #0B0D20;
+  --step: 3px 0 0 #6A72C0, -3px 0 0 #6A72C0, 0 3px 0 #6A72C0, 0 -3px 0 #6A72C0;
+  --ds-shadow: var(--step); --ds-glow: 3px 3px 0 var(--ink); --ds-overlay: var(--step), 8px 8px 0 var(--ink);
+  --ds-head-weight: 700; --ds-head-case: uppercase; --ds-head-track: 0; --label-case: uppercase;
   --font-display: "Cascadia Mono", Consolas, monospace;
-  --ds-pattern: linear-gradient(45deg, rgba(255, 255, 255, .025) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, .025) 75%);
-  --ds-pattern-size: 16px 16px;
+  --ds-pattern: linear-gradient(45deg, rgba(255, 255, 255, .025) 25%, transparent 25% 75%, rgba(255, 255, 255, .025) 75%); --ds-pattern-size: 16px 16px; --sky: 1;
+  --card-bg: #2A2F5A; --card-edge: transparent; --card-shadow: var(--step), 6px 6px 0 3px var(--ink);
+  --side-bg: #22264A; --side-blur: none; --side-edge: #6A72C0; --side-foot: #22264A;
+  --nav-on-bg: var(--accent); --nav-on-ink: var(--on-accent); --nav-on-icon: var(--on-accent); --nav-on-shadow: 3px 3px 0 var(--ink);
+  --tab-bg: #2A2F5A; --tab-edge: #6A72C0; --tab-on-bg: #FFD166; --tab-on-edge: #FFD166; --tab-on-ink: #2B1D00; --tab-on-shadow: inset 0 -4px 0 #C98F1D;
+  --panel-bg: #2A2F5A; --panel-edge: transparent; --panel-shadow: var(--step);
+  --lumi-veil: rgba(27, 30, 59, .5); --lumi-veil-chat: rgba(27, 30, 59, .5); --lumi-float: var(--ds-overlay); --lumi-glass-edge: transparent;
+  --hero-base: #4A56C8; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(3.2) brightness(.8); --hero-shadow: 3px 3px 0 var(--ink); --hero-track: -.02em; --hero-ink: #FFFFFF; --hero-sub: #E4E0FF;
+  --hero-shade: linear-gradient(rgba(11, 13, 32, .3) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(90deg, rgba(11, 13, 32, .3) 1px, transparent 1px) 0 0 / 4px 4px,
+    linear-gradient(90deg, #1B1E3B 0 22%, rgba(27, 30, 59, .86) 22% 34%, rgba(27, 30, 59, .62) 34% 46%, rgba(27, 30, 59, .3) 46% 58%, transparent 58%);
+  --lumi-msg: #2A2F5A; --lumi-msg-user: #25543F; --brand-weight: 700; --brand-track: -.04em;
 }
 
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .section-strip-item, .settings-nav-item),
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { font-family: var(--font-display) !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .settings-nav-item) { letter-spacing: -.04em; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .brand-name { text-transform: uppercase !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .settings-nav-item.active::before { content: "►"; margin-right: -4px; font-size: 10px; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { letter-spacing: -.06em !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { box-shadow: inset 0 -3px 0 rgba(11, 13, 32, .45) !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(11, 13, 32, .45) !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .page-header.has-banner { image-rendering: pixelated; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: 3px 0 0 #7EE787, -3px 0 0 #7EE787, 0 3px 0 #7EE787, 0 -3px 0 #7EE787 !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.system .msg-bubble { box-shadow: none !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell img { image-rendering: pixelated; }
 
-/* Pixel: thick borders and crisp pictures */
-html[data-lumi-theme="pixel"][data-surface="web"] :is(.btn, .chat-input) { border-width: 2px !important; }
-html[data-lumi-theme="pixel"][data-surface="web"] #app-shell img { image-rendering: pixelated; }
+/* On the Island (island.css has the layout). */
+html[data-lumi-theme="pixel"][data-surface="island"] {
+  --bg: rgba(27, 30, 59, .98); --text: #F4F1FF; --dim: #D2CFF0; --mute: #B9B6E0; --teal: #7EE787; --ice: #FFD166; --pink: #FF8FA3; --violet: #A5A0FF; --amber: #FFD166; --ink: #0B1D10;
+  --line: #4A51A0; --line-hi: #6A72C0; --display: "Cascadia Mono", Consolas, monospace;
+  --halo: var(--teal); --isl-bg: linear-gradient(#6A72C0, #6A72C0) 0 100% / 100% 4px no-repeat, #1B1E3B;
+  --isl-shape: 0; --isl-card: #2A2F5A; --isl-card-edge: #6A72C0; --isl-card-r: 0px; --isl-page: #1B1E3B; --isl-pop: #2A2F5A; --isl-pop-r: 0px;
+  --isl-tab-r: 0px; --isl-tab-on: #FFD166; --isl-tab-ink: #2B1D00; --isl-bub: 0px; --isl-bar: 0px; --isl-send: 0px;
+}
+html[data-lumi-theme="pixel"][data-surface="island"] body .island.open::before { display: none; }
+html[data-lumi-theme="pixel"][data-surface="island"] :is(.m img, .avatar img) { image-rendering: pixelated; }

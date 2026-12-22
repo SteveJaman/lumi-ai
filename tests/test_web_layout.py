@@ -178,8 +178,8 @@ def test_celestial_pass_uses_real_pages_and_shipped_art():
     import re
     for art in set(re.findall(r"'([\w-]+\.webp)'", shell + home)):
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
-    theme = read("web", "themes", "default", "style.css")
-    assert "Celestial (concept boards" in theme
+    layout = read("web", "themes", "shell.css")
+    assert ".home-tile" in layout and ".page-header.has-banner" in layout and ".shell-launch-card" in layout
 
 
 def test_voices_are_picked_on_the_voice_page_not_in_chat():

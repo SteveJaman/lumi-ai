@@ -8,7 +8,8 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 | File | Job |
 |---|---|
 | `web/themes/ds.css` | The design system: shell grid, sidebar, the floating Quick tools button, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
-| `web/themes/<id>/style.css` | Tokens only for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches. Island rules, where a theme has them, stay below. |
+| `web/themes/shell.css` | The layout every theme shares: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
+| `web/themes/<id>/style.css` | The look only: tokens for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches, then the theme's Island colours. No sizes or spacing here. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
 | `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button. |
@@ -33,15 +34,15 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 
 | id | name | mode | idea |
 |---|---|---|---|
-| `minimal` | Clean | light or dark | the default; white cards, one teal accent |
-| `midnight` | Midnight | dark | Clean at night, faint teal glow |
-| `default` | Lumi | light or dark | mint and ice, her aurora canvas kept behind solid panels |
-| `idol` | Idol Stage | light | VTuber idol, Hololive-inspired: sky blue, stage pink, pill buttons, stars |
-| `arena` | Arena | dark | gaming, Opera GX-inspired: neon red, cut corners, grid, Bahnschrift caps |
-| `cyberpunk` | Neon City | dark | navy, cyan and magenta, scanlines, terminal headings |
-| `sakura` | Sakura | light | blush and plum on warm white, petal pattern |
-| `cafe` | Lo-fi Café | light | oat paper, coffee brown, serif headings |
-| `pixel` | Pixel | dark | square everything, chunky shadows, matches the Pipeline office |
+| `minimal` | Clean | light or dark | paper and ink: hairlines, no shadows, black and white art, underlined tabs, her replies as plain text |
+| `midnight` | Midnight | dark | moonlight on true black: outlines only, thin type, pills, a crescent moon |
+| `default` | Lumi | light or dark | mint and ice, her aurora canvas behind the panels |
+| `idol` | Idol Stage | light | white cards with a ribbon on top, sky blue into stage pink, stars |
+| `arena` | Arena | dark | cut corners lit red, slanted tabs, Bahnschrift capitals, art in one red |
+| `cyberpunk` | Neon City | dark | cyan and magenta corner brackets, scanlines, monospace labels |
+| `sakura` | Sakura | light | petal-cut panels and buttons, Mincho titles, art fading into blush paper |
+| `cafe` | Lo-fi Café | light | ruled menu cards, folder tabs, a bookmark for the current page, sepia art |
+| `pixel` | Pixel | dark | stepped corners, hard shadows, buttons that sink, art behind an LCD grid |
 
 ## Shell
 
@@ -62,6 +63,13 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
   right; Esc, the X, or going to any page closes it.
 - **Claude replies**: ``` fenced code renders as a highlighted block (`msgNode` in
   `web/claude_ui.js`, text nodes only).
+
+## Island
+
+`island/src/island.css` has one layout for every theme. A theme's `[data-surface="island"]`
+block sets the accents (`--teal --ice --pink --ink`), text and line colours, and the `--isl-*`
+values listed there: the panel's background and corners, cards, menus, selected tab, bubbles
+and message box. The Island stays dark in every theme, because it sits over your desktop.
 
 ## Adding a theme
 

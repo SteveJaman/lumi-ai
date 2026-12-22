@@ -55,6 +55,22 @@ def test_theme_css_is_scoped_to_its_theme():
         assert all(f'data-lumi-theme="{tid}"' in r for r in rules), tid
 
 
+def test_every_theme_shares_one_layout():
+    """Sizes live in themes/shell.css (web) and island.css (Island); a theme only sets its look."""
+    html = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "/web/themes/shell.css" in html
+    shell = open(os.path.join(THEMES, "shell.css"), encoding="utf-8").read()
+    island = open(os.path.join(ROOT, "island", "src", "island.css"), encoding="utf-8").read()
+    assert not re.search(r'data-lumi-theme="', re.sub(r"/\*.*?\*/", "", shell, flags=re.S))
+    assert not re.search(r'data-lumi-theme[=\]]', re.sub(r"/\*.*?\*/", "", island, flags=re.S))
+    size = re.compile(r"(?<![\w-])(?:width|height|min-height|max-width|grid-template-columns|gap|margin|padding)\s*:")
+    for tid in theme_ids():
+        css = open(os.path.join(THEMES, tid, "style.css"), encoding="utf-8").read()
+        assert not size.search(re.sub(r"/\*.*?\*/", "", css, flags=re.S)), tid
+        if tid != "default":
+            assert f'html[data-lumi-theme="{tid}"][data-surface="island"]' in css and "--isl-bg" in css, tid
+
+
 def test_sakura_has_the_requested_effects():
     css = open(os.path.join(THEMES, "sakura", "style.css"), encoding="utf-8").read()
     assert "clip-path" in css and "conic-gradient" in css and "backdrop-filter: blur(30px)" in css

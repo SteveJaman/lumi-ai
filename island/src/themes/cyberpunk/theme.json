@@ -1,9 +1,9 @@
 {
   "id": "cyberpunk",
   "name": "Neon City",
-  "description": "Cyberpunk night: deep navy, cyan and magenta, scanlines and a terminal edge.",
+  "description": "A terminal over the skyline: cyan and magenta corner brackets, scanlines and monospace labels.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": true,
   "ds": true,
   "mode": "dark",

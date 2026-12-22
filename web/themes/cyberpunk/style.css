@@ -1,5 +1,6 @@
-/* Neon City: Cyberpunk night: deep navy, cyan and magenta, scanlines and a terminal edge.
-   Tokens only; the look comes from themes/ds.css (the design system). */
+/* Neon City: a terminal over the skyline. Panels held by cyan and magenta corner brackets,
+   monospace labels, scanlines across the art, titles printed slightly out of register.
+   Sizes come from themes/shell.css; this file is only the look. */
 
 html[data-lumi-theme="cyberpunk"][data-surface="web"],
 html[data-lumi-theme="cyberpunk"][data-surface="web"][data-theme] {
@@ -25,25 +26,42 @@ html[data-lumi-theme="cyberpunk"][data-surface="web"][data-theme] {
 html[data-lumi-theme="cyberpunk"][data-surface="web"] { color-scheme: dark; }
 
 html[data-lumi-theme="cyberpunk"][data-surface="web"] {
-  --r-sm: 4px;
-  --r-md: 4px;
-  --r-lg: 6px;
-  --ds-bubble: 6px;
-  --ds-glow: 0 0 16px rgba(34, 211, 238, .5);
-  --ds-shadow: 0 0 0 1px rgba(34, 211, 238, .06), 0 0 24px rgba(240, 171, 252, .05);
-  --ds-head-weight: 700;
-  --ds-head-track: .04em;
+  --r-sm: 2px; --r-md: 2px; --r-lg: 2px; --ds-bubble: 2px;
+  --shape-card: 2px; --shape-nav: 0px; --shape-tab: 0px; --shape-btn: 2px; --shape-input: 2px;
+  --shape-composer: 2px; --shape-send: 2px; --shape-modal: 2px; --shape-panel: 2px; --shape-nav-round: 2px; --shape-logo: 2px; --shape-dot: 0px;
+  --magenta: #F0ABFC;
+  --brackets:
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 22px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 22px no-repeat,
+    linear-gradient(var(--magenta), var(--magenta)) 100% 100% / 22px 2px no-repeat, linear-gradient(var(--magenta), var(--magenta)) 100% 100% / 2px 22px no-repeat;
+  --ds-glow: 0 0 16px rgba(34, 211, 238, .5); --ds-shadow: none; --ds-overlay: 0 0 0 1px rgba(34, 211, 238, .4), 0 0 36px rgba(34, 211, 238, .18);
+  --ds-head-weight: 700; --ds-head-track: 0;
   --font-display: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
-  --ds-pattern: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px);
+  --ds-pattern: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px); --sky: .9;
+  --card-bg: var(--brackets), rgba(9, 15, 38, .84); --card-edge: rgba(34, 211, 238, .16);
+  --side-bg: rgba(5, 9, 24, .8); --side-blur: none; --side-edge: rgba(34, 211, 238, .45); --side-foot: #060B1E;
+  --nav-on-bg: linear-gradient(90deg, rgba(34, 211, 238, .26), transparent); --nav-on-ink: #A5F3FC; --nav-on-shadow: inset 3px 0 0 var(--accent);
+  --tab-bg: transparent; --tab-edge: transparent; --tab-on-bg: linear-gradient(0deg, rgba(240, 171, 252, .24), transparent); --tab-on-edge: transparent;
+  --tab-on-ink: #F7D4FE; --tab-on-shadow: inset 0 -2px 0 var(--magenta);
+  --panel-bg: var(--brackets), rgba(9, 15, 38, .84); --panel-edge: rgba(34, 211, 238, .16);
+  --lumi-veil: rgba(7, 11, 26, .52); --lumi-veil-chat: rgba(7, 11, 26, .52);
+  --hero-shadow: -2px 0 0 rgba(240, 80, 200, .75), 2px 0 0 rgba(34, 211, 238, .75); --hero-track: -.03em; --hero-ink: #FFFFFF;
+  --hero-shade: repeating-linear-gradient(0deg, rgba(7, 11, 26, .34) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgba(7, 11, 26, .94) 0%, rgba(20, 12, 60, .68) 36%, rgba(120, 20, 130, .18) 70%, rgba(34, 211, 238, .12));
+  --lumi-msg: rgba(14, 24, 56, .92); --lumi-msg-user: rgba(80, 24, 100, .75); --brand-weight: 700; --brand-track: -.02em;
 }
 
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .page-title::before { content: ">"; margin-right: .4em; color: var(--magenta); }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .section-strip-item, .settings-nav-item, .nav-label, .settings-nav-group),
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn { font-family: var(--font-mono) !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .settings-nav-item) { letter-spacing: -.03em; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn { letter-spacing: -.06em !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant .msg-bubble { box-shadow: inset 2px 0 0 var(--accent) !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: inset -2px 0 0 var(--magenta) !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 2px; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: rgba(34, 211, 238, .38) !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
-/* Neon City: magenta for live things, a terminal prompt on titles */
-html[data-lumi-theme="cyberpunk"][data-surface="web"] .page-title::before { content: "> "; color: #F0ABFC; }
-html[data-lumi-theme="cyberpunk"][data-surface="web"] .nav-item.active { box-shadow: inset 0 -2px 0 #F0ABFC !important; }
-
-
-/* ── Island and shared pieces, unchanged from the earlier version of this theme ── */
+/* Shapes and motion other sheets use by name. */
 @keyframes lt-glitch {
   0%   { transform: translate(0); text-shadow: -2px 0 var(--lt-secondary), 2px 0 var(--lt-primary); clip-path: inset(0 0 0 0); }
   20%  { transform: translate(-2px, 1px); clip-path: inset(10% 0 55% 0); }
@@ -57,34 +75,20 @@ html[data-lumi-theme="cyberpunk"] {
   --lt-hud: polygon(0 10px, 10px 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
   --lt-hud-sm: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
 }
+
+/* On the Island (island.css has the layout). */
 html[data-lumi-theme="cyberpunk"][data-surface="island"] {
-  --bg: rgba(2, 6, 14, 0.9);
-  --panel: rgba(0, 240, 255, 0.05);
-  --line: rgba(0, 240, 255, 0.2);
-  --line-hi: rgba(0, 240, 255, 0.45);
-  --text: var(--lt-text);
-  --dim: #B5E6F0;
-  --mute: #8FB3CC;
-  --teal: var(--lt-primary);
-  --pink: var(--lt-secondary);
-  --amber: var(--lt-accent);
-  --display: "Cascadia Mono", Consolas, monospace;
+  --bg: rgba(5, 9, 24, .96); --text: var(--lt-text); --dim: #B9CBEF; --mute: #93A4CF; --teal: var(--lt-primary); --ice: #F0ABFC; --pink: var(--lt-secondary); --violet: #F0ABFC; --ink: #03161B;
+  --line: rgba(34, 211, 238, .22); --line-hi: rgba(34, 211, 238, .45);
+  --ui: "Cascadia Mono", Consolas, monospace; --display: "Cascadia Mono", Consolas, monospace; --mono: "Cascadia Mono", Consolas, monospace;
+  --isl-bg: linear-gradient(var(--pink), var(--pink)) 100% 100% / 40px 2px no-repeat, linear-gradient(var(--pink), var(--pink)) 100% 100% / 2px 40px no-repeat,
+    linear-gradient(var(--teal), var(--teal)) 0 100% / 40px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) 0 100% / 2px 40px no-repeat,
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #0D1536, #050918);
+  --isl-shape: 0 0 2px 2px; --isl-card: rgba(34, 211, 238, .06); --isl-card-edge: rgba(34, 211, 238, .3); --isl-card-r: 2px; --isl-page: #070C20; --isl-pop: #0E1738; --isl-pop-r: 2px;
+  --isl-tab-r: 0px; --isl-tab-on: linear-gradient(0deg, rgba(240, 171, 252, .34), transparent 80%); --isl-tab-ink: #F7D4FE; --isl-bub: 2px; --isl-bar: 2px; --isl-send: 2px;
 }
-html[data-lumi-theme="cyberpunk"][data-surface="island"] body { font-family: "Cascadia Mono", Consolas, monospace; }
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .island {
-  background: rgba(2, 6, 14, 0.62); box-shadow: 0 0 22px rgba(0, 240, 255, 0.25);
-}
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .card {
-  border-radius: 0; clip-path: var(--lt-hud-sm); background: rgba(3, 10, 22, 0.75); border-color: rgba(0, 240, 255, 0.28);
-}
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .bub {
-  border-radius: 0; clip-path: var(--lt-hud-sm); background: rgba(2, 12, 24, 0.85); box-shadow: inset 2px 0 0 var(--lt-primary);
-}
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .m.user .bub {
-  box-shadow: inset -2px 0 0 var(--lt-secondary); border-color: rgba(255, 43, 214, 0.45);
-}
+html[data-lumi-theme="cyberpunk"][data-surface="island"] #lumi-bg { opacity: .4; }
 html[data-lumi-theme="cyberpunk"][data-surface="island"] .tab:hover > * { animation: lt-glitch 260ms steps(2, end) 1; }
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .btn:hover { text-shadow: -1px 0 var(--lt-secondary), 1px 0 var(--lt-primary); }
-html[data-lumi-theme="cyberpunk"][data-surface="island"] .pipe-stage {
-  border-radius: 0; border-color: var(--lt-primary); clip-path: var(--lt-hud-sm);
-}
+html[data-lumi-theme="cyberpunk"][data-surface="island"] .bub { box-shadow: inset 2px 0 0 var(--teal); }
+html[data-lumi-theme="cyberpunk"][data-surface="island"] .m.user .bub { box-shadow: inset -2px 0 0 var(--pink); }
+@media (prefers-reduced-motion: reduce) { html[data-lumi-theme="cyberpunk"][data-surface="island"] .tab:hover > * { animation: none; } }

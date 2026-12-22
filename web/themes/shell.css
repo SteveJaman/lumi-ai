@@ -1,0 +1,446 @@
+/* The app's layout, one for every theme: column widths, type sizes, spacing, the sidebar, page
+   headers with art, tabs, cards, the chat and Settings. Lumi's own theme was the only one that
+   had it; now a theme only says what it looks like, through the values below, and can add its
+   own touches in themes/<id>/style.css, which loads after this and wins at equal strength.
+
+   shape    --shape-card --shape-nav --shape-tab --shape-btn --shape-input --shape-composer
+            --shape-send --shape-modal --shape-panel   (corner radii)   --line (border width)
+   cards    --card-bg --card-edge --inner-edge --card-shadow --card-blur --launch-bg
+   sidebar  --side-bg --side-blur --side-edge  --nav-on-bg --nav-on-edge --nav-on-ink --nav-on-shadow
+   tabs     --tab-bg --tab-edge --tab-on-bg --tab-on-edge --tab-on-ink --tab-on-shadow
+   header   --hero-shade --hero-base --hero-blend --hero-ink --hero-sub --hero-shadow --hero-weight
+            --hero-track --hero-btn --hero-btn-ink --hero-cta --hero-cta-ink   --art-filter (scenes on tiles)
+   ground   --sky (how strong the animated background is) --lumi-veil --lumi-veil-chat
+   Sizes stay here: a theme that needs its own spacing breaks the others' alignment. */
+
+html[data-ds][data-surface="web"] {
+  /* spacing, motion, type scale, columns */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --duration-fast: 120ms; --duration-base: 200ms; --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 14px; --fs-4: 15px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px;
+  --lumi-col: 1080px;
+  --lumi-chat-col: 760px;
+  --lumi-gutter: clamp(20px, 4vw, 56px);
+  --page-side: max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2));
+  --chat-side: max(var(--lumi-gutter), calc((100% - var(--lumi-chat-col)) / 2));
+
+  /* shapes */
+  --line: 1px;
+  --shape-card: 16px; --shape-nav: 12px; --shape-tab: 12px; --shape-btn: 8px; --shape-input: 10px;
+  --shape-composer: 22px; --shape-send: 16px; --shape-modal: 20px; --shape-panel: 18px;
+
+  /* surfaces, made from the theme's own colours unless it says otherwise */
+  --halo-a: var(--accent); --halo-b: var(--accent-2);
+  --halo-lumi-a: var(--persona-lumi); --halo-lumi-b: var(--persona-lumi-ice);
+  --lumi-msg: var(--bg-elev);
+  --lumi-msg-user: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+  --lumi-msg-user-ink: var(--text);
+  --lumi-tone: var(--bg-hover);
+  --lumi-tone-hi: color-mix(in srgb, var(--text) 9%, var(--bg-hover));
+  --lumi-glass: var(--bg-elev);
+  --lumi-glass-edge: var(--border);
+  --lumi-veil: color-mix(in srgb, var(--bg) 72%, transparent);
+  --lumi-veil-chat: color-mix(in srgb, var(--bg) 56%, transparent);
+  --lumi-card-lift: var(--ds-shadow);
+  --lumi-float: var(--ds-overlay);
+  --sky: .5;
+  --card-bg: var(--bg-elev); --card-edge: var(--border); --inner-edge: var(--card-edge); --card-shadow: var(--ds-shadow); --card-blur: none;
+  --launch-bg: var(--card-bg);
+  --side-bg: color-mix(in srgb, var(--lumi-glass) 86%, transparent); --side-blur: blur(18px) saturate(1.2); --side-edge: var(--border);
+  --nav-on-bg: var(--accent-bg); --nav-on-edge: transparent; --nav-on-ink: var(--text); --nav-on-shadow: none;
+  --tab-bg: color-mix(in srgb, var(--bg-elev) 80%, transparent); --tab-edge: var(--border-hi);
+  --tab-on-bg: var(--accent-bg); --tab-on-edge: color-mix(in srgb, var(--accent) 75%, transparent); --tab-on-ink: var(--text); --tab-on-shadow: none;
+  --hero-base: var(--bg); --hero-blend: normal;
+  --hero-shade: linear-gradient(90deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 32%, color-mix(in srgb, var(--bg) 8%, transparent) 62%, transparent 80%);
+  --hero-ink: var(--text); --hero-sub: var(--text-dim); --hero-shadow: none; --hero-weight: 700; --hero-track: -.02em;
+  --hero-btn: color-mix(in srgb, var(--bg-elev) 78%, transparent); --hero-btn-ink: var(--text);
+  --hero-cta: var(--accent); --hero-cta-ink: var(--on-accent);
+}
+@media (max-width: 760px) {
+  html[data-ds][data-surface="web"] { --lumi-gutter: 14px; }
+}
+
+/* ── Ground ────────────────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] body { background-color: var(--bg); font-size: var(--fs-3); }
+html[data-lumi-theme][data-ds][data-surface="web"] #lumi-bg { opacity: var(--sky) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .main { background: var(--lumi-veil) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .main { background: var(--lumi-veil-chat) !important; }
+
+/* ── Type ──────────────────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] .page-title { font-size: clamp(26px, 2.4vw, 34px) !important; line-height: 1.1; }
+html[data-lumi-theme][data-ds][data-surface="web"] .page-sub {
+  margin-top: 6px; font-size: var(--fs-3) !important; line-height: 22px; color: var(--text-mute) !important; max-width: 64ch;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-label { text-transform: var(--label-case, none) !important; letter-spacing: var(--label-track, 0) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .home-tile-h, .rh-card h3) {
+  font-size: 16px !important; font-weight: 650 !important; color: var(--text) !important; letter-spacing: var(--card-track, 0) !important; text-transform: var(--ds-head-case) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .rh-card h3) { margin: 0 0 10px !important; }
+
+/* ── Sidebar ───────────────────────────────────────────────────── */
+@media (min-width: 761px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) { --ds-side-w: 248px; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body.ds-collapsed #app-shell .nav-item { border-radius: var(--shape-nav-round, 999px) !important; width: 44px; margin: 0 auto; }
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .sidebar {
+  background: var(--side-bg) !important; border-right: 0 !important;
+  box-shadow: inset calc(-1 * var(--line)) 0 0 var(--side-edge) !important;
+  backdrop-filter: var(--side-blur) !important; -webkit-backdrop-filter: var(--side-blur) !important;
+  padding: 18px 14px !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand { padding: 2px 6px 14px !important; gap: 12px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-logo { width: 40px !important; height: 40px !important; box-shadow: none !important; border-radius: var(--shape-logo, 9px) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-name {
+  font-size: 24px !important; line-height: 1; font-weight: var(--brand-weight, 750) !important; letter-spacing: var(--brand-track, -.01em) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-sub { margin-top: 4px; font-size: 12px !important; color: var(--text-mute); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-label { margin: 18px 12px 6px !important; font-size: var(--fs-1) !important; font-weight: 500 !important; color: var(--text-mute) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-divider { background: transparent; height: 8px; margin: 4px 10px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item {
+  position: relative; min-height: 42px !important; padding: 0 12px !important; gap: 12px !important;
+  border-radius: var(--shape-nav) !important;
+  color: var(--text-dim) !important; font-size: 15px !important; font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item svg { width: 19px !important; height: 19px !important; opacity: .78; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item:hover { background: var(--lumi-tone) !important; color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item.active {
+  color: var(--nav-on-ink) !important; font-weight: 600; background: var(--nav-on-bg) !important;
+  box-shadow: var(--nav-on-shadow) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item.active svg { color: var(--nav-on-icon, var(--accent)) !important; opacity: 1; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more { margin-top: 6px; color: var(--text-mute) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-label { margin: 12px 12px 4px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-item { min-height: 34px !important; font-size: 13.5px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .ds-collapse:hover { background: var(--lumi-tone); }
+/* the foot: one status card and one row for you */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .sidebar-footer { border-top: 0 !important; box-shadow: 0 -1px 0 var(--lumi-glass-edge); padding-top: 12px; }
+@media (min-width: 761px) { html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar .sidebar-footer { background: var(--side-foot, var(--bg-elev)); } }
+@media (max-width: 760px) { html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar .sidebar-footer { background: transparent; } }
+html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar-footer { display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -1px 0 var(--border); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-link svg { opacity: .6; }
+@media (min-width: 901px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills {
+    display: grid !important; grid-template-columns: 1fr 1fr 1fr; gap: 6px 8px; padding: 10px 12px !important; margin: 0;
+    border: 1px solid var(--border-hi); border-radius: var(--shape-nav); background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills > :not(.pill) { grid-column: 1 / -1; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .status-pills .pill {
+    padding: 0 !important; background: none !important; border: 0 !important; font-size: 12px; color: var(--text-mute); gap: 6px;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip {
+    display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 0; background: none !important; border: 0 !important;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-row { display: contents; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me { flex: 1; min-width: 0; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me__sub { display: none; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-tools { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; order: 1; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .user-tools .github-link { display: none !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip :is(.user-row, .user-tools) .btn-sm {
+    width: 32px; height: 32px; justify-content: center; font-size: 16px; background: none !important; border-color: transparent !important;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip .user-signout { order: 2; }
+}
+
+/* ── Page: one centred column, the header aligned with it ──────── */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header {
+  border-bottom: 0 !important; padding: 28px var(--page-side) 8px !important; align-items: flex-end; gap: 16px 24px;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-scroll { padding: 24px var(--page-side) 72px !important; scrollbar-width: thin; scrollbar-color: var(--lumi-tone-hi) transparent; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-scroll > * { max-width: none; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-scroll > * + * { margin-top: 32px; }
+
+/* the art runs edge to edge and fades into the page */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner {
+  margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; align-items: flex-end;
+  min-height: clamp(190px, 30vh, 300px) !important; padding: 28px var(--page-side) 30px !important;
+  background: var(--hero-base) var(--banner) 70% 32% / cover no-repeat !important; background-blend-mode: var(--hero-blend) !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent); mask-image: linear-gradient(to bottom, #000 84%, transparent);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before { background: var(--hero-shade) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title {
+  font-size: clamp(30px, 3.4vw, 46px) !important; line-height: 1.08 !important; font-weight: var(--hero-weight) !important;
+  letter-spacing: var(--hero-track) !important; color: var(--hero-ink) !important; text-shadow: var(--hero-shadow) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-sub { color: var(--hero-sub) !important; font-size: 15px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
+  min-height: clamp(200px, 32vh, 310px) !important; padding: 28px var(--page-side) 40px !important; background-position: 70% 30% !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .dashboard-chat {
+  background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important;
+}
+.dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page > .page-header.has-banner + .section-strip { margin-top: -18px; position: relative; z-index: 2; padding-bottom: 6px; }
+
+/* the destination's tabs */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip {
+  border-bottom: 0; background: transparent; gap: 8px; scrollbar-width: none; padding: 14px var(--page-side) 0;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .section-strip { padding-left: var(--chat-side); padding-right: var(--chat-side); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item {
+  padding: 8px 18px !important; border: var(--line) solid var(--tab-edge); border-radius: var(--shape-tab) !important;
+  background: var(--tab-bg); color: var(--text-dim); font-size: 13.5px; font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item:hover { background: var(--lumi-tone); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item.active {
+  background: var(--tab-on-bg) !important; border-color: var(--tab-on-edge); color: var(--tab-on-ink) !important; box-shadow: var(--tab-on-shadow);
+}
+
+/* ── Cards ─────────────────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .rh-card, .jb-card, .cp-card, .integration-card, .models-section, .shell-more-card) {
+  background: var(--card-bg) !important; border: var(--line) solid var(--card-edge) !important;
+  border-radius: var(--shape-card) !important; box-shadow: var(--card-shadow) !important;
+  backdrop-filter: var(--card-blur) !important; -webkit-backdrop-filter: var(--card-blur) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.diag, .stat-card, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div, .jb-row, .pl-stage) {
+  background: var(--bg-elev) !important; border: var(--line) solid var(--inner-edge) !important;
+  border-radius: var(--shape-card) !important; box-shadow: var(--lumi-card-lift) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card {
+  background: var(--launch-bg) !important; border: var(--line) solid var(--card-edge) !important;
+  border-radius: var(--shape-card) !important; box-shadow: var(--card-shadow) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card img { aspect-ratio: 2.4; object-position: 50% 22%; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-body h3 { font-size: 17px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-go { min-height: 38px; border-radius: var(--shape-btn); border: 1px solid var(--border); background: var(--bg-hover); font-size: 13.5px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-go { border-radius: var(--shape-go, var(--shape-btn)); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-go:hover { background: var(--lumi-tone-hi); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go:hover { background: var(--accent); filter: brightness(.94); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card, .rh-card, .jb-card, .cp-card) { padding: 22px 24px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .jb-row + .jb-row { margin-top: 8px; }
+/* the scenes on tiles and cards take the header art's treatment; portraits keep their colours */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile-art, .shell-launch:not(.is-studio) .shell-launch-card img, .shell-more-card img, .chat-hero-art, .rail-tile img) { filter: var(--art-filter, none); }
+/* cut corners, for the themes that have them */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile, .rail-card, .cast-card, .shell-more-card, .shell-launch-card, .settings-sidebar) { clip-path: var(--ds-clip-card); }
+/* cards inside cards drop to an inset tone instead of stacking outlines */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .rh-card, .jb-card, .cp-card, .settings-group__card) :is(.card, .act-card, .stat-card, .act-drop) {
+  background: var(--bg-inset) !important; box-shadow: none !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-drop { border: 1px dashed var(--border-hi); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-appr { border-top: 1px solid var(--border); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-result { box-shadow: inset 3px 0 0 var(--success, #3a9) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-result.bad { box-shadow: inset 3px 0 0 var(--warn, #c63) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .stat-value { font-size: var(--fs-6) !important; font-variant-numeric: tabular-nums; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-bar { background: var(--lumi-tone-hi); }
+
+/* ── Home: the cast up top, then the live cards in a grid ──────── */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; margin-bottom: 16px;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > :not(.act-card),
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-result,
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card:first-child,
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card.hx { grid-column: 1 / -1; }   /* Agent activity and Holodex span the row */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act-row { gap: 16px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast { gap: 12px; padding-bottom: 4px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card { min-height: 72px; padding: 12px 14px; transition: background-color var(--duration-base) var(--ease-standard); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card .ps-av { border-width: 0; }
+
+/* ── Buttons ───────────────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] .btn {
+  border: var(--line) solid var(--border) !important; background: var(--bg-hover) !important; color: var(--text) !important;
+  border-radius: var(--shape-btn) !important; font-weight: 500 !important;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] .btn:hover { background: var(--lumi-tone-hi) !important; border-color: var(--border-hi) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: translateY(1px); }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn-ghost { color: var(--text-dim) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn-ghost:hover { color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn-danger { color: var(--error-text, var(--error)) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn-primary { background: var(--accent) !important; border-color: transparent !important; color: var(--on-accent) !important; font-weight: 600 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .btn-primary:hover { background: var(--accent) !important; filter: brightness(.94); box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
+
+/* ── Inputs ────────────────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.input, .select, .textarea, input[type="text"], input[type="search"], input[type="password"],
+  input[type="number"], input[type="email"], input[type="url"], input[type="date"], input[type="time"], input:not([type]), select, textarea):not(.chat-input *):not(.ds-bare) {
+  background: var(--bg-inset) !important; border: var(--line) solid var(--border) !important; border-radius: var(--shape-input) !important;
+  transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.input, .select, .textarea, input, select, textarea):not(.chat-input *):not(.ds-bare):hover { border-color: var(--border-hi) !important; }
+
+/* focus is always visible, never only a glow */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :focus-visible,
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices, .qc-panel, .gx-dock) :focus-visible {
+  outline: 1.5px solid var(--halo-a) !important; outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--halo-b) 16%, transparent), 0 0 18px -4px color-mix(in srgb, var(--halo-b) 55%, transparent) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
+
+/* ── Badges, chips, tabs, tables ───────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router, .jb-pill, .rh-ro) {
+  border: 0 !important; background: var(--lumi-tone) !important; color: var(--text-dim) !important; font-weight: 500 !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .jb-tabs, .hx-tabs, .settings-tabs) { background: var(--lumi-tone); border-radius: var(--shape-tab); padding: 4px; gap: 2px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .jb-tabs, .hx-tabs, .settings-tabs) > :is(button, a) { border-radius: calc(var(--shape-tab) * .75); border-color: transparent; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .hx-tab.on { background: var(--bg-elev); border-color: transparent; box-shadow: var(--lumi-card-lift); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.rh-t, .memory-table) th { background: var(--bg-elev) !important; color: var(--text-mute) !important; font-weight: 500 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.rh-t, .memory-table) tbody tr:hover td { background: var(--lumi-tone); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .rh-tw { border: 0; background: var(--bg-elev); }
+
+/* ── Floating layers ───────────────────────────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] :is(#app-shell .modal, #app-shell .notices-panel, #app-shell .pf-modal, #app-shell .qc-panel,
+  #app-shell .sticker-picker, #app-shell .gx-item, #app-shell .qa-drawer, .modal, .notices-panel, .pf-modal, .qc-panel, .gx-item, .qa-drawer) {
+  background: var(--lumi-glass) !important; background-image: none !important;
+  border: var(--line) solid var(--lumi-glass-edge) !important; box-shadow: var(--lumi-float) !important;
+  backdrop-filter: blur(24px) saturate(1.2) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices-panel, .pf-modal, .qc-panel) { border-radius: var(--shape-modal) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .qa-drawer { border-width: 0 0 0 1px !important; border-radius: 0 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) { background: var(--bg-elev) !important; border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .gx-main { box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--accent) 55%, rgba(0, 0, 0, .5)); }
+
+/* ── Chat: one reading column, ~72ch lines ─────────────────────── */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll { padding: 32px var(--chat-side) 24px; gap: 20px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.chat-status, .duo-bar, .chat-attachments) { padding-left: var(--chat-side); padding-right: var(--chat-side); }
+html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .chat-status { padding-right: max(86px, calc((100% - var(--lumi-chat-col)) / 2)); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-bar { padding-top: 14px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-bubble {
+  background: var(--lumi-msg) !important; border: var(--line) solid var(--msg-edge, transparent) !important; box-shadow: var(--lumi-card-lift) !important;
+  color: var(--text) !important; font-size: var(--fs-4); line-height: 1.62; max-width: 72ch; padding: 11px 16px !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble {
+  background: var(--lumi-msg-user) !important; color: var(--lumi-msg-user-ink) !important; border-color: var(--msg-user-edge, transparent) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.system .msg-bubble {
+  background: transparent !important; box-shadow: none !important; border-color: transparent !important; color: var(--text-mute) !important;
+  font-family: var(--font-sans) !important; font-size: var(--fs-2);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.from-shadow .msg-bubble { background: color-mix(in srgb, var(--persona-lux) 8%, var(--lumi-msg)) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.from-persona .msg-bubble { background: color-mix(in srgb, var(--persona) 8%, var(--lumi-msg)) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-name { font-size: var(--fs-1); font-weight: 600; color: var(--text-mute); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.from-shadow .msg-name { color: var(--persona-lux-rose); }
+html[data-lumi-theme][data-ds][data-surface="web"][data-theme="light"] #app-shell .chat-scroll .msg.from-shadow .msg-name { color: #B4283A; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { width: 36px; height: 36px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant:not(.from-shadow):not(.from-persona) .msg-avatar {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--halo-lumi-a), 0 0 18px 0 color-mix(in srgb, var(--halo-lumi-b) 45%, transparent) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.from-shadow .msg-avatar {
+  border: 0 !important; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--persona-lux), 0 0 18px 0 color-mix(in srgb, var(--persona-lux-rose) 40%, transparent) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg:not(.msg-static) { animation: lumi-arrive var(--duration-slow) var(--ease-out) both; }
+@keyframes lumi-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .thinking-bubble { background: var(--lumi-msg) !important; color: var(--text-mute); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-jump {
+  background: var(--lumi-glass); border: 1px solid var(--lumi-glass-edge); color: var(--text); box-shadow: var(--lumi-float);
+  backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important;
+}
+/* who's in the chat */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-seg { border: 0; background: var(--lumi-tone); padding: 3px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-seg button { color: var(--text-dim); transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-bar[data-mode="duo"] .duo-seg button[aria-pressed="true"] { background: linear-gradient(90deg, var(--persona-lumi), var(--persona-lux)); color: #160A12; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.duo-talk, .duo-voices, .duo-bar select) { border: 0; background: var(--lumi-tone); color: var(--text); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .duo-note { color: var(--text-mute); }
+/* chips by the composer: plain text until touched */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-status { gap: 6px; padding-top: 8px; padding-bottom: 10px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-status .mode-chip {
+  background: transparent !important; color: var(--text-mute) !important; padding: 4px 10px !important; font-size: var(--fs-1) !important;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-status .mode-chip:hover { background: var(--lumi-tone) !important; color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-status .mode-chip.agent { color: var(--accent) !important; background: var(--accent-bg) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .mood-chip { color: var(--text-mute); font-size: var(--fs-1); }
+/* the composer floats */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input {
+  margin: 0 var(--chat-side) 24px !important; padding: 8px 8px 8px 10px !important; gap: 6px;
+  background: var(--lumi-glass) !important; border: var(--line) solid var(--composer-edge, var(--lumi-glass-edge)) !important;
+  border-radius: var(--shape-composer) !important; box-shadow: var(--lumi-float) !important;
+  backdrop-filter: blur(24px) saturate(1.2) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2) !important;
+  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input:focus-within {
+  border-color: color-mix(in srgb, var(--halo-a) 55%, transparent) !important;
+  box-shadow: var(--lumi-float), 0 0 0 4px color-mix(in srgb, var(--halo-b) 12%, transparent), 0 0 28px -6px color-mix(in srgb, var(--halo-b) 40%, transparent) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input textarea { font-size: var(--fs-4) !important; color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input :focus-visible { box-shadow: none !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input textarea:focus-visible { outline: none !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-attach-btn { border: 0; background: transparent; border-radius: calc(var(--shape-send) * .875); color: var(--text-mute); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-attach-btn:hover { background: var(--lumi-tone); color: var(--text); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #chat-send { border-radius: var(--shape-send) !important; min-height: 40px; padding: 0 18px; }
+
+/* ── Settings: the sections in a floating card, the form beside it ─ */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-page .page-header.has-banner,
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 38% !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 252px minmax(0, 1fr); gap: 22px; padding: 10px var(--page-side) 0; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar {
+  align-self: start; max-height: calc(100% - 16px); margin-bottom: 16px; padding: 12px !important;
+  border: var(--line) solid var(--panel-edge, var(--border-hi)) !important; border-radius: var(--shape-panel) !important;
+  background: var(--panel-bg, color-mix(in srgb, var(--bg-elev) 74%, transparent)) !important; box-shadow: var(--panel-shadow, none);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group {
+  display: flex; align-items: center; gap: 8px; margin: 12px 6px 6px !important; padding: 0 !important;
+  font-size: 12px !important; font-weight: 700 !important; color: var(--text-mute) !important;
+  text-transform: var(--label-case, none) !important; letter-spacing: var(--label-track, 0) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group:first-child { margin-top: 2px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group::before { content: ""; width: 6px; height: 6px; border-radius: var(--shape-dot, 50%); background: var(--accent); box-shadow: var(--dot-glow, none); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-item {
+  display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 8px 12px !important;
+  border: var(--line) solid transparent; border-radius: min(var(--shape-nav), 19px) !important; font-size: 14px !important; color: var(--text-dim) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-item:hover { background: var(--bg-hover) !important; color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-item.active {
+  color: var(--nav-on-ink) !important; border-color: var(--nav-on-edge) !important; background: var(--nav-on-bg) !important; box-shadow: var(--setnav-on-shadow, var(--nav-on-shadow));
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-item.active svg { color: var(--nav-on-icon, var(--accent)); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-link { color: var(--text-mute) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-main { background: transparent !important; padding: 6px 4px 40px 0 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-fields { max-width: 860px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-head { margin: 4px 0 18px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-head__title { font-size: 26px !important; font-weight: var(--hero-weight) !important; letter-spacing: var(--hero-track) !important; color: var(--text) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-head__desc { color: var(--text-dim) !important; font-size: 14px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-group { margin-bottom: 22px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-group__title { font-size: 15px !important; font-weight: 650 !important; color: var(--text) !important; text-transform: var(--ds-head-case) !important; letter-spacing: var(--card-track, 0) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-group__card { padding: 20px 22px !important; }
+
+/* ── Status colours that read on light and dark: the hue pulled toward the theme's own ink ── */
+html[data-lumi-theme][data-ds][data-surface="web"] .lumi-privacy.is-local { color: color-mix(in srgb, #12B76A 45%, var(--text)); border-color: color-mix(in srgb, #12B76A 60%, var(--text)); }
+html[data-lumi-theme][data-ds][data-surface="web"] .act-k-done { color: color-mix(in srgb, #12B76A 45%, var(--text)) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .hx-line.live { color: color-mix(in srgb, #EF4444 60%, var(--text)) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.hx-count, .hx-badge.live) { background: #C92A2A !important; color: #FFFFFF !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .hx-chip.on { color: var(--on-accent) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] .vts-fallback-slot[data-who="lux"] .vts-fallback-name { color: color-mix(in srgb, #E5344B 60%, var(--text)); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-av { color: #1B1033; }
+
+/* ── Narrow windows ────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-logo { width: 34px !important; height: 34px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .brand-name { font-size: 16px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-item { min-height: 38px !important; font-size: 14px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .nav-more-list .nav-item { min-height: 34px !important; font-size: 13.5px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner { min-height: clamp(150px, 20vw, 196px) !important; padding: 24px var(--page-side) 24px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: clamp(26px, 2.6vw, 34px) !important; line-height: 1.1 !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item { padding: 7px 12px !important; font-size: var(--fs-2); }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 1fr; gap: 12px; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar { max-height: none; flex-direction: row !important; flex-wrap: wrap; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group { width: 100%; }
+}
+
+/* ── Phones ────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-title { font-size: var(--fs-6) !important; line-height: 30px; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-input { margin: 0 10px 10px !important; border-radius: min(var(--shape-composer), 18px) !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll { padding: 18px 10px; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .chat-status { padding-right: 8px; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .sidebar { padding: 8px 12px !important; box-shadow: inset 0 calc(-1 * var(--line)) 0 var(--side-edge) !important; }
+}
+@media (max-width: 600px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before { background-size: 170% 100% !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner { min-height: 180px !important; padding: 18px var(--page-side) 26px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner { align-items: flex-start; flex-direction: column; justify-content: flex-end; gap: 12px; }
+}
+
+/* ── Motion only in answer to you; none at all when asked ──────── */
+@media (prefers-reduced-motion: reduce) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg { animation: none; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.nav-item, .btn, .chat-input, .section-strip-item, .cast-card, .duo-seg button, .mode-chip, .shell-launch-card, .chat-hero-art, .home-tile) { transition: none !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: none; }
+}

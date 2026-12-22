@@ -1,9 +1,9 @@
 {
   "id": "sakura",
   "name": "Sakura",
-  "description": "Spring petals: blush pink and plum on warm white, gentle and calm.",
+  "description": "Petals on washi: petal-cut panels, Mincho titles and the art fading into blush paper.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": false,
   "ds": true,
   "mode": "light",
@@ -19,7 +19,7 @@
     "petal": "#FFB7DD"
   },
   "fonts": {
-    "display": "\"Yu Gothic UI\", \"Segoe UI Variable Display\", \"Segoe UI\", sans-serif",
+    "display": "\"Yu Mincho\", \"Hiragino Mincho ProN\", \"Yu Gothic UI\", \"Segoe UI\", serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },

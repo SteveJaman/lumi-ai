@@ -1,9 +1,9 @@
 {
   "id": "arena",
   "name": "Arena",
-  "description": "Gaming, inspired by Opera GX: black glass, neon red, cut corners and a glow on everything you can press.",
+  "description": "Match point: black glass with cut corners lit red, slanted tabs, capitals and the art burned to one red.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": true,
   "ds": true,
   "mode": "dark",

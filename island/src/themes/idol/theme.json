@@ -1,9 +1,9 @@
 {
   "id": "idol",
   "name": "Idol Stage",
-  "description": "VTuber idol energy, inspired by Hololive: sky blue, stage pink, star sparkles and soft round shapes.",
+  "description": "Opening night: white cards with a ribbon on top, sky blue into stage pink, stars and round shapes.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": false,
   "ds": true,
   "mode": "light",

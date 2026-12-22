@@ -1,32 +1,55 @@
-/* Midnight: Clean, in the dark, with a faint teal glow. Easy on the eyes at 2 AM.
-   Tokens only; the look comes from themes/ds.css (the design system). */
+/* Midnight: moonlight on true black. Nothing is filled: thin outlines, thin large type, pills,
+   and the page art in one moonlit blue. For 2 AM and OLED screens.
+   Sizes come from themes/shell.css; this file is only the look. */
 
 html[data-lumi-theme="midnight"][data-surface="web"],
 html[data-lumi-theme="midnight"][data-surface="web"][data-theme] {
-  --bg: #090B0E;
-  --bg-elev: #101318;
-  --bg-inset: #181C22;
-  --bg-hover: #1F242C;
-  --border: #262B33;
-  --border-hi: #363D47;
-  --text: #E8EBEF;
-  --text-dim: #C3CAD2;
-  --text-mute: #9AA3AE;
-  --accent: #2DD4BF;
-  --accent-hi: #5EEAD4;
-  --accent-bg: rgba(45, 212, 191, .12);
-  --on-accent: #04201B;
+  --bg: #000000;
+  --bg-elev: #0A0C14;
+  --bg-inset: #11141F;
+  --bg-hover: #1A1F2E;
+  --border: #232A3D;
+  --border-hi: #3A4460;
+  --text: #E9EDFA;
+  --text-dim: #C2CAE0;
+  --text-mute: #97A1BD;
+  --accent: #A6B8FF;
+  --accent-hi: #CBD6FF;
+  --accent-bg: rgba(166, 184, 255, .12);
+  --on-accent: #0A1130;
   --live: #EF4444;
-  --accent-2: #5EEAD4;
-  --accent-2-hi: #5EEAD4;
-  --accent-2-bg: rgba(45, 212, 191, .12);
+  --accent-2: #CBD6FF;
+  --accent-2-hi: #CBD6FF;
+  --accent-2-bg: rgba(166, 184, 255, .12);
 }
 
 html[data-lumi-theme="midnight"][data-surface="web"] { color-scheme: dark; }
 
 html[data-lumi-theme="midnight"][data-surface="web"] {
-  --ds-pattern: radial-gradient(900px 340px at 70% -140px, rgba(45, 212, 191, .10), transparent);
-  --ds-shadow: none;
-  --ds-overlay: 0 16px 40px rgba(0, 0, 0, .5);
+  --r-sm: 12px; --r-md: 999px; --r-lg: 22px; --ds-bubble: 22px;
+  --shape-card: 22px; --shape-nav: 999px; --shape-tab: 999px; --shape-btn: 999px; --shape-input: 12px;
+  --shape-composer: 30px; --shape-send: 999px; --shape-modal: 24px; --shape-panel: 22px; --shape-logo: 50%;
+  --ds-shadow: none; --ds-overlay: 0 0 0 1px rgba(166, 184, 255, .10), 0 24px 60px rgba(0, 0, 0, .9);
+  --ds-head-weight: 400; --ds-pattern: none; --sky: 1;
+  --card-bg: rgba(166, 184, 255, .035); --card-edge: rgba(166, 184, 255, .17);
+  --side-bg: rgba(0, 0, 0, .55); --side-foot: #000000; --side-blur: none; --side-edge: rgba(166, 184, 255, .12);
+  --nav-on-bg: transparent; --nav-on-shadow: inset 0 0 0 1px rgba(166, 184, 255, .6);
+  --tab-bg: transparent; --tab-edge: rgba(166, 184, 255, .2); --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: var(--on-accent);
+  --panel-bg: rgba(0, 0, 0, .5); --panel-edge: rgba(166, 184, 255, .17);
+  --lumi-veil: rgba(0, 0, 0, .28); --lumi-veil-chat: rgba(0, 0, 0, .28);
+  --hero-base: #33427F; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.7) brightness(.85); --hero-weight: 300; --hero-track: -.03em;
+  --lumi-msg: rgba(166, 184, 255, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(166, 184, 255, .55);
+  --brand-weight: 300; --brand-track: .01em;
 }
 
+html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .home-tile-h, .rh-card h3) { font-weight: 500 !important; }
+html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
+html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
+
+/* On the Island (island.css has the layout). */
+html[data-lumi-theme="midnight"][data-surface="island"] {
+  --bg: rgba(0, 0, 0, .97); --text: #E9EDFA; --dim: #C2CAE0; --mute: #97A1BD; --teal: #A6B8FF; --ice: #E4EAFF; --pink: #CBD6FF; --violet: #A6B8FF; --ink: #0A1130;
+  --line: rgba(166, 184, 255, .14); --line-hi: rgba(166, 184, 255, .28);
+  --isl-bg: radial-gradient(90% 40% at 85% 0%, rgba(166, 184, 255, .13), transparent 70%), #000; --isl-card: transparent; --isl-card-edge: rgba(166, 184, 255, .2); --isl-card-r: 20px;
+  --isl-page: #000; --isl-pop: #0A0C14; --isl-pop-r: 18px; --isl-tab-r: 999px; --isl-tab-on: rgba(166, 184, 255, .2); --isl-bub: 18px; --isl-bar: 24px; --isl-send: 999px;
+}

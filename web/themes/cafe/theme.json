@@ -1,9 +1,9 @@
 {
   "id": "cafe",
   "name": "Lo-fi Café",
-  "description": "Cozy study corner: oat paper, coffee brown and a serif for headings.",
+  "description": "The menu on the table: ruled cards, folder tabs, a serif for titles and the art in sepia.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": false,
   "ds": true,
   "mode": "light",

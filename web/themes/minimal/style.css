@@ -1,11 +1,12 @@
-/* Clean: The default: quiet white cards on soft gray, one teal accent. Light or dark.
-   Tokens only; the look comes from themes/ds.css (the design system). */
+/* Clean: paper and ink. White sheets with hairlines and no shadows, the page art in black and
+   white, underlined tabs, her replies as plain text on the page. Teal is the only colour.
+   Light or dark. Sizes come from themes/shell.css; this file is only the look. */
 
 html[data-lumi-theme="minimal"][data-surface="web"],
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="light"] {
-  --bg: #F6F7F9;
+  --bg: #FFFFFF;
   --bg-elev: #FFFFFF;
-  --bg-inset: #F1F3F5;
+  --bg-inset: #F7F8F9;
   --bg-hover: #EBEEF1;
   --border: #E3E6EA;
   --border-hi: #CBD1D8;
@@ -23,9 +24,9 @@ html[data-lumi-theme="minimal"][data-surface="web"][data-theme="light"] {
 }
 
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] {
-  --bg: #0B0D10;
-  --bg-elev: #12151A;
-  --bg-inset: #181C22;
+  --bg: #121316;
+  --bg-elev: #17191D;
+  --bg-inset: #1C1F24;
   --bg-hover: #1F242C;
   --border: #262B33;
   --border-hi: #363D47;
@@ -46,7 +47,33 @@ html[data-lumi-theme="minimal"][data-surface="web"] { color-scheme: light; }
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] { color-scheme: dark; }
 
 html[data-lumi-theme="minimal"][data-surface="web"] {
-  --ds-pattern: radial-gradient(1100px 380px at 60% -180px, color-mix(in srgb, var(--accent) 9%, transparent), transparent);
-  --ds-pattern-size: auto;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --ds-bubble: 18px;
+  --shape-card: 10px; --shape-nav: 8px; --shape-tab: 0px; --shape-btn: 8px; --shape-input: 8px;
+  --shape-composer: 14px; --shape-send: 9px; --shape-modal: 14px; --shape-panel: 10px;
+  --ds-shadow: none; --ds-overlay: 0 12px 32px -12px rgba(15, 20, 25, .22);
+  --ds-pattern: none; --sky: .22;
+  --side-bg: var(--bg-elev); --side-blur: none;
+  --nav-on-bg: var(--bg-hover); --nav-on-shadow: none;
+  --tab-bg: transparent; --tab-edge: transparent; --tab-on-bg: transparent; --tab-on-edge: transparent;
+  --tab-on-shadow: inset 0 -2px 0 var(--accent);
+  --panel-bg: var(--bg-elev); --panel-edge: var(--border);
+  --hero-base: #8C939B; --hero-blend: luminosity; --art-filter: grayscale(1); --hero-weight: 600; --hero-track: -.035em;
+  --hero-shade: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 84%, transparent) 34%, color-mix(in srgb, var(--bg) 18%, transparent) 68%, transparent);
+  --lumi-msg: transparent; --lumi-msg-user: var(--bg-hover);
+  --brand-weight: 650; --brand-track: -.03em;
 }
 
+/* her replies are text on the page, not a bubble */
+html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant .msg-bubble { background: transparent !important; box-shadow: none !important; padding-left: 4px !important; }
+html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item:hover { background: transparent; border-color: transparent; box-shadow: inset 0 -2px 0 var(--border-hi); }
+html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item.active:hover { box-shadow: var(--tab-on-shadow); }
+
+/* On the Island (island.css has the layout). */
+html[data-lumi-theme="minimal"][data-surface="island"] {
+  --bg: rgba(22, 24, 28, .96); --text: #F4F5F6; --dim: #C2C7CD; --mute: #9BA2AA; --teal: #5EEAD4; --ice: #5EEAD4; --pink: #C2C7CD; --ink: #04201B;
+  --line: rgba(255, 255, 255, .11); --line-hi: rgba(255, 255, 255, .2);
+  --halo: #C9CED4; --isl-bg: #17191D; --isl-shape: 0 0 16px 16px; --isl-card: transparent; --isl-card-edge: rgba(255, 255, 255, .13); --isl-card-r: 10px;
+  --isl-page: #17191D; --isl-pop: #1F2227; --isl-pop-r: 10px; --isl-tab-r: 0px; --isl-tab-on: linear-gradient(var(--teal), var(--teal)) 50% 100% / calc(100% - 18px) 2px no-repeat;
+  --isl-bub: 12px; --isl-bar: 14px; --isl-send: 9px;
+}
+html[data-lumi-theme="minimal"][data-surface="island"] .bub:not(.user .bub) { background: transparent; border-color: transparent; }

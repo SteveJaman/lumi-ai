@@ -1,5 +1,6 @@
-/* Arena: Gaming, inspired by Opera GX: black glass, neon red, cut corners and a glow on everything you can press.
-   Tokens only; the look comes from themes/ds.css (the design system). */
+/* Arena: match point. Black glass cut at the corners with the cut edges lit red, slanted tabs,
+   all-caps Bahnschrift, and the page art burned to one red.
+   Sizes come from themes/shell.css; this file is only the look. */
 
 html[data-lumi-theme="arena"][data-surface="web"],
 html[data-lumi-theme="arena"][data-surface="web"][data-theme] {
@@ -25,24 +26,43 @@ html[data-lumi-theme="arena"][data-surface="web"][data-theme] {
 html[data-lumi-theme="arena"][data-surface="web"] { color-scheme: dark; }
 
 html[data-lumi-theme="arena"][data-surface="web"] {
-  --r-sm: 0px;
-  --r-md: 0px;
-  --r-lg: 0px;
-  --ds-bubble: 2px;
+  --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --ds-bubble: 2px;
+  --shape-card: 0px; --shape-nav: 0px; --shape-tab: 0px; --shape-btn: 0px; --shape-input: 0px;
+  --shape-composer: 0px; --shape-send: 0px; --shape-modal: 0px; --shape-panel: 0px; --shape-nav-round: 0px; --shape-logo: 0px; --shape-dot: 0px;
   --ds-clip: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  --ds-clip-card: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  --ds-glow: 0 0 18px rgba(255, 46, 91, .45);
-  --ds-shadow: inset 0 0 0 1px rgba(255, 46, 91, .08);
-  --ds-overlay: 0 0 0 1px #3A2533, 0 18px 40px rgba(0, 0, 0, .6);
-  --ds-head-weight: 700;
-  --ds-head-case: uppercase;
-  --ds-head-track: .06em;
+  --ds-clip-card: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  --cut: linear-gradient(135deg, var(--accent) 0 13px, transparent 13.5px), linear-gradient(-45deg, var(--accent) 0 13px, transparent 13.5px);
+  --ds-glow: 0 0 18px rgba(255, 46, 91, .45); --ds-shadow: none; --ds-overlay: 0 0 0 1px #5A2A3B, 0 18px 40px rgba(0, 0, 0, .7);
+  --ds-head-weight: 700; --ds-head-case: uppercase; --ds-head-track: .05em; --card-track: .05em; --label-case: uppercase; --label-track: .1em;
   --font-display: "Bahnschrift SemiBold", Bahnschrift, "Segoe UI", sans-serif;
-  --ds-pattern: linear-gradient(rgba(255, 46, 91, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 46, 91, .05) 1px, transparent 1px);
-  --ds-pattern-size: 32px 32px;
+  --ds-pattern: repeating-linear-gradient(-55deg, rgba(255, 46, 91, .05) 0 2px, transparent 2px 14px); --sky: .85;
+  --card-bg: var(--cut), linear-gradient(180deg, rgba(38, 20, 29, .94), rgba(18, 13, 20, .94)); --card-edge: #46202F;
+  --side-bg: linear-gradient(180deg, #1A0E15, #0B090D 60%); --side-blur: none; --side-edge: var(--accent); --side-foot: #0D0A0F;
+  --nav-on-bg: linear-gradient(90deg, var(--accent), #A3133A); --nav-on-ink: #FFFFFF; --nav-on-icon: #FFFFFF;
+  --tab-bg: #211720; --tab-edge: transparent; --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: #14060A;
+  --panel-bg: var(--cut), #140E15; --panel-edge: #46202F;
+  --hero-base: #B3123C; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(300deg) saturate(5) brightness(.8); --hero-weight: 700; --hero-track: .03em; --hero-ink: #FFFFFF; --hero-sub: #F0D5DD;
+  --hero-shade: linear-gradient(112deg, #0B090D 0 26%, rgba(11, 9, 13, .82) 26.2% 40%, rgba(11, 9, 13, .28) 40.2% 58%, transparent 58.2%);
+  --lumi-msg: #1B141E; --lumi-msg-user: #43172A; --brand-weight: 700; --brand-track: .06em;
 }
 
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .section-strip-item { clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .section-strip-item,
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .nav-item,
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] .btn { font-family: var(--font-display) !important; }
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] .btn-primary { text-transform: uppercase !important; letter-spacing: .05em !important; }
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .brand-name { text-transform: uppercase !important; }
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: inset -3px 0 0 var(--accent) !important; }
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; clip-path: polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%); }
 
-/* Arena: a neon bar on the active page, all-caps labels */
-html[data-lumi-theme="arena"][data-surface="web"] .nav-item.active { box-shadow: inset 3px 0 0 var(--accent) !important; }
-html[data-lumi-theme="arena"][data-surface="web"] :is(.nav-label, .btn-primary) { font-family: var(--font-display) !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
+/* On the Island (island.css has the layout). */
+html[data-lumi-theme="arena"][data-surface="island"] {
+  --bg: rgba(11, 9, 13, .97); --text: #F3EEF5; --dim: #D3C5D8; --mute: #B8A8BE; --teal: #FF5C7E; --ice: #FF8A5C; --pink: #FF2E5B; --violet: #A97BFF; --ink: #14060A;
+  --line: rgba(255, 46, 91, .24); --line-hi: rgba(255, 46, 91, .5); --display: Bahnschrift, "Segoe UI", sans-serif;
+  --isl-bg: linear-gradient(-45deg, var(--pink) 0 14px, transparent 14.5px), repeating-linear-gradient(-55deg, rgba(255, 46, 91, .045) 0 2px, transparent 2px 14px), linear-gradient(180deg, #1D0F17, #0B090D 60%);
+  --isl-shape: 0; --isl-card: #1B121A; --isl-card-edge: #46202F; --isl-card-r: 0px; --isl-page: #0F0B11; --isl-pop: #1B121A; --isl-pop-r: 0px;
+  --isl-tab-r: 0px; --isl-tab-on: #FF2E5B; --isl-tab-ink: #14060A; --isl-bub: 2px; --isl-bar: 0px; --isl-send: 0px;
+}
+html[data-lumi-theme="arena"][data-surface="island"] body .island.open { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); }
+html[data-lumi-theme="arena"][data-surface="island"] .island.open .hdr .tabs .tab { clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html[data-lumi-theme="arena"][data-surface="island"] .m.user .bub { box-shadow: inset -3px 0 0 var(--pink); }

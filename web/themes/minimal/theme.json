@@ -1,16 +1,16 @@
 {
   "id": "minimal",
   "name": "Clean",
-  "description": "The default: quiet white cards on soft gray, one teal accent. Light or dark.",
+  "description": "Paper and ink: white sheets, hairlines, black and white art, one teal accent. Light or dark.",
   "author": "Lumi",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "dark": false,
   "ds": true,
   "palette": {
     "primary": "#0F766E",
     "secondary": "#5EEAD4",
     "accent": "#0F766E",
-    "bg": "#F6F7F9",
+    "bg": "#FFFFFF",
     "surface": "#FFFFFF",
     "text": "#0F1419",
     "muted": "#5B6470"
