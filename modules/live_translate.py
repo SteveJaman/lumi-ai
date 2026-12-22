@@ -297,7 +297,7 @@ def register(router, server) -> None:
     import asyncio
     from aiohttp import web
     from modules.socketIO import _json_error
-    tr = _translator = Translator(server.signals, lambda e, p: server._emit_room_threadsafe("cards", e, p))
+    tr = _translator = Translator(server.signals, lambda e, p: server._emit_room_threadsafe("host", e, p))
 
     async def get_state(request):
         if not server._current_user(request):

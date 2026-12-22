@@ -1,4 +1,5 @@
 """Live subtitles (modules/live_translate.py): phrase cutting, ghosts, model choice. No audio, GPU or Ollama."""
+import os
 import numpy as np
 import pytest
 
@@ -87,3 +88,22 @@ def test_an_answer_that_is_not_english_is_redone_and_never_shown(monkeypatch):
     t._line(whisper, np.zeros(10), lt.time.time(), ctx)
     assert sent[-1] == "Good evening everyone" and not any(lt.not_english(s) for s in sent)
     assert list(ctx) == [("みなさんこんばんは", "Good evening everyone")]
+
+
+def test_lines_reach_every_tab_on_this_pc_not_only_the_chat():
+    """Subtitles open from Home, where the tab never joins the chat's "cards" room."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    read = lambda *p: open(os.path.join(root, *p), encoding="utf-8").read()
+    rooms = []
+    router = type("R", (), {"add_get": lambda *a: None, "add_post": lambda *a: None})()
+    server = type("S", (), {"signals": None, "_emit_room_threadsafe": lambda self, room, e, p: rooms.append(room)})()
+    old = lt._translator
+    try:
+        lt.register(router, server)
+        lt._translator.emit("translate_line", {})
+    finally:
+        lt._translator = old
+    assert rooms == ["host"]
+    connect = read("modules", "socketIO.py").split("async def connect(sid, environ):")[1][:2500]
+    assert connect.index("if is_local:") < connect.index('sio.enter_room(sid, "host")')
+    assert '"host", "mic_state"' in read("modules", "audio_mixer.py")

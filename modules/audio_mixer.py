@@ -272,4 +272,4 @@ def register(router, server) -> None:
 
     router.add_get("/api/audio", get_state)
     router.add_post("/api/audio", post_state)
-    on_change(lambda state: server._emit_room_threadsafe("cards", "mic_state", state))
+    on_change(lambda state: server._emit_room_threadsafe("host", "mic_state", state))

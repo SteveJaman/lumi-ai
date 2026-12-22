@@ -3892,6 +3892,12 @@ class SocketIOServer:
             from modules.log_hub import emit as hub_emit
             hub_emit(signals, "web", f"{user['username']} connected{'' if is_local else ' (remote)'}")
             await sio.save_session(sid, {"user": user, "is_local": is_local})
+            if is_local:
+                # Every page open on this PC: the mic switch and live subtitles. Unlike "cards" (the
+                # chat's room), being here doesn't count as an approver.
+                r = sio.enter_room(sid, "host")
+                if asyncio.iscoroutine(r):
+                    await r
 
             await sio.emit("history", [_slim_message(m) for m in list(signals.history)
                                        if _chat_visible(m)][-100:], to=sid)
