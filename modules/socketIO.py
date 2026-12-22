@@ -615,6 +615,8 @@ _voice_whisper = None
 def _get_voice_whisper_model():
     global _voice_whisper
     if _voice_whisper is None:
+        from modules import speech_workers
+        speech_workers.light_whisper()
         from faster_whisper import WhisperModel
         _voice_whisper = WhisperModel("base", device="cpu", compute_type="int8")
     return _voice_whisper
@@ -3460,6 +3462,8 @@ class SocketIOServer:
 
         def _transcribe():
             try:
+                from modules import speech_workers
+                speech_workers.light_whisper()
                 from faster_whisper import WhisperModel  # noqa: F401
             except ImportError:
                 return None, "faster-whisper is not installed."

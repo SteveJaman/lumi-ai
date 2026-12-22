@@ -7,6 +7,8 @@ import time
 import signal
 
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+# numpy and scipy each reserve ~30 MB per maths thread; nothing here does big matrix work (docs/performance.md).
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 # Vision clicks need per-monitor DPI awareness from the start: set it before any window exists.
 # Off unless LUMI_VISION_ACTOR=1 (environment or .env, which isn't loaded yet), so nothing else changes by default.

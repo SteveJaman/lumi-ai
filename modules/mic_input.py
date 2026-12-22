@@ -13,7 +13,8 @@ try:
     import keyboard          # desktop extra; the mute hotkey is off without it
 except ImportError:
     keyboard = None
-from RealtimeSTT import AudioToTextRecorder
+from modules import speech_workers
+AudioToTextRecorder = speech_workers.recorder_class()
 import constants
 from modules.log_hub import emit as hub_emit
 from modules.backchannel import Backchannel

@@ -30,6 +30,8 @@ from dotenv import load_dotenv
 import discord
 from discord import app_commands
 from discord.ext import commands, voice_recv
+from modules import speech_workers
+speech_workers.light_whisper()
 from faster_whisper import WhisperModel
 
 from modules.module import Module

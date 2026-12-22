@@ -189,6 +189,8 @@ class Translator:
     def _run(self, stop, q) -> None:
         whisper = None
         try:
+            from modules import speech_workers
+            speech_workers.light_whisper()
             from faster_whisper import WhisperModel
             whisper = WhisperModel(WHISPER, device="cuda", compute_type="int8_float16")
             self.model = pick_model(_free_vram_mb())
