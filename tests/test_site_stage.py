@@ -82,7 +82,7 @@ def test_app_screens_are_sized_responsive_and_lazy():
     from PIL import Image
     html = _read("index.html")
     figs = re.findall(r"<figure>.*?</figure>", html, re.S)
-    assert len(figs) == 6
+    assert len(figs) == 8
     for fig in figs:
         assert 'loading="lazy"' in fig and re.search(r'alt="[^"]{20,}"', fig) and "<h3>" in fig
         w, h = (int(re.search(rf' {k}="(\d+)"', fig).group(1)) for k in ("width", "height"))

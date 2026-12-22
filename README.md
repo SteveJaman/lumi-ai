@@ -38,6 +38,21 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.6.0
+
+- **PC control.** Press Ctrl+Alt+C, say what you need, and Lumi clicks and types in your apps while you watch.
+- **Steam.** Your whole library with achievements and screenshots, the store, and a price watch.
+- **Live English subtitles** for Japanese streams, made on your own PC.
+- **A chats-first sidebar**, with every page in **Apps**.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.6.0.md).
+
+<table>
+<tr>
+<td width="50%"><img src="site/art/app/pc-1200.webp" alt="The PC control page while Lumi writes a packing list in a Notes window"><br><sub>PC control: every step shown, take over any time</sub></td>
+<td width="50%"><img src="site/art/app/steam-1200.webp" alt="The Steam page with a sample library"><br><sub>Steam, with a sample library</sub></td>
+</tr>
+</table>
+
 ### New in 1.5.0
 
 - **Chats, groups and projects.** Separate chats, groups of characters, and projects with their own agent team.

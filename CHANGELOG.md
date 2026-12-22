@@ -6,10 +6,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
 ### Changed
 - New sidebar: your chats and projects, with Search chats, **Apps** and **Settings** on top. Every page is one
   click away in the Apps panel, where the pin keeps one in the sidebar.
 - The floating Quick tools button is gone. Screenshots, Files, Clipboard and Connections are in Apps.
+- The website shows PC control and Steam, and its app pictures were retaken with the new sidebar.
 
 ### Added
 - PC control: press Ctrl+Alt+C in any app and type or say what Lumi should do; she clicks and types in your apps
@@ -33,6 +36,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - On a phone the ☰ menu opened as a sliver behind the page.
 - Holodex: clicks were lost when the card redrew under the pointer; adding or removing a group did nothing
   once a group list was saved; refresh on a group returned an old copy; a failed group never retried.
+
+Notes: [RELEASE_NOTES_v1.6.0.md](docs/releases/RELEASE_NOTES_v1.6.0.md)
 
 ## [1.5.0] - 2026-12-21
 
