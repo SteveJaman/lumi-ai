@@ -241,3 +241,5 @@ data/tasks/signals/
 data/tasks/robinhood_orders/
 data/tasks/temporal_buffer.json
 data/tasks/personas.json
+# Benchmark results (scripts/perf_bench.py)
+data/tasks/perf/
