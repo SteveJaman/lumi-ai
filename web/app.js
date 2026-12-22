@@ -88,7 +88,10 @@ function applyTheme(theme, { persist = false } = {}) {
   const btn = document.getElementById('theme-toggle');
   if (btn) {
     // Icon shows the mode you'll switch TO (GitHub/Vercel convention)
-    btn.textContent = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    btn.textContent = theme === 'dark' ? '☀' : '☾';
+    btn.title = theme === 'dark'
+      ? 'Switch to light mode'
+      : 'Switch to dark mode';
   }
 }
 
@@ -406,7 +409,7 @@ let _sidebar = null;
 function renderNav() {
   _sidebar = _sidebar || createSidebar({
     nav: $('#nav'), view: () => state.view, canSee: (id) => visibleNav().some((n) => n.id === id),
-    search: () => chats.search(), editProfile: () => profile.openDialog(),
+    search: () => chats.search(),
   });
   _sidebar.render();
 }

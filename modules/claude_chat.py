@@ -584,21 +584,21 @@ def parse(code: int, out: str, err: str) -> Dict[str, Any]:
             "turns": int(data.get("num_turns") or 1)}
 
 
-def _run_cli(cmd: List[str], message: str) -> Dict[str, Any]:
+def _run_cli(cmd: List[str], message: str, cwd: str = WORKSPACE_ROOT, timeout: int = TIMEOUT_S) -> Dict[str, Any]:
     kw: Dict[str, Any] = {}
     if os.name == "nt":
         kw["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
-        proc = subprocess.Popen(cmd, cwd=WORKSPACE_ROOT, env=claude_code.child_env(), stdin=subprocess.PIPE,
+        proc = subprocess.Popen(cmd, cwd=cwd, env=claude_code.child_env(), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 encoding="utf-8", errors="replace", **kw)
     except OSError as e:
         raise ClaudeChatError(f"Couldn't start Claude Code ({type(e).__name__}).")
     try:
-        out, err = proc.communicate(message, timeout=TIMEOUT_S)
+        out, err = proc.communicate(message, timeout=timeout)
     except subprocess.TimeoutExpired:
         claude_code._kill_tree(proc)
-        raise ClaudeChatError(f"Claude took longer than {TIMEOUT_S // 60} minutes, so I stopped it.")
+        raise ClaudeChatError(f"Claude took longer than {timeout // 60} minutes, so I stopped it.")
     return parse(proc.returncode, out, err)
 
 

@@ -605,17 +605,17 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         pass
 
 
-def _run_cli(cmd: List[str], message: str) -> Dict[str, Any]:
+def _run_cli(cmd: List[str], message: str, cwd: str = WORKSPACE_ROOT, timeout: Optional[int] = None) -> Dict[str, Any]:
     kw: Dict[str, Any] = {}
     if os.name == "nt":
         kw["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
-        proc = subprocess.Popen(cmd, cwd=WORKSPACE_ROOT, env=child_env(), stdin=subprocess.PIPE,
+        proc = subprocess.Popen(cmd, cwd=cwd, env=child_env(), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 encoding="utf-8", errors="replace", **kw)
     except OSError as e:
         raise CodexChatError(f"Couldn't start Codex ({type(e).__name__}).")
-    limit = timeout_s()
+    limit = timeout or timeout_s()
     try:
         out, err = proc.communicate(message, timeout=limit)
     except subprocess.TimeoutExpired:

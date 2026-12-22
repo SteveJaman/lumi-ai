@@ -7,11 +7,14 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Changed
-- New sidebar: only your chats and projects, with Search chats on top. Every page is one click away in the
-  **Apps** panel, where the pin keeps one in the sidebar. Settings, light/dark, what's connected and sign out
-  are in the menu behind your name.
+- New sidebar: your chats and projects, with Search chats, **Apps** and **Settings** on top. Every page is one
+  click away in the Apps panel, where the pin keeps one in the sidebar.
 
 ### Added
+- Robinhood orders: preview and place a stock order from the Robinhood page. Off by default, capped per order,
+  and sent only by your own click; Lumi and Lux can't place one (`docs/robinhood.md`).
+- Help me choose, on the Robinhood page: Lumi's own model, Claude or Codex reads real prices and news and explains
+  up to three choices, plus waiting, in plain words. Picking one previews the order; you place it.
 - Live English subtitles for Japanese streams, all local: Watch with subtitles on the Holodex card, or
   Subtitles for any sound on this PC (`docs/activity-feed.md`).
 

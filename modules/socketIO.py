@@ -853,6 +853,10 @@ class SocketIOServer:
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import robinhood
         robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
+        from modules import robinhood_orders
+        robinhood_orders.register(r, self)      # /api/robinhood/orders* (host only; a person's click, no tool)
+        from modules import stock_guide
+        stock_guide.register(r, self)           # /api/robinhood/guide* (host only; suggests, can't order)
         from modules import trading_scanner
         trading_scanner.register(r, self)       # /api/robinhood/signals (preview-only signal scans)
         from modules import codex_chat

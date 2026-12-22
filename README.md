@@ -215,7 +215,7 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 - [x] Her own headless browser, files and allowlisted commands
 - [x] Calendar, Gmail, Spotify, timers, class links
 - [x] Job tracker that follows your applications (never submits)
-- [x] Read-only Robinhood view (never trades)
+- [x] Robinhood page: Lumi only reads; you can place stock orders yourself (off by default)
 - [x] Minecraft bot, external SDK for your own plugins
 - [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
 - [x] Background tasks while you're away, and a daily brief

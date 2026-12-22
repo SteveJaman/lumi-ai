@@ -3,7 +3,7 @@
    Backend: modules/user_profile.py (/api/profile*).
 
      init({ api, state })      loads the profile and paints the sidebar chip
-     openDialog()              the editor in a dialog (the profile menu opens it)
+     openDialog()              the editor in a dialog (the chip opens it)
      buildEditor()             the same editor for Settings -> Profile
      paintAvatar(el, name)     a photo (or initial) in any avatar circle
 
@@ -30,6 +30,8 @@ const startedP = new Promise((r) => { started = r; });
 export function init(ctx) {
   C = ctx;
   started();
+  const chip = document.getElementById('user-me');
+  if (chip) chip.addEventListener('click', () => openDialog());
   load();
 }
 

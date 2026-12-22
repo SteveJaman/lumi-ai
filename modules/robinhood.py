@@ -6,7 +6,8 @@ Robinhood's agent MCP server lets it read: accounts, positions, balances, orders
                   dynamic client registration, public client).
     Read only     Only tools that read (mcp_client.is_read_only_tool, plus a money/trading word
                   list) are listed or ever called. Placing, changing or cancelling orders and moving
-                  money are never sent, whatever the caller asks. Trades happen in Robinhood itself.
+                  money are never sent from here, whatever the caller asks. The order ticket a person
+                  clicks is modules/robinhood_orders.py, on its own session.
     Tokens        data/credentials/robinhood/<user>.json, one file per Lumi user (gitignored).
     Island        refreshing the host's overview posts one live notice to the activity feed.
 
@@ -47,7 +48,7 @@ FALLBACK_META = {
     "registration_endpoint": "https://agent.robinhood.com/oauth/trading/register",
     "scopes_supported": ["internal"],
 }
-CLIENT_NAME = "Lumi (read only)"
+CLIENT_NAME = "Lumi"
 HTTP_TIMEOUT = 20
 PENDING_TTL_S = 600
 OVERVIEW_TTL_S = 60
@@ -363,7 +364,7 @@ def tools(user: Any) -> List[Dict[str, Any]]:
 def call(user: Any, name: str, arguments: Optional[dict] = None) -> Dict[str, Any]:
     """Run one read tool. Anything that isn't a read tool is refused before the request is sent."""
     if not is_read_tool(str(name or "")):
-        raise RobinhoodError("Lumi only reads from Robinhood. Place trades in Robinhood itself.")
+        raise RobinhoodError("Lumi only reads from Robinhood here. Orders are placed by you, on the Robinhood page.")
     _, out = _run(user, [(name, arguments if isinstance(arguments, dict) else {})])
     return out[0]
 
@@ -561,7 +562,7 @@ def register(router, server) -> None:
             await run(finish, user, state, code, request.query.get("iss"))
         except (RobinhoodError, requests.RequestException) as e:
             return page("Couldn't connect Robinhood", str(e), 400)
-        return page("Robinhood connected (read only)",
+        return page("Robinhood connected",
                     "Lumi can now show your accounts and positions. Close this tab and go back to Lumi.")
 
     router.add_get("/api/robinhood", get_status)

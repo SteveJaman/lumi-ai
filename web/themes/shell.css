@@ -131,7 +131,15 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-link
   html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip {
     display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 0; background: none !important; border: 0 !important;
   }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-row { display: contents; }
   html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me { flex: 1; min-width: 0; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-me__sub { display: none; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-tools { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; order: 1; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .user-tools .github-link { display: none !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip :is(.user-row, .user-tools) .btn-sm {
+    width: 32px; height: 32px; justify-content: center; font-size: 16px; background: none !important; border-color: transparent !important;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .user-chip .user-signout { order: 2; }
 }
 
 /* ── Page: one centred column, the header aligned with it ──────── */

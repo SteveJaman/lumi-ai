@@ -49,9 +49,10 @@ def test_sidebar_is_chats_first():
     assert "lumi-nav-chats-first" in places                            # old main pages leave saved pins once
     assert "'Search chats'" in side and "'Apps'" in side
     assert "sidebar.css" in html and html.index("shell.css") < html.index("sidebar.css")
-    menu = html[html.index('id="me-menu"'):html.index("</aside>")]
-    for part in ('data-act="profile"', 'href="#/settings"', 'id="theme-toggle"', 'id="dot-ollama"', 'id="btn-logout"'):
-        assert part in menu, part
+    assert side.index("button('nav-search'") < side.index("'nav-item nav-settings'")      # Settings sits under Apps
+    foot = html[html.index('class="sidebar-footer"'):html.index("</aside>")]
+    at = [foot.index(p) for p in ('id="dot-ollama"', 'id="sp-dock"', 'id="user-me"', 'id="btn-logout"', 'id="theme-toggle"')]
+    assert at == sorted(at) and "me-menu" not in html
 
 
 def test_every_page_is_reachable_from_apps_or_settings():

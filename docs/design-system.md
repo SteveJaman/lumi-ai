@@ -7,7 +7,7 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 
 | File | Job |
 |---|---|
-| `web/themes/ds.css` | The design system: shell grid, sidebar, the floating Quick tools button, profile menu, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
+| `web/themes/ds.css` | The design system: shell grid, sidebar, the floating Quick tools button, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
 | `web/themes/shell.css` | The layout every theme shares: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
 | `web/themes/<id>/style.css` | The look only: tokens for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches, then the theme's Island colours. No sizes or spacing here. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |

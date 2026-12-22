@@ -1,7 +1,10 @@
 /* The Robinhood page (nav "Robinhood"): each Lumi user connects their own Robinhood account and sees
- * what Robinhood's agent server lets Lumi read (modules/robinhood.py). Read only: there is no way to
- * place, change or cancel an order or move money from here. Server text is written with textContent.
- */
+ * what Robinhood's agent server lets Lumi read (modules/robinhood.py). Orders are the ticket in
+ * robinhood_orders.js: off until you turn them on, and sent only by your click. Server text is written
+ * with textContent. */
+
+import { orderCard } from './robinhood_orders.js';
+import { guideCard } from './stock_guide.js';
 
 const CSS = `
 .rh { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start; }
@@ -161,11 +164,12 @@ export async function renderRobinhoodPage(main, { api }) {
   header.style.display = 'flex';
   const titles = el('div');
   titles.append(el('div', 'page-title', 'Robinhood'),
-    el('div', 'page-sub', 'Your own Robinhood account, read only: accounts, positions, balances and orders.'));
+    el('div', 'page-sub', 'Your own Robinhood account: balances, positions and orders.'));
   const tools = el('div');
   tools.style.cssText = 'display:flex;gap:8px;margin-left:auto;align-items:center';
   const refreshBtn = el('button', 'btn btn-primary btn-sm', 'Refresh');
-  tools.append(el('span', 'rh-ro', 'READ ONLY'), refreshBtn);
+  const badge = el('span', 'rh-ro', 'Read only');
+  tools.append(badge, refreshBtn);
   header.append(titles, tools);
   const body = el('div', 'page-scroll');
   const grid = el('div', 'rh');
@@ -179,6 +183,12 @@ export async function renderRobinhoodPage(main, { api }) {
   let st = { connected: false };
   let data = null;
   let msg = '';
+  const orders = orderCard({ api, onChange: (s) => {
+    badge.textContent = s.enabled ? `Orders on, up to $${s.cap_usd}` : 'Read only';
+    badge.style.cssText = s.enabled ? 'color:#d29922;border-color:#d29922' : '';
+  } });
+
+  const guide = guideCard({ api, onPick: orders.fill });
 
   async function load(refresh) {
     msg = '';
@@ -193,8 +203,8 @@ export async function renderRobinhoodPage(main, { api }) {
     const c = el('div', 'rh-card');
     c.appendChild(el('h3', '', 'Your Robinhood'));
     c.appendChild(el('div', 'rh-muted', st.connected
-      ? 'Connected for your Lumi login. Lumi can only read; trades happen in Robinhood itself.'
-      : 'Sign in to your own Robinhood account. Lumi gets read access only and never places trades or moves money.'));
+      ? 'Connected for your Lumi login. Lumi reads your account; only you can place an order, on this page.'
+      : 'Sign in to your own Robinhood account. Lumi reads it. Orders stay off until you turn them on, and only you can place one.'));
     const b = el('button', 'btn btn-sm', st.connected ? 'Disconnect' : 'Connect Robinhood');
     b.style.marginTop = '8px';
     b.onclick = async () => {
@@ -360,7 +370,7 @@ export async function renderRobinhoodPage(main, { api }) {
     const title = (s) => (s.label || label(s.tool)).replace(/^get /, '');
     const empty = [];
     const wide = el('div', 'rh-cards');
-    wide.appendChild(signalsCard());
+    wide.append(guide.node, orders.node, signalsCard());
     for (const s of data.sections || []) {
       if (s.ok && isEmpty(s.text)) { empty.push(title(s)); continue; }
       const c = el('div', 'rh-card');
@@ -378,6 +388,6 @@ export async function renderRobinhoodPage(main, { api }) {
 
   refreshBtn.onclick = async () => { refreshBtn.disabled = true; await load(true); refreshBtn.disabled = false; };
   draw();
-  await loadSignals();
+  await Promise.all([loadSignals(), orders.load(), guide.load()]);
   await load(false);
 }
