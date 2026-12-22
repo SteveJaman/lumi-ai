@@ -2582,7 +2582,7 @@ class Prompter:
 
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
-                     or (raw.get("eval_count") or 0) >= reply_cap)
+                     or (not think_flag and (raw.get("eval_count") or 0) >= reply_cap))
         stream.finish(truncated)
         self._live_stream = stream
         if stream.stopped:
@@ -2685,7 +2685,7 @@ class Prompter:
             return _finish_reply(stream.text, truncated=True) or "..."
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
-                     or (raw.get("eval_count") or 0) >= req["reply_cap"])
+                     or (not req["think"] and (raw.get("eval_count") or 0) >= req["reply_cap"]))
         stream.finish(truncated)
         self._live_stream = stream
         if stream.stopped:

@@ -572,6 +572,9 @@ def get_usage_snapshot() -> Dict[str, Any]:
 # ===============================================================
 # Retry helper
 # ===============================================================
+THINK_ROOM = 2048          # tokens a local model may think for before its answer, on top of the reply limit
+
+
 class OllamaStreamDropped(requests.ConnectionError):
     """A streamed Ollama reply ended (disconnect, crash, out of memory) before any text."""
 
@@ -742,6 +745,11 @@ class OllamaClient(LLMClient):
             payload["think"] = think
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
+        limits = options
+        if think and (options or {}).get("num_predict", -1) > 0:
+            # Ollama counts the thinking against num_predict, so a short reply limit used to end in the middle
+            # of a thought and leave no answer at all. The limit is for the answer; thinking gets its own room.
+            options = {**options, "num_predict": options["num_predict"] + THINK_ROOM}
         if options:
             payload["options"] = options
 
@@ -799,6 +807,10 @@ class OllamaClient(LLMClient):
         msg = data.get("message", {}) or {}
         content = (msg.get("content") or "").strip()
         raw_tool_calls = msg.get("tool_calls") or []
+        if think and not content and not raw_tool_calls and data.get("done_reason") == "length":
+            print(f"[Ollama] {model}: thought past its limit; answering without thinking")
+            return self.chat(messages, tools=tools, think=False, keep_alive=keep_alive, model=model, on_text=on_text,
+                             timeout=timeout, options=limits)
 
         tcs: List[ToolCall] = []
         for c in raw_tool_calls:

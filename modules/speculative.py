@@ -120,7 +120,7 @@ class SpeculativeRun:
                 self.finished = True
                 raw = resp.raw if isinstance(getattr(resp, "raw", None), dict) else {}
                 self.truncated = (raw.get("done_reason") == "length"
-                                  or (raw.get("eval_count") or 0) >= req["options"].get("num_predict", 10 ** 9))
+                                  or (not req.get("think") and (raw.get("eval_count") or 0) >= req["options"].get("num_predict", 10 ** 9)))
                 self.text = resp.content or self.text
         except Exception as e:
             self.error = str(e)
