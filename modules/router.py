@@ -43,6 +43,7 @@ CLASSIFIER_MODEL = "qwen2.5:1.5b-instruct"
 CLAUDE = "claude"                      # CODE_HEAVY: handed to Claude Code, not an Ollama model
 OLLAMA = "http://127.0.0.1:11434"
 MAX_PROMPT_CHARS = 1200
+CLASSIFIER_CTX = 6144               # holds the safety critic's longest prompt (4,000 characters of arguments)
 
 SYSTEM_PROMPT = ("Classify the user's prompt into exactly one of these categories: CASUAL, RESEARCH, "
                  "REASONING, CODE_LIGHT, CODE_HEAVY. Output only the category name.")
@@ -94,7 +95,8 @@ DEFAULT_ROSTER: Dict[str, RosterEntry] = {
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
 }
 _ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
-                     "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER"}
+                     "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER",
+                     "professor_in_a_game": "REASONING_IN_GAME"}
 _LUMI_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "LUMI.md")
 
 
@@ -210,17 +212,28 @@ def parse_category(text: str) -> Optional[str]:
     return None
 
 
+def classifier_options(model: str) -> Dict[str, int]:
+    """num_ctx for every call to the small model, the same each time: another number makes Ollama reload it.
+    Ollama's own default (often 16K) reserves ~0.3 GB more graphics memory for nothing. Nothing is set when the
+    model also answers chat (Lite Mode), which needs the longer window."""
+    from modules import lite_mode
+    chats = lite_mode.active() or any(e.model == model for e in roster().values())
+    return {} if chats else {"num_ctx": CLASSIFIER_CTX}
+
+
 def ask_classifier(prompt: str, *, timeout_s: float = CLASSIFY_TIMEOUT_S,
                    model: Optional[str] = None) -> Optional[str]:
     """One word from the classifier model, or None on timeout / error / nonsense."""
     message = " ".join(str(prompt or "").split())[:MAX_PROMPT_CHARS].replace('"', "'")
+    from modules import gaming_mode
+    body_model = model or classifier_model()
     body = {
-        "model": model or classifier_model(),
+        "model": body_model,
         "prompt": CLASSIFY_PROMPT.replace("{message}", message),
         "stream": False,
         "think": False,
-        "keep_alive": -1,                       # 1 GB, stays resident so it can answer in time
-        "options": {"num_predict": 6, "temperature": 0},
+        "keep_alive": gaming_mode.keep_alive(-1),   # 1 GB, stays resident so it can answer in time (not in a game)
+        "options": {"num_predict": 6, "temperature": 0, **classifier_options(body_model)},
     }
     try:
         r = requests.post(f"{OLLAMA}/api/generate", json=body, timeout=(0.1, timeout_s))
@@ -282,10 +295,18 @@ def installed(model: str) -> bool:
     return model.lower() in _installed["names"] or f"{model.lower()}:latest" in _installed["names"]
 
 
+def _right_now(category: str, entry: Optional[RosterEntry]) -> Optional[RosterEntry]:
+    """The Professor hardly fits on an empty graphics card; with a game on it, loading can take minutes. While a
+    full-screen app is in front, LUMI.md's "Professor in a game" answers instead, if there is one."""
+    from modules import resource_governor
+    light = roster().get("REASONING_IN_GAME") if category == "REASONING" and resource_governor.mode() == "game" else None
+    return light if light and installed(light.model) else entry
+
+
 def local_model_for(route_: Route) -> Optional[RosterEntry]:
     """The local model and keep_alive for this route, or None to use Lumi's usual chat model
     (not installed). CODE_HEAVY's local answer, when Claude Code isn't used, is the Coder."""
-    entry = RosterEntry(route_.model, route_.keep_alive)
+    entry = _right_now(route_.category, RosterEntry(route_.model, route_.keep_alive))
     if route_.category == "CODE_HEAVY":
         entry = roster().get("CODE_LIGHT") or DEFAULT_ROSTER["CODE_LIGHT"]
     return entry if entry.model != CLAUDE and installed(entry.model) else None
@@ -301,7 +322,7 @@ def roster_model(category: str) -> Optional[RosterEntry]:
     """A roster role's model, or None when the roster is off or that model isn't installed."""
     if not enabled():
         return None
-    entry = roster().get(category)
+    entry = _right_now(category, roster().get(category))
     return entry if entry and entry.model != CLAUDE and installed(entry.model) else None
 
 

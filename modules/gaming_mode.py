@@ -40,7 +40,10 @@ def is_enabled() -> bool:
 
 
 def keep_alive(default):
-    return 0 if constants.GAMING_MODE else default
+    if constants.GAMING_MODE:
+        return 0
+    from modules import resource_governor          # a full-screen game: let go of the card soon after a reply
+    return resource_governor.keep_alive(default)
 
 
 def set_enabled(enabled: bool, signals=None) -> dict:

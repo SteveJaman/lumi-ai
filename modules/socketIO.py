@@ -795,6 +795,7 @@ class SocketIOServer:
         r.add_post("/api/tts/interrupt", self._handle_tts_interrupt)
         r.add_post("/api/agent/toggle", self._handle_agent_toggle)
         r.add_get("/api/gaming_mode",   self._handle_gaming_mode_get)
+        r.add_get("/api/performance",   self._handle_performance)
         r.add_get("/api/settings/hotkeys",          self._handle_hotkeys_get)      # host only
         r.add_post("/api/settings/hotkeys",         self._handle_hotkeys_set)
         r.add_post("/api/settings/hotkeys/reset",   self._handle_hotkeys_reset)
@@ -1849,6 +1850,13 @@ class SocketIOServer:
             return _json_error(403, err)
         from modules import instant_control
         return web.json_response({"ok": True, "settings": instant_control.reset()})
+
+    async def _handle_performance(self, request):
+        """CPU, memory and loaded models right now. Host-only (not in _REMOTE_API_ALLOW)."""
+        if not self._current_user(request):
+            return _json_error(401, "Not logged in.")
+        from modules import resource_governor
+        return web.json_response(await asyncio.to_thread(resource_governor.snapshot))
 
     async def _handle_gaming_mode_get(self, request):
         if not self._current_user(request):

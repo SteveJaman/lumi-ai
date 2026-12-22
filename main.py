@@ -396,6 +396,13 @@ def main():
     except Exception as e:
         print(f"[Router] couldn't warm the classifier: {e}")
 
+    # Frees the graphics card for full-screen games and while you're away (modules/resource_governor.py)
+    try:
+        from modules import resource_governor
+        resource_governor.start(signals)
+    except Exception as e:
+        print(f"[governor] not started: {e}")
+
     # Background game agents, toggled from the web dashboard.
     _global_games = GameManager(signals)
 

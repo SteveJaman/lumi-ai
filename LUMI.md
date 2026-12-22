@@ -99,6 +99,7 @@ installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns th
 - Mouth: qwen2.5:7b-instruct — 10m
 - Researcher: qwen2.5:7b-instruct — 5m
 - Professor: qwen3:14b — 5m
+- Professor in a game: qwen3:8b — 30s
 - Coder: qwen2.5-coder:7b — 5m
 - Classifier: qwen2.5:1.5b-instruct — -1
 

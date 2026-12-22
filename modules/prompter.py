@@ -175,6 +175,7 @@ COMMANDS = {
         "!steam": "Your Steam games; !steam play <game>, news <game>, price <game>, deals",
         "!pc <task>": "Fill in the PC control page with a task (you press Start there); !pc stop ends it",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
+        "!perf": "What I'm using right now: CPU, memory and models on the graphics card",
         "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
         "!chat [name | new]": "List your chats, open one by name, or start a new one (memory and mood are shared)",
     },
@@ -3501,7 +3502,7 @@ class Prompter:
 
         def ask(prompt):
             resp = chat_sync(model, [{"role": "user", "content": prompt}], think=False,
-                             keep_alive="30m", options={"temperature": 0})
+                             keep_alive="30m", options={"temperature": 0, **_router.classifier_options(model)})
             return getattr(resp, "content", "") or ""
         return ask
 
@@ -5413,6 +5414,16 @@ class Prompter:
                             reply = "Only the host can start the sleep cycle."
                         else:
                             reply = memory_consolidation.command(stripped[len("!consolidate"):], self.signals)
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !perf: what Lumi is using right now (modules/resource_governor.py)
+                    if stripped_lower == "!perf":
+                        from modules import resource_governor
+                        reply = ("Only the host can see that." if not self.signals.history[-1].get("from_host")
+                                 else await asyncio.to_thread(resource_governor.report))
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

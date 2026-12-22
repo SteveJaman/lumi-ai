@@ -39,6 +39,7 @@ os.environ.setdefault("LUMI_LATENCY", "0")              # per-command latency li
 os.environ.setdefault("LUMI_RUNTIME_STATE", "1")        # the shared what-is-she-doing feed (modules/runtime_state.py): on, it is in-memory
 # Temporal rhythm buffer (modules/temporal_memory.py) writes data/tasks/: off in tests.
 os.environ.setdefault("LUMI_TEMPORAL", "0")
+os.environ.setdefault("LUMI_GOVERNOR", "0")            # unloads real models (modules/resource_governor.py); its tests use stand-ins
 # Lux (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
 os.environ.setdefault("LUMI_SHADOW", "0")
 os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")

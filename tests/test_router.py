@@ -233,3 +233,29 @@ def test_background_jobs_use_roster_models(monkeypatch):
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")
     assert R.for_background("RESEARCH", "old:8b", "30s") == ("old:8b", "30s")
+
+
+def test_the_small_model_always_gets_one_context_size(ollama, monkeypatch):
+    calls, _ = ollama
+    R.route("compare the economies of two countries for my essay")
+    assert calls[0]["body"]["options"]["num_ctx"] == R.CLASSIFIER_CTX >= 4000 + 1000   # the critic's longest prompt fits
+    assert R.classifier_options(R.DEFAULT_ROSTER["CASUAL"].model) == {}                # also chats: left alone
+    from modules import lite_mode
+    monkeypatch.setattr(lite_mode, "active", lambda: True)
+    assert R.classifier_options(R.CLASSIFIER_MODEL) == {}
+
+
+def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
+    from modules import resource_governor
+    lumi = R.roster()
+    assert lumi["REASONING_IN_GAME"].model == "qwen3:8b"                 # the line in LUMI.md
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    monkeypatch.setattr(R, "enabled", lambda: True)
+    hard = R.Route("REASONING", lumi["REASONING"].model, "5m", "pattern")
+    chat = R.Route("CASUAL", lumi["CASUAL"].model, "10m", "pattern")
+    assert R.local_model_for(hard) == lumi["REASONING"] == R.roster_model("REASONING")
+    monkeypatch.setattr(resource_governor, "mode", lambda: "game")
+    assert R.local_model_for(hard) == lumi["REASONING_IN_GAME"] == R.roster_model("REASONING")
+    assert R.local_model_for(chat).model == lumi["CASUAL"].model
+    monkeypatch.setattr(R, "installed", lambda model: model != "qwen3:8b")
+    assert R.local_model_for(hard) == lumi["REASONING"]                  # not downloaded: as before
