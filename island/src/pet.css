@@ -20,7 +20,8 @@ html, body {
   padding-bottom: 6px;
 }
 
-/* Lumi herself. She bobs gently once she has arrived somewhere. */
+/* Lumi herself. She bobs gently once she has arrived somewhere. In steps: redrawing a 6 px bob at the
+   monitor's full 144 Hz took 9% of the GPU all day, 8 steps take 1% (docs/performance.md). */
 .body { position: relative; width: 120px; height: 120px; }
 .face {
   position: relative; z-index: 1; display: block;
@@ -34,9 +35,9 @@ html, body {
   background: rgba(0, 0, 0, 0.28); filter: blur(3px);
 }
 .face { cursor: grab; -webkit-user-drag: none; user-select: none; }  /* moving her must never drag the picture out as a file */
-.pet.settled .face { animation: bob 3.2s ease-in-out infinite; }
+.pet.settled .face { animation: bob 3.2s steps(8, jump-none) infinite; }
 .pet.held .face { cursor: grabbing; animation: none; transform: scale(1.06); }
-.pet.settled .shadow { animation: shadow 3.2s ease-in-out infinite; }
+.pet.settled .shadow { animation: shadow 3.2s steps(8, jump-none) infinite; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.7; } }
 
