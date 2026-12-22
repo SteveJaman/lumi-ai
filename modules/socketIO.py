@@ -842,6 +842,8 @@ class SocketIOServer:
         from modules import chats
         chats.register(r, self)                 # /api/chats (chats, groups, projects; phone: open/new)
         from modules import stage
+        from modules import audio_mixer
+        audio_mixer.register(r, self)           # /api/audio: mic switch and sound mixer (host only)
         stage.register(r, self)                 # /api/stage: Lux, Streamer Mode, Karaoke (host only)
         from modules import personas
         personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)

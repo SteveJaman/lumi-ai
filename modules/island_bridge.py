@@ -512,6 +512,9 @@ def install(signals, server=None, info=None) -> None:
     # Stage controls (modules/stage.py): Streamer Mode switch, karaoke songs.
     from modules import stage
     stage.install(reg, send)
+    # The mic button in the header (modules/audio_mixer.py).
+    from modules import audio_mixer
+    audio_mixer.install_island(signals, reg, send, push)
 
     def on_history(kind, start, msgs):
         if kind == "reset":

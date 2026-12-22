@@ -255,6 +255,7 @@ class CallSession:
             sig.mic_muted = False
             sig.call_muted = False
             sig.call_active = True
+        self._mic_changed()
 
     def _restore_mic(self) -> None:
         sig = self.signals
@@ -265,6 +266,7 @@ class CallSession:
             sig.mic_muted = self._prev_muted_flag if self._prev_listening is None else not self._prev_listening
             sig.call_muted = False
             sig.call_active = False
+        self._mic_changed()
         if mic is not None:
             turns = getattr(mic, "turns", None)
             try:
@@ -374,7 +376,12 @@ class CallSession:
             if self.signals is not None:
                 self.signals.call_muted = self.muted
         self._emit("call_state", self.snapshot())
+        self._mic_changed()
         return self.snapshot()
+
+    def _mic_changed(self) -> None:
+        from modules import audio_mixer
+        audio_mixer.changed(self.signals)       # the mic button in open tabs
 
     def interrupt(self) -> bool:
         """Push-to-talk pressed while she talks: the same barge-in as speaking over her."""

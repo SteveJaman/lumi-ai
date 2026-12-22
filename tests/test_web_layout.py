@@ -191,3 +191,9 @@ def test_voices_are_picked_on_the_voice_page_not_in_chat():
     assert "function useForPicker(" in page
     assert page.count("useForPicker(") >= 3
     assert "/api/voices/assign" in page and "'/api/voices/add'" in page
+
+
+def test_replies_render_markdown_as_text_nodes_only():
+    md = read("web", "md.js")
+    assert "innerHTML" not in md and "insertAdjacentHTML" not in md and "https?:" in md
+    assert "renderMarkdown(text, shown)" in read("web", "app.js")

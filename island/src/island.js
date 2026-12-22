@@ -209,6 +209,18 @@
     const t = petApi();
     if (t && pet.shown) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux(), quiet: true }).catch(() => {});
   }
+  // The mic button (modules/audio_mixer.py), next to her tabs. Only the PC's own island has it:
+  // a push reaches every island, so one without the button ignores it.
+  let mic = null;
+  function micSync(msg, pushed) {
+    if (pushed && !mic) return;
+    mic = msg && msg.available ? { muted: !!msg.muted } : null;
+    const b = $('mic');
+    b.hidden = !mic || remote;
+    if (!mic) return;
+    b.setAttribute('aria-pressed', String(mic.muted));
+    b.title = mic.muted ? 'Lumi can’t hear you. Click to turn your mic on.' : 'Lumi can hear you. Click to mute your mic.';
+  }
   // Lux (modules/shadow.py): the Home switch, a red-dark accent, a tinted pet.
   function shadowSync(msg) {
     if (msg && typeof msg.active === 'boolean') pet.shadow = msg.active;
@@ -401,6 +413,7 @@
         render(); loadHome(); loadChat(); loadUiState(); briefLoad();
         req('pet_get').then(petPlace).catch(() => {});
         req('shadow_get').then(shadowSync).catch(() => {});
+        req('mic_get').then((r) => micSync(r)).catch(() => {});
         req('stage_get').then(stageSync).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
@@ -510,6 +523,7 @@
       case 'chat_message': addMessage(msg.message); break;
       case 'chat_edit': editMessage(msg.message); break;
       case 'chat_reset': loadChat(); break;
+      case 'mic_state': micSync(msg, true); break;   // the hotkey, the web app or a call
       case 'chats_update': loadChats(); break;      // a chat opened, renamed or deleted elsewhere
       case 'approval_request':
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
@@ -728,6 +742,17 @@
   $('avatar').addEventListener('click', () => (state === 'open' ? collapse() : openApp(app)));
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => openApp(b.dataset.app)));
   $('collapse').addEventListener('click', collapse);
+  $('mic').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    if (!mic || b.disabled) return;
+    b.disabled = true;
+    try {
+      const r = await req('mic_set', { muted: !mic.muted });
+      if (r.error) throw new Error(r.error);
+      micSync(r);
+    } catch (err) { feed(err.message === 'offline' ? 'Lumi isn’t running' : (err.message || 'Couldn’t switch the mic'), 0, 'warn'); }
+    b.disabled = false;
+  });
   // A click on the sliver or on the peek card (not one of its buttons) opens it.
   island.addEventListener('click', (e) => {
     if ((state === 'hidden' || state === 'peek' || state === 'karaoke') && !e.target.closest('button, input, select, textarea, a')) openApp(app);

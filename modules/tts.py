@@ -13,6 +13,7 @@ from collections import deque
 
 import constants
 from modules.subtitles import SubtitleWriter
+from modules import audio_mixer
 from modules import overlays
 from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
@@ -614,6 +615,7 @@ class TTS:
 
         # Local Playback
         if route in ["local", "both"]:
+            channel = audio_mixer.channel_of(message, getattr(self, "_speaking_as", ""))
             if not backchannel:
                 self.is_playing = True
                 self.audio_started()
@@ -639,7 +641,8 @@ class TTS:
                     all_data = wf.readframes(wf.getnframes())
                     wf.close()
 
-                    bytes_per_chunk = 1024 * channels_val * wf.getsampwidth()
+                    width = wf.getsampwidth()
+                    bytes_per_chunk = 1024 * channels_val * width
 
                     vts = self._find_vts()
                     envelope = self._audio_to_mouth_envelope(audio_bytes) if vts else []
@@ -673,9 +676,10 @@ class TTS:
                             for i in range(0, len(all_data), bytes_per_chunk):
                                 if not self.is_playing and not backchannel:
                                     break
-                                st.write(all_data[i:i + bytes_per_chunk])
+                                chunk = audio_mixer.scale(all_data[i:i + bytes_per_chunk], channel, width)
+                                st.write(chunk)
                                 if notes_level:
-                                    self._note_level(all_data[i:i + bytes_per_chunk])
+                                    self._note_level(chunk)
 
                                 if is_mouth_driver and mouth_tick < len(envelope):
                                     try:
@@ -711,9 +715,11 @@ class TTS:
                         print('\033[90mTTS: no audio player here, so nothing plays on this PC '
                               '(pip install -e ".[voice]").\033[0m')
                 elif backchannel:
-                    sa.WaveObject.from_wave_file(io.BytesIO(audio_bytes)).play().wait_done()
+                    sa.WaveObject.from_wave_file(
+                        io.BytesIO(_scale_wav(audio_bytes, audio_mixer.gain(channel)))).play().wait_done()
                 else:
-                    wave_obj = sa.WaveObject.from_wave_file(io.BytesIO(audio_bytes))
+                    wave_obj = sa.WaveObject.from_wave_file(
+                        io.BytesIO(_scale_wav(audio_bytes, audio_mixer.gain(channel))))
                     self._current_sa_obj = wave_obj.play()
                     while self._current_sa_obj.is_playing() and self.is_playing:
                         time.sleep(0.05)
@@ -764,6 +770,7 @@ class TTS:
             mouth_driver_idx = device_indices[0]
             bytes_per_chunk = 1024 * frame
             vts = self._find_vts()
+            channel = audio_mixer.channel_of(message, getattr(self, "_speaking_as", ""))
 
             def device_worker(dev_idx):
                 try:
@@ -780,9 +787,10 @@ class TTS:
                                 break
                             continue                     # the network is behind: wait for more
                         pos += len(chunk)
-                        st.write(chunk)
+                        heard_chunk = audio_mixer.scale(chunk, channel, stream.width)
+                        st.write(heard_chunk)
                         if driver:
-                            self._note_level(chunk)
+                            self._note_level(heard_chunk)
                             if vts is not None:
                                 peak = self._stream_mouth(vts, chunk, stream.rate, peak)
                     st.stop_stream()

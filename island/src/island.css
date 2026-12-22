@@ -1404,3 +1404,13 @@ html .island.open .cl-sessions:has(option:only-child[value=""]) { display: none;
 html .island.open .dt-live:has(#dt-img[hidden]) { display: grid; place-items: center; flex: 0 0 auto; height: auto; min-height: 0; aspect-ratio: auto; margin: 8px 0; padding: 14px; background: none; box-shadow: none; border: 1px dashed var(--line-hi); }
 html .island.open .dt-live:has(#dt-img[hidden]) .dt-empty { position: static; padding: 0; }
 html .island.open :is(#app-tasks, #app-claude) .composer { margin-top: auto; }
+
+/* the mic button (modules/audio_mixer.py) */
+.mic-btn { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); cursor: pointer; }
+.mic-btn[hidden] { display: none; }
+.mic-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mic-btn .slash { display: none; }
+.mic-btn:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.mic-btn[aria-pressed="true"] { color: #ff8a94; background: color-mix(in srgb, #ff8a94 14%, transparent); }
+.mic-btn[aria-pressed="true"] .slash { display: block; }
+.mic-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }

@@ -364,6 +364,55 @@ def test_a_team_run_answers_in_its_chat(store, agent, monkeypatch, tmp_path):
     assert team.latest(ch["id"]) is None
 
 
+def test_unseen_names_flags_what_nobody_read():
+    seen = "Swift-Cantrell Park is open 6 a.m. Kennesaw Mountain National Battlefield Park charges $5."
+    text = ("**Review of Saturday Plan:**\nThe Swift-Cantrell Park hours are right. Kennesaw Mountain costs $5.\n"
+            "1. **Pine Mountain Park** (in Canton) is free.")
+    assert team.unseen_names(text, seen + " a saturday plan") == ["Pine Mountain Park"]
+    assert team.unseen_names("The Saturday plan. The Burnt Hickory Parking Lot is open.", "Burnt Hickory: 6:30 am") == []
+    parks = "City parks: Depot Park | Fairfax Park"                       # a real run flagged this one
+    assert team.unseen_names("- Morning: Visit Depot Park. Acorn City Park is next.", parks) == ["Acorn City Park"]
+
+
+def test_an_invented_place_is_kept_out_of_the_answer(store, agent, monkeypatch, tmp_path):
+    """From a real run: the checker suggested a park from memory and the answer cited it as a source."""
+    sig = Sig()
+    agent.signals = sig
+    agent.tasks_dir = str(tmp_path)
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "find a free park")
+    url = "https://www.kennesaw-ga.gov/parks"
+    replies = [
+        _resp('{"steps": [{"id": 1, "agent": "researcher", "task": "find a park"},'
+              '{"id": 2, "agent": "writer", "task": "write it up", "needs": [1]},'
+              '{"id": 3, "agent": "checker", "task": "check it", "needs": [2]}]}'),
+        _resp(calls=[("task_next", {})]),
+        _resp(calls=[("browse_url", {"url": url})]),
+        _resp(calls=[("task_complete", {"id": 1, "result": "Swift-Cantrell Park is free."})]),
+        _resp("Go to Swift-Cantrell Park."),
+        _resp(calls=[("task_next", {})]),
+        _resp(calls=[("web_search", {"query": "free parks"})]),
+        _resp(calls=[("task_fail", {"id": 1, "reason": "It missed Pine Mountain Park, which is free."})]),
+        _resp("Visit Swift-Cantrell Park, then Pine Mountain Park."),
+        _resp("Visit Swift-Cantrell Park."),
+    ]
+    prompts = []
+
+    def chat(messages, tools):
+        prompts.append("\n".join(str(m.get("content") or "") for m in messages))
+        return replies.pop(0)
+    monkeypatch.setattr(agent, "_chat_fn", lambda: chat)
+    monkeypatch.setattr(agent, "_tool_fn", lambda tid: lambda name, args: "Swift-Cantrell Park: free entry. " * 20)
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    agent.run_task(store.next_queued())
+    assert not replies
+    answer = sig.history[-1]["content"]
+    assert answer == f"Visit Swift-Cantrell Park.\n\nPages read:\n- {url}"
+    assert not any(team.UNSEEN_NOTE in p for p in prompts)                # it's for later agents, not the answer
+    assert any("Result from the Researcher (step 1)" in p and "Result from the Writer (step 2)" in p
+               and "check it" in p for p in prompts)                      # it sees the research, not just the draft
+
+
 def test_the_team_needs_background_tasks(store):
     with pytest.raises(C.ChatError, match="background tasks"):
         team.start(Sig(), "general", "hi")

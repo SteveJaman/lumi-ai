@@ -83,6 +83,17 @@ anyone in the room can wake her. Follow-up work.
 
 The real-mic behaviour is manual to check on the PC (see known limitations).
 
+## Mic switch and audio mixer
+
+On this PC the web app has a mic button in the sidebar (every page) and in the chat bar, and Lumi Island has one in its header (compact and open). Muted means Lumi hears
+nothing; a sentence cut off by muting isn't sent. It's the same switch as the `\` hotkey, and during a call it is
+the call's mute. **Mixer** in the chat bar sets how loud Lumi, Lux and songs are on this PC's speakers (heard at
+once, even mid-sentence), her voice in this tab while Voice is on, and each app that has sound open. App levels
+are the Windows mixer's own and only change when you move them. Discord keeps its own volume.
+
+Code: `modules/audio_mixer.py`, `web/audio_mixer.js`; levels in `data/tasks/audio_mixer.json`;
+`GET/POST /api/audio` is host only (login, same origin, CSRF). `LUMI_AUDIO_MIXER=0` turns it off.
+
 ## Call mode
 
 Call mode is a call-style voice session. The mic stays open (no hold-to-talk), barge-in works, and a

@@ -34,6 +34,7 @@ import { renderRobinhoodPage } from './robinhood_page.js';
 import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
 import * as chatRail from './chat_rail.js';
+import { looksLikeMarkdown, renderMarkdown } from './md.js';
 import * as homeSummary from './home_summary.js';
 import * as shell from './shell_revamp.js';
 import { createChats } from './chats.js';
@@ -1279,12 +1280,13 @@ function placeChatFoot() {
   if (_chatFootRO && st !== _chatFootObserved) {
     _chatFootRO.disconnect();
     // the row's own size, and everything that moves it: the message box below it, the view
-    if (st) [st, document.querySelector('.chat-input'), $('#main-content')].forEach((n) => n && _chatFootRO.observe(n));
+    if (st) [st, document.querySelector('.chat-input'), $('#chat-run'), $('#main-content')].forEach((n) => n && _chatFootRO.observe(n));
     _chatFootObserved = st;
   }
-  const box = document.querySelector('.chat-input');      // the round buttons float just above the message box
+  const run = $('#chat-run');                             // the round buttons float just above the message box,
+  const box = run && run.offsetHeight ? run : document.querySelector('.chat-input');   // or the team's panel over it
   const r = box && box.getBoundingClientRect();
-  const h = r && window.innerHeight - r.bottom < 220 ? Math.round(window.innerHeight - r.top + 10) : 0;
+  const h = r && window.innerHeight - r.bottom < 260 ? Math.round(window.innerHeight - r.top + 10) : 0;
   if (h > 0) document.body.style.setProperty('--chat-foot', `${h}px`);
   else document.body.style.removeProperty('--chat-foot');
 }
@@ -2121,7 +2123,8 @@ function buildChatMessage(msg, { animate = true } = {}) {
   if (shown) {
     const text = document.createElement('span');
     text.className = 'msg-text';
-    text.textContent = shown;
+    if (role !== 'user' && looksLikeMarkdown(shown)) { text.classList.add('msg-md'); renderMarkdown(text, shown); }
+    else text.textContent = shown;
     bubble.appendChild(text);
     filled = true;
   }
@@ -2752,6 +2755,11 @@ function updateVoiceButton() {
 // Call mode (web/call.js) turns this tab's voice on and off: a phone in a call hears her here.
 window.lumiVoice = {
   isOn: () => _voiceEnabled,
+  // the mixer's "In this tab" slider (web/audio_mixer.js), kept in this browser
+  volume: () => _tabVolume,
+  setVolume(v) { _tabVolume = Math.max(0, Math.min(1, v)); try { localStorage.setItem('lumi_tab_volume', String(_tabVolume)); } catch {} applyTabVolume(); },
+  muted: () => _tabMuted,
+  setMuted(on) { _tabMuted = !!on; applyTabVolume(); },
   set(on) {
     unlockAudio();
     _voiceEnabled = !!on;
@@ -2810,6 +2818,13 @@ function ensureVoiceSocket() {
 }
 
 const _ttsPlaying = new Set();
+let _tabVolume = 1, _tabMuted = false, _tabGain = null;
+try { const v = parseFloat(localStorage.getItem('lumi_tab_volume')); if (v >= 0 && v <= 1) _tabVolume = v; } catch { /* private window */ }
+function applyTabVolume() {
+  const v = _tabMuted ? 0 : _tabVolume;
+  if (_tabGain) _tabGain.gain.value = v;
+  for (const a of _ttsPlaying) if ('volume' in a) a.volume = v;
+}
 
 function stopTtsAudio() {
   for (const a of _ttsPlaying) {
@@ -2828,7 +2843,8 @@ function playTtsAudio(b64) {
       _audioCtx.decodeAudioData(arr.buffer.slice(0)).then((buf) => {
         const src = _audioCtx.createBufferSource();
         src.buffer = buf;
-        src.connect(_audioCtx.destination);
+        if (!_tabGain) { _tabGain = _audioCtx.createGain(); _tabGain.connect(_audioCtx.destination); applyTabVolume(); }
+        src.connect(_tabGain);
         _ttsPlaying.add(src);
         src.onended = () => _ttsPlaying.delete(src);
         src.start(0);
@@ -2846,6 +2862,7 @@ function playTtsElement(arr) {
     const blob = new Blob([arr], { type: 'audio/wav' });
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
+    audio.volume = _tabMuted ? 0 : _tabVolume;
     _ttsPlaying.add(audio);
     const done = () => { _ttsPlaying.delete(audio); URL.revokeObjectURL(url); };
     audio.addEventListener('ended', done);

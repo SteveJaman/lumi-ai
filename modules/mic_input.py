@@ -289,8 +289,13 @@ class MicInput(Module):
             if now - self._last_toggle_time < self._toggle_cooldown:
                 return
             self._last_toggle_time = now
+        self.set_listening(not self.is_listening)
+        from modules import audio_mixer
+        audio_mixer.changed(self.signals)               # the web mic button follows the hotkey
 
-        self.is_listening = not self.is_listening
+    def set_listening(self, on):
+        """The one switch behind the mic hotkey and the web mic button."""
+        self.is_listening = bool(on)
         self.signals.mic_muted = not self.is_listening      # read by the screen lasso's follow-up
         state = "unmuted" if self.is_listening else "muted"
         hub_emit(self.signals, "mic", f"Microphone {state}")
@@ -434,7 +439,7 @@ class MicInput(Module):
         finish her sentence and yield, then joins the turn. A turn that trails
         off is held, with no message and so no model call, until the hold ends
         (_release_held); speech in the meantime joins it."""
-        if getattr(self.signals, "call_muted", False):
+        if getattr(self.signals, "call_muted", False) or getattr(self.signals, "mic_muted", False) is True:
             return False                # muted mid-sentence: the final that lands afterwards isn't sent
         from modules import voice_handoff
         if voice_handoff.agent_running() and voice_handoff.is_stop_phrase(text):

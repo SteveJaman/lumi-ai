@@ -52,10 +52,16 @@ html[data-surface="web"] .cx-note[hidden] { display: none; }
 html[data-surface="web"] body.ds-collapsed :is(.cx-side, .cx-new-group, .cx-new-chat span) { display: none; }
 html[data-surface="web"] .cx-list.is-sheet { max-height: 60vh; }
 
-/* the destinations above the list: compact, and never pushing the chats off the screen */
+/* pages and chats scroll together as one list; who's signed in stays at the bottom */
 @media (min-width: 761px) {
-  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .app > .sidebar .nav { flex: 0 1 auto; max-height: 46%; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell.app > .sidebar { overflow: hidden auto; scrollbar-width: thin; padding-bottom: 0 !important; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .app > .sidebar .nav { flex: none; max-height: none; overflow: visible; }
   html[data-ds][data-surface="web"] #app-shell .sidebar .nav .nav-item { min-height: 36px !important; padding-block: 5px !important; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-side { flex: 1 0 auto; min-height: 0; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-list { flex: none; overflow: visible; }
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) #app-shell .sidebar .sidebar-footer { position: sticky; bottom: 0; z-index: 2; padding-bottom: 10px; background: var(--bg-elev); }
+  /* nothing playing: one line with your library, not a row of dead buttons */
+  html[data-ds][data-surface="web"] #app-shell .sidebar :has(> .spd-now .spd-title.idle) > .spd-mid { display: none; }
 }
 @media (max-width: 760px) { html[data-surface="web"] :is(.cx-side, .cx-new) { display: none; } html[data-surface="web"] .modal-card .cx-new { display: flex; } }
 
@@ -204,3 +210,18 @@ html[data-surface="web"] #app-shell .duo-note:empty { display: none; }
 html[data-ds][data-surface="web"] body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + var(--ds-fab, 56px) + 10px); }
 html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .chat-wrap > .chat-status { padding-right: max(14px, calc((100% - var(--lumi-chat-col, 760px)) / 2)); }
 html[data-surface="web"] #app-shell .chat-wrap.is-empty .chat-status .wake-wrap { margin-left: 0; }
+
+/* ── Markdown in her replies (web/md.js) ── */
+html[data-surface="web"] .msg-md { display: block; white-space: normal; }
+html[data-surface="web"] .msg-md > * { margin: 0 0 8px; }
+html[data-surface="web"] .msg-md > :last-child { margin-bottom: 0; }
+html[data-surface="web"] .msg-md .md-h { margin-top: 12px; font-weight: 650; font-size: 1.05em; }
+html[data-surface="web"] .msg-md > .md-h:first-child { margin-top: 0; }
+html[data-surface="web"] .msg-md :is(ul, ol) { margin: 0 0 8px; padding-left: 20px; }
+html[data-surface="web"] .msg-md li { margin: 3px 0; }
+html[data-surface="web"] .msg-md li > :is(ul, ol) { margin: 3px 0; }
+html[data-surface="web"] .msg-md a { color: var(--accent); overflow-wrap: anywhere; }
+html[data-surface="web"] .msg-md code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: .92em; }
+html[data-surface="web"] .msg-md pre { max-width: 100%; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow-x: auto; }
+html[data-surface="web"] .msg-md pre code { padding: 0; background: none; white-space: pre; }
+html[data-surface="web"] .msg-md hr { border: 0; border-top: 1px solid var(--border); }
