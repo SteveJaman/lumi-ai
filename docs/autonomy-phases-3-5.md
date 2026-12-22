@@ -12,7 +12,7 @@ on Windows. Branch: `feature/autonomy-wire` (not merged to `main`, not pushed).
 | `LUMI_DESKTOP_OVERLAY` | `0` | the Tauri click-through overlay window (Windows, needs the Island built) |
 | `LUMI_LIVE_BROWSER` | `0` | live browser card, takeover on CAPTCHA or 2FA |
 | `LUMI_VISION_ACTOR` | `0` | `vision_click`, the last-resort clicker; also sets per-monitor DPI awareness at boot |
-| `LUMI_VISION_ACTOR_MODEL` | `qwen3.5:9b` | the one vision model (every other loaded model is unloaded first) |
+| `LUMI_VISION_ACTOR_MODEL` | `lumi-reflex` if installed, else `qwen3.5:9b` | the one vision model (every other loaded model is unloaded first) |
 
 ## Commits on `feature/autonomy-wire`
 

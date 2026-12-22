@@ -22,6 +22,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   up to three choices, plus waiting, in plain words. Picking one previews the order; you place it.
 - Live English subtitles for Japanese streams, all local: Watch with subtitles on the Holodex card, or
   Subtitles for any sound on this PC (`docs/activity-feed.md`).
+- Clicking by sight (`LUMI_VISION_ACTOR=1`) uses the small Reflex model when it is in Ollama: about twice as fast, and it
+  says when something isn't on the screen instead of clicking anyway (`docs/vision-click.md`).
 
 ### Fixed
 - A see-through game overlay or the empty desktop no longer counts as a fullscreen app.

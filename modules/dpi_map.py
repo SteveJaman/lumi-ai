@@ -15,6 +15,7 @@ Everything below the Windows helpers is plain arithmetic, so it is tested on any
 
 from __future__ import annotations
 
+import os
 import sys
 from typing import Optional, Tuple
 
@@ -83,6 +84,18 @@ def process_awareness() -> Optional[int]:
         return int(value.value)
     except (OSError, AttributeError):
         return None
+
+
+def wanted_at_boot(env_path: str) -> bool:
+    """True when LUMI_VISION_ACTOR is 1 in the environment, or in .env when the environment doesn't say."""
+    value = os.environ.get("LUMI_VISION_ACTOR")
+    if value is None:
+        try:
+            from dotenv import dotenv_values
+            value = dotenv_values(env_path).get("LUMI_VISION_ACTOR")
+        except (ImportError, OSError, ValueError):
+            value = None
+    return (value or "0").strip() == "1"
 
 
 def set_awareness_at_boot() -> str:

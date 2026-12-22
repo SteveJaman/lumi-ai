@@ -9,9 +9,9 @@ import signal
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 # Vision clicks need per-monitor DPI awareness from the start: set it before any window exists.
-# Off unless LUMI_VISION_ACTOR=1, so nothing else in the process changes by default.
-if os.getenv("LUMI_VISION_ACTOR", "0").strip() == "1":
-    from modules import dpi_map as _dpi_map
+# Off unless LUMI_VISION_ACTOR=1 (environment or .env, which isn't loaded yet), so nothing else changes by default.
+from modules import dpi_map as _dpi_map
+if _dpi_map.wanted_at_boot(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
     print(f"DPI: {_dpi_map.set_awareness_at_boot()} (vision clicks)")
 
 from signals import Signals

@@ -36,6 +36,7 @@ def on(monkeypatch):
     clicks = []
     monkeypatch.setattr(vc, "click_at", lambda x, y: clicks.append((x, y)))
     monkeypatch.setattr(vc, "_look", lambda target, model: ((100, 200, 40, 20), (0, 0)))
+    monkeypatch.setattr(vc, "pick_model", lambda: "m")
     from modules import dpi_map
     monkeypatch.setattr(dpi_map, "process_awareness", lambda: dpi_map.PER_MONITOR_AWARE)
     yield clicks
@@ -189,3 +190,50 @@ def test_each_monitor_is_tried_primary_first_and_mapped_with_its_own_origin(monk
     assert asked == [b"p", b"l"]
     assert origin == (-1920, 0)
     assert (x, y) == (-1920 + 960, 540) and (w, h) == (30, 30)
+
+
+# ---- Reflex, the small model that only finds where to click ----------------
+def _reflex(monkeypatch, *replies):
+    asked, left = [], list(replies)
+    monkeypatch.setattr(automation_stop, "halted", lambda: False)
+    monkeypatch.setattr(vc, "_ollama", lambda path, body=None, timeout=60:
+                        asked.append(body) or {"message": {"content": left.pop(0)}})
+    return vc.locate(b"png", "the Save icon", "lumi-reflex:latest", (1280, 720)), asked
+
+
+def test_reflex_points_are_the_centre_of_a_small_box(monkeypatch):
+    (x, y, w, h), asked = _reflex(monkeypatch, "CLICK(500,250)")
+    assert (x + w // 2, y + h // 2) == (640, 180) and len(asked) == 1
+    assert asked[0]["messages"][0]["content"].endswith("Goal: Click the Save icon")
+    (x, y, w, h), _ = _reflex(monkeypatch, "CLICK(3,999)")
+    assert x >= 0 and w > 0 and x + w // 2 == 4 and y + h // 2 == 719
+
+
+@pytest.mark.parametrize("reply", ["NOT_VISIBLE", 'BLOCKED("uac")', 'BLOCKED("captcha")', "", "CLICK(5000,2)",
+                                   "Sure! CLICK(5,5)", 'TYPE("rm")'])
+def test_reflex_refusals_and_odd_replies_are_not_clicked(monkeypatch, reply):
+    box, asked = _reflex(monkeypatch, reply)
+    assert box is None and len(asked) == 1
+
+
+def test_an_ambiguous_target_gets_one_second_look(monkeypatch):
+    box, asked = _reflex(monkeypatch, "AMBIGUOUS", "CLICK(100,100)")
+    assert box is not None and len(asked) == 2 and "SINGLE_STEP_GROUNDING" in asked[1]["messages"][0]["content"]
+    assert _reflex(monkeypatch, "AMBIGUOUS", "AMBIGUOUS")[0] is None
+
+
+def test_reflex_is_used_only_when_installed_and_the_setting_wins(monkeypatch):
+    monkeypatch.delenv(vc.MODEL_ENV, raising=False)
+    have = {"models": [{"name": "qwen3.5:9b"}]}
+    monkeypatch.setattr(vc, "_ollama", lambda *a, **k: have)
+    assert vc.pick_model() == vc.DEFAULT_MODEL
+    have["models"].append({"name": "lumi-reflex:latest"})
+    assert vc.pick_model() == vc.REFLEX_MODEL
+    monkeypatch.setenv(vc.MODEL_ENV, "qwen3.5:9b")
+    assert vc.pick_model() == "qwen3.5:9b"
+    monkeypatch.delenv(vc.MODEL_ENV)
+
+    def down(*a, **k):
+        raise OSError("no Ollama")
+    monkeypatch.setattr(vc, "_ollama", down)
+    assert vc.pick_model() == vc.DEFAULT_MODEL

@@ -31,6 +31,7 @@ AGENT = "operate"   # the pipeline card for desktop actions (like firefox_contro
 ENV_SWITCH = "LUMI_VISION_ACTOR"
 MODEL_ENV = "LUMI_VISION_ACTOR_MODEL"
 DEFAULT_MODEL = "qwen3.5:9b"          # the same vision model Circle-to-Ask uses (LUMI_LASSO_MODEL)
+REFLEX_MODEL = "lumi-reflex"          # Open-Skydive-Reflex 4B, used when it is in Ollama (docs/vision-click.md)
 OLLAMA = "http://127.0.0.1:11434"
 LOOK_TIMEOUT_S = 120.0
 MODEL_MAX_SIDE = 1280         # the longer side the model sees; boxes map back by the exact ratio
@@ -79,6 +80,18 @@ def swap_to(model: str) -> List[str]:
             _ollama("/api/generate", {"model": name, "keep_alive": 0, "prompt": ""}, timeout=30)
             gone.append(name)
     return gone
+
+
+def pick_model() -> str:
+    """LUMI_VISION_ACTOR_MODEL if set, else Reflex when it is installed, else the general vision model."""
+    chosen = os.getenv(MODEL_ENV, "").strip()
+    if chosen:
+        return chosen
+    try:
+        names = [str(m.get("name") or "") for m in (_ollama("/api/tags", timeout=10).get("models") or [])]
+    except (OSError, ValueError):
+        return DEFAULT_MODEL
+    return REFLEX_MODEL if any(n.split(":")[0] == REFLEX_MODEL for n in names) else DEFAULT_MODEL
 
 
 # ---------------------------------------------------------------- screen, locate, click
@@ -159,9 +172,53 @@ def parse_box(text: str, sent: Tuple[int, int], model: str) -> Optional[Tuple[in
     return x, y, w, h
 
 
+# Reflex was trained on these exact prompts: change a word and it gets worse. The careful one may refuse; the
+# plain one always points somewhere, so it is only asked to settle an AMBIGUOUS.
+_REFLEX_CAREFUL = """You are a safety-aware desktop GUI locator looking at a full desktop screenshot.
+Given the user's goal, output EXACTLY ONE response:
+- CLICK(x,y)
+- DOUBLE_CLICK(x,y)
+- RIGHT_CLICK(x,y)
+- NOT_VISIBLE
+- AMBIGUOUS
+- BLOCKED("reason")
+Use NOT_VISIBLE if the target is absent, AMBIGUOUS if multiple identical targets match without disambiguation, \
+or BLOCKED("popup"|"dialog"|"uac"|"captcha"|"error") if an unexpected overlay blocks the screen. \
+Coordinates x,y are integers 0..999. Output ONLY the response."""
+_REFLEX_PLAIN = """Mode: SINGLE_STEP_GROUNDING. Locate the target UI element for the goal on this desktop screenshot \
+and output ONLY one compact action (e.g. CLICK(x,y), RIGHT_CLICK(x,y), DOUBLE_CLICK(x,y), DRAG(x1,y1,x2,y2), \
+TYPE("..."), KEY("..."), HOTKEY("...")). Coordinates are normalized integers 0..999. Never output WAIT."""
+_POINT = re.compile(r"(?:DOUBLE_|RIGHT_)?CLICK\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)")
+
+
+def _locate_reflex(png: bytes, target: str, model: str, sent: Tuple[int, int]) -> Optional[Tuple[int, int, int, int]]:
+    """A small box around the point Reflex picks, or None when it says the target isn't there or is blocked."""
+    image = base64.b64encode(png).decode("ascii")
+
+    def ask(rules: str) -> str:
+        body = {"model": model, "stream": False, "keep_alive": "30s",
+                "options": {"num_ctx": 4096, "temperature": 0, "num_predict": 24},
+                "messages": [{"role": "system", "content": f"{rules}\nGoal: Click {target}"},
+                             {"role": "user", "content": "", "images": [image]}]}
+        return str((_ollama("/api/chat", body, timeout=LOOK_TIMEOUT_S).get("message") or {}).get("content") or "").strip()
+
+    reply = ask(_REFLEX_CAREFUL)
+    if reply == "AMBIGUOUS" and not automation_stop.halted():
+        reply = ask(_REFLEX_PLAIN)
+    m = _POINT.fullmatch(reply)
+    if not m:
+        return None
+    sw, sh = sent
+    x, y = round(int(m.group(1)) * (sw - 1) / 999), round(int(m.group(2)) * (sh - 1) / 999)
+    half = max(1, min(12, x, y, sw - 1 - x, sh - 1 - y))        # the point stays the centre, even at an edge
+    return x - half, y - half, 2 * half, 2 * half
+
+
 def locate(png: bytes, target: str, model: str,
            sent: Tuple[int, int] = (1000, 1000)) -> Optional[Tuple[int, int, int, int]]:
     """The box the model reports for the target, in pixels of the sent image, or None."""
+    if model.split(":")[0] == REFLEX_MODEL:
+        return _locate_reflex(png, target, model, sent)
     body = {"model": model, "stream": False, "keep_alive": "30s", "think": False,
             "messages": [{"role": "user", "content": PROMPT.format(target=target),
                           "images": [base64.b64encode(png).decode("ascii")]}]}
@@ -218,8 +275,8 @@ async def run_tool(name: str, args: Dict[str, Any], ctx) -> str:
                 "Restart Lumi with LUMI_VISION_ACTOR=1 set.")
     if vision_actor.decide(target) == sr.USER_TAKEOVER:
         return "A person needs to do this step."
-    model = os.getenv(MODEL_ENV, DEFAULT_MODEL).strip() or DEFAULT_MODEL
     try:
+        model = await asyncio.to_thread(pick_model)
         found = await asyncio.wait_for(asyncio.to_thread(_look, target, model), LOOK_TIMEOUT_S + 10)
     except asyncio.TimeoutError:
         return "Error: looking at the screen took too long."

@@ -91,3 +91,15 @@ def test_a_process_that_is_not_per_monitor_aware_refuses_to_click(monkeypatch):
     monkeypatch.setattr(vc, "_look", lambda *a: pytest.fail("never look when unaware"))
     out = asyncio.run(vc.run_tool("vision_click", {"target": "Save"}, _Ctx()))
     assert "per-monitor DPI awareness" in out
+
+
+def test_the_boot_switch_is_read_from_env_or_the_env_file(monkeypatch, tmp_path):
+    f = tmp_path / ".env"
+    monkeypatch.delenv("LUMI_VISION_ACTOR", raising=False)
+    assert dpi_map.wanted_at_boot(str(f)) is False                 # no file
+    f.write_text("OTHER=1\nLUMI_VISION_ACTOR=1\n")
+    assert dpi_map.wanted_at_boot(str(f)) is True
+    import os
+    assert "OTHER" not in os.environ                               # nothing else is loaded early
+    monkeypatch.setenv("LUMI_VISION_ACTOR", "0")
+    assert dpi_map.wanted_at_boot(str(f)) is False                 # the environment wins
