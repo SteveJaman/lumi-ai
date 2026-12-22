@@ -44,6 +44,21 @@ Resident memory counts pages shared between processes once per process, so the t
 - **The routing model's context is 6,144 tokens** (`modules/router.py`), not Ollama's default 16K. By the size of its
   cache that is about 0.3 GB of graphics memory (calculated, not measured).
 
+## In a game
+
+Yu-Gi-Oh! Master Duel, full screen at 144 Hz, while it was being played, in recordings of about 18 seconds (22 with a
+reply), taken with Lumi open, then closed, then open again. Frame times come from Windows' own graphics trace.
+
+| | Recordings | Average | Slowest 1% of frames | Frames over 33 ms |
+|---|---|---|---|---|
+| Lumi closed | 2 | 139 fps (135–143) | 52 fps | 0–1 |
+| Lumi open, not answering | 4 | 134 fps (129–136) | 50 fps | 0 |
+| Chat model loading and writing a reply | 1 | 99 fps | 24 fps | 39 |
+
+Open or closed is within the difference between two recordings of the same kind. A reply is felt: loading the model took
+4 s and writing 330 tokens 11 s, longer than most chat replies (240 at most). Voice wasn't part of that recording. This
+is one light game; a game that fills the graphics card will lose more. There is no recording from before the changes.
+
 ## Which model, and why
 
 The graded set is 36 questions checked by code (`tests/fixtures/perf_iq.json`). It is small: one question is 3 points.
@@ -83,7 +98,7 @@ The 15 maths and logic questions again, with Lumi's own prompt:
 - Everything together is 1.7 GB at idle; Lumi alone is at the 1 GB goal, the Island adds 0.56 GB (WebView2).
 - While a local model writes, the GPU is close to 100%. Under 30% holds only between replies.
 - No local model here is at the level of the large cloud models, and this set doesn't measure that.
-- Not measured: frame rate in a game with and without Lumi, voice delay end to end with a real microphone, long runs.
+- Not measured: a demanding game, voice delay end to end with a real microphone, long runs.
 
 ## Measure it again
 
