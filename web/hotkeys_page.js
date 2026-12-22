@@ -13,11 +13,11 @@ const MOD_CODES = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'ShiftL
 // Where each shortcut is listed. Anything the server adds later lands in the last group.
 const GROUPS = [
   ['Talking to her', ['mic_toggle', 'push_to_talk', 'mute_and_stop']],
-  ['Chat and screen', ['swap_persona', 'screen_lasso']],
+  ['Chat and screen', ['swap_persona', 'screen_lasso', 'pc_control']],
   ['Fixed shortcuts', []],
 ];
 // The listener that answers for each shortcut in the server's `applied` reply.
-const LISTENER = { screen_lasso: 'circle_to_ask', mic_toggle: 'mic_toggle' };
+const LISTENER = { screen_lasso: 'circle_to_ask', pc_control: 'pc_control', mic_toggle: 'mic_toggle' };
 
 // Turn a keydown into the pynput-style string the server expects, or null while only modifiers are down.
 export function comboFromEvent(ev) {

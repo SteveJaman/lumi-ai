@@ -998,6 +998,11 @@ class Memory(Module):
             line = temporal_memory.prompt_line(self.signals.history)
         except Exception:
             line = ""
+        try:
+            from modules import steam                # the Steam game that's open right now, if any
+            line = "\n".join(x for x in (line, steam.prompt_line()) if x)
+        except Exception:
+            pass
         if line:
             inj.text = (inj.text + "\n" + line) if inj.text else line
         return inj

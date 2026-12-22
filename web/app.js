@@ -30,6 +30,8 @@ import { renderHotkeysSettings } from './hotkeys_page.js';
 import { renderInstantControlSettings } from './instant_control_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
+import { renderPcPage } from './pc_page.js';
+import { renderSteamPage } from './steam_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
 import * as places from './places.js';
 import * as chatRail from './chat_rail.js';
@@ -203,6 +205,8 @@ const ICONS = {
   claude: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2L18 18M6 18l2.8-2.8M15.2 8.8L18 6"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
+  cursor:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 7.5-6 1.8L10 18z"/><path d="M13 13l5 6"/></svg>',
+  steam:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><circle cx="15.5" cy="8.5" r="1.6"/><circle cx="7.5" cy="17" r="3"/><path d="M10.2 15.6l3-3"/></svg>',
   globe:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>',
   voice:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>',
   personas:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M15.5 14.6c3 .1 6 1.7 6 4.9"/></svg>',
@@ -234,7 +238,7 @@ async function checkAuth() {
     notices.init({ socket: lumiUi.socket() });   // Lumi's notices: inner thoughts, curiosity notes, scene changes
     spotify.init({ api, state });        // sidebar mini player while Spotify is connected (host only)
     initShell();   // design-system shell: sidebar collapse, top bar
-    activity.initQuickClaude({ api, state, quick: state.isLocal ? quickAccess : null });   // quick dock (host only)
+    activity.initTools({ state, quick: quickAccess });   // Screenshots, Files, Clipboard, Connections in Apps (host only)
     if (state.isLocal) quickAccess.init({ api, socket: lumiUi.socket, csrf: () => state.csrf });
 
     // Refresh theme button icon now that the sidebar exists
@@ -275,12 +279,14 @@ const NAV = [
   { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
   { id: 'pipeline',     label: 'Pixel Office', icon: 'pipeline',  hostOnly: true },
   { id: 'browser',      label: 'Live browser', icon: 'globe',     hostOnly: true },
+  { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
   { id: 'robinhood',    label: 'Robinhood',    icon: 'chart' },
   { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: ASSISTANTS },
   { id: 'codex',        label: 'Codex',        icon: 'codex',     hostOnly: true },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
+  { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true },
   { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
   { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true },
   { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
@@ -305,8 +311,8 @@ const NAV = [
 const PRIMARY_OWNS = {
   dashboard: ['dashboard'],
   chat:      ['chat', 'projects'],
-  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'memory', 'jobs', 'claude', 'codex', 'robinhood'],
-  games:     ['games'],
+  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'claude', 'codex', 'robinhood'],
+  games:     ['games', 'steam'],
   stage:     ['stage', 'personas', 'persona', 'voice', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
 };
@@ -392,7 +398,7 @@ function showShell() {
   startStatusPolling();
 }
 
-// Pages as places (web/places.js): the sidebar and the quick dock share them.
+// Pages as places (web/places.js): the sidebar and its Apps panel share them.
 function registerPages() {
   let group = 'General';
   const list = [];
@@ -1171,6 +1177,8 @@ function render() {
     case 'stage':        return renderStagePage(main, { api, csrf: () => state.csrf || '', setTeardown: fn => { _pageTeardown = fn; } });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
+    case 'pc':           return renderPcPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
+    case 'steam':        return renderSteamPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'models':       return renderModels(main);
     case 'integrations': return renderIntegrations(main);
     case 'stream':       return renderStream(main);

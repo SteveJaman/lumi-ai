@@ -23,6 +23,7 @@ from modules.library_indexer import LibraryIndexer
 from modules.multimodal import MultiModal
 from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
+from modules.pc_bar import PcBar
 from modules.duet_agent import DuetAgent, set_agent as set_duet_agent
 from modules.daily_brief import BriefScheduler
 from modules.memory_consolidation import ConsolidationJob
@@ -319,6 +320,7 @@ def main():
         MultiModal(signals, enabled=True),
         LocalInput(signals, enabled=True),
         ScreenLasso(signals, enabled=True),     # Circle-to-Ask: Alt+Shift+C
+        PcBar(signals, enabled=True),           # PC control bar: Ctrl+Alt+C
         duet := DuetAgent(signals, enabled=True),  # background tasks (!duet)
         BriefScheduler(signals, enabled=True),  # morning / evening brief, welcome back (!brief)
         ConsolidationJob(signals, enabled=True),  # nightly memory sleep cycle (!consolidate)

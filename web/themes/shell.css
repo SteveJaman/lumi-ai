@@ -263,7 +263,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] :is(.input, .select, .textare
 
 /* focus is always visible, never only a glow */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :focus-visible,
-html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices, .qc-panel, .gx-dock) :focus-visible {
+html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices, .qc-panel) :focus-visible {
   outline: 1.5px solid var(--halo-a) !important; outline-offset: 2px;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--halo-b) 16%, transparent), 0 0 18px -4px color-mix(in srgb, var(--halo-b) 55%, transparent) !important;
 }
@@ -282,15 +282,13 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .rh-tw { border: 0
 
 /* ── Floating layers ───────────────────────────────────────────── */
 html[data-lumi-theme][data-ds][data-surface="web"] :is(#app-shell .modal, #app-shell .notices-panel, #app-shell .pf-modal, #app-shell .qc-panel,
-  #app-shell .sticker-picker, #app-shell .gx-item, #app-shell .qa-drawer, .modal, .notices-panel, .pf-modal, .qc-panel, .gx-item, .qa-drawer) {
+  #app-shell .sticker-picker, #app-shell .qa-drawer, .modal, .notices-panel, .pf-modal, .qc-panel, .qa-drawer) {
   background: var(--lumi-glass) !important; background-image: none !important;
   border: var(--line) solid var(--lumi-glass-edge) !important; box-shadow: var(--lumi-float) !important;
   backdrop-filter: blur(24px) saturate(1.2) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2) !important;
 }
 html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices-panel, .pf-modal, .qc-panel) { border-radius: var(--shape-modal) !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] .qa-drawer { border-width: 0 0 0 1px !important; border-radius: 0 !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) { background: var(--bg-elev) !important; border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] .gx-main { box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--accent) 55%, rgba(0, 0, 0, .5)); }
 
 /* ── Chat: one reading column, ~72ch lines ─────────────────────── */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll { padding: 32px var(--chat-side) 24px; gap: 20px; }

@@ -108,7 +108,7 @@ html[data-ds][data-surface="web"] #app-shell :is(.models-section, .pl-web) { pad
   html[data-ds][data-surface="web"] .sidebar :is(.nav-label, .nav-divider) { display: none !important; }
 }
 html[data-ds][data-surface="web"] .spx { left: var(--ds-side-w); background: var(--bg); color: var(--text); }
-html[data-ds][data-surface="web"] :is(.btn, .gx-main, .nav-item):focus-visible { clip-path: none !important; }
+html[data-ds][data-surface="web"] :is(.btn, .nav-item):focus-visible { clip-path: none !important; }
 html[data-mode-fixed] .theme-toggle { display: none !important; }
 
 /* ── Sidebar ────────────────────────────────────────────────────── */
@@ -179,87 +179,13 @@ html[data-ds][data-surface="web"] .ds-collapse:hover { background: var(--bg-hove
 /* Footer: the status pills, the Spotify player and your account chip, as before. */
 html[data-ds][data-surface="web"] .sidebar-footer { border-top: 1px solid var(--border) !important; }
 
-/* ── Quick tools: a floating button in the bottom-right corner ──────────────
-   Round when idle; hovering widens it to show its name; opening turns the + into an x and
-   fans the tools up one by one (nearest first). It steps aside while the Spotify library
-   or the Quick access drawer is open, and the panels it opens sit above it. */
-html[data-ds][data-surface="web"] {
-  --ds-fab: 52px; --ds-fab-gap: 20px;
-  --ds-ease-out: cubic-bezier(.2, .9, .3, 1.25);
-}
-html[data-ds][data-surface="web"] .gx-dock {
-  position: fixed; right: var(--ds-fab-gap); bottom: var(--ds-fab-gap); z-index: 950;
-  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
-  transition: transform .25s var(--ds-ease-out), opacity .2s ease;
-}
-html[data-ds][data-surface="web"] :is(body.spx-open, body.qa-open) .gx-dock {
-  display: flex; transform: translateY(calc(var(--ds-fab) + var(--ds-fab-gap) + 16px)); opacity: 0; pointer-events: none;
-}
-html[data-ds][data-surface="web"] .gx-main {
-  width: var(--ds-fab); height: var(--ds-fab); padding: 0; display: flex; align-items: center; justify-content: flex-start;
-  gap: 0; overflow: hidden; white-space: nowrap; clip-path: none; border-radius: calc(var(--ds-fab) / 2); filter: none;
-  background: var(--accent); color: var(--on-accent); box-shadow: var(--ds-glow), 0 10px 28px rgb(0 0 0 / .28);
-  font: 600 14px var(--font-sans);
-  transition: width .28s var(--ds-ease-out), background .15s ease, transform .15s ease, box-shadow .2s ease;
-}
-html[data-ds][data-surface="web"] .gx-main svg {
-  flex: none; width: var(--ds-fab); height: 20px; transition: transform .28s var(--ds-ease-out);
-}
-html[data-ds][data-surface="web"] .gx-main::after {
-  content: "Quick tools"; padding-right: 20px; margin-left: -10px; opacity: 0; transition: opacity .15s ease;
-}
-html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-main:is(:hover, :focus-visible) { width: 150px; }
-html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-main:is(:hover, :focus-visible)::after { opacity: 1; transition-delay: .08s; }
-html[data-ds][data-surface="web"] .gx-main:hover { background: var(--accent-hi); color: var(--on-accent); }
-html[data-ds][data-surface="web"] .gx-main:active { transform: scale(.94); }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-main { background: var(--accent-hi); color: var(--on-accent); }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-main svg { transform: rotate(135deg); }
-html[data-ds][data-surface="web"] .gx-rail { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-html[data-ds][data-surface="web"] .gx-dock:not(.open) .gx-rail { display: none; }
-html[data-ds][data-surface="web"] .gx-item {
-  width: auto; min-width: 0; height: 42px; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 10px;
-  clip-path: none; border-radius: 21px; border: 1px solid var(--border);
-  background: var(--bg-elev); color: var(--text); box-shadow: var(--ds-overlay); font: 500 14px var(--font-sans);
-  transform-origin: right center;
-}
-html[data-ds][data-surface="web"] .gx-item svg { color: var(--accent); width: 18px; height: 18px; }
-html[data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) {
-  background: var(--bg-hover); color: var(--text); border-color: var(--accent); transform: translateX(-4px);
-}
-html[data-ds][data-surface="web"] .gx-item:is(:hover, :focus-visible, .on) svg { color: var(--accent); }
-html[data-ds][data-surface="web"] .gx-item[title]::after {
-  content: attr(title); margin-left: 6px; font: 500 11px var(--font-mono); color: var(--text-mute);
-}
-html[data-ds][data-surface="web"] .gx-dock.open .gx-item { animation: ds-fan .32s var(--ds-ease-out) both; animation-delay: 0s; }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(2) { animation-delay: .04s; }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(3) { animation-delay: .08s; }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(4) { animation-delay: .12s; }
-html[data-ds][data-surface="web"] .gx-dock.open .gx-item:nth-last-child(5) { animation-delay: .16s; }
-@keyframes ds-fan { from { opacity: 0; transform: translateY(18px) scale(.85); } to { opacity: 1; transform: none; } }
-/* A dock you've moved by dragging its button (web/activity.js placeDock): on the left side,
-   and/or in the top half, where it opens downward. Its height comes from an inline top/bottom. */
-html[data-ds][data-surface="web"] .gx-dock.side-left { right: auto; left: var(--ds-fab-gap); align-items: flex-start; }
-html[data-ds][data-surface="web"] .gx-dock.side-left .gx-rail { align-items: flex-start; }
-html[data-ds][data-surface="web"] .gx-dock.side-left .gx-item { transform-origin: left center; }
-html[data-ds][data-surface="web"] .gx-dock.side-left .gx-item:is(:hover, :focus-visible, .on) { transform: translateX(4px); }
-html[data-ds][data-surface="web"] .gx-dock.open-down { bottom: auto; flex-direction: column-reverse; }
-html[data-ds][data-surface="web"] .gx-dock.open-down.open .gx-item { animation-name: ds-fan-down; }
-html[data-ds][data-surface="web"] .gx-dock.gx-moving { transition: none; }
-@keyframes ds-fan-down { from { opacity: 0; transform: translateY(-18px) scale(.85); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  html[data-ds][data-surface="web"] :is(.gx-dock, .gx-main, .gx-main svg, .gx-main::after) { transition: none; }
-  html[data-ds][data-surface="web"] .gx-dock.open .gx-item { animation: none; }
-}
-/* Lumi's notices bell sits above it, clear of the message box; the panels open to the left. */
-html[data-ds][data-surface="web"] .notices-toggle {
-  right: calc(var(--ds-fab-gap) + (var(--ds-fab) - 36px) / 2); bottom: calc(var(--ds-fab-gap) + var(--ds-fab) + 12px);
-  transition: bottom .25s var(--ds-ease-out);
-}
-html[data-ds][data-surface="web"] body:has(.gx-dock.open) .notices-toggle,
+/* Lumi's notices bell is the one round button in the corner; its panel opens to the left. */
+html[data-ds][data-surface="web"] { --ds-fab-gap: 20px; }
+html[data-ds][data-surface="web"] .notices-toggle { right: var(--ds-fab-gap); bottom: var(--ds-fab-gap); transition: bottom .25s ease; }
 html[data-ds][data-surface="web"] :is(body.spx-open, body.qa-open) .notices-toggle { opacity: 0; pointer-events: none; }
-html[data-ds][data-surface="web"] .notices { right: calc(var(--ds-fab-gap) + var(--ds-fab) + 14px); bottom: var(--ds-fab-gap); }
+html[data-ds][data-surface="web"] .notices { right: calc(var(--ds-fab-gap) + 50px); bottom: var(--ds-fab-gap); }
 @media (max-width: 760px) {
-  html[data-ds][data-surface="web"] { --ds-fab: 48px; --ds-fab-gap: 14px; }
+  html[data-ds][data-surface="web"] { --ds-fab-gap: 14px; }
 }
 
 /* Quick access panel: pushes the page over instead of covering it */
@@ -278,7 +204,7 @@ html[data-ds][data-surface="web"] .qa-body .act-card { padding: 16px !important;
 
 /* Quick Claude panel */
 html[data-ds][data-surface="web"] .qc-panel {
-  right: calc(var(--ds-fab-gap) + var(--ds-fab) + 14px); bottom: var(--ds-fab-gap); border-radius: var(--r-lg); border: 1px solid var(--border);
+  right: calc(var(--ds-fab-gap) + 50px); bottom: var(--ds-fab-gap); border-radius: var(--r-lg); border: 1px solid var(--border);
   background: var(--bg-elev); background-image: none; box-shadow: var(--ds-overlay);
 }
 

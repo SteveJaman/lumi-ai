@@ -152,9 +152,8 @@ html[data-ds][data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-b
   html[data-ds][data-surface="web"] #app-shell :is(.chat-hero-art, .rail-tile img, .rail-persona) { transition: none; }
 }
 
-/* With the rail showing, the round buttons sit at the chat column's right edge, not over the rail */
+/* With the rail showing, the bell sits at the chat column's right edge, not over the rail */
 @media (min-width: 1280px) {
-  html[data-ds][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .gx-dock:not([style*="left"]) { right: calc(320px + 18px) !important; }
   html[data-ds][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .notices-toggle { right: calc(320px + 22px); }
   html[data-ds][data-surface="web"] body.view-chat:has(.chat-rail:not([hidden])) .notices { right: calc(320px + 16px); }
 }

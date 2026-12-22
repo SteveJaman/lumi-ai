@@ -101,6 +101,39 @@ class EscWatch:
         return False
 
 
+def _under_overlays(user32, hwnd):
+    """The window you really see: a click-through overlay (a game companion's, say) can be "in front" while
+    showing nothing, so look at what lies under it. None for the desktop itself."""
+    import ctypes
+    user32.GetWindow.restype = user32.GetForegroundWindow.restype = ctypes.c_void_p
+    user32.GetWindow.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.IsWindowVisible.argtypes = user32.IsIconic.argtypes = [ctypes.c_void_p]
+    user32.MonitorFromWindow.restype, user32.MonitorFromWindow.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint]
+    user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    dwm = ctypes.windll.dwmapi.DwmGetWindowAttribute
+    def small_on_top(h):                                      # Lumi's pet or Island, a volume pop-up
+        r = (ctypes.c_long * 4)()
+        user32.GetWindowRect(h, r)
+        return user32.GetWindowLongW(h, -20) & 8 and r[3] - r[1] < user32.GetSystemMetrics(1) * 0.9
+    monitor, first = user32.MonitorFromWindow(hwnd, 2), True
+    for _ in range(500):
+        if not hwnd:
+            return None
+        through = user32.GetWindowLongW(hwnd, -20) & 0x80020 == 0x80020      # layered and click-through
+        if first and not through:
+            break
+        cloaked = ctypes.c_int()
+        dwm(ctypes.c_void_p(hwnd), 14, ctypes.byref(cloaked), 4)
+        if not through and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and not cloaked.value \
+                and not user32.GetWindowLongW(hwnd, -20) & 0x80 and not small_on_top(hwnd) and user32.MonitorFromWindow(hwnd, 2) == monitor:
+            break
+        hwnd, first = user32.GetWindow(hwnd, 2), False
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, name, 64)
+    return None if name.value in ("Progman", "WorkerW") else hwnd
+
+
 def fullscreen_foreground() -> bool:
     """True when the foreground window covers its whole monitor (a fullscreen game or video). Windows only."""
     if sys.platform != "win32":
@@ -108,8 +141,11 @@ def fullscreen_foreground() -> bool:
     try:
         import ctypes
         from ctypes import wintypes
-        user32 = ctypes.windll.user32
-        hwnd = user32.GetForegroundWindow()
+        user32 = ctypes.WinDLL("user32")              # our own copy: the types set here stay here
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        hwnd = _under_overlays(user32, user32.GetForegroundWindow())
         if not hwnd:
             return False
         rect = wintypes.RECT()

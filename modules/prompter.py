@@ -172,6 +172,8 @@ COMMANDS = {
         "!searchbrowser": "Load Bing in Lumi's browser; pass a bot check on the web app's Browser page",
         "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
+        "!steam": "Your Steam games; !steam play <game>, news <game>, price <game>, deals",
+        "!pc <task>": "Fill in the PC control page with a task (you press Start there); !pc stop ends it",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
         "!chat [name | new]": "List your chats, open one by name, or start a new one (memory and mood are shared)",
@@ -5260,6 +5262,31 @@ class Prompter:
                             reply = "Only the host can give me background tasks."
                         else:
                             reply = duet_agent.command(stripped[len("!duet"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !steam [play|news|price|deals]: your Steam games (modules/steam.py), host only
+                    if stripped_lower == "!steam" or stripped_lower.startswith("!steam "):
+                        from modules import steam
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can use Steam."
+                        else:
+                            reply = await asyncio.get_running_loop().run_in_executor(
+                                None, steam.command, stripped[len("!steam"):])
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # !pc <task> / stop: fills in the PC control page (modules/pc_control.py), host only
+                    if stripped_lower == "!pc" or stripped_lower.startswith("!pc "):
+                        from modules import pc_control
+                        if not self.signals.history[-1].get("from_host"):
+                            reply = "Only the host can use PC control."
+                        else:
+                            reply = pc_control.command(stripped[len("!pc"):])
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

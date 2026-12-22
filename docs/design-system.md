@@ -7,7 +7,7 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 
 | File | Job |
 |---|---|
-| `web/themes/ds.css` | The design system: shell grid, sidebar, the floating Quick tools button, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
+| `web/themes/ds.css` | The design system: shell grid, sidebar, the notices bell, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
 | `web/themes/shell.css` | The layout every theme shares: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
 | `web/themes/<id>/style.css` | The look only: tokens for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches, then the theme's Island colours. No sizes or spacing here. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
@@ -51,14 +51,12 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
   tool in named groups; its pin keeps one in the sidebar. A collapse button on the brand row leaves
   a 72 px rail (remembered in `localStorage['lumi-side-collapsed']`). Under 760 px it becomes a top
   bar and the ☰ drawer lists the apps.
-- **Quick tools**: a round floating button in the bottom-right corner. Hovering widens it
-  to show its name; opening turns its sparkle into an x and fans the tools
-  (Screenshots, Files, Clipboard, Connections) up one by one. Lumi's notices bell sits above
-  it, the notices panel opens to its left, and it steps aside while the Spotify
+- **Quick tools** (Screenshots, Files, Clipboard, Connections) are a group in Apps. The only round
+  button in the bottom-right corner is Lumi's notices bell; it steps aside while the Spotify
   library or the Quick access drawer is open. There is no top bar, so pages get the full
   height.
-- **Sidebar footer**: the Spotify player, then your name and the mic switch. Your name opens a menu:
-  profile, Settings, light/dark, the VTube / Mic / Ollama dots, links, sign out.
+- **Sidebar footer**: the status card, the Spotify player, then you, the mic switch, light/dark and
+  sign out. Your name opens your profile; Settings has its own row under Apps.
 - **Spotify library**: covers the page area only (not the sidebar), with an X at the top
   right; Esc, the X, or going to any page closes it.
 - **Claude replies**: ``` fenced code renders as a highlighted block (`msgNode` in

@@ -4,8 +4,7 @@
  *     kind 'dashboard' (default): agent activity, Claude Code, notifications, runs, timers,
  *                                 classes, Holodex
  *     kind 'quick': the Quick access drawer: screenshot shelf, file shelf, clipboard, connections
- * initQuickClaude({api, state, quick})           the bottom-right quick dock (host tabs only): Quick
- *                                                Claude plus jumps into the Quick access drawer
+ * initTools({state, quick})   Screenshots, Files, Clipboard and Connections in the Apps panel (host only)
  *
  * Feed data: socket.io "activity_update" (modules/activity_feed.py) after "activity_join";
  * approvals: "approval_request" / "approval_resolved" / "approval_expired", answered with
@@ -15,7 +14,6 @@
 
 import { openWatch } from './watch_page.js';
 import { injectClaudeStyles } from './claude_ui.js';
-import { enableHoldDrag } from './pin_lists.js';
 import * as places from './places.js';
 
 const STYLE = `
@@ -1031,242 +1029,27 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   };
 }
 
-/* ── Quick dock ───────────────────────────────────────────────────── */
+/* ── Desk tools (Screenshots, Files, Clipboard, Connections) in the sidebar's Apps panel ── */
 
-let _qc = null;
-
-const DOCK_ICONS = {
-  lumi: 'M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z',
-  claude: 'M4 5h16v11H9l-5 4zM12 7.5v6M9 10.5h6',
+const TOOL_ICONS = {
   screenshots: 'M4 7h3l2-3h6l2 3h3v12H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
   files: 'M3 6h6l2 2h10v11H3z',
   clipboard: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M8 11h8M8 15h6',
   connections: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
-  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-  dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
-  browser: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18',
-  workspace: 'M3 4h18v17H3zM16 2v4M8 2v4M3 10h18',
-  jobs: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
-  voice: 'M9 2h6v12H9zM5 10a7 7 0 0 0 14 0M12 17v5',
-  settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
-  more: 'M9 6l6 6-6 6',   // a chevron: > closed, turned down when open
 };
-function dockIcon(name) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const p = document.createElementNS(ns, 'path');
-  p.setAttribute('d', DOCK_ICONS[name]);
-  svg.appendChild(p);
-  return svg;
-}
 
-export function initQuickClaude({ api, state, quick }) {
-  if (_qc || !state.isLocal) return;           // host only: it runs Claude Code on this PC
-  injectStyle();
-  // Quick dock, Opera GX style: one angular button that opens a column of tools.
-  const dock = el('nav', 'gx-dock');
-  dock.setAttribute('aria-label', 'Quick dock');
-  const rail = el('div', 'gx-rail');
-  rail.id = 'gx-rail';
-  const toggle = el('button', 'gx-main');
-  toggle.type = 'button';
-  toggle.title = 'Quick tools: click to open, drag to move the dock (Ctrl+Shift+O opens the drawer)';
-  toggle.setAttribute('aria-label', 'Quick dock');
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.setAttribute('aria-controls', 'gx-rail');
-  toggle.appendChild(dockIcon('lumi'));
-  // The dock shows your starred places (web/places.js): pages from the sidebar and these
-  // quick tools. Starred ones sit on the rail, the rest in More; hold one and drag it
-  // between the rail, More and the sidebar, or use its ★ / 📌 buttons.
-  const svgOf = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DOCK_ICONS[name]}"/></svg>`;
-  places.register([
-    ...['screenshots', 'files', 'clipboard', 'connections'].filter(() => quick).map((k) => ({
-      id: k, label: k.charAt(0).toUpperCase() + k.slice(1), icon: svgOf(k), kind: 'tool', group: 'Quick tools',
-      open: () => quick.open(k),
-    })),
-  ]);
-  const btns = {};
-  const moreBox = el('div', 'gx-more pin-zone');
-  moreBox.dataset.zone = 'dock-more';
-  moreBox.id = 'gx-more';
-  moreBox.hidden = true;
-  const moreBtn = el('button', 'gx-item gx-more-btn');
-  moreBtn.type = 'button';
-  moreBtn.setAttribute('aria-label', 'More');
-  moreBtn.setAttribute('aria-controls', 'gx-more');
-  moreBtn.setAttribute('aria-expanded', 'false');
-  moreBtn.appendChild(dockIcon('more'));
-  moreBtn.appendChild(el('span', 'gx-label', 'More'));
-  const setMore = (on) => {
-    moreBox.hidden = !on;
-    moreBtn.setAttribute('aria-expanded', String(on));
-    moreBtn.classList.toggle('on', on);
-  };
-  moreBtn.onclick = (e) => { e.stopPropagation(); setMore(moreBox.hidden); };
-  rail.classList.add('pin-zone');
-  rail.dataset.zone = 'dock-pinned';
+let _tools = false;
 
-  function placeButton(p, cls) {
-    const b = el('button', cls);
-    b.type = 'button';
-    b.dataset.k = p.id;
-    b.setAttribute('aria-label', p.label);
-    b.insertAdjacentHTML('afterbegin', p.icon);
-    b.appendChild(el('span', 'gx-label', p.label));
-    if (p.keys && cls === 'gx-item') b.title = p.keys;
-    b.onclick = () => { setDock(false); p.open(); };
-    btns[p.id] = b;
-    return b;
-  }
-  function wrap(p, cls, btnCls) {
-    const w = el('div', cls);
-    w.dataset.pin = p.id;
-    w.dataset.label = p.label;
-    w.append(placeButton(p, btnCls));     // no star buttons on the dock: drag in and out
-    return w;
-  }
-
-  function drawDock() {
-    const pins = places.dockPins();
-    rail.innerHTML = '';
-    moreBox.innerHTML = '';
-    for (const k of Object.keys(btns)) delete btns[k];
-    // the first tool sits next to the main button: the rail grows up from it, or down
-    // when the dock has been moved to the top half of the screen (DOM order = top to bottom)
-    const down = dock.classList.contains('open-down');
-    rail.dataset.reverse = down ? '' : '1';
-    if (!down) rail.appendChild(moreBtn);
-    for (const id of (down ? pins : pins.slice().reverse())) rail.appendChild(wrap(places.get(id), 'gx-row', 'gx-item'));
-    if (down) rail.appendChild(moreBtn);
-    moreBox.appendChild(el('div', 'gx-more-head', 'More'));
-    const grid = el('div', 'gx-more-grid');
-    for (const p of places.all()) if (!pins.includes(p.id)) grid.appendChild(wrap(p, 'gx-cell', 'gx-more-item'));
-    if (!grid.children.length) grid.appendChild(el('div', 'gx-more-empty', 'Drag a tool here to tuck it away'));
-    moreBox.appendChild(grid);
-    const foot = el('div', 'gx-more-foot');
-    const reset = el('button', 'gx-more-reset', 'Reset');
-    reset.type = 'button';
-    reset.title = 'Default tools, and the dock back in the bottom-right corner';
-    reset.onclick = (e) => { e.stopPropagation(); resetDockPlace(); places.reset('dock'); };
-    foot.appendChild(reset);
-    moreBox.appendChild(foot);
-  }
-  places.onChange(drawDock);
-  drawDock();
-  dock.appendChild(moreBox);
-  let wasOpen = false;
-  // any drag (from here or the sidebar) opens the dock and its More, so both can take it
-  window.addEventListener('lumi-place-drag', (e) => {
-    if (e.detail.on) {
-      wasOpen = dock.classList.contains('open');
-      dock.classList.add('open');
-      setMore(true);
-    } else if (!wasOpen && !String(places.lastDrop() || '').startsWith('dock-')) {
-      dock.classList.remove('open');
-      setMore(false);
-    }
-  });
-  enableHoldDrag(dock, {
-    zones: () => [...document.querySelectorAll('[data-zone]')],
-    onStart: () => places.dragging(true),
-    onEnd: () => places.dragging(false),
-    onDrop: (id, zone, index, zoneEl) => places.drop(id, zone, index, zoneEl),
-  });
-  dock.append(rail, toggle);
-  const setDock = (on) => {
-    dock.classList.toggle('open', on);
-    toggle.setAttribute('aria-expanded', String(on));
-    if (!on) setMore(false);
-  };
-  toggle.onclick = () => setDock(!dock.classList.contains('open'));
-
-  // Move the dock: drag its main button anywhere. It settles on the nearest side at that
-  // height, and opens up (lower half) or down (upper half), toward the middle, so it stays
-  // on screen. Saved on this device; Reset in its More puts it back bottom-right.
-  const POS_KEY = 'lumi-dock-pos';
-  let dockPos = null;                       // { side: 'left'|'right', y: 0..1 (button centre) }
-  try { dockPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (_) {}
-  function placeDock() {
-    const y = dockPos && typeof dockPos.y === 'number' ? dockPos.y : null;
-    const down = y !== null && y < 0.5;
-    const flipped = dock.classList.contains('open-down') !== down;
-    dock.classList.toggle('side-left', dockPos?.side === 'left');
-    dock.classList.toggle('open-down', down);
-    dock.style.left = dock.style.right = dock.style.top = dock.style.bottom = '';
-    if (dockPos?.side === 'left') {          // just past the sidebar, not over it
-      const side = document.querySelector('aside.sidebar');
-      const r = side && side.offsetParent !== null ? side.getBoundingClientRect() : null;
-      const past = r && r.width && r.height > window.innerHeight / 2 ? r.right : 0;
-      dock.style.left = `${Math.round(past + 20)}px`;
-    }
-    if (y !== null) {
-      const vh = window.innerHeight, half = 26, edge = 18;
-      const cy = Math.min(Math.max(y * vh, edge + half), vh - edge - half);
-      if (down) dock.style.top = `${Math.round(cy - half)}px`;
-      else dock.style.bottom = `${Math.round(vh - cy - half)}px`;
-    }
-    if (flipped) drawDock();
-  }
-  function resetDockPlace() {
-    dockPos = null;
-    try { localStorage.removeItem(POS_KEY); } catch (_) {}
-    placeDock();
-  }
-  let mv = null;                            // { x, y, id, dx, dy, moving }
-  toggle.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const t = toggle.getBoundingClientRect();
-    mv = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: e.clientX - t.left, dy: e.clientY - t.top, moving: false };
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (!mv || e.pointerId !== mv.id) return;
-    if (!mv.moving) {
-      if (Math.hypot(e.clientX - mv.x, e.clientY - mv.y) < 6) return;
-      mv.moving = true;
-      setDock(false);
-      dock.classList.add('gx-moving');
-      try { toggle.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-    e.preventDefault();
-    const x = Math.min(Math.max(e.clientX - mv.dx, 4), window.innerWidth - 56);
-    const y = Math.min(Math.max(e.clientY - mv.dy, 4), window.innerHeight - 56);
-    Object.assign(dock.style, { left: `${x}px`, top: `${y}px`, right: 'auto', bottom: 'auto' });
-  });
-  const endMove = (e, keep) => {
-    if (!mv || e.pointerId !== mv.id) return;
-    const m = mv;
-    mv = null;
-    if (!m.moving) return;                  // just a click: onclick opens the dock
-    dock.classList.remove('gx-moving');
-    if (keep) {
-      const t = toggle.getBoundingClientRect();
-      dockPos = { side: t.left + t.width / 2 < window.innerWidth / 2 ? 'left' : 'right',
-        y: +((t.top + t.height / 2) / window.innerHeight).toFixed(4) };
-      try { localStorage.setItem(POS_KEY, JSON.stringify(dockPos)); } catch (_) {}
-    }
-    placeDock();
-    // the click that ends a move must not open the dock
-    const eat = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
-    window.addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 50);
-  };
-  window.addEventListener('pointerup', (e) => endMove(e, true));
-  window.addEventListener('pointercancel', (e) => endMove(e, false));
-  window.addEventListener('resize', placeDock);
-  // the sidebar collapsing or expanding moves the edge a left-side dock sits against
-  const sideEl = document.querySelector('aside.sidebar');
-  if (sideEl && window.ResizeObserver) new ResizeObserver(() => { if (!mv) placeDock(); }).observe(sideEl);
-  placeDock();
-  document.addEventListener('click', (e) => { if (!dock.contains(e.target)) setDock(false); });
-  dock.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setDock(false); toggle.focus(); } });
-  document.body.append(dock);   // a floating button in the bottom-right corner
-
-  // Ctrl+Shift+K used to open the Quick Claude panel; Claude now lives in the sidebar's
-  // AI assistants section, so the shortcut opens that page.
-  document.addEventListener('keydown', (e) => {
+/** Host only. `quick` is quick_access.js: each tool opens its drawer at that card. */
+export function initTools({ state, quick }) {
+  if (_tools || !state.isLocal) return;
+  _tools = true;
+  const svgOf = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TOOL_ICONS[name]}"/></svg>`;
+  places.register(Object.keys(TOOL_ICONS).map((k) => ({
+    id: k, label: k.charAt(0).toUpperCase() + k.slice(1), icon: svgOf(k), kind: 'tool', group: 'Quick tools',
+    open: () => quick.open(k),
+  })));
+  document.addEventListener('keydown', (e) => {   // Ctrl+Shift+K: the Claude page
     if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); location.hash = '#/claude'; }
   });
-  _qc = { open: () => { location.hash = '#/claude'; } };
 }

@@ -206,8 +206,8 @@ html[data-surface="web"] #app-shell .duo-note:empty { display: none; }
   html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-status { margin-bottom: auto; }
 }
 
-/* the round buttons float over the message box, never on it */
-html[data-ds][data-surface="web"] body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + var(--ds-fab, 56px) + 10px); }
+/* the notices bell floats over the message box, never on it */
+html[data-ds][data-surface="web"] body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + 10px); }
 html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .chat-wrap > .chat-status { padding-right: max(14px, calc((100% - var(--lumi-chat-col, 760px)) / 2)); }
 html[data-surface="web"] #app-shell .chat-wrap.is-empty .chat-status .wake-wrap { margin-left: 0; }
 

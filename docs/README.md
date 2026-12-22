@@ -39,6 +39,8 @@ in this folder. Pick the doc that matches your question.
 | [desktop-pet.md](desktop-pet.md) | The floating Lumi and her thinking and tool states |
 | [vts-toggles-and-attitude.md](vts-toggles-and-attitude.md) | VTube Studio accessory toggles and the mood attitude layer |
 | [claude-bridge.md](claude-bridge.md) | Using Lumi from Claude Desktop |
+| [pc-control.md](pc-control.md) | Lumi clicks and types in the apps you allow, and what she never touches |
+| [steam.md](steam.md) | Your Steam games, news and prices, and starting a game |
 | [robinhood.md](robinhood.md) | The Robinhood page: your account, and orders only you can place |
 | [trading-scanner.md](trading-scanner.md) | The preview-only trade signal scanner |
 | [remote-access-hitl.md](remote-access-hitl.md) | Approving tool calls from a Surface over Tailscale |

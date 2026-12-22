@@ -54,6 +54,7 @@ NEVER_ALWAYS_ALLOW = frozenset({
     "write_file", "run_command", "run_in_terminal",
     "send_email", "auto_draft_reply", "create_event", "delete_event", "reschedule_event",
     "add_to_wishlist", "click_button", "ask_claude_code", "restart_crashed_game",
+    "pc_control",         # risky steps while she controls an app (modules/pc_control.py): every one asks
     "vision_click",       # a click on a screen the model read (modules/vision_click.py): every one asks
     "find_local_deals", "capture_screen_context", "fill_job_application",
     "share_memory",       # shared-memory approval (modules/shared_memory_gate.py): every one asks

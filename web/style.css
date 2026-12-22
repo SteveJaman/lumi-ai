@@ -4944,18 +4944,15 @@ html:root .chat-scroll .msg.assistant.from-shadow + .msg.assistant:not(.from-sha
   .chat-status::-webkit-scrollbar { display: none; }
   .chat-status .mode-chip, html[data-ds][data-surface="web"] .chat-status .mode-chip { flex: none; min-height: 44px !important; }
   .msg { max-width: 100%; }
-  /* The round buttons sit above the message box, not on top of Send (a drag still moves the dock). */
-  html[data-ds][data-surface="web"] body .gx-dock, body .gx-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
-  .notices-toggle { bottom: calc(142px + env(safe-area-inset-bottom)); }
+  /* The bell sits above the message box, not on top of Send. */
+  .notices-toggle { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
-/* In the chat at any width the round button sits at the right end of the chip row, which keeps
-   room for it: not on Send, a chip or the newest message (a dock you dragged keeps its place). */
-html[data-ds][data-surface="web"] body.view-chat .gx-dock, body.view-chat .gx-dock { bottom: var(--chat-foot, calc(84px + env(safe-area-inset-bottom))); }
-html body.view-chat .chat-status { padding-right: 86px; }   /* beats studio.css's padding: the dock is 18 + 46 px from the edge */
-@media (max-width: 760px) {    /* the chips scroll sideways there: the row itself stops short of the dock */
-  html body.view-chat .chat-status { margin-right: 74px; padding-right: 8px; }
+/* In the chat the bell sits at the right end of the chip row, which keeps room for it. */
+html body.view-chat .chat-status { padding-right: 66px; }   /* beats studio.css's padding */
+@media (max-width: 760px) {    /* the chips scroll sideways there: the row itself stops short of the bell */
+  html body.view-chat .chat-status { margin-right: 60px; padding-right: 8px; }
 }
-body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + 56px); }
+body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + 4px); }
 
 
 /* ── Your own personas (modules/personas.py): their colour, their own run of bubbles ── */

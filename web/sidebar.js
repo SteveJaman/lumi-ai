@@ -23,7 +23,7 @@ const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.
 /* Which group an app is drawn in. A page named nowhere here still shows, under More, so a new one
  * can't go missing. Settings has its own row under Apps and its pages open from there. */
 const GROUPS = [
-  ['Everyday', ['dashboard', 'chat', 'workspace', 'tasks', 'memory', 'browser', 'games', 'jobs', 'robinhood']],
+  ['Everyday', ['dashboard', 'chat', 'workspace', 'tasks', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs', 'robinhood']],
   ['Lumi and Lux', ['stage', 'personas', 'persona', 'voice', 'stream', 'pipeline']],
   ['AI assistants', ['claude', 'codex']],
 ];
@@ -100,7 +100,7 @@ export function createSidebar(deps) {
       const s = el('section', 'apps-group');
       const grid = el('div', 'apps-grid');
       for (const p of list) {
-        const cell = el('div', 'apps-cell gx-cell');
+        const cell = el('div', 'apps-cell');
         cell.append(link(p, 'apps-item'), places.actionButtons(p.id));
         grid.append(cell);
       }
@@ -177,8 +177,8 @@ export function createSidebar(deps) {
   places.onChange(render);
   enableHoldDrag(nav, {
     zones: () => [...document.querySelectorAll('[data-zone]')],
-    onStart: () => { close(); places.dragging(true); },
-    onEnd: () => places.dragging(false),
+    onStart: close,
+    onEnd: () => {},
     onDrop: (id, zone, index, zoneEl) => places.drop(id, zone, index, zoneEl),
   });
   return { render, mark, close };

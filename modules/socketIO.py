@@ -851,6 +851,10 @@ class SocketIOServer:
         personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)
         from modules import voices
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
+        from modules import steam
+        steam.register(r, self)                 # /api/steam* (host only: installed games, play, news, prices)
+        from modules import pc_control
+        pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)
         from modules import robinhood
         robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
         from modules import robinhood_orders
@@ -1733,6 +1737,11 @@ class SocketIOServer:
             out["circle_to_ask"] = screen_lasso.reload_lasso(bindings["screen_lasso"])
         except Exception as e:
             out["circle_to_ask"] = f"not applied ({e})"
+        try:
+            from modules import pc_bar
+            out["pc_control"] = pc_bar.reload_key(bindings["pc_control"])
+        except Exception as e:
+            out["pc_control"] = f"not applied ({e})"
         mic = getattr(self.signals, "mic_input", None)
         if mic is not None and hasattr(mic, "reload_mute_key"):
             out["mic_toggle"] = mic.reload_mute_key(bindings["mic_toggle"])

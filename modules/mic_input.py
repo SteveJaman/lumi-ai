@@ -519,7 +519,10 @@ class MicInput(Module):
             return False
         self.signals.voice_capture = None
         try:
-            grab(text)
+            if grab(text) is False:             # not for it (the PC control bar): it keeps listening, this goes on as chat
+                if self.signals.voice_capture is None:
+                    self.signals.voice_capture = grab
+                return False
         except Exception as e:
             print(f"\033[91m[Mic Input] voice capture failed: {e}\033[0m")
         return True

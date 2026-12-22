@@ -36,6 +36,8 @@ ACTIONS: Dict[str, dict] = {
                    "default": "\\", "live": True, "bare_ok": True},
     "screen_lasso": {"label": "Circle to ask", "desc": "Draw a loop on the screen and ask her about it.",
                      "default": "<alt>+<shift>+c", "live": True},
+    "pc_control": {"label": "PC control", "desc": "Opens the bar to tell her what to do on your PC. Press again to stop her.",
+                   "default": "<ctrl>+<alt>+c", "live": True},
     "voice_call": {"label": "Voice call", "desc": "Press both together to start or end a call.",
                    "default": "<alt_l>+<alt_r>", "readonly": True},
     "double_esc": {"label": "Emergency halt", "desc": "Press Esc twice to stop her while she controls your PC.",

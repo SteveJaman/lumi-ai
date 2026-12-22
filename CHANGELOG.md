@@ -9,8 +9,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Changed
 - New sidebar: your chats and projects, with Search chats, **Apps** and **Settings** on top. Every page is one
   click away in the Apps panel, where the pin keeps one in the sidebar.
+- The floating Quick tools button is gone. Screenshots, Files, Clipboard and Connections are in Apps.
 
 ### Added
+- PC control: press Ctrl+Alt+C in any app and type or say what Lumi should do; she clicks and types in your apps
+  while you watch. Correct her, stop her or take over at any time. Lumi's own model, Codex or Claude decides the steps (`docs/pc-control.md`).
+- Steam: your installed games with hours, what's running, news, prices and deals, and Play, on a new Steam page and
+  with `!steam` (`docs/steam.md`).
 - Robinhood orders: preview and place a stock order from the Robinhood page. Off by default, capped per order,
   and sent only by your own click; Lumi and Lux can't place one (`docs/robinhood.md`).
 - Help me choose, on the Robinhood page: Lumi's own model, Claude or Codex reads real prices and news and explains
@@ -19,6 +24,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   Subtitles for any sound on this PC (`docs/activity-feed.md`).
 
 ### Fixed
+- A see-through game overlay or the empty desktop no longer counts as a fullscreen app.
 - Push to talk: the switch in Settings, Hotkeys now controls the mic (it only listens while the keys are held),
   letting go of a function key ends the hold, and changing another shortcut no longer turns it off.
 - On a phone the ☰ menu opened as a sliver behind the page.
