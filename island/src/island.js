@@ -510,7 +510,7 @@
       case 'chat_message': addMessage(msg.message); break;
       case 'chat_edit': editMessage(msg.message); break;
       case 'chat_reset': loadChat(); break;
-      case 'channel_update': loadChannels(); break;    // switched on the web app or by !channel
+      case 'chats_update': loadChats(); break;      // a chat opened, renamed or deleted elsewhere
       case 'approval_request':
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
           queue.push({ id: String(msg.id), tool: String(msg.tool || ''), preview: String(msg.preview || ''),
@@ -543,6 +543,11 @@
     }
     island.className = islandClass(state);
     document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.app === name)));
+    toggleMore(false);
+    toggleChatList(false);
+    const extra = $('more-menu').querySelector(`.tab[data-app="${name}"]`);      // a page from More names itself there
+    $('more-name').textContent = !extra ? 'More' : name === 'claude' ? 'Claude' : extra.textContent.trim();
+    $('more').classList.toggle('on', !!extra);
     document.querySelectorAll('.app').forEach((s) => s.classList.toggle('on', s.id === `app-${name}`));
     syncClock();
     if (name === 'home') loadHome();
@@ -554,6 +559,22 @@
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
     if (name === 'tasks') tasksOpen(); else tasksClose();
   }
+  function toggleMore(on) {
+    $('more-menu').hidden = !on;
+    $('more').setAttribute('aria-expanded', String(on));
+    if (on) $('more-menu').querySelector('button').focus();
+  }
+  $('more').addEventListener('click', () => toggleMore($('more-menu').hidden));
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('more-menu').hidden && !e.target.closest('#more-menu, #more')) toggleMore(false);
+  });
+  // Esc closes the menu or the chat list before it closes the island.
+  document.addEventListener('keydown', (e) => {
+    const menu = !$('more-menu').hidden, list = !$('chat-list').hidden;
+    if (e.key !== 'Escape' || !(menu || list)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (menu) { toggleMore(false); $('more').focus(); } else { toggleChatList(false); $('chat-pick').focus(); }
+  }, true);
   function openApp(name) { setApp(name); goState('open_app', null, queue.length ? 'approval' : 'open'); }
 
   // ── Lumi's brain: theme sync, Cloud Escalation, drag-and-drop learning ──
@@ -878,10 +899,10 @@
   let msgs = [];
   // "Load older messages" (modules/chat_archive.py): archived pages, kept apart from `msgs`
   // (which reloads on every chat_reset) and drawn above it. Their n is negative.
-  let older = [], olderDone = false, olderBusy = false, olderChannel = null;
+  let older = [], olderDone = false, olderBusy = false, olderChat = null;
   const liveFirstAid = () => { const m = msgs.find((x) => x.aid); return m ? m.aid : Infinity; };
   function shownOlder() {
-    if (older.length && channels && olderChannel !== channels.active) { older = []; olderDone = false; }
+    if (older.length && chats && olderChat !== chats.active) { older = []; olderDone = false; }
     const first = liveFirstAid();
     return older.filter((m) => m.aid < first);
   }
@@ -897,7 +918,7 @@
     try {
       const res = await req('chat_history', { before_id: before, limit: 50 });
       if (!res.ok) throw new Error(res.error);
-      if (!older.length) olderChannel = channels ? channels.active : null;
+      if (!older.length) olderChat = chats ? chats.active : null;
       older = res.messages.concat(older);
       olderDone = !res.has_more;
       const el = $('msgs');
@@ -1048,35 +1069,56 @@
     }
     msgs = next;
     drawMsgs();
-    loadChannels();
+    loadChats();
   }
-  // Chat channels (modules/chat_channels.py): each its own chat, the same memory and mood.
-  let channels = null;
-  function drawChannels() {
-    const bar = $('chan-bar');
-    bar.replaceChildren();
-    for (const c of (channels && channels.channels) || []) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chan';
-      b.textContent = `#${c.name}`;
-      b.setAttribute('aria-pressed', String(!!c.active));
-      b.addEventListener('click', () => switchChannel(c.name));
-      bar.append(b);
-    }
+  // Your chats and projects (modules/chats.py), the same list as the web app.
+  let chats = null;
+  const openChat = () => ((chats && chats.chats) || []).find((c) => c.active) || null;
+  function toggleChatList(on) {
+    $('chat-list').hidden = !on;
+    $('chat-pick').setAttribute('aria-expanded', String(on));
+    if (on) { drawChatList(); const cur = $('chat-list').querySelector('[aria-current]'); if (cur) cur.focus(); }
   }
-  async function loadChannels() {
-    try { channels = await req('channels'); } catch (_) { return; }
-    drawChannels();
+  function chatRow(c) {
+    const b = el('button', 'cl-row', c.title || 'New chat');
+    b.type = 'button';
+    if (c.active) b.setAttribute('aria-current', 'true');
+    if (c.kind === 'group') b.append(el('small', '', c.members.map((m) => m.name).join(', ')));
+    b.addEventListener('click', () => { toggleChatList(false); if (!c.active) changeChat('chat_open', { chat: c.id }); });
+    return b;
   }
-  async function switchChannel(name) {
-    if (!channels || channels.active === name) return;
+  function drawChatList() {
+    const box = $('chat-list'), all = (chats && chats.chats) || [];
+    box.replaceChildren();
+    const section = (title, list) => { if (list.length) box.append(el('h4', '', title), ...list.map(chatRow)); };
+    section('Pinned', all.filter((c) => c.pinned && !c.project_id));
+    section('Chats', all.filter((c) => !c.pinned && !c.project_id));
+    for (const p of (chats && chats.projects) || []) section(p.name, all.filter((c) => c.project_id === p.id));
+    if (!all.length) box.append(el('p', 'cl-none', conn === 'online' ? 'No chats yet.' : 'Lumi is offline.'));
+  }
+  function drawChats() {
+    const c = openChat(), group = !!c && c.kind === 'group';
+    $('chat-title').textContent = c ? c.title || 'New chat' : 'Chat';
+    $('duo-seg').hidden = group;
+    $('input').placeholder = group ? `Message ${c.members.map((m) => m.name).join(', ')}` : 'Message Lumi';
+    if (!$('chat-list').hidden) drawChatList();
+  }
+  async function loadChats() {
+    try { chats = await req('chats'); } catch (_) { return; }
+    drawChats();
+  }
+  async function changeChat(type, data) {
     try {
-      const res = await req('channel_switch', { channel: name });
+      const res = await req(type, data);
       if (!res.ok) throw new Error(res.message);
-      channels = res; drawChannels();          // the chat itself reloads on chat_reset
+      chats = res; drawChats();                // the messages themselves reload on chat_reset
       older = []; olderDone = false;
+      focusComposer();
     } catch (e) { notice(e.message === 'offline' ? 'Lumi is offline.' : e.message, 'error'); }
   }
+  $('chat-pick').addEventListener('click', () => toggleChatList($('chat-list').hidden));
+  $('chat-new').addEventListener('click', () => { toggleChatList(false); changeChat('chat_new'); });
+
   // A reply streaming in: its bubble grows sentence by sentence (or appears, if its first
   // sentence was too short to show).
   function editMessage(m) {
@@ -1535,8 +1577,8 @@
     $('preview').textContent = pv.trimStart().startsWith('{') ? pv.replace(/\\n/g, '\n') : pv;
     $('preview').scrollTop = 0;
     $('always').hidden = !cur.can_always;           // never offered for commands, writes, mail, money
-    $('more').hidden = queue.length < 2;
-    $('more').textContent = `+${queue.length - 1}`;
+    $('ask-more').hidden = queue.length < 2;
+    $('ask-more').textContent = `+${queue.length - 1}`;
     renderPipeline();
     if (state === 'open' && app === 'pipeline') return;      // answered on the agent's card instead
     if (state !== 'approval') beforeApproval = state;
@@ -1919,7 +1961,8 @@
     $('set-msg').classList.remove('bad');
     $('settings').hidden = false;
     $('gear').setAttribute('aria-expanded', 'true');
-    $('set-host').focus();
+    toggleMore(false);
+    $('set-cancel').focus();
   }
   function closeSettings() { $('settings').hidden = true; $('gear').setAttribute('aria-expanded', 'false'); }
   function reconnect() {

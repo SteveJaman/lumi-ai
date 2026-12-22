@@ -1,4 +1,4 @@
-/* Chat page hero and right rail (default theme).
+/* Chat page hero and right rail (shared across themes).
  *
  * The hero is the night-skyline banner with a welcome line, framed on whoever is in the chat.
  * The rail holds who you're talking to (Lumi / Duo / Lux, through the chat's own switch),
@@ -7,7 +7,7 @@
  * health of the parts she runs on (the /api/status boot block). Nothing here is decorative
  * data: a part with no state says so.
  *
- * Both are hidden by CSS outside the default theme and the rail below 1280 px wide. */
+ * The rail opens on wide screens from the chat's bar. The hero shows only in an empty chat. */
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -17,8 +17,7 @@ const el = (tag, cls, text) => {
 };
 
 const ART = '/web/art/';
-const HERO_KEY = 'lumi-chat-hero';
-const RAIL_KEY = 'lumi-chat-rail';   // 'hidden' when you closed the companion panel
+const RAIL_KEY = 'lumi-chat-rail';   // 'shown' once you opened the companion panel
 const BARS = 28;
 
 const PERSONAS = {
@@ -74,31 +73,8 @@ export function mountHero(wrap, { hostName }) {
   const h = el('h2', 'chat-hero-title', hostName ? `Welcome back, ${hostName}` : 'Welcome back');
   const p = el('p', 'chat-hero-line', HERO_LINE.lumi);
   card.append(h, p);
-  const hide = el('button', 'chat-hero-hide');
-  hide.type = 'button';
-  hide.setAttribute('aria-label', 'Hide the banner');
-  hide.title = 'Hide the banner';
-  hide.textContent = '×';
-  hero.append(img, card, hide);
-
-  const show = el('button', 'chat-hero-show', 'Show banner');
-  show.type = 'button';
-
-  const apply = (hidden) => {
-    hero.hidden = hidden;
-    show.hidden = !hidden;
-    try { localStorage.setItem(HERO_KEY, hidden ? 'hidden' : 'shown'); } catch (_) {}
-  };
-  hide.addEventListener('click', () => apply(true));
-  show.addEventListener('click', () => apply(false));
-  let saved = null;
-  try { saved = localStorage.getItem(HERO_KEY); } catch (_) {}
-  hero.hidden = saved === 'hidden';
-  show.hidden = !hero.hidden;
-
-  const anchor = wrap.querySelector('.chat-channels');
-  wrap.insertBefore(hero, anchor);
-  anchor.appendChild(show);
+  hero.append(img, card);
+  wrap.insertBefore(hero, wrap.querySelector('.cx-head').nextSibling);      // shown while the chat is empty
 
   return {
     setMode(mode) {
@@ -308,36 +284,28 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
 
   setMode(mode);
 
-  // The panel is optional: a toggle in the channel bar hides it, remembered on this browser.
-  const toggle = el('button', 'chat-rail-toggle');
+  // The panel is optional: a toggle in the chat's bar opens it, remembered on this browser.
+  const toggle = el('button', 'chat-rail-toggle', 'Companion');
   toggle.type = 'button';
   toggle.setAttribute('aria-controls', 'chat-rail');
   rail.id = 'chat-rail';
   const applyRail = (hidden, save) => {
     rail.hidden = hidden;
     toggle.setAttribute('aria-pressed', String(!hidden));
-    toggle.textContent = hidden ? 'Show companion panel' : 'Hide companion panel';
+    toggle.title = hidden ? 'Show companion panel' : 'Hide companion panel';
     if (save) { try { localStorage.setItem(RAIL_KEY, hidden ? 'hidden' : 'shown'); } catch (_) {} }
   };
   toggle.addEventListener('click', () => applyRail(!rail.hidden, true));
   let railSaved = null;
   try { railSaved = localStorage.getItem(RAIL_KEY); } catch (_) {}
-  applyRail(railSaved === 'hidden', false);
-  // The channel bar redraws its children (renderChannels), so the toggle puts itself back.
-  const bar = page.querySelector('.chat-channels');
-  let barWatch = null;
-  if (bar) {
-    bar.appendChild(toggle);
-    barWatch = new MutationObserver(() => { if (toggle.parentElement !== bar) bar.appendChild(toggle); });
-    barWatch.observe(bar, { childList: true });
-  }
+  applyRail(railSaved !== 'shown', false);
+  page.querySelector('.cx-head-tools').appendChild(toggle);
 
   return {
     update, setMode,
     teardown() {
       if (sock) sock.off('voice_state', onVoice);
       if (raf) cancelAnimationFrame(raf);
-      if (barWatch) barWatch.disconnect();
       toggle.remove();
     },
   };

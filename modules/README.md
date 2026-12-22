@@ -140,7 +140,7 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `backchannel.py` | Backchannels: Lumi's short "mm-hm"s while you're still talking. |
 | `calendar_awareness.py` | Calendar awareness: Lumi knows what's next on your calendar from a local .ics file. |
 | `cf_access.py` | Cloudflare Access identity for remote requests. |
-| `chat_channels.py` | Chat channels (Lumi Duet): #general, #research, #coding and #gaming, each with its own chat history, while her long-term memory (ChromaDB) and her mood stay the same in… |
+| `chats.py`, `group_chat.py`, `team.py` | Separate chats, group chats with your personas, and projects whose agent team (a planner and its subagents) works on what you send. Memory and mood are shared by all of them |
 | `chat_vision.py` | Screen vision in chat mode (no !agent_on needed). |
 | `claude_bridge.py` | Claude bridge: lets Claude Desktop (or Claude Code) talk to Lumi on your Claude plan. |
 | `claude_chat.py` | Quick Claude: chat with your installed Claude Code from Lumi's web app, the Island, or her chat. |

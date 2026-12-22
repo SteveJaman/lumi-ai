@@ -37,7 +37,7 @@ from modules.module import Module
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TASKS_DIR = os.path.join(ROOT, "data", "tasks")
 DB_PATH = os.path.join(TASKS_DIR, "duet_tasks.db")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 CHANNELS = ("general", "research", "coding", "gaming")
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
@@ -135,12 +135,42 @@ _MIGRATIONS = {
     );
     """,
     2: """
-    CREATE TABLE IF NOT EXISTS channel_history (       -- modules/chat_channels.py
+    CREATE TABLE IF NOT EXISTS channel_history (       -- modules/chats.py
         channel TEXT PRIMARY KEY REFERENCES channels(name),
         messages TEXT NOT NULL DEFAULT '[]',          -- the chat history while it isn't open
         updated REAL NOT NULL
     );
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+    """,
+    # Chats and projects (modules/chats.py) replace the four fixed channels: a channel with something
+    # in it, or open right now, becomes an ordinary chat. Team runs (modules/team.py) are tasks.
+    3: """
+    BEGIN;
+    CREATE TABLE projects (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '',
+        team TEXT NOT NULL DEFAULT '{}', created REAL NOT NULL, updated REAL NOT NULL
+    );
+    CREATE TABLE chats (
+        id TEXT PRIMARY KEY REFERENCES channels(name),
+        title TEXT NOT NULL DEFAULT '', titled INTEGER NOT NULL DEFAULT 0,
+        kind TEXT NOT NULL DEFAULT 'chat',             -- chat, group
+        project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+        who TEXT NOT NULL DEFAULT '', members TEXT NOT NULL DEFAULT '[]',
+        team INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0,
+        created REAL NOT NULL, updated REAL NOT NULL
+    );
+    ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'task';    -- task, team
+    ALTER TABLE tasks ADD COLUMN chat_id TEXT;
+    ALTER TABLE tasks ADD COLUMN team TEXT;
+    INSERT OR IGNORE INTO channels(name, created) VALUES ('general', strftime('%s', 'now'));
+    INSERT INTO chats(id, title, titled, created, updated)
+        SELECT c.name, upper(substr(c.name, 1, 1)) || substr(c.name, 2), 1, c.created,
+               coalesce(h.updated, c.created)
+        FROM channels c LEFT JOIN channel_history h ON h.channel = c.name
+        WHERE c.name = 'general' OR coalesce(h.messages, '[]') != '[]'
+           OR c.name = (SELECT value FROM meta WHERE key = 'chat_channel');
+    PRAGMA user_version = 3;
+    COMMIT;
     """,
 }
 
@@ -171,7 +201,7 @@ class Store:
             c.executemany("INSERT OR IGNORE INTO channels(name, created) VALUES (?, ?)",
                           [(n, now) for n in CHANNELS])
 
-    # -- chat channels (modules/chat_channels.py) --
+    # -- the messages of chats that aren't open (modules/chats.py) --
     def channel_history(self, channel: str) -> list:
         with self._conn() as c:
             row = c.execute("SELECT messages FROM channel_history WHERE channel = ?", (channel,)).fetchone()
@@ -201,14 +231,16 @@ class Store:
             c.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", (key, str(value)))
 
     # -- tasks --
-    def add(self, goal: str, channel: str = "general") -> dict:
-        goal = re.sub(r"\s+", " ", goal or "").strip()[:1000]
+    def add(self, goal: str, channel: str = "general", kind: str = "task", chat_id: str = None,
+            team: str = None) -> dict:
+        goal = (str(goal or "").strip()[:4000] if kind == "team"          # a chat message keeps its lines
+                else re.sub(r"\s+", " ", goal or "").strip()[:1000])
         if not goal:
             raise ValueError("a task needs a goal")
         channel = channel if channel in CHANNELS else "general"
         with self._lock, self._conn() as c:
-            cur = c.execute("INSERT INTO tasks(goal, channel, created) VALUES (?, ?, ?)",
-                            (goal, channel, time.time()))
+            cur = c.execute("INSERT INTO tasks(goal, channel, created, kind, chat_id, team) VALUES (?, ?, ?, ?, ?, ?)",
+                            (goal, channel, time.time(), kind, chat_id, team))
             return self.get(cur.lastrowid, c)
 
     def get(self, task_id: int, c=None) -> Optional[dict]:
@@ -421,10 +453,15 @@ class Runner:
         return self.chat_fn(messages, tools)
 
     async def run(self) -> dict:
+        return await self.run_goal(self.task["goal"], SYSTEM_PROMPT.format(host=_host()), TOOL_NAMES,
+                                   tag=str(self.task["id"]), report=True)
+
+    async def run_goal(self, goal: str, system: str, names, tag: str, report: bool = False) -> dict:
+        """One harness run with its own task list and only the tools in `names`. A plain task is one
+        of these; a team run (modules/team.py) is one per subagent that needs tools."""
         from modules.harness.loop import AgentHarness
         from modules.harness.tasks import TaskStore
-        tid = self.task["id"]
-        dag = os.path.join(self.tasks_dir, "duet", f"{tid}.json")
+        dag = os.path.join(self.tasks_dir, "duet", f"{tag}.json")
         os.makedirs(os.path.dirname(dag), exist_ok=True)
         if os.path.exists(dag):
             os.remove(dag)                   # a requeued task starts over
@@ -433,15 +470,15 @@ class Runner:
                 _result_looks_like_failure as failed
         except Exception:
             recover, failed = None, None
-        harness = AgentHarness(self.chat, self.dispatch, tools=self.tool_schemas(),
+        harness = AgentHarness(self.chat, self.dispatch, tools=self.tool_schemas(names),
                                store=TaskStore(dag), recover_fn=recover, failure_fn=failed,
                                mutating_tools={REPORT_TOOL}, tasks_dir=self.tasks_dir,
-                               session_id=f"duet{tid}-{time.strftime('%H%M%S')}",
+                               session_id=f"duet{tag}-{time.strftime('%H%M%S')}",
                                stagnation_cycles=STAGNATION_CYCLES, max_safety_steps=MAX_STEPS,
                                time_budget_s=TIME_BUDGET_S, clock=self.clock)
-        harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
-        system = SYSTEM_PROMPT.format(host=_host())
-        res = await harness.run(self.task["goal"], [{"role": "system", "content": system}])
+        if report:
+            harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
+        res = await harness.run(goal, [{"role": "system", "content": system}])
         done = res.termination_reason in ("task_complete", "turn_complete")
         text = (res.final_text or "").strip()
         if not re.search(r"\w", text):
@@ -453,7 +490,7 @@ class Runner:
         result = await self.dispatch(REPORT_TOOL, args)
         return result
 
-    def tool_schemas(self) -> list:
+    def tool_schemas(self, names=TOOL_NAMES) -> list:
         all_tools = []
         try:
             from modules.prompter import EXTRA_TOOL_SCHEMAS
@@ -467,7 +504,7 @@ class Runner:
         except Exception:
             pass
         by_name = {t.get("function", {}).get("name"): t for t in all_tools}
-        return [by_name[n] for n in TOOL_NAMES if n in by_name]
+        return [by_name[n] for n in names if n in TOOL_NAMES and n in by_name]
 
 
 def save_report(task_id: int, args: dict, folder: str = None) -> str:
@@ -509,8 +546,8 @@ class DuetAgent(Module):
         self.prompter = prompter
 
     # -- controls (from !duet, the web page, the Island) --
-    def add(self, goal: str, channel: str = "general") -> dict:
-        t = self.store.add(goal, channel)
+    def add(self, goal: str, channel: str = "general", **kw) -> dict:
+        t = self.store.add(goal, channel, **kw)
         self._event("queued", t)
         self._wake.set()
         return t
@@ -665,8 +702,13 @@ class DuetAgent(Module):
         from modules import hitl_server
         return hitl_server.ask_or_defer_threadsafe(tool, preview, APPROVAL_TIMEOUT_S)
 
-    def run_task(self, task: dict, runner_cls=Runner):
+    def run_task(self, task: dict, runner_cls=None):
         tid = task["id"]
+        if runner_cls is None:
+            runner_cls = Runner
+            if task.get("kind") == "team":
+                from modules import team
+                runner_cls = team.TeamRunner
         self.current = tid
         self.store.update(tid, status="running", started=time.time(), error=None)
         self._event("started", self.store.get(tid))
@@ -701,7 +743,14 @@ class DuetAgent(Module):
             if self.takeover == tid:
                 self.takeover = None
             self.current = None
-            self._event("finished", self.store.get(tid))
+            done = self.store.get(tid)
+            if done and done.get("kind") == "team":        # the answer goes into the chat it came from
+                try:
+                    from modules import team
+                    team.deliver(self.signals, done)
+                except Exception as e:
+                    print(f"\033[90m[Team] answer not posted: {type(e).__name__}: {e}\033[0m")
+            self._event("finished", done)
 
     def _on_step(self, tid, kind, data):
         if kind == "step":
@@ -807,7 +856,7 @@ def command(arg: str, agent: Optional[DuetAgent] = None) -> str:
 def _public(t: dict) -> dict:
     if not t:
         return {}
-    keep = ("id", "goal", "channel", "status", "created", "started", "finished", "result", "error")
+    keep = ("id", "goal", "channel", "kind", "chat_id", "status", "created", "started", "finished", "result", "error")
     out = {k: t.get(k) for k in keep}
     out["steering"] = len(json.loads(t.get("steer") or "[]"))
     return out

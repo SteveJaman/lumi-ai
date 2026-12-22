@@ -399,6 +399,25 @@ def _log_discarded(fact: str, reason: str, persona: str) -> None:
         pass
 
 
+def _open_chat(signals):
+    """(the open chat's id, a copy of its messages, how many were reflected on; None when unknown)."""
+    try:
+        from modules import chats
+        chat_id, history = chats.snapshot(signals)
+        return chat_id, history, chats.reflected(history)
+    except Exception:
+        return None, list(getattr(signals, "history", None) or []), None
+
+
+def _mark_chat_reflected(chat_id, history):
+    try:
+        from modules import chats
+        if chat_id:
+            chats.mark_reflected(chat_id, history)
+    except Exception:
+        pass
+
+
 def _find_identity(items, obj):
     """Index of this exact object in the list (identity, not equality), or None."""
     for i in range(len(items) - 1, -1, -1):
@@ -436,6 +455,8 @@ class Memory(Module):
         # goes stale (at the cap the length stops growing and nothing ever looks new).
         _h = getattr(signals, "history", None) or []
         self._last_seen = _h[-1] if _h else None
+        self._chat_id = _open_chat(signals)[0]      # the chat processed_count belongs to
+        _mark_chat_reflected(self._chat_id, _h)
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -1098,11 +1119,18 @@ class Memory(Module):
         last_pass_at = 0.0
 
         while not self.signals.terminate:
-            history_len = len(self.signals.history)
+            # One look at the history per pass: opening another chat swaps the list, also while the
+            # reflection below is waiting for the model.
+            chat_id, history, seen = _open_chat(self.signals)
+            history_len = len(history)
+            if chat_id != self._chat_id:           # another chat is open: go on where she left off in it
+                self._chat_id = chat_id
+                self.processed_count = history_len if seen is None else seen
+                self._last_seen = history[self.processed_count - 1] if self.processed_count else None
 
             # Follow the last message reflected on to where it is now.
             if self._last_seen is not None:
-                at = _find_identity(self.signals.history, self._last_seen)
+                at = _find_identity(history, self._last_seen)
                 if at is not None:
                     self.processed_count = at + 1
                 elif self.processed_count >= history_len:
@@ -1131,7 +1159,7 @@ class Memory(Module):
                     continue
 
                 messages = copy.deepcopy(
-                    self.signals.history[self.processed_count:]
+                    history[self.processed_count:]
                 )
                 # Cap the reflection window so a long idle stretch
                 # doesn't send a giant prompt.
@@ -1185,7 +1213,8 @@ class Memory(Module):
                 await self._reflect_relations(messages)
 
                 self.processed_count = history_len
-                self._last_seen = self.signals.history[history_len - 1] if history_len else None
+                self._last_seen = history[-1] if history else None
+                _mark_chat_reflected(chat_id, history)
                 last_pass_at = now
 
             await asyncio.sleep(5)

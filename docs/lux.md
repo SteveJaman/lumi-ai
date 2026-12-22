@@ -139,8 +139,8 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - **Shared:** core facts you approve to share (`shared_facts`, your name for example, asked through an
   approval card), the relational memories between the two of them (a gag, grudge, promise or argument, each
   sister keeping her own view), the chat history, and the app's one overall mood (`data/mood_state.json`).
-- **Across chat channels** (#general, #research, #coding, #gaming) memory and mood carry over: channels
-  split topics, not memories. The website's chat caption means channels; Lumi and Lux still keep their own.
+- **Across chats** memory and mood carry over: chats and projects split topics, not memories. Lumi and Lux
+  still keep their own.
 
 ## Her art and stickers
 

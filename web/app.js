@@ -36,6 +36,7 @@ import * as places from './places.js';
 import * as chatRail from './chat_rail.js';
 import * as homeSummary from './home_summary.js';
 import * as shell from './shell_revamp.js';
+import { createChats } from './chats.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -267,6 +268,7 @@ document.addEventListener('click', (e) => {
 const ASSISTANTS = 'AI assistants';
 const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
+  { id: 'projects',     label: 'Projects',     icon: 'workspace', hostOnly: true },
   { id: 'dashboard',    label: 'Home',         icon: 'dashboard' },
   { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true, group: 'Workspace' },
   { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
@@ -303,7 +305,7 @@ const MORE_OPEN_KEY = 'lumi-nav-more-open';
  * stay out of the strip (STRIP_HIDDEN) and light Settings. Personas is owned by Studio. */
 const PRIMARY_OWNS = {
   dashboard: ['dashboard'],
-  chat:      ['chat'],
+  chat:      ['chat', 'projects'],
   workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'memory', 'jobs', 'claude', 'codex', 'robinhood'],
   games:     ['games'],
   stage:     ['stage', 'personas', 'persona', 'voice', 'stream'],
@@ -312,7 +314,7 @@ const PRIMARY_OWNS = {
 const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
 // The strip names a destination's own page by what it holds, not by the destination again.
 const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
-const STRIP_HIDDEN = ['hotkeys', 'instant'];
+const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects'];   // projects open from the sidebar's own list
 // A secondary page the open sidebar already reaches: one of its destinations is visible here.
 const REACHED_BY_STRIP = (p) => p.kind === 'page' && !PRIMARY_OWNS[p.id] &&
   Object.keys(PRIMARY_OWNS).some((prim) => PRIMARY_OWNS[prim].includes(p.id) && visibleNav().some((n) => n.id === prim));
@@ -1062,7 +1064,6 @@ async function startStatusPolling() {
       if (s.boot) updateStatusPills(s.boot);
       if (_chatRail) _chatRail.update(s);
       if (_home) { _home.update(s); greetWho(s); }
-      refreshShell();
 
       const uiSlice = {
         thinking_level: s.thinking_level || null,
@@ -1160,93 +1161,23 @@ async function cycleThinkingLevel() {
   }
 }
 
-// ── Chat channels (modules/chat_channels.py) ──────────────────────
-// #general, #research, #coding, #gaming: each its own chat, the same memory and mood.
-// The chat poll notices the swapped history by itself; this only draws the bar.
-let _channels = null;
-const CHANNEL_HELP = {
-  general: 'Everything else',
-  research: 'Looking things up properly',
-  coding: 'Code talk: precise, code blocks',
-  gaming: 'Games and banter',
-};
-
-/* The shell (web/shell_revamp.js): Message Lumi, the channels and the Lumi / Both / Lux switch
-   in the sidebar. They act through the same calls the chat page uses. */
-let _shell = null;
-function mountShell() {
-  _shell = shell.mountSidebar({
-    navigate,
-    focusChat: () => {
-      if (state.view !== 'chat') navigate('chat');
-      setTimeout(() => { const i = $('#chat-input'); if (i) i.focus(); }, 120);
-    },
-    openChannel: async (name) => {
-      if (!_channels) await loadChannels();
-      await switchChannel(name);
-      if (state.view !== 'chat') navigate('chat');
-      refreshShell();
-    },
-    setMode: async (id) => {
-      await setPersona(id);
-      state.status = { ...(state.status || {}), chat_mode: id };
-      refreshShell();
-    },
-  });
-  if (!_channels) loadChannels();
-  refreshShell();
-}
-function refreshShell() {
-  // On the chat page its own switch is the newest word; elsewhere the last status poll.
-  const mode = state.view === 'chat' && $('#duo-bar') ? chatMode : ((state.status && state.status.chat_mode) || chatMode);
-  if (_shell) _shell.refresh({ view: state.view, channels: _channels, mode });
-}
-
-function renderChannels() {
-  refreshShell();
-  const bar = $('#chat-channels');
-  if (!bar || !_channels) return;
-  bar.replaceChildren();
-  for (const c of _channels.channels) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chat-channel' + (c.active ? ' is-active' : '');
-    b.setAttribute('aria-pressed', String(!!c.active));
-    b.title = CHANNEL_HELP[c.name] || '';
-    b.innerHTML = `<span class="hash">#</span>`;
-    b.append(document.createTextNode(c.name));
-    b.addEventListener('click', () => switchChannel(c.name));
-    bar.append(b);
-  }
-  const note = document.createElement('span');
-  note.className = 'chat-channel-note';
-  note.textContent = 'Shared memory and mood';
-  bar.append(note);
-}
-
-async function loadChannels() {
-  try { _channels = await api('/api/channels'); } catch { return; }
-  renderChannels();
-}
-
-async function switchChannel(name) {
-  if (!_channels || _channels.active === name) return;
-  try {
-    const res = await api('/api/channels', { method: 'POST', body: { channel: name }, csrf: true });
-    _channels = { active: res.active, channels: res.channels };
-    renderChannels();
+// ── Your chats (modules/chats.py, web/chats.js) ──────────────────
+// The sidebar list, the bar over the open chat, the agent team's panel and the Projects page.
+const chats = createChats({
+  api, openModal, navigate,
+  view: () => state.view,
+  onOpened: () => {                       // another chat is open: its messages, who's in it
     resetOlder();
     _chatFp = null;
+    if (state.view !== 'chat') return;
     refreshHistory();
-  } catch (e) {
-    const bar = $('#chat-channels');
-    const note = bar && bar.querySelector('.chat-channel-note');
-    if (note) {
-      note.textContent = (e && e.message) || 'Couldn’t switch';
-      note.classList.add('is-error');
-      setTimeout(() => { note.classList.remove('is-error'); note.textContent = 'Shared memory and mood'; }, 3000);
-    }
-  }
+    loadDuo();
+  },
+  focusInput: () => setTimeout(() => { const i = $('#chat-input'); if (i) i.focus(); }, 120),
+});
+function mountShell() {
+  chats.mountSidebar();
+  chats.listen(lumiUi.socket());
 }
 
 let _thinkingBubbleEl = null;
@@ -1351,7 +1282,9 @@ function placeChatFoot() {
     if (st) [st, document.querySelector('.chat-input'), $('#main-content')].forEach((n) => n && _chatFootRO.observe(n));
     _chatFootObserved = st;
   }
-  const h = st ? Math.round(window.innerHeight - st.getBoundingClientRect().bottom) : 0;
+  const box = document.querySelector('.chat-input');      // the round buttons float just above the message box
+  const r = box && box.getBoundingClientRect();
+  const h = r && window.innerHeight - r.bottom < 220 ? Math.round(window.innerHeight - r.top + 10) : 0;
   if (h > 0) document.body.style.setProperty('--chat-foot', `${h}px`);
   else document.body.style.removeProperty('--chat-foot');
 }
@@ -1366,7 +1299,6 @@ function render() {
   document.body.classList.toggle('view-chat', state.view === 'chat');       // the quick dock moves above Send
   mountSectionStrip(main);
   keepStripFirst(main);           // also gives each page header its banner
-  refreshShell();
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
@@ -1381,6 +1313,7 @@ function render() {
     case 'personas':     return renderPersonasPage(main, { api, navigate });
     case 'persona':      return renderPersona(main);
     case 'voice':        return renderVoicesPage(main, { api });
+    case 'projects':     return chats.renderProjects(main);
     case 'stage':        return renderStagePage(main, { api, csrf: () => state.csrf || '', setTeardown: fn => { _pageTeardown = fn; } });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
@@ -1492,7 +1425,7 @@ let _olderChannel = null;
 function resetOlder() {
   _older = [];
   _olderDone = false;
-  _olderChannel = _channels ? _channels.active : null;
+  _olderChannel = chats.activeId();
 }
 
 function oldestArchiveId() {
@@ -1519,7 +1452,7 @@ async function loadOlderMessages() {
   try {
     const res = await api(`/api/history/older?before_id=${before}&limit=50`);
     const page = visibleHistory(res.history);
-    if (!_older.length) _olderChannel = _channels ? _channels.active : null;
+    if (!_older.length) _olderChannel = chats.activeId();
     _older = page.concat(_older);
     _olderDone = !res.has_more;
     const scroll = $('#chat-scroll');
@@ -1669,7 +1602,6 @@ async function refreshHistory() {
     keepSlidOff(prev, next);
     state.history = next;
     _chatFp = nextFp;
-    if (_channels) loadChannels();           // the chat changed: maybe switched on Island or by !channel
 
     if (canAppend) {
       appendNewMessages(next, prevLen);
@@ -1717,6 +1649,7 @@ function appendNewMessages(fullHistory, fromIndex) {
     renderChatMessage(fullHistory[i], scroll);
   }
   _chatRenderedCount = fullHistory.length;
+  scroll.closest('.chat-wrap')?.classList.toggle('is-empty', !fullHistory.length);
   if (_chatCards) _chatCards.decorate();
 
   // Instant, not smooth: a smooth follow would briefly read as
@@ -1746,15 +1679,10 @@ function patchLastMessage(msg) {
 
 // Who is in the chat (modules/duo.py): Lumi, both of them, or Lux alone. The bar
 // only shows where /api/stage does (the host, on this PC).
-const DUO_NOTES = {
-  lumi: 'Just you and Lumi',
-  duo: 'Both reply. Start with "lux," to ask only her',
-  shadow: 'Lux has the mic',
-};
 const DUO_PLACEHOLDERS = {
-  lumi: 'Message Lumi — Enter to send, Shift+Enter for newline',
-  duo: 'Message Lumi and Lux — Enter to send',
-  shadow: 'Message Lux — Enter to send',
+  lumi: 'Message Lumi',
+  duo: 'Message Lumi and Lux',
+  shadow: 'Message Lux',
 };
 
 let chatMode = 'lumi';            // who's in the chat (lumi / duo / shadow / a persona id): the typing face follows it
@@ -1797,18 +1725,32 @@ function drawDuoBar(shadow, personaMode) {
   const custom = personaMode && PERSONAS.has(personaMode) ? PERSONAS.get(personaMode) : null;
   if (custom) shadow = { ...shadow, mode: 'lumi' };
   chatMode = custom ? custom.id : shadow.mode;
-  refreshShell();
   // Lux's slot in the VTube Studio fallback (web/vts-fallback.js) follows who's in the chat.
   window.dispatchEvent(new CustomEvent('lumi:chatmode', { detail: { mode: custom ? 'lumi' : shadow.mode } }));
   drawPersonaButtons(chatMode);
   bar.hidden = false;
   bar.dataset.mode = shadow.mode;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!custom && b.dataset.mode === shadow.mode)));
-  $('#duo-note').textContent = custom ? `${custom.name} has the chat` : (DUO_NOTES[shadow.mode] || '');
+  $('#duo-note').textContent = '';
   $('#duo-talk').hidden = shadow.mode !== 'duo';
-  const input = $('#chat-input');
-  if (input) input.placeholder = custom ? `Message ${custom.name} — Enter to send` : (DUO_PLACEHOLDERS[shadow.mode] || DUO_PLACEHOLDERS.lumi);
+  fitComposer();
 }
+
+// The message box follows the open chat: a group has its members in the bar on top, so the switch
+// steps aside, and with Agent team on the box says who will do the work.
+function fitComposer() {
+  const bar = $('#duo-bar'), input = $('#chat-input');
+  if (!bar || !input) return;
+  const c = chats.active() || {};
+  const group = c.kind === 'group';
+  bar.querySelector('.duo-seg').hidden = group;
+  bar.classList.toggle('is-group', group);
+  const custom = PERSONAS.get(chatMode);
+  input.placeholder = chats.teamOn() ? 'Give the agent team a job'
+    : group ? `Message ${c.members.map((m) => m.name).join(', ')}`
+    : custom ? `Message ${custom.name}` : (DUO_PLACEHOLDERS[chatMode] || DUO_PLACEHOLDERS.lumi);
+}
+window.addEventListener('lumi:chat', fitComposer);
 
 async function loadDuo(known) {
   const res = known || await loadPersonas();
@@ -1830,8 +1772,6 @@ async function setupDuoBar() {
   const bar = $('#duo-bar');
   if (!bar) return;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setDuo({ mode: b.dataset.mode })));
-  // Voices are chosen on the Voice page (Who speaks with which voice / Use for…), not here.
-  $('#duo-voices').addEventListener('click', () => navigate('voice'));
   $('#duo-talk').addEventListener('click', () => {
     const input = $('#chat-input');
     const topic = input.value.trim();
@@ -1890,24 +1830,24 @@ async function renderChatView(main) {
           <div class="chat-bg-mood"></div>
         </div>
 
-        <nav class="chat-channels" id="chat-channels" aria-label="Chat channels"></nav>
-        <div class="duo-bar" id="duo-bar" hidden>
-          <div class="duo-seg" role="group" aria-label="Who is in the chat">
-            <button type="button" data-mode="lumi">Lumi</button>
-            <button type="button" data-mode="duo">Duo</button>
-            <button type="button" data-mode="shadow">Lux</button>
-          </div>
-          <span class="duo-note" id="duo-note"></span>
-          <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
-          <button type="button" class="duo-voices" id="duo-voices" title="Pick who speaks with which voice on the Voice page">Voices</button>
-        </div>
+        <header class="cx-head" id="chat-head"><div class="cx-head-tools"></div></header>
         <div class="chat-scroll-wrap">
           <div class="chat-scroll" id="chat-scroll" aria-live="polite"></div>
           <button class="chat-jump is-away" id="chat-jump" type="button"
                   title="Scroll to the newest message">↓ Latest</button>
         </div>
 
+        <section class="cx-run" id="chat-run" aria-label="Agent team" hidden></section>
         <div class="chat-status">
+        <div class="duo-bar" id="duo-bar" hidden>
+          <div class="duo-seg" role="group" aria-label="Who is in the chat">
+            <button type="button" data-mode="lumi">Lumi</button>
+            <button type="button" data-mode="duo">Duo</button>
+            <button type="button" data-mode="shadow">Lux</button>
+          </div>
+          <span class="duo-note" id="duo-note" role="status"></span>
+          <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
+        </div>
           <div class="activity" id="activity" role="status" aria-live="polite" hidden></div>
           <button class="mode-chip" id="tts-toggle"
                   title="Toggle voice playback in this tab">🔇 Voice: OFF</button>
@@ -1920,7 +1860,6 @@ async function renderChatView(main) {
             <span class="mood-emoji" id="mood-emoji">🌙</span>
             <span id="mood-label">calm</span>
           </span>
-          <span class="muted" id="chat-host"></span>
         </div>
         <div class="chat-attachments" id="chat-attachments"></div>
         <div class="chat-input">
@@ -1933,7 +1872,7 @@ async function renderChatView(main) {
             <img src="/web/stickers/happy.webp" alt="Stickers"></button>
           <div class="sticker-picker" id="sticker-picker" role="menu" hidden></div>
           <textarea id="chat-input" rows="1"
-            placeholder="Message Lumi — Enter to send, Shift+Enter for newline"></textarea>
+            placeholder="Message Lumi" title="Enter sends, Shift+Enter starts a new line"></textarea>
           <button class="btn btn-primary" id="chat-send">Send</button>
         </div>
       </div>
@@ -1941,7 +1880,6 @@ async function renderChatView(main) {
   `;
 
 
-  $('#chat-host').textContent = `as ${state.host?.name || ''}`;
   setupDuoBar();
   mountChatExtras(main);
   updateThinkingChip();
@@ -1952,17 +1890,12 @@ async function renderChatView(main) {
     state.history = visibleHistory(res.history);
   } catch {}
   renderChat();
-  loadChannels();
+  chats.mountHead($('#chat-head'), $('#chat-run'));
 
   startChatPolling();
   startVtsFallback();
 
   const input = $('#chat-input');
-  // The keyboard hint wraps and gets clipped on narrow screens, where
-  // there's usually no Shift key anyway.
-  if (window.matchMedia?.('(max-width: 760px)').matches) {
-    input.placeholder = 'Message Lumi…';
-  }
   input.focus();
   setupStickerPicker();
   input.addEventListener('keydown', (e) => {
@@ -2041,8 +1974,8 @@ function renderChat({ keepFromBottom = null } = {}) {
   const wasAtBottom = isChatAtBottom(scroll);
   const prevTop = scroll.scrollTop;
 
-  // Another channel (switched on the Island or by !channel): its older pages aren't these.
-  if (_older.length && _channels && _olderChannel !== _channels.active) resetOlder();
+  // Another chat (opened on the Island or by !chat): its older pages aren't these.
+  if (_older.length && _olderChannel !== chats.activeId()) resetOlder();
   const firstLive = state.history.length && state.history[0].archive_id ? state.history[0].archive_id : Infinity;
   const older = _older.filter(m => m.archive_id < firstLive);
 
@@ -2057,6 +1990,7 @@ function renderChat({ keepFromBottom = null } = {}) {
   scroll.replaceChildren(frag);
   _thinkingBubbleEl = null;
   if (_chatCards) _chatCards.decorate();
+  scroll.closest('.chat-wrap')?.classList.toggle('is-empty', !state.history.length);   // the welcome banner
 
   _chatRenderedCount = state.history.length;
   _chatFp = fingerprint(state.history);
@@ -2618,6 +2552,18 @@ async function sendChat() {
   const text = input.value.trim();
 
   const ready = _chatAttachments.filter(a => a.ready && !a.error);
+  if (chats.teamOn() && text && !isChatCommand(text)) {        // the open chat has its agent team on
+    if (_chatAttachments.length || _chatSticker) {
+      return appendLocalMessage({ role: 'system', content: 'The agent team only takes text. Remove the attachment, or turn Agent team off to send it to Lumi.' });
+    }
+    input.value = '';
+    input.style.height = 'auto';
+    try { await chats.run(text); } catch (err) {
+      input.value = text;
+      appendLocalMessage({ role: 'system', content: err.message });
+    }
+    return;
+  }
   // A command goes alone; a staged sticker waits for the next message.
   const sticker = _chatSticker && !isChatCommand(text) ? _chatSticker : null;
   if (!text && !ready.length && !sticker) return;

@@ -208,6 +208,21 @@ def read(*parts):
         return f.read()
 
 
+def test_island_has_four_tabs_more_and_the_same_chats_as_the_web_app():
+    html, js = read("island", "src", "index.html"), read("island", "src", "island.js")
+    nav = html[html.index('<nav class="tabs"'):html.index("</nav>")]
+    assert [t for t in ("chat", "home", "tasks", "media") if f'data-app="{t}"' in nav] == ["chat", "home", "tasks", "media"]
+    more = html[html.index('id="more-menu"'):html.index('<main class="apps">')]
+    for t in ("hub", "calendar", "pipeline", "claude"):
+        assert f'data-app="{t}"' in more and f'data-app="{t}"' not in nav
+    assert 'id="gear"' in more                                          # Settings, with her switches in it
+    settings = html[html.index('id="settings"'):]
+    for sw in ("hybrid", "pet-on", "shadow-on", "stream-on", "theme-pick"):
+        assert f'id="{sw}"' in settings
+    assert "req('chats')" in js and "'chat_open'" in js and "'chat_new'" in js and "case 'chats_update'" in js
+    assert "channel_switch" not in js
+
+
 def test_island_wires_the_hub_and_the_url_opener():
     html = read("island", "src", "index.html")
     js = read("island", "src", "island.js")

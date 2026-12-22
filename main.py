@@ -28,7 +28,7 @@ from modules.daily_brief import BriefScheduler
 from modules.memory_consolidation import ConsolidationJob
 from modules.call_mode import CallScheduler
 from modules.streamer_mode import StreamerMode
-from modules.chat_channels import ChannelHint
+from modules.chats import ChatContext
 from modules.console_input import ConsoleInput
 from modules.module import Module
 import lumi_platform
@@ -323,7 +323,7 @@ def main():
         BriefScheduler(signals, enabled=True),  # morning / evening brief, welcome back (!brief)
         ConsolidationJob(signals, enabled=True),  # nightly memory sleep cycle (!consolidate)
         CallScheduler(signals, enabled=True),   # call mode: max length, idle ring (!call)
-        ChannelHint(signals, enabled=True),     # #research / #coding / #gaming: what the open channel is for
+        ChatContext(signals, enabled=True),     # the open chat: its project's instructions, its group
         ConsoleInput(signals, enabled=True),
         MicInput(signals, enabled=mic_enabled),
         DiscordClient(signals, enabled=True, audio_mode=selected_audio_mode),

@@ -152,8 +152,8 @@ _REMOTE_API_ALLOW = frozenset({
     ("GET",  "/api/ui/state"),        # theme + "100% local" badge (read-only)
     ("GET",  "/api/thinking"),        # thinking level (modules/thinking_level.py)
     ("POST", "/api/thinking"),        # low/medium/high from the phone too: speed vs depth only
-    ("GET",  "/api/channels"),        # chat channels (modules/chat_channels.py)
-    ("POST", "/api/channels"),        # switch from the phone too: it only picks which chat is open
+    ("GET",  "/api/chats"),           # your chats (modules/chats.py)
+    ("POST", "/api/chats"),           # the phone may open or start one; chats.act refuses the rest
     ("GET",  "/api/call"),            # call mode (modules/call_mode.py): state, from the phone too
     ("POST", "/api/call"),            # start / end / mute from the phone: a remote control for the PC's call
 })
@@ -839,8 +839,8 @@ class SocketIOServer:
         live_browser.install_routes(r, self)    # v1.3 M4: /api/browser/live/input + chat-card stream
         from modules import duet_agent
         duet_agent.register(r, self)            # /api/duet* (host-only Tasks page: background tasks)
-        from modules import chat_channels
-        chat_channels.register(r, self)         # /api/channels (chat channels; phone too)
+        from modules import chats
+        chats.register(r, self)                 # /api/chats (chats, groups, projects; phone: open/new)
         from modules import stage
         stage.register(r, self)                 # /api/stage: Lux, Streamer Mode, Karaoke (host only)
         from modules import personas

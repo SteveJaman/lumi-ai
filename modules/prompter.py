@@ -174,7 +174,7 @@ COMMANDS = {
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
-        "!channel [name]": "List chat channels or switch: #general, #research, #coding, #gaming (memory and mood are shared)",
+        "!chat [name | new]": "List your chats, open one by name, or start a new one (memory and mood are shared)",
     },
     "Lux": {
         "!lux_on": "Swap to Lux: Lumi's bratty little sister, same model (LUX.md)",
@@ -699,7 +699,7 @@ def _claim_speculative(signals, text):
     run = spec.claim(text) if spec is not None else None
     if run is not None and _duo_not_lumis(text):
         run.cancel.set()
-        print(f"{GRAY}[Speculative] dropped: this one is for Lux{RESET}")
+        print(f"{GRAY}[Speculative] dropped: this one isn't Lumi's alone{RESET}")
         return None
     return run
 
@@ -708,7 +708,9 @@ def _duo_not_lumis(text: str) -> bool:
     """In Duo, a message that names Lux, or both of them, isn't Lumi's alone to answer, so a
     reply Lumi drafted while you were still talking (modules/speculative.py) can't stand."""
     try:
-        from modules import duo, shadow
+        from modules import chats, duo, shadow
+        if chats.group_members():                  # a group chat picks its own speaker each time
+            return True
         if not shadow.duo_on():
             return False
         return duo.named(text) in ("shadow", "both") or duo.addressed_to_shadow(text)
@@ -856,6 +858,25 @@ def _reply_entry(content, hers):
     if hers:
         entry["speaker"] = hers if isinstance(hers, str) else "shadow"
     return entry
+
+
+def _group_view():
+    """(who answers now, member names) while the open chat is a group with your personas, else None."""
+    try:
+        from modules import chats, personas
+        return (personas.reply_speaker(), chats.member_names()) if chats.group_members() else None
+    except Exception:
+        return None
+
+
+def _label_group_message(expanded, msg, me, names):
+    """Group chat (modules/group_chat.py): the other members' lines are labelled as theirs, so the
+    member answering doesn't take them for its own. Returns the role."""
+    who = msg.get("speaker") or "lumi"
+    if msg.get("role") == "assistant" and who != (me or "lumi"):
+        expanded["role"] = "user"
+        expanded["content"] = f"[{names.get(who, who)}]: {msg.get('content', '')}"
+    return expanded["role"]
 
 
 def _label_duo_message(expanded, msg):
@@ -2207,6 +2228,7 @@ class Prompter:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{context_injections}"}]
 
+        group = _group_view()
         for msg in signals_mod.recent_window(self.signals.history):
             if msg.get("source") == "command":
                 continue
@@ -2216,7 +2238,7 @@ class Prompter:
                 role = "user"
             expanded["role"] = role
             _label_bridge_message(expanded, msg)
-            role = _label_duo_message(expanded, msg)
+            role = _label_group_message(expanded, msg, *group) if group else _label_duo_message(expanded, msg)
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
                 # An earlier reply written as the user ("Hey Lumi, ...") would teach the
@@ -2344,8 +2366,9 @@ class Prompter:
 
     async def run_conversational(self, latest_user_text):
         _end_duo_exchange()        # Duo: your message ends their exchange before anything else
-        # A speculative turn (modules/speculative.py, off by default) that
-        # this message's final transcript accepted takes over the turn.
+        from modules import group_chat
+        followers = group_chat.lead(self.signals, latest_user_text)     # a group with your personas
+        # A speculative turn this message's final transcript accepted (modules/speculative.py) takes over.
         if speculative.enabled():
             run = _claim_speculative(self.signals, latest_user_text)   # Duo: dropped when you named Lux
             if run is not None:
@@ -2414,6 +2437,9 @@ class Prompter:
                     duo.second_answer(self.signals, req["model"], "shadow", latest_user_text)
                 except Exception as e:
                     print(f"[Duo] skipped: {type(e).__name__}: {e}")
+            return reply
+        if followers:                                # the rest of the group answers after her
+            group_chat.follow(self.signals, req["model"], followers)
             return reply
         try:
             duo.after_reply(self.signals, req["model"], reply if isinstance(reply, str) else "")
@@ -4768,8 +4794,8 @@ class Prompter:
         duet_agent.install_island()             # Tasks tab: background tasks, live browser
         from modules import daily_brief
         daily_brief.install_island()            # Home: the brief card
-        from modules import chat_channels
-        chat_channels.install_island(self.signals)    # chat tab: the channel bar
+        from modules import chats
+        chats.install_island(self.signals)      # chat tab: your chats
         while not self.signals.terminate:
             if (self.signals.new_message and not self.signals.AI_thinking
                     and (not self.signals.AI_speaking or self._instant_waiting())):
@@ -5239,13 +5265,13 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
-                    # !channel [name]: chat channels (modules/chat_channels.py), host only
-                    if stripped_lower == "!channel" or stripped_lower.startswith("!channel "):
-                        from modules import chat_channels
+                    # !chat [name | new]: your chats (modules/chats.py), host only
+                    if stripped_lower == "!chat" or stripped_lower.startswith("!chat "):
+                        from modules import chats
                         if not self.signals.history[-1].get("from_host"):
-                            reply = "Only the host can switch channels."
+                            reply = "Only the host can switch chats."
                         else:
-                            reply = chat_channels.command(self.signals, stripped[len("!channel"):])
+                            reply = chats.command(self.signals, stripped[len("!chat"):])
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

@@ -882,15 +882,10 @@ button.brief-item:hover { border-color: var(--line-hi); border-left-color: var(-
 .brief-card.fresh { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 18%, transparent); }
 
 /* ── Chat channels (modules/chat_channels.py) ─────────────────── */
-.chan-bar { display: flex; gap: 3px; padding: 0 0 6px; flex: none; }
-.chan-bar:empty { display: none; }
-.chan { padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--dim); font: 11px var(--mono); cursor: pointer; }
-.chan:hover { color: var(--text); background: rgba(92, 242, 210, 0.08); }
 .load-older { align-self: center; margin: 4px auto 8px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--dim); font: 11px var(--mono); cursor: pointer; flex-shrink: 0; }
 .load-older:hover:not(:disabled) { color: var(--text); background: rgba(92, 242, 210, 0.08); }
 .load-older:disabled { opacity: 0.6; cursor: default; }
 .load-older:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
-.chan[aria-pressed="true"] { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, transparent); background: rgba(92, 242, 210, 0.08); }
 
 /* Lux (modules/shadow.py): crimson and rose wherever Lumi has mint and ice, over whichever theme is on.
    The halo (--halo) is built from --teal/--ice, so her ring turns crimson to rose with no extra rules. */
@@ -1098,12 +1093,12 @@ html:not([data-lumi-theme="cyberpunk"]):not([data-lumi-theme="sakura"]) {
   & .privacy { font: 600 10px/1 var(--ui); }
 
   /* Quiet controls: tonal pills, no outlines at rest. */
-  & :is(.fbtn, .hub-link, .cal-nav button, .cal-msg button, .cl-btn, .cl-tools select, .load-older, .chan) {
+  & :is(.fbtn, .hub-link, .cal-nav button, .cal-msg button, .cl-btn, .cl-tools select, .load-older) {
     border: 0; border-radius: var(--radius-sm); background: var(--tone-2); color: var(--text);
     font-family: var(--ui); font-weight: 500; letter-spacing: 0; text-transform: none;
   }
   & :is(.fbtn, .cal-nav button, .cal-msg button) { height: 32px; padding: 0 var(--sp-3); font-size: 12px; }
-  & :is(.fbtn, .hub-link, .cal-nav button, .cal-msg button, .cl-btn, .load-older, .chan):hover:not(:disabled) { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
+  & :is(.fbtn, .hub-link, .cal-nav button, .cal-msg button, .cl-btn, .load-older):hover:not(:disabled) { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
   & :is(.fbtn.hub-primary, .cl-btn.on) { background: var(--halo); color: var(--ink); font-weight: 600; }
   & .fbtn.hub-primary:hover { color: var(--ink); background: var(--halo); filter: brightness(1.08); }
   & .focus-time { font: 300 30px/1 var(--display); letter-spacing: 0; }
@@ -1119,9 +1114,6 @@ html:not([data-lumi-theme="cyberpunk"]):not([data-lumi-theme="sakura"]) {
   & .duo-seg button[data-mode="shadow"][aria-pressed="true"] { color: #FF6B7A; background: rgba(255, 90, 100, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 90, 100, 0.45); }
   & .duo-seg button[data-mode="duo"][aria-pressed="true"] { color: var(--text); background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 20%, transparent), rgba(255, 90, 100, 0.20)); box-shadow: none; }
   & .duo-seg { margin: 0 0 var(--sp-2); }
-  & .chan-bar { gap: var(--sp-1); padding-bottom: var(--sp-2); }
-  & .chan { height: 24px; padding: 0 var(--sp-2); font-size: 12px; background: transparent; color: var(--dim); }
-  & .chan[aria-pressed="true"] { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
 
   /* Chat: soft tonal bubbles, hers tinted by her accent, yours neutral glass. */
   & .msgs { gap: var(--sp-2); }
@@ -1262,3 +1254,153 @@ html:not([data-lumi-theme="cyberpunk"]):not([data-lumi-theme="sakura"]) {
   .island::before, .ring, .hub-tile { animation: none !important; transition: none !important; }
   .hub-tile:hover { transform: none !important; }
 }
+
+/* The default Island surface uses the same quiet navy palette as the web app.
+   Leave window geometry, activation states, and every native control intact. */
+html[data-lumi-theme="default"] .island.open {
+  background: linear-gradient(170deg, #101827f9, #060a15fa 75%);
+  border-color: color-mix(in srgb, var(--teal) 19%, #29384a);
+  border-radius: 0 0 18px 18px;
+}
+html[data-lumi-theme="default"] .island.open .hdr {
+  gap: 5px;
+  padding-inline: 9px;
+  border-bottom: 1px solid var(--line);
+}
+html[data-lumi-theme="default"] .island.open .tabs {
+  gap: 1px;
+  padding: 3px;
+  background: #060a1599;
+  border-radius: 9px;
+}
+html[data-lumi-theme="default"] .island.open .tab {
+  min-width: 27px;
+  width: auto;
+  height: 30px;
+  padding-inline: 6px;
+  border-radius: 6px;
+}
+html[data-lumi-theme="default"] .island.open .tab[aria-selected="true"] {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--teal) 16%, #101827);
+}
+html[data-lumi-theme="default"] .island.open .tab[aria-selected="true"] span {
+  display: inline;
+  font: 600 10px/1 var(--ui);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+html[data-lumi-theme="default"] .island.open :is(.tab, .gear, .collapse, .avatar):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+html[data-lumi-theme="default"] .island.open .app > .card {
+  background: #172334b8;
+  border: 1px solid #283747;
+  border-radius: 11px;
+}
+html[data-lumi-theme="default"] .island.open #app-home .now {
+  background: transparent;
+  border: 0;
+}
+html[data-lumi-theme="default"] .island.open #app-home .clock {
+  font-size: 34px;
+  text-shadow: none;
+}
+html[data-lumi-theme="default"] .island.open .settings {
+  background: #101827fa;
+}
+html[data-lumi-theme="default"] .island.approval .ask {
+  background: #101827;
+  border-left: 3px solid var(--amber);
+}
+
+/* ══ Layout: four named tabs and More, flat pages, one message box ═══════════════════ */
+.more-btn, .chat-pick { display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); cursor: pointer; }
+.more-btn svg, .chat-pick svg, .chat-new svg, .more-menu svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.island:not(.open) .more-btn, .island:not(.open) .more-menu, .more-menu[hidden], .chat-list[hidden], .duo-seg[hidden] { display: none !important; }
+
+html .island.open .hdr { gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+html .island.open .hdr .avatar { width: 36px; height: 36px; flex: none; }
+html .island.open .hdr .who { padding-left: 4px; }
+html .island.open .hdr .name { font-size: 14px; }
+html .island.open .hdr .status { font-size: 11px; }
+html .island.open .hdr .tabs { gap: 0; padding: 0; border: 0; background: transparent; }
+html .island.open .hdr .tabs .tab { width: auto; min-width: 0; height: 32px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--dim); }
+html .island.open .hdr .tabs .tab svg { display: none; }
+html .island.open .hdr .tabs .tab span, html .island .more-btn span { display: inline; font: 500 13px/1 var(--ui); letter-spacing: 0; text-transform: none; }
+html .island .more-btn { height: 32px; padding: 0 5px 0 9px; border-radius: 8px; }
+html .island.open .hdr .tabs .tab:hover, html .island .more-btn:hover { color: var(--text); }
+html .island.open .hdr .tabs .tab[aria-selected="true"], html .island .more-btn.on, html .island .more-btn[aria-expanded="true"] { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+html .island .more-btn:focus-visible, html .island :is(.chat-pick, .chat-new, .cl-row):focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+.more-menu { position: absolute; top: 58px; right: 46px; z-index: 12; width: 186px; padding: 6px; border: 1px solid var(--line-hi); border-radius: 12px; background: #131c2b; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+html .island .more-menu :is(.tab, .gear) { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--dim); }
+html .island .more-menu :is(.tab, .gear) span { display: inline; font: 500 13px/1 var(--ui); letter-spacing: 0; text-transform: none; }
+html .island .more-menu :is(.tab, .gear):is(:hover, :focus-visible, [aria-selected="true"]) { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+html .island .more-menu .gear { margin-top: 6px; }
+html .island .more-menu .gear::before { content: ""; position: absolute; left: 6px; right: 6px; margin-top: -43px; border-top: 1px solid var(--line); }
+
+/* pages: sections on one surface, a hairline between them */
+html .island.open #app-home { padding: 6px 18px 16px; }
+html .island.open #app-home > .card { margin: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+html .island.open #app-home > .now { order: -5; border-top: 0; }
+html .island.open #app-home > .next { order: -4; }
+html .island.open #app-home > #today-card { order: -3; }
+html .island.open #app-home > .feed { order: -6; margin: 6px 0; }
+html .island.open #app-home > .brief-card { order: -1; }
+html .island.open #app-home > .brain-hint { order: 9; }
+html .island.open #app-home .clock { font: 500 38px/1 var(--display); letter-spacing: -.01em; }
+html .island.open #app-home :is(.next-title) { font-size: 16px; font-weight: 600; }
+/* no brief yet: one line, not a box */
+html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty):has(#brief-set[hidden]) { display: flex; align-items: center; justify-content: space-between; }
+html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty) .brief-head { gap: 12px; }
+html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty):has(#brief-set[hidden]) .brief-foot { margin: 0; }
+html .island.open .brief-link { padding: 0; font: 500 12px var(--ui); }
+html .island.open .brief-card .label { margin: 0; }
+html .island.open .focus-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
+html .island.open .focus-card .label { margin: 0; }
+html .island.open .focus-card :is(.focus-row) { grid-column: 2; grid-row: 1 / span 2; }
+html .island.open .focus-card .sub { margin: 0; }
+html .island.open .focus-card .focus-result { grid-column: 1 / -1; }
+
+/* chat */
+html .island.open #app-chat { padding: 8px 14px 14px; }
+.chat-top { position: relative; display: flex; align-items: center; gap: 8px; flex: none; min-height: 34px; margin-bottom: 8px; }
+html .island .chat-pick { min-width: 0; margin-right: auto; height: 32px; padding: 0 6px 0 8px; border-radius: 8px; color: var(--text); }
+html .island .chat-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.3 var(--ui); }
+html .island :is(.chat-pick, .chat-new):hover, html .island .chat-pick[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); }
+html .island .chat-top .duo-seg { margin: 0; align-self: center; }
+.chat-new { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+.chat-list { position: absolute; z-index: 6; top: 46px; left: 14px; width: 290px; max-height: 400px; overflow-y: auto; padding: 6px; border: 1px solid var(--line-hi); border-radius: 12px; background: #131c2b; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+.chat-list h4 { margin: 10px 10px 4px; font: 500 12px/1.3 var(--ui); color: var(--dim); }
+.chat-list h4:first-child { margin-top: 4px; }
+.cl-row { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 500 13px/1.3 var(--ui); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cl-row small { display: block; font-size: 11px; font-weight: 400; color: var(--dim); }
+.cl-row:is(:hover, [aria-current]) { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.cl-none { margin: 8px 10px; color: var(--dim); font-size: 13px; }
+html .island.open .composer { gap: 0; margin-top: 6px; padding: 5px; border: 1px solid var(--line-hi); border-radius: 18px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+html .island.open .composer:focus-within { border-color: color-mix(in srgb, var(--teal) 55%, transparent); }
+html:root .island.open .composer textarea:is(textarea, :focus, :focus-visible) { padding: 8px 10px; border: 0; outline: none; background: transparent; box-shadow: none; font-size: 14px; }
+html .island.open .composer .send { width: 36px; height: 36px; border: 0; border-radius: 13px; background: var(--teal); color: var(--ink); box-shadow: none; }
+
+/* settings */
+.set-head { display: flex; align-items: center; justify-content: space-between; }
+html .island .settings h3 { margin: 0; }
+.set-h { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); font: 600 13px/1.3 var(--ui); color: var(--text); }
+.set-head + .set-h { margin-top: 8px; }
+html .island .settings .brain-row { min-height: 44px; padding: 4px 0; }
+html .island .settings .brain-switch:checked { background: color-mix(in srgb, var(--teal) 45%, transparent); }
+html .island .settings .brain-switch:checked::after { background: var(--teal); }
+html:root .island.open #settings { background: #0c1320; }
+html .island.open .today time { white-space: nowrap; min-width: 128px; }
+
+/* tasks, Quick Claude: nothing running means a sentence, not empty boxes */
+html .island.open :is(#app-tasks, #app-claude) .pipe-head > .label { display: none; }
+html .island.open :is(#app-tasks, #app-claude) .pipe-head { justify-content: flex-end; }
+html .island.open #app-tasks .pipe-head:not(:has(button:not([hidden]))) { display: none; }
+html .island.open .cl-sessions:has(option:only-child[value=""]) { display: none; }
+html .island.open .dt-live:has(#dt-img[hidden]) { display: grid; place-items: center; flex: 0 0 auto; height: auto; min-height: 0; aspect-ratio: auto; margin: 8px 0; padding: 14px; background: none; box-shadow: none; border: 1px dashed var(--line-hi); }
+html .island.open .dt-live:has(#dt-img[hidden]) .dt-empty { position: static; padding: 0; }
+html .island.open :is(#app-tasks, #app-claude) .composer { margin-top: auto; }

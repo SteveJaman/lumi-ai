@@ -73,8 +73,8 @@ def _db() -> sqlite3.Connection:
 
 def _channel() -> str:
     try:
-        from modules import chat_channels
-        return chat_channels.active()
+        from modules import chats
+        return chats.active()
     except Exception:
         return "general"
 
@@ -107,8 +107,9 @@ def _insert(conn, msg: Dict, channel: str) -> None:
     msg[KEY] = cur.lastrowid
 
 
-def record(msgs: Iterable[Dict]) -> None:
-    """Archive messages just added to the history; each gets an `archive_id`."""
+def record(msgs: Iterable[Dict], channel: Optional[str] = None) -> None:
+    """Archive messages just added to the history (or to `channel`, a chat that isn't open); each
+    gets an `archive_id`."""
     if not enabled():
         return
     msgs = [m for m in msgs if isinstance(m, dict) and not m.get(KEY)]
@@ -117,7 +118,7 @@ def record(msgs: Iterable[Dict]) -> None:
     try:
         with _lock:
             conn = _db()
-            channel = _channel()
+            channel = channel or _channel()
             for m in msgs:
                 _insert(conn, m, channel)
             conn.commit()
@@ -178,6 +179,16 @@ def older(before_id: int, limit: int = 50, channel: Optional[str] = None) -> Dic
         msg[KEY] = rid
         out.append(msg)
     return {"history": out, "has_more": has_more}
+
+
+def forget(channel: str) -> None:
+    """Delete a chat's archived messages (the user deleted the chat, modules/chats.py)."""
+    if not enabled():
+        return
+    with _lock:
+        conn = _db()
+        conn.execute("DELETE FROM messages WHERE channel = ?", (channel,))
+        conn.commit()
 
 
 def since(ts: float, limit: int = 400) -> List[Dict]:

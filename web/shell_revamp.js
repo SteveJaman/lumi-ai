@@ -1,8 +1,5 @@
-/* The app shell around every page (default theme): a "Message Lumi" button and your chat
- * channels in the sidebar, a Lumi / Both / Lux switch at its foot, and an art banner behind
- * each main page's header. Everything acts through what the app already has: channels through
- * /api/channels, the switch through the chat's persona API, pages through navigate().
- * Other themes hide all of it (web/style.css). */
+/* What the default pages add around their content: an art banner behind each main page's header,
+ * and the cards on Activities and Studio. The sidebar's chats are in web/chats.js. */
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -22,74 +19,6 @@ const BANNERS = {
   stage:     'banner-home.webp',
   settings:  'banner-agents.webp',
 };
-
-const MODES = [
-  { id: 'lumi',   label: 'Lumi', face: 'face-lumi.webp' },
-  { id: 'duo',    label: 'Both' },
-  { id: 'shadow', label: 'Lux',  face: 'face-lux.webp' },
-];
-
-/** Sidebar extras. Returns { refresh({ view, channels, mode }) }. */
-export function mountSidebar({ navigate, focusChat, openChannel, setMode }) {
-  const nav = document.getElementById('nav');
-  const sidebar = nav && nav.closest('.sidebar');
-  if (!sidebar) return { refresh() {} };
-
-  const talk = el('button', 'shell-talk');
-  talk.type = 'button';
-  talk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
-  talk.append(el('span', '', 'Message Lumi'));
-  talk.title = 'Open the chat and start typing';
-  talk.addEventListener('click', () => focusChat());
-  nav.before(talk);
-
-  const recent = el('section', 'shell-recent');
-  recent.setAttribute('aria-label', 'Chat channels');
-  recent.append(el('h3', 'shell-h', 'Channels'));
-  const list = el('div', 'shell-channels');
-  recent.appendChild(list);
-  nav.after(recent);
-
-  const who = el('div', 'shell-who');
-  who.setAttribute('role', 'group');
-  who.setAttribute('aria-label', 'Who is in the chat');
-  const btns = {};
-  for (const m of MODES) {
-    const b = el('button', 'shell-who-btn');
-    b.type = 'button';
-    b.dataset.mode = m.id;
-    if (m.face) { const i = el('img'); i.src = ART + m.face; i.alt = ''; b.appendChild(i); }
-    b.append(el('span', '', m.label));
-    b.addEventListener('click', () => setMode(m.id));
-    btns[m.id] = b;
-    who.appendChild(b);
-  }
-  const foot = sidebar.querySelector('.sidebar-footer');
-  if (foot) foot.prepend(who); else sidebar.appendChild(who);
-
-  let lastKey = '';
-  return {
-    refresh({ view, channels, mode }) {
-      for (const [id, b] of Object.entries(btns)) b.setAttribute('aria-pressed', String(id === mode));
-      who.dataset.mode = mode || '';
-      const chans = (channels && channels.channels) || [];
-      const key = JSON.stringify([view === 'chat', chans.map((c) => [c.name, !!c.active])]);
-      if (key === lastKey) return;
-      lastKey = key;
-      recent.hidden = !chans.length;
-      list.replaceChildren(...chans.map((c) => {
-        const b = el('button', 'shell-channel');
-        b.type = 'button';
-        const on = !!c.active && view === 'chat';
-        b.classList.toggle('is-active', on);
-        if (on) b.setAttribute('aria-current', 'true');
-        b.append(el('span', 'shell-hash', '#'), el('span', '', c.name));
-        b.addEventListener('click', () => openChannel(c.name));
-        return b;
-      }));
-    },
-  };
-}
 
 /** Give the page header an art banner. Safe to call again: it only adds once per header. */
 export function decorateHeader(main, view) {

@@ -86,7 +86,7 @@ def test_chat_rail_uses_real_state_and_its_art_ships():
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
     for view in re.findall(r"view: '([a-z]+)'", rail):                  # every tile goes somewhere real
         assert view in _nav_ids(app), view
-    assert ".chat-hero, .chat-hero-show, .chat-rail, .chat-rail-toggle { display: none; }" in read("web", "style.css")
+    assert ".chat-hero, .chat-rail, .chat-rail-toggle { display: none; }" in read("web", "style.css")
 
 
 def test_section_strip_survives_pages_that_replace_main():
@@ -101,13 +101,20 @@ def test_shell_revamp_is_wired_and_its_art_ships():
     shell = read("web", "shell_revamp.js")
     assert "import * as shell from './shell_revamp.js';" in app
     assert "mountShell();" in app and "shell.decorateHeader(main, state.view);" in app
-    assert "await switchChannel(name);" in app and "await setPersona(id);" in app    # the real calls
     for art in re.findall(r"'([a-z-]+\.webp)'", shell):
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
     nav = _nav_ids(app)
     for view in re.findall(r"view: '([a-z]+)'", shell):
         assert view in nav, view
-    assert ".shell-talk, .shell-recent, .shell-who { display: none; }" in read("web", "style.css")
+
+
+def test_chats_and_projects_replace_the_channels():
+    app, page = read("web", "app.js"), read("web", "chats.js")
+    assert "from './chats.js'" in app and "chats.css" in read("web", "index.html")
+    assert 'id="chat-head"' in app and "id: 'projects'" in app and "'/api/chats'" in page
+    for gone in ("switchChannel", "/api/channels", "channel_switch"):
+        assert gone not in app + page
+    assert 'id="duo-bar"' in app and "fitComposer" in app               # a group hides the persona switch
 
 
 def test_redesign_home_today_reads_real_state():
@@ -176,11 +183,11 @@ def test_celestial_pass_uses_real_pages_and_shipped_art():
 
 
 def test_voices_are_picked_on_the_voice_page_not_in_chat():
-    """The chat bar links to the Voice page; every saved and library voice has a Use for…
+    """The Voice page is in the sidebar; every saved and library voice has a Use for…
     picker (Lumi, Lux, your personas) that saves a library voice first, then assigns it."""
     app = read("web", "app.js")
     page = read("web", "voices_page.js")
-    assert 'id="duo-voice"' not in app and "navigate('voice')" in app
+    assert 'id="duo-voice"' not in app and "id: 'voice'," in app
     assert "function useForPicker(" in page
     assert page.count("useForPicker(") >= 3
     assert "/api/voices/assign" in page and "'/api/voices/add'" in page

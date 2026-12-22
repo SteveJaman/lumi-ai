@@ -1,0 +1,206 @@
+/* Chats, groups, projects and the agent team (web/chats.js). Colours come from the theme's own
+   variables, so every skin draws it. The [data-surface] prefix beats the design-system layer. */
+
+/* ── sidebar: New chat, then your projects and chats ── */
+html[data-surface="web"] .cx-new { display: flex; gap: 8px; flex: none; margin: 2px 0 6px; }
+html[data-surface="web"] .cx-new-chat, html[data-surface="web"] .cx-new-group {
+  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; border: 0; border-radius: 10px;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+html[data-surface="web"] .cx-new-chat { flex: 1; background: var(--accent); color: var(--text-on-accent, #06131a); }
+html[data-surface="web"] .cx-new-chat:hover { filter: brightness(1.07); }
+html[data-surface="web"] .cx-new-group { width: 44px; flex: none; background: var(--bg-hover); color: var(--text); }
+html[data-surface="web"] .cx-new-group:hover { color: var(--accent); }
+html[data-surface="web"] :is(.cx-new, .cx-more, .cx-fold, .cx-kind, .cx-team, .cx-head-all) svg { width: 18px; height: 18px; flex: none; }
+html[data-surface="web"] :is(.cx-new-chat, .cx-new-group, .cx-open, .cx-more, .cx-fold, .cx-empty, .cx-tile, .cx-team, .cx-members, .cx-crumb, .cx-head-title, .cx-menu-item, .chat-rail-toggle):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+
+html[data-surface="web"] .cx-side { display: flex; flex-direction: column; flex: 1 1 0; min-height: 120px; border-top: 1px solid var(--border); padding-top: 6px; }
+html[data-surface="web"] .cx-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-bottom: 8px; }
+html[data-surface="web"] .cx-h { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin: 10px 0 2px; padding-left: 10px; }
+html[data-surface="web"] .cx-h h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--text-mute, var(--text-dim)); }
+html[data-surface="web"] .cx-row { position: relative; display: flex; align-items: center; min-height: 34px; border-radius: 8px; }
+html[data-surface="web"] .cx-row:hover, html[data-surface="web"] .cx-row:focus-within { background: color-mix(in srgb, var(--bg-hover) 70%, transparent); }
+html[data-surface="web"] .cx-row.is-active { background: var(--bg-hover); }
+html[data-surface="web"] .cx-open {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--text-dim); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+}
+html[data-surface="web"] :is(.cx-row:hover, .cx-row.is-active) .cx-open { color: var(--text); }
+html[data-surface="web"] .cx-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-surface="web"] .cx-kind { display: inline-flex; color: var(--text-mute, var(--text-dim)); }
+html[data-surface="web"] .cx-kind svg { width: 16px; height: 16px; }
+html[data-surface="web"] :is(.cx-more, .cx-fold) {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--text-mute, var(--text-dim)); cursor: pointer;
+}
+html[data-surface="web"] :is(.cx-more, .cx-fold:not(:disabled)):hover { background: var(--bg-hover); color: var(--text); }
+html[data-surface="web"] .cx-fold { margin-left: 4px; }
+html[data-surface="web"] .cx-fold:disabled { cursor: default; }
+html[data-surface="web"] .cx-fold + .cx-open { padding-left: 6px; }
+/* a row's buttons appear on hover, on keyboard focus and on the open chat; always on touch */
+@media (hover: hover) {
+  html[data-surface="web"] .cx-list .cx-row:not(.is-active, :hover, :focus-within) .cx-more { opacity: 0; width: 0; }
+}
+html[data-surface="web"] .cx-kids { margin-left: 17px; padding-left: 8px; border-left: 1px solid var(--border); }
+html[data-surface="web"] .cx-kids[hidden] { display: none; }
+html[data-surface="web"] .cx-empty { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-mute, var(--text-dim)); font: inherit; font-size: 12.5px; line-height: 1.45; text-align: left; cursor: pointer; }
+html[data-surface="web"] .cx-empty:hover { color: var(--text); background: var(--bg-hover); }
+html[data-surface="web"] .cx-note { margin: 0; padding: 4px 10px; font-size: 12.5px; color: var(--error-text, #ff8a94); }
+html[data-surface="web"] .cx-note[hidden] { display: none; }
+html[data-surface="web"] body.ds-collapsed :is(.cx-side, .cx-new-group, .cx-new-chat span) { display: none; }
+html[data-surface="web"] .cx-list.is-sheet { max-height: 60vh; }
+
+/* the destinations above the list: compact, and never pushing the chats off the screen */
+@media (min-width: 761px) {
+  html[data-ds][data-surface="web"] body:not(.ds-collapsed) .app > .sidebar .nav { flex: 0 1 auto; max-height: 46%; }
+  html[data-ds][data-surface="web"] #app-shell .sidebar .nav .nav-item { min-height: 36px !important; padding-block: 5px !important; }
+}
+@media (max-width: 760px) { html[data-surface="web"] :is(.cx-side, .cx-new) { display: none; } html[data-surface="web"] .modal-card .cx-new { display: flex; } }
+
+/* ── menus and forms ── */
+html[data-surface="web"] .cx-menu {
+  position: fixed; z-index: 1200; min-width: 180px; padding: 5px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg-elev); box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+}
+html[data-surface="web"] .cx-menu-item { display: block; width: 100%; padding: 8px 11px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+html[data-surface="web"] .cx-menu-item:hover, html[data-surface="web"] .cx-menu-item:focus { background: var(--bg-hover); outline: none; }
+html[data-surface="web"] .cx-menu-item.is-danger { color: var(--error-text, #ff8a94); }
+html[data-surface="web"] .cx-form { display: flex; flex-direction: column; gap: 14px; }
+html[data-surface="web"] .cx-field { display: flex; flex-direction: column; gap: 6px; }
+html[data-surface="web"] .cx-field-label { padding: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+html[data-surface="web"] .cx-input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical;
+}
+html[data-surface="web"] .cx-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+html[data-surface="web"] .cx-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
+html[data-surface="web"] .cx-text { margin: 0; max-width: 62ch; font-size: 14px; line-height: 1.55; color: var(--text-dim); }
+html[data-surface="web"] .cx-err { margin: 0; font-size: 13px; color: var(--error-text, #ff8a94); }
+html[data-surface="web"] .cx-err[hidden] { display: none; }
+html[data-surface="web"] .cx-form-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+html[data-surface="web"] .cx-people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 0; border: 0; }
+html[data-surface="web"] .cx-people legend { margin-bottom: 8px; }
+html[data-surface="web"] .cx-person { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; }
+html[data-surface="web"] .cx-person:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+html[data-surface="web"] :is(.cx-person, .cx-agent, .cx-check) input { accent-color: var(--accent); }
+html[data-surface="web"] .cx-face { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; }
+html[data-surface="web"] .cx-face.is-letter { display: grid; place-items: center; background: var(--bg-hover); color: var(--text); font-size: 12px; font-weight: 600; }
+
+/* ── the bar over the open chat ── */
+html[data-surface="web"] .cx-head { position: relative; z-index: 2; order: 0; flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 16px 6px 20px; }
+html[data-surface="web"] .cx-head-names { display: flex; align-items: center; gap: 4px; min-width: 0; margin-right: auto; font-size: 14.5px; }
+html[data-surface="web"] :is(.cx-head-title, .cx-crumb) { min-width: 0; padding: 5px 7px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+html[data-surface="web"] .cx-crumb { flex: 0 2 auto; font-weight: 500; color: var(--text-dim); }
+html[data-surface="web"] :is(.cx-head-title, .cx-crumb):not(:disabled):hover { background: var(--bg-hover); color: var(--text); }
+html[data-surface="web"] :is(.cx-head-title, .cx-crumb, .cx-members):disabled { cursor: default; }
+html[data-surface="web"] .cx-sep { color: var(--text-mute, var(--text-dim)); }
+html[data-surface="web"] .cx-head-all { display: none; width: 44px; height: 44px; place-items: center; border: 0; background: none; color: var(--text); cursor: pointer; }
+html[data-surface="web"] .cx-members { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 13px; cursor: pointer; }
+html[data-surface="web"] .cx-members .cx-face + .cx-face { margin-left: -13px; box-shadow: 0 0 0 2px var(--bg); }
+html[data-surface="web"] .cx-members:not(:disabled):hover { background: var(--bg-hover); }
+html[data-surface="web"] #app-shell :is(.cx-team, .chat-rail-toggle) {
+  align-items: center; gap: 7px; min-height: 34px; margin: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px;
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 550; white-space: nowrap; cursor: pointer;
+}
+html[data-surface="web"] #app-shell .cx-team { display: inline-flex; }
+html[data-surface="web"] #app-shell :is(.cx-team, .chat-rail-toggle):hover { color: var(--text); background: var(--bg-hover); }
+html[data-surface="web"] #app-shell :is(.cx-team, .chat-rail-toggle)[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+@media (max-width: 760px) {
+  html[data-surface="web"] .cx-head { padding: 4px 8px; }
+  html[data-surface="web"] .cx-head-all { display: grid; }
+  html[data-surface="web"] .cx-team span { display: none; }
+}
+
+/* the welcome banner belongs to an empty chat */
+html[data-ds][data-surface="web"] #app-shell .chat-wrap:not(.is-empty) .chat-hero { display: none; }
+
+/* ── the agent team at work ── */
+html[data-surface="web"] .cx-run {
+  position: relative; z-index: 1; order: 8; flex: none; width: min(760px, calc(100% - 32px)); box-sizing: border-box; margin: 0 auto 8px; padding: 12px 16px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--bg-elev);
+}
+html[data-surface="web"] .cx-run[hidden] { display: none; }
+html[data-surface="web"] .cx-run-head { display: flex; align-items: center; gap: 10px; }
+html[data-surface="web"] .cx-run-title { font-size: 14px; font-weight: 600; color: var(--text); }
+html[data-surface="web"] .cx-run-count { font-size: 12.5px; color: var(--text-dim); }
+html[data-surface="web"] .cx-run-ctl { display: flex; gap: 4px; margin-left: auto; }
+html[data-surface="web"] .cx-steps { list-style: none; max-height: 30vh; margin: 6px 0 0; padding: 0; overflow-y: auto; }
+html[data-surface="web"] .cx-steps:empty { display: none; }
+html[data-surface="web"] .cx-step-line { display: grid; grid-template-columns: 10px 88px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; color: var(--text-dim); }
+html[data-surface="web"] .cx-step-line b { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-surface="web"] .cx-step-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-surface="web"] .cx-step-state { font-size: 12.5px; }
+html[data-surface="web"] .cx-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-mute, var(--text-dim)); box-sizing: border-box; }
+html[data-surface="web"] [data-status="running"] .cx-dot { border-color: var(--accent); animation: cx-pulse 1.2s ease-in-out infinite; }
+html[data-surface="web"] [data-status="running"] .cx-step-state { color: var(--accent); }
+html[data-surface="web"] [data-status="done"] .cx-dot { border-color: var(--accent); background: var(--accent); }
+html[data-surface="web"] [data-status="failed"] .cx-dot { border-color: var(--error-text, #ff8a94); background: var(--error-text, #ff8a94); }
+html[data-surface="web"] .cx-step summary { list-style: none; cursor: pointer; }
+html[data-surface="web"] .cx-step summary::-webkit-details-marker { display: none; }
+html[data-surface="web"] .cx-step-result { margin: 2px 0 8px 20px; font-size: 13px; line-height: 1.5; color: var(--text-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+@keyframes cx-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { html[data-surface="web"] .cx-dot { animation: none !important; } }
+@media (max-width: 600px) { html[data-surface="web"] .cx-step-line { grid-template-columns: 10px 1fr auto; } html[data-surface="web"] .cx-step-task { display: none; } }
+
+/* ── Projects page ── */
+html[data-surface="web"] .cx-page .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+html[data-surface="web"] :is(.cx-page-name, .cx-page-acts) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html[data-surface="web"] .cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
+html[data-surface="web"] .cx-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-elev); color: var(--text); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+html[data-surface="web"] .cx-tile:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+html[data-surface="web"] .cx-tile-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+html[data-surface="web"] .cx-tile .cx-hint { margin-top: auto; }
+html[data-surface="web"] .cx-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 36px; align-items: start; }
+html[data-surface="web"] .cx-h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--text); }
+html[data-surface="web"] .cx-page-chats .cx-row { min-height: 44px; }
+html[data-surface="web"] .cx-page-chats .cx-open { min-height: 44px; font-size: 14.5px; color: var(--text); }
+html[data-surface="web"] .cx-settings { padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elev); }
+html[data-surface="web"] .cx-team-set { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+html[data-surface="web"] .cx-agent { display: flex; gap: 10px; font-size: 14px; cursor: pointer; }
+html[data-surface="web"] .cx-agent input { margin-top: 3px; }
+html[data-surface="web"] .cx-agent b { display: block; font-weight: 600; }
+html[data-surface="web"] .cx-custom { display: flex; flex-direction: column; gap: 14px; }
+html[data-surface="web"] .cx-own { display: flex; flex-direction: column; gap: 6px; }
+html[data-surface="web"] .cx-own-foot { display: flex; align-items: center; justify-content: space-between; }
+html[data-surface="web"] .cx-check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-dim); }
+html[data-surface="web"] .cx-team-set > .btn { align-self: flex-start; }
+@media (max-width: 1000px) { html[data-surface="web"] .cx-cols { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+/* ── the chat page, one row of controls under the message box ── */
+html[data-ds][data-surface="web"] #app-shell .cx-new-chat { color: var(--on-accent, #08121A); }
+html[data-ds][data-surface="web"] #app-shell .cx-input { padding: 9px 11px !important; }
+html[data-ds][data-surface="web"] #app-shell :is(.cx-team, .chat-rail-toggle) { border: 1px solid var(--border); border-radius: 9px; padding: 0 12px; margin: 0; }
+html[data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-attachments, .chat-input) { order: 9; }
+html[data-surface="web"][data-ds] #app-shell .chat-page .chat-wrap > .chat-status {
+  order: 10; flex-wrap: wrap; row-gap: 6px; border-top: 0; background: none; padding-top: 2px; padding-bottom: 14px;
+}
+html[data-surface="web"][data-ds] #app-shell .chat-status .duo-bar { display: inline-flex; flex: none; flex-wrap: nowrap; gap: 6px; margin: 0 6px 0 0; padding: 0 !important; }
+html[data-surface="web"][data-ds] #app-shell .chat-status .duo-bar:is([hidden], .is-group:not([data-mode="duo"])) { display: none; }
+html[data-surface="web"] #app-shell .chat-status > .grow { display: none; }
+html[data-surface="web"] #app-shell .chat-status .wake-wrap { margin-left: auto; }
+html[data-surface="web"][data-ds] #app-shell .chat-status { column-gap: 2px; }
+html[data-surface="web"][data-ds] #app-shell .chat-status .mode-chip { padding-inline: 9px; }
+html[data-surface="web"] .duo-seg[hidden] { display: none !important; }
+html[data-surface="web"] #app-shell .duo-note { flex: none; }
+html[data-surface="web"] #app-shell .duo-note:empty { display: none; }
+@media (max-width: 760px) {
+  html[data-surface="web"][data-ds] #app-shell .chat-page .chat-wrap > .chat-status { flex-wrap: nowrap; margin-right: 0; padding-bottom: 8px; }
+}
+
+/* an empty chat: the banner and the message box together in the middle, like a fresh page */
+@media (min-width: 761px) and (min-height: 600px) {
+  html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero {
+    width: min(var(--lumi-chat-col, 760px), calc(100% - 64px)); height: clamp(170px, 30vh, 270px); margin: auto auto 20px;
+  }
+  html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero .chat-hero-art { object-position: 38% 22%; }
+  html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero[data-mode="shadow"] .chat-hero-art { object-position: 80% 22%; }
+  html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-scroll-wrap { flex: 0 0 0; min-height: 0; overflow: hidden; }
+  html[data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-status { margin-bottom: auto; }
+}
+
+/* the round buttons float over the message box, never on it */
+html[data-ds][data-surface="web"] body.view-chat .notices-toggle { bottom: calc(var(--chat-foot, 84px) + var(--ds-fab, 56px) + 10px); }
+html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .chat-wrap > .chat-status { padding-right: max(14px, calc((100% - var(--lumi-chat-col, 760px)) / 2)); }
+html[data-surface="web"] #app-shell .chat-wrap.is-empty .chat-status .wake-wrap { margin-left: 0; }

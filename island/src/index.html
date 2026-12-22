@@ -23,17 +23,32 @@
         <span id="focus-chip" class="focus-chip" hidden></span>
       </div>
       <nav class="tabs" role="tablist" aria-label="Lumi apps">
+        <button class="tab" data-app="chat" role="tab" aria-label="Chat" title="Chat" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span>
+        </button>
         <button class="tab" data-app="home" role="tab" aria-label="Home" title="Home" aria-selected="true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span>
         </button>
-        <button class="tab" data-app="hub" role="tab" aria-label="Hub" title="Hub" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Hub</span>
+        <button class="tab" data-app="tasks" role="tab" aria-label="Tasks" title="Background tasks" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4M8 15h8"/></svg><span>Tasks</span>
         </button>
         <button class="tab" data-app="media" role="tab" aria-label="Media" title="Media" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Media</span>
         </button>
-        <button class="tab" data-app="chat" role="tab" aria-label="Chat" title="Chat" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span>
+      </nav>
+      <button id="more" class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu" title="More">
+        <span id="more-name">More</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+      </button>
+      <button id="collapse" class="collapse" type="button" aria-label="Collapse">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+      </button>
+    </header>
+
+    <!-- More: the pages you open now and then, and Settings -->
+    <div id="more-menu" class="more-menu" hidden>
+      <div role="tablist" aria-label="More pages" aria-orientation="vertical">
+        <button class="tab" data-app="hub" role="tab" aria-label="Hub" title="Hub" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Hub</span>
         </button>
         <button class="tab" data-app="calendar" role="tab" aria-label="Calendar" title="Calendar" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendar</span>
@@ -41,25 +56,20 @@
         <button class="tab" data-app="pipeline" role="tab" aria-label="Pipeline" title="Pipeline" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="6" height="16" rx="1.5"/><rect x="9" y="4" width="6" height="16" rx="1.5"/><rect x="16" y="4" width="6" height="16" rx="1.5"/></svg><span>Pipeline</span>
         </button>
-        <button class="tab" data-app="tasks" role="tab" aria-label="Tasks" title="Background tasks (Lumi Duet)" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4M8 15h8"/></svg><span>Tasks</span>
-        </button>
         <button class="tab" data-app="claude" role="tab" aria-label="Quick Claude" title="Quick Claude" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span>Claude</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span>Quick Claude</span>
         </button>
-      </nav>
-      <button id="gear" class="gear" type="button" aria-label="Connection settings" aria-haspopup="dialog" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </div>
+      <button id="gear" class="gear" type="button" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span>
       </button>
-      <button id="collapse" class="collapse" type="button" aria-label="Collapse">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
-      </button>
-    </header>
+    </div>
 
     <main class="apps">
 
       <!-- Home -->
       <section id="app-home" class="app" aria-label="Home">
+        <div id="feed" class="feed" hidden><div class="feed-text"></div><div class="feed-bar"><i></i></div></div>
         <!-- The daily brief (modules/daily_brief.py): morning, evening, welcome back -->
         <div class="card brief-card" id="brief-card">
           <div class="brief-head">
@@ -96,23 +106,6 @@
           <div id="focus-today" class="sub">0 blocks today.</div>
           <p id="focus-result" class="focus-result" role="status" hidden></p>
         </div>
-        <div class="card brain-card">
-          <div class="label">Lumi's brain <span id="privacy" class="privacy">…</span></div>
-          <label class="brain-row"><span>Cloud Escalation<small id="hybrid-sub">Hard prompts may use a cloud model</small></span>
-            <input id="hybrid" type="checkbox" class="brain-switch" disabled></label>
-          <label class="brain-row"><span>Floating Lumi<small id="pet-sub">On your desktop. Drag her to pin her</small></span>
-            <input id="pet-on" type="checkbox" class="brain-switch" disabled></label>
-          <label class="brain-row"><span>Lux<small id="shadow-sub">Her bratty little sister, same model</small></span>
-            <input id="shadow-on" type="checkbox" class="brain-switch" disabled></label>
-          <label class="brain-row"><span>Streamer Mode<small id="stream-sub">Read stream chat. Set channels on the web Stage page</small></span>
-            <input id="stream-on" type="checkbox" class="brain-switch" disabled></label>
-          <div class="brain-row">
-            <span>Theme<small><label class="brain-sync"><input id="theme-sync" type="checkbox"> Sync with Desktop</label></small></span>
-            <select id="theme-pick" aria-label="Theme"></select>
-          </div>
-          <div id="feed" class="feed" hidden><div class="feed-text"></div><div class="feed-bar"><i></i></div></div>
-          <p class="note brain-hint">Drop files here to teach Lumi.</p>
-        </div>
         <div class="card now">
           <div class="now-time">
             <div class="clock"><span id="clock-t">--:--</span><span id="clock-ap" class="ap"></span></div>
@@ -141,6 +134,7 @@
           <ul id="unread" class="unread"></ul>
         </div>
         <p id="home-note" class="note"></p>
+        <p class="note brain-hint">Drop a file here to teach Lumi.</p>
       </section>
 
       <!-- Hub: shortcuts that open in your browser, a quick-note box, today's checklist -->
@@ -255,12 +249,20 @@
 
       <!-- Chat -->
       <section id="app-chat" class="app" aria-label="Chat">
-        <nav id="chan-bar" class="chan-bar" aria-label="Chat channels"></nav>
-        <div id="duo-seg" class="duo-seg" role="group" aria-label="Who is in the chat">
-          <button type="button" data-mode="lumi" aria-pressed="true">Lumi</button>
-          <button type="button" data-mode="duo" aria-pressed="false">Duo</button>
-          <button type="button" data-mode="shadow" aria-pressed="false">Lux</button>
+        <div class="chat-top">
+          <button id="chat-pick" class="chat-pick" type="button" aria-expanded="false" aria-controls="chat-list" title="Your chats">
+            <span id="chat-title">Chat</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+          </button>
+          <div id="duo-seg" class="duo-seg" role="group" aria-label="Who is in the chat">
+            <button type="button" data-mode="lumi" aria-pressed="true">Lumi</button>
+            <button type="button" data-mode="duo" aria-pressed="false">Duo</button>
+            <button type="button" data-mode="shadow" aria-pressed="false">Lux</button>
+          </div>
+          <button id="chat-new" class="chat-new" type="button" aria-label="New chat" title="New chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </div>
+        <div id="chat-list" class="chat-list" hidden></div>
         <div id="msgs" class="msgs" aria-live="polite"></div>
         <form id="composer" class="composer" autocomplete="off">
           <textarea id="input" rows="1" maxlength="4000" placeholder="Message Lumi…" aria-label="Message Lumi"></textarea>
@@ -358,10 +360,25 @@
         <div id="pipe-legend" class="legend" aria-label="Models in use right now" hidden></div>
       </section>
 
-      <!-- Connection settings (the gear): this PC, or another PC over Tailscale -->
+      <!-- Settings: her switches, which PC to connect to, the capture shortcut -->
       <section id="settings" class="settings" role="dialog" aria-modal="true" aria-labelledby="set-title" hidden>
-        <h3 id="set-title">Connect to Lumi</h3>
-        <p class="set-help">Leave Host empty to use Lumi on this PC. On another device (your Surface), enter your desktop's
+        <div class="set-head"><h3 id="set-title">Settings</h3>
+          <button id="set-cancel" class="fbtn" type="button">Done</button></div>
+        <h4 class="set-h">Lumi <span id="privacy" class="privacy">…</span></h4>
+          <label class="brain-row"><span>Cloud Escalation<small id="hybrid-sub">Hard prompts may use a cloud model</small></span>
+            <input id="hybrid" type="checkbox" class="brain-switch" disabled></label>
+          <label class="brain-row"><span>Floating Lumi<small id="pet-sub">On your desktop. Drag her to pin her</small></span>
+            <input id="pet-on" type="checkbox" class="brain-switch" disabled></label>
+          <label class="brain-row"><span>Lux<small id="shadow-sub">Her bratty little sister, same model</small></span>
+            <input id="shadow-on" type="checkbox" class="brain-switch" disabled></label>
+          <label class="brain-row"><span>Streamer Mode<small id="stream-sub">Read stream chat. Set channels on the web Stage page</small></span>
+            <input id="stream-on" type="checkbox" class="brain-switch" disabled></label>
+          <div class="brain-row">
+            <span>Theme<small><label class="brain-sync"><input id="theme-sync" type="checkbox"> Sync with Desktop</label></small></span>
+            <select id="theme-pick" aria-label="Theme"></select>
+          </div>
+        <h4 class="set-h">Connection</h4>
+        <p class="set-help">Leave Host empty to use Lumi on this PC. On another device, enter your desktop's
           Tailscale address and the pairing code from Lumi's web app (Settings, General, Remote island).</p>
         <label class="field"><span>Host</span><input id="set-host" placeholder="this PC (e.g. 100.101.102.103)" autocomplete="off" spellcheck="false"></label>
         <label class="field"><span>Port</span><input id="set-port" inputmode="numeric" placeholder="5090" autocomplete="off"></label>
@@ -369,10 +386,10 @@
         <div id="set-msg" class="set-msg" role="status"></div>
         <div class="set-actions">
           <button id="set-local" class="btn btn-decline" type="button">Use this PC</button>
-          <button id="set-cancel" class="btn btn-decline" type="button">Cancel</button>
           <button id="set-save" class="btn btn-approve" type="button">Save</button>
         </div>
-        <label class="field set-hotkey"><span>Quick Capture shortcut</span><input id="set-hotkey" placeholder="Alt+Space" autocomplete="off" spellcheck="false"></label>
+        <h4 class="set-h">Quick Capture</h4>
+        <label class="field set-hotkey"><span>Shortcut</span><input id="set-hotkey" placeholder="Alt+Space" autocomplete="off" spellcheck="false"></label>
         <div id="hotkey-msg" class="set-msg" role="status"></div>
         <div class="set-actions">
           <button id="set-hotkey-save" class="btn btn-decline" type="button">Set shortcut</button>
@@ -409,7 +426,7 @@
         <button id="always" class="btn" type="button" hidden title="Allow this tool without asking until Lumi restarts">Always allow</button>
         <button id="approve" class="btn btn-approve" type="button">Approve</button>
       </div>
-      <span id="more" class="more" hidden></span>
+      <span id="ask-more" class="more" hidden></span>
     </section>
 
   </div>

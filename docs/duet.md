@@ -107,29 +107,31 @@ Nothing fires in Gaming Mode or while she's talking; it waits until both are ove
 
 `LUMI_BRIEF=0` turns the scheduler off. Code: `modules/daily_brief.py`.
 
-## Chat channels
+## Chats, groups and projects
 
-The chat has four channels: **#general**, **#research**, **#coding** and **#gaming**. Each keeps
-its own conversation; her long-term memory and her mood are the same in all of them, so
-something she learned in #coding can come up in #general.
+**New chat** in the web sidebar (or **+** in Lumi Island's chat tab) starts a separate conversation. It
+names itself after your first message; the chat's menu renames, pins, moves or deletes it. Her
+long-term memory and mood are the same in every chat. One you never write in isn't kept.
 
-Switch with the channel bar at the top of the web chat or of Lumi Island's chat tab (both follow
-each other), or in chat with `!channel coding` (`!channel` lists them). The phone can switch too.
-You can't switch while she's answering: wait for her reply.
+- **Group chat** (the button beside New chat): 2 to 5 of Lumi, Lux and your own personas. Name one and
+  only they answer. Lumi + Lux is the usual Duo.
+- **Project**: a folder of chats with its own instructions, which she follows in every chat inside it,
+  and its own agent team.
+- **Agent team** (top of any chat): what you send becomes a background job. An orchestrator plans up to
+  six steps, gives each to an agent (researcher, librarian, coder, writer, checker, or the ones you set),
+  and posts the answer in that chat. You can pause or cancel it there or in Tasks. Agents run one at a
+  time, share one local model, and only read: the standing rules above still decide what needs asking.
 
-Outside #general, she gets one line saying what the channel is for: #research is thorough and
-says where facts come from, #coding is precise with code blocks, #gaming is light and playful.
+In chat: `!chat` lists them, `!chat new`, `!chat <name>`. A phone can open and start chats. You can't
+switch while she's answering. Voice and Discord go into whichever chat is open.
 
-Voice, Discord and everything else that talks to her go into whichever channel is open.
-
-The open channel's messages are the usual chat history (`data/logs/chat_history.json`). The
-others are kept in `channel_history` in `data/tasks/duet_tasks.db`, along with which channel is
-open. Code: `modules/chat_channels.py`.
+The old #general, #research, #coding and #gaming channels became ordinary chats with their messages.
+Code: `modules/chats.py`, `modules/group_chat.py`, `modules/team.py`, `web/chats.js`.
 
 ## Storage
 
-- `data/tasks/duet_tasks.db` (SQLite, schema v2): `tasks`, `task_steps`, `standing_rules`,
-  `channels`, `channel_history` (each closed channel's chat) and `meta` (the open channel).
+- `data/tasks/duet_tasks.db` (SQLite, schema v3): `tasks`, `task_steps`, `standing_rules`,
+  `chats`, `projects`, `channel_history` (each closed chat's messages) and `meta` (the open chat).
 - `data/tasks/duet/<id>.json`: each task's harness DAG.
 - `data/tasks/duet_reports/`: reports she saved, after you approved them.
 - `data/tasks/brief_settings.json`, `data/tasks/briefs.json`: brief times and the last 20 briefs.
@@ -138,7 +140,7 @@ None of these are committed. `LUMI_DUET=0` turns the worker off.
 
 ## Tests
 
-    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py tests/test_daily_brief.py tests/test_chat_channels.py -q
+    C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests/test_duet_agent.py tests/test_lumi_browser.py tests/test_daily_brief.py tests/test_chats.py -q
 
 They include a sample background research task: a fake model searches, reads a page, asks to
 save a report (approved, then declined) and finishes.
