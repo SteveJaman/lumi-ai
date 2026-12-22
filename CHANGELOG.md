@@ -6,7 +6,18 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
 ### Added
+- Chats, group chats and projects with their own instructions and agent team; they replace the channels.
+- Instant control: clear video and page commands run in Firefox without a model (`docs/instant-control.md`).
+- Settings, Hotkeys: rebind Lumi's shortcuts from the web app, live. Push to talk (Ctrl+Alt+P), stop and
+  mute (Ctrl+Alt+M), swap Lux (Ctrl+Alt+S).
+- A mic button (web and Island) and a sound mixer for Lumi, Lux, songs and other apps.
+- Voices per character on the Voice page, and Import my voices from your Fish Audio account.
+- Risk tiers, an undo journal (`!undo`) and a kill switch for agent actions; approvals from Discord buttons.
+- Off by default: triggers (`LUMI_TRIGGERS`), vision clicking (`LUMI_VISION_ACTOR`), the desktop overlay
+  (`LUMI_DESKTOP_OVERLAY`).
 - Lumi can search, open, read, scroll and go back in your own Firefox through the new Firefox add-on,
   with clicks and typing needing your yes each time (`docs/firefox-browser.md`).
 - Ears and a wing that move, for avatars that have them: they follow her mood, trail head turns and
@@ -16,6 +27,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   page, which also has the emote and sticker gallery (`scripts/build_model_packs.py`).
 
 ### Changed
+- The web app is redesigned: six main pages, a compact sidebar, and nine themes on one shared layout.
+  The Island is simpler too, and there is no Agent mode button.
+- The Hotkeys and Instant control settings are redesigned: a keyboard that shows Lumi's keys, shortcuts you
+  change by clicking and pressing, clashes explained where they happen, Undo, and changes that save at once.
 - A new, simpler website. Lumi and Lux are live in the hero (they follow the cursor, talk and react
   to clicks), an animated player shows what they do, and the models page lets you try their
   expressions. Phones, data savers and reduced motion get still pictures. The browser demo uses the new Lumi.
@@ -29,9 +44,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Release notes live in `docs/releases/`.
 
 ### Fixed
+- The mic shortcut works with any key combination; before, only `\` was understood by its listener.
+- Settings on a phone: the sections are one row you swipe, and no longer cover the page.
 - The Live2D avatar on the web (Stage, the VTube Studio fallback, calls and the OBS overlay) moves again:
   the Live2D plugin had no clock, so the model was drawn but stayed frozen. Each scene now drives its models.
 - The call panel's frame no longer covers the status text when a full-body avatar is showing.
+
+Notes: [RELEASE_NOTES_v1.5.0.md](docs/releases/RELEASE_NOTES_v1.5.0.md)
 
 ## [1.4.0] - 2026-12-18
 

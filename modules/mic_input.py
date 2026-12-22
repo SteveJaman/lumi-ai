@@ -255,12 +255,17 @@ class MicInput(Module):
         try:
             from modules import hotkey_config
             key = hotkey_config.load()["bindings"]["mic_toggle"]
-            self._mic_hotkey = keyboard.add_hotkey(key, self.toggle_mic)
+            self._mic_hotkey = keyboard.add_hotkey(self._listener_key(key), self.toggle_mic)
             self._mic_key = key
             return True
         except Exception as e:
             print(f"\033[93mWarning: Could not register global hotkey: {e}\033[0m")
             return False
+
+    @staticmethod
+    def _listener_key(key: str) -> str:
+        """Saved keys are written "<ctrl>+<alt>+k"; the keyboard module wants "ctrl+alt+k"."""
+        return key.replace("<", "").replace(">", "")
 
     def reload_mute_key(self, new_key: str) -> str:
         """Live reload of the mic toggle key. Keeps the old key when the new one won't register."""
@@ -271,13 +276,13 @@ class MicInput(Module):
         try:
             if old_handle is not None:
                 keyboard.remove_hotkey(old_handle)
-            self._mic_hotkey = keyboard.add_hotkey(new_key, self.toggle_mic)
+            self._mic_hotkey = keyboard.add_hotkey(self._listener_key(new_key), self.toggle_mic)
             self._mic_key = new_key
             return "applied"
         except Exception as e:
             try:
                 if old_key:
-                    self._mic_hotkey = keyboard.add_hotkey(old_key, self.toggle_mic)
+                    self._mic_hotkey = keyboard.add_hotkey(self._listener_key(old_key), self.toggle_mic)
             except Exception:
                 pass
             return f"not applied ({e}); the old key is back"

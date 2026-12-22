@@ -161,3 +161,28 @@ def test_signed_out_is_refused(cfg):
 def test_the_owner_on_this_pc_passes(cfg):
     srv = _fake_server(is_local=True)
     assert srv._hotkeys_guard(object()) is None
+
+
+def test_the_mic_key_is_written_the_way_its_listener_reads_it():
+    """Saved combos look like "<ctrl>+<alt>+k"; the keyboard module refuses the angle brackets."""
+    from modules import mic_input
+    seen = []
+    mic = SimpleNamespace(_listener_key=mic_input.MicInput._listener_key, toggle_mic=lambda: None)
+    fake = SimpleNamespace(add_hotkey=lambda key, fn: seen.append(key) or key, remove_hotkey=lambda h: None)
+    real, mic_input.keyboard = mic_input.keyboard, fake
+    try:
+        for combo in ("<ctrl>+<alt>+k", "<ctrl>+<f8>", "\\"):
+            assert mic_input.MicInput.reload_mute_key(mic, combo) == "applied"
+    finally:
+        mic_input.keyboard = real
+    assert seen == ["ctrl+alt+k", "ctrl+f8", "\\"]
+
+
+def test_the_page_lists_every_shortcut_once():
+    """web/hotkeys_page.js groups the changeable ones by name; the rest land in "Fixed shortcuts"."""
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "web" / "hotkeys_page.js").read_text(encoding="utf-8")
+    groups = src.split("const GROUPS = [", 1)[1].split("\n];", 1)[0]
+    listed = re.findall(r"'([a-z]+_[a-z_]+)'", groups)
+    assert sorted(listed) == sorted(a for a, m in hc.ACTIONS.items() if not m.get("readonly"))

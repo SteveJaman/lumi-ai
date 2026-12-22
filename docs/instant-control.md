@@ -25,15 +25,16 @@ A message that is already a complete command ends your turn after 0.35 s of sile
 
 ## Settings
 
-Web: Settings -> Instant control (host only). Saved in `data/tasks/instant_control.json`.
+Web: Settings -> Instant control (host only). Each change saves at once, in `data/tasks/instant_control.json`.
+A value set in the environment (`.env`) wins; the page says so.
 
 | Setting | Default | Environment |
 |---|---|---|
 | Run clear commands instantly | on | `LUMI_INSTANT_ACTIONS` |
-| Stay quiet when a command works | on | `LUMI_SILENT_SUCCESS` |
-| Say "Done." after a command | off | `LUMI_ACKNOWLEDGE` |
-| Control session (10-3600 s) | 120 | `LUMI_CONTROL_WINDOW_S` |
-| Command pause (0.15-1.5 s) | 0.35 | `LUMI_COMMAND_SILENCE_S` |
+| Write it in the chat (when a command works) | off | `LUMI_SILENT_SUCCESS` (the opposite: 1 = don't write) |
+| Say "Done." out loud | off | `LUMI_ACKNOWLEDGE` |
+| Listen for follow-ups (10-3600 s) | 120 | `LUMI_CONTROL_WINDOW_S` |
+| Wait before running it (0.15-1.5 s) | 0.35 | `LUMI_COMMAND_SILENCE_S` |
 
 How long she stays armed after "Hey Lumi" is `LUMI_WAKE_ARM_S` (docs/voice.md).
 

@@ -364,3 +364,14 @@ def test_lead_ins_and_ordinals_do_not_invent_commands(said):
 def test_an_ordinal_with_a_unit_is_left_alone():
     assert fc.direct_action("rewind 22 seconds", bare=True) == ("browser_firefox_video", {"action": "back", "value": 22.0})
     assert fc.direct_action("go to 38 minutes", bare=True) == ("browser_firefox_video", {"action": "goto", "value": 2280.0})
+
+
+def test_every_phrase_the_settings_page_offers_really_runs():
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "web" / "instant_control_page.js").read_text(encoding="utf-8")
+    block = src.split("export const PHRASES = [", 1)[1].split("\n];", 1)[0]
+    phrases = [p for row in re.findall(r"\[((?:'[^']+',?\s*)+)\]", block) for p in re.findall(r"'([^']+)'", row)]
+    assert len(phrases) == 16
+    assert [p for p in phrases if fc.direct_action(p, bare=True) is None] == []
+    assert fc.direct_action("pause the video")            # "works any time"

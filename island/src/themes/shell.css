@@ -420,8 +420,13 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: clamp(26px, 2.6vw, 34px) !important; line-height: 1.1 !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-item { padding: 7px 12px !important; font-size: var(--fs-2); }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 1fr; gap: 12px; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar { max-height: none; flex-direction: row !important; flex-wrap: wrap; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group { width: 100%; }
+  /* The sections become one row you swipe through; the page under it keeps the rest of the screen. */
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-rows: auto minmax(0, 1fr); }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar { max-height: none; min-height: 0; height: auto; align-items: center; flex-direction: row !important; flex-wrap: nowrap; overflow: auto hidden; padding: 6px !important; scrollbar-width: none; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar::-webkit-scrollbar { display: none; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-group { display: none !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-nav-item { flex: none; width: auto !important; margin: 0 !important; white-space: nowrap; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: 104px !important; }
 }
 
 /* ── Phones ────────────────────────────────────────────────────── */

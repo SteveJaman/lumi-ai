@@ -38,6 +38,21 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.5.0
+
+- **Chats, groups and projects.** Separate chats, groups of characters, and projects with their own agent team.
+- **Instant control.** "Pause" or "scroll down" runs in your Firefox at once, with no AI model.
+- **Your own hotkeys.** Click a shortcut in Settings, press the new keys, done.
+- **A new web app and Island** with nine themes, a mic button, a sound mixer and a voice per character.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.5.0.md).
+
+<table>
+<tr>
+<td width="50%"><img src="site/art/app/themes-1200.webp" alt="One page of the web app in four themes"><br><sub>Nine themes on one layout</sub></td>
+<td width="50%"><img src="site/art/app/hotkeys-1200.webp" alt="The Hotkeys settings with a keyboard that marks Lumi's keys"><br><sub>Hotkeys: click a shortcut and press the new keys</sub></td>
+</tr>
+</table>
+
 ### New in 1.4.0
 
 - **Codex page.** Chat with Codex on your ChatGPT plan, not an API key. It shows your plan

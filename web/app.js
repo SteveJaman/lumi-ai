@@ -7343,9 +7343,9 @@ const SETTINGS_TABS = [
   { id: 'devices', label: 'Desktop Island and devices', icon: _SI('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
     desc: 'Lumi Island on this PC and on your other devices.' },
   { id: 'hotkeys', group: 'Controls', label: 'Hotkeys', icon: _SI('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
-    desc: 'Global keyboard shortcuts for Lumi.' },
+    desc: 'Shortcuts that work anywhere on this PC, even while Lumi is in the background.' },
   { id: 'instant', label: 'Instant control', icon: _SI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-    desc: 'Spoken commands that run without a model call.' },
+    desc: 'Control the video or page in Firefox by voice or in the chat, with no wait.' },
   { id: 'advanced', group: 'System', label: 'Advanced', icon: _SI('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     desc: 'Debug tools, and resetting parts of Lumi’s data.' },
   { id: 'about', label: 'About', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'),
@@ -7422,6 +7422,8 @@ function renderSettingsSidebar() {
     });
     side.appendChild(el);
   }
+  const on = side.querySelector('.settings-nav-item.active');      // on a phone the sections are one row
+  if (on) side.scrollLeft = on.offsetLeft - side.offsetLeft - 24;
 }
 
 async function loadSettingsTab() {
@@ -7445,9 +7447,9 @@ async function loadSettingsTab() {
       await profile.ready();
       panel.replaceChildren(settingsGroup('About you', null, [profile.buildEditor()]));
     } else if (tab === 'hotkeys') {
-      await renderHotkeysSettings(panel, { api, csrf: () => state.csrf || '' });
+      await renderHotkeysSettings(panel, { api, group: settingsGroup });
     } else if (tab === 'instant') {
-      await renderInstantControlSettings(panel, { api });
+      await renderInstantControlSettings(panel, { api, group: settingsGroup });
     } else if (tab === 'appearance' || tab === 'ai') {
       const data = await api('/api/settings/general');
       _settingsState.general = data;
