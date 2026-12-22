@@ -6,6 +6,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Fixed
+- Push to talk: the switch in Settings, Hotkeys now controls the mic (it only listens while the keys are held),
+  letting go of a function key ends the hold, and changing another shortcut no longer turns it off.
+
 ## [1.5.0] - 2026-12-21
 
 ### Added

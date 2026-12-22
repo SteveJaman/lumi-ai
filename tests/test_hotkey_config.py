@@ -186,3 +186,11 @@ def test_the_page_lists_every_shortcut_once():
     groups = src.split("const GROUPS = [", 1)[1].split("\n];", 1)[0]
     listed = re.findall(r"'([a-z]+_[a-z_]+)'", groups)
     assert sorted(listed) == sorted(a for a, m in hc.ACTIONS.items() if not m.get("readonly"))
+
+
+def test_changing_a_shortcut_keeps_the_push_to_talk_switch(cfg):
+    assert hc.save({}, {"push_to_talk": True})[0]
+    assert hc.save({"mute_and_stop": "<ctrl>+<alt>+<f8>"})[0]
+    assert hc.load()["enabled"]["push_to_talk"] is True
+    assert hc.save({}, {"push_to_talk": False})[0]
+    assert hc.load()["enabled"]["push_to_talk"] is False

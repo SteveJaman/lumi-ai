@@ -351,3 +351,50 @@ def test_named_keys_match_what_the_listener_reports():
     keys = vh.pynput_keys("<ctrl>+<alt>+<f8>")
     assert canon(Key.f8) in keys and Key.ctrl in keys and Key.alt in keys
     assert canon(Key.space) in vh.pynput_keys("<ctrl>+<shift>+<space>")
+
+
+def _fake_listener(monkeypatch):
+    """pynput's Listener without a real keyboard hook; returns the last one started."""
+    from pynput import keyboard
+    canon = keyboard.Listener().canonical
+    last = {}
+
+    class Fake:
+        def __init__(self, on_press=None, on_release=None):
+            self.on_press, self.on_release, self.canonical = on_press, on_release, canon
+            last["it"] = self
+        def start(self): pass
+        def stop(self): pass
+    monkeypatch.setattr(keyboard, "Listener", Fake)
+    return last
+
+
+@pytest.mark.parametrize("env,switch", [("0", True), ("1", False)])
+def test_the_settings_switch_decides_push_to_talk(monkeypatch, env, switch):
+    """The mic follows the switch in Settings -> Hotkeys, not only LUMI_PUSH_TO_TALK."""
+    from modules import hotkey_config
+    monkeypatch.setenv("LUMI_PUSH_TO_TALK", env)
+    monkeypatch.setattr(vh, "_ptt_on", None)
+    _fake_listener(monkeypatch)
+    monkeypatch.setattr(vh, "pynput_keys", lambda combo: frozenset({combo}))
+    b = {"bindings": hotkey_config.defaults(), "enabled": {"push_to_talk": switch}}
+    assert vh.CtrlAltHotkeys(SimpleNamespace(), b).start()
+    assert vh.push_to_talk_only() is switch
+
+
+def test_letting_go_of_a_function_key_ends_the_hold(monkeypatch):
+    from modules import hotkey_config
+    from pynput.keyboard import Key
+    monkeypatch.setattr(vh, "_ptt_on", None)
+    b = {"bindings": {**hotkey_config.defaults(), "push_to_talk": "<ctrl>+<alt>+<f9>"},
+         "enabled": {"push_to_talk": True}}
+    keys = vh.pynput_keys("<ctrl>+<alt>+<f9>")
+    monkeypatch.setattr(vh, "pynput_keys", lambda combo: keys if "f9" in combo else frozenset({combo}))
+    last = _fake_listener(monkeypatch)
+    sig = SimpleNamespace()
+    assert vh.CtrlAltHotkeys(sig, b).start()
+    for k in (Key.ctrl_l, Key.alt_l, Key.f9):
+        last["it"].on_press(k)
+    assert sig.ptt_held is True
+    last["it"].on_release(Key.f9)
+    assert sig.ptt_held is False

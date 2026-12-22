@@ -180,11 +180,14 @@ def save(bindings: Dict[str, str], enabled: Optional[Dict[str, bool]] = None) ->
     if problems:
         return False, problems
     clean = {a: clean[a] for a in bindings if a in clean}
-    data = {}
+    before, data = _read(), {}
     for action in ACTIONS:
         if ACTIONS[action].get("readonly"):
             continue
         data[action] = clean.get(action, current[action])
+        flag = before.get(f"{action}_enabled")           # a switch you set earlier stays as it was
+        if ACTIONS[action].get("toggle") and isinstance(flag, bool):
+            data[f"{action}_enabled"] = flag
     for action, flag in (enabled or {}).items():
         if action in ACTIONS and ACTIONS[action].get("toggle"):
             data[f"{action}_enabled"] = bool(flag)

@@ -149,12 +149,18 @@ MUTE_KEYS = "<ctrl>+<alt>+m"
 SWAP_KEYS = "<ctrl>+<alt>+s"
 # Push-to-talk: hold Ctrl+Alt+P. With LUMI_PUSH_TO_TALK=1 her PC mic hears you only while it's held
 # (plus a short grace after release), so the video's own sound through speakers isn't taken as you.
-PTT_KEYS_LETTER = "p"
 PTT_RELEASE_GRACE_S = 1.5
 
 
+# What the running listener was started with (Settings -> Hotkeys); None until it runs.
+_ptt_on: Optional[bool] = None
+
+
 def push_to_talk_only() -> bool:
-    """LUMI_PUSH_TO_TALK=1: the PC mic is heard only while Ctrl+Alt+P is held. Off by default."""
+    """The PC mic is heard only while the push-to-talk keys are held: the switch in Settings -> Hotkeys
+    once the keys are listening, else LUMI_PUSH_TO_TALK. Off by default."""
+    if _ptt_on is not None:
+        return _ptt_on
     return os.environ.get("LUMI_PUSH_TO_TALK", "0").strip().lower() in ("1", "on", "true", "yes")
 
 
@@ -217,10 +223,9 @@ class CtrlAltHotkeys:
         self._hotkeys = []
         self._bindings = bindings
 
-    def _ptt_letter(self) -> str:
+    def _ptt_keys(self) -> frozenset:
         from modules import hotkey_config
-        combo = (self._bindings or hotkey_config.load())["bindings"]["push_to_talk"]
-        return combo.split("+")[-1].strip("<>") or PTT_KEYS_LETTER
+        return pynput_keys((self._bindings or hotkey_config.load())["bindings"]["push_to_talk"])
 
     @staticmethod
     def combos(signals=None, bindings=None):
@@ -254,6 +259,7 @@ class CtrlAltHotkeys:
             return False
         try:
             specs, HotKey = self.combos(self.signals, self._bindings)
+            ptt_keys = self._ptt_keys()
             self._hotkeys = [HotKey(keys, action) for keys, action in specs]
 
             from modules import automation_stop
@@ -272,9 +278,8 @@ class CtrlAltHotkeys:
                 ck = self._listener.canonical(key)
                 for hk in self._hotkeys:
                     hk.release(ck)
-                # letting go of any of the three keys ends a push-to-talk hold
-                from pynput.keyboard import Key, KeyCode
-                if ck in (Key.ctrl, Key.alt, KeyCode.from_char(self._ptt_letter())):
+                # letting go of any of its keys ends a push-to-talk hold
+                if ck in ptt_keys:
                     ptt_release(self.signals)
 
             self._listener = keyboard.Listener(on_press=on_press, on_release=on_release)
@@ -287,7 +292,8 @@ class CtrlAltHotkeys:
         from modules import hotkey_config
         b = self._bindings or hotkey_config.load()
         show = lambda a: hotkey_config.pretty(b["bindings"][a])
-        ptt_on = b["enabled"].get("push_to_talk", push_to_talk_only())
+        global _ptt_on
+        ptt_on = _ptt_on = bool(b["enabled"].get("push_to_talk", push_to_talk_only()))
         print(f"[Hotkey] {show('mute_and_stop')} stops her and toggles the mic; {show('swap_persona')} swaps Lux "
               f"on/off" + (f"; hold {show('push_to_talk')} to talk" if ptt_on else "; push to talk is off") + ".")
         return True
