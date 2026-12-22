@@ -10,6 +10,7 @@ its `## Model` tiers.
 | CASUAL | Mouth | `qwen2.5:7b-instruct` (the same model as the Researcher, so one copy in VRAM; it keeps to the facts better than the old role-play model, `gurubot/TopicalStorm-uncensored`, which made up an office life) | 10m |
 | RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
 | REASONING | Professor | `qwen3:14b` (thinking on; 9.3 GB, spills a little to RAM) | 5m |
+| REASONING in a full-screen game | Professor in a game | `qwen3:8b` (fits beside a game; [performance.md](performance.md)) | 30s |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
 | CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
 | (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |

@@ -40,6 +40,7 @@ in this folder. Pick the doc that matches your question.
 | [vts-toggles-and-attitude.md](vts-toggles-and-attitude.md) | VTube Studio accessory toggles and the mood attitude layer |
 | [claude-bridge.md](claude-bridge.md) | Using Lumi from Claude Desktop |
 | [pc-control.md](pc-control.md) | Lumi clicks and types in the apps you allow, and what she never touches |
+| [performance.md](performance.md) | What Lumi costs to run, before and after, which model answers what and why, measuring it again, undoing each change |
 | [vision-click.md](vision-click.md) | Clicking by sight: which model looks, and installing the small one |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
 | [robinhood.md](robinhood.md) | The Robinhood page: your account, and orders only you can place |

@@ -6,6 +6,19 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Changed
+- Lumi starts faster and uses less: about 1.0 GB of memory at idle instead of 2.5 GB, and the desktop pet no longer
+  keeps the graphics card busy (`docs/performance.md`).
+- When a full-screen game is in front, or you've been away for 15 minutes, her idle models leave the graphics card by
+  themselves (`LUMI_GOVERNOR=0` turns this off).
+
+### Added
+- `!perf` shows the CPU, memory and models Lumi is using right now.
+- `scripts/perf_bench.py` measures idle cost, start-up, models and a graded question set.
+
+### Fixed
+- Hard questions could come back as just "...", because thinking used up the reply limit.
+
 ## [1.6.0] - 2026-12-22
 
 ### Changed
