@@ -178,6 +178,14 @@ def _isolated_thinking_level(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _nothing_fullscreen(monkeypatch):
+    """Background work waits while a window is fullscreen (modules/automation_stop.py): tests never
+    ask what's really on your screen. Tests of the waiting set it to True themselves."""
+    from modules import automation_stop
+    monkeypatch.setattr(automation_stop, "fullscreen_foreground", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _never_open_spotify(monkeypatch):
     """No test opens the real Spotify app (modules/spotify.py starts it for play commands)."""
     from modules import spotify

@@ -9,6 +9,7 @@ import types
 import pytest
 
 from constants import FAST_MODEL_NAME
+from modules import automation_stop
 from modules import chat_archive, chat_cards
 from modules import memory as M
 from modules import memory_consolidation as MC
@@ -222,6 +223,14 @@ def test_shared_candidates_wait_until_you_are_back_then_ask(mem, model, ui):
     assert MC.load_pending() == []
     card = chat_cards.get(res["card_id"])
     assert card["data"]["waiting"] == 0 and card["data"]["shared_saved"] == 1
+
+
+def test_the_job_waits_while_something_is_fullscreen(mem, monkeypatch):
+    seeded(mem)
+    monkeypatch.setattr(automation_stop, "fullscreen_foreground", lambda: True)
+    sig = types.SimpleNamespace(memory_module=mem, AI_thinking=False, AI_speaking=False, terminate=False)
+    job = MC.ConsolidationJob(sig, idle_fn=lambda: 99999.0, clock=lambda: NOW, threaded=False)
+    assert job.tick() is None and MC.load_state() == {}
 
 
 def test_private_facts_never_ask(mem, model, ui):
