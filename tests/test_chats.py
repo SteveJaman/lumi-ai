@@ -768,12 +768,33 @@ def test_project_work_starts_from_the_folder_and_stays_off_the_web(store, agent,
     monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
     sig = agent.signals = Sig()
     for goal, web in (("Make one extra theme for Project Lumi", False),
+                      ("Make one extra theme for Project Lumi. Don't change any other file, and don't search the web.", False),
                       ("Search the web for colour ideas, then make a theme for Project Lumi", True)):
         offered.clear()
         team.start(sig, C.create(sig, team=True)["id"], goal)
         agent.run_task(store.next_queued())
         assert offered and "web/themes/: cafe/" in offered[0][0]
         assert any("web_search" in names for _, names in offered) is web
+
+
+def test_a_reviewer_of_your_own_is_told_how_to_say_all_is_well(store, agent, monkeypatch):
+    """"Both files are saved correctly" isn't PASS, so the Coder was sent to fix nothing."""
+    told = {}
+
+    async def run_goal(self, prompt, system, names, tag=""):
+        told[tag.split("-")[1]] = system
+        if len(told) == 1:
+            self.changed.append("web/a.css")
+        return {"ok": True, "text": "PASS", "reason": "task_complete", "steps": 1}
+    monkeypatch.setattr(team.TeamRunner, "run_goal", run_goal)
+    monkeypatch.setattr(team.TeamRunner, "_ask", lambda self, s, p: "Done.")
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    sig = agent.signals = Sig()
+    p = C.save_project(name="P", team={"custom": [{"name": "Lumi Reviewer", "job": "Review a change for bugs."}]})
+    team.start(sig, C.create(sig, project_id=p["id"], team=True)["id"], "change web/app.js")
+    agent.run_task(store.next_queued())
+    assert set(told) == {"1", "2"}                        # no third step: nothing to fix
+    assert "PASS" in told["2"] and "PASS" not in told["1"]
 
 
 def test_the_example_files_stay_in_front_of_the_coder(tmp_path, monkeypatch):
@@ -786,6 +807,11 @@ def test_the_example_files_stay_in_front_of_the_coder(tmp_path, monkeypatch):
     refs = team.reference_files("make a theme in web/themes/<id>/ like web/themes/idol/style.css")
     assert "idol style.css" in refs and "idol theme.json" in refs and "cafe" not in refs
     assert "cafe style.css" in team.reference_files("make a new theme for Lumi")
+    (tmp_path / "web" / "themes" / "idol" / "background.js").write_text("b" * 60, encoding="utf-8")
+    named = team.reference_files("read the web/themes/idol folder, then create web/themes/fog/theme.json and "
+                                 "web/themes/fog/style.css", room=110)
+    assert "idol style.css" in named and "idol theme.json" in named      # a named folder counts, the asked-for files first
+    assert "background.js" not in named and "cafe" not in named
     (tmp_path / "web" / "themes" / "fog").mkdir()
     (tmp_path / "web" / "themes" / "fog" / "theme.json").write_text("{}", encoding="utf-8")
     assert team.missing_beside(["web/themes/fog/theme.json"]) == "web/themes/fog/: style.css"
@@ -796,6 +822,66 @@ def test_the_example_files_stay_in_front_of_the_coder(tmp_path, monkeypatch):
     (tmp_path / "web" / "themes" / "fog" / "theme.json").write_text('{"id": 1, "palette": {"back": 1}}', encoding="utf-8")
     lacks = team.missing_beside(["web/themes/fog/theme.json", "web/themes/fog/style.css"])
     assert lacks == "web/themes/fog/theme.json without these settings: palette.bg"
+
+
+def test_a_file_she_already_has_is_pointed_to_once_then_read(store):
+    import asyncio
+    task = store.add("x", kind="team")
+    r = team.TeamRunner(store, task, None, lambda name, args: "the whole file", None, lambda: None)
+    r.offered, r.pinned, r.section = ("read_file",), {"web/a.json": "web/a.json\nabc"}, "1"
+    r.harness = SimpleNamespace(messages=[{"role": "system", "content": "--- web/a.json\nabc"}])
+    read = lambda: asyncio.run(r.dispatch("read_file", {"path": "web/a.json"}))
+    assert "already in full" in read()
+    assert read() == "the whole file"                     # not told the same thing until she tries a command
+    r.section = "2"
+    assert "already in full" in read()                    # the next agent is told once too
+    r.section, r.harness.messages = "3", [{"role": "system", "content": "--- web/a.json\na [truncated"}]
+    assert read() == "the whole file"                     # trimming cut it from the instructions: never say it is there
+
+
+def test_cancel_in_the_middle_of_a_thought_ends_the_run(store, tmp_path):
+    import asyncio
+    cancelled = []
+
+    def gate():
+        if cancelled:
+            raise duet_agent.Cancelled()
+
+    def chat(messages, tools):                            # Cancel is pressed while the model is thinking
+        cancelled.append(1)
+        raise duet_agent.Cancelled()
+    r = duet_agent.Runner(store, store.add("x"), chat, None, None, gate, tasks_dir=str(tmp_path))
+    with pytest.raises(duet_agent.Cancelled):
+        asyncio.run(r.run_goal("x", "s", (), tag="cancel-test"))
+
+
+def test_an_agents_window_is_the_models_not_the_default(store, monkeypatch, tmp_path):
+    import asyncio
+    from modules.harness import loop
+    made = {}
+
+    class Stop(Exception):
+        pass
+
+    def harness(*a, **kw):
+        made.update(kw)
+        raise Stop
+    monkeypatch.setattr(loop, "AgentHarness", harness)
+    chat = lambda messages, tools: None
+    chat.num_ctx = 16384
+    r = duet_agent.Runner(store, store.add("x"), chat, None, None, lambda: None, tasks_dir=str(tmp_path))
+    with pytest.raises(Stop):
+        asyncio.run(r.run_goal("x", "s", (), tag="ctx-test"))
+    assert made["num_ctx"] == 16384
+
+
+def test_a_request_that_rules_the_web_out_does_not_want_it():
+    for no in ("Make a theme and don't search the web", "Do not look anything up online.", "do it without using the internet",
+               "never browse the web for this", "Don’t go online"):
+        assert not team.wants_web(no), no
+    for yes in ("Search the web for ideas", "Don't guess, look it up online", "Don't use my files but search the web",
+                "Do not stop until you find it online", "see https://example.com"):
+        assert team.wants_web(yes), yes
 
 
 def test_reading_again_is_fine_once_the_window_was_trimmed(store):

@@ -131,6 +131,20 @@ def test_the_routing_model_comes_back_only_when_there_is_room(monkeypatch):
     assert d.warmed == 1
 
 
+def test_the_routing_model_stays_away_while_a_team_works(monkeypatch):
+    from modules import duet_agent
+    monkeypatch.setattr(router, "enabled", lambda: True)
+    monkeypatch.setattr(router, "classifier_model", lambda: "tiny:1b")
+    monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
+    monkeypatch.setattr(duet_agent, "_agent", SimpleNamespace(current=12))
+    d = Desk()
+    d.ticks(26)
+    assert d.warmed == 0                                  # both at once spill out of the card: five times slower
+    duet_agent._agent.current = None
+    d.ticks(13)
+    assert d.warmed == 1
+
+
 def test_the_routing_model_returns_as_soon_as_you_do(monkeypatch):
     monkeypatch.setattr(router, "enabled", lambda: True)
     monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)

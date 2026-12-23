@@ -101,6 +101,8 @@ def desk(monkeypatch):
     monkeypatch.setattr(rg, "_current", SimpleNamespace(mode="active", answering=lambda: False))
     monkeypatch.setattr(rg, "in_game", lambda: False)
     monkeypatch.setitem(get_ready._last, "key", None)
+    from modules import chats
+    monkeypatch.setattr(chats, "open_chat", lambda: None)
     from modules import llm_providers
     monkeypatch.setattr(llm_providers, "chat_sync", lambda *a, **k: calls.append((a, k)) or done.set())
     return sig, calls, done
@@ -122,7 +124,7 @@ def test_it_reads_once_per_message_and_writes_nothing(desk):
     _idle()
 
 
-@pytest.mark.parametrize("why", ["game", "answering", "agent", "off", "governor", "no prompter"])
+@pytest.mark.parametrize("why", ["game", "answering", "agent", "off", "governor", "no prompter", "team at work", "team chat"])
 def test_when_it_leaves_the_card_alone(desk, monkeypatch, why):
     sig, calls, _ = desk
     if why == "game":
@@ -133,6 +135,12 @@ def test_when_it_leaves_the_card_alone(desk, monkeypatch, why):
         sig.prompter.agent_mode_enabled = True
     elif why == "off":
         monkeypatch.setenv("LUMI_GET_READY", "0")
+    elif why == "team at work":
+        from modules import duet_agent
+        monkeypatch.setattr(duet_agent, "_agent", SimpleNamespace(current=3))
+    elif why == "team chat":
+        from modules import chats
+        monkeypatch.setattr(chats, "open_chat", lambda: {"team": True})
     elif why == "governor":
         monkeypatch.setattr(rg, "_current", None)
     else:

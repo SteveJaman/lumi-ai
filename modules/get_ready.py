@@ -4,7 +4,8 @@ A local model has to be in memory and has to read the conversation before it can
 so far is already known when you start your sentence, so it is read then: the same prompt her reply will have, up to but
 not including your new message, with one token asked for and thrown away. Nothing is said, shown, remembered or done.
 
-Not in a game, in agent mode or while she answers, and at most once per message. LUMI_GET_READY=0 turns it off."""
+Not in a game, in agent mode, while she answers, while a team or background task has the card, or in a team chat (another
+model does those), and at most once per message. LUMI_GET_READY=0 turns it off."""
 from __future__ import annotations
 
 import os
@@ -28,6 +29,9 @@ def nudge(signals) -> bool:
     if prompter is None or gov._current is None or not enabled() or gov.in_game() or getattr(prompter, "agent_mode_enabled", False):
         return False
     if gov._current.answering() or getattr(signals, "automation_active", False):
+        return False
+    from modules import chats, duet_agent
+    if duet_agent.working() or (chats.open_chat() or {}).get("team"):
         return False
     history = signals.history
     key = (len(history), id(history[-1]) if history else 0)

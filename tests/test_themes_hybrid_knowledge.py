@@ -84,7 +84,8 @@ def test_island_ships_the_same_theme_files():
     cmp = filecmp.dircmp(THEMES, os.path.join(ROOT, "island", "src", "themes"))
 
     def same(c):
-        return not (c.left_only or c.right_only or c.diff_files) and all(same(s) for s in c.subdirs.values())
+        only = [f for f in c.left_only if not f.endswith(".bak")]        # a backup beside a file Lumi edited isn't shipped
+        return not (only or c.right_only or c.diff_files) and all(same(s) for s in c.subdirs.values())
     assert same(cmp), "run python scripts/sync_themes.py"
     for f in ("theme-engine.js", "pipeline.js"):
         assert filecmp.cmp(os.path.join(ROOT, "web", f), os.path.join(ROOT, "island", "src", f), shallow=False), f

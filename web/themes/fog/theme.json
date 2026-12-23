@@ -1,0 +1,33 @@
+{
+  "id": "fog",
+  "name": "Fog",
+  "description": "A quiet, misty morning in soft grey-blue. Pinned to light mode.",
+  "author": "Lumi",
+  "version": "1.0.0",
+  "dark": false,
+  "ds": true,
+  "mode": "light",
+  "palette": {
+    "primary": "#6B7C8F",
+    "secondary": "#8A9AB5",
+    "accent": "#7D8FA3",
+    "bg": "#F0F2F5",
+    "surface": "#E8EAF0",
+    "text": "#1A202C",
+    "muted": "#4A5568"
+  },
+  "fonts": {
+    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": null,
+  "cursor": null,
+  "room": {
+    "tint": "#6B7C8F",
+    "alpha": 0.12,
+    "blend": "soft-light",
+    "glow": "#8A9AB5"
+  }
+}

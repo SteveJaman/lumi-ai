@@ -114,7 +114,11 @@ def test_the_agent_that_asks_is_the_one_on_the_card(store, agent, monkeypatch):
     got = []
     monkeypatch.setattr(hitl_server, "ask_or_defer_threadsafe", lambda *a, **k: got.append((a, k)) or "approve")
     assert agent._approve("edit_file", "diff") == "approve"
-    assert got[0][1] == {"office": {"room": ch["id"], "member": "coder"}}
+    assert got[0][1]["office"] == {"room": ch["id"], "member": "coder"}
+    assert not got[0][1]["stop"]()
+    agent._cancel.add(tid)
+    assert got[0][1]["stop"]()                                 # Cancel run doesn't wait for the card
+    agent._cancel.discard(tid)
     agent._on_step(tid, "approval", {"task": tid, "tool": "edit_file"})
     m = member(room(agent), "coder")
     assert (m["status"], m["tool"]) == ("waiting_approval", "edit_file")
@@ -122,7 +126,7 @@ def test_the_agent_that_asks_is_the_one_on_the_card(store, agent, monkeypatch):
     assert member(room(agent), "coder")["status"] == "executing"
     agent.current = None
     agent._approve("write_file", "x")                          # not a team run: the card looks as before
-    assert got[1][1] == {}
+    assert "office" not in got[1][1]
 
 
 def test_what_an_agent_looks_up_is_not_broadcast_to_every_client(store, agent):
@@ -170,6 +174,32 @@ def test_the_card_carries_the_agent_and_the_plain_one_does_not():
         return sent[0]
     assert asyncio.run(go(office={"room": "c_1", "member": "coder"}))["office"]["member"] == "coder"
     assert "office" not in asyncio.run(go())
+
+
+def test_a_card_nobody_needs_any_more_goes_away(monkeypatch):
+    """Cancel run with a card up used to wait until the card was answered, up to 15 minutes."""
+    import threading
+    import time
+    s, sent, stop = hitl_server.HITLServer(), [], threading.Event()
+    s.add_approver(sent.append, lambda: 1)
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+    s._loop = loop
+    monkeypatch.setattr(hitl_server.HITLServer, "running", True, raising=False)
+    monkeypatch.setattr(hitl_server, "_server", s)
+    try:
+        threading.Timer(0.4, stop.set).start()
+        t0 = time.monotonic()
+        assert hitl_server.ask_or_defer_threadsafe("run_command", "x", 60, stop=stop.is_set) is None
+        assert time.monotonic() - t0 < 5
+        end = time.monotonic() + 3
+        while len(sent) < 2 and time.monotonic() < end:
+            time.sleep(0.02)
+        assert [p["type"] for p in sent] == ["approval_request", "approval_expired"] and not s._pending
+        threading.Timer(0.3, lambda: s.resolve_threadsafe(sent[-1]["id"], "approve")).start()
+        assert hitl_server.ask_or_defer_threadsafe("run_command", "x", 60, stop=lambda: False) == "approve"
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
 
 
 def test_a_background_tool_does_not_leave_chat_busy(store, agent):

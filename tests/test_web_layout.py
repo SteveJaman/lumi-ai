@@ -218,3 +218,28 @@ def test_replies_render_markdown_as_text_nodes_only():
     md = read("web", "md.js")
     assert "innerHTML" not in md and "insertAdjacentHTML" not in md and "https?:" in md
     assert "renderMarkdown(text, shown)" in read("web", "app.js")
+
+
+def test_the_notices_button_stays_clear_of_send_when_a_long_message_pushes_the_team_panel_up():
+    import json
+    import shutil
+    import subprocess
+    import pytest
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node isn't installed")
+    app = read("web", "app.js")
+    fn = app[app.index("function placeChatFoot() {"):app.index("window.addEventListener('resize', () => placeChatFoot());")]
+    js = """
+const foot = (panel, input) => { let got = null;
+  const el = (r) => r && { offsetHeight: r[1] - r[0], getBoundingClientRect: () => ({ top: r[0], bottom: r[1] }) };
+  const state = { view: 'chat' }, _chatFootRO = null; let _chatFootObserved = null;
+  const window = { innerHeight: 897 }, $ = (s) => (s === '#chat-run' ? el(panel) : null);
+  const document = { querySelector: (s) => (s === '.chat-input' ? el(input) : null),
+    body: { style: { setProperty: (_, v) => { got = v; }, removeProperty: () => { got = null; } } } };
+""" + fn + """
+  placeChatFoot(); return got; };
+console.log(JSON.stringify([foot([469, 621], [629, 827]), foot([665, 757], [765, 827]), foot(null, [765, 827]), foot(null, [400, 500])]));
+"""
+    out = json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert out == ["438px", "242px", "142px", None]        # above the panel; the last: the box in mid-page on an empty chat

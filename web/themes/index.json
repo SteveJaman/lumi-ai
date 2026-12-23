@@ -44,6 +44,11 @@
       "id": "pixel",
       "name": "Pixel",
       "description": "Retro 8-bit to match the Pipeline office: square everything and chunky shadows."
+    },
+    {
+      "id": "fog",
+      "name": "Fog",
+      "description": "A quiet, misty morning in soft grey-blue. Pinned to light mode."
     }
   ]
 }

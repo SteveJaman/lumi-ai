@@ -541,12 +541,14 @@ class Runner:
                                store=TaskStore(dag), recover_fn=recover, failure_fn=failed,
                                mutating_tools={REPORT_TOOL, *CHANGE_TOOLS}, tasks_dir=self.tasks_dir,
                                session_id=f"duet{tag}-{time.strftime('%H%M%S')}",
+                               num_ctx=getattr(self.chat_fn, "num_ctx", None),
                                stagnation_cycles=STAGNATION_CYCLES, max_safety_steps=MAX_STEPS,
                                time_budget_s=TIME_BUDGET_S, clock=self.clock)
         self.harness, self.trimmed = harness, 0
         if report:
             harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
         res = await harness.run(goal, [{"role": "system", "content": system}])
+        self._wait()                         # cancelled in the middle of a thought: the harness took it for a model error
         done = res.termination_reason in ("task_complete", "turn_complete")
         text = (res.final_text or "").strip()
         if not re.search(r"\w", text):
@@ -795,6 +797,7 @@ class DuetAgent(Module):
                                                timeout=timeout, **kw)
             return resource_governor.in_background(once)(on_thinking=heard)
         chat.thinks = True
+        chat.num_ctx = num_ctx                # so the harness trims at this window, not a smaller default
         return chat
 
     def _tool_fn(self, tid: int):
@@ -824,8 +827,10 @@ class DuetAgent(Module):
 
     def _approve(self, tool: str, preview: str) -> Optional[str]:
         from modules import hitl_server, office_rooms
-        office = office_rooms.where(self.current, self)      # whose hand goes up in the office
+        tid = self.current
+        office = office_rooms.where(tid, self)               # whose hand goes up in the office
         return hitl_server.ask_or_defer_threadsafe(tool, preview, APPROVAL_TIMEOUT_S,
+                                                   stop=lambda: tid in self._cancel or getattr(self.signals, "terminate", False),
                                                    **({"office": office} if office else {}))
 
     def run_task(self, task: dict, runner_cls=None):
@@ -923,6 +928,11 @@ def set_agent(agent: DuetAgent):
 
 HELP = ("!duet <task> queues a background task · !duet lists them · !duet show|pause|resume|cancel <id>"
         " · !duet steer <id> <note> · !duet rules · !duet allow|ask|deny|reset <tool>")
+
+
+def working() -> bool:
+    """A background or team task has the graphics card: nothing else should load a model beside its own unasked."""
+    return _agent is not None and _agent.current is not None
 
 
 def _line(t: dict) -> str:

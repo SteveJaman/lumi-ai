@@ -250,8 +250,8 @@ class Governor:
         return [m["name"] for m in self._ps() if _full(m.get("name", "")) in mine and self._unload(m["name"])]
 
     def restore_classifier(self) -> bool:
-        from modules import gaming_mode, router
-        if not router.enabled() or gaming_mode.is_enabled() or self.busy():
+        from modules import duet_agent, gaming_mode, router
+        if not router.enabled() or gaming_mode.is_enabled() or self.busy() or duet_agent.working():
             return False
         name, there = _full(router.classifier_model()), self._ps()
         if any(_full(m.get("name", "")) == name for m in there):

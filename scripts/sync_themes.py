@@ -26,7 +26,7 @@ def main():
     dst = os.path.join(ISLAND, "themes")
     if os.path.isdir(dst):
         shutil.rmtree(dst)
-    shutil.copytree(os.path.join(WEB, "themes"), dst)
+    shutil.copytree(os.path.join(WEB, "themes"), dst, ignore=shutil.ignore_patterns("*.bak"))   # her edits leave backups
     for f in ("theme-engine.js", "pipeline.js", "office_rooms.js", "office_rooms.css"):
         shutil.copyfile(os.path.join(WEB, f), os.path.join(ISLAND, f))
     office_src, office_dst = os.path.join(WEB, "pixel-office"), os.path.join(ISLAND, "pixel-office")

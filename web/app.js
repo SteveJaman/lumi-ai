@@ -1142,9 +1142,11 @@ function placeChatFoot() {
     _chatFootObserved = st;
   }
   const run = $('#chat-run');                             // the round buttons float just above the message box,
-  const box = run && run.offsetHeight ? run : document.querySelector('.chat-input');   // or the team's panel over it
+  const input = document.querySelector('.chat-input');
+  const box = run && run.offsetHeight ? run : input;      // or the team's panel over it
   const r = box && box.getBoundingClientRect();
-  const h = r && window.innerHeight - r.bottom < 260 ? Math.round(window.innerHeight - r.top + 10) : 0;
+  // the message box says if it's at the foot of the page: a long message pushes the panel over it far up
+  const h = r && window.innerHeight - (input || box).getBoundingClientRect().bottom < 260 ? Math.round(window.innerHeight - r.top + 10) : 0;
   if (h > 0) document.body.style.setProperty('--chat-foot', `${h}px`);
   else document.body.style.removeProperty('--chat-foot');
 }

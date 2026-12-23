@@ -103,6 +103,9 @@ STOPPED_EARLY = (
     "\n\nYou already tried this step once and stopped too early. Files changed so far: {changed}. Do the rest now: read what "
     "you need, then really call write_file or edit_file for every file that is missing. Don't describe the files, "
     "make them. If no file needs changing after all, say why.")
+# for a reviewer of your own; the Checker's job says it already
+VERDICT = ("\n\nBegin your result with the one word PASS when nothing needs fixing, or PROBLEMS and then the list. Say what you "
+           "found in the files yourself, not what the others reported.")
 FIX_TASK = "Fix what the {name} found wrong. Look at each file first, and change only what is really wrong."
 # a path in Lumi's folder, and words that ask for a change to it
 _PATH = re.compile(r"(?<![\w:/.@-])([\w.-]+)/[\w./<>*-]*|\b[\w-]+\.(?:py|js|css|html|json|md|toml|ya?ml|ps1|bat|txt)\b")
@@ -291,6 +294,15 @@ _ASKS = re.compile(r"\W*(?:explain|describe|tell me|summari[sz]e|what|why|how|wh
 # the request itself wants the web
 _WANTS_WEB = re.compile(r"https?://|\b(?:search|look\w*|find|check|browse|research)\b[^.\n]{0,40}\b(?:web(?! ?(?:app|page|ui)|/)|online|"
                         r"internet)\b|\b(?:online|on the (?:web|internet)|google)\b", re.I)
+# "don't search the web": that part of the sentence asks for the opposite
+_NOT_WEB = re.compile(r"\b(?:don['’]?t|do not|never|without|no need to|not to)\s+(?:\w+\s+){0,2}?"
+                      r"(?:search|look|find|check|brows|research|go|us|googl)\w*\b(?:(?!\bbut\b)[^.,;\n])*", re.I)
+
+
+def wants_web(text: str) -> bool:
+    return bool(_WANTS_WEB.search(_NOT_WEB.sub(" ", text or "")))
+
+
 WEB_TOOLS = tuple(t for t in TOOL_NAMES if t == "web_search" or t.startswith("brows"))
 _SKIP_DIRS = {"node_modules", "third_party", "__pycache__", "data", "target", "dist", "build", "venv"}
 
@@ -324,14 +336,16 @@ def reference_files(text: str, room: int = REFERENCE_CHARS) -> str:
     for rel in named:
         add(rel)
     folders = [os.path.dirname(p) for p in list(paths)]
-    if not paths:                                         # no path given: one example from the folder that fits
+    shown = [d for d in (n.rstrip("/") for n in named) if d and os.path.isdir(os.path.join(root, d))]
+    if not paths and not shown:                           # no path given: one example from the folder that fits
         for line in folder_hints(text).splitlines()[:1]:
             base = line[2:].split("/:")[0]
             sub = [d for d in sorted(os.listdir(os.path.join(root, base))) if os.path.isdir(os.path.join(root, base, d))]
             folders = [f"{base}/{d}" for d in sub[:1]]
             add(f"{base}/index.json")
-    for d in folders:
-        inside = sorted(os.listdir(os.path.join(root, d)))
+    wanted = {os.path.basename(n) for n in named}         # "make theme.json and style.css": the example's come first
+    for d in dict.fromkeys(shown + folders):              # a folder it names is the example to follow
+        inside = sorted(os.listdir(os.path.join(root, d)), key=lambda f: (f not in wanted, f))
         files = [f for f in inside if os.path.isfile(os.path.join(root, d, f))]
         if len(files) == len(inside) <= 6:                # a small folder of files is one example to follow
             for f in files:
@@ -417,7 +431,8 @@ class TeamRunner(Runner):
         self.seen: List[str] = []              # what the tools returned, for unseen_names
         self.pages: List[str] = []             # the pages opened, in order
         self.changed: List[str] = []           # the files really written, in order
-        self.pinned: set = set()               # files whose text is in every agent's instructions
+        self.pinned: Dict[str, str] = {}       # files in every agent's instructions, and their text there
+        self.pointed: set = set()              # (step, pinned file) an agent was already pointed to
         self.file_job = False                  # the request changes files in Lumi's folder
         self.thoughts: Dict[str, list] = {}
         self.section = "plan"                  # whose thoughts these are: plan, a step's number, answer
@@ -473,9 +488,16 @@ class TeamRunner(Runner):
                 item.pop("live", None)
                 self._show(item)
 
+    def _still_has(self, path: str) -> bool:
+        """Its text is still in the agent's instructions: trimming the window may have cut them short."""
+        messages = getattr(self.harness, "messages", None) or [{}]
+        return self.pinned[path] in str(messages[0].get("content") or "")
+
     async def dispatch(self, name: str, args: dict):
         path = str((args or {}).get("path") or "").replace("\\", "/").strip("./")
-        if name == "read_file" and path in self.pinned and path not in self.changed:
+        if name == "read_file" and path in self.pinned and path not in self.changed \
+                and (self.section, path) not in self.pointed and self._still_has(path):
+            self.pointed.add((self.section, path))         # said once: asked again, she gets the file
             result = f"{path} is already in full in your instructions above, under \"--- {path}\". Copy from there and go on."
         else:
             result = await super().dispatch(name, args)
@@ -536,7 +558,7 @@ class TeamRunner(Runner):
         maker = next((k for k, v in team.items() if _makes(v)), None)
         check = next((k for k, v in reversed(team.items()) if is_checker(k, v)), None)
         self.file_job = bool(maker) and changes_files(goal)
-        use_web = not self.file_job or bool(_WANTS_WEB.search(goal))
+        use_web = not self.file_job or wants_web(goal)
         if self.file_job:
             hints = folder_hints(goal)
             about += ("\n\nThis is about Lumi's own project, whose files are on this PC. Look at what is already there first and "
@@ -553,7 +575,7 @@ class TeamRunner(Runner):
             if check:
                 steps.append(_new_step(2, check, team, "Read the finished files and check them against the request.", [1]))
         looked_at = reference_files(goal, min(REFERENCE_CHARS, max(0, 11500 - len(about)))) if self.file_job else ""
-        self.pinned = set(re.findall(r"^--- (\S+)$", looked_at, re.M))
+        self.pinned = {part.split("\n", 1)[0]: part.strip() for part in re.split(r"(?m)^--- (?=\S+$)", looked_at) if part.strip()}
         state.update(phase="working", steps=steps)
         self._save(state)
 
@@ -582,6 +604,8 @@ class TeamRunner(Runner):
             if self.file_job:
                 prompt += f"\n\nFiles really changed so far: {', '.join(self.changed) or 'none'}."
             system = AGENT_PROMPT.format(name=agent["name"], host=host, job=agent["job"])
+            if checks and "PASS" not in agent["job"]:
+                system += VERDICT
             ok, text = True, ""
             if agent["tools"]:
                 system += FILES_NOTE if "read_file" in agent["tools"] else ""

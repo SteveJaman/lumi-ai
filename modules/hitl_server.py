@@ -21,6 +21,7 @@ prompter's loop), so Futures resolve without cross-thread hand-offs.
 import asyncio
 import json
 import secrets
+import time
 import uuid
 from typing import Awaitable, Callable, Dict, Optional, Set
 from urllib.parse import urlparse
@@ -597,6 +598,9 @@ class HITLServer:
             except asyncio.TimeoutError:
                 await self._broadcast({"type": "approval_expired", "id": req_id})
                 return None
+            except asyncio.CancelledError:                 # whoever asked no longer needs an answer
+                await self._broadcast({"type": "approval_expired", "id": req_id})
+                raise
             if result is _NO_CLIENT:
                 await self._broadcast({"type": "approval_expired", "id": req_id})
                 return None
@@ -656,9 +660,9 @@ async def request_approval(tool_name: str, preview_text: str,
 
 
 def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float,
-                            office: Optional[dict] = None) -> Optional[str]:
+                            office: Optional[dict] = None, stop=None) -> Optional[str]:
     """ask_or_defer from another thread (the Event API's worker); blocks until answered.
-    None when the approval server isn't running."""
+    None when the approval server isn't running, or once `stop()` is true (the card then goes away)."""
     import concurrent.futures
     loop = _server._loop
     if loop is None or not _server.running:
@@ -667,8 +671,14 @@ def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float,
         fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout, office), loop)
     except RuntimeError:
         return None
+    end = time.monotonic() + timeout + 10
     try:
-        return fut.result(timeout + 10)
+        while stop is not None and not fut.done() and time.monotonic() < end:
+            if stop():
+                fut.cancel()
+                return None
+            concurrent.futures.wait([fut], 0.3)
+        return fut.result(max(0.0, end - time.monotonic()))
     except (concurrent.futures.TimeoutError, concurrent.futures.CancelledError):
         fut.cancel()
         return None

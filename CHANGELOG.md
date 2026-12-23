@@ -16,9 +16,20 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   hand with Approve and Decline, and the answer waits on Lumi's desk with a button to the chat. Room cards show every
   project at once; looking into one doesn't switch your chat. Click an agent for its task, time and result. One team
   works at a time; the others say Next, Paused or Waiting, and why.
+- Fog, a tenth theme: a quiet, misty morning in soft grey-blue. Written by Lumi's own agent team.
 
 ### Changed
 - The office respects reduced motion, and approval cards always stay whole and in view.
+
+### Fixed
+- The agent team stops going in circles: its agents use the model's whole window instead of half of it, get a file again
+  when they ask for it, and have the files of a folder you name in front of them.
+- "Don't search the web" no longer adds a web research step, and a reviewer of your own that finds nothing wrong no longer
+  sends the Coder to fix it.
+- Cancel run works while an approval card is waiting (the card goes away) and in the middle of a thought.
+- While a team works, or you type in a team chat, Lumi doesn't load other models beside the team's, which made it several
+  times slower.
+- The notices button no longer covers Send when a long message meets the team's panel on a narrow window.
 
 ## [1.8.0] - 2026-12-23
 

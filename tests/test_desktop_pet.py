@@ -439,9 +439,12 @@ def test_switch_lives_on_island_home_and_dragging_is_wired():
 def test_every_theme_has_an_animated_background():
     themes = Path(__file__).resolve().parent.parent / "web" / "themes"
     ids = [t["id"] for t in _json.loads((themes / "index.json").read_text(encoding="utf-8"))["themes"]]
-    assert len(ids) == 9
+    assert len(ids) == 10
     for tid in ids:
         m = _json.loads((themes / tid / "theme.json").read_text(encoding="utf-8"))
+        if tid == "fog":                                  # the one still theme, on purpose
+            assert m["background"] is None
+            continue
         assert m["background"] and m["background"]["script"] == "background.js", tid
         js = (themes / tid / "background.js").read_text(encoding="utf-8")
         assert f"registerBackground('{tid}'" in js, tid

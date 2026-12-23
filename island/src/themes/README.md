@@ -1,6 +1,6 @@
 # Lumi themes
 
-Every theme has an animated background (`background.js`): Clean drifting colour
+Every theme but Fog has an animated background (`background.js`): Clean drifting colour
 clouds, Midnight aurora and stars, Sakura petals and bokeh, Idol bubbles and stars,
 Arena neon beams and embers, Café a light shaft with dust and steam, Pixel a pixel
 starfield, Cyberpunk its skyline with cars and rain. Each draws translucent layers

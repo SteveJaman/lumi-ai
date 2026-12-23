@@ -1,0 +1,55 @@
+/* Fog: a quiet, misty morning in soft grey-blue. Pinned to light mode.
+   Body text uses #1A202C on #F0F2F5 for 4.5:1+ contrast ratio.
+   Sizes come from themes/shell.css; this file is only the look. */
+
+html[data-lumi-theme="fog"][data-surface="web"],
+html[data-lumi-theme="fog"][data-surface="web"][data-theme] {
+  --bg: #F0F2F5;
+  --bg-elev: #E8EAF0;
+  --bg-inset: #DADDE3;
+  --bg-hover: #DCDFE6;
+  --border: #CDD4DB;
+  --border-hi: #AAB0B5;
+  --text: #1A202C;
+  --text-dim: #4A5568;
+  --text-mute: #566578;
+  --accent: #4F6680;
+  --accent-hi: #3F556E;
+  --accent-bg: rgba(125, 143, 163, .12);
+  --on-accent: #F0F2F5;
+  --live: #EF4444;
+  --accent-2: #8A9AB5;
+  --accent-2-hi: #8A9AB5;
+  --accent-2-bg: rgba(138, 154, 181, .12);
+}
+
+html[data-lumi-theme="fog"][data-surface="web"] { color-scheme: light; }
+
+html[data-lumi-theme="fog"][data-surface="web"] {
+  --r-sm: 12px; --r-md: 999px; --r-lg: 22px; --ds-bubble: 22px;
+  --shape-card: 22px; --shape-nav: 999px; --shape-tab: 999px; --shape-btn: 999px; --shape-input: 12px;
+  --shape-composer: 30px; --shape-send: 999px; --shape-modal: 24px; --shape-panel: 22px; --shape-logo: 50%;
+  --ds-shadow: none; --ds-overlay: 0 0 0 1px rgba(125, 143, 163, .10), 0 24px 60px rgba(0, 0, 0, .08);
+  --ds-head-weight: 400; --ds-pattern: none; --sky: 1;
+  --card-bg: rgba(125, 143, 163, .07); --card-edge: rgba(125, 143, 163, .17);
+  --side-bg: rgba(240, 242, 245, .8); --side-foot: #F0F2F5; --side-blur: none; --side-edge: rgba(125, 143, 163, .12);
+  --nav-on-bg: transparent; --nav-on-shadow: inset 0 0 0 1px rgba(125, 143, 163, .6);
+  --tab-bg: transparent; --tab-edge: rgba(125, 143, 163, .2); --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: var(--on-accent);
+  --panel-bg: rgba(240, 242, 245, .7); --panel-edge: rgba(125, 143, 163, .17);
+  --lumi-veil: rgba(0, 0, 0, .08); --lumi-veil-chat: rgba(0, 0, 0, .08);
+  --hero-base: #6B7C8F; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(200deg) saturate(1.3) brightness(.95); --hero-weight: 300; --hero-track: -.03em;
+  --lumi-msg: rgba(125, 143, 163, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(125, 143, 163, .55);
+  --brand-weight: 300; --brand-track: .01em;
+}
+
+html[data-lumi-theme="fog"][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .home-tile-h, .rh-card h3) { font-weight: 500 !important; }
+html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
+html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
+
+/* On the Island (island.css has the layout). */
+html[data-lumi-theme="fog"][data-surface="island"] {
+  --bg: rgba(32, 40, 51, .97); --text: #EEF2F7; --dim: #CBD5E1; --mute: #A6B4C5; --teal: #A9BDD3; --ice: #DCE6F0; --pink: #C3CEDF; --violet: #B4C1D6; --ink: #17202B;
+  --line: rgba(169, 189, 211, .16); --line-hi: rgba(169, 189, 211, .32);
+  --isl-bg: radial-gradient(90% 45% at 85% 0%, rgba(203, 213, 225, .16), transparent 70%), linear-gradient(180deg, #2B3643, #1F2832); --isl-card: rgba(203, 213, 225, .06); --isl-card-edge: rgba(169, 189, 211, .2); --isl-card-r: 20px;
+  --isl-page: #232D39; --isl-pop: #2E3947; --isl-pop-r: 18px; --isl-tab-r: 999px; --isl-tab-on: rgba(169, 189, 211, .22); --isl-bub: 18px; --isl-bar: 24px; --isl-send: 999px;
+}
