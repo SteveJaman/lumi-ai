@@ -1091,9 +1091,24 @@
     updateTyping();
     if (toBottom) scrollMsgs(true);
   }
+  // Lumi can be too busy to answer (at boot, say): keep asking while connected, or the tab stays
+  // blank. A newer call takes over from an older one; a reconnect starts again by itself.
+  const CHAT_RETRY_MS = 2000;
+  let chatLoad = 0, chatRetry = null;
   async function loadChat() {
+    const mine = ++chatLoad;
+    clearTimeout(chatRetry);
+    if (!$('msgs').childElementCount) $('msgs').append(el('div', 'empty-chat', 'Loading your messages\u2026'));
     let next;
-    try { next = (await req('get_chat', { limit: 40 })).messages; } catch (_) { return; }
+    try {
+      next = (await req('get_chat', { limit: 40 })).messages;
+      if (!Array.isArray(next)) throw new Error('no messages');
+    } catch (_) {
+      if (mine !== chatLoad || !ready) return;
+      chatRetry = setTimeout(loadChat, CHAT_RETRY_MS);
+      return;
+    }
+    if (mine !== chatLoad) return;
     // Once older pages show, what slid off the front of the live list joins them.
     if (older.length) {
       const first = (next.find((x) => x.aid) || {}).aid || Infinity;

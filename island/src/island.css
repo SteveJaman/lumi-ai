@@ -145,7 +145,7 @@ html, body { pointer-events: none; }
 
 /* ── Chat ────────────────────────────────────────────────────── */
 
-.msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 8px; user-select: text; -webkit-user-select: text; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 7px 8px 2px; user-select: text; -webkit-user-select: text; }
 .m { display: flex; gap: 8px; max-width: 92%; }
 .m.user { align-self: flex-end; flex-direction: row-reverse; }
 .m img { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 1.5px solid var(--teal); object-fit: cover; margin-top: 2px; }
