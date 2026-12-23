@@ -38,6 +38,13 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.7.0
+
+- **Sooner answers.** Her first word in a long chat took 0.6 s instead of 2.8 s on our test PC.
+- **Less memory.** Lumi herself uses about 1 GB at rest instead of 2.5 GB.
+- **Steadier games.** She leaves more of the graphics card to a full-screen game, even while she writes.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.7.0.md).
+
 ### New in 1.6.0
 
 - **PC control.** Press Ctrl+Alt+C, say what you need, and Lumi clicks and types in your apps while you watch.
