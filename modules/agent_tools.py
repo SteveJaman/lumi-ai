@@ -171,7 +171,7 @@ _COMMAND_ALLOWLIST = {
 
 # Shell metacharacters. A stray `|` or `&` is the classic vector for "allowed binary, arbitrary
 # second command", so a command with one is an open command.
-MAX_OPEN_COMMAND_CHARS = 3000          # the approval card shows all of it, never a cut-off end
+MAX_COMMAND_CHARS = 2500               # the approval card shows all of it, and cmd.exe can start it encoded
 _SHELL_METACHAR = re.compile(r"[|&;<>`$]|\$\(")
 
 # Commands that are clearly Linux-only and will always fail on Windows.
@@ -678,8 +678,19 @@ class ToolError(Exception):
 # stop writes; reading a token would let an injected instruction leak it.)
 _PRIVATE_DIRS = tuple(
     os.path.normcase(os.path.realpath(os.path.join(DATA_ROOT, name)))
-    for name in ("credentials", "workspace")
+    for name in ("credentials", "workspace", "API", "memories", "browser_profile", "browser_search_profile", "lumi_browser")
 )
+# .env (not .env.example) and saved token files, wherever they are.
+_PRIVATE_NAME_RE = re.compile(r"\.env(?!\.example$)([.:~].*)?$|.*token[^/\\]*\.(txt|json)(\.bak)?$", re.IGNORECASE)
+_PRIVATE_MENTION_RE = re.compile(r"\.env\b(?!\.example)|token\w*\.(txt|json)|data[\\/]+(API|memories)\b", re.IGNORECASE)
+
+
+def is_private(full):
+    """True for a resolved path that holds keys, sign-ins, mail or her memories: agents read web pages, and a
+    page could ask for one."""
+    t = os.path.normcase(full)
+    return (any(t == p or t.startswith(p + os.sep) for p in _PRIVATE_DIRS)
+            or bool(_PRIVATE_NAME_RE.match(os.path.basename(t))))
 _PRIVATE_COMMAND_RE = re.compile(
     r"data[\\/]+(credentials|workspace)|google_token|google_client|microsoft_token",
     re.IGNORECASE,
@@ -769,12 +780,11 @@ def _safe_path(relative_path):
             f"Refusing to access '{raw}' — it resolves to "
             f"a path outside the project workspace."
         )
-    for private in _PRIVATE_DIRS:
-        if t == private or t.startswith(private + os.sep):
-            raise ToolError(
-                f"Refusing to access '{raw}' — it holds account "
-                f"sign-ins or private mail and calendar data."
-            )
+    if is_private(t):
+        raise ToolError(
+            f"Refusing to access '{raw}' — it holds keys, account "
+            f"sign-ins or private mail, calendar or memory data."
+        )
     return target
 
 
@@ -1122,9 +1132,11 @@ def search_files(query, path="."):
     matches = []
     walk = [(os.path.dirname(target), [], [os.path.basename(target)])] if os.path.isfile(target) else os.walk(target)
     for root, dirs, files in walk:
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not is_private(os.path.join(root, d))]
         for fname in files:
             fpath = os.path.join(root, fname)
+            if is_private(fpath) or os.path.islink(fpath) and is_private(os.path.realpath(fpath)):
+                continue
             # Only search text-like files
             ext = os.path.splitext(fname)[1].lower()
             if ext in _DOC_EXTENSIONS or ext == ".bak":
@@ -1181,14 +1193,22 @@ def _is_builtin(cmd):
     return cmd.split(maxsplit=1)[0].strip("\"'").lower() in _SHELL_BUILTINS
 
 
-def is_open_command(command):
-    """True for a program off the everyday list, or a pipe, chain or redirect: allowed, but always asked."""
+def is_open_command(command, terminal=False):
+    """True for a program off the everyday list, or a pipe, chain or redirect: allowed, but always asked.
+    In a terminal PowerShell reads the whole line, so its brackets count for every program there."""
     cmd = str(command or "").strip()
     if not cmd:
         return False
     first = os.path.basename(cmd.split(maxsplit=1)[0].strip("\"'").lower())
     return first not in _COMMAND_ALLOWLIST or first == "type" or (
-        first in _SHELL_BUILTINS and bool(re.search(r"[(){}@]", cmd))) or "\n" in cmd or bool(_SHELL_METACHAR.search(cmd))
+        first in _SHELL_BUILTINS and bool(re.search(r"[(){}@:]", cmd))) or (    # ":" is a drive: env:, HKCU:
+        terminal and bool(re.search(r"[(){}@]", cmd))) or bool(re.search(r"[\r\n]", cmd)) or bool(
+        _PRIVATE_MENTION_RE.search(cmd)) or bool(_SHELL_METACHAR.search(cmd))
+
+
+def command_card(command):
+    """What the approval card shows for a command: all of it, as it runs, every line on its own line."""
+    return re.sub(r"\r\n?", "\n", str(command or "").strip())
 
 
 def _powershell(cmd):
@@ -1200,7 +1220,7 @@ def _powershell(cmd):
 
 
 def _too_long(cmd):
-    if is_open_command(cmd) and len(cmd) > MAX_OPEN_COMMAND_CHARS:
+    if len(cmd) > MAX_COMMAND_CHARS:
         return ("Error: that command is too long to show in full on the approval card. "
                 "Write it to a script file and run the script.")
     return None
@@ -1292,7 +1312,7 @@ def run_in_terminal(command, check_only=False):
     try:
         subprocess.Popen(
             ["cmd", "/c", "start", "", "powershell", "-NoExit"]
-            + (_powershell(cmd)[3:] if is_open_command(cmd) else ["-Command", cmd]),
+            + (_powershell(cmd)[3:] if is_open_command(cmd, terminal=True) else ["-Command", cmd]),
             cwd=WORKSPACE_ROOT,
         )
         return (

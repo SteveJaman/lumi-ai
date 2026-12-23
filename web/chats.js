@@ -489,7 +489,7 @@ export function createChats(deps) {
     if (run.steps.length) h.append(el('span', 'cx-run-count', `${done} of ${run.steps.length} steps`));
     const ctl = el('div', 'cx-run-ctl');
     const duet = (action) => async () => {
-      try { await api('/api/duet', { method: 'POST', body: { action, id: run.id }, csrf: true }); } catch (_) { /* the reload shows it */ }
+      try { await api('/api/duet/action', { method: 'POST', body: { action, id: run.id }, csrf: true }); } catch (_) { /* the reload shows it */ }
       load();
     };
     if (live) ctl.append(button('btn btn-ghost btn-sm', run.status === 'paused' ? 'Resume' : 'Pause', duet(run.status === 'paused' ? 'resume' : 'pause')),

@@ -76,8 +76,8 @@ export function createTeamThinking({ api }) {
       b.setAttribute('aria-label', 'What it was thinking');
       b.addEventListener('scroll', () => { if (b.isConnected && b.clientHeight) { b._bottom = b.scrollTop + b.clientHeight >= b.scrollHeight - 24; b._at = b.scrollTop; } });
       boxes.set(key, b);
-      load(id).catch(() => { /* the next thought, or opening it again, tries again */ });
     }
+    if (!run(id).asked) load(id).catch(() => { /* the next redraw tries again */ });     // also after a reconnect
     fill(b, run(id).sections[section] || []);
     return b;
   }

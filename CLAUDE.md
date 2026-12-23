@@ -146,7 +146,7 @@ on the legacy bounded loop on purpose; do not route it through the harness.
 Switches (environment, read at call time):
 - `LUMI_HARNESS=0` — fall back to the legacy loop (kill switch; default is on).
 - `LUMI_AGENT_YOLO=1` — skip the human approval prompt for `write_file`, `run_command`
-  and `run_in_terminal` while the harness runs (never for Lumi's own code, `edit_file`, or an open command: a program off `_COMMAND_ALLOWLIST` or one with a pipe, chain or redirect, `agent_tools.is_open_command`, which runs in PowerShell and always asks). `PreToolUse` hooks still run first and
+  and `run_in_terminal` while the harness runs (never for Lumi's own code, `edit_file`, or an open command: a program off `_COMMAND_ALLOWLIST` or one with a pipe, chain, redirect, line break (`\r` too), or a drive such as `env:` after `dir`, `agent_tools.is_open_command`; the card shows `command_card`, the whole command; `agent_tools.is_private` keeps `.env`, `data/API`, `data/memories`, token files and browser profiles out of every file tool, which runs in PowerShell and always asks). `PreToolUse` hooks still run first and
   can deny. Email, calendar, finance, desktop and Claude Code tools always ask.
 - `LUMI_HARNESS_MAX_STEPS`, `LUMI_HARNESS_TIME_BUDGET_S` — override the safety cap / budget.
 - `LUMI_TOOL_TIMEOUT_S` (default 120), `LUMI_WEB_TOOL_TIMEOUT_S` (default 60, `web_search`,

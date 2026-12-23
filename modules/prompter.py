@@ -3935,11 +3935,12 @@ class Prompter:
         own_code = False
         if name in ("run_command", "run_in_terminal"):
             # A command that would be refused anyway is refused before anyone is asked.
-            from modules.agent_tools import command_refusal, is_open_command
+            from modules.agent_tools import command_card, command_refusal, is_open_command
             refusal = command_refusal((arguments or {}).get("command", ""), name)
             if refusal:
                 return refusal
-            own_code = is_open_command((arguments or {}).get("command", ""))   # any program, but always asked
+            own_code = is_open_command((arguments or {}).get("command", ""),    # any program, but always asked
+                                       terminal=name == "run_in_terminal")
 
         if name in ("write_file", "edit_file"):
             refusal = write_refusal(name, arguments)      # an edit that can't be made is never asked about
@@ -3956,7 +3957,8 @@ class Prompter:
                 # An approved !auto plan covers read-only commands (autonomous_agent.py).
                 print(f"{GRAY}[auto] {name} covered by the approved plan (read-only){RESET}")
             else:
-                allowed = await self._confirm(name, approval_preview(name, arguments) or arguments)
+                shown = command_card(arguments.get("command")) if name in ("run_command", "run_in_terminal") else None
+                allowed = await self._confirm(name, shown or approval_preview(name, arguments) or arguments)
                 if not allowed:
                     return "The user declined to allow this action."
 

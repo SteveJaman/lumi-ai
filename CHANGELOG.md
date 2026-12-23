@@ -36,6 +36,16 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   who starts from the folders and examples already there; the web is only used for it when you ask. A JSON file with a mistake in it is caught, like Python.
 - `read_file` could hand back another folder's file of the same name when the one asked for didn't exist, so she "read"
   files that were never made. It now says the file isn't there.
+- An approval card for a command shows the command itself, whole, line by line. A hidden carriage return can no longer
+  start a second command without a card in YOLO mode or under an approved plan, `dir env:` asks first, and a command
+  too long to show in full is refused.
+- What the agent team was thinking stays on this PC: task updates sent to every signed-in device now carry only the
+  task's number and status. Pause, Resume and Cancel in the team panel work, and thoughts fill in again after the page
+  reconnects.
+- `.env`, `data/API/`, `data/memories/`, saved token files and her browser profiles can't be read, searched or changed
+  with her file tools any more, so a web page can't talk an agent into fetching a key. A command that names one asks.
+- "Compare Node.js and Deno" or "a list of web/mobile developers" is no longer taken for a change to Lumi's files, a
+  search for another city, date or folder isn't refused as a repeat, and "I couldn't find X, but…" isn't a failed step.
 - The files a request names, with one whole example folder, stay in front of the team for the entire job, and a new folder
   is compared with the ones beside it for missing files and settings.
 - When the team's Checker reported problems, its step counted as failed; it now counts as done.

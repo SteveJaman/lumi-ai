@@ -353,7 +353,10 @@ def decide(tool: str, rules: Optional[dict] = None) -> str:
 # Running one task
 # ----------------------------------------------------------------------------------------------
 # How alike two lookups' words must be to count as the same one.
-SAME_WORDS = {"web_search": 0.7, "recall_memory": 0.7, "search_library": 0.7, "search_files": 1.0}
+SAME_WORDS = {"web_search": 0.7, "recall_memory": 0.7, "search_library": 0.7}
+# Words that don't make it another question. Any other new word does: a different city, month or number.
+_FILLER = frozenset("a an the in on of for to and or at by with from about is are what which best top good great latest "
+                    "current existing example examples list info information details guide official more".split())
 
 
 def _words(text) -> frozenset:
@@ -444,10 +447,12 @@ class Runner:
         if name in SAME_WORDS:
             words = _words((args or {}).get("query"))
             for old in before:
-                if words and len(words & old) / len(words | old) >= SAME_WORDS[name]:
+                if words and not words - old - _FILLER and len(words & old) / len(words | old) >= SAME_WORDS[name]:
                     return ("Refused: you already looked for this and have what it gave. Looking again won't find more. "
                             "Use those results, open one of them, look for something really different, or finish the "
                             "task and say plainly what you couldn't find.")
+        elif name == "search_files" and _short(args, 400) in before:
+            return "Refused: you already searched that folder for exactly this. Use what it gave and take the next step."
         elif name in ("browse_url", "read_file", "list_dir") and before.count(_short(args, 400)) >= 2:
             return "Refused: you've already read this twice. Use what it said and take the next step."
         return None
@@ -574,7 +579,7 @@ def _change_preview(name: str, args: dict) -> tuple:
     args = args if isinstance(args, dict) else {}
     if name == "run_command":
         cmd = str(args.get("command") or "")
-        return agent_tools.command_refusal(cmd), cmd
+        return agent_tools.command_refusal(cmd), agent_tools.command_card(cmd)
     refusal = agent_tools.write_refusal(name, args)
     if refusal:
         return refusal, ""
@@ -729,6 +734,10 @@ class DuetAgent(Module):
 
     # -- surfacing --
     def _event(self, kind: str, data):
+        """Every signed-in client hears that a task moved on (phones too), so only which one and its status:
+        the row holds the chat, the results and what the team was thinking."""
+        if isinstance(data, dict) and "goal" in data:
+            data = {k: data.get(k) for k in ("id", "status", "kind", "chat_id")}
         b = getattr(self.signals, "broadcast_event", None)
         if callable(b):
             try:

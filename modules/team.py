@@ -110,7 +110,7 @@ _CHANGE = re.compile(r"\b(make|creat\w*|add|writ\w*|chang\w*|edit\w*|fix\w*|upda
                      r"remov\w*|improv\w*)\b", re.I)
 # "I cannot access ...": the step wasn't done, whatever its status says
 _COULD_NOT = re.compile(r"^\W*(?:I(?:['’]m| am) (?:unable|not able)|I (?:can(?:not|['’]t)|could(?: not|n['’]t)|was unable)|unable to)\b"
-                        r"[^.\n]{0,80}\b(?:access|open|read|edit|writ|complet|reach|load|modif|creat|chang)", re.I)
+                        r"\s+(?:\w+ly\s+)?(?:to\s+)?(?:\w+ly\s+)?(?:access|open|read|edit|writ|complet|reach|load|modif|creat|chang|finish)", re.I)
 _LEAD = {"the", "a", "an", "this", "that", "both", "for", "in", "at", "if", "on", "and", "your", "our"}
 # words that say what kind of place or thing it is: alone they don't identify one
 _KIND = {"park", "city", "national", "state", "county", "trail", "mountain", "lake", "center", "museum", "library",
@@ -284,9 +284,10 @@ def _makes(agent: dict) -> bool:
 
 
 # "a new theme for Lumi", "your code": her own project without a path
-_OWN = re.compile(r"\b(?:project|lumi(?:['’]s)?|your(?: own)?)\b[^.\n]{0,40}\b(?:themes?|web ?(?:app|page|ui)|code|modules?|css|"
+_OWN = re.compile(r"\b(?:lumi(?:['’]s)?|your(?: own)?)\b[^.\n]{0,40}\b(?:themes?|web ?(?:app|page|ui)|code|modules?|css|"
                   r"source|repo)\b|\b(?:themes?|web ?(?:app|page|ui)|code|modules?|css)\b[^.\n]{0,25}\b(?:for|of|in) "
-                  r"(?:the )?(?:project )?(?:lumi|project)\b", re.I)
+                  r"(?:the )?(?:project )?lumi\b", re.I)
+_ASKS = re.compile(r"\W*(?:explain|describe|tell me|summari[sz]e|what|why|how|where|when|who)\b", re.I)
 # the request itself wants the web
 _WANTS_WEB = re.compile(r"https?://|\b(?:search|look\w*|find|check|browse|research)\b[^.\n]{0,40}\b(?:web(?! ?(?:app|page|ui)|/)|online|"
                         r"internet)\b|\b(?:online|on the (?:web|internet)|google)\b", re.I)
@@ -390,10 +391,22 @@ def _json_keys(path: str) -> set:
 
 def changes_files(text: str) -> bool:
     """The request asks to change something in Lumi's folder, by path or as part of her project."""
+    text = text or ""
+    named = any(_is_ours(m.group(0).rstrip(".")) for m in _PATH.finditer(text))
+    return (named or bool(_OWN.search(text) and not _ASKS.match(text))) and bool(_CHANGE.search(text))
+
+
+def _is_ours(path: str) -> bool:
+    """A file or folder in Lumi's own folder, there already or about to be made beside others
+    ("web/themes/fog/"). "web/mobile" and "Node.js" are neither."""
     from modules.agent_tools import WORKSPACE_ROOT
-    named = any(m.group(1) is None or os.path.isdir(os.path.join(WORKSPACE_ROOT, m.group(1)))
-                for m in _PATH.finditer(text or ""))
-    return (named or bool(_OWN.search(text or ""))) and bool(_CHANGE.search(text or ""))
+    here = lambda *p: os.path.exists(os.path.join(WORKSPACE_ROOT, *p))
+    if "/" not in path:
+        return any(here(d, path) for d in ("", "modules", "web"))
+    folder = path.rstrip("/").rpartition("/")[0]
+    if not here(path.split("/")[0]):
+        return False
+    return path.count("/") >= 2 or here(path) or bool(re.search(r"\.\w+$", path)) and here(folder)
 
 
 class TeamRunner(Runner):

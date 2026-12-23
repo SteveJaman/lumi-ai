@@ -110,7 +110,7 @@ def test_any_program_or_pipe_runs_but_is_an_open_command():
                                      "echo hi > a.txt", "echo $(whoami)", "echo `whoami`", "git log\nffmpeg")))
     if os.name == "nt":
         assert run_command("'b','a' | Sort-Object").split() == ["Exit", "code", "0", "a", "b"]
-        assert "def test_any_program" in run_command("type tests/test_agent_tools.py")
+        assert "Tests for the filesystem sandbox" in run_command("type tests/test_agent_tools.py")
 
 
 def test_open_commands_always_ask_even_in_yolo_or_a_plan(monkeypatch):
@@ -125,16 +125,25 @@ def test_open_commands_always_ask_even_in_yolo_or_a_plan(monkeypatch):
         return None, True                                   # even with a standing rule
 
     async def confirm(name, args, **k):
-        asked.append(args["command"])
+        asked.append(args)                                  # the card shows the command itself
         return False
     p._policy_gate, p._confirm = gate, confirm
     p._harness_yolo_active = lambda: True
     p._plan_preapproved = lambda *a: True
     p._snapshot_before_write = lambda *a: None
     monkeypatch.setattr(P, "execute_tool", lambda n, a, s: ran.append(a["command"]) or "ok")
-    for cmd in ("ffmpeg -version", "git log | more", "git status"):
+    for cmd in ("ffmpeg -version", "git log | more", "echo hi\rWrite-Output SECOND", "dir env:", "git status"):
         asyncio.run(p._run_tool_checked("run_command", {"command": cmd}))
-    assert asked == ["ffmpeg -version", "git log | more"] and ran == ["git status"]
+    assert asked == ["ffmpeg -version", "git log | more", "echo hi\nWrite-Output SECOND", "dir env:"]
+    assert ran == ["git status"]
+
+
+def test_a_card_never_hides_part_of_a_command():
+    from modules.agent_tools import command_refusal, is_open_command
+    from modules.harness.subagents import command_is_read_only
+    assert "too long" in command_refusal('python -c "x=1,' + " " * 4200 + 'print(1)"')
+    assert is_open_command("git status (Remove-Item x)", terminal=True) and not is_open_command('git commit -m "a (b)"')
+    assert not command_is_read_only("git status\rRemove-Item x") and command_is_read_only("git status\ngit log")
 
 
 def test_a_missing_file_is_never_swapped_for_another_folders(tmp_path, monkeypatch):
@@ -145,3 +154,29 @@ def test_a_missing_file_is_never_swapped_for_another_folders(tmp_path, monkeypat
     with pytest.raises(at.ToolError, match="doesn't exist"):
         at.read_file("web/themes/ocean/style.css")
     assert "arena" in at.read_file("arena/style.css") and "arena" in at.read_file("style.css")     # still found by name
+
+
+def test_keys_and_tokens_are_never_read_or_found(tmp_path, monkeypatch):
+    from modules import agent_tools as at
+    monkeypatch.setattr(at, "WORKSPACE_ROOT", str(tmp_path))
+    for rel in (".env", ".env.bak", "data/vts_lux_token.txt", "sub/.env.local"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("API_KEY=secret", encoding="utf-8")
+        with pytest.raises(at.ToolError):
+            at.read_file(rel)
+    for rel in (".env.example", "tokenizer.py", "docs/token.md"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("API_KEY=your-key", encoding="utf-8")
+        assert "your-key" in at.read_file(rel)
+    found = at.search_files("API_KEY=")
+    assert "your-key" in found and "secret" not in found
+
+
+def test_private_folders_are_refused_and_a_command_naming_one_asks():
+    from modules import agent_tools as at
+    for rel in ("data/API/Fish_Audio_Key", "data/memories/sdk_token.txt", "web/../.env"):
+        with pytest.raises(at.ToolError):
+            at._safe_path(rel)
+    assert at.is_open_command("git diff --no-index .env x") and not at.is_open_command("git diff .env.example")

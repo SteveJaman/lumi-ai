@@ -70,7 +70,7 @@ def command_is_read_only(command):
     cmd = str(command or "")
     if re.search(r"(?<![<>=-])>(?!=)|\btee\b|`|\$\(", cmd):
         return False
-    segments = [s for s in re.split(r"&&|\|\||;|\|", cmd) if s.strip()]
+    segments = [s for s in re.split(r"&&|\|\||[;|\r\n]", cmd) if s.strip()]
     return bool(segments) and all(_READ_ONLY_CMD.match(s) for s in segments)
 
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sqlite3
 import time
 from types import SimpleNamespace
@@ -822,3 +823,56 @@ def test_a_no_to_a_command_does_not_stop_the_missing_parts_check(store, agent, m
         team.start(sig, C.create(sig, team=True)["id"], "make web/a.css blue")
         agent.run_task(store.next_queued())
         assert len(made) == runs_made
+
+
+def test_what_every_client_hears_holds_no_thoughts_or_chat(store, agent):
+    heard = []
+    agent.signals = SimpleNamespace(broadcast_event=lambda name, data: heard.append(json.dumps(data)))
+    tid = store.add("a private goal", kind="team")["id"]
+    store.update(tid, team=json.dumps({"context": "the chat", "thoughts": {"1": [{"text": "SECRET THOUGHT"}]}}))
+    agent._event("finished", store.get(tid))
+    assert f'"id": {tid}' in heard[0] and not any(w in heard[0] for w in ("SECRET", "the chat", "private goal"))
+
+
+def test_the_team_panel_posts_to_a_route_that_exists():
+    js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "chats.js"), encoding="utf-8").read()
+    assert "'/api/duet/action', { method: 'POST'" in js and "'/api/duet', { method: 'POST'" not in js
+
+
+@pytest.mark.parametrize("text", [
+    "Update me on the news about data/privacy laws", "Create a list of web/mobile developers in Atlanta",
+    "Make a comparison of Node.js and Deno", "Write a tutorial about package.json",
+    "Create a site/venue checklist for my event", "Make a tests/quizzes schedule for finals",
+    "Write a summary of the project source material",
+    "Create a presentation about the project, with a colour theme for the slides",
+    "Explain how your code handles memory and make it simple"])
+def test_ordinary_requests_are_not_file_jobs(text):
+    assert not team.changes_files(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Fix team.py", "Create web/themes/fog/theme.json", "make a new folder web/themes/fog/", "add tests/test_new.py",
+    "Update README.md", "Can you change the code in Lumi's web page?"])
+def test_requests_about_her_files_are_file_jobs(text):
+    assert team.changes_files(text)
+
+
+def test_another_city_or_folder_is_another_search(store):
+    r = duet_agent.Runner(store, {"id": 1}, None, None, None, None)
+    for first, second in (("cheap flights from Atlanta to Boston March 3", "cheap flights from Atlanta to Denver March 3"),
+                          ("weather in Paris France on December 24 2026", "weather in Paris France on December 25 2026")):
+        r._remember("web_search", {"query": first})
+        assert r._repeats("web_search", {"query": second}) is None
+        assert r._repeats("web_search", {"query": "the best " + first})
+    r._remember("search_files", {"query": "def run", "path": "modules"})
+    assert r._repeats("search_files", {"query": "def run", "path": "scripts"}) is None
+    assert r._repeats("search_files", {"query": "def run", "path": "modules"})
+
+
+def test_only_a_step_that_was_not_done_counts_as_failed():
+    for text in ("I cannot access the file.", "I'm unable to directly open that page", "I couldn't complete this step",
+                 "I was unable to successfully edit web/app.js"):
+        assert team._COULD_NOT.search(text), text
+    for text in ("I couldn't find a sushi place that is open after 10 pm on Sunday, but Umi Sushi closes at 9:30.",
+                 "I could not find an official page, so read this as unconfirmed: entry is $12."):
+        assert not team._COULD_NOT.search(text), text
