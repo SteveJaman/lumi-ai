@@ -301,12 +301,16 @@ def test_team_settings_are_cleaned():
     cfg = team.clean_config({"off": ["coder", "x"], "custom": [
         {"name": "Travel Agent", "job": "Plan trips", "web": 1}, {"name": "Writer", "job": "taken"}, {"name": ""}]})
     assert cfg == {"off": ["coder"], "custom": [{"id": "travel_agent", "name": "Travel Agent", "job": "Plan trips",
-                                                 "web": True}]}
+                                                 "web": True, "code": False}]}
     ro = team.roster(cfg)
-    assert "coder" not in ro and ro["travel_agent"]["tools"] == duet_agent.TOOL_NAMES
+    assert "coder" not in ro and ro["travel_agent"]["tools"] == duet_agent.TOOL_NAMES + duet_agent.FILE_TOOLS
     assert team.roster({"off": list(team.ROLES)})                         # never an empty team
-    for role in team.roster().values():                                   # read only, all of them
-        assert set(role["tools"]) <= set(duet_agent.TOOL_NAMES)
+    change = set(duet_agent.CHANGE_TOOLS)                                 # only the coder changes files
+    assert {k: set(r["tools"]) & change for k, r in team.roster().items() if set(r["tools"]) & change} == {
+        "coder": change, "checker": {"run_command"}}
+    mine = team.roster({"custom": [{"name": "Builder", "job": "build", "code": True}]})["builder"]
+    assert change <= set(mine["tools"]) and "web_search" not in mine["tools"]
+    assert all(duet_agent.protected(t) for t in change)                   # no standing rule can wave them through
 
 
 class _Call:
@@ -483,3 +487,338 @@ def test_wired_into_lumi():
     assert "chats.install_island(self.signals)" in p and 'startswith("!chat ")' in p
     assert "group_chat.lead(self.signals" in p and "group_chat.follow(self.signals" in p
     assert "chats.register(r, self)" in open("modules/socketIO.py", encoding="utf-8").read()
+
+
+# ----- what the team thinks -----------------------------------------------------------------------
+def test_the_teams_thinking_is_shown_kept_and_not_handed_on(store, agent, monkeypatch, tmp_path):
+    sig = Sig()
+    agent.signals, agent.tasks_dir = sig, str(tmp_path)
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "find ramen")
+    replies = [("hm, plan it", _resp('{"steps": [{"id": 1, "agent": "researcher", "task": "find ramen"},'
+                                     '{"id": 2, "agent": "writer", "task": "write it", "needs": [1]}]}')),
+               ("I should search", _resp(calls=[("web_search", {"query": "ramen"})])),
+               ("got it", _resp(calls=[("task_complete", {"id": 1, "result": "Ramen Ya, $14."})])),
+               ("keep it short", _resp("Go to Ramen Ya.")),
+               ("lead with the place", _resp("Ramen Ya is your place."))]
+    prompts, sent = [], []
+
+    def chat(messages, tools, on_thinking=None, on_start=None):
+        prompts.append(json.dumps(messages))
+        thought, reply = replies.pop(0)
+        on_start()
+        on_thinking("dropped: a reply to you came first")
+        on_start()                                                        # begun again
+        for piece in thought.split(" "):
+            on_thinking(piece + " ")
+        live = team.thoughts(run_id)
+        assert any(i.get("live") for items in live.values() for i in items)
+        return reply
+    chat.thinks = True
+    run_id = store.next_queued()["id"]
+    monkeypatch.setattr(team, "_send", sent.append)
+    monkeypatch.setattr(agent, "_chat_fn", lambda: chat)
+    monkeypatch.setattr(agent, "_tool_fn", lambda tid: lambda name, args: "1. Ramen Ya, $14 bowl")
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    agent.run_task(store.next_queued())
+
+    got = team.thoughts(run_id)
+    assert list(got) == ["plan", "1", "2", "answer"] and run_id not in team._live
+    assert [(i["kind"], i["text"]) for i in got["1"]] == [
+        ("think", "I should search"), ("tool", "Searched the web for ramen"), ("think", "got it")]
+    assert not any("live" in i for items in got.values() for i in items)
+    assert not any("I should search" in p or "plan it" in p for p in prompts)       # nobody else reads them
+    assert team.latest(ch["id"])["thought"] == ["1", "2", "answer", "plan"]
+    assert sent[-1]["section"] == "answer" and sent[-1]["item"]["text"] == "lead with the place"
+    last = sig.history[-1]
+    assert last["team_task"] == run_id and "lead with the place" not in json.dumps(last)
+    assert [(s["name"], s["result"]) for s in team.step_results(run_id)] == [
+        ("Researcher", "Ramen Ya, $14."), ("Writer", "Go to Ramen Ya.")]
+    assert team.thoughts(9999) is None
+
+
+def test_a_checker_that_reports_problems_has_done_its_step(store, agent, monkeypatch, tmp_path):
+    sig = Sig()
+    agent.signals, agent.tasks_dir = sig, str(tmp_path)
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "check this price")
+    replies = [_resp('{"steps": [{"id": 1, "agent": "checker", "task": "check it"}]}'),
+               _resp(calls=[("web_search", {"query": "price"})]),
+               _resp(calls=[("task_fail", {"id": 1, "reason": "The price is wrong: it is $5."})]),
+               _resp("It costs $5.")]
+    monkeypatch.setattr(agent, "_chat_fn", lambda: lambda messages, tools: replies.pop(0))
+    monkeypatch.setattr(agent, "_tool_fn", lambda tid: lambda name, args: "Entry: $5")
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    agent.run_task(store.next_queued())
+    step = team.latest(ch["id"])["steps"][0]
+    assert step["status"] == "done" and "it is $5" in step["result"]
+
+
+def test_thinking_streams_from_ollama_and_follows_the_level(store, agent, monkeypatch):
+    from modules import llm_providers, thinking_level
+    lines = [{"message": {"thinking": "let me "}}, {"message": {"thinking": "see"}}, {"message": {"content": "42"}},
+             {"done": True, "done_reason": "stop"}]
+    posted = []
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def raise_for_status(self): pass
+        def iter_lines(self): return iter(json.dumps(x).encode() for x in lines)
+        def json(self): return {"message": {"content": "42"}}
+    monkeypatch.setattr(llm_providers.requests, "post", lambda url, json=None, **k: posted.append(json) or R())
+    monkeypatch.setattr(llm_providers.OllamaClient, "capabilities", lambda self, m: None)
+    heard, begun = [], []
+    monkeypatch.setattr(thinking_level, "get", lambda: "medium")
+    r = agent._chat_fn()([{"role": "user", "content": "x"}], None, on_thinking=heard.append, on_start=lambda: begun.append(1))
+    assert (r.content, r.thinking, "".join(heard), begun) == ("42", "let me see", "let me see", [1])
+    assert posted[-1]["think"] is True and posted[-1]["stream"] is True
+    agent.current = 7
+    agent._cancel.add(7)
+    with pytest.raises(duet_agent.Cancelled):                             # Cancel doesn't wait for the thought to end
+        agent._chat_fn()([{"role": "user", "content": "x"}], None, on_thinking=heard.append, on_start=lambda: None)
+    agent.current = None
+    monkeypatch.setattr(thinking_level, "get", lambda: "low")
+    agent._chat_fn()([{"role": "user", "content": "x"}], None, on_thinking=heard.append, on_start=lambda: None)
+    assert posted[-1]["think"] is False
+
+
+# ----- files and commands -------------------------------------------------------------------------
+def _coder_run(store, agent, monkeypatch, tmp_path, calls, answers, role="coder"):
+    from modules import agent_tools, prompter as P
+    ws = tmp_path / "ws"
+    (ws / "web").mkdir(parents=True)
+    (ws / "web" / "a.css").write_text("a { color: red }\n", encoding="utf-8")
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(ws))
+    sig = Sig()
+    agent.signals, agent.tasks_dir = sig, str(tmp_path / "tasks")
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "make it blue")
+    replies = [_resp(json.dumps({"steps": [{"id": 1, "agent": role, "task": "make it blue"}]})),
+               *[_resp(calls=[c]) for c in calls],
+               _resp(calls=[("task_complete", {"id": 1, "result": "Finished."})]), _resp("Finished.")]
+    seen, cards = [], []
+
+    def chat(messages, tools):
+        seen.append(json.dumps(messages))
+        return replies.pop(0)
+    p = P.Prompter.__new__(P.Prompter)
+    p.signals = SimpleNamespace(history=[])
+
+    async def gate(*a):
+        return None, False
+    p._policy_gate, p._snapshot_before_write = gate, lambda *a: None
+
+    async def read(name, args):
+        return agent_tools.execute_tool(name, args, None)
+    p._dispatch_tool_call = read
+    agent.prompter = p
+    monkeypatch.setattr(agent, "_chat_fn", lambda: chat)
+    monkeypatch.setattr(agent, "_approve", lambda tool, text: cards.append((tool, text)) or answers.pop(0))
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    agent.run_task(store.next_queued())
+    return ws, cards, seen
+
+
+EDIT = ("edit_file", {"path": "web/a.css", "old_string": "red", "new_string": "blue"})
+
+
+def test_the_coder_reads_and_changes_a_file_after_its_card(store, agent, monkeypatch, tmp_path):
+    ws, cards, seen = _coder_run(store, agent, monkeypatch, tmp_path,
+                                 [("read_file", {"path": "web/a.css"}), EDIT], ["approve"])
+    assert (ws / "web" / "a.css").read_text(encoding="utf-8") == "a { color: blue }\n"
+    assert len(cards) == 1 and "-a { color: red }" in cards[0][1] and "+a { color: blue }" in cards[0][1]
+    assert any("color: red" in s for s in seen)                           # reading didn't ask
+
+
+def test_a_no_leaves_the_file_and_is_not_asked_again(store, agent, monkeypatch, tmp_path):
+    again = ("write_file", {"path": "web/a.css", "content": "blue"})
+    ws, cards, seen = _coder_run(store, agent, monkeypatch, tmp_path, [EDIT, again], ["decline"])
+    assert (ws / "web" / "a.css").read_text(encoding="utf-8") == "a { color: red }\n" and len(cards) == 1
+    assert any("already said no" in s for s in seen)
+
+
+def test_what_stays_locked_is_refused_without_a_card(store, agent, monkeypatch, tmp_path):
+    ws, cards, seen = _coder_run(store, agent, monkeypatch, tmp_path, [
+        ("write_file", {"path": "modules/prompter.py", "content": "x"}),
+        ("write_file", {"path": "data/hooks/x.py", "content": "x"}),
+        ("run_command", {"command": "rm -rf web"})], [])
+    assert cards == [] and not (ws / "modules").exists() and (ws / "web" / "a.css").exists()
+
+
+def test_a_researcher_cannot_change_files(store, agent, monkeypatch, tmp_path):
+    ws, cards, _ = _coder_run(store, agent, monkeypatch, tmp_path, [EDIT], [], role="researcher")
+    assert cards == [] and "red" in (ws / "web" / "a.css").read_text(encoding="utf-8")
+
+
+def test_a_file_opened_as_a_web_page_points_to_read_file():
+    from modules import lumi_browser
+    with pytest.raises(lumi_browser.BrowserError, match="read_file"):
+        lumi_browser.normalize_url("web/themes/index.json")
+    assert lumi_browser.normalize_url("example.com/web/themes") == "https://example.com/web/themes"
+
+
+# ----- not going round in circles, and no made-up results -------------------------------------------
+def test_the_same_lookup_in_other_words_is_refused(store):
+    r = duet_agent.Runner(store, {"id": 1}, None, None, None, None)
+    r._remember("web_search", {"query": "lumi web app themes index.json midnight default idol arena"})
+    assert "already looked" in r._repeats("web_search", {"query": "Lumi web app themes index.json existing midnight default idol arena"})
+    assert r._repeats("web_search", {"query": "css contrast rules"}) is None
+    for _ in range(2):
+        assert r._repeats("read_file", {"path": "a.css"}) is None
+        r._remember("read_file", {"path": "a.css"})
+    assert "already read" in r._repeats("read_file", {"path": "a.css"})
+    r._remember("edit_file", {"path": "a.css"})                           # it changed: reading it again is right
+    assert r._repeats("read_file", {"path": "a.css"}) is None
+
+
+def test_which_requests_change_files():
+    assert team.changes_files("Fix the typo in web/app.js") and team.changes_files("add a theme in web/themes/")
+    assert not team.changes_files("Make a plan for the trip and/or the budget")
+    assert not team.changes_files("What does web/app.js do?")
+    assert not team.changes_files("make a summary of https://example.com/web/page")
+
+
+def test_a_broken_json_file_is_caught(tmp_path, monkeypatch):
+    from modules import agent_tools
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+    assert "not valid JSON" in agent_tools.write_file("web/a.json", '{"a": }')
+    assert "WARNING" not in agent_tools.write_file("web/a.json", '{"a": 1}')
+    assert "would break" in agent_tools.write_refusal("edit_file", {"path": "web/a.json", "old_string": "1", "new_string": "1,,"})
+
+
+def _file_team(store, agent, monkeypatch, tmp_path, plan, runs, asks):
+    """A team run on "make web/a.css blue" whose agents' runs are scripted: (text, ok, files it wrote)."""
+    from modules import agent_tools
+    (tmp_path / "web").mkdir()
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+    sig = Sig()
+    agent.signals = sig
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "make web/a.css blue")
+    prompts, asked = [], []
+
+    async def run_goal(self, prompt, system, names, tag=""):
+        prompts.append(prompt)
+        text, ok, wrote = runs.pop(0)
+        self.changed += wrote
+        return {"ok": ok, "text": text, "reason": "task_complete" if ok else "task_failed", "steps": 1}
+
+    def ask(self, system, prompt):
+        asked.append(prompt)
+        return plan if len(asked) == 1 else asks.pop(0)
+    monkeypatch.setattr(team.TeamRunner, "run_goal", run_goal)
+    monkeypatch.setattr(team.TeamRunner, "_ask", ask)
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    agent.run_task(store.next_queued())
+    return team.latest(ch["id"]), prompts, asked, sig.history[-1]["content"]
+
+
+CODER_PLAN = json.dumps({"steps": [{"id": 1, "agent": "coder", "task": "make it"}]})
+
+
+def test_a_coder_that_changed_nothing_is_sent_back_and_never_called_done(store, agent, monkeypatch, tmp_path):
+    run, prompts, asked, answer = _file_team(store, agent, monkeypatch, tmp_path, CODER_PLAN,
+                                             [("The files have been created.", True, [])] * 2, ["Files created!"])
+    assert len(prompts) == 2 and "stopped too early" in prompts[1]
+    assert run["steps"][0]["status"] == "failed" and "No file was changed" in asked[-1]
+    assert answer.endswith("No files were changed.")
+
+
+def test_what_the_checker_finds_goes_back_to_the_coder_once(store, agent, monkeypatch, tmp_path):
+    plan = json.dumps({"steps": [{"id": 1, "agent": "coder", "task": "make it"},
+                                 {"id": 2, "agent": "checker", "task": "check it", "needs": [1]}]})
+    run, prompts, asked, answer = _file_team(store, agent, monkeypatch, tmp_path, plan, [
+        ("Made it.", True, ["web/a.css"]), ("PROBLEMS\n- it is red", True, []), ("Fixed.", True, [])], ["It's blue now."])
+    assert [s["name"] for s in run["steps"]] == ["Coder", "Checker", "Coder"]
+    assert "it is red" in prompts[2] and all(s["status"] == "done" for s in run["steps"])
+    assert "- `web/a.css`" in answer
+
+
+def test_a_checker_that_passes_ends_it(store, agent, monkeypatch, tmp_path):
+    plan = json.dumps({"steps": [{"id": 1, "agent": "coder", "task": "make it"},
+                                 {"id": 2, "agent": "checker", "task": "check it", "needs": [1]}]})
+    run, prompts, _, _ = _file_team(store, agent, monkeypatch, tmp_path, plan,
+                                    [("Made it.", True, ["web/a.css"]), ("**PASS** all good", True, [])], ["Done."])
+    assert len(prompts) == 2
+
+
+def test_a_plan_with_nobody_to_write_gets_a_coder(store, agent, monkeypatch, tmp_path):
+    plan = json.dumps({"steps": [{"id": 1, "agent": "researcher", "task": "read it"}]})
+    run, *_ = _file_team(store, agent, monkeypatch, tmp_path, plan,
+                         [("Made it.", True, ["web/a.css"]), ("PASS", True, [])], ["Done."])
+    assert [s["name"] for s in run["steps"]] == ["Coder", "Checker"]
+
+
+def test_project_work_starts_from_the_folder_and_stays_off_the_web(store, agent, monkeypatch, tmp_path):
+    from modules import agent_tools
+    (tmp_path / "web" / "themes" / "cafe").mkdir(parents=True)
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+    assert team.changes_files("Make one extra theme for Project Lumi") and team.changes_files("add a button to your web app")
+    assert not team.changes_files("write a poem for Lumi") and not team.changes_files("find a good restaurant and make a plan")
+    offered = []
+
+    async def run_goal(self, prompt, system, names, tag=""):
+        offered.append((system, names))
+        self.changed.append(f"web/themes/fog/{len(offered)}")
+        return {"ok": True, "text": "PASS", "reason": "task_complete", "steps": 1}
+    monkeypatch.setattr(team.TeamRunner, "run_goal", run_goal)
+    monkeypatch.setattr(team.TeamRunner, "_ask", lambda self, s, p: "Done.")
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    sig = agent.signals = Sig()
+    for goal, web in (("Make one extra theme for Project Lumi", False),
+                      ("Search the web for colour ideas, then make a theme for Project Lumi", True)):
+        offered.clear()
+        team.start(sig, C.create(sig, team=True)["id"], goal)
+        agent.run_task(store.next_queued())
+        assert offered and "web/themes/: cafe/" in offered[0][0]
+        assert any("web_search" in names for _, names in offered) is web
+
+
+def test_the_example_files_stay_in_front_of_the_coder(tmp_path, monkeypatch):
+    from modules import agent_tools
+    monkeypatch.setattr(agent_tools, "WORKSPACE_ROOT", str(tmp_path))
+    for t in ("cafe", "idol"):
+        (tmp_path / "web" / "themes" / t).mkdir(parents=True)
+        for f in ("style.css", "theme.json"):
+            (tmp_path / "web" / "themes" / t / f).write_text(f"{t} {f}", encoding="utf-8")
+    refs = team.reference_files("make a theme in web/themes/<id>/ like web/themes/idol/style.css")
+    assert "idol style.css" in refs and "idol theme.json" in refs and "cafe" not in refs
+    assert "cafe style.css" in team.reference_files("make a new theme for Lumi")
+    (tmp_path / "web" / "themes" / "fog").mkdir()
+    (tmp_path / "web" / "themes" / "fog" / "theme.json").write_text("{}", encoding="utf-8")
+    assert team.missing_beside(["web/themes/fog/theme.json"]) == "web/themes/fog/: style.css"
+    assert team.missing_beside(["web/themes/cafe/theme.json"]) == ""      # it was there before
+    for t in ("cafe", "idol"):
+        (tmp_path / "web" / "themes" / t / "theme.json").write_text('{"id": 1, "palette": {"bg": 1}}', encoding="utf-8")
+    (tmp_path / "web" / "themes" / "fog" / "style.css").write_text("x", encoding="utf-8")
+    (tmp_path / "web" / "themes" / "fog" / "theme.json").write_text('{"id": 1, "palette": {"back": 1}}', encoding="utf-8")
+    lacks = team.missing_beside(["web/themes/fog/theme.json", "web/themes/fog/style.css"])
+    assert lacks == "web/themes/fog/theme.json without these settings: palette.bg"
+
+
+def test_reading_again_is_fine_once_the_window_was_trimmed(store):
+    r = duet_agent.Runner(store, {"id": 1}, None, None, None, None)
+    r.harness = SimpleNamespace(compactor=SimpleNamespace(compactions=0))
+    for _ in range(2):
+        r._remember("read_file", {"path": "a.css"})
+    assert r._repeats("read_file", {"path": "a.css"})
+    r.harness.compactor.compactions = 1
+    assert r._repeats("read_file", {"path": "a.css"}) is None
+
+
+def test_a_no_to_a_command_does_not_stop_the_missing_parts_check(store, agent, monkeypatch, tmp_path):
+    for no, runs_made in (({"del x.bak": "run_command"}, 2), ({"web/a.css": "write_file"}, 1)):
+        made = []
+
+        async def run_goal(self, prompt, system, names, tag=""):
+            made.append(prompt)
+            self.declined = no
+            return {"ok": True, "text": "Done.", "reason": "task_complete", "steps": 1}
+        monkeypatch.setattr(team.TeamRunner, "run_goal", run_goal)
+        monkeypatch.setattr(team.TeamRunner, "_ask", lambda self, s, p: CODER_PLAN)
+        monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+        sig = agent.signals = Sig()
+        team.start(sig, C.create(sig, team=True)["id"], "make web/a.css blue")
+        agent.run_task(store.next_queued())
+        assert len(made) == runs_made

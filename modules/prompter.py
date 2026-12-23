@@ -3578,6 +3578,19 @@ class Prompter:
         except Exception as e:
             print(f"{GRAY}[journal] could not snapshot {full}: {e}{RESET}")
 
+    async def run_approved_change(self, name, arguments):
+        """A file change or command from the agent team that you approved on its card (duet_agent.Runner asks,
+        since it runs on its own thread). The policy gate, the undo copy and the deadline are the same as here."""
+        refusal, _ = await self._policy_gate(name, arguments)
+        if refusal:
+            return refusal
+        self._snapshot_before_write(name, arguments)
+        try:
+            return await _TimedLoop(asyncio.get_running_loop(), name, tool_timeout_s(name)).run_in_executor(
+                None, execute_tool, name, arguments, self.signals)
+        except ToolTimeout as e:
+            return f"Error: {e}."
+
     async def _run_tool(self, name, arguments):
         # A call the user already declined in this harness turn is not asked again: the retry would
         # pop a second approval card (declines count for nothing in the hook registry until the 2nd).
@@ -3919,14 +3932,15 @@ class Prompter:
 
         print(f"\n{GRAY}[Lumi wants to use tool: {name}({arguments})]{RESET}")
 
+        own_code = False
         if name in ("run_command", "run_in_terminal"):
             # A command that would be refused anyway is refused before anyone is asked.
-            from modules.agent_tools import command_refusal
+            from modules.agent_tools import command_refusal, is_open_command
             refusal = command_refusal((arguments or {}).get("command", ""), name)
             if refusal:
                 return refusal
+            own_code = is_open_command((arguments or {}).get("command", ""))   # any program, but always asked
 
-        own_code = False
         if name in ("write_file", "edit_file"):
             refusal = write_refusal(name, arguments)      # an edit that can't be made is never asked about
             if refusal:
@@ -3938,7 +3952,7 @@ class Prompter:
                 # LUMI_AGENT_YOLO=1 inside a harness run: the harness's PreToolUse
                 # hooks (data/hooks/, e.g. block_rm_rf) already vetted this call.
                 print(f"{YELLOW}[YOLO] auto-approved {name} (PreToolUse hooks passed){RESET}")
-            elif self._plan_preapproved(name, arguments):
+            elif not own_code and self._plan_preapproved(name, arguments):
                 # An approved !auto plan covers read-only commands (autonomous_agent.py).
                 print(f"{GRAY}[auto] {name} covered by the approved plan (read-only){RESET}")
             else:

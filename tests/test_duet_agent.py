@@ -417,3 +417,13 @@ def test_web_and_island_wire_the_drawer():
         assert msg in js
     assert "duet_agent.register(r, self)" in open("modules/socketIO.py", encoding="utf-8").read()
     assert "duet_agent.install_island()" in open("modules/prompter.py", encoding="utf-8").read()
+
+
+def test_project_work_uses_the_coding_model(monkeypatch):
+    from modules.harness import config
+    monkeypatch.setattr(config, "daily_models", lambda: ["day:1"])
+    monkeypatch.setattr(config, "coding_models", lambda: ["gone:1", "code:1"])
+    from modules import duet_agent
+    assert duet_agent.pick_model(["day:1", "code:1"])[0] == "day:1"
+    from modules import duet_agent
+    assert duet_agent.pick_model(["day:1", "code:1"], coding=True)[0] == "code:1"

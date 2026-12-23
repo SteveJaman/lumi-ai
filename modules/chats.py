@@ -668,6 +668,25 @@ def register(router, server) -> None:
         return web.json_response({"ok": True, "message": msg,
                                   **await loop.run_in_executor(None, payload, local)})
 
+    async def get_thinking(request):
+        """What a team run's agents thought (modules/team.py), on this PC only."""
+        if not server._current_user(request):
+            return _json_error(401, "Not logged in.")
+        if not server._is_local(request):
+            return _json_error(403, "That can only be seen on this PC.")
+        from modules import team
+        try:
+            tid = int(request.query.get("id", ""))
+        except ValueError:
+            return _json_error(400, "id must be a run's number.")
+        got = await asyncio.get_running_loop().run_in_executor(None, team.thoughts, tid)
+        if got is None:
+            return _json_error(404, "That run isn't kept any more.")
+        return web.json_response({"id": tid, "thoughts": got, "steps": team.step_results(tid)})
+
+    from modules import team as team_mod
+    team_mod.on_thought(lambda p: server._emit_room_threadsafe("host", "team_thought", p))
+    router.add_get("/api/chats/thinking", get_thinking)
     router.add_get("/api/chats", get_list)
     router.add_post("/api/chats", post_action)
 

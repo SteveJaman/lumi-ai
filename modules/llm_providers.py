@@ -326,6 +326,7 @@ class LLMResponse:
     provider: str = "ollama"
     model: str = ""
     latency_ms: int = 0
+    thinking: str = ""             # what it thought before the answer, when it was asked to think
 
     def as_ollama_json(self) -> Dict[str, Any]:
         msg: Dict[str, Any] = {"content": self.content}
@@ -754,12 +755,12 @@ class OllamaClient(LLMClient):
         return caps
 
     def chat(self, messages, tools=None, think=None, options=None,
-             keep_alive=None, model="", on_text=None, timeout=None):
+             keep_alive=None, model="", on_text=None, timeout=None, on_thinking=None):
         timeout = timeout or self.timeout          # per call: agent turns wait longer (LUMI.md)
         payload: Dict[str, Any] = {
             "model": model,
             "messages": self.notes_in_place(model, self._convert_messages(messages)),
-            "stream": on_text is not None,
+            "stream": on_text is not None or on_thinking is not None,
         }
         caps = self.capabilities(model) if (tools or think) else None
         if tools and caps is not None and "tools" not in caps:
@@ -786,7 +787,7 @@ class OllamaClient(LLMClient):
             payload["options"] = options
 
         t0 = time.time()
-        if on_text is None:
+        if not payload["stream"]:
             r = requests.post(f"{self.base_url}/api/chat",
                               json=payload, timeout=timeout)
             r.raise_for_status()
@@ -796,8 +797,9 @@ class OllamaClient(LLMClient):
             # arrives, then build the same response a non-streamed call
             # returns (the final chunk carries the stats). on_text
             # returning False stops the reply there: closing the
-            # connection makes Ollama stop generating.
-            parts, calls, data = [], [], {}
+            # connection makes Ollama stop generating. on_thinking gets the
+            # thinking that comes before it the same way.
+            parts, thought, calls, data = [], [], [], {}
             dropped = ""
             with requests.post(f"{self.base_url}/api/chat", json=payload,
                                timeout=timeout, stream=True) as r:
@@ -808,10 +810,16 @@ class OllamaClient(LLMClient):
                             continue
                         chunk = json.loads(line)
                         msg = chunk.get("message") or {}
+                        thinks = msg.get("thinking") or ""
+                        if thinks:
+                            thought.append(thinks)
+                            if on_thinking is not None and on_thinking(thinks) is False:
+                                data = {"done_reason": "stopped"}
+                                break
                         piece = msg.get("content") or ""
                         if piece:
                             parts.append(piece)
-                            if on_text(piece) is False:
+                            if on_text is not None and on_text(piece) is False:
                                 data = {"done_reason": "stopped"}
                                 break
                         calls.extend(msg.get("tool_calls") or [])
@@ -833,7 +841,7 @@ class OllamaClient(LLMClient):
                 parts.append(STREAM_DROPPED_NOTE)
                 data = {"done_reason": "dropped"}
             data["message"] = {"role": "assistant", "content": "".join(parts),
-                               "tool_calls": calls}
+                               "tool_calls": calls, "thinking": "".join(thought)}
         latency = int((time.time() - t0) * 1000)
 
         msg = data.get("message", {}) or {}
@@ -864,6 +872,7 @@ class OllamaClient(LLMClient):
         return LLMResponse(
             content=content, tool_calls=tcs, raw=data,
             provider="ollama", model=model, latency_ms=latency,
+            thinking=(msg.get("thinking") or "").strip(),
         )
 
 
@@ -1089,6 +1098,7 @@ class OpenAICompatClient(LLMClient):
         return LLMResponse(
             content=content, tool_calls=tcs, raw=data,
             provider=self.provider, model=model, latency_ms=latency,
+            thinking=str(msg.get("reasoning_content") or msg.get("reasoning") or "").strip(),
         )
 
 
@@ -1385,9 +1395,10 @@ def invalidate_client_cache():
 # Public entry point
 # ===============================================================
 def chat_sync(model_spec, messages, tools=None, think=None,
-              options=None, keep_alive=None, on_text=None, timeout=None) -> LLMResponse:
+              options=None, keep_alive=None, on_text=None, timeout=None, on_thinking=None) -> LLMResponse:
     """on_text, if given, receives the reply as it's written. Ollama
     streams it; other providers deliver it in one piece at the end.
+    on_thinking receives the model's thinking the same way (with think=True); returning False stops the call.
     timeout (seconds) overrides an Ollama client's default for this call."""
     provider_id, model = parse_model_spec(model_spec)
     if provider_id == "anthropic" and model.lower() == "auto":
@@ -1399,6 +1410,8 @@ def chat_sync(model_spec, messages, tools=None, think=None,
         return resp
     client = get_client(provider_id)
     extra = {"timeout": timeout} if timeout and isinstance(client, OllamaClient) else {}
+    if on_thinking is not None and isinstance(client, OllamaClient):
+        extra["on_thinking"] = on_thinking
     if on_text is not None and isinstance(client, OllamaClient):
         return client.chat(
             messages, tools=tools, think=think, options=options,
@@ -1408,6 +1421,8 @@ def chat_sync(model_spec, messages, tools=None, think=None,
         messages, tools=tools, think=think,
         options=options, keep_alive=keep_alive, model=model, **extra,
     )
+    if on_thinking is not None and resp.thinking and not isinstance(client, OllamaClient):
+        on_thinking(resp.thinking)
     if on_text is not None and resp.content:
         on_text(resp.content)
     return resp

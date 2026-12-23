@@ -8,6 +8,7 @@
  *
  * Everything goes through GET/POST /api/chats. A phone gets the list and may open or start a chat;
  * the server says so by leaving out `roles`, and the controls that would be refused aren't drawn. */
+import { createTeamThinking } from './team_thinking.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -60,6 +61,8 @@ export function createChats(deps) {
   let sideList = null;          // the sidebar's list
   let head = null, panel = null;
   let hidRun = 0;               // a finished run you closed the panel of
+  const thinking = createTeamThinking({ api });
+  const rowOpen = new Map();    // panel rows you opened or closed yourself: 'run:row' -> open
   let timer = 0;
 
   const active = () => (data ? data.chats.find((c) => c.active) : null) || null;
@@ -68,6 +71,7 @@ export function createChats(deps) {
 
   async function load() {
     try { data = await api('/api/chats'); } catch (_) { return; }
+    document.documentElement.toggleAttribute('data-this-pc', local());     // the team's thoughts stay on this PC
     draw();
   }
   function soon() { clearTimeout(timer); timer = setTimeout(load, 200); }
@@ -472,13 +476,13 @@ export function createChats(deps) {
     if (!panel || !panel.isConnected) return;
     const run = data && data.run;
     const live = run && LIVE.includes(run.status);
-    panel.hidden = !run || (!live && (run.id === hidRun || !(active() || {}).team));
+    // A finished run is its answer in the chat, with the agents' thoughts folded above it (thinkingFor).
+    panel.hidden = !run || run.status === 'done' || (!live && (run.id === hidRun || !(active() || {}).team));
     if (panel.hidden) { panel.replaceChildren(); return; }
-    const wasOpen = new Set([...panel.querySelectorAll('details[open]')].map((d) => d.dataset.id));
     const h = el('div', 'cx-run-head');
     const done = run.steps.filter((s) => s.status === 'done').length;
     const word = run.status === 'paused' ? 'Paused' : live ? (run.waiting ? `Waiting: ${run.waiting}` : PHASE[run.phase] || 'Working')
-      : run.status === 'done' ? 'Team finished' : run.status === 'cancelled' ? 'Cancelled' : 'Stopped';
+      : run.status === 'cancelled' ? 'Cancelled' : 'Stopped';
     const t = el('div', 'cx-run-title', word);
     t.setAttribute('role', 'status');
     h.append(t);
@@ -493,21 +497,36 @@ export function createChats(deps) {
     else ctl.append(button('btn btn-ghost btn-sm', 'Close', () => { hidRun = run.id; drawPanel(); }));
     h.append(ctl);
     const list = el('ol', 'cx-steps');
-    for (const s of run.steps) {
+    // Lumi plans and answers; the steps in between are her agents'. The row at work shows its thoughts.
+    const has = new Set(run.thought || []);
+    const at = (phase) => (live && run.phase === phase ? 'running' : 'done');
+    const rows = run.steps.map((s) => ({ ...s, key: String(s.id) }));
+    if (has.has('plan') || (live && run.phase === 'planning')) rows.unshift({ key: 'plan', name: 'Lumi', task: 'Plans the work', status: at('planning') });
+    if (has.has('answer') || (live && run.phase === 'answering')) rows.push({ key: 'answer', name: 'Lumi', task: 'Writes the answer', status: at('answering') });
+    for (const s of rows) {
       const li = el('li', 'cx-step');
       li.dataset.status = s.status;
       const line = el('div', 'cx-step-line');
       line.append(el('span', 'cx-dot'), el('b', '', s.name), el('span', 'cx-step-task', s.task),
         el('span', 'cx-step-state', s.seconds ? `${STEP_WORD[s.status]}, ${Math.round(s.seconds)} s` : STEP_WORD[s.status] || ''));
-      if (s.result) {
-        const d = el('details'); d.dataset.id = String(s.id); d.open = wasOpen.has(String(s.id));
+      const thinks = has.has(s.key) || (live && s.status === 'running');
+      if (s.result || thinks) {
+        const d = el('details'), key = `${run.id}:${s.key}`;
+        d.open = rowOpen.has(key) ? rowOpen.get(key) : live && s.status === 'running';
         const sum = el('summary'); sum.append(line);
-        d.append(sum, el('p', 'cx-step-result', s.result));
+        sum.addEventListener('click', () => rowOpen.set(key, !d.open));
+        d.append(sum);
+        if (thinks) d.append(thinking.box(run.id, s.key));
+        if (s.result) d.append(el('p', 'cx-step-result', s.result));
+        d.addEventListener('toggle', () => thinking.settle());
         li.append(d);
       } else li.append(line);
       list.append(li);
     }
+    const top = (panel.querySelector('.cx-steps') || {}).scrollTop || 0;
     panel.replaceChildren(h, list);
+    list.scrollTop = top;
+    thinking.settle();
   }
 
   // ── Projects page ──
@@ -578,7 +597,7 @@ export function createChats(deps) {
     field(side, 'Instructions', about, 'Followed in every chat of this project.');
     const set = el('fieldset', 'cx-team-set');
     set.append(el('legend', 'cx-field-label', 'Agent team'),
-      el('p', 'cx-hint', 'The orchestrator splits a job between these. They can read and search, never write files, run commands or send anything.'));
+      el('p', 'cx-hint', 'The orchestrator splits a job between these. They can search, and read the files in Lumi’s folder. The Coder can also change files and run commands: you approve each one first.'));
     const off = new Set((p.team && p.team.off) || []);
     for (const r of data.roles) {
       const l = el('label', 'cx-agent');
@@ -596,10 +615,12 @@ export function createChats(deps) {
       j.placeholder = 'What this agent does'; j.setAttribute('aria-label', 'What this agent does');
       const l = el('label', 'cx-check'); const web = el('input'); web.type = 'checkbox'; web.checked = !!a.web;
       l.append(web, el('span', '', 'Can search the web'));
+      const l2 = el('label', 'cx-check'); const code = el('input'); code.type = 'checkbox'; code.checked = !!a.code;
+      l2.append(code, el('span', '', 'Can change files and run commands (asks you first)'));
       const foot = el('div', 'cx-own-foot');
       foot.append(l, button('btn btn-ghost btn-sm', 'Remove', () => { w.remove(); add.disabled = false; }));
-      w.append(n, j, foot);
-      w.read = () => ({ name: n.value, job: j.value, web: web.checked });
+      w.append(n, j, l2, foot);
+      w.read = () => ({ name: n.value, job: j.value, web: web.checked, code: code.checked });
       mine.append(w);
       add.disabled = mine.childElementCount >= 6;
       return n;
@@ -649,6 +670,7 @@ export function createChats(deps) {
   function listen(sock) {
     if (!sock) return;
     sock.on('chats_update', soon);
+    thinking.listen(sock);
     sock.on('duet_update', () => { if (data && data.roles && (active() || {}).team) soon(); });
     sock.on('connect', soon);
   }
@@ -656,6 +678,8 @@ export function createChats(deps) {
   return {
     mountSidebar, search, mountHead, renderProjects, listen, newChat, load, draw,
     active, activeId: () => (data ? data.active : null),
+    /** The team's thoughts, folded, for the answer of run `id`. */
+    thinkingFor: (id) => thinking.forMessage(id),
     /** True when what you send in the open chat goes to the agent team. */
     teamOn: () => local() && !!(active() || {}).team,
     run: async (text) => { const res = await act({ action: 'run', text }); hidRun = 0; return res; },

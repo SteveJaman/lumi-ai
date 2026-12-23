@@ -169,7 +169,13 @@ def in_background(chat: Callable) -> Callable:
                     stopped.append(1)
                     return False
 
-            resp = chat(*args, **kw) if n == BACKGROUND_TRIES - 1 else chat(*args, on_text=go_on, **kw)
+            if n == BACKGROUND_TRIES - 1:
+                resp = chat(*args, **kw)
+            else:
+                mine = dict(kw, on_text=go_on)
+                if kw.get("on_thinking"):                  # it stops while thinking too, not only while writing
+                    mine["on_thinking"] = lambda p: go_on(p) if gov.answering() else kw["on_thinking"](p)
+                resp = chat(*args, **mine)
             if not stopped:
                 return resp
         return resp

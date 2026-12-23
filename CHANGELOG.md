@@ -10,14 +10,35 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Lumi can code: in agent mode she reads long files in parts, changes one passage at a time (`edit_file`), makes new
   files and runs the tests, in her own `modules/` and `web/` too. Every change to her own code asks first and the card
   shows the diff. An edit that can't apply or would break a Python file is turned down before you're asked. The approval
-  gate, the money and PC-control code, secrets, state, hooks, the SDK and the installer stay locked. Team and
-  background agents stay read only.
+  gate, the money and PC-control code, secrets, state, hooks, the SDK and the installer stay locked.
+- The agent team works on files: every agent that looks things up can read Lumi's folder, and the Coder (and your own
+  agents, if you tick it) can make and change files and run commands. Each change and command shows its card first, with
+  the diff; one you said no to isn't asked again. Plain background tasks stay read only.
 - `scripts/perf_code.py` grades her on real edit jobs.
+- See what the agent team thinks: while it works, the panel in the chat shows each agent's thoughts as they are written
+  and what it searched and read in between, and the finished answer keeps them folded above it. On this PC only, never
+  on the phone. Thinking level low turns it off and is faster.
 
 ### Changed
+- Lumi can run any program in agent mode, with pipes and chains, instead of a fixed list. Anything outside the old list
+  runs in PowerShell and always shows its card, even in YOLO mode.
 - Coding turns use `qwen3.5:9b` with a 16K window (was `qwen2.5-coder:14b` at 4K).
 - The Island's Quick Claude tab is now Claude: a Claude / Codex switch in the same tab, with the Claude-only controls
   (Code/Chat, Edit, model, claude.ai) hidden while Codex is chosen.
+
+### Fixed
+- A path such as `web/themes/index.json` was opened as a web page and refused as "a private network"; she is now told it
+  is a file and to read it.
+- The agent team no longer goes round in circles or makes results up: a search repeated in other words is refused, a step
+  that says it couldn't do its job counts as failed, a Coder that stops with nothing changed is sent back once, what the
+  Checker finds goes back to the Coder once, and the list of changed files under the answer comes from what was really
+  written. A request about her own project goes straight to the Coder,
+  who starts from the folders and examples already there; the web is only used for it when you ask. A JSON file with a mistake in it is caught, like Python.
+- `read_file` could hand back another folder's file of the same name when the one asked for didn't exist, so she "read"
+  files that were never made. It now says the file isn't there.
+- The files a request names, with one whole example folder, stay in front of the team for the entire job, and a new folder
+  is compared with the ones beside it for missing files and settings.
+- When the team's Checker reported problems, its step counted as failed; it now counts as done.
 
 ## [1.7.0] - 2026-12-22
 

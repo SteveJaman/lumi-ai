@@ -183,4 +183,4 @@ def test_edit_file_is_wired_behind_approval_and_out_of_yolo_and_always_allow(ws)
 def test_read_only_helpers_do_not_get_edit_file():
     from modules import duet_agent, team
     assert "edit_file" not in duet_agent.TOOL_NAMES
-    assert all("edit_file" not in role.get("tools", ()) for role in team.ROLES.values())
+    assert [k for k, role in team.ROLES.items() if "edit_file" in role["tools"]] == ["coder"]

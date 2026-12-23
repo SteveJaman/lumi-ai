@@ -48,13 +48,17 @@ READ_ONLY = frozenset({
     "search_files", "calculate", "run_trade_scanner",
 })
 # Can never be set to allow: they write, run things or reach other people.
-_PROTECTED = re.compile(r"write|run_command|run_in_terminal|send|mail|message|post|reply|"
+_PROTECTED = re.compile(r"write|edit|run_command|run_in_terminal|send|mail|message|post|reply|"
                         r"calendar|event|trade|order|buy|sell|pay|transfer|delete|desktop|"
                         r"claude|click|type", re.I)
 # What a Duet task is offered (the harness adds its task_* tools).
 TOOL_NAMES = ("web_search", "browse_url", "browser_read", "browser_scroll", "browser_back",
               "recall_memory", "search_library")
 REPORT_TOOL = "save_report"
+# Lumi's own folder, for the agent team (modules/team.py): reading runs freely, changing a file or running a
+# command shows its card every time (CHANGE_TOOLS are protected, so no standing rule can allow them).
+FILE_TOOLS = ("read_file", "list_dir", "search_files")
+CHANGE_TOOLS = ("edit_file", "write_file", "run_command")
 APPROVAL_TIMEOUT_S = 15 * 60
 # Background research only reads, and the harness doesn't count reading as progress: give it
 # more room before "stagnant", with a step cap and a time budget that doesn't count waiting.
@@ -63,6 +67,7 @@ MAX_STEPS = 40
 TIME_BUDGET_S = 30 * 60
 POLL_S = 3.0
 KEEP_ALIVE = "2m"
+THINKING_ANSWER_TOKENS = 6144          # the answer after a thought; the thought has its own room (llm_providers.THINK_ROOM)
 
 SYSTEM_PROMPT = (
     "You are Lumi, working on a background task for {host} while they're away. Work through it "
@@ -347,6 +352,14 @@ def decide(tool: str, rules: Optional[dict] = None) -> str:
 # ----------------------------------------------------------------------------------------------
 # Running one task
 # ----------------------------------------------------------------------------------------------
+# How alike two lookups' words must be to count as the same one.
+SAME_WORDS = {"web_search": 0.7, "recall_memory": 0.7, "search_library": 0.7, "search_files": 1.0}
+
+
+def _words(text) -> frozenset:
+    return frozenset(re.findall(r"\w+", str(text or "").lower()))
+
+
 class Cancelled(Exception):
     pass
 
@@ -365,8 +378,8 @@ def _host() -> str:
         return "the user"
 
 
-def pick_model(installed: Optional[list] = None) -> tuple:
-    """(model, num_ctx) from LUMI.md: the first installed daily model, else the agent model."""
+def pick_model(installed: Optional[list] = None, coding: bool = False) -> tuple:
+    """(model, num_ctx) from LUMI.md: the first installed daily (or coding) model, else the agent model."""
     from modules.harness import config
     if installed is None:
         try:
@@ -374,11 +387,11 @@ def pick_model(installed: Optional[list] = None) -> tuple:
             installed = model_tiers.installed_names()
         except Exception:
             installed = []
-    names = list(config.daily_models())
+    names = list(config.coding_models() if coding else config.daily_models())
     have = set(installed or [])
     model = next((m for m in names if m in have or f"{m}:latest" in have), None)
     model = model or (names[0] if names and not have else config.agent_model())
-    return model, config.tier_num_ctx("daily")
+    return model, config.tier_num_ctx("coding" if coding else "daily")
 
 
 class Runner:
@@ -396,6 +409,10 @@ class Runner:
         self.gate = gate                     # blocks while paused / gaming / busy; raises Cancelled
         self.on_event = on_event or (lambda kind, data: None)
         self.tasks_dir = tasks_dir
+        self.offered = TOOL_NAMES            # what this run may call; a team run sets it per agent
+        self.declined = {}                   # files and commands you said no to -> the tool: not asked again
+        self.harness, self.trimmed = None, 0
+        self.done_calls = {}                 # what this run already looked up, so it doesn't go round in circles
         self.waited = 0.0                    # seconds spent paused (not counted in the budget)
 
     def _wait(self):
@@ -416,22 +433,62 @@ class Runner:
             result = f"{result}\n\n[{_host()} steered this task: " + " / ".join(notes) + "]"
         return result
 
+    # -- going round in circles: a small model repeats a search with a word changed until it runs out of steps --
+    def _repeats(self, name: str, args: dict) -> Optional[str]:
+        trimmed = getattr(getattr(self.harness, "compactor", None), "compactions", 0)
+        if trimmed != self.trimmed:                       # the window was cut: what those files said is gone
+            self.trimmed = trimmed
+            for k in ("read_file", "list_dir"):
+                self.done_calls.pop(k, None)
+        before = self.done_calls.get(name, [])
+        if name in SAME_WORDS:
+            words = _words((args or {}).get("query"))
+            for old in before:
+                if words and len(words & old) / len(words | old) >= SAME_WORDS[name]:
+                    return ("Refused: you already looked for this and have what it gave. Looking again won't find more. "
+                            "Use those results, open one of them, look for something really different, or finish the "
+                            "task and say plainly what you couldn't find.")
+        elif name in ("browse_url", "read_file", "list_dir") and before.count(_short(args, 400)) >= 2:
+            return "Refused: you've already read this twice. Use what it said and take the next step."
+        return None
+
+    def _remember(self, name: str, args: dict) -> None:
+        if name in ("edit_file", "write_file", "run_command"):     # files may have changed: reading them again is fine
+            for k in ("read_file", "list_dir", "search_files"):
+                self.done_calls.pop(k, None)
+        self.done_calls.setdefault(name, []).append(
+            _words((args or {}).get("query")) if name in SAME_WORDS else _short(args, 400))
+
     async def dispatch(self, name: str, args: dict):
         self._wait()
         tid = self.task["id"]
         decision = decide(name, self.store.rules())
-        if name not in TOOL_NAMES and name != REPORT_TOOL:
+        if name not in self.offered and name != REPORT_TOOL:
             decision = DENY                  # nothing outside the offered tools, whatever she writes
         if decision == DENY:
             self.store.log_step(tid, "tool", name, args, DENY, "blocked by a standing rule", ok=False)
             return self._with_steer(f"Refused: {name} isn't allowed in background tasks.")
+        again = self._repeats(name, args)
+        if again:
+            self.store.log_step(tid, "tool", name, args, decision, _short(again, 300), ok=False)
+            return self._with_steer(again)
         if decision == ASK:
+            target = str((args or {}).get("path") or (args or {}).get("command") or "")
             preview = f"Background task #{tid}: {name}\n{_short(args, 600)}"
+            if name in CHANGE_TOOLS:
+                refusal, preview = _change_preview(name, args)
+                if target in self.declined:
+                    refusal = f"Refused: {_host()} already said no to this. Do something else."
+                if refusal:                  # one that can't be made is never asked about
+                    self.store.log_step(tid, "tool", name, args, ASK, _short(refusal, 300), ok=False)
+                    return self._with_steer(refusal)
             self.on_event("approval", {"task": tid, "tool": name})
             answer = self.approve_fn(name, preview)
             if answer != "approve":
                 why = "declined" if answer == "decline" else "no answer"
                 self.store.log_step(tid, "tool", name, args, ASK, f"not approved ({why})", ok=False)
+                if target:
+                    self.declined[target] = name
                 return self._with_steer(f"Refused: {_host()} didn't approve {name} ({why}). "
                                         "Put what you have in task_complete instead.")
         try:
@@ -445,6 +502,8 @@ class Runner:
             result = f"Error: {type(e).__name__}: {e}"
         ok = not result.lower().startswith(("error", "refused"))
         self.store.log_step(tid, "tool", name, args, decision, _short(result, 300), ok=ok)
+        if ok:
+            self._remember(name, args)
         self.on_event("step", {"task": tid, "tool": name, "args": _short(args, 120), "ok": ok})
         return self._with_steer(result)
 
@@ -459,6 +518,7 @@ class Runner:
     async def run_goal(self, goal: str, system: str, names, tag: str, report: bool = False) -> dict:
         """One harness run with its own task list and only the tools in `names`. A plain task is one
         of these; a team run (modules/team.py) is one per subagent that needs tools."""
+        self.offered, self.done_calls = tuple(names), {}
         from modules.harness.loop import AgentHarness
         from modules.harness.tasks import TaskStore
         dag = os.path.join(self.tasks_dir, "duet", f"{tag}.json")
@@ -472,10 +532,11 @@ class Runner:
             recover, failed = None, None
         harness = AgentHarness(self.chat, self.dispatch, tools=self.tool_schemas(names),
                                store=TaskStore(dag), recover_fn=recover, failure_fn=failed,
-                               mutating_tools={REPORT_TOOL}, tasks_dir=self.tasks_dir,
+                               mutating_tools={REPORT_TOOL, *CHANGE_TOOLS}, tasks_dir=self.tasks_dir,
                                session_id=f"duet{tag}-{time.strftime('%H%M%S')}",
                                stagnation_cycles=STAGNATION_CYCLES, max_safety_steps=MAX_STEPS,
                                time_budget_s=TIME_BUDGET_S, clock=self.clock)
+        self.harness, self.trimmed = harness, 0
         if report:
             harness.add_native_tool(SAVE_REPORT_SCHEMA, lambda a: self._report_call(a), mutating=True)
         res = await harness.run(goal, [{"role": "system", "content": system}])
@@ -504,7 +565,21 @@ class Runner:
         except Exception:
             pass
         by_name = {t.get("function", {}).get("name"): t for t in all_tools}
-        return [by_name[n] for n in names if n in TOOL_NAMES and n in by_name]
+        return [by_name[n] for n in names if n in TOOL_NAMES + FILE_TOOLS + CHANGE_TOOLS and n in by_name]
+
+
+def _change_preview(name: str, args: dict) -> tuple:
+    """(why it can't be done or None, the whole of what the card shows) for a file change or a command."""
+    from modules import agent_tools
+    args = args if isinstance(args, dict) else {}
+    if name == "run_command":
+        cmd = str(args.get("command") or "")
+        return agent_tools.command_refusal(cmd), cmd
+    refusal = agent_tools.write_refusal(name, args)
+    if refusal:
+        return refusal, ""
+    preview = agent_tools.approval_preview(name, args) or f"New file {args.get('path')}\n{args.get('content') or ''}"
+    return None, preview if len(preview) <= 4000 else preview[:4000] + "\n... (truncated)"
 
 
 def save_report(task_id: int, args: dict, folder: str = None) -> str:
@@ -676,16 +751,33 @@ class DuetAgent(Module):
             pass
 
     # -- the model and tools from Lumi --
-    def _chat_fn(self):
+    def _chat_fn(self, coding: bool = False):
         from modules import llm_providers
         from modules.harness import config
-        model, num_ctx = pick_model()
+        model, num_ctx = pick_model(coding=coding)
         timeout = config.agent_timeout_s()
 
-        def chat(messages, tools):
-            return llm_providers.chat_sync(model, messages, tools=tools, think=False,
-                                           options={"num_ctx": num_ctx, "temperature": 0.4},
-                                           keep_alive=KEEP_ALIVE, timeout=timeout)
+        def chat(messages, tools, on_thinking=None, on_start=None):
+            """on_thinking gets the model's thinking as it comes, on_start is called when it begins (again, if a
+            reply to you interrupted it). Thinking level low means no thinking here either."""
+            options = {"num_ctx": num_ctx, "temperature": 0.4}
+            from modules import resource_governor, thinking_level
+            if on_thinking is None or thinking_level.get() == "low":
+                return llm_providers.chat_sync(model, messages, tools=tools, think=False, options=options,
+                                               keep_alive=KEEP_ALIVE, timeout=timeout)
+
+            def heard(piece):
+                if self.current in self._cancel or getattr(self.signals, "terminate", False):
+                    raise Cancelled()                      # a long thought doesn't hold up Cancel
+                return on_thinking(piece)
+
+            def once(**kw):
+                on_start()
+                return llm_providers.chat_sync(model, messages, tools=tools, think=True, keep_alive=KEEP_ALIVE,
+                                               options={**options, "num_predict": THINKING_ANSWER_TOKENS},
+                                               timeout=timeout, **kw)
+            return resource_governor.in_background(once)(on_thinking=heard)
+        chat.thinks = True
         return chat
 
     def _tool_fn(self, tid: int):
@@ -694,6 +786,8 @@ class DuetAgent(Module):
                 return save_report(tid, args)
             if self.prompter is None:
                 return "Error: Lumi's tools aren't ready yet."
+            if name in CHANGE_TOOLS:                       # only reached after the card (Runner.dispatch)
+                return self.prompter.run_approved_change(name, args)
             return self.prompter._dispatch_tool_call(name, args)
         return run
 
@@ -704,17 +798,19 @@ class DuetAgent(Module):
 
     def run_task(self, task: dict, runner_cls=None):
         tid = task["id"]
+        coding = False
         if runner_cls is None:
             runner_cls = Runner
             if task.get("kind") == "team":
                 from modules import team
                 runner_cls = team.TeamRunner
+                coding = team.changes_files(task["goal"])       # one model for the whole run: no reloads between agents
         self.current = tid
         self.store.update(tid, status="running", started=time.time(), error=None)
         self._event("started", self.store.get(tid))
         self._notice(tid, "running", "Working on it")
         _browser_guard(GUARD_REASON)
-        runner = runner_cls(self.store, task, self._chat_fn(), self._tool_fn(tid), self._approve,
+        runner = runner_cls(self.store, task, self._chat_fn(coding) if coding else self._chat_fn(), self._tool_fn(tid), self._approve,
                             self._gate_for(tid), on_event=lambda k, d: self._on_step(tid, k, d),
                             tasks_dir=self.tasks_dir)
         try:

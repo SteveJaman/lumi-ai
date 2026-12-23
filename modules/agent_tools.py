@@ -16,6 +16,7 @@ import difflib
 import os
 import re
 import io
+import json
 import sys
 import base64
 import shutil
@@ -135,12 +136,10 @@ _TEXT_EXTENSIONS = {
 # ===============================================================
 # COMMAND ALLOWLIST (Phase 9.4)
 # ---------------------------------------------------------------
-# run_command and run_in_terminal only execute commands whose
-# first token appears in this set. Everything else is refused at
-# the tool layer before the y/n confirm prompt even appears.
-#
-# If you need a new tool, add its binary name here. This is the
-# single point of trust for shell execution.
+# Everyday programs, run directly (no shell). Anything else, and any
+# command with a pipe, a chain or a redirect, is an "open" command
+# (is_open_command): it runs in PowerShell, and the approval card is
+# shown for it every time, whatever YOLO, a plan or a rule says.
 # ===============================================================
 _COMMAND_ALLOWLIST = {
     # Python ecosystem
@@ -170,10 +169,9 @@ _COMMAND_ALLOWLIST = {
     "ls", "cat", "grep", "find", "head", "tail", "wc",
 }
 
-# Shell metacharacters that are refused unless the command is
-# entirely within the allowlist AND has no pipes/redirects/chains.
-# A stray `|` or `&` is the classic vector for "allowed binary,
-# arbitrary second command."
+# Shell metacharacters. A stray `|` or `&` is the classic vector for "allowed binary, arbitrary
+# second command", so a command with one is an open command.
+MAX_OPEN_COMMAND_CHARS = 3000          # the approval card shows all of it, never a cut-off end
 _SHELL_METACHAR = re.compile(r"[|&;<>`$]|\$\(")
 
 # Commands that are clearly Linux-only and will always fail on Windows.
@@ -363,12 +361,8 @@ TOOL_SCHEMAS = [
         "function": {
             "name": "run_command",
             "description": (
-                "Run a shell command inside the workspace and CAPTURE its "
-                "output (stdout + stderr) back to you. Use this whenever "
-                "you need to see what a command produced — running tests, "
-                "checking output, debugging, verifying a script works. The "
-                "result comes back to you so you can read it and continue. "
-                "This always requires the user's explicit confirmation."
+                "Run a command in the workspace and get its output back: tests, checks, scripts. "
+                "Any installed program, pipes and chains work (PowerShell); the user confirms it first."
             ),
             "parameters": {
                 "type": "object",
@@ -789,6 +783,15 @@ def _find_file_in_workspace(filename):
     Returns the absolute path if found, or None."""
     filename = filename.strip().strip("'\"").replace("\\", "/")
     target_name = os.path.basename(filename).lower()
+    folder = os.path.dirname(filename).strip("./").lower()
+    if folder:                             # "ocean/style.css" is never some other folder's style.css
+        for root, dirs, files in os.walk(WORKSPACE_ROOT):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            if ("/" + os.path.relpath(root, WORKSPACE_ROOT).replace("\\", "/").lower()).endswith("/" + folder):
+                for fname in files:
+                    if fname.lower() == target_name:
+                        return os.path.join(root, fname)
+        return None
 
     # Pass 1: try common locations first (fast).
     # "data/library" is where user-supplied documents live after the
@@ -885,8 +888,7 @@ def read_file(path, start_line=None):
             target = found
         else:
             raise ToolError(
-                f"No such file: '{original_path}'. "
-                f"(Also searched the workspace by filename.)"
+                f"No such file: '{original_path}'. It doesn't exist (yet)."
             )
 
     rel = os.path.relpath(target, WORKSPACE_ROOT)
@@ -995,7 +997,13 @@ def _read_text(target, rel):
 
 
 def _syntax_error(rel, text):
-    """Why this Python text can't run, or "" (other file types are not checked)."""
+    """Why this Python can't run or this JSON can't be read, or "" (other file types are not checked)."""
+    if rel.lower().endswith(".json"):
+        try:
+            json.loads(text)
+            return ""
+        except ValueError as e:
+            return f"not valid JSON: {e}"
     if not rel.lower().endswith((".py", ".pyw")):
         return ""
     try:
@@ -1151,7 +1159,7 @@ WEB_TOOLS_HINT = (" To look something up online, call web_search (then browse_ur
 
 def command_refusal(command, tool="run_command"):
     """The error run_command / run_in_terminal would give without running anything
-    (Linux-only, not allowlisted, private data, shell metacharacters), else None. The
+    (Linux-only, private data, too long for the card), else None. The
     approval gate asks this first, so the user is never asked about a doomed command."""
     if not command or not str(command).strip():
         return "No command given."
@@ -1164,6 +1172,38 @@ def command_refusal(command, tool="run_command"):
     if _WEB_FETCH_COMMAND.search(str(command)):
         out += WEB_TOOLS_HINT
     return out
+
+
+_SHELL_BUILTINS = {"type", "dir", "echo"}                 # no program of their own: PowerShell runs them
+
+
+def _is_builtin(cmd):
+    return cmd.split(maxsplit=1)[0].strip("\"'").lower() in _SHELL_BUILTINS
+
+
+def is_open_command(command):
+    """True for a program off the everyday list, or a pipe, chain or redirect: allowed, but always asked."""
+    cmd = str(command or "").strip()
+    if not cmd:
+        return False
+    first = os.path.basename(cmd.split(maxsplit=1)[0].strip("\"'").lower())
+    return first not in _COMMAND_ALLOWLIST or first == "type" or (
+        first in _SHELL_BUILTINS and bool(re.search(r"[(){}@]", cmd))) or "\n" in cmd or bool(_SHELL_METACHAR.search(cmd))
+
+
+def _powershell(cmd):
+    """argv for an open command. Encoded, so nothing between here and PowerShell reads it differently from the card."""
+    import base64
+    exe = "powershell" if os.name == "nt" else "pwsh"
+    script = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " + cmd
+    return [exe, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode()]
+
+
+def _too_long(cmd):
+    if is_open_command(cmd) and len(cmd) > MAX_OPEN_COMMAND_CHARS:
+        return ("Error: that command is too long to show in full on the approval card. "
+                "Write it to a script file and run the script.")
+    return None
 
 
 def _own_python(cmd):
@@ -1192,35 +1232,14 @@ def run_command(command, check_only=False):
             "Do NOT use 'sudo' — Windows has no sudo."
         )
 
-    # Phase 9.4 — allowlist gate
-    first_token = cmd.split(maxsplit=1)[0].lower()
-    # Strip path prefix if present (e.g. "C:\Python311\python.exe"
-    # or "./scripts/foo.sh")
-    first_token = os.path.basename(first_token)
-    if first_token not in _COMMAND_ALLOWLIST:
-        return (
-            f"Error: '{first_token}' is not on the command allowlist. "
-            f"Allowed binaries: "
-            f"{', '.join(sorted(_COMMAND_ALLOWLIST))}. "
-            f"If you need this specific binary, ask the user to run it "
-            f"manually."
-        )
+    if _too_long(cmd):
+        return _too_long(cmd)
 
     # A speed bump, not a wall (python/powershell can reach anything):
     # the y/n or HITL prompt shows the command, which is the real guard.
     if _PRIVATE_COMMAND_RE.search(cmd):
         return ("Error: that command touches account sign-ins or private mail "
                 "data, which Lumi isn't allowed to open.")
-
-    # Phase 9.4 — metachar refusal. A pipe or chain lets the
-    # allowlisted binary hand off to an arbitrary second command.
-    if _SHELL_METACHAR.search(cmd):
-        return (
-            "Error: shell metacharacters (| & ; < > ` $()) are not "
-            "permitted in run_command. Run a single binary with a "
-            "single set of arguments. If you need pipelines or "
-            "redirection, ask the user to run the command manually."
-        )
 
     if check_only:
         return None
@@ -1231,7 +1250,7 @@ def run_command(command, check_only=False):
         # streamed to the web client's Terminal tab (modules/workspace.py).
         from modules.workspace import run_streaming
         returncode, stdout, stderr = run_streaming(
-            _own_python(cmd), cwd=WORKSPACE_ROOT, timeout=limit,
+            _powershell(cmd) if is_open_command(cmd) or _is_builtin(cmd) else _own_python(cmd), cwd=WORKSPACE_ROOT, timeout=limit,
         )
     except subprocess.TimeoutExpired:
         return f"Command timed out after {limit}s."
@@ -1261,26 +1280,19 @@ def run_in_terminal(command, check_only=False):
             "Use the Windows equivalent."
         )
 
-    first_token = os.path.basename(cmd.split(maxsplit=1)[0].lower())
-    if first_token not in _COMMAND_ALLOWLIST:
-        return (
-            f"Error: '{first_token}' is not on the command allowlist. "
-            f"Refusing to open a terminal for this command."
-        )
-
-    if _SHELL_METACHAR.search(cmd):
-        return (
-            "Error: shell metacharacters are not permitted in "
-            "run_in_terminal."
-        )
+    if _too_long(cmd):
+        return _too_long(cmd)
+    if _PRIVATE_COMMAND_RE.search(cmd):
+        return ("Error: that command touches account sign-ins or private mail "
+                "data, which Lumi isn't allowed to open.")
 
     if check_only:
         return None
 
     try:
         subprocess.Popen(
-            ["cmd", "/c", "start", "", "powershell", "-NoExit",
-             "-Command", cmd],
+            ["cmd", "/c", "start", "", "powershell", "-NoExit"]
+            + (_powershell(cmd)[3:] if is_open_command(cmd) else ["-Command", cmd]),
             cwd=WORKSPACE_ROOT,
         )
         return (

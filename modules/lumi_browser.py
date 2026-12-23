@@ -84,7 +84,12 @@ def normalize_url(url: str) -> str:
     u = str(url or "").strip()
     if not u:
         raise BrowserError("No URL given.")
+    u = re.sub(r"^file:/+", "", u, flags=re.I)
     if not re.match(r"^[a-z][a-z0-9+.-]*://", u, re.I):
+        rel = re.split(r"[?#]", u)[0].strip("/\\")
+        if ".." not in rel and ":" not in rel and re.search(r"[/\\]", rel) and os.path.exists(
+                os.path.join(os.path.dirname(DATA_ROOT), rel)):
+            raise BrowserError(f"{rel} is a file or folder on this PC, not a web page. Open it with read_file or list_dir.")
         u = "https://" + u.lstrip("/")
     p = urlparse(u)
     if p.scheme not in ("http", "https"):

@@ -120,13 +120,20 @@ long-term memory and mood are the same in every chat. One you never write in isn
 - **Agent team** (top of any chat): what you send becomes a background job. An orchestrator plans up to
   six steps, gives each to an agent (researcher, librarian, coder, writer, checker, or the ones you set),
   and posts the answer in that chat. You can pause or cancel it there or in Tasks. Agents run one at a
-  time, share one local model, and only read: the standing rules above still decide what needs asking.
+  time and share one local model. They can read the files in Lumi's folder. The coder (and your own agents, if
+  you tick "Can change files and run commands") also makes and changes files and runs commands: each one shows
+  its card first, with the diff, and no standing rule can skip that. Locked files stay locked (the approval gate,
+  money and PC control, hooks, state, secrets).
+- **What they think**: the panel over the message box shows the thoughts of the agent at work as it writes them,
+  with what it searched, read and changed in between; click another agent to see its own. The finished answer
+  keeps them under "What the team was thinking". Only on this PC, never on the phone, and no agent sees
+  another's thoughts. It makes a run slower; set Thinking to low to go without.
 
 In chat: `!chat` lists them, `!chat new`, `!chat <name>`. A phone can open and start chats. You can't
 switch while she's answering. Voice and Discord go into whichever chat is open.
 
 The old #general, #research, #coding and #gaming channels became ordinary chats with their messages.
-Code: `modules/chats.py`, `modules/group_chat.py`, `modules/team.py`, `web/chats.js`.
+Code: `modules/chats.py`, `modules/group_chat.py`, `modules/team.py`, `web/chats.js`, `web/team_thinking.js`.
 
 ## Storage
 

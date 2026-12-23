@@ -2002,6 +2002,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
     filled = true;
   }
 
+  if (msg.team_task && filled) body.appendChild(chats.thinkingFor(msg.team_task));   // folded, on this PC only
   if (filled) body.appendChild(bubble);
   if (sticker) {
     const img = document.createElement('img');
