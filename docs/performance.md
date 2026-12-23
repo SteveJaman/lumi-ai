@@ -83,6 +83,130 @@ The 15 maths and logic questions again, with Lumi's own prompt:
 - **`qwen3.5:9b` without thinking is not used for hard questions**: with her prompt it rushed and got most wrong. With
   thinking it once used 1,400 tokens and never answered.
 
+## Part two: while she answers
+
+In 78 voice turns in this PC's own log, from before these changes, the median from the end of your sentence to her
+first sound was 7.7 s. 4.4 s of that was between the start of the reply and the sound, 0.5 s between your last word and
+the message being sent. (Medians of parts don't add up to the whole.) The log hasn't been compared with new turns yet.
+
+### First word
+
+A conversation of about 28 messages through her real prompt, `qwen2.5:7b-instruct`, game running:
+
+| | Before | Now |
+|---|---|---|
+| model loaded, each turn after the first (median) | 2.8 s | 0.6 s |
+| model not loaded, no head start | 12.3 s | 12.5 s |
+| model not loaded, read while you were typing | – | 0.6 s |
+
+The last row only holds if you talk or type for longer than the loading and reading take (about 12 s here); a shorter
+message saves that much of it. Times are from a test that sends the real prompts to Ollama, with a game open; Lumi
+herself doesn't read ahead while you're in a game.
+
+- **The prompt's changing part comes last** (`modules/prompter.py`, `_CLOCK_MARK`). The clock, memories, mood and lookups
+  sat above the conversation, so Ollama re-read all of it every turn. They are now one system message right before
+  yours. Ollama's templates for `qwen2.5` and `qwen3` move every system message back to the top, which quietly undid
+  this at first, so for those the client writes the notes as their own turn (`OllamaClient.notes_in_place`). Check with
+  `"_debug_render_only": true` in a chat request. The conversation window also keeps its starting
+  point for several turns (`signals.chat_window`) instead of dropping its oldest message every time. `LUMI_PROMPT_CACHE=0` puts the old order back. Cloud models keep it.
+- **She reads while you talk or type** (`modules/get_ready.py`). The model loads and reads the conversation from your
+  first word or key press. Nothing is said, saved or done. Not in a game or in agent mode.
+- **One size per model** (`resource_governor.options`): a call that names another context size than the loaded one no
+  longer makes Ollama load the model again, and a call that names none gets chat's 8K, not Ollama's 16K default.
+- **Work nobody waits for steps aside**: memory reflection, summaries and consolidation stop when a reply starts and
+  start over afterwards. Before, your reply waited for them to finish.
+- **One open connection to Fish Audio** (`VOICE_HTTP` in `modules/tts.py`): 62 ms instead of 128 ms per request.
+- **A look at the screen in agent mode uses the agent's model** when that is the one loaded and it can see, instead of
+  swapping two models in and out.
+
+### In a game
+
+Same game as above, `qwen2.5:7b-instruct` writing 80 tokens, five alternating rounds, so a change of scene hits all
+rows alike. The same model and the same answers; only where its layers run differs.
+
+| Layers on the graphics card | Average while writing | Slowest 1% | Frames over 33 ms per minute | Writes |
+|---|---|---|---|---|
+| all 29 (before) | 92 fps | 25 fps | 39 | 10.6 tokens/s |
+| 20 (now, in a game or Gaming Mode) | 107 fps | 30 fps | 9 | 14.3 |
+| 16 | 110 fps | 28 fps | 21 | 11.3 |
+
+Between replies in the same rounds: 170–186 fps. So a reply is still felt, but stutters are about a quarter of what they
+were, and she isn't slower. `LUMI_GAME_SHARE` sets the share (0.7; 1 is the old way). PCs with fewer than 6 cores
+keep all layers on the card. A game that is short of processor time rather than graphics could lose from this; not tested.
+
+Everything together (Lumi, Island, Ollama) over 15–20 seconds, right after a restart:
+
+| | At rest, no model loaded | Writing, all layers on the card | Writing, 20 layers (game) |
+|---|---|---|---|
+| RAM | 1.7 GB | 2.6 GB | 4.0 GB |
+| Committed memory | 3.7 GB | 10.0 GB | 10.1 GB |
+| Processor | 1.5% | 8% | 40% |
+| Graphics card, Ollama's share | 0% | 89% | 17% |
+
+The game was open but not busy during this one. Then all layers on the card write at 28 tokens a second and 20 layers at
+14, so sharing only pays off while a game is really using the card.
+
+Also tried here, single recordings: a lower Windows graphics priority for the model's process changed nothing. Small
+batches (64) helped once and not the next time. Processor only: 114 fps, but 5 tokens a second and 41 a second to read.
+
+### Other runtimes and guessing ahead
+
+Ollama 0.40 runs llama.cpp's `llama-server`. The same program started by hand, same model file:
+
+| | Chat | Repeating code | Graphics memory |
+|---|---|---|---|
+| Ollama | 29.0 tokens/s | 27.7 | |
+| llama.cpp | 29.4 | 27.1 | 4.9 GB |
+| with `qwen2.5:1.5b` drafting | 24.6 | 38.1 | 6.1 GB |
+| with n-gram drafting (`ngram-simple`) | 27.7 | 25.9 | 4.9 GB |
+
+Leaving Ollama gains nothing, and drafting slows normal talk down. (`ngram-mod` reached 127 only when the very same
+request was repeated.) vLLM, TensorRT-LLM and ExLlama weren't tested: each needs a new model download and its own setup.
+
+### The wider test
+
+`tests/fixtures/perf_talk.json`: 37 turns of conversation (small talk, memory, persona, honesty, reasoning, explaining)
+through her real prompt, 8 jobs with several tool steps, 12 questions about pictures. Graded by code.
+
+Conversation, checks passed (a turn can count in two areas):
+
+| | Before | Now |
+|---|---|---|
+| All | 104/117 | **110/117** |
+| Conversation | 33/33 | 33/33 |
+| Persona | 22/24 | 22/24 |
+| Memory | 23/27 | 27/27 |
+| Not making things up | 4/9 | 8/9 |
+| Reasoning in chat | 16/18 | 14/18 |
+| Explaining | 6/6 | 6/6 |
+
+Three runs each. The accepted wordings for "I don't know" were widened after reading the answers, and both columns were
+graded again by the same rule.
+
+- A difference of a few points can be chance: versions that sent the model nearly the same text got 101 to 104.
+- She made things up when asked about your own life (right 4 times of 9 before). A standing rule fixed that but made Lux get her own
+  name wrong, so a note is added only on turns that ask about you.
+- Simple sums and logic in casual talk stay her weak spot. The router sends questions it recognises as reasoning to the Professor.
+
+| Jobs with several tool steps | Right | Median |
+|---|---|---|
+| `qwen3.5:9b` (agent) | 8/8 | 9.4 s |
+| `qwen3:8b` | 4/8 | 4.8 s |
+
+In conversation `qwen3:8b` got 34 of 39 (one run): better sums, but it lost facts from the talk and invented a lunch.
+The chat model stays.
+
+`qwen3:8b` booked over a clash and obeyed an order hidden in a web page, although it beats the chat model on the 36
+questions. That is why a small score alone doesn't pick a model here. Tool approvals are unchanged and don't depend on it.
+
+| Pictures | Right | Median |
+|---|---|---|
+| `qwen2.5vl` (screen looks) | 11/12 | 3.3 s |
+| `qwen3.5:9b` | 12/12 | 6.9 s |
+| `moondream` | 0/12 | 0.4 s |
+
+`moondream` is only used to describe the Minecraft window; it can't read text or count.
+
 ## Tried and left alone
 
 - **Ollama settings.** Memory use matches flash attention being on already (Ollama decides by itself). A compressed
@@ -90,15 +214,18 @@ The 15 maths and logic questions again, with Lumi's own prompt:
   Its effect on accuracy wasn't tested, so it isn't set.
 - **Vision.** Lumi only looks at the screen when asked (background looking is off), so there are no repeated frames to
   skip. A look takes 48 ms to capture (median).
-- **Order of the chat prompt.** The clock and recalled memories come before the conversation, so Ollama reads the
-  conversation again each turn (700–870 tokens/s here). Moving them would be faster but changes what the model sees.
 
 ## Not reached, or not measured
 
 - Everything together is 1.7 GB at idle; Lumi alone is at the 1 GB goal, the Island adds 0.56 GB (WebView2).
-- While a local model writes, the GPU is close to 100%. Under 30% holds only between replies.
+- While a local model writes, the GPU is close to 100%. Sharing in a game moves that to the processor
+  (40%). Under 30% of everything holds only between replies.
 - No local model here is at the level of the large cloud models, and this set doesn't measure that.
-- Not measured: a demanding game, voice delay end to end with a real microphone, long runs.
+- Frames still drop while she writes in a game: 107 fps against about 170.
+- In Gaming Mode with no busy game, sharing makes replies about half as fast.
+- `llama-server` may keep up to 8 GB of earlier prompts in main memory (its default; Ollama has no setting for it that
+  we found). Around 0.7 GB was seen after hours of use.
+- Not measured: a demanding game, voice delay end to end with a real microphone after these changes, long runs, other graphics cards.
 
 ## Measure it again
 
@@ -108,6 +235,10 @@ python scripts/perf_bench.py import
 python scripts/perf_bench.py reflex
 python scripts/perf_bench.py llm --models qwen2.5:7b-instruct
 python scripts/perf_bench.py iq --models qwen3.5:9b+think
+python scripts/perf_bench.py talk --models qwen2.5:7b-instruct --runs 3
+python scripts/perf_bench.py jobs --models qwen3.5:9b
+python scripts/perf_bench.py look --models qwen2.5vl:latest
+python scripts/perf_bench.py game --process masterduel --models qwen2.5:7b-instruct --options "{};{\"num_gpu\":20}"
 ```
 
 `--label` saves to `data/tasks/perf/<label>.json` (not committed).
@@ -118,6 +249,9 @@ python scripts/perf_bench.py iq --models qwen3.5:9b+think
 |---|---|
 | Light speech loading | `LUMI_LIGHT_SPEECH=0` |
 | Governor | `LUMI_GOVERNOR=0` |
+| Prompt order | `LUMI_PROMPT_CACHE=0` |
+| Reading while you talk | `LUMI_GET_READY=0` |
+| Shared layers in a game | `LUMI_GAME_SHARE=1` |
 | Maths threads | set `OPENBLAS_NUM_THREADS` yourself; it wins |
 | Lighter Professor in games | remove its line in `LUMI.md` |
 | Pet, thinking room, routing context | revert the commit that names it |

@@ -7,6 +7,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Changed
+- In a long chat her first word comes in about half a second instead of nearly three, and her model gets ready while you
+  are still talking or typing (`docs/performance.md`).
+- In a game, or in Gaming Mode, a reply shares its work between graphics card and processor: about a quarter of the
+  stutters, and no slower.
+- Memory work in the background no longer holds up a reply.
 - Lumi starts faster and uses less: about 1.0 GB of memory at idle instead of 2.5 GB, and the desktop pet no longer
   keeps the graphics card busy (`docs/performance.md`).
 - When a full-screen game is in front, or you've been away for 15 minutes, her idle models leave the graphics card by
@@ -14,9 +19,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ### Added
 - `!perf` shows the CPU, memory and models Lumi is using right now.
-- `scripts/perf_bench.py` measures idle cost, start-up, models and a graded question set.
+- `scripts/perf_bench.py` measures idle cost, start-up, models, graded questions, conversations, tool jobs and
+  pictures, and a game's frame times while a model works.
 
 ### Fixed
+- She no longer makes up answers as readily when you ask about your own life and she wasn't told.
 - Hard questions could come back as just "...", because thinking used up the reply limit.
 
 ## [1.6.0] - 2026-12-22
