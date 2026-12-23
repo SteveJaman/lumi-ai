@@ -520,14 +520,16 @@ avatar.
 
 ### Pixel Pipeline, Watchdog, Diagnostics
 
-- **Pixel Pipeline** (`web/pipeline.js` = `island/src/pipeline.js`, kept
-  identical): a 192x108 pixel office drawn with `fillRect` into an off-screen
-  buffer and scaled up crisp. `agent_tracker` adds `station` and
-  `visual_state` (typing, swinging, reading, blinking, waving, alarm,
-  sitting, standing) to every agent. Characters walk to their station or
-  resting spot when the state changes; approvals put an HTML Approve/Decline
-  card over the waving character. 30 fps only while something animates,
-  2 fps otherwise, stopped while hidden. The island gets updates on its HITL
+- **Office Pipeline** (`web/pipeline.js` = `island/src/pipeline.js`, kept
+  identical): one simulation, two looks. The illustrated office
+  (`web/office/`) is the default; the pixel office (`web/pixel-office/`) is
+  used when that art can't load, or when you pick it with the button in the
+  corner (kept per browser in `lumi-office-style`). `agent_tracker` adds
+  `station` and `visual_state` to every agent. Characters walk to their
+  station or resting spot when the state changes; approvals put an HTML
+  Approve/Decline card over the one who's asking. 30 fps while something
+  animates, about 8 fps otherwise, stopped while hidden. See
+  [The illustrated office](#the-illustrated-office). The island gets updates on its HITL
   socket; the web Pipeline page joins a socket.io room (`pipeline_join`, host
   only) that receives `agent_update` and approval requests, and answers with
   `approval_response` (`hitl_server.add_approver` / `resolve_threadsafe`).
@@ -546,6 +548,49 @@ avatar.
   `FIX_RULES` for a plain fix, and runs health checks. Dashboard →
   Diagnostics shows both (`/api/debug/diagnostics`, host only).
 
+### The illustrated office
+
+Source art is in `assets/branding/character_masters/`; nothing at runtime reads it.
+
+| Source | Runtime file |
+|---|---|
+| `office_room.png` | `web/office/room.webp` |
+| `lumi_office_3head.png` (magenta key) | `web/office/lumi/<pose>.webp` |
+| `lux_office_3head.png` (green key) | `web/office/lux/<pose>.webp` |
+| `helper_office.png` (magenta key) | `web/office/helper/<pose>.webp` |
+| `props.png` (magenta key) | `web/office/props/<prop>.webp` |
+| map in `scripts/build_office_art.py` | `web/office/room.js` (`window.LUMI_ROOM`) |
+
+To rebuild after changing the art or the map:
+
+```
+python scripts/build_office_art.py --check <folder>   # cut-outs, plus contact sheets on dark, light and grey
+python scripts/sync_themes.py                         # copy into island/src/office
+pytest tests/test_pixel_office.py
+```
+
+`build_office_art.py` needs `numpy` and `scipy`. It removes the key colour everywhere (gaps in hair and halos too),
+takes its tint out of soft edges, and gives each pose an anchor: the floor under the feet, or for `type` the seat under
+the hips. The same file holds the floor, seats, furniture outlines and screens in `office_room.png` pixels.
+A character sheet is 4 x 2 stills, not a walk sheet, so it never goes through `lumi-sprites.js`.
+
+| Pose | When |
+|---|---|
+| `stand` | idle, or an error (tinted red) |
+| `walk` | going somewhere (one still, with a small hop and lean) |
+| `type` | working at a desk with a chair |
+| `read` | reading or searching, or working without a chair |
+| `point` | Plan at the wall |
+| `raise` | a real approval is waiting |
+| `celebrate` | 2 s after thinking or executing went to idle (not after an approval was turned down) |
+| `doze` | idle at night |
+
+Chat is the sister who's in the chat (`setPersona`, from `chat_mode` and `thinking_speaker`): Lumi, or Lux in Lux mode.
+In Duo Lumi has the lead desk and Lux stands beside it, reading while it's her turn. The other five roles are helper
+robots, a look only. The sisters are never mirrored; the helper is when it walks left. Someone further back than a
+piece of furniture is drawn before it, by redrawing the room inside that furniture's outline. With
+`prefers-reduced-motion` nobody strolls, bobs or pulses and moves happen at once.
+
 ### Themes, hybrid routing, knowledge drops
 
 - **Themes** (`web/themes/<id>/`: `theme.json`, `style.css`, `background.js`,
@@ -553,8 +598,8 @@ avatar.
   palette as `--lt-*`, swaps the stylesheet, runs the background canvas (max 30
   fps, paused while hidden, one frame for reduced motion) and the optional
   sparkle cursor, and fires `lumi-theme` so the Pipeline room relights.
-  `scripts/sync_themes.py` copies themes, the engine and `pipeline.js` into
-  `island/src/`. The chosen theme lives in `data/ui_theme.json`
+  `scripts/sync_themes.py` copies themes, the engine, `pipeline.js` and
+  `web/office/` into `island/src/`. The chosen theme lives in `data/ui_theme.json`
   (`modules/theme_store.py`); islands follow it unless "Sync with Desktop" is off.
 - **Hybrid routing** (`modules/hybrid_mode.py`, `HYBRID_MODE`,
   `CLOUD_ESCALATION_MODEL`). Off: every tier runs on Ollama and Claude Code is not

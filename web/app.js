@@ -277,7 +277,7 @@ const NAV = [
   { id: 'dashboard',    label: 'Home',         icon: 'dashboard' },
   { id: 'workspace',    label: 'Workspace',    icon: 'workspace', hostOnly: true, group: 'Workspace' },
   { id: 'tasks',        label: 'Tasks',        icon: 'tasks',     hostOnly: true },
-  { id: 'pipeline',     label: 'Pixel Office', icon: 'pipeline',  hostOnly: true },
+  { id: 'pipeline',     label: 'Office', icon: 'pipeline',  hostOnly: true },
   { id: 'browser',      label: 'Live browser', icon: 'globe',     hostOnly: true },
   { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
@@ -6853,6 +6853,7 @@ function mountPixelPipeline() {
   if (!sock) return;
   const pl = window.LumiPipeline.mount($('#pl-stage'), {
     base: '/web/pixel-office/',
+    art: '/web/office/',
     onDecision: (id, decision) => {
       approvals = approvals.filter((a) => a.id !== id);
       sock.emit('approval_response', { id, decision });
@@ -6886,6 +6887,10 @@ function mountPixelPipeline() {
     const note = $('#pl-note');
     if (note) note.textContent = !sock.connected ? 'Not connected' : approvals.length ? `${approvals.length} waiting for you` : '';
   }
+  // Who's in the chat (/api/status, every 2 s) decides which sister has the lead desk.
+  const cast = () => pl.setPersona({ mode: state.status.chat_mode, speaker: state.status.thinking_speaker });
+  const castTimer = setInterval(cast, 500);
+  cast();
   const onConnect = () => { sock.emit('pipeline_join'); draw(); };
   const onAgents = (d) => { agents = (d && d.agents) || agents; draw(); };
   const onRequest = (p) => {
@@ -6901,6 +6906,7 @@ function mountPixelPipeline() {
   if (sock.connected) sock.emit('pipeline_join');       // rejoin (re-sends agents and open approvals)
   draw();
   _pageTeardown = () => {
+    clearInterval(castTimer);
     try { sock.emit('pipeline_leave'); } catch (_) {}
     for (const [ev, fn] of handlers) sock.off(ev, fn);  // keep the socket, drop this page's listeners
     pl.destroy();

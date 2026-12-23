@@ -17,7 +17,19 @@
  *   pl.setApprovals(list);  // [{id, tool, agent, preview}]
  *   pl.setMood(mood);       // {valence, arousal, frustration, curiosity, boredom}; normally from
  *                           // the backend's mood_update (window.lumiMood + the 'lumi-mood' event)
+ *   pl.setPersona({mode, speaker});   // who's in the chat: mode lumi | shadow (Lux) | duo; speaker lumi | shadow | ''
+ *   pl.setStyle('art' | 'pixel');     // the illustrated office (default) or the pixel one
  *   pl.destroy();
+ *
+ * Two offices, one simulation. The illustrated one (office/ next to pixel-office/, built by
+ * scripts/build_office_art.py) is a painted room with one still per pose, eight per figure:
+ * Lumi, Lux or a helper robot. room.js has its walk grid, seats, furniture outlines and pose
+ * anchors. The Chat role is whichever sister is in the chat (in Duo Lumi has the desk and Lux
+ * stands beside it); every other role is a helper. The pixel office is used when that art
+ * can't load or the button in the corner picks it. Poses follow real state only: a raised hand is a
+ * waiting approval, a celebration is a job that just went from working to idle. The sisters
+ * are never mirrored. With prefers-reduced-motion nobody strolls, bobs or pulses, and a move
+ * to a station happens at once.
  *
  * How it plays: a busy agent walks (BFS over the room's walk grid) to its station
  * and types, or reads while it searches; an idle one goes back to its seat. Its
@@ -73,8 +85,11 @@
   const FAST_MS = 33, SLOW_MS = 120;
   const DONE_BUBBLE_S = 2;
   const HISTORY = 5;
-  const RS = 2;                                 // room laid out at 2x
+  const PIXEL_RS = 2;                           // the pixel room is laid out at 2x
   const MIN_CSS_SCALE = 0.95;                   // css px per art px: never smaller (the camera crops instead)
+  const ART_MIN_CSS_SCALE = 0.78;               // the same for the illustrated room
+  const STYLE_KEY = 'lumi-office-style';        // 'art' | 'pixel', this viewer's choice
+  const POSE_FADE_S = 0.12;                     // one pose melts into the next (or slides, sitting down and getting up)
   const SNAP = 0.18;                            // snap the zoom to a whole number of device px within this
 
   // ── ambient behaviour ─────────────────────────────────────────
@@ -97,7 +112,7 @@
   const AMBIENT_LABEL = {
     wander: 'strolling around', look: 'looking around', stretch: 'stretching', drink: 'having coffee',
     deskwork: 'tidying up her desk', window: 'looking out the window', rack: 'watching the servers',
-    eat: 'having a rice ball', sleep: 'asleep at her desk',
+    eat: 'having a rice ball', sleep: 'dozing', books: 'looking along the shelves',
   };
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -136,6 +151,87 @@
     });
     assetsPromise.catch(() => { assetsPromise = null; });
     return assetsPromise;
+  }
+
+  // The illustrated office: room.js, the room, every figure's poses and the props.
+  let artPromise = null;
+  function loadArt(base) {
+    if (artPromise) return artPromise;
+    const img = (src) => new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error(`couldn't load ${src}`));
+      i.src = base + src;
+    });
+    artPromise = new Promise((resolve, reject) => {
+      if (window.LUMI_ROOM) { resolve(window.LUMI_ROOM); return; }
+      const s = document.createElement('script');
+      s.src = base + 'room.js';
+      s.onload = () => (window.LUMI_ROOM ? resolve(window.LUMI_ROOM) : reject(new Error('room.js is empty')));
+      s.onerror = () => reject(new Error(`couldn't load ${base}room.js`));
+      document.head.appendChild(s);
+    }).then((meta) => {
+      const jobs = [];
+      const figs = {}, props = {};
+      for (const [name, f] of Object.entries(meta.figures)) {
+        figs[name] = { ...f, poses: {} };
+        for (const [pose, p] of Object.entries(f.poses)) {
+          jobs.push(img(p.src).then((i) => { figs[name].poses[pose] = { ...p, img: i }; }));
+        }
+      }
+      for (const [name, p] of Object.entries(meta.props)) jobs.push(img(p.src).then((i) => { props[name] = { ...p, img: i }; }));
+      let room = null;
+      jobs.push(img(meta.room).then((i) => { room = i; }));
+      return Promise.all(jobs).then(() => { adoptRoster(meta); return { art: true, meta, room, figs, props }; });
+    });
+    artPromise.catch(() => { artPromise = null; });
+    return artPromise;
+  }
+
+  // Which pose a figure holds. "raise" needs a real request and "celebrate" a real completion
+  // (cheering); everything else follows what the simulation has it doing.
+  function artPose({ status, cheering, doing, sits, board }) {
+    if (doing === 'walk') return 'walk';
+    if (status === 'waiting_approval') return 'raise';
+    if (cheering) return 'celebrate';
+    if (doing === 'type') return sits ? 'type' : board ? 'point' : 'read';
+    if (doing === 'read') return 'read';
+    return doing === 'sleep' ? 'doze' : 'stand';
+  }
+
+  // The thing in the little bubble by a busy agent's head: from what it's doing, else its role.
+  const PROP_OF = [
+    [/edit|write_file|run_command|terminal|code|pytest/i, 'laptop'],
+    [/search_files|read_file|list_dir|folder|file/i, 'folder'],
+    [/recall|memory|library|book/i, 'book'],
+    [/web_search|browse|search|look/i, 'magnifier'],
+    [/mail|calendar|write|draft|plan/i, 'pen'],
+  ];
+  const PROP_BY_ROLE = { chat: 'pen', plan: 'pen', research: 'magnifier', browser: 'magnifier', build: 'laptop', operate: 'folder' };
+  function propFor(id, task) {
+    const hit = PROP_OF.find(([re]) => re.test(task || ''));
+    return hit ? hit[1] : PROP_BY_ROLE[id] || 'pen';
+  }
+
+  // A path of tiles, with the corners cut wherever the straight line stays on the floor.
+  function straighten(walk, from, path, tile) {
+    const free = (a, b) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (tile / 4)));
+      for (let i = 1; i < n; i++) {
+        const r = Math.floor((a.y + (b.y - a.y) * i / n) / tile), c = Math.floor((a.x + (b.x - a.x) * i / n) / tile);
+        const t = path[path.length - 1];
+        if (!(walk[r] && walk[r][c] === '1') && !(r === t.row && c === t.col)) return false;
+      }
+      return true;
+    };
+    const out = [];
+    let at = from, i = 0;
+    while (i < path.length) {
+      let j = path.length - 1;
+      while (j > i && !free(at, path[j])) j -= 1;
+      out.push(path[j]); at = path[j]; i = j + 1;
+    }
+    return out;
   }
 
   // ── pathfinding over the walk grid (4-way BFS, like Pixel Agents' tileMap.ts) ──
@@ -187,6 +283,7 @@
   function mount(wrapper, opts) {
     opts = opts || {};
     const base = opts.base || 'pixel-office/';
+    const artBase = opts.art || base.replace(/pixel-office\/?$/, 'office/');
     let canvas = wrapper.querySelector('canvas');
     if (!canvas) { canvas = document.createElement('canvas'); canvas.id = 'pipeline-canvas'; wrapper.appendChild(canvas); }
     canvas.classList.add('lumi-pl-canvas');
@@ -195,6 +292,9 @@
     const ctx = canvas.getContext('2d');
 
     let A = null;                        // assets once loaded
+    let RS = PIXEL_RS, art = false, style = 'pixel', starting = 0;
+    let persona = { mode: 'lumi', speaker: '' }, partner = null;   // partner: the other sister, in Duo
+    const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
     let W = 640, H = 384, CW = 40, CH = 56, tint = null, tctx = null;
     const SEAT_HIDE = 13;                         // rows of a 56px cell below her knees
     let k = 1, cssScale = 1, viewW = 640, raf = 0, timer = 0, last = 0, visible = true, destroyed = false;
@@ -222,15 +322,19 @@
     window.addEventListener('lumi-mood', onMood);
     if (window.lumiMood) setMood(window.lumiMood);     // the last mood_update this page heard
 
+    // A spot's exact place on the floor: its own x/y (illustrated room), else its tile's centre.
+    const spotX = (s) => s.x ?? s.col * 16 + 8;
+    const spotY = (s) => s.y ?? s.row * 16 + 8;
+
     function makeAgent(id) {
-      const st = A.meta.agents[id];
+      const st = A.meta.agents[id] || { work: A.meta.partner, rest: A.meta.partner, screens: [], accent: '#ff7a8c' };
       const spot = st.rest;
       return {
         id, st, spot, target: spot, path: [],
-        col: spot.col, row: spot.row, x: spot.col * 16 + 8, y: spot.row * 16 + 8,
+        col: spot.col, row: spot.row, x: spotX(spot), y: spotY(spot),
         dir: spot.face, walking: false, frame: 0, frameT: 0,
         status: 'idle', vs: 'sitting', task: '', progress: 0, model: null, modelName: null,
-        doneUntil: 0, headY: 0,
+        doneUntil: 0, cheerUntil: 0, headY: 0, shown: null, was: null, slide: null,
         idleSince: 0, beh: null, nextBeh: IDLE_BEFORE_AMBIENT_S + Math.random() * 6, lunchDay: '',
         since: Date.now(), history: [],
       };
@@ -241,10 +345,10 @@
     function resize() {
       const cw = wrapper.clientWidth || W;
       const dpr = window.devicePixelRatio || 1;
-      let css = Math.max(cw / W, MIN_CSS_SCALE);
+      let css = Math.max(cw / W, art ? ART_MIN_CSS_SCALE : MIN_CSS_SCALE);
       let kk = css * dpr;
       const whole = Math.round(kk);
-      if (whole >= 1 && Math.abs(kk - whole) <= SNAP) kk = whole;
+      if (!art && whole >= 1 && Math.abs(kk - whole) <= SNAP) kk = whole;
       css = kk / dpr;
       viewW = Math.min(W, cw / css);
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(H * kk);
@@ -264,7 +368,7 @@
       c.width = Math.max(1, Math.round(sw * factor * k));
       c.height = Math.max(1, Math.round(sh * factor * k));
       const g = c.getContext('2d');
-      g.imageSmoothingEnabled = false;
+      g.imageSmoothingEnabled = art; g.imageSmoothingQuality = 'high';
       g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
       cache.set(id, c);
       return c;
@@ -283,27 +387,33 @@
     function aimCamera(dt) {
       if (viewW >= W - 0.5) { camX = 0; return false; }
       if (performance.now() >= manualUntil) {
-        const pick = inspected ? [agents[inspected]]
+        const asking = ORDER.map((id) => agents[id]).filter((a) => a.status === 'waiting_approval');
+        const pick = inspected ? [agents[inspected]] : asking.length ? asking
           : ORDER.map((id) => agents[id]).filter((a) => busyOf(a));
         const list = pick.length ? pick : ORDER.map((id) => agents[id]);
         const fx = list.reduce((s, a) => s + a.x * RS, 0) / list.length;
         camTarget = clamp(fx - viewW / 2, 0, W - viewW);
       }
       const before = camX;
-      camX += (camTarget - camX) * Math.min(1, dt * 3);
+      camX += (camTarget - camX) * (still.matches ? 1 : Math.min(1, dt * 3));
       if (Math.abs(camTarget - camX) < 0.3) camX = camTarget;
       return Math.abs(camX - before) > 0.05;
     }
 
     // ── moving ───────────────────────────────────────────────────
     function busyOf(a) { return a.status !== 'idle'; }
+    // In Duo the sister whose turn it is does the chat's work; the other one waits.
+    const partnersTurn = () => !!partner && persona.speaker === 'shadow';
+    const atWork = (a) => busyOf(a)
+      && !(a.id === 'chat' && partnersTurn() && (a.status === 'thinking' || a.status === 'executing'));
+    const everyone = () => { const l = ORDER.map((id) => agents[id]); if (partner) l.push(partner); return l; };
+    const figureOf = (a) => (a === partner ? 'lux' : a.id === 'chat' ? (persona.mode === 'shadow' ? 'lux' : 'lumi') : 'helper');
     const tileKey = (t) => `${t.col},${t.row}`;
     // Other Lumis' seats and stations, and where the others stand or are headed.
     function othersBlocked(a) {
       const s = new Set();
-      for (const id of ORDER) {
-        if (id === a.id || !agents[id]) continue;
-        const o = agents[id];
+      for (const o of everyone()) {
+        if (!o || o === a) continue;
         s.add(tileKey(o.st.work)); s.add(tileKey(o.st.rest)); s.add(`${o.col},${o.row}`); s.add(tileKey(o.target));
       }
       return s;
@@ -311,24 +421,31 @@
     function goTo(a, spot) {
       a.target = spot;
       a.path = bfs(A.meta.walk, { col: a.col, row: a.row }, spot, othersBlocked(a));
+      if (art && a.path.length) {
+        const pts = a.path.map((p) => ({ ...p, x: p.col * 16 + 8, y: p.row * 16 + 8 }));
+        Object.assign(pts[pts.length - 1], { x: spotX(spot), y: spotY(spot) });
+        a.path = straighten(A.meta.walk, a, pts, 16);
+      }
+      if (still.matches && a.path.length) {        // reduced motion: be there, no walk
+        a.path = []; a.x = spotX(spot); a.y = spotY(spot); a.col = spot.col; a.row = spot.row;
+      }
       a.walking = a.path.length > 0;
       a.frame = 0; a.frameT = 0;
       if (!a.walking) { a.spot = spot; a.dir = spot.face || a.dir; }
     }
 
     function retarget(a) {
-      const want = busyOf(a) ? a.st.work : a.st.rest;
+      const want = atWork(a) ? a.st.work : a.st.rest;
       if (want === a.target) return;
       goTo(a, want);
     }
 
     function step(dt, now) {
       const speed = Math.min(MAX_WALK_PX_S, A.meta.timing.walk_px_s * mf.speed);
-      for (const id of ORDER) {
-        const a = agents[id];
+      for (const a of everyone()) {
         if (a.walking) {
           const next = a.path[0];
-          const tx = next.col * 16 + 8, ty = next.row * 16 + 8;
+          const tx = spotX(next), ty = spotY(next);
           const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
           if (Math.abs(dx) > Math.abs(dy)) a.dir = dx > 0 ? 'right' : 'left';
           else if (d > 0) a.dir = dy > 0 ? 'down' : 'up';
@@ -336,17 +453,20 @@
           if (d <= mv) {
             a.x = tx; a.y = ty; a.col = next.col; a.row = next.row; a.path.shift();
             if (!a.path.length) { a.walking = false; a.dir = a.target.face || a.dir; a.spot = a.target; }
-          } else { a.x += dx / d * mv; a.y += dy / d * mv; }
+          } else {
+            a.x += dx / d * mv; a.y += dy / d * mv;
+            if (art) { a.col = Math.floor(a.x / 16); a.row = Math.floor(a.y / 16); }   // long straight legs: keep her tile current
+          }
           a.frameT += dt;
           if (a.frameT >= A.meta.timing.walk_frame_s / mf.speed) { a.frameT = 0; a.frame = (a.frame + 1) % 64; }
-        } else {
+        } else if (!still.matches) {
           a.frameT += dt;
-          const ps = poseInfo(a);
+          const ps = art ? {} : poseInfo(a);
           if (a.frameT >= (ps.frameS || A.meta.timing.type_frame_s)) { a.frameT = 0; a.frame = (a.frame + 1) % 64; }
         }
         ambient(a, dt);
       }
-      if (now >= nextFlicker) { flickerUntil = now + 0.12; nextFlicker = now + 5 + Math.random() * 8; }
+      if (now >= nextFlicker && !still.matches) { flickerUntil = now + 0.12; nextFlicker = now + 5 + Math.random() * 8; }
     }
 
     // ── ambient behaviour ────────────────────────────────────────
@@ -360,10 +480,11 @@
     // Anywhere on the floor at least 4 tiles away, so a stroll crosses the room.
     function wanderTile(a) {
       const walk = A.meta.walk, taken = othersBlocked(a);
+      const far = art ? 6 : 4;
       const options = [];
       for (let r = 0; r < walk.length; r++) for (let c = 0; c < walk[0].length; c++) {
         if (walk[r][c] !== '1' || taken.has(`${c},${r}`)) continue;
-        if (Math.abs(c - a.col) + Math.abs(r - a.row) >= 4) options.push({ col: c, row: r });
+        if (Math.abs(c - a.col) + Math.abs(r - a.row) >= far) options.push({ col: c, row: r });
       }
       if (!options.length) return null;
       const t = options[Math.floor(Math.random() * options.length)];
@@ -387,6 +508,7 @@
         case 'look':     return [{ pose: a.spot.sit ? 'sit' : 'idle', dur: pause(2.5, 4), look: true }];
         case 'stretch':  return [{ pose: 'stretch', dur: 3.2 }];
         case 'drink': {
+          if (art) return [{ pose: 'drink', dur: pause(7, 11) }];
           const cup = freeSpot(a, 'coffee');
           return cup ? [{ go: { ...cup, sit: false } }, { pose: 'idle', dur: 1.5 }, { go: rest }, { pose: 'drink', dur: pause(7, 11) }] : null;
         }
@@ -398,15 +520,20 @@
           const w = freeSpot(a, 'window');
           return w ? [{ go: { ...w, sit: false } }, { pose: 'idle', dur: pause(5, 9) }, { go: rest }] : null;
         }
+        case 'books': {
+          const s = freeSpot(a, 'books');
+          return s ? [{ go: { ...s, sit: false } }, { pose: 'read', dur: pause(6, 10) }, { go: rest }] : null;
+        }
         case 'rack': {
           const k = freeSpot(a, 'rack') || (a.st.work.sit ? null : a.st.work);
           return k ? [{ go: { ...k, sit: false } }, { pose: 'idle', dur: pause(8, 14) }, { go: rest }] : null;
         }
         case 'eat': {
+          if (art) return [{ pose: 'eat', dur: pause(10, 14) }];
           const desk = deskOf(a);
           return [{ go: desk }, { pose: 'eat', dur: pause(10, 14) }, ...(desk === rest ? [] : [{ go: rest }])];
         }
-        case 'sleep':    return [{ go: deskOf(a) }, { pose: 'sleep', dur: Infinity }];
+        case 'sleep':    return [{ go: art ? rest : deskOf(a) }, { pose: 'sleep', dur: Infinity }];
       }
       return null;
     }
@@ -416,11 +543,16 @@
       if ((inHours(NIGHT, hour) && idleFor > SLEEP_AFTER_IDLE_S) || (mf.sleepy > 2 && idleFor > 60 && Math.random() < 0.3)) {
         return 'sleep';
       }
+      if (still.matches) return null;
       const w = { ...(BEHAVIOR_WEIGHTS[a.id] || BEHAVIOR_WEIGHTS.default) };
+      if (art) {                                   // no idle typing or stretching pose here; helpers don't eat
+        w.deskwork = w.stretch = w.rack = 0; w.wander += 1; w.books = a.id === 'research' ? 3 : 1;
+        if (figureOf(a) === 'helper') w.drink = 0;
+      }
       w.wander *= mf.restless;
       w.look *= mf.curious; w.window *= mf.curious;
       const today = new Date().toDateString();
-      if (inHours(LUNCH, hour) && a.lunchDay !== today) w.eat = LUNCH_WEIGHT;
+      if (inHours(LUNCH, hour) && a.lunchDay !== today && !(art && figureOf(a) === 'helper')) w.eat = LUNCH_WEIGHT;
       const kinds = Object.keys(w).filter((k) => w[k] > 0);
       let r = Math.random() * kinds.reduce((s, k) => s + w[k], 0);
       for (const k of kinds) { r -= w[k]; if (r <= 0) return k; }
@@ -460,9 +592,11 @@
       const b = a.beh;
       if (!b) {
         if (a.walking) return;
+        if (a.target !== a.st.rest) { goTo(a, a.st.rest); return; }     // the celebration is over
         const idleFor = sim - a.idleSince;
         if (idleFor >= IDLE_BEFORE_AMBIENT_S && sim >= a.nextBeh) {
-          if (!startBehavior(a, pickBehavior(a, idleFor))) a.nextBeh = sim + 3;
+          const kind = pickBehavior(a, idleFor);
+          if (!kind || !startBehavior(a, kind)) a.nextBeh = sim + 3;
         }
         return;
       }
@@ -482,7 +616,7 @@
 
     // ── poses ────────────────────────────────────────────────────
     function working(a) {
-      return !a.walking && busyOf(a) && a.spot === a.st.work && a.status !== 'waiting_approval' && a.status !== 'error';
+      return !a.walking && atWork(a) && a.spot === a.st.work && a.status !== 'waiting_approval' && a.status !== 'error';
     }
     function poseName(a) {
       if (a.walking) return 'walk';
@@ -496,8 +630,9 @@
     const sitsNow = (a) => !a.walking && a.spot.sit && SEATED.has(poseName(a));
 
     function animating(now) {
-      return ORDER.some((id) => { const a = agents[id]; return a.walking || working(a) || a.status === 'error'; })
-        || approvals.length > 0 || ORDER.some((id) => agents[id].doneUntil > now);
+      return everyone().some((a) => a.walking || a.doneUntil > now || (a.was && a.was.until > now) || (a.slide && a.slide.until > now)
+          || (!still.matches && (working(a) || a.status === 'error')))
+        || (!still.matches && (approvals.length > 0 || art));
     }
 
     // ── drawing ──────────────────────────────────────────────────
@@ -553,6 +688,162 @@
       drawHaloGlow(c, a, dx, top, now, name);
     }
 
+    // ── drawing the illustrated figures ──────────────────────────
+    const heightAt = (y) => {
+      const [[y0, s0], [y1, s1]] = A.meta.figureAt;
+      return Math.max(s0 * 0.9, s0 + (s1 - s0) * (y - y0) / (y1 - y0));
+    };
+    const cheering = (a, now) => a.cheerUntil > now;
+    const sway = (v) => (still.matches ? 0 : v);
+
+    function drawArtAgent(c, a, now) {
+      const who = figureOf(a), fig = A.figs[who];
+      const name = artPose({ status: a.status, cheering: cheering(a, now), doing: poseName(a), sits: !!a.spot.seat,
+                             board: a.id === 'plan' });
+      const p = fig.poses[name];
+      const tall = heightAt(a.y) * fig.size, s = tall / fig.height;
+      const seated = name === 'type' && a.spot.seat;
+      const [gx, gy] = seated ? a.spot.seat : [a.x, a.y];
+      const beat = now * 2 + everyone().indexOf(a) * 1.7;
+      // One still per pose: walking is a hop and a lean, the helper hovers, everyone else breathes.
+      let lift = 0, lean = 0, breathe = 1;
+      if (fig.floats) lift = sway(Math.sin(beat) * tall * 0.018);
+      else if (name === 'walk') lift = sway(Math.abs(Math.sin(now * 8)) * tall * 0.022);
+      else if (name === 'celebrate') lift = sway(Math.abs(Math.sin(now * 7)) * tall * 0.05);
+      else breathe = 1 + sway(Math.sin(beat) * 0.004);
+      if (name === 'walk') lean = sway(Math.sin(now * 8) * 0.022);
+      // Only the helper may be mirrored: a sister's hair, eyes and wing have a side.
+      const flip = who === 'helper' && name === 'walk' && a.dir === 'left';
+
+      c.save();
+      inBuffer();
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      if (!seated) {
+        c.save();
+        c.globalAlpha = 0.34; c.fillStyle = '#05060c';
+        c.beginPath(); c.ellipse(a.x, a.y - 1, tall * 0.2, tall * 0.045, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+      if (fig.floats) {                             // the helper's light on the floor, in its role's colour
+        c.save();
+        c.globalCompositeOperation = 'screen';
+        c.translate(gx, seated ? gy + tall * 0.1 : gy - 1); c.scale(1, 0.26);
+        const g = c.createRadialGradient(0, 0, 1, 0, 0, tall * 0.34);
+        g.addColorStop(0, a.st.accent); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.globalAlpha = 0.6; c.fillStyle = g;
+        c.fillRect(-tall * 0.34, -tall * 0.34, tall * 0.68, tall * 0.68);
+        c.restore();
+      }
+      const put = (q, k2, x, y, up, turn, br, mirror, alpha) => {
+        c.save();
+        c.globalAlpha = alpha;
+        c.translate(x, y - up); c.rotate(turn); c.scale(mirror ? -1 : 1, br);
+        c.drawImage(q.img, -q.ax * k2, -q.ay * k2, q.w * k2, q.h * k2);
+        c.restore();
+      };
+      const key = `${who}:${name}`;
+      const top = gy - p.ay * s;
+      if (a.shown && a.shown.key !== key && !still.matches) {
+        // Same feet: melt. Sitting down or getting up: slide, or she'd be there twice for a moment.
+        const moved = Math.abs(a.shown.y - gy) > tall * 0.06 || a.shown.key.split(':')[0] !== who;
+        a.was = moved ? null : { ...a.shown, until: now + POSE_FADE_S };
+        a.slide = moved ? { x: a.shown.x - gx, y: a.shown.top - top, until: now + POSE_FADE_S } : null;
+      }
+      const left = a.slide ? Math.max(0, (a.slide.until - now) / POSE_FADE_S) : 0;
+      if (left) c.translate(a.slide.x * left, a.slide.y * left);
+      put(p, s, gx, gy, lift, lean, breathe, flip, 1);
+      if (a.was && a.was.until > now) {             // the last pose melts away over the new one
+        put(a.was.p, a.was.s, a.was.x, a.was.y, a.was.lift, 0, 1, a.was.flip, (a.was.until - now) / POSE_FADE_S);
+      }
+      a.shown = { key, p, s, x: gx, y: gy, top, lift, flip };
+      if (a.status === 'error') {                   // red over the figure only, on a scratch canvas
+        const w = Math.ceil(p.w * s * k), h = Math.ceil(p.h * s * k);
+        tint.width = w; tint.height = h;
+        tctx.drawImage(p.img, 0, 0, w, h);
+        tctx.globalCompositeOperation = 'source-in';
+        tctx.fillStyle = '#ff2d46'; tctx.fillRect(0, 0, w, h);
+        tctx.globalCompositeOperation = 'source-over';
+        put({ ...p, img: tint }, s, gx, gy, lift, lean, breathe, flip, still.matches ? 0.35 : Math.floor(now * 4) % 2 ? 0.12 : 0.5);
+      }
+      a.headY = gy - p.ay * s - lift;
+      a.tall = tall;
+      if (!fig.floats) {                            // the halo's glow: Lumi's mood when known, else her own
+        const hy = a.headY + tall * 0.045, r = tall * 0.19;
+        c.globalCompositeOperation = 'screen';
+        c.globalAlpha = 0.22 + sway(0.08 * Math.sin(beat));
+        const g = c.createRadialGradient(gx, hy, 1, gx, hy, r);
+        g.addColorStop(0, mf.plumbob || (who === 'lux' ? '#ff5a6e' : '#7fdcff')); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.fillRect(gx - r, hy - r * 0.6, r * 2, r * 1.2);
+      }
+      c.restore();
+    }
+
+    const trace = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+
+    // The painted room, then figures and furniture from back to front. A piece of furniture is the
+    // room itself drawn again inside its outline, so its edges always line up.
+    function renderArt(c, now) {
+      const M = A.meta;
+      const room = scaled('room', A.room, 0, 0, A.room.width, A.room.height, W / A.room.width);
+      blit(room, 0, 0);
+      for (const id of ORDER) {
+        const a = agents[id];
+        if (!working(a)) continue;
+        c.save();
+        inBuffer();
+        c.globalCompositeOperation = 'screen';
+        c.globalAlpha = (id === 'plan' || id === 'browser' ? 0.16 : 0.5) + sway(0.06 * Math.sin(now * 3));
+        c.fillStyle = a.st.accent;
+        for (const q of a.st.glow) { trace(c, q); c.fill(); }
+        c.restore();
+      }
+      const items = M.furniture.map((f) => ({ z: f.z, f }));
+      for (const a of everyone()) items.push({ z: a.y, a });
+      items.sort((p, q) => p.z - q.z);
+      let someone = false;
+      for (const it of items) {
+        if (it.a) { drawArtAgent(c, it.a, now); someone = true; continue; }
+        if (!someone) continue;                     // nobody behind it: it's already in the room
+        c.save();
+        inBuffer(); trace(c, it.f.outline); c.clip(); inDevice();
+        blit(room, 0, 0);
+        c.restore();
+      }
+    }
+
+    // By a busy agent's head: what it's working with. Over a waiting one: "!"; a finished one: a tick.
+    function drawArtBadge(c, a, now) {
+      const asking = a.status === 'waiting_approval', done = !asking && a.cheerUntil > now;
+      const busy = working(a);
+      if (!asking && !done && !busy) return;
+      const r = Math.max(9 / cssScale, a.tall * 0.085);
+      const [fx] = figureXY(a);
+      const x = clamp(fx + a.tall * 0.36, r + 1, W - r - 1), y = a.headY + r + 2 + (asking ? sway(Math.sin(now * 5) * 1.5) : 0);
+      c.save();
+      inBuffer();
+      c.globalAlpha = done ? Math.min(1, (a.cheerUntil - now) / 0.4) : 1;
+      c.fillStyle = asking ? '#ffd23f' : done ? '#3ddc8a' : 'rgba(248,250,255,0.95)';
+      c.strokeStyle = asking || done ? '#141a2c' : a.st.accent; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (busy) {
+        const p = A.props[propFor(a.id, a.task)], f = r * 1.45 / Math.max(p.w, p.h);
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        c.drawImage(p.img, x - p.w * f / 2, y - p.h * f / 2, p.w * f, p.h * f);
+      } else if (asking) {
+        c.fillStyle = '#141a2c'; c.font = `800 ${r * 1.5}px system-ui, sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x, y + r * 0.08);
+      } else {
+        c.strokeStyle = '#0b2417'; c.lineWidth = r * 0.26; c.lineCap = c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(x - r * 0.42, y); c.lineTo(x - r * 0.1, y + r * 0.34); c.lineTo(x + r * 0.46, y - r * 0.32); c.stroke();
+      }
+      c.restore();
+    }
+    // Where the figure is drawn: on her seat when she types there, else on her feet.
+    function figureXY(a) {
+      const seat = a.shown && a.shown.key.endsWith(':type') && a.spot.seat;
+      return [seat ? a.spot.seat[0] : a.x, a.y];
+    }
+
     // Her halo lights up like a plumbob: her accent, or Lumi's mood colour when known.
     function drawHaloGlow(c, a, dx, top, now, name) {
       const hy = top + (name === 'sleep' ? 11 : 4);
@@ -574,6 +865,7 @@
       const [fx] = feet(a);
       const top = a.headY;
       if (name === 'sleep') {
+        if (still.matches) return;
         c.save();
         inBuffer();
         c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -589,7 +881,7 @@
         return;
       }
       if (name !== 'drink' && name !== 'eat') return;
-      if (name === 'drink' && a.dir !== 'up') {              // steam off the mug
+      if (name === 'drink' && a.dir !== 'up' && !art) {              // steam off the mug
         c.save();
         inBuffer();
         for (let i = 0; i < 3; i++) {
@@ -602,7 +894,7 @@
         c.restore();
       }
       // A Sims-style thought bubble with what she's having.
-      const bx = fx + 18, by = top + 4, bob = Math.sin(now * 2) * 1.5;
+      const bx = fx + (art ? a.tall * 0.3 : 18), by = top + 4, bob = sway(Math.sin(now * 2) * 1.5);
       c.save();
       inBuffer();
       c.fillStyle = 'rgba(250,252,255,0.96)'; c.strokeStyle = '#141a2c'; c.lineWidth = 2;
@@ -630,24 +922,28 @@
     function render(now) {
       const M = A.meta;
       const bctx = ctx;
+      const bob2 = still.matches ? 0 : now;
       inDevice();
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      blit(scaled('floor', A.floor, 0, 0, A.floor.width, A.floor.height, RS), 0, 0);
-      const screensOn = new Set();
-      for (const id of ORDER) if (working(agents[id])) for (const i of agents[id].st.screens) screensOn.add(i);
-      const items = [];
-      M.drawables.forEach((d, i) => items.push({ z: d.z, d, i }));
-      for (const id of ORDER) items.push({ z: agents[id].y + 8.5, a: agents[id] });
-      items.sort((p, q) => p.z - q.z);
-      for (const it of items) {
-        if (it.a) { drawAgent(bctx, it.a, now); continue; }
-        const d = it.d;
-        let idx = d.a;
-        if (d.on && screensOn.has(it.i)) idx = d.on[Math.floor(now / 0.3) % d.on.length];
-        else if (d.flicker) idx = now < flickerUntil ? d.flicker[2] : d.flicker[0];
-        else if (d.frames && d.fps) idx = d.frames[Math.floor(now * d.fps) % d.frames.length];
-        drawAtlas(bctx, idx, d.x, d.y, d.flip);
+      if (art) renderArt(bctx, now);
+      else {
+        blit(scaled('floor', A.floor, 0, 0, A.floor.width, A.floor.height, RS), 0, 0);
+        const screensOn = new Set();
+        for (const id of ORDER) if (working(agents[id])) for (const i of agents[id].st.screens) screensOn.add(i);
+        const items = [];
+        M.drawables.forEach((d, i) => items.push({ z: d.z, d, i }));
+        for (const id of ORDER) items.push({ z: agents[id].y + 8.5, a: agents[id] });
+        items.sort((p, q) => p.z - q.z);
+        for (const it of items) {
+          if (it.a) { drawAgent(bctx, it.a, now); continue; }
+          const d = it.d;
+          let idx = d.a;
+          if (d.on && screensOn.has(it.i)) idx = d.on[Math.floor(bob2 / 0.3) % d.on.length];
+          else if (d.flicker) idx = now < flickerUntil ? d.flicker[2] : d.flicker[0];
+          else if (d.frames && d.fps) idx = d.frames[Math.floor(bob2 * d.fps) % d.frames.length];
+          drawAtlas(bctx, idx, d.x, d.y, d.flip);
+        }
       }
       // the theme's light over the room (Sakura washes it pink, Cyberpunk cyan)
       if (light) {
@@ -668,13 +964,14 @@
         }
         bctx.restore();
       }
-      for (const id of ORDER) drawActivity(bctx, agents[id], now);
+      for (const a of everyone()) drawActivity(bctx, a, now);
+      if (art) for (const a of everyone()) drawArtBadge(bctx, a, now);
       // bubbles over everything (Pixel Agents' permission "..." and done check)
-      for (const id of ORDER) {
+      for (const id of art ? [] : ORDER) {
         const a = agents[id];
         const b = a.status === 'waiting_approval' ? A.bubblePerm : a.doneUntil > now ? A.bubbleDone : null;
         if (!b) continue;
-        const bob = a.status === 'waiting_approval' ? Math.floor(now * 2) % 2 : 0;
+        const bob = a.status === 'waiting_approval' ? Math.floor(bob2 * 2) % 2 : 0;
         bctx.globalAlpha = a.doneUntil > now && a.status !== 'waiting_approval' ? Math.min(1, (a.doneUntil - now) / 0.5) : 1;
         const [fx] = feet(a);
         const bs = scaled(b === A.bubblePerm ? 'bubble:perm' : 'bubble:done', b, 0, 0, b.width, b.height, RS);
@@ -683,6 +980,7 @@
       }
       inDevice();
       // names + progress at native resolution
+      if (art) { drawArtLabels(); placeOverlay(); return; }
       const fs = Math.max(10, Math.round(7 * k));
       ctx.font = `700 ${fs}px ui-monospace, Consolas, monospace`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -699,6 +997,29 @@
         }
       }
       placeOverlay();
+    }
+
+    // Names on a dark chip, so they read on the floor, a desk or any theme's light.
+    function drawArtLabels() {
+      const dpr = window.devicePixelRatio || 1;
+      const fs = Math.round(Math.max(10.5, Math.min(13, 9.5 * cssScale)) * dpr), padX = fs * 0.5, h = Math.round(fs * 1.5);
+      ctx.font = `700 ${fs}px system-ui, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const a of everyone().sort((p, q) => p.y - q.y)) {
+        const [fx, fy] = figureXY(a);
+        const text = a === partner ? 'Lux' : NAMES[a.id];
+        const w = Math.round(ctx.measureText(text).width + padX * 2);
+        const bar = busyOf(a) && a.progress > 0;
+        const x = X(fx), y = Math.min(Y(fy + 4), canvas.height - h - (bar ? fs * 0.5 : 0) - 2);
+        ctx.fillStyle = 'rgba(10,12,20,0.82)';
+        ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, h / 2); ctx.fill();
+        ctx.fillStyle = a.st.accent; ctx.fillText(text, x, y + h / 2 + 0.5);
+        if (bar) {
+          const bw = Math.max(w, 34 * dpr), bh = Math.max(3, Math.round(3 * dpr)), by = y + h + 2;
+          ctx.fillStyle = 'rgba(10,12,20,0.82)'; ctx.fillRect(x - bw / 2, by, bw, bh);
+          ctx.fillStyle = a.st.accent; ctx.fillRect(x - bw / 2, by, bw * Math.min(1, a.progress / 100), bh);
+        }
+      }
     }
 
     function loop(nowMs) {
@@ -733,6 +1054,7 @@
         byAgent.get(id).push(ap);
       }
       for (const [id, el] of cards) if (!byAgent.has(id)) { el.remove(); cards.delete(id); }
+      const placed = [];
       for (const [id, list] of byAgent) {
         let el = cards.get(id);
         const first = list[0];
@@ -755,7 +1077,13 @@
         }
         const a = agents[id];
         const [fx] = feet(a);
-        const left = Math.round((fx - camX) * cssScale) + 'px', top = Math.round((a.headY - 20) * cssScale) + 'px';
+        // Over her head, but always whole: kept inside the picture and off the card before it.
+        const half = el.offsetWidth / 2, high = el.offsetHeight;
+        const lx = clamp((fx - camX) * cssScale, half + 4, Math.max(half + 4, wrapper.clientWidth - half - 4));
+        let ty = Math.max(high + 4, (a.headY - (art ? 6 : 20)) * cssScale);
+        for (const p of placed) if (Math.abs(p.x - lx) < p.half + half + 4 && Math.abs(p.y - ty) < high + 4) ty = p.y + high + 6;
+        placed.push({ x: lx, y: ty, half });
+        const left = Math.round(lx) + 'px', top = Math.round(ty) + 'px';
         if (el.style.left !== left) el.style.left = left;
         if (el.style.top !== top) el.style.top = top;
       }
@@ -776,8 +1104,8 @@
       let best = null;
       for (const id of ORDER) {
         const a = agents[id];
-        const [fx, fy] = feet(a);
-        if (bx >= fx - 16 && bx <= fx + 16 && by >= a.headY + 6 && by <= fy && (!best || a.y > best.y)) best = a;
+        const [fx, fy] = art ? figureXY(a) : feet(a), reach = art ? a.tall * 0.28 : 16;
+        if (bx >= fx - reach && bx <= fx + reach && by >= a.headY + 6 && by <= fy && (!best || a.y > best.y)) best = a;
       }
       return best;
     }
@@ -841,9 +1169,10 @@
       const a = agents[inspected];
       const [fx] = feet(a);
       const w = inspectEl.offsetWidth || 220, ww = wrapper.clientWidth;
-      let left = Math.round((fx - camX + 20) * cssScale);
-      if (left + w > ww - 4) left = Math.max(4, Math.round((fx - camX - 20) * cssScale - w));
-      const top = Math.max(4, Math.round(a.headY * cssScale));
+      const aside = art ? a.tall * 0.34 : 20;
+      let left = Math.round((fx - camX + aside) * cssScale);
+      if (left + w > ww - 4) left = Math.max(4, Math.round((fx - camX - aside) * cssScale - w));
+      const top = Math.max(4, Math.min(Math.round(a.headY * cssScale), wrapper.clientHeight - inspectEl.offsetHeight - 4));
       inspectEl.style.left = left + 'px';
       inspectEl.style.top = top + 'px';
     }
@@ -898,15 +1227,21 @@
           a.history.unshift({ t: Date.now(), status: a.status, task: a.task });
           a.history.length = Math.min(a.history.length, HISTORY);
         }
-        if (was !== 'idle' && was !== 'error' && a.status === 'idle') a.doneUntil = now + DONE_BUBBLE_S;
+        if (was !== 'idle' && was !== 'error' && a.status === 'idle') {
+          // The illustrated office celebrates finished work only, not an approval that was turned down.
+          const finished = was === 'thinking' || was === 'executing';
+          if (!art) a.doneUntil = now + DONE_BUBBLE_S;
+          else if (finished) a.doneUntil = a.cheerUntil = now + DONE_BUBBLE_S;
+        } else if (a.status !== 'idle') a.cheerUntil = 0;
+        const cheers = a.cheerUntil > now;         // she stays put for it, then goes back
         if (busyOf(a)) {
           if (a.beh) { cancelBehavior(a); if (!a.walking) a.dir = a.spot.face || a.dir; }   // the backend always wins
           retarget(a);
         } else if (was !== a.status) {
           a.idleSince = sim; a.nextBeh = sim + IDLE_BEFORE_AMBIENT_S;
           if (a.beh) cancelBehavior(a);
-          retarget(a);
-        } else if (!a.beh) {
+          if (cheers) { a.walking = false; a.path = []; } else retarget(a);
+        } else if (!a.beh && !cheers) {
           retarget(a);
         }
       }
@@ -916,31 +1251,89 @@
     function update(snap) { snapshot = snap || {}; apply(); }
     function setApprovals(list) { approvals = (list || []).filter((ap) => ap && ap.id); placeOverlay(); kick(); }
 
-    loadAssets(base).then((assets) => {
-      if (destroyed) return;
-      A = assets;
+    // ── who's in the chat ───────────────────────────────────────
+    function setPersona(p) {
+      const mode = p && (p.mode === 'shadow' || p.mode === 'duo') ? p.mode : 'lumi';
+      const speaker = p && (p.speaker === 'shadow' || p.speaker === 'lumi') ? p.speaker : '';
+      if (mode === persona.mode && speaker === persona.speaker) return;
+      persona = { mode, speaker };
+      castPartner();
+      if (A && !agents.chat.beh) retarget(agents.chat);
+      kick();
+    }
+    function castPartner() {
+      if (!A || !art || persona.mode !== 'duo') { partner = null; return; }
+      if (!partner) partner = makeAgent('partner');
+      const speaks = partnersTurn();
+      if (speaks && partner.beh) cancelBehavior(partner);
+      if (!speaks && partner.status !== 'idle') { partner.idleSince = sim; partner.nextBeh = sim + IDLE_BEFORE_AMBIENT_S; }
+      partner.status = speaks ? 'thinking' : 'idle';
+      partner.vs = speaks ? 'reading' : 'standing';
+      if (!partner.beh) retarget(partner);
+    }
+
+    // ── which office ────────────────────────────────────────────
+    function open(assets, want) {
+      const before = { ...agents };
+      closeInspect();
+      A = assets; art = want === 'art'; style = want; partner = null;
+      RS = art ? 1 : PIXEL_RS;
       W = A.meta.W * RS; H = A.meta.H * RS;
-      CW = A.chars[ORDER[0]].cw; CH = A.chars[ORDER[0]].ch;
+      if (!art) { CW = A.chars[ORDER[0]].cw; CH = A.chars[ORDER[0]].ch; }
       tint = document.createElement('canvas'); tint.width = CW; tint.height = CH;
       tctx = tint.getContext('2d');
-      for (const id of ORDER) agents[id] = makeAgent(id);
+      cache.clear(); camX = 0;
+      canvas.classList.toggle('lumi-pl-art', art);
+      for (const id of ORDER) {
+        agents[id] = makeAgent(id);
+        if (before[id]) Object.assign(agents[id], { since: before[id].since, history: before[id].history, lunchDay: before[id].lunchDay });
+      }
       for (const id of ORDER) {                     // first data: appear in place, no walk-in
         const s = snapshot[id];
         if (s && s.status && s.status !== 'idle') {
           const a = agents[id]; const w = a.st.work;
           Object.assign(a, { status: s.status, target: w, spot: w, col: w.col, row: w.row,
-                             x: w.col * 16 + 8, y: w.row * 16 + 8, dir: w.face });
+                             x: spotX(w), y: spotY(w), dir: w.face });
         }
       }
+      castPartner();
+      styleBtn.hidden = false;
+      styleBtn.textContent = art ? 'Pixel office' : 'Illustrated office';
+      styleBtn.title = art ? 'Switch to the pixel office' : 'Switch to the illustrated office';
       resize();
       apply();
-    }).catch((e) => {
-      const note = document.createElement('div');
-      note.className = 'lumi-pl-error';
-      note.textContent = `Pipeline art didn't load (${e.message}). Is web/pixel-office/ complete?`;
-      overlay.appendChild(note);
-      console.error('[pipeline]', e);
-    });
+    }
+    function start(want) {
+      const run = ++starting;
+      const load = want === 'art' ? loadArt(artBase) : loadAssets(base);
+      return load.then((assets) => { if (!destroyed && run === starting) open(assets, want); }).catch((e) => {
+        if (destroyed || run !== starting) return null;
+        if (want === 'art') {
+          console.warn(`[pipeline] the illustrated office didn't load (${e.message}); using the pixel one`);
+          return start('pixel');
+        }
+        const note = document.createElement('div');
+        note.className = 'lumi-pl-error';
+        note.textContent = `Pipeline art didn't load (${e.message}). Is web/pixel-office/ complete?`;
+        overlay.appendChild(note);
+        console.error('[pipeline]', e);
+        return null;
+      });
+    }
+    function setStyle(want) {
+      const next = want === 'pixel' ? 'pixel' : 'art';
+      try { localStorage.setItem(STYLE_KEY, next); } catch (_) { /* private window: this visit only */ }
+      return next === style && A ? Promise.resolve() : start(next);
+    }
+    const styleBtn = document.createElement('button');
+    styleBtn.type = 'button'; styleBtn.className = 'lumi-pl-style'; styleBtn.hidden = true;
+    styleBtn.addEventListener('click', () => setStyle(art ? 'pixel' : 'art'));
+    overlay.appendChild(styleBtn);
+    const onStill = () => kick();
+    if (still.addEventListener) still.addEventListener('change', onStill);
+    let saved = null;
+    try { saved = localStorage.getItem(STYLE_KEY); } catch (_) { /* no storage */ }
+    start((opts.style || saved) === 'pixel' ? 'pixel' : 'art');
 
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(wrapper); else window.addEventListener('resize', resize);
@@ -952,7 +1345,7 @@
     document.addEventListener('visibilitychange', onVis);
 
     return {
-      update, setApprovals, setLighting, setMood,
+      update, setApprovals, setLighting, setMood, setPersona, setStyle,
       destroy() {
         destroyed = true;
         cancelAnimationFrame(raf); clearTimeout(timer);
@@ -964,6 +1357,7 @@
         canvas.removeEventListener('mousemove', onHover);
         canvas.removeEventListener('pointerdown', onDown);
         window.removeEventListener('pointerup', onUp);
+        if (still.removeEventListener) still.removeEventListener('change', onStill);
         cache.clear();
         window.removeEventListener('lumi-theme', onTheme);
         window.removeEventListener('lumi-mood', onMood);
@@ -975,11 +1369,15 @@
       _behave(id, kind) { const a = agents[id]; if (a && !busyOf(a)) { a.idleSince = sim - 999; return startBehavior(a, kind); } return false; },
       _pick(id, idleFor) { return pickBehavior(agents[id], idleFor); },
       _pose(id) { return agents[id] ? poseName(agents[id]) : null; },
+      get _style() { return A ? style : null; },
+      get _partner() { return partner; },
+      _figure(id) { return figureOf(id === 'partner' ? partner : agents[id]); },
+      _artPose(id) { const a = id === 'partner' ? partner : agents[id]; return a && a.shown ? a.shown.key.split(':')[1] : null; },
       get _mood() { return mf; },
       get _size() { return { W, H, CW, CH }; },
       get _view() { return { k, cssScale, viewW, camX, cached: cache.size }; },
     };
   }
 
-  window.LumiPipeline = { mount, bfs, ORDER, BEHAVIOR_WEIGHTS, moodFactors };
+  window.LumiPipeline = { mount, bfs, straighten, artPose, propFor, ORDER, BEHAVIOR_WEIGHTS, moodFactors };
 })();

@@ -39,7 +39,7 @@ const PLAY = [
 
 // More activities: real pages only, shown when you can open them.
 const MORE = [
-  { view: 'pipeline', label: 'Pixel Office', art: 'tile-office.webp', blurb: 'See her agents at work.' },
+  { view: 'pipeline', label: 'Office', art: 'tile-office.webp', blurb: 'See her agents at work.' },
   { view: 'memory', label: 'Memories', art: 'tile-memory.webp', blurb: 'What they remember about you.' },
   { view: 'stream', label: 'Stream', art: 'launch-karaoke.webp', blurb: 'Read your stream chat with them.' },
   { view: 'voice', label: 'Voices', art: 'tile-karaoke.webp', blurb: 'Preview the voices they speak with.' },

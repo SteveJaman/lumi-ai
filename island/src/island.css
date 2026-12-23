@@ -304,6 +304,12 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 .pipe-stage { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-hi);
               background: #0b0d14; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.35); }
 .lumi-pl-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.lumi-pl-canvas.lumi-pl-art { image-rendering: auto; }
+.lumi-pl-style { position: absolute; right: 6px; top: 6px; pointer-events: auto; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+                 font: 600 11px/1.3 system-ui, "Segoe UI", sans-serif; color: #e9ecf4; background: rgba(14, 18, 30, 0.78);
+                 border: 1px solid rgba(255, 255, 255, 0.22); opacity: 0.75; }
+.lumi-pl-style:hover, .lumi-pl-style:focus-visible { opacity: 1; border-color: #5cf2d2; }
+.lumi-pl-style[hidden] { display: none; }
 .lumi-pl-overlay { position: absolute; inset: 0; pointer-events: none; }
 .lumi-pl-ask { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; padding: 6px 8px; border-radius: 6px;
                background: rgba(14, 18, 30, 0.86); border: 1px solid rgba(255, 210, 63, 0.7); backdrop-filter: blur(6px);

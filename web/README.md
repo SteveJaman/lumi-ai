@@ -53,7 +53,7 @@ or in `style.css`.
 | `workspace.js` | Google Calendar, Gmail and student mail |
 | `spotify.js` | Spotify |
 | `sp-player.js` | Mini Spotify player |
-| `pipeline.js` | Pixel office (shared with the Island) |
+| `pipeline.js`, `office/`, `pixel-office/` | Office page: the illustrated office and the pixel one (shared with the Island; [how it's built](../docs/architecture.md#the-illustrated-office)) |
 | `quick_access.js` | Quick access drawer |
 | `notices.js` | Notices panel |
 | `profile.js` | Your profile |

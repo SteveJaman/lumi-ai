@@ -80,7 +80,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal }) {
     brief = tile('Daily brief', 'is-brief', 'brief', 'banner-home.webp');
     row.append(next.t, work.t, brief.t);
     if (canSee('tasks')) work.foot.appendChild(button('Open tasks', () => navigate('tasks')));
-    if (canSee('pipeline')) work.foot.appendChild(button('Pixel Office', () => navigate('pipeline')));
+    if (canSee('pipeline')) work.foot.appendChild(button('Office', () => navigate('pipeline')));
   }
 
   let snap = null;

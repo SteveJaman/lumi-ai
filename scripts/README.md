@@ -22,6 +22,7 @@ Standalone utilities for Lumi. `main.py` does not import or run any of them. Run
 |---|---|
 | `acestep_generate.py` | Make one song with ACE-Step 1.5. |
 | `build_art_assets.py` | Rebuild Lumi's web art, chat stickers and Discord pack from the source art. |
+| `build_office_art.py` | Cut the illustrated office's art into `web/office/` (room, poses, props, map). |
 | `generate_sprites.py` | Generate Lumi's Pipeline sprite sheets with an image model, then cut them into clean RPG-Maker-style walk sheets. |
 | `harness_live_check.py` | Live check of the agent harness with the model in LUMI.md (## Model). |
 | `install_claude_hooks.py` | Connect Claude Code to Lumi: add Lumi's hooks to ~/.claude/settings.json. |

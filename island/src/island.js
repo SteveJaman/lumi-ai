@@ -85,6 +85,7 @@
   let lumiState = 'idle';          // idle | thinking | tool_use | speaking
   let thinker = null;              // who is thinking ("lumi" / "shadow" / your persona's id), from lumi_status
   let thinkerFace = null;          // your persona's {speaker_name, speaker_color} while she thinks
+  let talker = '';                 // Duo: whose line is playing, for the office
   let lumiTool = null;             // {tool, kind, label} while tool_use (modules/tool_status.py)
   // The desktop pet (pet.html). `allowed` is Lumi's Floating Lumi switch (desktop_pet.py,
   // the same one as in web Settings); `pin` is where you dragged her, kept on this PC.
@@ -205,6 +206,8 @@
   function petSpeaker(msg) {
     if (pet.duoMode !== 'duo') { pet.duoFace = null; return; }
     const who = msg.speaker === 'shadow' ? 'shadow' : 'lumi';
+    talker = msg.done ? '' : who;
+    castOffice();
     pet.duoFace = msg.done ? (who === 'shadow' ? 'lumi' : 'shadow') : who;
     const t = petApi();
     if (t && pet.shown) t.event.emitTo('pet', 'pet-shadow', { active: petIsLux(), quiet: true }).catch(() => {});
@@ -227,7 +230,8 @@
     const shadowOn = !!pet.shadow;
     document.documentElement.classList.toggle('shadow', shadowOn);
     if (msg && msg.mode) pet.duoMode = msg.mode;
-    if (pet.duoMode !== 'duo') pet.duoFace = null;
+    if (pet.duoMode !== 'duo') { pet.duoFace = null; talker = ''; }
+    castOffice();
     document.querySelectorAll('#duo-seg button').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.mode === (pet.duoMode || 'lumi'))));
     const sw = $('shadow-on');
@@ -1977,11 +1981,17 @@
     for (const n of names) { const sp = el('span', ''); sp.append(el('i', 'lg'), document.createTextNode(n)); box.append(sp); }
   }
 
+  // Which sister has the lead desk: the Lumi / Duo / Lux switch, and in Duo who is talking.
+  function castOffice() {
+    if (pixel) pixel.setPersona({ mode: pet.duoMode === 'duo' ? 'duo' : pet.shadow ? 'shadow' : 'lumi', speaker: thinker || talker });
+  }
+
   function renderPipeline() {
     renderLegend();
     if (!pixel && window.LumiPipeline && app === 'pipeline') {
       pixel = window.LumiPipeline.mount($('pipe'), {
         base: 'pixel-office/',
+        art: 'office/',
         onDecision: (id, decision) => respond(decision, id),
       });
     }
@@ -1991,7 +2001,7 @@
       const req = queue.find((r) => r.agent === id);
       view[id] = req ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
     }
-    if (pixel) { pixel.update(view); pixel.setApprovals(queue); }
+    if (pixel) { castOffice(); pixel.update(view); pixel.setApprovals(queue); }
     const list = $('pipe-tasks');
     if (list) {
       list.textContent = '';

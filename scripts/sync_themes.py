@@ -6,6 +6,7 @@ Copy the shared front-end files from web/ into the island so both ship the same:
     web/pipeline.js        -> island/src/pipeline.js
     web/pixel-office/lumi-sprites.js, chars/*-sheet.png  -> island/src/pixel-office/ (Lumi's
                            sprite layout and her sheets; the room files are kept the same by hand)
+    web/office/            -> island/src/office/ (the illustrated office: room, poses, props, room.js)
     web/stickers/*.webp    -> island/src/stickers/ (the chat's stickers; the island can only show its own images)
 
 web/ is the source of truth. Run after editing a theme, the engine or the Pipeline:
@@ -33,6 +34,10 @@ def main():
     for f in os.listdir(os.path.join(office_src, "chars")):
         if f.endswith("-sheet.png"):
             shutil.copyfile(os.path.join(office_src, "chars", f), os.path.join(office_dst, "chars", f))
+    art_src, art_dst = os.path.join(WEB, "office"), os.path.join(ISLAND, "office")
+    if os.path.isdir(art_dst):
+        shutil.rmtree(art_dst)
+    shutil.copytree(art_src, art_dst)
     st_src, st_dst = os.path.join(WEB, "stickers"), os.path.join(ISLAND, "stickers")
     if os.path.isdir(st_dst):
         shutil.rmtree(st_dst)
@@ -40,7 +45,7 @@ def main():
     for f in os.listdir(st_src):
         if f.endswith(".webp"):
             shutil.copyfile(os.path.join(st_src, f), os.path.join(st_dst, f))
-    print("synced web/themes, theme-engine.js, pipeline.js, the sprite manifest and the stickers into island/src")
+    print("synced web/themes, theme-engine.js, pipeline.js, the sprite manifest, the illustrated office and the stickers into island/src")
 
 
 if __name__ == "__main__":

@@ -161,6 +161,129 @@ def test_web_and_island_ship_the_same_files():
                        shallow=False)
 
 
+# ── the illustrated office (scripts/build_office_art.py) ──────────
+
+ART, ISLAND_ART = os.path.join(ROOT, "web", "office"), os.path.join(ROOT, "island", "src", "office")
+POSES = ["stand", "walk", "type", "read", "point", "raise", "celebrate", "doze"]
+
+
+@pytest.fixture(scope="module")
+def room():
+    src = open(os.path.join(ART, "room.js"), encoding="utf-8").read()
+    return json.loads(src[src.index("=") + 1:].strip().rstrip(";"))
+
+
+def test_the_illustrated_room_seats_the_same_team(room, meta):
+    assert list(room["agents"]) == list(meta["agents"]) and set(room["agents"]) == set(AGENTS)
+    for a, seat in room["agents"].items():
+        for key in ("name", "accent", "order"):
+            assert seat[key] == meta["agents"][a][key], (a, key)
+
+
+def test_everyone_can_reach_their_station_and_the_spots_in_the_illustrated_room(room):
+    walk = room["walk"]
+    assert len(walk) == room["rows"] and all(len(r) == room["cols"] for r in walk)
+    at = lambda s: (s["col"], s["row"])
+    spots = [s for v in room["spots"].values() for s in v] + [room["partner"]]
+    for a, seat in room["agents"].items():
+        assert walk[seat["rest"]["row"]][seat["rest"]["col"]] == "1", a
+        for target in [seat["work"], *spots]:
+            assert reachable(walk, at(seat["rest"]), at(target)), (a, target)
+            assert int(target["x"] // room["tile"]) == target["col"] and int(target["y"] // room["tile"]) == target["row"]
+
+
+def test_every_pose_is_whole_transparent_and_free_of_the_key_colour(room):
+    import numpy as np
+    assert set(room["figures"]) == {"lumi", "lux", "helper"}
+    for name, fig in room["figures"].items():
+        assert list(fig["poses"]) == POSES, name
+        for pose, p in fig["poses"].items():
+            im = Image.open(os.path.join(ART, p["src"])).convert("RGBA")
+            assert im.size == (p["w"], p["h"]), (name, pose)
+            px = np.asarray(im).astype(int)
+            edge = np.concatenate([px[0, :, 3], px[-1, :, 3], px[:, 0, 3], px[:, -1, 3]])
+            assert edge.max() == 0, (name, pose, "touches its frame: clipped")
+            r, g, b, a = (px[..., i] for i in range(4))
+            seen = a > 40
+            assert (seen & (np.minimum(r, b) - g > 110)).sum() == 0, (name, pose, "magenta left")
+            if name == "lux":
+                assert (seen & (g - np.maximum(r, b) > 40)).sum() < 20, (name, pose, "green left")
+
+
+def test_standing_poses_share_their_feet_so_changing_pose_does_not_jump(room):
+    for name in ("lumi", "lux"):
+        poses = room["figures"][name]["poses"]
+        for pose in POSES:
+            if pose == "type":
+                continue
+            box = Image.open(os.path.join(ART, poses[pose]["src"])).convert("RGBA").getchannel("A").getbbox()
+            assert abs(box[3] - poses[pose]["ay"]) <= 4, (name, pose)           # the anchor is under her feet
+            assert abs(poses[pose]["ay"] - poses["stand"]["ay"]) <= 6, (name, pose)   # and she's the same height
+
+
+def test_lux_keeps_her_red_eye_on_the_viewers_left(room):
+    import numpy as np
+    p = room["figures"]["lux"]["poses"]["stand"]
+    px = np.asarray(Image.open(os.path.join(ART, p["src"])).convert("RGB")).astype(int)
+    face = px[115:155, p["ax"] - 45:p["ax"] + 45]
+    r, g, b = face[..., 0], face[..., 1], face[..., 2]
+    gold = np.nonzero((r > 170) & (g > 110) & (b < 90))[1]
+    assert len(gold) > 60 and gold.mean() > 50                                    # the gold one is on the right
+
+
+def test_the_props_ship_separately(room):
+    assert set(room["props"]) == {"magnifier", "book", "laptop", "pen", "folder"}
+    for p in room["props"].values():
+        im = Image.open(os.path.join(ART, p["src"])).convert("RGBA")
+        assert im.size == (p["w"], p["h"]) and im.getpixel((0, 0))[3] == 0
+
+
+def test_web_and_island_ship_the_same_illustrated_office():
+    files = lambda d: sorted(os.path.relpath(os.path.join(p, f), d) for p, _, fs in os.walk(d) for f in fs)
+    assert files(ART) == files(ISLAND_ART)
+    for rel in files(ART):
+        assert filecmp.cmp(os.path.join(ART, rel), os.path.join(ISLAND_ART, rel), shallow=False), rel
+
+
+def _node(js):
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    boot = ("global.window = {}; require(" + json.dumps(os.path.join(ROOT, "web", "pipeline.js")) + ");"
+            "const P = window.LumiPipeline;")
+    out = subprocess.run(["node", "-e", boot + "console.log(JSON.stringify(" + js + "))"],
+                         capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_poses_follow_real_state():
+    pose = lambda **k: _node("P.artPose(" + json.dumps(k) + ")")
+    assert pose(status="waiting_approval", doing="sit") == "raise"
+    assert pose(status="executing", doing="type", sits=True) == "type"
+    assert pose(status="executing", doing="type", board=True) == "point"
+    assert pose(status="executing", doing="read", sits=True) == "read"
+    assert pose(status="idle", doing="idle", cheering=True) == "celebrate"
+    assert pose(status="idle", doing="sleep") == "doze"
+    assert pose(status="waiting_approval", doing="walk") == "walk"                # she raises it once she's there
+    assert pose(status="idle", doing="idle") == "stand"
+
+
+def test_only_finished_work_is_celebrated():
+    pl = open(os.path.join(ROOT, "web", "pipeline.js"), encoding="utf-8").read()
+    assert "const finished = was === 'thinking' || was === 'executing';" in pl
+    assert "const flip = who === 'helper' &&" in pl                               # the sisters are never mirrored
+
+
+def test_a_straightened_path_stays_on_the_floor():
+    got = _node("""(() => { const walk = ['11111', '10001', '11111'];
+        const at = (c, r) => ({ col: c, row: r, x: c * 16 + 8, y: r * 16 + 8 });
+        const path = P.bfs(walk, at(0, 0), at(4, 2)).map((p) => at(p.col, p.row));
+        return P.straighten(walk, at(0, 0), path, 16).map((p) => [p.col, p.row]); })()""")
+    assert got[-1] == [4, 2] and got[0] in ([4, 0], [0, 2]) and len(got) == 2     # round the block, corners only
+
+
 def test_the_old_procedural_art_is_gone():
     assert not os.path.exists(os.path.join(ROOT, "scripts", "build_pixel_office.py"))
     assert not os.path.exists(os.path.join(ROOT, "scripts", "lumi_hd.py"))

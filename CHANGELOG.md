@@ -6,6 +6,14 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- An illustrated office on the Office page and in the Island: Lumi or Lux at the lead desk (both in Duo) and helper
+  robots for the other agents, with poses that follow what they're really doing. The pixel office is one click away and
+  is used if the new art can't load. `scripts/build_office_art.py` rebuilds the art.
+
+### Changed
+- The office respects reduced motion, and approval cards always stay whole and in view.
+
 ## [1.8.0] - 2026-12-23
 
 ### Added
