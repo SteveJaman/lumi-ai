@@ -38,6 +38,13 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.8.0
+
+- **She can code.** Lumi edits files and runs commands in her own folder, and shows you each change before she makes it.
+- **An agent team that builds.** The Coder writes, the Checker checks, and you can read what they're thinking.
+- **Safer by default.** Her file tools can't open your keys, sign-ins or her memories.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.8.0.md).
+
 ### New in 1.7.0
 
 - **Sooner answers.** Her first word in a long chat took 0.6 s instead of 2.8 s on our test PC.

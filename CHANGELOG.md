@@ -6,6 +6,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-23
+
 ### Added
 - Lumi can code: in agent mode she reads long files in parts, changes one passage at a time (`edit_file`), makes new
   files and runs the tests, in her own `modules/` and `web/` too. Every change to her own code asks first and the card
@@ -49,6 +51,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - The files a request names, with one whole example folder, stay in front of the team for the entire job, and a new folder
   is compared with the ones beside it for missing files and settings.
 - When the team's Checker reported problems, its step counted as failed; it now counts as done.
+- On a Mac or Linux PC without PowerShell, commands outside the everyday list run in the system's own shell.
+
+Notes: [RELEASE_NOTES_v1.8.0.md](docs/releases/RELEASE_NOTES_v1.8.0.md)
 
 ## [1.7.0] - 2026-12-22
 

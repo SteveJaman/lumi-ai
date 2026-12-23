@@ -1214,6 +1214,9 @@ def command_card(command):
 def _powershell(cmd):
     """argv for an open command. Encoded, so nothing between here and PowerShell reads it differently from the card."""
     import base64
+    import shutil
+    if os.name != "nt" and not shutil.which("pwsh"):
+        return ["sh", "-c", cmd]                          # most Macs and Linux PCs have no PowerShell
     exe = "powershell" if os.name == "nt" else "pwsh"
     script = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " + cmd
     return [exe, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode()]

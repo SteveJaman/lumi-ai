@@ -180,3 +180,12 @@ def test_private_folders_are_refused_and_a_command_naming_one_asks():
         with pytest.raises(at.ToolError):
             at._safe_path(rel)
     assert at.is_open_command("git diff --no-index .env x") and not at.is_open_command("git diff .env.example")
+
+
+def test_without_powershell_a_mac_or_linux_pc_uses_its_own_shell(monkeypatch):
+    import shutil
+    from types import SimpleNamespace
+    from modules import agent_tools as at
+    monkeypatch.setattr(at, "os", SimpleNamespace(name="posix"))
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert at._powershell("echo hi") == ["sh", "-c", "echo hi"]
