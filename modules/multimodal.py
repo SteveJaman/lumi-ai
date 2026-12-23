@@ -317,6 +317,7 @@ class MultiModal(Module):
             return []
 
     def get_screen_description(self, user_query="Describe what is visible on the screen in detail."):
+        from modules import resource_governor
         base64_img, img_path = self._capture_screen_base64()
         if not base64_img:
             return ""
@@ -328,9 +329,7 @@ class MultiModal(Module):
             "stream": False,
             "keep_alive": screen_context.KEEP_ALIVE,
             "think": False,
-            "options": {
-                "num_predict": 200
-            }
+            "options": resource_governor.options(self.screen_model, {"num_predict": 200}),
         }
 
         try:

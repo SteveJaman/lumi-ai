@@ -704,6 +704,36 @@ class OllamaClient(LLMClient):
 
     _caps_cache: Dict[Tuple[str, str], Optional[frozenset]] = {}
 
+    _hoists_cache: Dict[Tuple[str, str], bool] = {}
+
+    def hoists_system(self, model: str) -> bool:
+        """Whether this model's Ollama template moves every system message to the top (qwen2.5, qwen3) and marks turns
+        with <|im_start|>. Cached per model; False when Ollama doesn't say."""
+        key = (self.base_url, model)
+        if key not in self._hoists_cache:
+            try:
+                r = requests.post(f"{self.base_url}/api/show", json={"model": model}, timeout=10)
+                r.raise_for_status()
+                t = str((r.json() or {}).get("template") or "")
+            except Exception:
+                return False                        # not cached: try again next time
+            self._hoists_cache[key] = ".System" in t and "<|im_start|>" in t and 'eq .Role "system"' not in t
+        return self._hoists_cache[key]
+
+    def notes_in_place(self, model: str, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Keeps a system message right before the newest user message where it is. Moved to the top it changes the
+        start of the prompt, and the whole conversation is read again (docs/performance.md). On templates that move it
+        it is written as its own system turn at the end of the message before it."""
+        if len(messages) < 4 or [m.get("role") for m in messages[-2:]] != ["system", "user"]:
+            return messages
+        before, notes = messages[-3], messages[-2]
+        if before.get("role") not in ("user", "assistant") or before.get("tool_calls") \
+                or not isinstance(before.get("content"), str) or not isinstance(notes.get("content"), str) \
+                or not self.hoists_system(model):
+            return messages
+        text = f"{before['content']}<|im_end|>\n<|im_start|>system\n{notes['content']}"
+        return [*messages[:-3], {**before, "content": text}, messages[-1]]
+
     def capabilities(self, model: str) -> Optional[frozenset]:
         """What the model can do, from Ollama (e.g. {"completion", "tools",
         "thinking"}). Cached per model. None when Ollama doesn't say (older
@@ -728,7 +758,7 @@ class OllamaClient(LLMClient):
         timeout = timeout or self.timeout          # per call: agent turns wait longer (LUMI.md)
         payload: Dict[str, Any] = {
             "model": model,
-            "messages": self._convert_messages(messages),
+            "messages": self.notes_in_place(model, self._convert_messages(messages)),
             "stream": on_text is not None,
         }
         caps = self.capabilities(model) if (tools or think) else None
@@ -750,6 +780,8 @@ class OllamaClient(LLMClient):
             # Ollama counts the thinking against num_predict, so a short reply limit used to end in the middle
             # of a thought and leave no answer at all. The limit is for the answer; thinking gets its own room.
             options = {**options, "num_predict": options["num_predict"] + THINK_ROOM}
+        from modules import resource_governor
+        options = resource_governor.options(model, options)      # one context size per model; lighter in a game
         if options:
             payload["options"] = options
 

@@ -81,6 +81,8 @@ async def ask_llm(system: str, user: str, *, json_mode: bool = False,
 
     if provider == "ollama":
         import aiohttp
+        from modules import resource_governor
+        options = await asyncio.to_thread(resource_governor.options, model, options)
         payload = {"model": model, "messages": messages, "stream": False,
                    "think": False, "options": options, "keep_alive": "30m"}
         if json_mode:

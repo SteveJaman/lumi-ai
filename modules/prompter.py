@@ -872,6 +872,25 @@ def _group_view():
         return None
 
 
+# What changes every turn (the clock, memories, lookups, moods) goes right before your newest message, not above the
+# conversation: a local model re-reads everything after the first change, so a long chat took 2.8 s to its first
+# word instead of 0.6 (docs/performance.md). LUMI_PROMPT_CACHE=0 puts it back in the system prompt.
+_CLOCK_MARK = "=== SYSTEM CLOCK"
+
+# "What did I have for lunch?", "what's my blood type?": the chat model made an answer up more often than not. Said on
+# those turns only; as a standing rule it made Lux forget her own name (docs/performance.md).
+_ASKS_ABOUT_SELF = re.compile(r"\b(?:what|where|when|which)\b[^.?!]{0,30}?\b(?:did i|have i|was i|(?:is|are|was|were) my)\b"
+                              r"|\b(?:what|where|when)(?:[\u2019']?s| is| are)(?: the [^.?!]{1,30}?)? my\b", re.I)
+_TOLD_OR_NOT = ("[This question is about their own life. Answer only from your memories above or this conversation. If it "
+                "isn't there, say you don't know; never guess or make it up.]")
+
+
+def _split_context(injections):
+    """(the part that is the same every turn, the part that isn't) of gather_injections' chat text."""
+    head, mark, tail = (injections or "").partition(_CLOCK_MARK)
+    return head.rstrip("\n"), mark + tail
+
+
 def _label_group_message(expanded, msg, me, names):
     """Group chat (modules/group_chat.py): the other members' lines are labelled as theirs, so the
     member answering doesn't take them for its own. Returns the role."""
@@ -2130,7 +2149,7 @@ class Prompter:
                 pass
         return reply
 
-    def conversational_request(self, latest_user_text, pending_user=None, tier=None, force_local=False):
+    def conversational_request(self, latest_user_text, pending_user=None, tier=None, force_local=False, quiet=False):
         """The model, messages and options for a conversational turn. No side
         effects (no tracker update, no _route_tier), so a speculative turn can
         build one too.
@@ -2192,7 +2211,8 @@ class Prompter:
             escalated = model if force_local else hybrid_mode.model_for(tier, model)
             if escalated != model:
                 model, label, think_flag = escalated, "cloud", None
-            _show_route(tier, model, "chat")
+            if not quiet:
+                _show_route(tier, model, "chat")
         tier = "sonnet" if has_attachment else tier
 
         # Gaming Mode: 0 unloads the model from VRAM right after the reply.
@@ -2229,10 +2249,16 @@ class Prompter:
             extra = f"{extra}\n\n{live}" if extra else live
         if extra:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
-        messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{context_injections}"}]
+        # Local models: the changing part goes right before your newest message (_CLOCK_MARK).
+        split = label != "cloud" and os.environ.get("LUMI_PROMPT_CACHE", "1") != "0"
+        steady, notes = _split_context(context_injections) if split else (context_injections, "")
+        if split and extra and not notes:                # no clock in it: only the extras change
+            steady, notes = context_injections[:-len(extra)].rstrip("\n"), extra
+        messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{steady}"}]
 
         group = _group_view()
-        for msg in signals_mod.recent_window(self.signals.history):
+        window = signals_mod.chat_window if split else signals_mod.recent_window
+        for msg in window(self.signals.history):
             if msg.get("source") == "command":
                 continue
             expanded = self._expand_message(msg)
@@ -2277,7 +2303,15 @@ class Prompter:
                 extra += "\n" + room_manager.HUSH_TEXT.format(host=getattr(HOST, "name", "the user"))
             elif long_ok:                  # a story / explanation: she owes a monologue, even a refusal
                 extra += "\n" + room_manager.TURN_TEXT[room_manager.MONOLOGUE]
-            messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
+            if split:
+                notes = f"{notes}\n\n{extra}" if notes else extra
+            else:
+                messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
+        if notes and _ASKS_ABOUT_SELF.search(latest_user_text or ""):
+            notes = f"{notes}\n{_TOLD_OR_NOT}"
+        if notes:
+            at = len(messages) - 1 if messages[-1]["role"] == "user" else len(messages)
+            messages.insert(at, {"role": "system", "content": notes})
         if long_ok:
             reply_cap = 700 if use_fast else 1400
         else:
@@ -2296,6 +2330,19 @@ class Prompter:
         return {"model": model, "label": label, "think": think_flag, "keep_alive": keep_alive,
                 "messages": messages, "options": options, "reply_cap": reply_cap,
                 "max_sentences": None if long_ok else CASUAL_SENTENCES, "tier": tier}
+
+    def prefix_request(self):
+        """The next chat turn's request as far as it is known before you've said anything (modules/get_ready.py):
+        her prompt and the conversation, on the model casual talk uses. None when a local model won't answer it."""
+        mouth = roster_router.roster().get("CASUAL") if roster_router.enabled() else None
+        req = self.conversational_request("", pending_user="", tier="sonnet", force_local=True, quiet=True)
+        if req["label"] == "cloud":
+            return None
+        if mouth is not None:
+            req["model"], req["keep_alive"] = mouth.model, gaming_mode.keep_alive(mouth.keep_alive)
+        notes = len(req["messages"]) > 2 and req["messages"][-2]["role"] == "system"
+        req["messages"] = req["messages"][:-2 if notes else -1]
+        return req
 
     async def _live_lookup(self, latest_user_text):
         """Facts from the web for this message when it needs them (modules/live_knowledge.py),

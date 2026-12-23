@@ -8,6 +8,10 @@ One thread looks every few seconds (well under a millisecond) at what you're doi
     active   anything else. The small routing model comes back if a bigger one had pushed it out, once
              there is room for it; without it every unclear message waits out its 200 ms budget for nothing.
 
+While a game is in front (or Gaming Mode is on) a reply also shares the work differently: `options()` keeps about
+70% of a model's layers on the graphics card and gives the rest to the processor, so the game gets the card back
+between them. And work nobody is waiting for (`in_background`) steps aside for a reply.
+
 Only models Lumi is set up to use are touched, never one that is answering, and never one something else on
 this PC loaded. Gaming Mode (modules/gaming_mode.py) stays the stricter switch you turn on yourself.
 LUMI_GOVERNOR=0 turns this off (off in tests). `snapshot()` is what `!perf` and GET /api/performance show.
@@ -23,6 +27,10 @@ TICK_S = 5.0
 ENTER, LEAVE = 2, 3                 # looks in a row before the mode changes, so an alt-tab doesn't reload models
 AWAY_MIN = 15.0
 GAME_KEEP_ALIVE = "30s"
+GAME_SHARE = 0.7                    # of a model's layers on the card during a game (docs/performance.md); LUMI_GAME_SHARE
+SHARE_FROM_GB = 3.0                 # smaller models are done too soon to matter
+MIN_CORES = 6                       # with fewer real cores the processor's part would slow the reply down
+BACKGROUND_WAIT_S, BACKGROUND_TRIES = 90.0, 3
 CLASSIFIER_EVERY_S = 60.0
 ROOM_GB = 1.0                       # left free on the card after bringing the routing model back
 
@@ -73,6 +81,101 @@ def loaded() -> List[Dict[str, Any]]:
         return []
 
 
+_shape_cache: Dict[str, Optional[tuple]] = {}
+
+
+def _shape(model: str) -> Optional[tuple]:
+    """(layers, size in GB) of an installed model, or None."""
+    if model not in _shape_cache:
+        import requests
+        from modules.router import OLLAMA
+        try:
+            info = requests.post(f"{OLLAMA}/api/show", json={"model": model}, timeout=5).json().get("model_info") or {}
+            layers = next((int(v) for k, v in info.items() if k.endswith(".block_count") and ".vision." not in k), 0)
+            size = next((m["size"] for m in requests.get(f"{OLLAMA}/api/tags", timeout=5).json()["models"] if m["name"] == _full(model)), 0)
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            return None                                          # not remembered: ask again next time
+        _shape_cache[model] = (layers, size / 1e9) if layers and size else None
+    return _shape_cache[model]
+
+
+def _cores() -> int:
+    import psutil
+    return psutil.cpu_count(logical=False) or 1
+
+
+def in_game() -> bool:
+    import constants
+    return mode() == "game" or bool(constants.GAMING_MODE)
+
+
+def options(model: str, opts: Optional[dict]) -> Optional[dict]:
+    """The options a local call really goes out with. OllamaClient.chat asks this for every one.
+
+    num_ctx: at least what the model is already loaded with (another number makes Ollama load it all over again), and
+    chat's own size when the caller named none, instead of Ollama's default, which reserves graphics memory for nothing.
+    num_gpu: during a game, about GAME_SHARE of the layers."""
+    if _current is None:
+        return opts
+    import constants
+    from modules import router
+    out = dict(opts or {})
+    if _full(model) != _full(router.classifier_model()):
+        there = next((m for m in _current._ps() if _full(m.get("name", "")) == _full(model)), None)
+        out["num_ctx"] = max(int(out.get("num_ctx") or 0), int((there or {}).get("context_length") or 0)) or constants.MAIN_NUM_CTX
+    if in_game() and "num_gpu" not in out:
+        try:
+            share = float(os.environ.get("LUMI_GAME_SHARE", GAME_SHARE))
+        except ValueError:
+            share = GAME_SHARE
+        shape = _shape(model) if 0 <= share < 1 and _cores() >= MIN_CORES else None
+        if shape and shape[1] >= SHARE_FROM_GB:
+            out["num_gpu"] = round((shape[0] + 1) * share)
+            _current.shared.add(_full(model))
+    return out
+
+
+def looker(default: str) -> str:
+    """The model for a look at the screen: `default`, unless it isn't loaded and the agent's own model, which is, can
+    see too. Then that one looks: swapping both in and out costs more than the look (docs/performance.md)."""
+    if _current is None:
+        return default
+    from modules.harness import config
+    from modules.llm_providers import OllamaClient
+    from modules.router import OLLAMA
+    there = {_full(m.get("name", "")) for m in _current._ps()}
+    if _full(default) in there:
+        return default
+    return next((m for m in config.daily_models() if _full(m) in there and "vision" in (OllamaClient(OLLAMA).capabilities(m) or ())), default)
+
+
+def in_background(chat: Callable) -> Callable:
+    """`chat` for work nobody is waiting for (reflection, summaries, consolidation). The card does one thing at a time,
+    so a summary under way used to hold your reply up until it was written. It waits while she is answering, stops when
+    a reply starts, and starts over afterwards; the last try runs to the end so nothing is put off for good."""
+    if _current is None:
+        return chat
+    gov = _current
+
+    def run(*args, **kw):
+        for n in range(BACKGROUND_TRIES):
+            until = gov._clock() + BACKGROUND_WAIT_S
+            while gov.answering() and gov._clock() < until:
+                time.sleep(0.25)
+            stopped = []
+
+            def go_on(_piece):
+                if gov.answering():
+                    stopped.append(1)
+                    return False
+
+            resp = chat(*args, **kw) if n == BACKGROUND_TRIES - 1 else chat(*args, on_text=go_on, **kw)
+            if not stopped:
+                return resp
+        return resp
+    return run
+
+
 def _unload(name: str) -> bool:
     from modules.model_manager import ModelManager
     return ModelManager().unload(name)[0]
@@ -97,6 +200,7 @@ class Governor:
         self._ps, self._unload, self._free, self._models, self._clock = ps, unload, free, models, clock
         self._warm = warm or router.warm_classifier
         self.mode, self.freed = "active", []
+        self.shared: Set[str] = set()                            # loaded partly on the processor, for a game
         self._seen = 0
         self._due = False
         self._classifier_at = clock()
@@ -104,6 +208,9 @@ class Governor:
     def busy(self) -> bool:
         s = self.signals
         return any(bool(getattr(s, k, False)) for k in ("AI_thinking", "duo_thinking", "automation_active", "call_active"))
+
+    def answering(self) -> bool:
+        return any(bool(getattr(self.signals, k, False)) for k in ("AI_thinking", "duo_thinking"))
 
     def wanted(self) -> str:
         if self._full():
@@ -123,14 +230,17 @@ class Governor:
         if self._due and self.mode in ("game", "away") and not self.busy():
             self._due = False                                    # an answer under way finishes first
             self.freed = self.release()
+        if self.shared and not in_game() and not self.busy():    # the game is over: whole on the card again next time
+            self.release(self.shared)
+            self.shared = set()
         if self.mode == "active" and self._clock() - self._classifier_at >= CLASSIFIER_EVERY_S:
             self._classifier_at = self._clock()
             self.restore_classifier()
         return self.mode
 
-    def release(self) -> List[str]:
+    def release(self, only: Optional[Set[str]] = None) -> List[str]:
         """Take Lumi's own models off the graphics card."""
-        mine = self._models()
+        mine = self._models() & only if only is not None else self._models()
         return [m["name"] for m in self._ps() if _full(m.get("name", "")) in mine and self._unload(m["name"])]
 
     def restore_classifier(self) -> bool:

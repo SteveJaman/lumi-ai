@@ -23,6 +23,9 @@ from modules import heard
 # Load environment variables from .env file
 load_dotenv()
 
+# One open connection for every line she speaks; a new one costs ~65 ms before the first sound (docs/performance.md).
+VOICE_HTTP = requests.Session()
+
 FISH_API_KEY = os.getenv("FISH_API_KEY")
 FISH_REFERENCE_ID = os.getenv("FISH_REFERENCE_ID")
 
@@ -187,7 +190,7 @@ class StreamingAudio:
     """One sentence of Fish Audio PCM arriving over HTTP. The download thread
     pump()s it into a buffer; the playback thread reads it as it grows."""
 
-    def __init__(self, response, rate, channels=1, width=2):
+    def __init__(self, response, rate, channels=1, width=2, started=None):
         self._resp = response
         self.rate, self.channels, self.width = rate, channels, width
         self.buf = bytearray()
@@ -195,7 +198,7 @@ class StreamingAudio:
         self.done = False
         self.cancelled = False
         self.error = None
-        self.started = time.time()
+        self.started = started or time.time()       # when the line was asked for
         self.first_byte_at = None
 
     def pump(self):
@@ -357,7 +360,7 @@ class TTS:
         reference_id = self._reference_for(clean_message)
 
         try:
-            response = requests.post(
+            response = VOICE_HTTP.post(
                 "https://api.fish.audio/v1/tts",
                 headers={
                     "Authorization": f"Bearer {FISH_API_KEY}",
@@ -405,8 +408,9 @@ class TTS:
         if not clean_message:
             return None
         rate = int(getattr(constants, "TTS_STREAM_SAMPLE_RATE", 44100))
+        asked = time.time()
         try:
-            response = requests.post(
+            response = VOICE_HTTP.post(
                 "https://api.fish.audio/v1/tts",
                 headers={
                     "Authorization": f"Bearer {FISH_API_KEY}",
@@ -428,7 +432,7 @@ class TTS:
         except Exception as e:
             print(f"\033[93mTTS: streaming request failed ({e}); fetching the whole clip\033[0m")
             return None
-        stream = StreamingAudio(response, rate)
+        stream = StreamingAudio(response, rate, started=asked)
         with self._streams_lock:
             self._streams.add(stream)
         return stream

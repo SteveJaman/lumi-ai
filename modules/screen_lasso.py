@@ -154,6 +154,7 @@ def model_name(tags: Callable[[], list] = None) -> str:
 def ask(image_jpeg: bytes, question: str = DEFAULT_QUESTION, on_text: Callable[[str], None] = None,
         model: Optional[str] = None, post=requests.post) -> str:
     """Stream the vision model's answer about the crop; on_text gets each piece. Returns it all."""
+    from modules import resource_governor
     try:
         from modules import gaming_mode
         keep_alive = gaming_mode.keep_alive(KEEP_ALIVE)
@@ -168,7 +169,7 @@ def ask(image_jpeg: bytes, question: str = DEFAULT_QUESTION, on_text: Callable[[
         "stream": True,
         "keep_alive": keep_alive,
         "think": False,
-        "options": {"num_predict": NUM_PREDICT, "temperature": 0.3},
+        "options": resource_governor.options(model or model_name(), {"num_predict": NUM_PREDICT, "temperature": 0.3}),
     }
     r = post(f"{constants.LLM_ENDPOINT.rstrip('/')}/api/generate", json=body,
              timeout=TIMEOUT_S, stream=True)

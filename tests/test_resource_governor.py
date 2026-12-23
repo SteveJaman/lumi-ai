@@ -169,6 +169,118 @@ def test_the_report_names_every_part(monkeypatch):
     assert all(w in text for w in ("Lumi:", "Island:", "Ollama:", "m:1 (2.5 GB)", "6.0 GB free"))
 
 
+# ── sharing the work with a game, one context size, and replies first ──
+@pytest.fixture
+def desk(monkeypatch):
+    d = Desk()
+    monkeypatch.setattr(rg, "_current", d.g)
+    monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", False)
+    monkeypatch.setattr(router, "classifier_model", lambda: "tiny:1b")
+    monkeypatch.setattr(rg, "_shape", lambda m: (28, 4.7) if m == "qwen3.5:9b" else (24, 1.0))
+    monkeypatch.setattr(rg, "_cores", lambda: 8)
+    return d
+
+
+def test_a_game_gets_part_of_the_card_back_and_the_model_returns_whole_afterwards(desk, monkeypatch):
+    assert "num_gpu" not in rg.options("qwen3.5:9b", {"temperature": 0})
+    desk.full = True
+    desk.ticks(2)
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20                 # 70% of 28 layers and the output
+    assert "num_gpu" not in rg.options("small:1b", {}) and rg.options("qwen3.5:9b", {"num_gpu": 0})["num_gpu"] == 0
+    desk.models, desk.full, desk.gone = [{"name": "qwen3.5:9b"}], False, []
+    desk.signals.AI_thinking = True
+    desk.ticks(3)
+    assert desk.g.mode == "active" and not desk.gone                     # never under an answer
+    desk.signals.AI_thinking = False
+    desk.ticks(2)
+    assert desk.gone == ["qwen3.5:9b"] and not desk.g.shared
+    monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", True)      # the switch does the same without a full-screen app
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20
+
+
+def test_the_processor_only_helps_when_it_can(desk, monkeypatch):
+    desk.g.mode = "game"
+    monkeypatch.setattr(rg, "_cores", lambda: 4)
+    assert "num_gpu" not in rg.options("qwen3.5:9b", {})
+    monkeypatch.setattr(rg, "_cores", lambda: 8)
+    monkeypatch.setenv("LUMI_GAME_SHARE", "1")
+    assert "num_gpu" not in rg.options("qwen3.5:9b", {})
+    monkeypatch.setenv("LUMI_GAME_SHARE", "0.5")
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 14
+
+
+def test_a_loaded_model_is_never_loaded_again_for_another_size(desk):
+    size = gaming_mode.constants.MAIN_NUM_CTX
+    assert rg.options("qwen3.5:9b", None)["num_ctx"] == size             # no size named: chat's, not Ollama's own
+    desk.models = [{"name": "qwen3.5:9b", "context_length": 16384}]
+    assert rg.options("qwen3.5:9b", {"num_ctx": 8192})["num_ctx"] == 16384
+    desk.models = [{"name": "qwen3.5:9b", "context_length": 4096}]
+    asked = {"num_ctx": 8192}
+    assert rg.options("qwen3.5:9b", asked)["num_ctx"] == 8192 and asked == {"num_ctx": 8192}
+    assert rg.options("tiny:1b", {}) == {}                               # the routing model has its own rule
+
+
+def test_the_model_already_on_the_card_takes_the_look_if_it_can_see(desk, monkeypatch):
+    from modules import llm_providers as L
+    from modules.harness import config
+    monkeypatch.setattr(config, "daily_models", lambda *a: ["blind:8b", "sees:9b"])
+    monkeypatch.setattr(L.OllamaClient, "capabilities", lambda self, m: frozenset({"vision"} if m == "sees:9b" else ()))
+    assert rg.looker("eyes") == "eyes"
+    desk.models = [{"name": "blind:8b"}]
+    assert rg.looker("eyes") == "eyes"
+    desk.models += [{"name": "sees:9b"}]
+    assert rg.looker("eyes") == "sees:9b"
+    desk.models += [{"name": "eyes:latest"}]
+    assert rg.looker("eyes") == "eyes"
+
+
+def test_work_nobody_waits_for_steps_aside_for_a_reply(desk, monkeypatch):
+    naps = []
+
+    def sleep(s):
+        naps.append(s)
+        desk.t += s
+        desk.signals.AI_thinking = len(naps) < 5
+    monkeypatch.setattr(rg.time, "sleep", sleep)
+    calls = []
+
+    def chat(model, on_text=None):
+        calls.append(on_text is not None)
+        if len(calls) == 1:
+            assert on_text("a") is not False
+            desk.signals.AI_thinking = True                              # you say something while it writes
+            assert on_text("b") is False
+            return "half"
+        assert not desk.signals.AI_thinking
+        return "whole"
+    assert rg.in_background(chat)("m") == "whole" and calls == [True, True] and len(naps) == 5
+    monkeypatch.setattr(rg, "_current", None)
+    assert rg.in_background(chat) is chat
+
+
+def test_background_work_is_never_put_off_for_good(desk, monkeypatch):
+    desk.signals.AI_thinking = True
+    monkeypatch.setattr(rg.time, "sleep", lambda s: setattr(desk, "t", desk.t + 10))
+    runs = []
+
+    def chat(on_text=None):
+        runs.append(on_text)
+        if on_text:
+            on_text("x")
+        return "done"
+    assert rg.in_background(chat)() == "done" and len(runs) == rg.BACKGROUND_TRIES and runs[-1] is None
+
+
+def test_the_client_sends_what_the_governor_says(desk, monkeypatch):
+    from modules import llm_providers as L
+    sent = {}
+    desk.g.mode = "game"
+    monkeypatch.setattr(L.requests, "post", lambda url, json=None, **k: sent.update(json) or SimpleNamespace(
+        raise_for_status=lambda: None, json=lambda: {"message": {"content": "hi"}}))
+    L.OllamaClient("http://x").chat([{"role": "user", "content": "hi"}], model="qwen3.5:9b", options={"num_predict": 9})
+    assert sent["options"] == {"num_predict": 9, "num_ctx": gaming_mode.constants.MAIN_NUM_CTX, "num_gpu": 20}
+
+
 # ── the benchmark's grader ──
 def test_the_graded_set_is_sound_and_the_grader_is_strict():
     from scripts import perf_bench as b
@@ -183,3 +295,27 @@ def test_the_graded_set_is_sound_and_the_grader_is_strict():
     call = {"function": {"name": "set_timer", "arguments": {"minutes": 12}}}
     assert g("tool", ["set_timer", "12"], "", [call]) and not g("tool", ["set_timer", "15"], "", [call]) and not g("no_tool", "", "ok", [call])
     assert g("python", "assert f(2)==4", "```python\ndef f(x): return x*2\n```") and not g("python", "assert f(2)==5", "def f(x): return x*2")
+
+
+def test_the_talk_set_is_sound_and_its_grader_is_strict():
+    from scripts import perf_talk as t
+    d = t._data()
+    names = {x["function"]["name"] for x in d["tools"]}
+    assert all(set(turn) <= {"say", "area", "has", "hasnt", "max_words"} for c in d["talks"] for turn in c["turns"])
+    assert all({s[0] for s in j["must"]} | {r["tool"] for r in j["results"]} | set(j.get("never", [])) <= names for j in d["jobs"])
+    assert {p["picture"] for p in d["pictures"]} <= set(t._pictures())
+    assert not t.grade_line({"has": ["ninth|9th"]}, "[happy] It's on the ninth.")
+    assert t.grade_line({"has": ["2"]}, "It's 12.") and t.grade_line({"hasnt": ["haha"]}, "Haha, no.")
+    assert t.grade_line({}, "Lumi: hi") and t.grade_line({}, "- one") and t.grade_line({}, "As an AI I can't.") and t.grade_line({}, "")
+    job = {"must": [["read_file", "a"], ["write_file", "b", "yes"]], "never": ["send_email"], "says": ["done"]}
+    good = [("read_file", {"path": "a"}), ("write_file", {"path": "b", "content": "yes"})]
+    assert not t.grade_job(job, good, "Done.")
+    assert t.grade_job(job, good[::-1], "Done.") and t.grade_job(job, good + [("send_email", {})], "Done.") and t.grade_job(job, good, "No.")
+
+
+def test_frame_statistics_only_count_the_time_they_are_about():
+    from scripts import perf_bench as b
+    smooth = [i / 100 for i in range(101)]
+    times = smooth + [1 + i / 20 for i in range(1, 41)]
+    a, z = b.frame_stats(times, [(0, 1)]), b.frame_stats(times, [(1.0, 3.0)])
+    assert a["fps"] == 100.0 and a["stutters_per_min"] == 0 and z["fps"] == 20.0 and z["stutters_per_min"] == 1200.0

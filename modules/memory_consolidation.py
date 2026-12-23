@@ -335,13 +335,14 @@ def _gather(mem, persona: str, since: datetime.datetime) -> dict:
 # ── the model call ───────────────────────────────────────────────────
 
 def _call_model(persona: str, g: dict) -> str:
-    from modules import router as roster_router
+    from modules import resource_governor, router as roster_router
     prompt = PROMPT.format(
         name=_display(persona), hours=int(window_h()), host=_host(), max_facts=max_facts(),
         notes="\n".join(g["note_lines"]) or "(none)", relations="\n".join(g["rel_lines"]) or "(none)",
         chat=g["chat"] or "(none)")
     model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-    resp = chat_sync(model, [{"role": "user", "content": prompt}], think=False, keep_alive=keep_alive,
+    resp = resource_governor.in_background(chat_sync)(
+                     model, [{"role": "user", "content": prompt}], think=False, keep_alive=keep_alive,
                      options={"temperature": 0.3, "num_predict": 900, "num_ctx": 8192})
     return (getattr(resp, "content", "") or "").strip()
 

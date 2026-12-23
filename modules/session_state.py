@@ -92,9 +92,9 @@ class SessionState:
         # Summarization is a structured extraction task. The fast model
         # handles it fine and frees the main model for user-facing turns.
         try:
-            from modules import router as roster_router
+            from modules import resource_governor, router as roster_router
             model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-            resp: LLMResponse = chat_sync(
+            resp: LLMResponse = resource_governor.in_background(chat_sync)(
                 model,
                 [{"role": "user", "content": prompt}],
                 keep_alive=keep_alive,

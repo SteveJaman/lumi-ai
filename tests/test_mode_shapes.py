@@ -96,11 +96,25 @@ def capture(monkeypatch):
 
 
 def test_chat_and_legacy_agent_shapes_unchanged(monkeypatch):
+    monkeypatch.setenv("LUMI_PROMPT_CACHE", "0")
     assert SNAPSHOT.exists(), "baseline snapshot missing; see module docstring"
     expected = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     got = capture(monkeypatch)
     assert got["chat"] == expected["chat"]
     assert got["agent_legacy"] == expected["agent_legacy"]
+
+
+def test_the_cached_layout_adds_one_system_message_before_yours_and_nothing_else(monkeypatch):
+    """The default for local chat since docs/performance.md, part two: this turn's notes move from the end of the
+    system prompt to right before the newest message. LUMI_PROMPT_CACHE=0 is the snapshot above."""
+    monkeypatch.setenv("LUMI_PROMPT_CACHE", "1")
+    p, _ = _make_prompter(monkeypatch)
+    p.gather_injections = lambda *a, **k: "RULES\n=== SYSTEM CLOCK ===\nnow"
+    req = p.conversational_request("please list the files in modules", tier="sonnet")
+    old = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["chat"]
+    got = _shape(req["messages"])
+    assert got.pop(-2) == ["system", ["content", "role"], "str"] and got == old["messages"]
+    assert sorted(req["options"]) == old["options"] and sorted(req) == old["keys"]
 
 
 if __name__ == "__main__" and "--write" in sys.argv:

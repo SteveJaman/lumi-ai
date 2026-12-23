@@ -81,6 +81,8 @@ def unusable(run) -> Optional[str]:
         return "empty draft"
     msgs = run.request.get("messages") or []
     system = msgs[0].get("content", "") if msgs and msgs[0].get("role") == "system" else ""
+    if len(msgs) > 2 and msgs[-2].get("role") == "system":      # this turn's notes, before your message
+        system = f"{system}\n{msgs[-2].get('content') or ''}"
     if echoes_prompt(run.text, system):
         return "draft repeats the system prompt"
     return None

@@ -22,6 +22,7 @@ HISTORY_HARD_CAP = 200
 # rarely ran) the older ones become one summary entry and the last HISTORY_WINDOW stay.
 HISTORY_WINDOW = 30
 WINDOW_CHARS = 14000
+WINDOW_SLACK, WINDOW_SLACK_CHARS = 12, 2000     # chat_window: how far it may grow before it is cut again
 SUMMARIZE_AT = 50
 SUMMARY_PREFIX = "[Quantized History Summary]:"
 
@@ -87,6 +88,24 @@ def recent_window(history, n=None, max_chars=None):
     max_chars = WINDOW_CHARS if max_chars is None else max_chars
     h = list(history)
     return h[_turn_cut(h, n, max_chars):]
+
+
+_window_start = {"msg": None}
+
+
+def chat_window(history):
+    """recent_window for chat turns, but its start stays put while there is room. The model keeps what it has
+    already read only up to the first change, so a window that drops its oldest message every turn is read again
+    from the top every turn (docs/performance.md). Never shorter than recent_window."""
+    h = list(history)
+    low = _turn_cut(h, HISTORY_WINDOW, WINDOW_CHARS)
+    start = _window_start["msg"]
+    at = next((i for i in range(low + 1) if i < len(h) and h[i] is start), None) if start is not None else None
+    if at is not None and len(h) - at <= HISTORY_WINDOW + WINDOW_SLACK \
+            and sum(_size(m) for m in h[at:]) <= WINDOW_CHARS + WINDOW_SLACK_CHARS:
+        return h[at:]
+    _window_start["msg"] = h[low] if low < len(h) else None
+    return h[low:]
 
 
 def cap_history(signals):

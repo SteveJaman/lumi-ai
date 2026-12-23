@@ -1194,11 +1194,11 @@ class Memory(Module):
                     )
 
                     try:
-                        from modules import router as roster_router
+                        from modules import resource_governor, router as roster_router
                         model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
                         # Off this module's loop: the model call can take minutes on a busy GPU.
                         resp: LLMResponse = await asyncio.get_running_loop().run_in_executor(
-                            None, lambda: chat_sync(
+                            None, lambda: resource_governor.in_background(chat_sync)(
                                 model,
                                 [{"role": "user", "content": prompt}],
                                 think=False,
@@ -1235,11 +1235,11 @@ class Memory(Module):
         chat = "".join(f"{(m.get('speaker') or HOST.name) if m.get('role') == 'user' else _reg.display(m.get('speaker', ''))}: "
                        f"{m.get('content', '')}\n" for m in messages if m.get("role") in ("user", "assistant"))
         try:
-            from modules import router as roster_router
+            from modules import resource_governor, router as roster_router
             model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
             prompt = RELATION_PROMPT.replace("<<CHAT_SECTION>>", chat)
             resp = await asyncio.get_running_loop().run_in_executor(
-                None, lambda: chat_sync(model, [{"role": "user", "content": prompt}], think=False,
+                None, lambda: resource_governor.in_background(chat_sync)(model, [{"role": "user", "content": prompt}], think=False,
                                         keep_alive=keep_alive,
                                         options={"temperature": 0.3, "num_predict": 300, "num_ctx": 8192}))
             if not resp.content:

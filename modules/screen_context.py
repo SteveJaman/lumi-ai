@@ -43,19 +43,21 @@ def grab_jpeg(max_side: int = MAX_SIDE) -> bytes:
 
 
 def capture_screen_context(question: str = "", grab=grab_jpeg, post=requests.post) -> str:
+    from modules import gaming_mode, resource_governor
+    model = resource_governor.looker(VISION_MODEL)
     jpeg = grab()
     prompt = ("Describe what is on this screen in two or three short sentences: the app, any visible "
               "error text or code problem, and anything notable.")
     if question:
         prompt += f" The user asks: {question[:300]}"
     body = {
-        "model": VISION_MODEL,
+        "model": model,
         "prompt": prompt,
         "images": [base64.b64encode(jpeg).decode("ascii")],
         "stream": False,
-        "keep_alive": KEEP_ALIVE,
+        "keep_alive": KEEP_ALIVE if model == VISION_MODEL else gaming_mode.keep_alive(-1),     # the agent's model stays
         "think": False,
-        "options": {"num_predict": 200},
+        "options": resource_governor.options(model, {"num_predict": 200}),
     }
     r = post(f"{constants.LLM_ENDPOINT.rstrip('/')}/api/generate", json=body, timeout=TIMEOUT_S)
     r.raise_for_status()

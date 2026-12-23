@@ -1313,8 +1313,9 @@ class SocketIOServer:
         ok, err = self._require_csrf(request, body)
         if not ok:
             return _json_error(403, err)
-        from modules import duo
+        from modules import duo, get_ready
         duo.user_activity()
+        get_ready.nudge(self.signals)
         return web.json_response({"ok": True})
 
     async def _handle_chat_send(self, request):

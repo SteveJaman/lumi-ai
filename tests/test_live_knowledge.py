@@ -140,7 +140,7 @@ def test_headlines_never_block_a_turn_and_respect_the_switch(monkeypatch):
     assert lk.news_block() == ""
 
 
-def test_chat_turn_puts_the_lookup_and_headlines_in_the_system_prompt(monkeypatch):
+def test_chat_turn_puts_the_lookup_and_headlines_in_her_notes(monkeypatch):
     from types import SimpleNamespace
     from modules import prompter as P
 
@@ -153,5 +153,7 @@ def test_chat_turn_puts_the_lookup_and_headlines_in_the_system_prompt(monkeypatc
     res = lk.Lookup(query="who won", wiki={"title": "T", "extract": "E", "url": ""})
     p._turn_lookup = ("who won?", res)
     req = p.conversational_request("who won?", tier="sonnet")
-    system = req["messages"][0]["content"]
-    assert "LIVE LOOKUP" in system and "[Wikipedia: T] E" in system and "Headline - Outlet" in system
+    assert req["messages"][0]["content"].startswith("SYS")
+    assert req["messages"][-1]["content"] == "who won?"
+    system = req["messages"][-2]["content"]               # her notes for this turn, right before your message
+    assert req["messages"][-2]["role"] == "system" and "LIVE LOOKUP" in system and "[Wikipedia: T] E" in system and "Headline - Outlet" in system

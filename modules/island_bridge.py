@@ -280,8 +280,9 @@ def install(signals, server=None, info=None) -> None:
 
     async def chat_typing(ws, data):
         # You're typing in the Island chat: in Duo, Lumi and Lux hold their next line. No reply.
-        from modules import duo
+        from modules import duo, get_ready
         duo.user_activity()
+        get_ready.nudge(signals)
 
     async def chat_send(ws, data):
         text = str(data.get("text") or "").strip()

@@ -334,7 +334,7 @@ def test_barge_in_cancels_a_stream_mid_download(tts):
 def test_download_loop_streams_queues_in_order_and_sends_tabs_the_whole_clip(tts, monkeypatch):
     sent = []
     tts.signals.broadcast_tts_audio = sent.append
-    monkeypatch.setattr(tts_mod.requests, "post",
+    monkeypatch.setattr(tts_mod.VOICE_HTTP, "post",
                         lambda *a, **k: SimpleNamespace(raise_for_status=lambda: None,
                                                         **{"iter_content": FakeResponse([pcm(1000, 2204)] * 2).iter_content,
                                                            "close": lambda: None}))
@@ -368,7 +368,7 @@ def test_when_it_streams(tts, monkeypatch, change, streams):
 def test_a_failed_stream_falls_back_to_a_whole_clip(tts, monkeypatch):
     def boom(*a, **k):
         raise ConnectionError("down")
-    monkeypatch.setattr(tts_mod.requests, "post", boom)
+    monkeypatch.setattr(tts_mod.VOICE_HTTP, "post", boom)
     assert tts._stream_sentence("Hello.", 0) is False
     assert tts.audio_queue.empty()
 

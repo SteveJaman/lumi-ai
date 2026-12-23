@@ -338,6 +338,8 @@ class MicInput(Module):
             duo.user_activity()             # Duo: no new line from them while you talk
         except Exception:
             pass
+        from modules import get_ready
+        get_ready.nudge(self.signals)       # her model reads the conversation while you say your sentence
         channel = getattr(self, "backchannel", None)
         if channel is not None:
             channel.on_utterance_start()
