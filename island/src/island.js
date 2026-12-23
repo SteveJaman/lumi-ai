@@ -1648,8 +1648,29 @@
     }
   }
 
-  // ── Quick Claude tab: Claude Code on the desktop (modules/claude_chat.py) ──
+  // ── Claude tab: Claude (Claude Code or chat, modules/claude_chat.py) or Codex (modules/codex_chat.py) ──
   let claudeBusy = false;
+  let claudeTarget = 'claude';          // 'claude' | 'codex': the same tab, a different backend
+  const CL_NAME = { claude: 'Claude', codex: 'Codex' };
+  // What the Claude-only controls do: Code/Chat, Edit, the model list and claude.ai. Codex has its own /model and /effort.
+  function claudeTargetUI(t) {
+    claudeTarget = t === 'codex' ? 'codex' : 'claude';
+    const codex = claudeTarget === 'codex';
+    for (const k of ['claude', 'codex']) {
+      const btn = $('cl-t-' + k);
+      btn.classList.toggle('on', k === claudeTarget);
+      btn.setAttribute('aria-pressed', String(k === claudeTarget));
+    }
+    $('cl-mode').hidden = codex;
+    $('cl-model').hidden = codex;
+    $('cl-web').hidden = codex;
+    $('cl-edit').hidden = codex || claudeBackendNow === 'chat';
+    $('cl-input').placeholder = `Ask ${CL_NAME[claudeTarget]}…`;
+    $('cl-input').setAttribute('aria-label', `Ask ${CL_NAME[claudeTarget]}`);
+    const empty = $('cl-msgs').querySelector('.empty-chat');
+    if (empty) empty.textContent = codex ? 'Ask Codex anything. /model, /effort, /new, /usage' : 'Ask Claude anything. /model, /new, /usage';
+  }
+  let claudeBackendNow = 'code';
   function claudeMsg(who, text) {
     const box = $('cl-msgs');
     const empty = box.querySelector('.empty-chat');
@@ -1667,10 +1688,11 @@
     const btn = $('cl-edit');
     btn.classList.toggle('on', claudeEdit);
     btn.setAttribute('aria-pressed', String(claudeEdit));
-    btn.hidden = b === 'chat';
+    btn.hidden = claudeTarget === 'codex' || b === 'chat';
   }
   function claudeBackend(b) {
     const cur = b === 'chat' ? 'chat' : 'code';
+    claudeBackendNow = cur;
     for (const id of ['code', 'chat']) {
       const btn = $('cl-' + id);
       btn.classList.toggle('on', id === cur);
@@ -1683,7 +1705,7 @@
     for (const x of list || []) {
       const o = document.createElement('option');
       o.value = x.id;
-      o.textContent = `${x.title} · ${x.backend}${x.turns ? ` · ${x.turns}` : ''}`;
+      o.textContent = `${x.title}${x.backend ? ` · ${x.backend}` : ''}${x.turns ? ` · ${x.turns}` : ''}`;
       sel.append(o);
     }
     if (!sel.options.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'No sessions yet'; sel.append(o); }
@@ -1699,19 +1721,26 @@
     claudeLoaded = true;
     claudeSay('/history');                     // the saved chat of the active session, plus the status
   }
+  function claudeSwitch(t) {
+    if (claudeBusy || t === claudeTarget) return;
+    claudeTargetUI(t);
+    $('cl-msgs').textContent = '';
+    claudeSay('/history');                     // that backend's own saved chat and sessions
+  }
   async function claudeSay(text) {
     if (!text || claudeBusy) return;
     claudeBusy = true;
     if (!text.startsWith('/')) claudeMsg('user', text);
-    const wait = claudeMsg('sys', 'Claude is thinking…');
+    const who = CL_NAME[claudeTarget];
+    const wait = claudeMsg('sys', `${who} is thinking…`);
     try {
-      const r = await req('claude_chat', { text }, 330000);       // Claude Code may take minutes
+      const r = await req('claude_chat', { text, target: claudeTarget }, 330000);       // Claude Code or Codex may take minutes
       wait.remove();
       if (Array.isArray(r.history)) claudeHistory(r.history);
       if (r.ok && r.text) claudeMsg(r.command ? 'sys' : 'assistant', r.text + (r.command || !r.tokens ? '' : `\n— ${r.model}, ${r.tokens} tokens`));
-      else if (!r.ok) claudeMsg('sys', r.error || 'Claude failed.');
-      if (r.pinned) $('cl-model').value = r.pinned;
-      if (r.backend) { claudeBackend(r.backend); claudeEditState(r.edit, r.backend); }
+      else if (!r.ok) claudeMsg('sys', r.error || `${who} failed.`);
+      if (r.pinned && claudeTarget === 'claude') $('cl-model').value = r.pinned;
+      if (r.backend && claudeTarget === 'claude') { claudeBackend(r.backend); claudeEditState(r.edit, r.backend); }
       if (r.sessions) claudeSessions(r.sessions, r.active);
     } catch (e) { wait.remove(); claudeMsg('sys', e.message === 'offline' ? 'Not connected to Lumi.' : `Error: ${e.message}`); }
     claudeBusy = false;
@@ -1872,6 +1901,8 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('cl-composer').requestSubmit(); }
   });
   $('cl-model').addEventListener('change', () => claudeSay(`/model ${$('cl-model').value}`));
+  $('cl-t-claude').addEventListener('click', () => claudeSwitch('claude'));
+  $('cl-t-codex').addEventListener('click', () => claudeSwitch('codex'));
   $('cl-edit').addEventListener('click', () => claudeSay(`/edit ${claudeEdit ? 'off' : 'on'}`));
   $('cl-code').addEventListener('click', async () => { await claudeSay('/backend code'); claudeSay('/history'); });
   $('cl-chat').addEventListener('click', async () => { await claudeSay('/backend chat'); claudeSay('/history'); });

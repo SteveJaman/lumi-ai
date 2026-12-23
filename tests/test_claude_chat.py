@@ -296,3 +296,22 @@ def test_edit_command_reports_state(state):
     assert "on" in claude_chat.send("/edit", path=state)["text"]
     assert claude_chat.send("/edit off", path=state)["edit"] is False
     assert claude_chat.send("/edit maybe", path=state)["edit"] is False
+
+
+def test_island_claude_tab_sends_to_claude_or_codex(monkeypatch):
+    """The Island's one chat tab: a target picks the backend, and each backend's errors come back as ok=false with
+    that backend's status (modules/island_bridge.py chat_send)."""
+    from modules import claude_chat, codex_chat, island_bridge
+
+    monkeypatch.setattr(claude_chat, "send", lambda text: {"text": f"claude:{text}"})
+    monkeypatch.setattr(codex_chat, "send", lambda text: {"text": f"codex:{text}", "model": "gpt"})
+    assert island_bridge.chat_send("claude", "hi") == {"ok": True, "text": "claude:hi", "target": "claude"}
+    assert island_bridge.chat_send("codex", "hi") == {"ok": True, "text": "codex:hi", "model": "gpt", "target": "codex"}
+    assert island_bridge.chat_send("", "hi")["text"] == "claude:hi"        # no target: Claude, as before
+
+    def refuse(text):
+        raise codex_chat.CodexChatError("Codex isn't signed in.")
+    monkeypatch.setattr(codex_chat, "send", refuse)
+    monkeypatch.setattr(codex_chat, "status", lambda *a, **k: {"sessions": [], "backend_marker": "codex"})
+    out = island_bridge.chat_send("codex", "hi")
+    assert out["ok"] is False and out["error"] == "Codex isn't signed in." and out["backend_marker"] == "codex"

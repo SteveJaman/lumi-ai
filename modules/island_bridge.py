@@ -205,6 +205,23 @@ def summarize_focus(seen) -> str:
     return _first_sentence(seen[-1][1])
 
 
+def chat_send(target: str, text: str) -> dict:
+    """The Island's Claude tab: one message to Claude (Claude Code or chat) or to Codex, both on the user's own plan.
+    Returns the reply dict (ok, text, sessions, ...). Blocking; run it in an executor.
+
+    To add another model: a module with send/status/ErrorClass, and one line in CHAT_TARGETS (plus a button in the
+    Island's Claude tab, index.html `cl-target`)."""
+    from modules import claude_chat, codex_chat
+    targets = {"claude": (claude_chat.send, claude_chat.status, claude_chat.ClaudeChatError),
+               "codex": (codex_chat.send, codex_chat.status, codex_chat.CodexChatError)}
+    send_fn, status_fn, error = targets.get(target, targets["claude"])
+    try:
+        res = send_fn(text)
+    except error as e:
+        return {"ok": False, "error": str(e), "target": target, **status_fn()}
+    return {"ok": True, **res, "target": target}
+
+
 def install(signals, server=None, info=None) -> None:
     """Register the handlers and the push hooks. Safe to call once, at boot,
     after the approval server exists. `server` is for tests; production uses
@@ -473,14 +490,11 @@ def install(signals, server=None, info=None) -> None:
         await send(ws, {**activity_feed.snapshot(), "id": data.get("id")})
 
     async def claude_chat_send(ws, data):
-        from modules import claude_chat
         base = {"type": "claude_chat_reply", "id": data.get("id")}
-        loop = asyncio.get_running_loop()
-        try:
-            res = await loop.run_in_executor(None, claude_chat.send, str(data.get("text") or ""))
-        except claude_chat.ClaudeChatError as e:
-            return await send(ws, {**base, "ok": False, "error": str(e), **claude_chat.status()})
-        await send(ws, {**base, "ok": True, **res})
+        target = str(data.get("target") or "claude")
+        res = await asyncio.get_running_loop().run_in_executor(
+            None, chat_send, target, str(data.get("text") or ""))
+        await send(ws, {**base, **res})
 
     reg("get_activity", get_activity)
     reg("claude_chat", claude_chat_send)

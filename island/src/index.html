@@ -59,8 +59,8 @@
         <button class="tab" data-app="pipeline" role="tab" aria-label="Pipeline" title="Pipeline" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="6" height="16" rx="1.5"/><rect x="9" y="4" width="6" height="16" rx="1.5"/><rect x="16" y="4" width="6" height="16" rx="1.5"/></svg><span>Pipeline</span>
         </button>
-        <button class="tab" data-app="claude" role="tab" aria-label="Quick Claude" title="Quick Claude" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span>Quick Claude</span>
+        <button class="tab" data-app="claude" role="tab" aria-label="Claude" title="Claude and Codex" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span>Claude</span>
         </button>
       </div>
       <button id="gear" class="gear" type="button" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false">
@@ -275,12 +275,16 @@
         </form>
       </section>
 
-      <!-- Quick Claude: chat with Claude Code on the desktop; /model picks the model -->
-      <section id="app-claude" class="app" aria-label="Quick Claude">
+      <!-- Claude tab: Claude (Claude Code or chat) or Codex, both on your own plan; /model picks the model -->
+      <section id="app-claude" class="app" aria-label="Claude">
         <div class="pipe-head">
-          <span class="label">Quick Claude</span>
+          <span class="label">Claude</span>
           <span class="cl-tools">
-            <span class="cl-seg" role="group" aria-label="Claude backend">
+            <span id="cl-target" class="cl-seg" role="group" aria-label="Chat with">
+              <button id="cl-t-claude" type="button" class="on" aria-pressed="true" title="Claude: Claude Code or chat, on your Claude plan">Claude</button>
+              <button id="cl-t-codex" type="button" aria-pressed="false" title="Codex: on your ChatGPT plan, read only">Codex</button>
+            </span>
+            <span id="cl-mode" class="cl-seg" role="group" aria-label="Claude backend">
               <button id="cl-code" type="button" class="on" aria-pressed="true" title="Claude Code: can read project files (your Claude plan)">Code</button>
               <button id="cl-chat" type="button" aria-pressed="false" title="Claude chat: plain conversation, no tools (your Claude plan)">Chat</button>
             </span>
