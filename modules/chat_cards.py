@@ -185,7 +185,7 @@ def on_approval(payload: dict) -> None:
         tool = str(payload.get("tool") or "")
         actions = ["approve"] + (["always"] if payload.get("can_always") else []) + ["deny"]
         upsert(f"appr-{rid}", "approval", tool, state="pending", actions=actions,
-               title=_TITLES.get(tool, f"Allow {tool}?"), body=str(payload.get("preview") or "")[:1500],
+               title=_TITLES.get(tool, f"Allow {tool}?"), body=str(payload.get("preview") or "")[:4100],
                data={"request_id": rid, "agent": payload.get("agent", "")})
     elif kind in ("approval_resolved", "approval_expired"):
         if not rid or rid == "None":

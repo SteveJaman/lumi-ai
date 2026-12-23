@@ -42,7 +42,7 @@ READ_ONLY_TOOLS = frozenset({
     "run_trade_scanner_status", "weather", "get_time",
 })
 # Write tools: their path argument decides whether a standing rule may cover them.
-PATH_WRITE_TOOLS = frozenset({"write_file", "save_report"})
+PATH_WRITE_TOOLS = frozenset({"write_file", "edit_file", "save_report"})
 # Shell commands that only read the repo.
 READ_ONLY_COMMANDS = (
     re.compile(r"^git\s+(status|diff|log|show|branch|rev-parse)\b"),
@@ -57,6 +57,10 @@ TAKEOVER_WORDS = re.compile(
 BLOCKED_DOMAIN_WORDS = ("bank", "chase.com", "wellsfargo", "bankofamerica", "paypal.com", "stripe.com",
                         "robinhood.com", "schwab", "fidelity", "coinbase", "accounts.google.com",
                         "login.", "signin.", "auth.", "sso.")
+
+
+CODE_EXTENSIONS = (".py", ".js", ".ts", ".jsx", ".tsx", ".css", ".html", ".rs", ".java", ".c", ".cpp", ".h",
+                   ".cs", ".go", ".rb", ".php", ".lua", ".sql")
 
 
 @dataclass
@@ -154,12 +158,22 @@ def is_takeover(tool: str, args: Dict[str, Any]) -> bool:
     return bool(TAKEOVER_WORDS.search(text)) or _blocked_domain(_domain_of(args or {}))
 
 
+def _is_code_write(tool: str, args: Dict[str, Any]) -> bool:
+    """A write to a source file whose takeover words are only in the code, not in its path."""
+    path = _path_of(args)
+    return (tool in ("write_file", "edit_file") and path.lower().endswith(CODE_EXTENSIONS)
+            and not is_takeover(tool, {"path": path}) and is_takeover(tool, args))
+
+
 def classify(tool: str, args: Optional[Dict[str, Any]] = None, db_path: Optional[str] = None) -> Decision:
     """The tier for one tool call. Takeover first, then reads, then standing rules, else ask."""
     args = dict(args or {})
     host = _domain_of(args)
     if tool in READ_ONLY_TOOLS and not (host and _blocked_domain(host)):
         return Decision(AUTO_ALLOW, "read-only")      # a search for "log in" is still a search
+    if _is_code_write(tool, args):
+        # Source code may mention a login or a password; that isn't a sign-in step. It always asks.
+        return Decision(ASK_ON_SCREEN, "code that mentions a sign-in or payment word")
     if is_takeover(tool, args):
         return Decision(USER_TAKEOVER, "a login, password, code, CAPTCHA, checkout or payment step: a person does this")
     if tool == "run_command":

@@ -77,7 +77,7 @@ ROSTER: Tuple[Role, ...] = (
          tools=frozenset({"browse_url", "browser_click", "browser_type", "browser_scroll",
                           "browser_back", "browser_read"})),
     Role("build", "Build", "Makes things: files, the terminal, Claude Code, MCP tools",
-         "workbench", tools=frozenset({"write_file", "run_command", "run_in_terminal"}),
+         "workbench", tools=frozenset({"write_file", "edit_file", "run_command", "run_in_terminal"}),
          prefixes=("mcp__",)),
     Role("operate", "Operate", "Uses your apps and PC: mail, calendar, Spotify, avatar, games",
          "server_rack", working="blinking", resting="standing",

@@ -40,9 +40,10 @@ chain and context window. The first installed model in a chain wins.
 
 - daily_models: qwen3.5:9b, qwen3:8b
 - daily_num_ctx: 16384
-- coding_models: qwen2.5-coder:14b, qwen3:8b
-- coding_num_ctx: 4096
+- coding_models: qwen3.5:9b, qwen2.5-coder:14b, qwen3:8b
+- coding_num_ctx: 16384
 - deep_models: qwen2.5-coder:14b
+- deep_num_ctx: 4096
 - game_model: qwen3.5:9b
 - think: false
 - vram_headroom_gb: 2.5
@@ -61,19 +62,18 @@ Older keys, used only when a tier key above is missing:
   Q4_K_M and fits in VRAM with room for a 16K KV cache, so scraped pages and the
   SDK tool schemas don't spill. The chain only takes a model that fits in VRAM minus
   `vram_headroom_gb`. Native tool calls, thinking and vision (`ollama show`).
-- **coding**: writing, fixing or debugging code. `qwen2.5-coder:14b` is 9.0 GB and
-  already spills (18%/82% CPU/GPU, ~12.3 tok/s at 8K), so this chain takes the first
-  installed model even when it doesn't fit, and its context is capped at 4K so the
-  KV cache doesn't thrash system RAM. Its turns get a short coding prompt and only
-  the file, terminal and task tools, because Lumi's full agent prompt (~3.3K tokens)
-  and every tool schema wouldn't fit in 4K. No thinking support, hence `think: false`.
+- **coding**: writing, fixing or debugging code. `qwen3.5:9b` with 16K, the same model
+  and window as daily, so nothing is reloaded. On `scripts/perf_code.py` (real edit jobs)
+  it passed every one, where `qwen2.5-coder:14b` at 4K passed 1 of 3: it wrote its edits as
+  broken text and ran out of room in long files. Coding turns get a short coding prompt,
+  only the file, terminal and task tools, and no repeat penalty (it spoils exact copies).
 - **Switching**: a turn starts on the tier its request asks for (web and media words
   win over code words, so "look up how to fix X" is daily). If a coding turn calls a
-  web or media tool, the rest of the turn runs on the daily model with 16K, so no
-  web page is ever fed to the 4K coder.
+  web or media tool, the rest of the turn runs on the daily model with 16K, so it
+  has the web tools and Lumi's full prompt.
 - **deep**: the Plan subagent in agent mode (it builds the task list), the one step that
   benefits most from a bigger model and runs only once per task. It takes the first
-  installed model in `deep_models`, with `coding_num_ctx`, output capped at 1024 tokens,
+  installed model in `deep_models`, with `deep_num_ctx`, output capped at 1024 tokens,
   and unloaded 30 s after use. With none installed, or if a call times out, Plan uses the
   turn's own model.
 - **game**: the Minecraft agent (a separate process) picks goals with `game_model`.

@@ -37,7 +37,7 @@ from constants import (
     HOST,
 )
 from modules.agent_tools import (
-    TOOL_SCHEMAS, CONFIRM_REQUIRED_TOOLS, execute_tool,
+    TOOL_SCHEMAS, CONFIRM_REQUIRED_TOOLS, execute_tool, approval_preview, is_own_code, write_refusal,
     wrap_tool_result,
     EVERYDAY_TOOL_NAMES, EVERYDAY_TOOL_AGENT, everyday_tool_schemas,
     everyday_task, execute_everyday_tool,
@@ -242,6 +242,7 @@ COMMANDS = {
 AGENT_TOOLS = {
     "read_file": "Read a file inside the workspace (text, PDF, DOCX)",
     "write_file": "Create/overwrite a file (asks you to confirm)",
+    "edit_file": "Replace one exact passage in a file (asks you to confirm)",
     "list_dir": "List files in a folder",
     "search_files": "grep the workspace",
     "run_command": "Run a shell command, capture output (asks confirm)",
@@ -278,7 +279,7 @@ AGENT_TOOLS = {
 _TOOL_CALL_HINT_KEYS = {"name", "tool", "function", "tool_name"}
 
 _KNOWN_TOOL_NAMES = {
-    "read_file", "write_file", "list_dir", "search_files",
+    "read_file", "write_file", "edit_file", "list_dir", "search_files",
     "run_command", "run_in_terminal", "web_search", "browse_url",
     "browser_click", "browser_type", "browser_scroll", "browser_back", "browser_read",
     "recall_memory", "search_library",
@@ -520,7 +521,7 @@ _STATE_NAME_ALIASES = {
 
 
 _TOOL_CALL_SHAPE = re.compile(
-    r'"name"\s*:\s*"(read_file|write_file|list_dir|search_files|'
+    r'"name"\s*:\s*"(read_file|write_file|edit_file|list_dir|search_files|'
     r'run_command|run_in_terminal|web_search|browse_url|recall_memory|'
     r'search_library|vtube_set_expression|vtube_move|look_at_minecraft|'
     r'dispatch_game_command|' + "|".join(sorted(EVERYDAY_TOOL_NAMES)) + r')"',
@@ -1231,16 +1232,20 @@ def _request_needs_tool(user_query: str) -> bool:
 _YOLO_TOOLS = frozenset({"write_file", "run_command", "run_in_terminal"})
 
 
-# A coding turn runs with a 4K context (LUMI.md coding_num_ctx): Lumi's full agent
-# prompt (~3.3K tokens) wouldn't leave room to work, so the coder gets this instead.
+# A coding turn gets this short prompt instead of Lumi's full agent prompt (~3.3K tokens):
+# the room goes to the code (LUMI.md coding_num_ctx).
 # LUMI.md's rules are added by the harness itself.
 CODING_SYSTEM_PROMPT = (
     "You are Lumi, working as a coding agent on the user's PC. Write, fix and debug code with "
-    "your tools: read a file before you change it, make focused edits with write_file, and run "
-    "the code or its tests with run_command to check your work. Paths are relative to the "
+    "your tools: read a file before you change it, make focused edits with edit_file, write_file for new files, and "
+    "check your work with run_command (python -m pytest tests/<file> -q). Paths are relative to the "
     "workspace. Keep replies short and plain; show code only when asked. When the task is done, "
     "call task_complete with what you changed; if you can't do it, call task_fail with why. "
     "You can't browse the web in this mode: if you need to look something up, say so.")
+
+
+# Code is copied exactly and repeats itself: a repeat penalty makes a model change both.
+CODING_OPTIONS = {"temperature": 0.2, "repeat_penalty": 1.0}
 
 
 def _recover_text_tool_calls(content: str):
@@ -2923,6 +2928,7 @@ class Prompter:
                 "update, add to, fix, remove from, delete, rewrite, replace, create, write, make, generate, save, build.\n\n"
                 "Tools available:\n"
                 "- read_file(path) — reads text, code, markdown, JSON, PDF, and DOCX files\n"
+                "- edit_file(path, old_string, new_string) — replace one exact passage (asks user to confirm)\n"
                 "- write_file(path, content) — create/overwrite (asks user to confirm)\n"
                 "- list_dir(path)\n"
                 "- search_files(query, path)\n"
@@ -3453,11 +3459,14 @@ class Prompter:
         connected (auto-declines after `timeout`), otherwise falls back
         to a terminal y/n prompt.
         """
-        try:
-            preview = json.dumps(arguments, indent=2, ensure_ascii=False,
-                                 default=str)
-        except (TypeError, ValueError):
-            preview = str(arguments)
+        if isinstance(arguments, str):           # a ready-made preview (an edit_file diff)
+            preview = arguments
+        else:
+            try:
+                preview = json.dumps(arguments, indent=2, ensure_ascii=False,
+                                     default=str)
+            except (TypeError, ValueError):
+                preview = str(arguments)
         if len(preview) > 4000:
             preview = preview[:4000] + "\n... (truncated)"
         return await hitl_server.request_approval(tool_name, preview, timeout, agent=agent)
@@ -3917,8 +3926,15 @@ class Prompter:
             if refusal:
                 return refusal
 
-        if name in CONFIRM_REQUIRED_TOOLS and not preapproved:
-            if self._harness_yolo_active() and name in _YOLO_TOOLS:
+        own_code = False
+        if name in ("write_file", "edit_file"):
+            refusal = write_refusal(name, arguments)      # an edit that can't be made is never asked about
+            if refusal:
+                return refusal
+            own_code = is_own_code(arguments)             # her own code always asks
+
+        if name in CONFIRM_REQUIRED_TOOLS and (own_code or not preapproved):
+            if self._harness_yolo_active() and name in _YOLO_TOOLS and not own_code:
                 # LUMI_AGENT_YOLO=1 inside a harness run: the harness's PreToolUse
                 # hooks (data/hooks/, e.g. block_rm_rf) already vetted this call.
                 print(f"{YELLOW}[YOLO] auto-approved {name} (PreToolUse hooks passed){RESET}")
@@ -3926,7 +3942,7 @@ class Prompter:
                 # An approved !auto plan covers read-only commands (autonomous_agent.py).
                 print(f"{GRAY}[auto] {name} covered by the approved plan (read-only){RESET}")
             else:
-                allowed = await self._confirm(name, arguments)
+                allowed = await self._confirm(name, approval_preview(name, arguments) or arguments)
                 if not allowed:
                     return "The user declined to allow this action."
 
@@ -4074,6 +4090,8 @@ class Prompter:
                 msgs.append({"role": "system", "content": model_router.TEXT_TOOL_HINT.replace("{names}", names)})
                 send_tools = None
             opts = dict(options, num_ctx=router.num_ctx)
+            if task == "coding" or {"read_file", "edit_file"} & set(model_router.tools_used(messages)):
+                opts.update(CODING_OPTIONS)
             timeout = harness_config.agent_timeout_s()
 
             def call():
@@ -4110,7 +4128,7 @@ class Prompter:
                     return chat_sync(deep, list(messages), tools=tools, think=think,
                                      keep_alive=gaming_mode.keep_alive(model_tiers.DEEP_KEEP_ALIVE),
                                      options=model_tiers.deep_options(
-                                         num_ctx=harness_config.tier_num_ctx("coding")),
+                                         num_ctx=harness_config.tier_num_ctx("deep")),
                                      timeout=harness_config.agent_timeout_s())
                 except requests.exceptions.Timeout:
                     print(f"{GRAY}[agent] Plan: {deep} didn't answer in time; using {fallback_model}{RESET}")
@@ -4553,7 +4571,7 @@ class Prompter:
                 if shape_match:
                     intended = shape_match.group(1).lower()
 
-                    if intended == "write_file" and query_is_read_only:
+                    if intended in ("write_file", "edit_file") and query_is_read_only:
                         print(f"{GRAY}[Malformed write_file on read-only query — "
                               f"forcing prose answer]{RESET}")
                         messages.append({"role": "assistant", "content": content})
@@ -4694,7 +4712,7 @@ class Prompter:
                     except json.JSONDecodeError:
                         args = {}
 
-                if name == "write_file" and query_is_read_only:
+                if name in ("write_file", "edit_file") and query_is_read_only:
                     path_arg = (args or {}).get("path", "")
                     read_only_refusals += 1
                     print(f"{GRAY}  -> Refused write_file to {path_arg} "

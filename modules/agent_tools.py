@@ -11,9 +11,12 @@ run_in_terminal are gated behind a confirmation prompt in prompter.py before
 they're ever actually called.
 """
 
+import ast
+import difflib
 import os
 import re
 import io
+import sys
 import base64
 import shutil
 import subprocess
@@ -75,6 +78,25 @@ PROTECTED_PREFIXES = (
     "data/workspace/",      # cached mail and calendar
 )
 
+# Of those, the folders her own write_file / edit_file may change, one approved diff at a time.
+# Claude Code hand-offs (modules/claude_code.py) follow PROTECTED_PREFIXES as it stands: no edits there.
+SELF_EDITABLE_PREFIXES = ("modules/", "web/")
+
+# Never writable by her tools, by the start of the path: the code that asks you first, the money and
+# PC / browser control rules (CLAUDE.md), state, hooks, the SDK's clients and the install.
+SELF_LOCKED = (
+    "modules/agent_tools.py", "modules/prompter.py", "modules/hitl_server.py", "modules/chat_cards.py",
+    "modules/shared_memory_gate.py", "modules/standing_rules.py", "modules/action_critic.py",
+    "modules/automation_stop.py", "modules/discord_approvals.py", "modules/phone_relay.py",
+    "modules/autonomous_agent.py", "modules/duet_agent.py", "modules/claude_code.py", "modules/mcp_client.py",
+    "modules/harness/hooks.py", "modules/harness/subagents.py", "modules/harness/config.py",
+    "modules/live_browser.py", "modules/lumi_browser.py", "modules/firefox_control.py", "modules/pc_",
+    "modules/robinhood", "modules/trading_scanner.py", "modules/stock_guide.py", "web/robinhood", "web/stock_guide.js",
+    "plugin/", "installer/", "island/src-tauri/", ".git/", ".github/", "data/tasks/", "data/hooks/",
+)
+# Lumi's own code. A write here always asks, even in YOLO mode or under a standing rule.
+OWN_CODE_PREFIXES = ("modules/", "web/", "island/", "lumi_platform/", "scripts/", "tests/")
+
 # Basenames of critical files that must never be shadowed. If a
 # write targets a path whose basename matches one of these, refuse.
 # Catches the common case where the model drops the directory
@@ -94,8 +116,10 @@ PROTECTED_BASENAMES = {
 }
 
 MAX_FILE_READ_CHARS = 12000
+READ_PART_CHARS = 3600                 # one read_file part: fits agent mode's 4,000-character tool output
 MAX_COMMAND_OUTPUT_CHARS = 4000
 COMMAND_TIMEOUT_SECONDS = 30
+TEST_TIMEOUT_SECONDS = 110             # pytest; under the 120 s tool deadline
 MAX_SEARCH_MATCHES = 40
 
 # File extensions that we handle with dedicated parsers rather than
@@ -120,7 +144,7 @@ _TEXT_EXTENSIONS = {
 # ===============================================================
 _COMMAND_ALLOWLIST = {
     # Python ecosystem
-    "python", "python.exe", "py",
+    "python", "python.exe", "py", "python3", "pytest",      # run in Lumi's own environment (_own_python)
     "pip", "pip.exe",
     "pip3", "pip3.exe",
     "conda", "conda.exe",
@@ -259,7 +283,8 @@ TOOL_SCHEMAS = [
                     "path": {
                         "type": "string",
                         "description": "Path to the file, relative to the workspace root, e.g. 'prompter.py' or 'modules/memory.py'. A bare filename like 'test.pdf' will be searched for across the workspace.",
-                    }
+                    },
+                    "start_line": {"type": "integer", "description": "First line to read, for a long file."},
                 },
                 "required": ["path"],
             },
@@ -270,9 +295,7 @@ TOOL_SCHEMAS = [
         "function": {
             "name": "write_file",
             "description": (
-                "Create a new file or overwrite an existing file's contents "
-                "inside the project workspace. This always requires the "
-                "user's explicit confirmation before it takes effect."
+                "Create a new file or overwrite a whole file. Asks the user to confirm."
             ),
             "parameters": {
                 "type": "object",
@@ -281,6 +304,24 @@ TOOL_SCHEMAS = [
                     "content": {"type": "string", "description": "The FULL new contents of the file, not a diff."},
                 },
                 "required": ["path", "content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_file",
+            "description": (
+                "Replace one exact passage of an existing file. Asks the user to confirm."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Path relative to the workspace root."},
+                    "old_string": {"type": "string", "description": "Exact passage to replace; must occur once."},
+                    "new_string": {"type": "string", "description": "Replacement text; empty deletes."},
+                },
+                "required": ["path", "old_string", "new_string"],
             },
         },
     },
@@ -385,7 +426,7 @@ TOOL_SCHEMAS.append({
     },
 })
 
-CONFIRM_REQUIRED_TOOLS = {"write_file", "run_command", "run_in_terminal"}
+CONFIRM_REQUIRED_TOOLS = {"write_file", "edit_file", "run_command", "run_in_terminal"}
 
 # ===============================================================
 # EVERYDAY TOOLS
@@ -828,7 +869,7 @@ def _read_docx(target):
         raise ToolError(f"Failed to read DOCX: {e}")
 
 
-def read_file(path):
+def read_file(path, start_line=None):
     """
     Read a file inside the workspace. Handles plain text, code, and
     document formats (PDF, DOCX) transparently.
@@ -864,55 +905,186 @@ def read_file(path):
         except Exception as e:
             raise ToolError(f"Failed to read {rel}: {e}")
 
+    lines = content.splitlines(keepends=True)
+    try:
+        start = max(1, int(start_line or 0)) if start_line else 0
+    except (TypeError, ValueError):
+        start = 0
+    if start:
+        if start > len(lines):
+            raise ToolError(f"{rel} has only {len(lines)} lines.")
+        part, end = "", start - 1
+        while end < len(lines) and (not part or len(part) + len(lines[end]) <= READ_PART_CHARS):
+            part += lines[end]
+            end += 1
+        more = f"; for more, start_line={end + 1}" if end < len(lines) else "; end of file"
+        return f"Contents of {rel} (lines {start}-{end} of {len(lines)}{more}):\n```\n{part}\n```"
+    # A long file says so first: agent mode keeps only the start of a tool's output.
+    size = f" ({len(lines)} lines; use start_line to read a later part)" if len(content) > READ_PART_CHARS else ""
+
     truncated = len(content) > MAX_FILE_READ_CHARS
     if truncated:
         content = content[:MAX_FILE_READ_CHARS] + "\n... [truncated]"
 
     note = "\n(truncated — ask to see more if needed)" if truncated else ""
-    return f"Contents of {rel}:\n```\n{content}\n```{note}"
+    return f"Contents of {rel}{size}:\n```\n{content}\n```{note}"
+
+
+def _refuse_protected(rel, existed):
+    """The write guard shared by write_file and edit_file. Existing files in Lumi's own modules and
+    web client may change (with approval); a NEW file named like a core file is a stray shadow."""
+    low = rel.lower()          # Windows paths: Modules/Prompter.py is modules/prompter.py
+    if low in {p.lower() for p in PROTECTED_FILES} or low.startswith(SELF_LOCKED):
+        raise ToolError(
+            f"Refusing to change protected file: {rel}. "
+            f"Edit it directly if you mean it."
+        )
+    for prefix in PROTECTED_PREFIXES:
+        if prefix in SELF_EDITABLE_PREFIXES:
+            continue
+        if low.startswith(prefix.lower()):
+            raise ToolError(
+                f"Refusing to write into '{prefix}' — this directory "
+                f"holds secrets, state, the SDK or the install. Edit it directly if you "
+                f"mean it."
+            )
+    basename = os.path.basename(rel)
+    if basename.lower() in {b.lower() for b in PROTECTED_BASENAMES} and not existed:
+        raise ToolError(
+            f"Refusing to create '{rel}' — a critical file named '{basename}' already "
+            f"lives in the workspace and this would make a stray shadow copy. Edit the "
+            f"real file by its full path instead."
+        )
 
 
 def write_file(path, content):
     target = _safe_path(path)
     rel = os.path.relpath(target, WORKSPACE_ROOT).replace("\\", "/")
 
-    if rel in PROTECTED_FILES:
-        raise ToolError(
-            f"Refusing to overwrite protected file: {rel}. "
-            f"Edit it directly if you mean it."
-        )
-
-    for prefix in PROTECTED_PREFIXES:
-        if rel.startswith(prefix):
-            raise ToolError(
-                f"Refusing to write into '{prefix}' — this directory "
-                f"contains Lumi's own logic, the SDK, the web client, "
-                f"or sensitive runtime state. Edit it directly if you "
-                f"mean it."
-            )
-
-    basename = os.path.basename(rel)
-    if basename in PROTECTED_BASENAMES:
-        raise ToolError(
-            f"Refusing to write to '{rel}' — a critical file named "
-            f"'{basename}' lives elsewhere in the workspace and this "
-            f"write would create a stray shadow copy. Use the full "
-            f"path (e.g. 'modules/{basename}') if you mean to edit "
-            f"the real file."
-        )
+    _refuse_protected(rel, existed=os.path.isfile(target))
 
     existed = os.path.isfile(target)
 
+    nl = os.linesep
     if existed:
         shutil.copy2(target, target + ".bak")
+        try:
+            nl = _read_text(target, rel)[1]
+        except ToolError:
+            pass
 
     os.makedirs(os.path.dirname(target) or WORKSPACE_ROOT, exist_ok=True)
-    with open(target, "w", encoding="utf-8") as f:
-        f.write(content or "")
+    with open(target, "w", encoding="utf-8", newline="") as f:
+        f.write((content or "").replace("\r\n", "\n").replace("\n", nl))
 
+    broken = _syntax_error(rel, content or "")
     action = "Updated" if existed else "Created"
     backup_note = f" Backup: {rel}.bak" if existed else ""
-    return f"{action} {rel} ({len(content or '')} chars written).{backup_note}"
+    return f"{action} {rel} ({len(content or '')} chars written).{backup_note}" + (
+        f" WARNING: it doesn't run yet, {broken}. Fix it." if broken else "")
+
+
+def _read_text(target, rel):
+    """(text with \\n line ends, the file's own line ending)."""
+    try:
+        with open(target, "r", encoding="utf-8", newline="") as f:
+            raw = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise ToolError(f"Could not read {rel} as text: {e}")
+    return raw.replace("\r\n", "\n"), ("\r\n" if "\r\n" in raw else "\n")
+
+
+def _syntax_error(rel, text):
+    """Why this Python text can't run, or "" (other file types are not checked)."""
+    if not rel.lower().endswith((".py", ".pyw")):
+        return ""
+    try:
+        ast.parse(text)
+        return ""
+    except (SyntaxError, ValueError) as e:
+        return f"{getattr(e, 'msg', e)} (line {getattr(e, 'lineno', '?')})"
+
+
+def edit_file(path, old_string, new_string, check_only=False):
+    """Replace one exact passage of an existing file. The passage must occur exactly once, and an
+    edit may not break the syntax of a Python file that was fine before."""
+    target = _safe_path(path)
+    rel = os.path.relpath(target, WORKSPACE_ROOT).replace("\\", "/")
+    if not os.path.isfile(target):
+        raise ToolError(f"No such file: {rel}. Use write_file to create a new file.")
+    _refuse_protected(rel, existed=True)
+    old = str(old_string or "").replace("\r\n", "\n")
+    new = str(new_string or "").replace("\r\n", "\n")
+    if not old:
+        raise ToolError("old_string is empty. Give the exact passage to replace.")
+    if old == new:
+        raise ToolError("old_string and new_string are the same, so nothing would change.")
+    text, nl = _read_text(target, rel)
+    hits = text.count(old)
+    if hits == 0:
+        raise ToolError(f"old_string not found in {rel}. It must match the file exactly, including "
+                        f"indentation. Read the lines again and copy them.")
+    if hits > 1:
+        raise ToolError(f"old_string matches {hits} places in {rel}. Include more surrounding lines so it matches once.")
+    result = text.replace(old, new, 1)
+    broken = _syntax_error(rel, result)
+    if broken and not _syntax_error(rel, text):
+        raise ToolError(f"That edit would break {rel}: {broken}. Nothing was changed. Check the indentation.")
+    if check_only:
+        return None
+    shutil.copy2(target, target + ".bak")
+    with open(target, "w", encoding="utf-8", newline="") as f:
+        f.write(result.replace("\n", nl))
+    line = text[:text.index(old)].count("\n") + 1
+    return (f"Edited {rel} at line {line} (-{len(old.splitlines())} / +{len(new.splitlines())} lines). "
+            f"Backup: {rel}.bak")
+
+
+def write_refusal(name, arguments):
+    """The error write_file / edit_file would give without changing anything, else None. The approval
+    gate asks this first, so the user is never asked about an edit that can't be made."""
+    args = arguments if isinstance(arguments, dict) else {}
+    try:
+        if name == "edit_file":
+            edit_file(args.get("path", ""), args.get("old_string", ""), args.get("new_string", ""), check_only=True)
+        elif name == "write_file":
+            target = _safe_path(args.get("path", ""))
+            _refuse_protected(os.path.relpath(target, WORKSPACE_ROOT).replace("\\", "/"), os.path.isfile(target))
+    except ToolError as e:
+        return f"Error: {e}"
+    return None
+
+
+def is_own_code(arguments):
+    """True when a write targets Lumi's own code: that always asks, whatever YOLO or a rule says."""
+    try:
+        rel = os.path.relpath(_safe_path((arguments or {}).get("path", "")), WORKSPACE_ROOT)
+    except Exception:
+        return True
+    return rel.replace("\\", "/").lower().startswith(OWN_CODE_PREFIXES)
+
+
+def approval_preview(name, arguments):
+    """What the approval card shows for a file change: a unified diff against the real file, else None
+    (the plain arguments)."""
+    if name not in ("edit_file", "write_file") or not isinstance(arguments, dict):
+        return None
+    try:
+        target = _safe_path(arguments.get("path", ""))
+        if not os.path.isfile(target):
+            return None
+        rel = os.path.relpath(target, WORKSPACE_ROOT).replace("\\", "/")
+        before, _ = _read_text(target, rel)
+    except ToolError:
+        return None
+    if name == "edit_file":
+        after = before.replace(str(arguments.get("old_string") or "").replace("\r\n", "\n"),
+                               str(arguments.get("new_string") or "").replace("\r\n", "\n"), 1)
+    else:
+        after = str(arguments.get("content") or "").replace("\r\n", "\n")
+    diff = "\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(),
+                                          fromfile=rel, tofile=f"{rel} (after)", n=2, lineterm=""))
+    return f"Change {rel}\n{diff or '(no change)'}"
 
 
 def list_dir(path="."):
@@ -940,13 +1112,14 @@ def search_files(query, path="."):
         pattern = re.compile(re.escape(query), re.IGNORECASE)
 
     matches = []
-    for root, dirs, files in os.walk(target):
+    walk = [(os.path.dirname(target), [], [os.path.basename(target)])] if os.path.isfile(target) else os.walk(target)
+    for root, dirs, files in walk:
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fname in files:
             fpath = os.path.join(root, fname)
             # Only search text-like files
             ext = os.path.splitext(fname)[1].lower()
-            if ext in _DOC_EXTENSIONS:
+            if ext in _DOC_EXTENSIONS or ext == ".bak":
                 continue
             try:
                 with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
@@ -991,6 +1164,17 @@ def command_refusal(command, tool="run_command"):
     if _WEB_FETCH_COMMAND.search(str(command)):
         out += WEB_TOOLS_HINT
     return out
+
+
+def _own_python(cmd):
+    """`python ...` / `pip ...` run in Lumi's own environment, not whatever is first on PATH
+    (which may lack pytest and her packages)."""
+    m = re.match(r"(pytest|python3|python|py|pip3|pip)(?:\.exe)?(?=\s|$)", cmd, re.IGNORECASE)
+    if not m or not sys.executable:
+        return cmd
+    tool = m.group(1).lower()
+    own = f'"{sys.executable}"' + (" -m pip" if tool.startswith("pip") else " -m pytest" if tool == "pytest" else "")
+    return own + cmd[m.end():]
 
 
 def run_command(command, check_only=False):
@@ -1041,15 +1225,16 @@ def run_command(command, check_only=False):
     if check_only:
         return None
 
+    limit = TEST_TIMEOUT_SECONDS if "pytest" in cmd else COMMAND_TIMEOUT_SECONDS
     try:
         # Same as subprocess.run(capture_output=True), but each line is also
         # streamed to the web client's Terminal tab (modules/workspace.py).
         from modules.workspace import run_streaming
         returncode, stdout, stderr = run_streaming(
-            cmd, cwd=WORKSPACE_ROOT, timeout=COMMAND_TIMEOUT_SECONDS,
+            _own_python(cmd), cwd=WORKSPACE_ROOT, timeout=limit,
         )
     except subprocess.TimeoutExpired:
-        return f"Command timed out after {COMMAND_TIMEOUT_SECONDS}s."
+        return f"Command timed out after {limit}s."
     except FileNotFoundError:
         return f"Error: binary not found for '{cmd}'."
     except Exception as e:
@@ -1057,7 +1242,9 @@ def run_command(command, check_only=False):
 
     output = (stdout or "") + (stderr or "")
     if len(output) > MAX_COMMAND_OUTPUT_CHARS:
-        output = output[:MAX_COMMAND_OUTPUT_CHARS] + "\n... [truncated]"
+        # the end matters most: that's where errors and test results are
+        head = MAX_COMMAND_OUTPUT_CHARS // 4
+        output = (output[:head] + "\n... [truncated] ...\n" + output[head - MAX_COMMAND_OUTPUT_CHARS:])
     return f"Exit code {returncode}\n{output.strip()}"
 
 
@@ -1157,8 +1344,9 @@ def search_library_text(mem, arguments):
 
 
 _DISPATCH = {
-    "read_file": lambda args: read_file(args.get("path", ".")),
+    "read_file": lambda args: read_file(args.get("path", "."), args.get("start_line")),
     "write_file": lambda args: write_file(args.get("path", ""), args.get("content", "")),
+    "edit_file": lambda args: edit_file(args.get("path", ""), args.get("old_string", ""), args.get("new_string", "")),
     "list_dir": lambda args: list_dir(args.get("path", ".")),
     "search_files": lambda args: search_files(args.get("query", ""), args.get("path", ".")),
     "run_command": lambda args: run_command(args.get("command", "")),

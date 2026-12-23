@@ -466,7 +466,7 @@ WEB_MEDIA_TOOLS = frozenset({"web_search", "browse_url", "recall_memory", "searc
 WEB_MEDIA_PREFIXES = ("spotify_", "media_", "sdk__")
 
 # The only tools a 4K coding turn is offered (plus the harness task tools).
-CODING_TOOLS = frozenset({"read_file", "write_file", "list_dir", "search_files", "run_command",
+CODING_TOOLS = frozenset({"read_file", "write_file", "edit_file", "list_dir", "search_files", "run_command",
                           "run_in_terminal", "task_list", "task_add", "task_next", "task_complete",
                           "task_fail"})
 

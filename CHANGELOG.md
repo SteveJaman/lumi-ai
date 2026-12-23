@@ -6,6 +6,19 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- Lumi can code: in agent mode she reads long files in parts, changes one passage at a time (`edit_file`), makes new
+  files and runs the tests, in her own `modules/` and `web/` too. Every change to her own code asks first and the card
+  shows the diff. An edit that can't apply or would break a Python file is turned down before you're asked. The approval
+  gate, the money and PC-control code, secrets, state, hooks, the SDK and the installer stay locked. Team and
+  background agents stay read only.
+- `scripts/perf_code.py` grades her on real edit jobs.
+
+### Changed
+- Coding turns use `qwen3.5:9b` with a 16K window (was `qwen2.5-coder:14b` at 4K).
+- The Island's Quick Claude tab is now Claude: a Claude / Codex switch in the same tab, with the Claude-only controls
+  (Code/Chat, Edit, model, claude.ai) hidden while Codex is chosen.
+
 ## [1.7.0] - 2026-12-22
 
 ### Changed
