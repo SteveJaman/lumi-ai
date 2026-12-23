@@ -5,6 +5,7 @@
     python scripts/perf_bench.py reflex                    direct commands, maths, routing: median and p95 in ms
     python scripts/perf_bench.py llm   --models a,b        load, first token, tokens/s, VRAM (cold and warm)
     python scripts/perf_bench.py iq    --models a,b[+think]  the graded set (tests/fixtures/perf_iq.json)
+    python scripts/perf_bench.py game  --process mygame --models a [--options "{};{\\"num_batch\\":64}"]   its frames meanwhile
     python scripts/perf_bench.py vision                    capture, change check, encode
       --host http://127.0.0.1:11434   another Ollama       --label name   saves data/tasks/perf/<label>.json
 
@@ -264,6 +265,79 @@ def iq(host, models):
     return out
 
 
+# ── a game's frames while a model works ──
+_FRAMES = r"""$g=(Get-Process -Name '%s' -ErrorAction Stop | Select-Object -First 1).Id
+logman start LumiFrames -p Microsoft-Windows-DXGI -o '%s' -ets | Out-Null; 'on'; [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null
+logman stop LumiFrames -ets | Out-Null
+Get-WinEvent -Path '%s' -Oldest -FilterXPath "*[System[(EventID=42) and Execution[@ProcessID=$g]]]" | ForEach-Object { ($_.TimeCreated.ToUniversalTime().Ticks - 621355968000000000) / 1e7 }"""
+
+
+def frames(process, work):
+    """Frame times (seconds since 1970) of a game while work() runs, from Windows' own graphics trace. Needs an account in
+    Performance Log Users or an administrator. No input, no picture: only when each frame was handed over."""
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        f = os.path.join(d, "f.etl")
+        ps = subprocess.Popen(["powershell.exe", "-NoProfile", "-Command", _FRAMES % (process, f, f)], text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if ps.stdout.readline().strip() != "on":
+            raise SystemExit("couldn't record frames: " + ps.communicate()[1][-300:])
+        try:
+            out = work()
+        finally:
+            lines, _ = ps.communicate("\n")
+    return [float(x.replace(",", ".")) for x in lines.split()], out
+
+
+def frame_stats(times, spans):
+    """Frame times inside the given (start, end) spans."""
+    ms = sorted((b - a) * 1000 for a, b in zip(times, times[1:]) if any(s <= a and b <= e for s, e in spans))
+    if len(ms) < 20:
+        return {"frames": len(ms)}
+    k = max(1, len(ms) // 100)
+    return {"frames": len(ms), "fps": round(1000 * len(ms) / sum(ms), 1), "low1_fps": round(1000 / (sum(ms[-k:]) / k), 1),
+            "p99_ms": round(ms[int(len(ms) * .99)], 1), "stutters_per_min": round(sum(x > 33.4 for x in ms) / sum(ms) * 60000, 1)}
+
+
+def game(host, process, model, settings, rounds=3, read_tokens=1500, write_tokens=120):
+    """Alternate the settings (a list of Ollama option dicts), so a change of scene in the game hits them all alike.
+    Per setting: frames while nothing runs, while the model reads and while it writes."""
+    text = "The harbour light turned slowly while boats came home. " * (read_tokens // 11)
+    got = [{"idle": [], "read": [], "write": [], "read_s": 0, "write_s": 0, "wrote": 0} for _ in settings]
+    all_frames = [[] for _ in settings]
+    for n in range(rounds):
+        for i, opt in enumerate(settings):
+            opts = {"num_ctx": 8192, "temperature": 0.7, "num_predict": write_tokens, **opt}
+            _post(host, "/api/generate", {"model": model, "keep_alive": "30s", "options": opts})
+
+            def work():
+                g = got[i]
+                t = time.time()
+                time.sleep(4)
+                g["idle"].append((t, time.time()))
+                for k in range(2):
+                    t, first = time.time(), None
+                    with _post(host, "/api/chat", {"model": model, "stream": True, "keep_alive": "30s", "think": False if "qwen3" in model else None,
+                                                   "options": opts, "messages": [{"role": "user", "content": f"{t} {text} Tell me about it."}]}, stream=True) as r:
+                        for line in r.iter_lines():
+                            m = json.loads(line)
+                            if first is None and (m.get("message") or {}).get("content"):
+                                first = time.time()
+                    first = first or time.time()
+                    g["read"].append((t, first))
+                    g["write"].append((first, time.time()))
+                    g["read_s"] += first - t
+                    g["write_s"] += time.time() - first
+                    g["wrote"] += m.get("eval_count", 0)
+            all_frames[i].append(frames(process, work)[0])
+    out = {}
+    for opt, g, runs in zip(settings, got, all_frames):
+        times = [t for run in runs for t in run]
+        out[json.dumps(opt)] = {**{k: frame_stats(times, g[k]) for k in ("idle", "read", "write")},
+                                "first_word_s": round(g["read_s"] / len(g["read"]), 2), "write_tok_s": round(g["wrote"] / g["write_s"], 1)}
+    return out
+
+
 # ── vision ──
 def vision():
     from modules import screen_context
@@ -277,16 +351,24 @@ def vision():
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("what", choices=["idle", "import", "reflex", "llm", "iq", "vision"])
+    a.add_argument("what", choices=["idle", "import", "reflex", "llm", "iq", "vision", "game", "talk", "jobs", "look"])
     a.add_argument("--seconds", type=int, default=30)
     a.add_argument("--models", default="")
     a.add_argument("--host", default="http://127.0.0.1:11434")
     a.add_argument("--ctx", type=int, default=8192)
     a.add_argument("--label", default="")
+    a.add_argument("--process", default="", help="game: the running game's process name, without .exe")
+    a.add_argument("--options", default="{}", help='game: Ollama options to compare, e.g. "{};{\"num_batch\":64}"')
+    a.add_argument("--runs", type=int, default=2, help="talk: how many times each conversation is held")
     v = a.parse_args()
+    from scripts.perf_talk import jobs, look, talk
     models = [m for m in v.models.split(",") if m]
     run = {"idle": lambda m: idle(v.seconds), "import": lambda m: imports(), "reflex": lambda m: reflex(), "vision": lambda m: vision(),
-           "llm": lambda m: llm(v.host, m, v.ctx), "iq": lambda m: iq(v.host, m)}[v.what]
+           "llm": lambda m: llm(v.host, m, v.ctx), "iq": lambda m: iq(v.host, m),
+           "talk": lambda m: {x: talk(v.host, x.split("+")[0], v.runs, x.endswith("+think")) for x in m},
+           "jobs": lambda m: {x: jobs(v.host, x.split("+")[0], x.endswith("+think")) for x in m},
+           "look": lambda m: {x: look(v.host, x) for x in m},
+           "game": lambda m: {m[0]: game(v.host, v.process, m[0], [json.loads(o) for o in v.options.split(";")])}}[v.what]
     failed = 0
     for part in ([[m] for m in models] or [[]]):        # one model at a time, saved as it finishes
         try:
