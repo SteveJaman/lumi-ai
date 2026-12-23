@@ -133,6 +133,8 @@ In chat: `!chat` lists them, `!chat new`, `!chat <name>`. A phone can open and s
 switch while she's answering. Voice and Discord go into whichever chat is open.
 
 The old #general, #research, #coding and #gaming channels became ordinary chats with their messages.
+The Office page shows every team at work, a room per chat ([how it's built](architecture.md#the-offices-rooms)).
+
 Code: `modules/chats.py`, `modules/group_chat.py`, `modules/team.py`, `web/chats.js`, `web/team_thinking.js`.
 
 ## Storage

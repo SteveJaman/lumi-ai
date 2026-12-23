@@ -10,6 +10,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - An illustrated office on the Office page and in the Island: Lumi or Lux at the lead desk (both in Duo) and helper
   robots for the other agents, with poses that follow what they're really doing. The pixel office is one click away and
   is used if the new art can't load. `scripts/build_office_art.py` rebuilds the art.
+- The office follows your agent teams. Every team chat has its own room, seated with the agents that project uses (your
+  own too). Lumi puts a card per step on the whiteboard, an agent takes its card to its desk, finished work is handed to
+  whoever needs it next (back to the Coder when the Checker finds something), an agent that needs your OK raises its
+  hand with Approve and Decline, and the answer waits on Lumi's desk with a button to the chat. Room cards show every
+  project at once; looking into one doesn't switch your chat. Click an agent for its task, time and result. One team
+  works at a time; the others say Next, Paused or Waiting, and why.
 
 ### Changed
 - The office respects reduced motion, and approval cards always stay whole and in view.

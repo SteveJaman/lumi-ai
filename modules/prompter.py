@@ -4880,6 +4880,8 @@ class Prompter:
         daily_brief.install_island()            # Home: the brief card
         from modules import chats
         chats.install_island(self.signals)      # chat tab: your chats
+        from modules import office_rooms
+        office_rooms.install_island(self.signals)    # Pipeline tab: a room for each agent team
         while not self.signals.terminate:
             if (self.signals.new_message and not self.signals.AI_thinking
                     and (not self.signals.AI_speaking or self._instant_waiting())):

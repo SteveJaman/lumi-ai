@@ -676,7 +676,7 @@ export function createChats(deps) {
   }
 
   return {
-    mountSidebar, search, mountHead, renderProjects, listen, newChat, load, draw,
+    mountSidebar, search, mountHead, renderProjects, listen, newChat, openChat, load, draw,
     active, activeId: () => (data ? data.active : null),
     /** The team's thoughts, folded, for the answer of run `id`. */
     thinkingFor: (id) => thinking.forMessage(id),

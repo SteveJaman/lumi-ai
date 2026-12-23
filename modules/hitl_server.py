@@ -569,16 +569,20 @@ class HITLServer:
             if not fut.done():
                 fut.cancel()
 
-    async def ask_or_defer(self, tool_name: str, preview_text: str, timeout: float) -> Optional[str]:
+    async def ask_or_defer(self, tool_name: str, preview_text: str, timeout: float,
+                           office: Optional[dict] = None) -> Optional[str]:
         """"approve" / "decline" from an open approval UI, or None: no UI open, timed out, or the
         last UI left. Never falls back to the terminal (for an outside program's prompt, e.g.
-        Claude Code, which then asks in its own window)."""
+        Claude Code, which then asks in its own window). `office` = {"room", "member"}: which agent of
+        which team asks (modules/office_rooms.py)."""
         if not self._any_approver():
             return None
         loop = asyncio.get_running_loop()
         req_id = str(uuid.uuid4())
         payload = {"type": "approval_request", "id": req_id, "tool": tool_name, "preview": preview_text,
                    "agent": "build", "can_always": False}
+        if office:
+            payload["office"] = office
         fut = loop.create_future()
         fut.hitl_payload = payload
         self._pending[req_id] = fut
@@ -651,7 +655,8 @@ async def request_approval(tool_name: str, preview_text: str,
     return await _server.request_approval(tool_name, preview_text, timeout, agent)
 
 
-def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float) -> Optional[str]:
+def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float,
+                            office: Optional[dict] = None) -> Optional[str]:
     """ask_or_defer from another thread (the Event API's worker); blocks until answered.
     None when the approval server isn't running."""
     import concurrent.futures
@@ -659,7 +664,7 @@ def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float) -
     if loop is None or not _server.running:
         return None
     try:
-        fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout), loop)
+        fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout, office), loop)
     except RuntimeError:
         return None
     try:

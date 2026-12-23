@@ -692,6 +692,8 @@ class SocketIOServer:
         from modules import agent_tracker, hitl_server
         self._pipeline_sids = set()
         agent_tracker.register(lambda snap: self._emit_pipeline_threadsafe("agent_update", {"agents": snap}))
+        from modules import office_rooms
+        office_rooms.register(lambda snap: self._emit_pipeline_threadsafe("office_rooms", snap))
         runtime_state.subscribe(lambda snap: self._broadcast_event("runtime_state", snap))
         hitl_server.add_approver(
             lambda payload: self._emit_pipeline_threadsafe(payload.get("type", "approval_request"), payload),
@@ -3961,12 +3963,17 @@ class SocketIOServer:
             sess = await sio.get_session(sid)
             if not sess or not sess.get("user") or not sess.get("is_local"):
                 return
-            from modules import agent_tracker, hitl_server
+            from modules import agent_tracker, hitl_server, office_rooms
             r = sio.enter_room(sid, "pipeline")
             if asyncio.iscoroutine(r):
                 await r
             self._pipeline_sids.add(sid)
             await sio.emit("agent_update", {"agents": agent_tracker.snapshot()}, to=sid)
+            try:
+                rooms = await asyncio.get_running_loop().run_in_executor(None, office_rooms.snapshot)
+                await sio.emit("office_rooms", rooms, to=sid)
+            except Exception as e:                    # the rest of the page works without the rooms
+                print(f"\033[90m[Office] rooms not sent: {e}\033[0m")
             for payload in hitl_server.pending_payloads():
                 await sio.emit("approval_request", payload, to=sid)
 

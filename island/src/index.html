@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lumi Island</title>
   <link rel="stylesheet" href="island.css">
+  <link rel="stylesheet" href="office_rooms.css">
   <link rel="stylesheet" href="themes/engine.css">
 </head>
 <body>
@@ -362,6 +363,8 @@
           <summary id="act-sum">Agent idle</summary>
           <ul id="act-list" class="act-list" aria-live="polite"></ul>
         </details>
+        <div id="of-strip" class="of-strip" role="group" aria-label="Rooms" hidden></div>
+        <div id="of-now" class="of-now" aria-live="polite" hidden></div>
         <div id="pipe" class="pipe-stage" aria-label="Lumi's agents at work"><canvas id="pipeline-canvas"></canvas></div>
         <ul id="pipe-tasks" class="pipe-tasks" aria-live="polite"></ul>
         <div id="pipe-legend" class="legend" aria-label="Models in use right now" hidden></div>
@@ -439,6 +442,7 @@
   </div>
   <script src="theme-engine.js"></script>
   <script src="pipeline.js"></script>
+  <script src="office_rooms.js"></script>
   <script src="island_state.js"></script>
   <script src="island.js"></script>
 </body>

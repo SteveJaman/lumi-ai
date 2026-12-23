@@ -548,6 +548,24 @@ avatar.
   `FIX_RULES` for a plain fix, and runs health checks. Dashboard →
   Diagnostics shows both (`/api/debug/diagnostics`, host only).
 
+### The office's rooms
+
+One room per chat with an agent team, plus Lumi's own (the six agents of `agent_tracker`).
+
+- **Data:** `modules/office_rooms.py` builds the picture from the chats, the task store and the live run:
+  `{id, title, project, run, goal, status, phase, waiting, ahead, members, steps}`, at most 8 rooms. It never contains
+  an agent's thoughts or instructions. `chats.py` and `duet_agent.py` call `changed()` / `note()`; the push is
+  debounced (0.12 s) to the socket.io room `pipeline` and to the Island as `office_rooms`. Nothing is stored.
+- **Approvals:** a team's request carries `office: {room, member}`, so the hand goes up in the right room.
+- **Lumi's own office stays quiet** while a team uses tools (`agent_tracker.quiet()`): that work shows in the team's room.
+- **Page:** `web/office_rooms.js` (`LumiOffice`; copied to the Island) draws the room cards, the assignment and the step
+  list and picks the room: the one at work, or the one you clicked. A finished room stays 12 s before the next team's.
+  Picking a room never switches the chat.
+- **Picture:** `pipeline.js` `setRoom(room)`. `seatRoom` gives each member a desk by kind of work, then a free desk, then
+  the emptiest spot on the floor. `handovers(before, after)` compares two pictures of the same run and says which cards
+  and folders change hands. Lux is the Checker; everyone else but Lumi is a helper with its own colour.
+- Thoughts come over `team_thought`, to this PC's web tabs only.
+
 ### The illustrated office
 
 Source art is in `assets/branding/character_masters/`; nothing at runtime reads it.

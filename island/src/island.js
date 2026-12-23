@@ -419,6 +419,7 @@
         req('shadow_get').then(shadowSync).catch(() => {});
         req('mic_get').then((r) => micSync(r)).catch(() => {});
         req('stage_get').then(stageSync).catch(() => {});
+        req('office_get').then((r) => { rooms = r.rooms || []; if (office) office.set(rooms); }).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
         flushCaptures();
@@ -507,6 +508,9 @@
       case 'agent_update':
         agents = msg.agents || agents; renderPipeline();
         break;
+      case 'office_rooms':                         // a room for each chat with an agent team (office_rooms.py)
+        if (office) office.set(msg.rooms); else rooms = msg.rooms || [];
+        break;
       case 'runtime_state':
         applyRuntime(msg);
         break;
@@ -533,7 +537,7 @@
         if (msg.id && !queue.some((r) => r.id === msg.id)) {   // re-sent on reconnect
           queue.push({ id: String(msg.id), tool: String(msg.tool || ''), preview: String(msg.preview || ''),
                        can_always: !!msg.can_always,
-                       agent: msg.agent || 'chat' });   // pipeline.js maps old names (lead, main) itself
+                       office: msg.office, agent: msg.agent || 'chat' });   // pipeline.js maps old names (lead, main) itself
           renderApproval();
         }
         break;
@@ -1609,7 +1613,7 @@
     $('ask-more').hidden = queue.length < 2;
     $('ask-more').textContent = `+${queue.length - 1}`;
     renderPipeline();
-    if (state === 'open' && app === 'pipeline') return;      // answered on the agent's card instead
+    if (state === 'open' && app === 'pipeline' && office && office.shows(cur)) return;      // answered on the agent's card instead
     if (state !== 'approval') beforeApproval = state;
     goState('approval_arrive', null, 'approval');
   }
@@ -1925,6 +1929,7 @@
   const STATUS_LABEL = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', error: 'Error' };
   let agents = {};
   let pixel = null;
+  let office = null, rooms = [];             // LumiOffice (office_rooms.js) and the last list of rooms
 
   // ── What she is doing right now (modules/runtime_state.py) ─────────
   // The backend sends the real trail of stages; nothing here is timed or simulated. A message older than
@@ -1986,6 +1991,13 @@
     if (pixel) pixel.setPersona({ mode: pet.duoMode === 'duo' ? 'duo' : pet.shadow ? 'shadow' : 'lumi', speaker: thinker || talker });
   }
 
+  // Out of the office into the chat that team belongs to.
+  function openTeamChat(id) {
+    const cur = openChat();
+    openApp('chat');
+    if (!cur || cur.id !== id) changeChat('chat_open', { chat: id });
+  }
+
   function renderPipeline() {
     renderLegend();
     if (!pixel && window.LumiPipeline && app === 'pipeline') {
@@ -1993,25 +2005,24 @@
         base: 'pixel-office/',
         art: 'office/',
         onDecision: (id, decision) => respond(decision, id),
+        onAnswer: openTeamChat,
       });
+      office = window.LumiOffice.mount({ strip: $('of-strip'), now: $('of-now'), list: $('pipe-tasks'), openChat: openTeamChat });
+      office.set(rooms);
+      office.attach(pixel);
     }
     const view = {};
     for (const [id] of AGENTS) {
       const a = agents[id] || { status: 'idle', task: '', progress: 0 };
-      const req = queue.find((r) => r.agent === id);
+      const req = queue.find((r) => !r.office && r.agent === id);
       view[id] = req ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
     }
-    if (pixel) { castOffice(); pixel.update(view); pixel.setApprovals(queue); }
-    const list = $('pipe-tasks');
-    if (list) {
-      list.textContent = '';
-      for (const [id, name] of AGENTS) {
+    if (office) {
+      castOffice();
+      office.draw(view, queue, AGENTS.map(([id, name]) => {
         const a = view[id];
-        const li = el('li', `pt s-${STATUS_LABEL[a.status] ? a.status : 'idle'}`);
-        li.append(el('span', 'pt-name', name), el('span', 'pt-status', STATUS_LABEL[a.status] || 'Idle'),
-                  el('span', 'pt-task', a.task || a.model_name || ''));
-        list.append(li);
-      }
+        return { name, status: STATUS_LABEL[a.status] || 'Idle', cls: STATUS_LABEL[a.status] ? a.status : 'idle', task: a.task || a.model_name || '' };
+      }));
     }
     const open = queue.length;
     $('pipe-note').textContent = conn !== 'online' ? 'Not connected' : open ? `${open} waiting for you` : '';

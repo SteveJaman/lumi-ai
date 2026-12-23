@@ -29,7 +29,9 @@ you don't have to switch to the web client:
   have work; one that needs approval raises a hand and gets Approve / Decline
   buttons above its head, and a finished job gets a short celebration. The view
   follows whoever is asking or busy; drag to look around. The button in the
-  corner switches to the pixel office. The list underneath shows each agent's task. Each card shows a status,
+  corner switches to the pixel office. Every chat with an agent team has its own room
+  (`src/office_rooms.js`): the cards on top show them all, and the plan, the handoffs and
+  the answer appear in the room. The list underneath shows each agent's task. Each card shows a status,
   the task, a progress bar, the model tier (HAIKU green, SONNET blue, OPUS
   purple) and the model that actually runs it, such as `qwen3:8b` or
   `Claude Code (opus)`. Thinking pulses blue, executing is green with a moving

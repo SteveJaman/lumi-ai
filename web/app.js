@@ -6822,13 +6822,15 @@ function renderPipeline(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Pipeline</div>
-          <div class="page-sub">Lumi's agents at work. Approve requests right on the agent that's asking.</div>
+          <div class="page-title">Office</div>
+          <div class="page-sub">Lumi's agents at work, with a room for every agent team. Approve requests right on the agent that's asking.</div>
         </div>
       </div>
       <div class="page-scroll">
         <div class="pl-web">
           <div class="pl-web-head"><span class="label">Agents</span><span class="pl-note" id="pl-note"></span></div>
+          <div id="of-strip" class="of-strip" role="group" aria-label="Rooms" hidden></div>
+          <div id="of-now" class="of-now" aria-live="polite" hidden></div>
           <div id="pl-stage" class="pipe-stage" aria-label="Lumi's agents at work"><canvas id="pipeline-canvas"></canvas></div>
           <ul id="pl-tasks" class="pipe-tasks" aria-live="polite"></ul>
         </div>
@@ -6851,39 +6853,33 @@ function mountPixelPipeline() {
   let approvals = [];
   const sock = lumiUi.socket();                 // shared: visiting this page never reconnects
   if (!sock) return;
+  // Each chat with an agent team has a room of its own (web/office_rooms.js, modules/office_rooms.py).
+  const office = window.LumiOffice.mount({ strip: $('#of-strip'), now: $('#of-now'), list: $('#pl-tasks'), openChat: (id) => chats.openChat(id) });
+  const thoughts = new Map();                   // "<run>:<step>" -> what that agent thought last (this PC only)
   const pl = window.LumiPipeline.mount($('#pl-stage'), {
     base: '/web/pixel-office/',
     art: '/web/office/',
+    onAnswer: (id) => chats.openChat(id),
+    thought: (room, who) => thoughts.get(`${room.run}:${who.step || room.phase === 'planning' && 'plan' || 'answer'}`),
     onDecision: (id, decision) => {
       approvals = approvals.filter((a) => a.id !== id);
       sock.emit('approval_response', { id, decision });
       draw();
     },
   });
+  office.attach(pl);
   function draw() {
     const view = {};
     const owner = (r) => (agents[LEGACY[r.agent] || r.agent] ? (LEGACY[r.agent] || r.agent) : 'chat');
     for (const id of team()) {
       const a = agents[id];
-      view[id] = approvals.some((r) => owner(r) === id) ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
+      view[id] = approvals.some((r) => !r.office && owner(r) === id) ? { ...a, status: 'waiting_approval', visual_state: 'waving' } : a;
     }
-    pl.update(view);
-    pl.setApprovals(approvals);
-    const list = $('#pl-tasks');
-    if (list) {
-      list.innerHTML = '';
-      for (const id of team()) {
-        const a = view[id];
-        const name = a.label || id;
-        const li = document.createElement('li');
-        li.className = `pt s-${STATUS[a.status] ? a.status : 'idle'}`;
-        li.title = a.role ? `${name}: ${a.role}` : name;
-        for (const [cls, text] of [['pt-name', name], ['pt-status', STATUS[a.status] || 'Idle'], ['pt-task', a.task || a.model_name || '']]) {
-          const span = document.createElement('span'); span.className = cls; span.textContent = text; li.appendChild(span);
-        }
-        list.appendChild(li);
-      }
-    }
+    office.draw(view, approvals, team().map((id) => {
+      const a = view[id], name = a.label || id;
+      return { name, status: STATUS[a.status] || 'Idle', cls: STATUS[a.status] ? a.status : 'idle',
+               task: a.task || a.model_name || '', title: a.role ? `${name}: ${a.role}` : name };
+    }));
     const note = $('#pl-note');
     if (note) note.textContent = !sock.connected ? 'Not connected' : approvals.length ? `${approvals.length} waiting for you` : '';
   }
@@ -6895,12 +6891,14 @@ function mountPixelPipeline() {
   const onAgents = (d) => { agents = (d && d.agents) || agents; draw(); };
   const onRequest = (p) => {
     if (p && p.id && !approvals.some((a) => a.id === p.id)) {
-      approvals.push({ id: String(p.id), tool: String(p.tool || ''), preview: String(p.preview || ''), agent: p.agent || 'main' });
+      approvals.push({ id: String(p.id), tool: String(p.tool || ''), preview: String(p.preview || ''), agent: p.agent || 'main', office: p.office });
       draw();
     }
   };
   const drop = (p) => { approvals = approvals.filter((a) => a.id !== (p && p.id)); draw(); };
   const handlers = [['connect', onConnect], ['disconnect', draw], ['agent_update', onAgents],
+                    ['office_rooms', (d) => office.set(d && d.rooms)],
+                    ['team_thought', (p) => { if (p && p.item && p.item.kind === 'think') thoughts.set(`${p.task}:${p.section}`, String(p.item.text || '').slice(-600)); }],
                     ['approval_request', onRequest], ['approval_resolved', drop], ['approval_expired', drop]];
   for (const [ev, fn] of handlers) sock.on(ev, fn);
   if (sock.connected) sock.emit('pipeline_join');       // rejoin (re-sends agents and open approvals)
@@ -6909,6 +6907,7 @@ function mountPixelPipeline() {
     clearInterval(castTimer);
     try { sock.emit('pipeline_leave'); } catch (_) {}
     for (const [ev, fn] of handlers) sock.off(ev, fn);  // keep the socket, drop this page's listeners
+    office.destroy();
     pl.destroy();
   };
 }

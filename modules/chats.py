@@ -179,6 +179,8 @@ def group_members() -> List[str]:
 # ----------------------------------------------------------------------------------------------
 def _push() -> None:
     """Tell every open web app and Island that the list (or the open chat) changed."""
+    from modules import office_rooms
+    office_rooms.changed()
     b = getattr(_signals, "broadcast_event", None)
     if callable(b):
         try:

@@ -43,6 +43,8 @@ snapshot when something changed. The approval server registers one that pushes
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import threading
 import time
@@ -221,7 +223,23 @@ def _clamp(value: Any) -> int:
 tracker = AgentTracker()
 
 
+_quiet = contextvars.ContextVar("agent_tracker_quiet", default=False)
+
+
+@contextlib.contextmanager
+def quiet():
+    """Work that shows somewhere else (an agent team has its own room, modules/office_rooms.py) doesn't
+    light up Lumi's six agents. Only for the code inside, not for a chat turn running meanwhile."""
+    token = _quiet.set(True)
+    try:
+        yield
+    finally:
+        _quiet.reset(token)
+
+
 def update(agent_id, status, task=None, progress=None, model=None, model_name=None) -> bool:
+    if _quiet.get():
+        return False
     return tracker.update(agent_id, status, task, progress, model, model_name)
 
 
@@ -242,4 +260,6 @@ def get(agent_id):
 
 
 def settle(agent_id) -> None:
+    if _quiet.get():
+        return
     tracker.settle(agent_id)

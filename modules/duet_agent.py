@@ -489,6 +489,7 @@ class Runner:
                     return self._with_steer(refusal)
             self.on_event("approval", {"task": tid, "tool": name})
             answer = self.approve_fn(name, preview)
+            self.on_event("answered", {"task": tid, "tool": name})
             if answer != "approve":
                 why = "declined" if answer == "decline" else "no answer"
                 self.store.log_step(tid, "tool", name, args, ASK, f"not approved ({why})", ok=False)
@@ -496,6 +497,7 @@ class Runner:
                     self.declined[target] = name
                 return self._with_steer(f"Refused: {_host()} didn't approve {name} ({why}). "
                                         "Put what you have in task_complete instead.")
+        self.on_event("tool", {"task": tid, "tool": name, "args": args})
         try:
             result = self.tool_fn(name, args)
             if asyncio.iscoroutine(result):
@@ -716,6 +718,8 @@ class DuetAgent(Module):
         return None
 
     def _gate_for(self, tid: int):
+        from modules import office_rooms
+
         def gate():
             shown = None
             while True:
@@ -725,10 +729,12 @@ class DuetAgent(Module):
                 if why is None:
                     if shown:
                         self._notice(tid, "running", "Working on it again")
+                        office_rooms.changed()
                     return
                 if why != shown:
                     shown = why
                     self._notice(tid, "running", f"Waiting: {why}")
+                    office_rooms.changed()
                 time.sleep(0.5)
         return gate
 
@@ -749,6 +755,8 @@ class DuetAgent(Module):
             hitl_server.broadcast_threadsafe({"type": "duet_update", "kind": kind})
         except Exception:
             pass
+        from modules import office_rooms
+        office_rooms.changed()
 
     def _notice(self, tid: int, kind: str, body: str):
         try:
@@ -797,13 +805,28 @@ class DuetAgent(Module):
                 return "Error: Lumi's tools aren't ready yet."
             if name in CHANGE_TOOLS:                       # only reached after the card (Runner.dispatch)
                 return self.prompter.run_approved_change(name, args)
-            return self.prompter._dispatch_tool_call(name, args)
+            out = self.prompter._dispatch_tool_call(name, args)
+            return self._shown(tid, out) if asyncio.iscoroutine(out) else out
         return run
 
-    @staticmethod
-    def _approve(tool: str, preview: str) -> Optional[str]:
-        from modules import hitl_server
-        return hitl_server.ask_or_defer_threadsafe(tool, preview, APPROVAL_TIMEOUT_S)
+    async def _shown(self, tid: int, call):
+        """A background tool in the office: a team's shows in the team's room only; any other lights up the
+        agent it belongs to, and doesn't leave Chat "reading the result" when no chat turn is running."""
+        from modules import agent_tracker
+        if (self.store.get(tid) or {}).get("kind") == "team":
+            with agent_tracker.quiet():
+                return await call
+        try:
+            return await call
+        finally:
+            if not getattr(self.signals, "AI_thinking", False):
+                agent_tracker.settle(getattr(self.prompter, "_driver", "chat"))
+
+    def _approve(self, tool: str, preview: str) -> Optional[str]:
+        from modules import hitl_server, office_rooms
+        office = office_rooms.where(self.current, self)      # whose hand goes up in the office
+        return hitl_server.ask_or_defer_threadsafe(tool, preview, APPROVAL_TIMEOUT_S,
+                                                   **({"office": office} if office else {}))
 
     def run_task(self, task: dict, runner_cls=None):
         tid = task["id"]
@@ -848,6 +871,8 @@ class DuetAgent(Module):
             if self.takeover == tid:
                 self.takeover = None
             self.current = None
+            from modules import office_rooms
+            office_rooms.note(tid, "over")
             done = self.store.get(tid)
             if done and done.get("kind") == "team":        # the answer goes into the chat it came from
                 try:
@@ -858,6 +883,11 @@ class DuetAgent(Module):
             self._event("finished", done)
 
     def _on_step(self, tid, kind, data):
+        if kind in ("tool", "answered", "approval", "step"):
+            from modules import office_rooms
+            office_rooms.note(tid, kind, data)
+            if kind in ("tool", "answered"):                 # the office only: `data` holds what she looked up
+                return
         if kind == "step":
             self._notice(tid, "running", f"{data['tool']}({data['args']})")
         elif kind == "approval":

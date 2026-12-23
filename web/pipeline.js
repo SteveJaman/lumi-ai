@@ -19,6 +19,7 @@
  *                           // the backend's mood_update (window.lumiMood + the 'lumi-mood' event)
  *   pl.setPersona({mode, speaker});   // who's in the chat: mode lumi | shadow (Lux) | duo; speaker lumi | shadow | ''
  *   pl.setStyle('art' | 'pixel');     // the illustrated office (default) or the pixel one
+ *   pl.setRoom(room | null);          // an agent team's room (one of modules/office_rooms.py's), or her own
  *   pl.destroy();
  *
  * Two offices, one simulation. The illustrated one (office/ next to pixel-office/, built by
@@ -30,6 +31,12 @@
  * waiting approval, a celebration is a job that just went from working to idle. The sisters
  * are never mirrored. With prefers-reduced-motion nobody strolls, bobs or pulses, and a move
  * to a station happens at once.
+ *
+ * Rooms. Without a room this is Lumi's own office, with the six agents above. setRoom() turns it into
+ * a project chat's room: Lumi leads, Lux checks, every other agent is a helper at a desk that fits its
+ * work (seatRoom). The plan hangs on the whiteboard, a card per step. A step that starts takes its card,
+ * or gets a folder from each agent whose result it needs; the last results go to Lumi, and the finished
+ * answer lies on her desk. web/office_rooms.js picks the room and draws the cards around the picture.
  *
  * How it plays: a busy agent walks (BFS over the room's walk grid) to its station
  * and types, or reads while it searches; an idle one goes back to its seat. Its
@@ -80,7 +87,7 @@
     ORDER.splice(0, ORDER.length, ...ids);
     for (const id of ids) NAMES[id] = seats[id].name || id.charAt(0).toUpperCase() + id.slice(1);
   }
-  const STATUS_LABEL = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', error: 'Error' };
+  const STATUS_LABEL = { idle: 'Idle', thinking: 'Thinking', executing: 'Executing', waiting_approval: 'Needs you', waiting: 'Waiting', error: 'Error' };
   const READING_RE = /web_search|browse|research|search_files|read_file|read_window|reading|searching|triag|recall|library/i;
   const FAST_MS = 33, SLOW_MS = 120;
   const DONE_BUBBLE_S = 2;
@@ -199,6 +206,77 @@
     return doing === 'sleep' ? 'doze' : 'stand';
   }
 
+  // ── a team's room ──
+  // Desks by kind of work (modules/office_rooms.py `kind`); whoever is left over gets a free desk, then a
+  // spot on the floor as far from everyone else as there is.
+  const DESK_FOR = { lead: 'chat', checker: 'browser', reviewer: 'browser', coder: 'build', researcher: 'research', writer: 'operate' };
+  const KIND_ACCENT = { lead: '#7fdcff', checker: '#ff5a6e', library: '#ffd166', reviewer: '#ff8fd1', writer: '#ffb454' };
+  const MORE_ACCENTS = ['#9be564', '#f0e06a', '#6fb1ff', '#f59ad0', '#5ce0c6', '#d3b1ff'];
+  const spotAt = (s) => [s.x ?? s.col * 16 + 8, s.y ?? s.row * 16 + 8];
+  function seatRoom(meta, members) {
+    const desks = meta.agents, out = {}, left = [];
+    const free = new Set(['research', 'browser', 'build', 'operate']);
+    const taken = [desks.plan.work, desks.chat.work, desks.chat.rest].map(spotAt);
+    const books = meta.spots && meta.spots.books && meta.spots.books[0];
+    let shelf = books && members.some((m) => m.kind === 'library'), extra = 0;
+    const sit = (m, base, seat) => {
+      const accent = KIND_ACCENT[m.kind] || (seat.accent || MORE_ACCENTS[extra++ % MORE_ACCENTS.length]);
+      out[m.id] = { glow: [], screens: [], ...seat, base, accent, name: m.name };
+      taken.push(spotAt(seat.work), spotAt(seat.rest));
+    };
+    const atDesk = (m, base) => { free.delete(base); sit(m, base, desks[base]); };
+    for (const m of members) {
+      const base = DESK_FOR[m.kind];
+      if (m.kind === 'lead') sit(m, 'chat', desks.chat);
+      else if (base && free.has(base)) atDesk(m, base);
+      else if (m.kind === 'library' && shelf) { shelf = false; sit(m, 'plan', { work: books, rest: desks.plan.rest }); }
+      else left.push(m);
+    }
+    let floor = null;
+    for (const m of left) {
+      const desk = [...free][0];
+      if (desk) { atDesk(m, desk); continue; }
+      floor = floor || floorOf(meta.walk, desks.chat.rest);
+      const room = ([c, r]) => Math.min(...taken.map(([x, y]) => Math.hypot(c * 16 + 8 - x, (r * 16 + 8 - y) * 0.7)));
+      const [col, row] = floor.reduce((a, b) => (room(b) > room(a) ? b : a));
+      const spot = { col, row, face: 'down', sit: false };
+      sit(m, 'plan', { work: spot, rest: spot });
+    }
+    return out;
+  }
+  // The tiles she can walk to with room beside them.
+  function floorOf(walk, from) {
+    const seen = new Set([`${from.col},${from.row}`]), q = [[from.col, from.row]], out = [];
+    const ok = (c, r) => !!walk[r] && walk[r][c] === '1';
+    while (q.length) {
+      const [c, r] = q.shift();
+      if (ok(c, r) && ok(c - 1, r) && ok(c + 1, r)) out.push([c, r]);
+      for (const [a, b] of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]) {
+        if (ok(a, b) && !seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); q.push([a, b]); }
+      }
+    }
+    return out;
+  }
+  // What changes hands between two pictures of the same run: [{from, to, what: 'card' | 'folder'}].
+  // from null: off the whiteboard. A step gets a folder from everyone whose result it needs, so the
+  // checker's findings go back to the coder by themselves.
+  function handovers(before, after) {
+    if (!before || before.run !== after.run) return [];
+    const was = new Map(before.steps.map((s) => [s.id, s.status])), by = new Map(after.steps.map((s) => [s.id, s]));
+    const lead = (after.members.find((m) => m.kind === 'lead') || {}).id, out = [];
+    const put = (from, to, what, step) => { if (from !== to && !out.some((h) => h.from === from && h.to === to)) out.push({ from, to, what, step }); };
+    for (const s of after.steps) {
+      if (s.status !== 'running' || was.get(s.id) === 'running') continue;
+      if (!s.needs.length) put(null, s.agent, 'card', s.id);
+      for (const n of s.needs) if (by.has(n)) put(by.get(n).agent, s.agent, 'folder', s.id);
+    }
+    if (after.phase === 'answering' && before.phase !== 'answering') {
+      const used = new Set(after.steps.flatMap((s) => s.needs));
+      for (const s of after.steps) if (!used.has(s.id)) put(s.agent, lead, 'folder', s.id);
+    }
+    return out;
+  }
+
   // The thing in the little bubble by a busy agent's head: from what it's doing, else its role.
   const PROP_OF = [
     [/edit|write_file|run_command|terminal|code|pytest/i, 'laptop'],
@@ -301,6 +379,11 @@
     let camX = 0, camTarget = 0, dragFrom = null, manualUntil = 0;
     const cache = new Map();             // "<key>" -> offscreen canvas pre-scaled at k
     let snapshot = {}, approvals = [];
+    let ids = ORDER, seats = {}, room = null;    // who is in the picture: the six, or a team
+    let flights = [];                    // cards and folders on their way (handovers)
+    const pasts = new Map();             // "<room>:<id>" -> what the card remembers when you look at another room
+    const nameOf = (a) => a.st.name || NAMES[a.id];
+    const askerOf = (ap) => (room ? (ap.office || {}).member : agentId(ap.agent));
     let sim = 0;                         // ambient clock: only runs while drawn
     let mood = null, mf = moodFactors(null);
     const t0 = performance.now();
@@ -327,10 +410,10 @@
     const spotY = (s) => s.y ?? s.row * 16 + 8;
 
     function makeAgent(id) {
-      const st = A.meta.agents[id] || { work: A.meta.partner, rest: A.meta.partner, screens: [], accent: '#ff7a8c' };
+      const st = seats[id] || { work: A.meta.partner, rest: A.meta.partner, screens: [], accent: '#ff7a8c' };
       const spot = st.rest;
       return {
-        id, st, spot, target: spot, path: [],
+        id, st, base: st.base || id, at: null, spot, target: spot, path: [],
         col: spot.col, row: spot.row, x: spotX(spot), y: spotY(spot),
         dir: spot.face, walking: false, frame: 0, frameT: 0,
         status: 'idle', vs: 'sitting', task: '', progress: 0, model: null, modelName: null,
@@ -387,10 +470,10 @@
     function aimCamera(dt) {
       if (viewW >= W - 0.5) { camX = 0; return false; }
       if (performance.now() >= manualUntil) {
-        const asking = ORDER.map((id) => agents[id]).filter((a) => a.status === 'waiting_approval');
+        const asking = ids.map((id) => agents[id]).filter((a) => a.status === 'waiting_approval');
         const pick = inspected ? [agents[inspected]] : asking.length ? asking
-          : ORDER.map((id) => agents[id]).filter((a) => busyOf(a));
-        const list = pick.length ? pick : ORDER.map((id) => agents[id]);
+          : ids.map((id) => agents[id]).filter((a) => busyOf(a));
+        const list = pick.length ? pick : ids.map((id) => agents[id]);
         const fx = list.reduce((s, a) => s + a.x * RS, 0) / list.length;
         camTarget = clamp(fx - viewW / 2, 0, W - viewW);
       }
@@ -404,10 +487,12 @@
     function busyOf(a) { return a.status !== 'idle'; }
     // In Duo the sister whose turn it is does the chat's work; the other one waits.
     const partnersTurn = () => !!partner && persona.speaker === 'shadow';
+    const workOf = (a) => a.at || a.st.work;
     const atWork = (a) => busyOf(a)
       && !(a.id === 'chat' && partnersTurn() && (a.status === 'thinking' || a.status === 'executing'));
-    const everyone = () => { const l = ORDER.map((id) => agents[id]); if (partner) l.push(partner); return l; };
-    const figureOf = (a) => (a === partner ? 'lux' : a.id === 'chat' ? (persona.mode === 'shadow' ? 'lux' : 'lumi') : 'helper');
+    const everyone = () => { const l = ids.map((id) => agents[id]); if (partner) l.push(partner); return l; };
+    const kindIn = (a) => ((room.members.find((m) => m.id === a.id) || {}).kind);
+    const figureOf = (a) => (room ? ({ lead: 'lumi', checker: 'lux' }[kindIn(a)] || 'helper') : a === partner ? 'lux' : a.id === 'chat' ? (persona.mode === 'shadow' ? 'lux' : 'lumi') : 'helper');
     const tileKey = (t) => `${t.col},${t.row}`;
     // Other Lumis' seats and stations, and where the others stand or are headed.
     function othersBlocked(a) {
@@ -435,7 +520,7 @@
     }
 
     function retarget(a) {
-      const want = atWork(a) ? a.st.work : a.st.rest;
+      const want = atWork(a) ? workOf(a) : a.st.rest;
       if (want === a.target) return;
       goTo(a, want);
     }
@@ -544,9 +629,9 @@
         return 'sleep';
       }
       if (still.matches) return null;
-      const w = { ...(BEHAVIOR_WEIGHTS[a.id] || BEHAVIOR_WEIGHTS.default) };
+      const w = { ...(BEHAVIOR_WEIGHTS[a.base] || BEHAVIOR_WEIGHTS.default) };
       if (art) {                                   // no idle typing or stretching pose here; helpers don't eat
-        w.deskwork = w.stretch = w.rack = 0; w.wander += 1; w.books = a.id === 'research' ? 3 : 1;
+        w.deskwork = w.stretch = w.rack = 0; w.wander += 1; w.books = a.base === 'research' ? 3 : 1;
         if (figureOf(a) === 'helper') w.drink = 0;
       }
       w.wander *= mf.restless;
@@ -616,21 +701,21 @@
 
     // ── poses ────────────────────────────────────────────────────
     function working(a) {
-      return !a.walking && atWork(a) && a.spot === a.st.work && a.status !== 'waiting_approval' && a.status !== 'error';
+      return !a.walking && atWork(a) && a.spot === workOf(a) && a.status !== 'waiting_approval' && a.status !== 'waiting' && a.status !== 'error';
     }
     function poseName(a) {
       if (a.walking) return 'walk';
-      if (working(a)) return (a.vs === 'reading' || READING_RE.test(a.task)) ? 'read' : 'type';
+      if (working(a)) return (a.vs === 'reading' || READING_RE.test(a.tool || a.task)) ? 'read' : 'type';
       const s = a.beh && a.beh.steps[a.beh.i];
       if (s && s.pose && !busyOf(a)) return s.pose;
       return a.spot.sit ? 'sit' : 'idle';
     }
-    function poseInfo(a) { return A.chars[a.id].poses[poseName(a)]; }
+    function poseInfo(a) { return A.chars[a.base].poses[poseName(a)]; }
     const SEATED = new Set(['sit', 'type', 'read', 'drink', 'eat', 'sleep']);
     const sitsNow = (a) => !a.walking && a.spot.sit && SEATED.has(poseName(a));
 
     function animating(now) {
-      return everyone().some((a) => a.walking || a.doneUntil > now || (a.was && a.was.until > now) || (a.slide && a.slide.until > now)
+      return flights.length > 0 || everyone().some((a) => a.walking || a.doneUntil > now || (a.was && a.was.until > now) || (a.slide && a.slide.until > now)
           || (!still.matches && (working(a) || a.status === 'error')))
         || (!still.matches && (approvals.length > 0 || art));
     }
@@ -656,7 +741,7 @@
 
     function drawAgent(c, a, now) {
       const name = poseName(a);
-      const ch = A.chars[a.id];
+      const ch = A.chars[a.base];
       const pose = ch.poses[name];
       const col = pose.cols[a.frame % pose.cols.length];
       const rowIdx = A.sprites.ROW[a.dir] ?? 0;
@@ -669,7 +754,7 @@
       if (!sitsNow(a)) drawShadow(c, a);
       // Seated facing the room (sofa, armchair): the seat hides her shins and boots.
       const sh = sitsNow(a) && a.dir !== 'up' ? CH - SEAT_HIDE : CH;
-      const alarm = a.status === 'error' && Math.floor(now * 4) % 2 === 0;
+      const alarm = a.status === 'error' && Math.floor(now * 4) % 2 === 0 && alarmed(a);
       if (alarm) {                                    // flash red: tint the frame on a scratch canvas
         tctx.clearRect(0, 0, CW, CH);
         tctx.globalCompositeOperation = 'source-over';
@@ -678,7 +763,7 @@
         tctx.fillStyle = 'rgba(255,45,70,0.55)';
         tctx.fillRect(0, 0, CW, CH);
       }
-      const key = `${a.id}:${col}:${rowIdx}:${sh}`;
+      const key = `${a.base}:${col}:${rowIdx}:${sh}`;
       const frame = alarm
         ? scaled(`alarm:${key}`, tint, 0, 0, CW, sh, 1)
         : scaled(key, sheet, col * CW, rowIdx * CH, CW, sh, 1);
@@ -696,10 +781,12 @@
     const cheering = (a, now) => a.cheerUntil > now;
     const sway = (v) => (still.matches ? 0 : v);
 
+    // A step that failed flashes for a moment; the run goes on, so it doesn't for minutes.
+    const alarmed = (a) => !room || Date.now() - a.since < 4000;
     function drawArtAgent(c, a, now) {
       const who = figureOf(a), fig = A.figs[who];
       const name = artPose({ status: a.status, cheering: cheering(a, now), doing: poseName(a), sits: !!a.spot.seat,
-                             board: a.id === 'plan' });
+                             board: a.spot === A.meta.agents.plan.work });
       const p = fig.poses[name];
       const tall = heightAt(a.y) * fig.size, s = tall / fig.height;
       const seated = name === 'type' && a.spot.seat;
@@ -763,7 +850,7 @@
         tctx.globalCompositeOperation = 'source-in';
         tctx.fillStyle = '#ff2d46'; tctx.fillRect(0, 0, w, h);
         tctx.globalCompositeOperation = 'source-over';
-        put({ ...p, img: tint }, s, gx, gy, lift, lean, breathe, flip, still.matches ? 0.35 : Math.floor(now * 4) % 2 ? 0.12 : 0.5);
+        put({ ...p, img: tint }, s, gx, gy, lift, lean, breathe, flip, still.matches || !alarmed(a) ? 0.3 : Math.floor(now * 4) % 2 ? 0.12 : 0.5);
       }
       a.headY = gy - p.ay * s - lift;
       a.tall = tall;
@@ -778,25 +865,136 @@
       c.restore();
     }
 
+    // ── a team's plan on the whiteboard, and what goes from hand to hand ──
+    // One card per step: whose it is, what it is, and how it stands.
+    function boardCards() {
+      const [[x0, y0], , [x1, y1]] = A.meta.agents.plan.glow[0], steps = room.steps, n = steps.length;
+      const cols = n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2), rows = n <= 3 ? 1 : 2, gap = 5;
+      const top = y0 + 21, w = Math.min(96, (x1 - x0 - 16 - gap * (cols - 1)) / cols), h = (y1 - 17 - top - gap * (rows - 1)) / rows;      // the lamp and screen on the desk start below
+      return steps.map((s, i) => {
+        const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
+        const left = (x0 + x1) / 2 - (inRow * w + (inRow - 1) * gap) / 2;
+        return { s, x: left + (i % cols) * (w + gap), y: top + row * (h + gap), w, h };
+      });
+    }
+    function fitText(c, text, width) {
+      if (c.measureText(text).width <= width) return text;
+      let t = text;
+      while (t && c.measureText(`${t}…`).width > width) t = t.slice(0, -1);
+      return `${t.trimEnd()}…`;
+    }
+    function wrapText(c, text, width, lines) {
+      const out = [];
+      let line = '';
+      const words = text.split(/\s+/).filter(Boolean);
+      for (let i = 0; i < words.length; i++) {
+        const next = line ? `${line} ${words[i]}` : words[i];
+        if (!line || c.measureText(next).width <= width) { line = next; continue; }
+        if (out.length === lines - 1) { line = `${line} ${words.slice(i).join(' ')}`; break; }
+        out.push(line); line = words[i];
+      }
+      if (line) out.push(line);
+      return out.map((l) => fitText(c, l, width));
+    }
+    function drawBoard(c, now) {
+      const [[x0, y0], , [x1]] = A.meta.agents.plan.glow[0];
+      c.save();
+      inBuffer();
+      c.textBaseline = 'middle'; c.textAlign = 'center';
+      c.fillStyle = '#2a3044'; c.font = '700 10.5px system-ui, "Segoe UI", sans-serif';
+      const planning = room.status === 'running' && room.phase === 'planning';
+      c.fillText(fitText(c, room.goal || room.project || room.title, x1 - x0 - 24), (x0 + x1) / 2, y0 + 11);
+      if (!room.steps.length) {
+        c.fillStyle = '#6a7189'; c.font = '500 9.5px system-ui, "Segoe UI", sans-serif';
+        const note = planning ? 'Lumi is planning the steps' : room.status === 'queued' ? 'This team is next'
+          : 'The next plan goes here';
+        c.fillText(note, (x0 + x1) / 2, y0 + 62);
+      }
+      const big = room.steps.length <= 3 ? 1.15 : 1;     // fewer cards, bigger writing
+      for (const { s, x, y, w, h } of boardCards()) {
+        const now_ = s.status === 'running', bad = s.status === 'failed' || s.status === 'stopped', over = s.status === 'done';
+        const accent = (agents[s.agent] ? agents[s.agent].st.accent : '#9aa3bd');
+        c.fillStyle = 'rgba(20, 26, 44, 0.22)'; c.beginPath(); c.roundRect(x + 1, y + 2, w, h, 4); c.fill();
+        c.fillStyle = over ? '#e3f7ec' : bad ? '#fde6e8' : '#ffffff';
+        c.beginPath(); c.roundRect(x, y, w, h, 4); c.fill();
+        c.save(); c.clip(); c.fillStyle = accent; c.fillRect(x, y, w, 4); c.restore();
+        if (now_) { c.strokeStyle = accent; c.lineWidth = 1.6 + sway(0.6 * Math.sin(now * 4)); c.stroke(); }
+        c.textAlign = 'left';
+        c.fillStyle = '#1b2134'; c.font = `700 ${8 * big}px system-ui, "Segoe UI", sans-serif`;
+        c.fillText(fitText(c, `${s.id}. ${s.name}`, w - 20), x + 5, y + 11);
+        c.fillStyle = '#4c546c'; c.font = `400 ${7.4 * big}px system-ui, "Segoe UI", sans-serif`;
+        wrapText(c, s.task, w - 10, Math.max(1, Math.floor((h - 16) / (8.6 * big)))).forEach((l, i) => c.fillText(l, x + 5, y + 20 * big + i * 8.6 * big));
+        const mx = x + w - 9, my = y + 11;
+        c.lineWidth = 1.6; c.lineCap = c.lineJoin = 'round';
+        if (over) { c.strokeStyle = '#1f9d5f'; c.beginPath(); c.moveTo(mx - 3.4, my); c.lineTo(mx - 1, my + 2.6); c.lineTo(mx + 3.6, my - 2.8); c.stroke(); }
+        else if (bad) { c.strokeStyle = '#d23a4e'; c.beginPath(); c.moveTo(mx - 2.6, my - 2.6); c.lineTo(mx + 2.6, my + 2.6); c.moveTo(mx + 2.6, my - 2.6); c.lineTo(mx - 2.6, my + 2.6); c.stroke(); }
+        else if (now_) { c.fillStyle = accent; c.beginPath(); c.arc(mx, my, 3 + sway(0.8 * Math.sin(now * 4)), 0, Math.PI * 2); c.fill(); }
+        c.textAlign = 'center';
+      }
+      c.restore();
+    }
+    const FLIGHT_S = 1.5;
+    function startFlights(before, after) {
+      if (still.matches) return;                   // nothing flies: the whiteboard says who has it
+      const now = (performance.now() - t0) / 1000;
+      handovers(before, after).forEach((h, i) => {
+        if (agents[h.to]) flights.push({ ...h, t: now + i * 0.25 });
+      });
+    }
+    // Where she holds things, in buffer px.
+    function handsOf(a) {
+      if (!art) { const [x, y] = feet(a); return [x, y - CH * 0.45]; }
+      const [x] = figureXY(a), tall = a.tall || heightAt(a.y);
+      return [x, (a.headY || a.y - tall) + tall * 0.5];
+    }
+    function drawFlights(c, now) {
+      flights = flights.filter((f) => now < f.t + FLIGHT_S && agents[f.to]);
+      for (const f of flights) {
+        const p = clamp((now - f.t) / FLIGHT_S, 0, 1);
+        if (now < f.t) continue;
+        const e = p * p * (3 - 2 * p), [tx, ty] = handsOf(agents[f.to]);
+        const card = art && !f.from ? boardCards().find((b) => b.s.id === f.step) : null;
+        const [sx, sy] = f.from && agents[f.from] ? handsOf(agents[f.from]) : card ? [card.x + card.w / 2, card.y + card.h / 2] : [W / 2, H * 0.15];
+        const x = sx + (tx - sx) * e, y = sy + (ty - sy) * e - Math.sin(e * Math.PI) * 46;
+        c.save();
+        inBuffer();
+        c.translate(x, y); c.rotate(Math.sin(e * Math.PI * 2) * 0.14);
+        c.globalAlpha = Math.min(1, p * 8, (1 - p) * 8);
+        c.shadowColor = 'rgba(0, 0, 0, 0.45)'; c.shadowBlur = 6 * k; c.shadowOffsetY = 3 * k;
+        if (f.what === 'folder' && art) {
+          const q = A.props.folder, s = 30 / Math.max(q.w, q.h);
+          c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+          c.drawImage(q.img, -q.w * s / 2, -q.h * s / 2, q.w * s, q.h * s);
+        } else {
+          c.fillStyle = f.what === 'folder' ? '#f2c14e' : '#ffffff';
+          c.beginPath(); c.roundRect(-11, -8, 22, 16, 2); c.fill();
+          c.shadowColor = 'transparent'; c.fillStyle = agents[f.to].st.accent; c.fillRect(-11, -8, 22, 3);
+        }
+        c.restore();
+      }
+    }
+
     const trace = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 
     // The painted room, then figures and furniture from back to front. A piece of furniture is the
     // room itself drawn again inside its outline, so its edges always line up.
     function renderArt(c, now) {
       const M = A.meta;
-      const room = scaled('room', A.room, 0, 0, A.room.width, A.room.height, W / A.room.width);
-      blit(room, 0, 0);
-      for (const id of ORDER) {
+      const paint = scaled('room', A.room, 0, 0, A.room.width, A.room.height, W / A.room.width);
+      blit(paint, 0, 0);
+      for (const id of ids) {
         const a = agents[id];
-        if (!working(a)) continue;
+        const glow = a.at ? M.agents.plan.glow : a.st.glow, board = a.at || a.base === 'plan';
+        if (!working(a) || (room && board)) continue;      // a team's whiteboard has its plan on it
         c.save();
         inBuffer();
         c.globalCompositeOperation = 'screen';
-        c.globalAlpha = (id === 'plan' || id === 'browser' ? 0.16 : 0.5) + sway(0.06 * Math.sin(now * 3));
+        c.globalAlpha = (board || a.base === 'browser' ? 0.16 : 0.5) + sway(0.06 * Math.sin(now * 3));
         c.fillStyle = a.st.accent;
-        for (const q of a.st.glow) { trace(c, q); c.fill(); }
+        for (const q of glow) { trace(c, q); c.fill(); }
         c.restore();
       }
+      if (room) drawBoard(c, now);
       const items = M.furniture.map((f) => ({ z: f.z, f }));
       for (const a of everyone()) items.push({ z: a.y, a });
       items.sort((p, q) => p.z - q.z);
@@ -806,7 +1004,7 @@
         if (!someone) continue;                     // nobody behind it: it's already in the room
         c.save();
         inBuffer(); trace(c, it.f.outline); c.clip(); inDevice();
-        blit(room, 0, 0);
+        blit(paint, 0, 0);
         c.restore();
       }
     }
@@ -814,8 +1012,8 @@
     // By a busy agent's head: what it's working with. Over a waiting one: "!"; a finished one: a tick.
     function drawArtBadge(c, a, now) {
       const asking = a.status === 'waiting_approval', done = !asking && a.cheerUntil > now;
-      const busy = working(a);
-      if (!asking && !done && !busy) return;
+      const busy = working(a), held = a.status === 'waiting' && !a.walking;
+      if (!asking && !done && !busy && !held) return;
       const r = Math.max(9 / cssScale, a.tall * 0.085);
       const [fx] = figureXY(a);
       const x = clamp(fx + a.tall * 0.36, r + 1, W - r - 1), y = a.headY + r + 2 + (asking ? sway(Math.sin(now * 5) * 1.5) : 0);
@@ -826,12 +1024,14 @@
       c.strokeStyle = asking || done ? '#141a2c' : a.st.accent; c.lineWidth = 1.5;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
       if (busy) {
-        const p = A.props[propFor(a.id, a.task)], f = r * 1.45 / Math.max(p.w, p.h);
+        const p = A.props[propFor(a.base, a.tool || a.task)], f = r * 1.45 / Math.max(p.w, p.h);
         c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
         c.drawImage(p.img, x - p.w * f / 2, y - p.h * f / 2, p.w * f, p.h * f);
       } else if (asking) {
         c.fillStyle = '#141a2c'; c.font = `800 ${r * 1.5}px system-ui, sans-serif`;
         c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x, y + r * 0.08);
+      } else if (held) {                            // the run is waiting: two bars
+        c.fillStyle = '#3a4260'; c.fillRect(x - r * 0.42, y - r * 0.42, r * 0.28, r * 0.84); c.fillRect(x + r * 0.14, y - r * 0.42, r * 0.28, r * 0.84);
       } else {
         c.strokeStyle = '#0b2417'; c.lineWidth = r * 0.26; c.lineCap = c.lineJoin = 'round';
         c.beginPath(); c.moveTo(x - r * 0.42, y); c.lineTo(x - r * 0.1, y + r * 0.34); c.lineTo(x + r * 0.46, y - r * 0.32); c.stroke();
@@ -847,7 +1047,7 @@
     // Her halo lights up like a plumbob: her accent, or Lumi's mood colour when known.
     function drawHaloGlow(c, a, dx, top, now, name) {
       const hy = top + (name === 'sleep' ? 11 : 4);
-      const glow = 0.28 + 0.14 * Math.sin(now * 2.2 + ORDER.indexOf(a.id));
+      const glow = 0.28 + 0.14 * Math.sin(now * 2.2 + ids.indexOf(a.id));
       c.save();
       inBuffer();
       c.globalCompositeOperation = 'lighter';
@@ -930,10 +1130,10 @@
       else {
         blit(scaled('floor', A.floor, 0, 0, A.floor.width, A.floor.height, RS), 0, 0);
         const screensOn = new Set();
-        for (const id of ORDER) if (working(agents[id])) for (const i of agents[id].st.screens) screensOn.add(i);
+        for (const id of ids) if (working(agents[id])) for (const i of agents[id].st.screens) screensOn.add(i);
         const items = [];
         M.drawables.forEach((d, i) => items.push({ z: d.z, d, i }));
-        for (const id of ORDER) items.push({ z: agents[id].y + 8.5, a: agents[id] });
+        for (const id of ids) items.push({ z: agents[id].y + 8.5, a: agents[id] });
         items.sort((p, q) => p.z - q.z);
         for (const it of items) {
           if (it.a) { drawAgent(bctx, it.a, now); continue; }
@@ -966,8 +1166,9 @@
       }
       for (const a of everyone()) drawActivity(bctx, a, now);
       if (art) for (const a of everyone()) drawArtBadge(bctx, a, now);
+      if (flights.length) drawFlights(bctx, now);
       // bubbles over everything (Pixel Agents' permission "..." and done check)
-      for (const id of art ? [] : ORDER) {
+      for (const id of art ? [] : ids) {
         const a = agents[id];
         const b = a.status === 'waiting_approval' ? A.bubblePerm : a.doneUntil > now ? A.bubbleDone : null;
         if (!b) continue;
@@ -984,12 +1185,12 @@
       const fs = Math.max(10, Math.round(7 * k));
       ctx.font = `700 ${fs}px ui-monospace, Consolas, monospace`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      for (const id of ORDER) {
+      for (const id of ids) {
         const a = agents[id];
         const [fx, fy] = feet(a);
         const x = X(fx), y = Y(fy + 2);
-        ctx.fillStyle = 'rgba(8,8,16,0.75)'; ctx.fillText(NAMES[id], x + 1, y + 1);
-        ctx.fillStyle = a.st.accent; ctx.fillText(NAMES[id], x, y);
+        ctx.fillStyle = 'rgba(8,8,16,0.75)'; ctx.fillText(nameOf(a), x + 1, y + 1);
+        ctx.fillStyle = a.st.accent; ctx.fillText(nameOf(a), x, y);
         if (busyOf(a) && a.progress > 0) {
           const bw = 28 * k, bh = Math.max(2, Math.round(k * 1.5)), by = y + fs + 2;
           ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(x - bw / 2, by, bw, bh);
@@ -1007,7 +1208,7 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const a of everyone().sort((p, q) => p.y - q.y)) {
         const [fx, fy] = figureXY(a);
-        const text = a === partner ? 'Lux' : NAMES[a.id];
+        const text = a === partner ? 'Lux' : nameOf(a);
         const w = Math.round(ctx.measureText(text).width + padX * 2);
         const bar = busyOf(a) && a.progress > 0;
         const x = X(fx), y = Math.min(Y(fy + 4), canvas.height - h - (bar ? fs * 0.5 : 0) - 2);
@@ -1049,7 +1250,7 @@
       if (!A) return;
       const byAgent = new Map();
       for (const ap of approvals) {
-        const id = ORDER.includes(agentId(ap.agent)) ? agentId(ap.agent) : ORDER[0];
+        const id = ids.includes(askerOf(ap)) ? askerOf(ap) : ids[0];
         if (!byAgent.has(id)) byAgent.set(id, []);
         byAgent.get(id).push(ap);
       }
@@ -1072,7 +1273,7 @@
         if (el.dataset.req !== first.id) {
           el.dataset.req = first.id;
           el.querySelector('.lumi-pl-tool').textContent =
-            `${NAMES[id]} wants: ${first.tool}${list.length > 1 ? ` (+${list.length - 1})` : ''}`;
+            `${nameOf(agents[id])} wants: ${first.tool}${list.length > 1 ? ` (+${list.length - 1})` : ''}`;
           el.title = (first.preview || '').slice(0, 600);
         }
         const a = agents[id];
@@ -1087,7 +1288,29 @@
         if (el.style.left !== left) el.style.left = left;
         if (el.style.top !== top) el.style.top = top;
       }
+      placeAnswer();
       placeInspect();
+    }
+    // The finished answer lies on Lumi's desk; a click opens the chat it's in.
+    let answerBtn = null;
+    function placeAnswer() {
+      const show = !!room && room.status === 'done' && !!opts.onAnswer;
+      if (!answerBtn) {
+        if (!show) return;
+        answerBtn = document.createElement('button');
+        answerBtn.type = 'button'; answerBtn.className = 'lumi-pl-answer';
+        answerBtn.textContent = 'Read the answer';
+        answerBtn.addEventListener('click', () => { if (room) opts.onAnswer(room.id); });
+        overlay.appendChild(answerBtn);
+      }
+      answerBtn.hidden = !show;
+      if (!show) return;
+      const [dx, dy] = art ? [346, 196] : [spotX(A.meta.agents.chat.work) * RS, (spotY(A.meta.agents.chat.work) - 34) * RS];
+      const half = answerBtn.offsetWidth / 2;
+      const left = Math.round(clamp((dx - camX) * cssScale, half + 4, Math.max(half + 4, wrapper.clientWidth - half - 4))) + 'px';
+      if (answerBtn.style.left !== left) answerBtn.style.left = left;
+      const top = Math.round(dy * cssScale) + 'px';
+      if (answerBtn.style.top !== top) answerBtn.style.top = top;
     }
     function decide(id, decision) {
       if (!id) return;
@@ -1102,7 +1325,7 @@
       const r = canvas.getBoundingClientRect();
       const bx = (ev.clientX - r.left) / cssScale + camX, by = (ev.clientY - r.top) / cssScale;
       let best = null;
-      for (const id of ORDER) {
+      for (const id of ids) {
         const a = agents[id];
         const [fx, fy] = art ? figureXY(a) : feet(a), reach = art ? a.tall * 0.28 : 16;
         if (bx >= fx - reach && bx <= fx + reach && by >= a.headY + 6 && by <= fy && (!best || a.y > best.y)) best = a;
@@ -1124,14 +1347,15 @@
         inspectEl.innerHTML = '<div class="lumi-pl-in-head"><span class="lumi-pl-in-name"></span>'
           + '<span class="lumi-pl-pill"></span></div>'
           + '<div class="lumi-pl-in-task"></div>'
-          + '<dl class="lumi-pl-in-meta"><dt>Model</dt><dd class="lumi-pl-in-model"></dd>'
-          + '<dt>In this state</dt><dd class="lumi-pl-in-since"></dd></dl>'
-          + '<div class="lumi-pl-in-label">Recent</div><ol class="lumi-pl-in-hist"></ol>';
+          + '<dl class="lumi-pl-in-meta"><dt class="lumi-pl-in-what"></dt><dd class="lumi-pl-in-model"></dd>'
+          + '<dt class="lumi-pl-in-when"></dt><dd class="lumi-pl-in-since"></dd></dl>'
+          + '<div class="lumi-pl-in-more" hidden><div class="lumi-pl-in-label"></div><p></p></div>'
+          + '<div class="lumi-pl-in-label lumi-pl-in-recent">Recent</div><ol class="lumi-pl-in-hist"></ol>';
         overlay.appendChild(inspectEl);
       }
       inspectAt = 0;
       inspectEl.hidden = false;
-      inspectEl.setAttribute('aria-label', `${NAMES[a.id]} agent`);
+      inspectEl.setAttribute('aria-label', `${nameOf(a)} agent`);
       fillInspect(true);
       placeInspect();
     }
@@ -1143,15 +1367,29 @@
       inspectAt = t;
       const a = agents[inspected];
       const q = (s) => inspectEl.querySelector(s);
-      q('.lumi-pl-in-name').textContent = NAMES[a.id];
+      q('.lumi-pl-in-name').textContent = nameOf(a);
       q('.lumi-pl-in-name').style.color = a.st.accent;
       const pill = q('.lumi-pl-pill');
       pill.textContent = STATUS_LABEL[a.status] || a.status;
       pill.className = `lumi-pl-pill s-${STATUS_LABEL[a.status] ? a.status : 'idle'}`;
       const doing = !busyOf(a) && a.beh ? AMBIENT_LABEL[a.beh.kind] : '';
       q('.lumi-pl-in-task').textContent = a.task || (doing ? `(${doing})` : 'Nothing right now');
-      q('.lumi-pl-in-model').textContent = a.modelName || '—';       // the model that really runs it
-      q('.lumi-pl-in-since').textContent = ago(t - a.since);
+      const own = room && room.members.find((m) => m.id === a.id);
+      q('.lumi-pl-in-what').textContent = own ? 'Step' : 'Model';
+      q('.lumi-pl-in-model').textContent = !own ? a.modelName || '—'       // the model that really runs it
+        : own.step ? `${own.step} of ${room.steps.length}` : '—';
+      const took = own && own.last && own.seconds != null;
+      q('.lumi-pl-in-when').textContent = took ? 'Took' : 'In this state';
+      q('.lumi-pl-in-since').textContent = ago(took ? own.seconds * 1000 : t - a.since);
+      // In a team's room: its result, or on this PC what it's thinking while it works.
+      const thought = own && !own.result && opts.thought ? opts.thought(room, own) : '';
+      const more = own ? own.result || thought || '' : '';
+      q('.lumi-pl-in-more').hidden = !more;
+      if (more) {
+        q('.lumi-pl-in-more .lumi-pl-in-label').textContent = own.result ? 'Result' : 'Thinking';
+        q('.lumi-pl-in-more p').textContent = more;
+      }
+      q('.lumi-pl-in-recent').hidden = q('.lumi-pl-in-hist').hidden = !!own;
       const ol = q('.lumi-pl-in-hist');
       ol.textContent = '';
       for (const h of a.history) {
@@ -1211,14 +1449,17 @@
     function apply() {
       if (!A) return;
       const now = (performance.now() - t0) / 1000;
-      for (const id of ORDER) {
+      const view = room ? teamView() : snapshot;
+      for (const id of ids) {
         const a = agents[id];
-        const s = snapshot[id];
+        const s = view[id];
         if (!s) continue;
         const was = a.status, wasTask = a.task;
         a.status = s.status || 'idle';
         a.vs = s.visual_state || '';
         a.task = s.task || '';
+        a.tool = s.tool || '';
+        a.at = s.at === 'plan' ? A.meta.agents.plan.work : null;
         a.progress = Number(s.progress) || 0;
         a.model = s.model || null;
         a.modelName = s.model_name || null;
@@ -1230,7 +1471,8 @@
         if (was !== 'idle' && was !== 'error' && a.status === 'idle') {
           // The illustrated office celebrates finished work only, not an approval that was turned down.
           const finished = was === 'thinking' || was === 'executing';
-          if (!art) a.doneUntil = now + DONE_BUBBLE_S;
+          if (room && s.last !== 'done') { /* a step that failed, or a plan made: nothing to cheer */ }
+          else if (!art) a.doneUntil = now + DONE_BUBBLE_S;
           else if (finished) a.doneUntil = a.cheerUntil = now + DONE_BUBBLE_S;
         } else if (a.status !== 'idle') a.cheerUntil = 0;
         const cheers = a.cheerUntil > now;         // she stays put for it, then goes back
@@ -1248,7 +1490,42 @@
       fillInspect(true);
       kick();
     }
-    function update(snap) { snapshot = snap || {}; apply(); }
+    function update(snap) { snapshot = snap || {}; if (!room) apply(); }
+    const teamView = () => Object.fromEntries(room.members.map((m) => [m.id, m]));
+
+    // Another room, or somebody joined or left the team: everyone takes their place at once. The same
+    // people: they walk, and what one finished goes to the next.
+    const crew = (r) => (r ? `${r.id}|${r.members.map((m) => `${m.id}:${m.kind}:${m.name}`).join('|')}` : '');
+    function setRoom(next) {
+      const before = room;
+      if (before) remember();
+      room = next || null;
+      if (!A) return;
+      if (crew(before) !== crew(room)) { recast(); return; }
+      if (!room) return;
+      apply();
+      startFlights(before, room);
+    }
+    const keyOf = (id) => `${room ? room.id : ''}:${id}`;
+    function remember() { for (const id of ids) if (agents[id]) pasts.set(keyOf(id), { since: agents[id].since, history: agents[id].history, lunchDay: agents[id].lunchDay }); }
+    function recast() {
+      closeInspect();
+      partner = null; flights = [];
+      for (const id of Object.keys(agents)) delete agents[id];
+      ids = room ? room.members.map((m) => m.id) : ORDER;
+      seats = room ? seatRoom(A.meta, room.members) : A.meta.agents;
+      const view = room ? teamView() : snapshot;
+      for (const id of ids) {                       // appear in place, no walk-in
+        const a = agents[id] = makeAgent(id), s = view[id];
+        Object.assign(a, pasts.get(keyOf(id)));
+        if (!s || !s.status || s.status === 'idle') continue;
+        a.at = s.at === 'plan' ? A.meta.agents.plan.work : null;
+        const w = workOf(a);
+        Object.assign(a, { status: s.status, target: w, spot: w, col: w.col, row: w.row, x: spotX(w), y: spotY(w), dir: w.face });
+      }
+      castPartner();
+      apply();
+    }
     function setApprovals(list) { approvals = (list || []).filter((ap) => ap && ap.id); placeOverlay(); kick(); }
 
     // ── who's in the chat ───────────────────────────────────────
@@ -1258,11 +1535,11 @@
       if (mode === persona.mode && speaker === persona.speaker) return;
       persona = { mode, speaker };
       castPartner();
-      if (A && !agents.chat.beh) retarget(agents.chat);
+      if (A && !room && !agents.chat.beh) retarget(agents.chat);
       kick();
     }
     function castPartner() {
-      if (!A || !art || persona.mode !== 'duo') { partner = null; return; }
+      if (!A || !art || room || persona.mode !== 'duo') { partner = null; return; }
       if (!partner) partner = makeAgent('partner');
       const speaks = partnersTurn();
       if (speaks && partner.beh) cancelBehavior(partner);
@@ -1274,9 +1551,8 @@
 
     // ── which office ────────────────────────────────────────────
     function open(assets, want) {
-      const before = { ...agents };
-      closeInspect();
-      A = assets; art = want === 'art'; style = want; partner = null;
+      if (A) remember();
+      A = assets; art = want === 'art'; style = want;
       RS = art ? 1 : PIXEL_RS;
       W = A.meta.W * RS; H = A.meta.H * RS;
       if (!art) { CW = A.chars[ORDER[0]].cw; CH = A.chars[ORDER[0]].ch; }
@@ -1284,24 +1560,11 @@
       tctx = tint.getContext('2d');
       cache.clear(); camX = 0;
       canvas.classList.toggle('lumi-pl-art', art);
-      for (const id of ORDER) {
-        agents[id] = makeAgent(id);
-        if (before[id]) Object.assign(agents[id], { since: before[id].since, history: before[id].history, lunchDay: before[id].lunchDay });
-      }
-      for (const id of ORDER) {                     // first data: appear in place, no walk-in
-        const s = snapshot[id];
-        if (s && s.status && s.status !== 'idle') {
-          const a = agents[id]; const w = a.st.work;
-          Object.assign(a, { status: s.status, target: w, spot: w, col: w.col, row: w.row,
-                             x: spotX(w), y: spotY(w), dir: w.face });
-        }
-      }
-      castPartner();
       styleBtn.hidden = false;
       styleBtn.textContent = art ? 'Pixel office' : 'Illustrated office';
       styleBtn.title = art ? 'Switch to the pixel office' : 'Switch to the illustrated office';
       resize();
-      apply();
+      recast();
     }
     function start(want) {
       const run = ++starting;
@@ -1345,7 +1608,7 @@
     document.addEventListener('visibilitychange', onVis);
 
     return {
-      update, setApprovals, setLighting, setMood, setPersona, setStyle,
+      update, setApprovals, setLighting, setMood, setPersona, setStyle, setRoom,
       destroy() {
         destroyed = true;
         cancelAnimationFrame(raf); clearTimeout(timer);
@@ -1371,6 +1634,8 @@
       _pose(id) { return agents[id] ? poseName(agents[id]) : null; },
       get _style() { return A ? style : null; },
       get _partner() { return partner; },
+      get _room() { return room && room.id; },
+      get _flights() { return flights; },
       _figure(id) { return figureOf(id === 'partner' ? partner : agents[id]); },
       _artPose(id) { const a = id === 'partner' ? partner : agents[id]; return a && a.shown ? a.shown.key.split(':')[1] : null; },
       get _mood() { return mf; },
@@ -1379,5 +1644,5 @@
     };
   }
 
-  window.LumiPipeline = { mount, bfs, straighten, artPose, propFor, ORDER, BEHAVIOR_WEIGHTS, moodFactors };
+  window.LumiPipeline = { mount, bfs, straighten, artPose, propFor, seatRoom, handovers, ORDER, BEHAVIOR_WEIGHTS, moodFactors };
 })();
