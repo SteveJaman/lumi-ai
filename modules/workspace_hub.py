@@ -195,6 +195,9 @@ def _parse_dt(value: str) -> Optional[datetime]:
 class GoogleAccount:
     """OAuth client + token for Calendar and Gmail."""
 
+    scopes = GOOGLE_SCOPES
+    merge_scopes = True             # ask Google to keep what was granted before (off for YouTube, modules/follows.py)
+
     def __init__(self, cred_dir: str = CRED_DIR) -> None:
         self.client_path = os.path.join(cred_dir, "google_client.json")
         self.token_path = os.path.join(cred_dir, "google_token.json")
@@ -248,10 +251,10 @@ class GoogleAccount:
         cfg = _read_json(self.client_path)
         if not cfg or not self._client_block(cfg):
             raise NotConnected("Add your Google OAuth client first (see Integrations).")
-        flow = Flow.from_client_config(cfg, scopes=GOOGLE_SCOPES, redirect_uri=redirect_uri,
+        flow = Flow.from_client_config(cfg, scopes=self.scopes, redirect_uri=redirect_uri,
                                        autogenerate_code_verifier=True)
         url, state = flow.authorization_url(access_type="offline", prompt="consent",
-                                            include_granted_scopes="true")
+                                            include_granted_scopes="true" if self.merge_scopes else "false")
         with self._lock:
             cutoff = time.time() - 600
             self._pending = {k: v for k, v in self._pending.items() if v[1] > cutoff}

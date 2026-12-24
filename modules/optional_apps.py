@@ -1,5 +1,5 @@
-"""The parts of Lumi not everyone uses: Steam, Minecraft, karaoke, stream chat, Holodex, music making and
-Jobs. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
+"""The parts of Lumi not everyone uses: Steam, YouTube and Twitch on Home, Minecraft, karaoke,
+stream chat, Holodex, music making and Jobs. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
 the agent; nothing is deleted, and turning it back on brings everything back.
 
 Until you choose, one that isn't set up on this PC is off. Your choices: data/tasks/optional_apps.json.
@@ -63,6 +63,7 @@ def _jobs():
 
 APPS: Tuple[App, ...] = (
     App("steam", "Steam", "Your games, hours, news and prices. She knows what you're playing.", _steam, ("steam",)),
+    App("videos", "YouTube and Twitch", "On Home: who is live and what's new on the channels you add.", lambda: True),
     App("minecraft", "Minecraft", "Her game agent plays in your world.", _minecraft),
     App("karaoke", "Karaoke", "Songs in her voice with lyrics that light up.", _karaoke),
     App("streaming", "Stream chat", "She reads your Twitch or YouTube chat and answers it.", _streaming),

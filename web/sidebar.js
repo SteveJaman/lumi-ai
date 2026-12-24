@@ -23,10 +23,10 @@ const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.
 /* Which group an app is drawn in. A page named nowhere here still shows, under More, so a new one
  * can't go missing. Home opens from the Lumi logo; Settings has its own row (its pages open from there). */
 const GROUPS = [
-  ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs']],
+  ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'jobs']],
   ['Lumi and Lux', ['personas', 'stage', 'stream', 'pipeline']],
 ];
-const ELSEWHERE = ['dashboard', 'projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
+const ELSEWHERE = ['dashboard', 'steam', 'projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
 
 function groups() {
   const all = places.all();
@@ -128,7 +128,7 @@ export function createSidebar(deps) {
   function mark() {
     const view = deps.view();
     const pinned = sidePins();
-    const inSettings = deps.viaSettings() || (ELSEWHERE.includes(view) && !['projects', 'dashboard'].includes(view));
+    const inSettings = deps.viaSettings() || (ELSEWHERE.includes(view) && !['projects', 'dashboard', 'steam'].includes(view));
     const here = inSettings ? 'settings' : view;     // Models, Hotkeys... belong to Settings, and so does what you opened from it
     if (appsBtn) appsBtn.classList.toggle('active', !inSettings && !['chat', ...ELSEWHERE].includes(view) && !pinned.includes(view));
     nav.querySelectorAll('.nav-item[data-view]').forEach((n) => {

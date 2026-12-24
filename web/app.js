@@ -304,17 +304,17 @@ const NAV = [
  * links keep working. Hotkeys and Instant control are Settings tabs with their own routes: they
  * stay out of the strip (STRIP_HIDDEN) and light Settings. Personas is owned by Studio. */
 const PRIMARY_OWNS = {
-  dashboard: ['dashboard'],
+  dashboard: ['dashboard', 'steam'],
   chat:      ['chat', 'projects'],
   workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code'],
-  games:     ['games', 'steam'],
+  games:     ['games'],
   stage:     ['stage', 'personas', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
 };
 const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
 // The strip names a destination's own page by what it holds, not by the destination again.
 const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
-const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects'];   // projects open from the sidebar's own list
+const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects', 'steam'];   // projects open from the sidebar's own list
 // A secondary page the open sidebar already reaches: one of its destinations is visible here.
 let _lastPrimary = 'chat';
 

@@ -7,6 +7,8 @@
  * The cast, timers, feed and utility cards stay below it, unchanged (web/activity.js).
  * A paired (remote) device only gets the companion tile: the rest is on the PC running Lumi. */
 
+import { mountShelves } from './home_shelves.js';
+
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -82,6 +84,8 @@ export function mount(root, { api, socket, navigate, canSee, isLocal }) {
     if (canSee('tasks')) work.foot.appendChild(button('Open tasks', () => navigate('tasks')));
     if (canSee('pipeline')) work.foot.appendChild(button('Office', () => navigate('pipeline')));
   }
+
+  const stopShelves = isLocal ? mountShelves(row, { api, navigate }) : null;      // Steam, YouTube, Twitch
 
   let snap = null;
   let duet = null;
@@ -192,6 +196,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal }) {
     teardown() {
       if (sock) sock.off('activity_update', onSnap);
       if (timer) clearInterval(timer);
+      if (stopShelves) stopShelves();
       row.remove();
     },
   };

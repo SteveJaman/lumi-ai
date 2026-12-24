@@ -67,7 +67,7 @@ def test_every_page_is_reachable_from_apps_or_settings():
     assert "p.kind === 'page' && !named.has(p.id)" in side
     owns = app[app.index("const PRIMARY_OWNS = {"):]
     settings = ids(owns[owns.index("settings:"):owns.index("};")])
-    assert elsewhere - {"projects", "dashboard"} == settings           # opened from Settings; Home and projects have their own rows
+    assert elsewhere - {"projects", "dashboard", "steam"} == settings  # opened from Settings; the others have their own place, Steam is on Home
 
 
 def test_phone_drawer_is_not_trapped_by_the_blurred_bar():
@@ -100,6 +100,13 @@ def test_a_page_opened_from_settings_keeps_settings_lit():
     app, side = read("web", "app.js"), read("web", "sidebar.js")
     assert "state.viaSettings = state.view;" in app and "state.viaSettings = '';" in app
     assert "deps.viaSettings() ||" in side and "'active', !inSettings &&" in side
+
+
+def test_steam_youtube_and_twitch_are_on_home():
+    home, shelves = read("web", "home_summary.js"), read("web", "home_shelves.js")
+    assert "isLocal ? mountShelves(row, { api, navigate }) : null" in home and "stopShelves()" in home
+    assert "appOn('steam')" in shelves and "appOn('videos')" in shelves and "navigate('steam')" in shelves
+    assert "innerHTML" not in shelves.replace("h.innerHTML = `<svg", "")       # what the sites send is text
 
 
 def test_every_page_but_home_has_a_way_back_to_it():

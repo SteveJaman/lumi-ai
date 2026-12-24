@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 import constants
-from modules import duo, persona_registry as reg, prompter, room_manager, shadow
+from modules import duo, perception, persona_registry as reg, prompter, room_manager, shadow
 
 SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "persona_transform_snapshot.json"
 HOST = "Anthony"
@@ -206,6 +206,7 @@ def _shapes(monkeypatch):
 
 def test_duo_and_chat_shapes_match_the_snapshot(stub_bases, monkeypatch):
     monkeypatch.setattr(shadow, "duo_on", lambda: False)
+    monkeypatch.setattr(perception.FIELD, "prompt_block", lambda *a, **k: "")     # what earlier tests noticed isn't part of the shape
     got = json.loads(json.dumps(_shapes(monkeypatch), ensure_ascii=False))
     if os.environ.get("LUMI_WRITE_PERSONA_SNAPSHOT") == "1":
         SNAPSHOT.write_text(json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")

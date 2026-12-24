@@ -856,7 +856,8 @@ class SocketIOServer:
         personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)
         from modules import voices
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
-        from modules import steam
+        from modules import home_channels, steam
+        home_channels.register(r, self)         # /api/home/channels (host only: YouTube and Twitch on Home)
         steam.register(r, self)                 # /api/steam* (host only: installed games, play, news, prices)
         from modules import pc_control
         pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)

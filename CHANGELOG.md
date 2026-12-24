@@ -14,6 +14,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Changed
 - One **Characters** page for Lumi, Lux and your own characters, in place of Personas, Profiles and Voice library. Old
   links and pins open the right tab.
+- **Steam, YouTube and Twitch on Home.** Your last played games with Play buttons (the full Steam page opens from
+  there; it left Apps and Activities), plus who's live and what's new from everyone you follow on YouTube and Twitch, once you
+  sign in there (read only), with an alert when someone goes live. Without signing in you can add channels by hand.
+  Videos and streams play on the page. Switch it off under Connections (`docs/home-channels.md`).
 - Every page has a **Home** back button at its top left, the chat too.
 - The Lumi logo and name at the top of the sidebar open **Home**, and Lumi starts there. A page you open from Settings
   keeps Settings highlighted instead of Apps.

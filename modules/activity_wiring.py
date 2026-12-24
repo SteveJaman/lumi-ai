@@ -33,7 +33,7 @@ def install(signals=None) -> None:
     global _watcher
     from modules import event_server, screenshot_shelf, calendar_awareness, phone_relay
     from modules import claude_hooks, quick_timer, sports, system_status
-    from modules import github_ci, notification_mirror, file_shelf, holodex
+    from modules import github_ci, notification_mirror, file_shelf, holodex, follows
     activity_feed.register(_island_push)
     activity_feed.add_extra("screenshots", screenshot_shelf.list_recent)
     activity_feed.add_extra("next_event", calendar_awareness.badge)
@@ -55,7 +55,7 @@ def install(signals=None) -> None:
     for name, start in (("calendar links", calendar_awareness.install), ("sports", sports.install),
                         ("camera/mic and battery", system_status.install), ("GitHub CI", github_ci.install),
                         ("notification mirror", notification_mirror.install), ("clipboard shelf", file_shelf.install),
-                        ("Holodex", holodex.install)):
+                        ("Holodex", holodex.install), ("YouTube and Twitch", follows.install)):
         try:
             start()
         except Exception as e:

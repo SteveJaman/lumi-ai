@@ -43,6 +43,7 @@ in this folder. Pick the doc that matches your question.
 | [performance.md](performance.md) | What Lumi costs to run, before and after, which model answers what and why, measuring it again, undoing each change |
 | [vision-click.md](vision-click.md) | Clicking by sight: which model looks, and installing the small one |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
+| [home-channels.md](home-channels.md) | YouTube and Twitch on Home: signing in, who is live, alerts |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
 | [conversation-evaluation.md](conversation-evaluation.md) | Measured talks, an hour long included, and what still goes wrong |
 | [neuro-research.md](neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |

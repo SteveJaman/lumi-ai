@@ -1,4 +1,4 @@
-/* Steam (Apps, host only; modules/steam.py): your library with every game you've played, a page per game
+/* Steam (opened from Home, host only; modules/steam.py): your library with every game you've played, a page per game
  * (achievements, news, your screenshots, install and uninstall), the store with a price watch, and your
  * screenshots. Everything that changes something happens in Steam: buying and uninstalling are asked there. */
 
@@ -116,6 +116,10 @@ const ago = (t) => {
 const hours = (h) => (!h ? 'Not played yet' : h < 1 ? `${Math.round(h * 60)} minutes` : `${h >= 10 ? Math.round(h).toLocaleString() : h} hours`);
 const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2v12l11-6z"/></svg>';
 
+let startAt = 0;
+/** The game the page opens on next time (Home's Steam shelf). */
+export function showGame(id) { startAt = id; }
+
 export async function renderSteamPage(main, { api, setTeardown }) {
   if (!document.getElementById('stm-style')) {
     const s = el('style');
@@ -136,7 +140,9 @@ export async function renderSteamPage(main, { api, setTeardown }) {
 
   let gone = false, timer = 0, quiet = 0, seq = 0, drawn = '';
   let data = { games: [], playing: null, drives: [] }, all = { games: [], more: {} }, watched = null, shelves = null, feed = null;
-  let tab = 'library', open = null;                               // open: { game: id } or { store: id } over a tab
+  let tab = 'library', open = startAt ? { game: startAt } : null;                               // open: { game: id } or { store: id } over a tab
+  startAt = 0;
+  const asked = open;
   const back = [], f = { text: '', sort: 'last', show: 'all', tag: '' };
   const say = (t, bad) => {
     clearTimeout(quiet);
@@ -572,5 +578,5 @@ export async function renderSteamPage(main, { api, setTeardown }) {
   try { if (!(await load())) return; } catch (e) { root.replaceChildren(el('p', 'stm-msg err', e.message)); return; }
   show();
   timer = setTimeout(tick, 6000);
-  try { all = (await look('list=all')).items; if (!gone && tab === 'library' && !open) show(); } catch { /* the installed games still show */ }
+  try { all = (await look('list=all')).items; if (!gone && tab === 'library' && open === (open && asked)) show(); } catch { /* the installed games still show */ }
 }

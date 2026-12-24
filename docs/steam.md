@@ -1,6 +1,8 @@
 # Steam
 
-**Apps > Steam** in the web app is your Steam in one place, on this PC only.
+**Home** in the web app shows the games you played last, with Play buttons; **Open Steam** there (or a game's cover)
+opens the Steam page: your Steam in one place, on this PC only. YouTube and Twitch are on Home too
+([home-channels.md](home-channels.md)).
 
 - **Library**: the game you're playing or played last, news from your games, and every game you've played, installed
   or not. Search, filter (installed, not installed, updates, kind of game), sort (last played, most played,
