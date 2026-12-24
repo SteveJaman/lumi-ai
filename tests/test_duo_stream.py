@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from modules import duo, gaming_mode, room_manager as rm, shadow
+from modules import perception, duo, gaming_mode, room_manager as rm, shadow
 
 
 class Quiet(queue.Queue):
@@ -28,6 +28,7 @@ def sig(tmp_path, monkeypatch):
     monkeypatch.setattr(duo.director, "USED_PATH", str(tmp_path / "topics.json"))
     monkeypatch.setattr(rm.random, "random", lambda: 0.9)    # snipes, not backchannels
     duo.director.SCENE.reset()
+    monkeypatch.setattr(perception, "FIELD", perception.Field())       # not what another test's agent job left there
     monkeypatch.setattr(rm, "LINE_GAP_S", (0.0, 0.0))        # the beat between lines (its own test)
     return types.SimpleNamespace(history=[], tts_queue=Quiet(), AI_speaking=False, speech_epoch=0,
                                  save_history=lambda: None)
