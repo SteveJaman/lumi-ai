@@ -1,0 +1,145 @@
+/* The seasonal look (web/seasonal_manager.js). Everything but the settings card and the preview bar needs
+   html[data-season], so without a season nothing here applies. --season-* come from the bundle's theme.json. */
+
+/* ── Home ── */
+.season-figure { display: none; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) {
+  background-blend-mode: normal !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-duo"] {
+  background-color: #04112c !important; background-image: var(--banner) !important; background-size: auto 172% !important; background-position: right 12% !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] {
+  background-color: var(--season-background) !important; background-image: var(--banner) !important; background-size: cover !important; background-position: 100% 40% !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="season-duo"]::before {
+  background: linear-gradient(90deg, #04112c 0%, rgba(4, 17, 44, .94) 34%, rgba(4, 17, 44, .5) 55%, transparent 74%) !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="season-solo"]::before {
+  background: linear-gradient(90deg, var(--season-background) 0%, color-mix(in srgb, var(--season-background) 88%, transparent) 45%, transparent 72%) !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) .dashboard-chat {
+  background: #F0C070 !important; border-color: #F0C070 !important; color: #1b1405 !important;
+}
+html[data-season] .dashboard-page .page-header[data-art="season-solo"] .season-figure {
+  display: block; position: absolute; z-index: -1; right: calc(var(--page-side) + 1%); bottom: 0; width: auto; height: 100%; max-width: 42%;
+  object-fit: contain; object-position: 100% 100%; pointer-events: none; user-select: none;
+}
+/* beside the words, not above them: the night scene keeps them light. One sister alone: a light sky in light mode, so the words and the plain buttons turn dark with it */
+@container home (min-width: 860.02px) {
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="season-duo"] .page-title { color: #F4F7FC !important; }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="season-duo"] .page-sub { color: #CBD6E6 !important; }
+  html[data-season][data-theme="light"][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] .page-title { color: #12202F !important; text-shadow: none !important; }
+  html[data-season][data-theme="light"][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] .page-sub { color: #3A4A5C !important; }
+  html[data-season][data-theme="light"][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] .btn:not(.dashboard-chat) {
+    background: rgba(255, 255, 255, .92) !important; border-color: #6B7B8C !important; color: #12202F !important;
+  }
+  html[data-season]:not([data-theme="light"])[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] .page-title { color: #F4F7FC !important; }
+  html[data-season]:not([data-theme="light"])[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] .page-sub { color: #CBD6E6 !important; }
+}
+@container home (max-width: 860px) {
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-duo"] {
+    background-color: transparent !important; background-size: 150% auto !important; background-position: 100% 0 !important;
+  }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="season-solo"] {
+    background-color: transparent !important; background-size: auto 46cqw !important; background-position: 100% 0 !important; background-repeat: no-repeat !important;
+  }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"])::before {
+    background: linear-gradient(180deg, transparent 26cqw, var(--bg) 45cqw) !important;
+  }
+  html[data-season] .dashboard-page .page-header[data-art="season-solo"] .season-figure { bottom: auto; top: 0; right: 4%; height: 37cqw; max-width: 60%;
+    -webkit-mask-image: linear-gradient(#000 62%, transparent 94%); mask-image: linear-gradient(#000 62%, transparent 94%); }
+}
+
+/* ── the opening fade, once ── */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season-opening] :is(.season-figure, .chat-hero-chibi, img.is-season) { animation: season-in var(--season-ms, 0ms) ease-out 1 both; }
+}
+@keyframes season-in { from { opacity: .85; } to { opacity: 1; } }
+
+/* ── faces: a whole bust in the usual box ── */
+html[data-season] img[data-season-face].is-season { object-fit: contain !important; object-position: 50% 100% !important; background: var(--season-panel) !important; }
+html[data-season] .brand-logo-img.is-season { object-fit: contain; }
+
+/* ── the empty chat ── */
+.chat-hero-chibi { display: none; }
+@media (min-width: 761px) and (min-height: 760px) {
+  /* standing on the banner's top edge, over nobody's face */
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero.has-chibi { overflow: visible; }
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero.has-chibi .chat-hero-art { border-radius: 14px; }
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero.has-chibi::after { border-radius: 14px; }
+  html[data-season] .chat-wrap.is-empty > .chat-hero .chat-hero-chibi {
+    display: block; position: absolute; z-index: 1; right: 28px; bottom: calc(100% - 5px); width: auto; height: 128px; pointer-events: none; user-select: none;
+  }
+}
+
+/* ── the wake-up screen ── */
+.lumi-boot__chibi { position: absolute; left: 50%; bottom: calc(100% - 22px); width: 132px; height: auto; transform: translateX(-50%); pointer-events: none; }
+img.lumi-boot__chibi.is-mark { width: 56px; bottom: calc(100% - 4px); border-radius: 14px; }
+@media (max-height: 700px) { .lumi-boot__chibi { display: none; } }
+
+/* ── a little frost on Settings and Studio ── */
+html[data-season][data-surface="web"] .settings-head { position: relative; padding-right: 32px; }
+html[data-season][data-surface="web"] .settings-head::after {
+  content: ""; position: absolute; top: 8px; right: 0; width: 20px; height: 20px; opacity: .45; pointer-events: none;
+  background: var(--season-frost) center / contain no-repeat;
+}
+
+/* ── the preview bar ── */
+.season-preview {
+  position: fixed; z-index: 9000; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 18px;
+  border: 1px solid var(--border-hi, var(--border)); border-radius: 14px; background: var(--bg-elev-solid, var(--bg-elev)); color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 14px;
+}
+.season-preview .btn { min-height: 44px; flex: none; }
+body.view-chat .season-preview { bottom: calc(var(--chat-foot, 84px) + 16px); }
+
+/* ── the settings card ── */
+.season-card { container: season / inline-size; }
+.season-card__body { display: grid; gap: 18px; }
+.season-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+.season-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 0; box-sizing: border-box; cursor: pointer; color: var(--text); font-size: 14px; }
+.season-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.season-check__text { display: grid; gap: 2px; min-width: 0; }
+.season-check__text .settings-field-help { margin: 0; }
+.season-sum { padding: 12px 16px; border-radius: 10px; background: var(--bg-inset); color: var(--text); font-size: 14px; line-height: 1.5; }
+.season-sum p { margin: 0; overflow-wrap: anywhere; }
+.season-cols { display: grid; gap: 14px 28px; }
+@container season (min-width: 560px) { .season-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.season-gallery { display: grid; gap: 12px; margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+@container season (max-width: 340px) { .season-gallery { grid-template-columns: minmax(0, 1fr); } }
+.season-tile { position: relative; display: grid; gap: 10px; padding: 8px 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elev); color: var(--text); cursor: pointer; }
+.season-tile input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.season-tile:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.season-tile:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.season-tile:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.season-tile__art { display: grid; place-items: end center; height: 96px; overflow: hidden; border-radius: 8px; background: linear-gradient(135deg, var(--a) 0 62%, var(--b) 62% 100%); }
+.season-tile__art img { width: auto; height: 89px; }
+.season-tile__text { display: grid; gap: 1px; padding: 0 6px; font-size: 14px; }
+.season-tile__text span { color: var(--text-dim); font-size: 13px; }
+.season-tile__check { display: none; position: absolute; top: 14px; right: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg-elev-solid, var(--bg)); color: var(--text); font-weight: 700; line-height: 24px; text-align: center; }
+.season-tile:has(input:checked) .season-tile__check { display: block; }
+.season-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.season-range > .season-check { flex: 1 1 100%; }
+.season-range__part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.season-md { display: inline-flex; gap: 6px; }
+.season-md select.settings-input { width: auto; min-width: 0; margin: 0; }
+html[data-surface="web"][data-lumi-theme] :is(#app-shell .season-card :is(.season-md select.settings-input, .btn), .season-preview .btn) { min-height: 44px !important; height: auto !important; }
+.season-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); }
+.season-more summary::before { content: "+"; width: 20px; } .season-more[open] summary::before { content: "–"; }
+.season-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.season-more > .season-cols { margin-top: 12px; }
+.season-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.season-status { min-height: 20px; margin-top: 10px; font-size: 13.5px; color: var(--text); }
+.season-status.bad { color: var(--danger, #B3261E); }
+
+/* ── contrast and forced colours ── */
+@media (prefers-contrast: more) { .season-tile, .season-sum { background: var(--bg-elev-solid, var(--bg)); } }
+@media (forced-colors: active) {
+  .season-figure, .chat-hero-chibi, .lumi-boot__chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) .dashboard-chat { background: ButtonFace !important; color: ButtonText !important; }
+  .season-preview { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
+  .season-tile:has(input:checked) { outline: 3px solid Highlight; }
+  .season-tile__check { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+}

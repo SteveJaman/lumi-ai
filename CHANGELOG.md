@@ -26,7 +26,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - YouTube and Twitch sign-ins and "Open on" links open in your own Firefox, where you're already signed in, whichever
   browser shows Lumi. `LUMI_LINKS_FIREFOX=0` turns it off.
 - Steam deals, new releases and your price watch on Home, and store filters for discount, price and genre.
-- Holiday art on Home from December 1 to January 6. **Usual art** switches back.
+- **Seasonal looks**, starting with Christmas (December 15 to 26): winter art for Lumi and Lux on Home, in small faces, the
+  empty chat and the wake-up screen, on top of any theme, light or dark. **Usual art** on Home puts it aside; Settings,
+  Appearance has the dates, your own pick, a preview and the off switch. It works offline and is kept per browser. Lumi or
+  Lux may mention the holiday once (`docs/seasonal-experiences.md`).
 - PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,
   then tells you how it went. Turn it off with **Start when I ask** on the PC control page. She still asks before anything
   that sends, saves or deletes, and what she never touches is the same.

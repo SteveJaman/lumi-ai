@@ -89,6 +89,7 @@ from modules.stickers import clean_sticker, message_with_sticker
 
 # Windows' mimetypes table may not know WebP (chat stickers are .webp).
 mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("image/svg+xml", ".svg")
 
 _LOCAL_ORIGINS = frozenset({
     "http://127.0.0.1:5000",
@@ -1375,6 +1376,16 @@ class SocketIOServer:
             history_msg["sticker"] = sticker
         if not self._is_remote(request):
             history_msg["from_host"] = True     # may give Minecraft orders (game_orders.py)
+
+        # The season the web app is showing: at most one greeting per occurrence (modules/seasonal.py).
+        try:
+            if body.get("season"):
+                from modules import seasonal
+                from modules.prompter import _get_local_now
+                plain = text if not (clean_atts or sticker or getattr(self.prompter, "agent_mode_enabled", False)) else ""
+                seasonal.offer(self.signals, user.get("id") or user.get("username"), body["season"], plain, _get_local_now().date())
+        except Exception as e:
+            print(f"[Season] skipped: {type(e).__name__}: {e}")
 
         self.signals.history.append(history_msg)
         self.signals.new_message = True

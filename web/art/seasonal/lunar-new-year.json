@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "reviewed": "2026-12-24",
+  "sources": {
+    "CN": "Hong Kong Observatory, Gregorian-Lunar Calendar Conversion Table, 2026-2038: https://www.hko.gov.hk/en/gts/time/conversion.htm",
+    "VN": "The new moon that opens each year (Meeus, Astronomical Algorithms, ch. 49) as a civil date at UTC+7, checked against published Vietnamese calendars for 2030, the one year that differs: the new moon is at 16:07 UTC on 2 February, before midnight in Hanoi and after it in Beijing. Vietnam sets the public holiday itself each year."
+  },
+  "regions": {
+    "VN": {
+      "2026": "02-17",
+      "2027": "02-06",
+      "2028": "01-26",
+      "2029": "02-13",
+      "2030": "02-02",
+      "2031": "01-23",
+      "2032": "02-11",
+      "2033": "01-31",
+      "2034": "02-19",
+      "2035": "02-08",
+      "2036": "01-28",
+      "2037": "02-15",
+      "2038": "02-04"
+    },
+    "CN": {
+      "2026": "02-17",
+      "2027": "02-06",
+      "2028": "01-26",
+      "2029": "02-13",
+      "2030": "02-03",
+      "2031": "01-23",
+      "2032": "02-11",
+      "2033": "01-31",
+      "2034": "02-19",
+      "2035": "02-08",
+      "2036": "01-28",
+      "2037": "02-15",
+      "2038": "02-04"
+    }
+  }
+}

@@ -10,6 +10,7 @@
  * The rail opens on wide screens from the chat's bar. The hero shows only in an empty chat. */
 
 import { appOn } from './optional_apps.js';
+import * as seasonal from './seasonal_manager.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -62,7 +63,7 @@ function duoMode() {
   return (bar && !bar.hidden && bar.dataset.mode) || 'lumi';
 }
 
-/** Hero banner + welcome line. Returns { setMode }. */
+/** Hero banner + welcome line. Returns { setMode, teardown }. */
 export function mountHero(wrap, { hostName }) {
   const hero = el('section', 'chat-hero');
   hero.setAttribute('aria-label', 'Welcome');
@@ -75,13 +76,32 @@ export function mountHero(wrap, { hostName }) {
   const p = el('p', 'chat-hero-line', HERO_LINE.lumi);
   card.append(h, p);
   hero.append(img, card);
+  // A season's little figure stands in the empty chat's banner where there's room (web/seasonal.css).
+  let who = 'lumi', fig = null;
+  const figure = () => {
+    const src = seasonal.chibi(who);
+    hero.classList.toggle('has-chibi', !!src);
+    if (!src) { if (fig) fig.remove(); fig = null; return; }
+    if (!fig) {
+      fig = el('img', 'chat-hero-chibi');
+      fig.alt = ''; fig.width = 140; fig.height = 142; fig.decoding = 'async'; fig.loading = 'lazy';
+      fig.setAttribute('aria-hidden', 'true');
+      fig.onerror = () => seasonal.broken(fig && fig.getAttribute('src'));
+      hero.insertBefore(fig, card);
+    }
+    if (fig.getAttribute('src') !== src) fig.src = src;
+  };
+  const stopSeason = seasonal.on(figure);
   wrap.insertBefore(hero, wrap.querySelector('.cx-head').nextSibling);      // shown while the chat is empty
 
   return {
     setMode(mode) {
       hero.dataset.mode = mode;
       p.textContent = HERO_LINE[mode] || HERO_LINE.lumi;
+      who = mode;
+      figure();
     },
+    teardown: stopSeason,
   };
 }
 
@@ -204,7 +224,7 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
       ? (voice.speaker === 'shadow' || voice.speaker === 'lux' ? 'shadow' : 'lumi')
       : (mode === 'shadow' ? 'shadow' : (status.thinking_speaker === 'shadow' ? 'shadow' : 'lumi'));
     const p = PERSONAS[speaker];
-    face.src = ART + p.face;
+    seasonal.face(face, speaker, ART + p.face);
     name.textContent = p.name;
     now.dataset.persona = speaker;
     let word = 'Here with you', st = 'idle';

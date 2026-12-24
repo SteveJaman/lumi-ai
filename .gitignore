@@ -243,5 +243,7 @@ data/tasks/signals/
 data/tasks/robinhood_orders/
 data/tasks/temporal_buffer.json
 data/tasks/personas.json
+# Which seasonal greeting each person has had (modules/seasonal.py)
+data/tasks/seasonal_greetings.json
 # Benchmark results (scripts/perf_bench.py)
 data/tasks/perf/

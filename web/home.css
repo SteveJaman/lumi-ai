@@ -16,17 +16,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .p
 .dashboard-page .dashboard-actions .btn { min-height: 40px; padding: 0 18px; font-size: 14px; }
 .dashboard-page .dashboard-actions [hidden] { display: none !important; }
 .dashboard-page .dash-tools { display: flex; gap: 8px; margin-left: 6px; } .dash-tools [hidden] { display: none !important; }
-/* the holiday art stands at the right over its own night blue; gold marks the way in and what's chosen */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="holiday"] {
-  background-color: #04112c !important; background-size: auto 172% !important; background-position: right 12% !important; background-blend-mode: normal !important;
-  box-shadow: inset 0 -2px 0 rgba(236, 184, 92, .55);
-}
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"]::before { background: linear-gradient(90deg, #04112c 0, rgba(4, 17, 44, .82) 34%, rgba(4, 17, 44, 0) 62%) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .page-title { color: #fff !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .page-sub { color: #d5e0f5 !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .btn { background: rgba(13, 28, 60, .82) !important; color: #fff !important; border-color: rgba(255, 255, 255, .3) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .dashboard-chat { background: #F0C070 !important; color: #1b1405 !important; border-color: #F0C070 !important; }
-.dashboard-page:has([data-art="holiday"]) .hs-tabs button[aria-pressed=true] { box-shadow: inset 0 -2px 0 #DDA445; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header :is(.btn, .home-link):focus-visible,
 .home-hub :is(button, summary, pre):focus-visible, .home-sheet :is(button, pre):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 /* the banner scrolls away with the page */
@@ -143,12 +132,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-sub { color: var(--text-dim) !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .dashboard-actions .btn:not(.dashboard-chat) { background: var(--bg-hover) !important; color: var(--text) !important; }
   .dashboard-page .dash-tools { position: absolute; top: 10px; left: var(--page-side); margin: 0; }                                    /* the art stands at the right */
-  /* the holiday picture is wide: only its right part, where they are */
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="holiday"] { padding-top: calc(46cqw + 8px) !important; background-color: transparent !important; background-size: 150% auto !important; background-position: 100% 0 !important; box-shadow: none; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="holiday"]::before { background: linear-gradient(to bottom, transparent 32cqw, var(--bg) 48cqw) !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .page-title { color: var(--text) !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .page-sub { color: var(--text-dim) !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header[data-art="holiday"] .dashboard-actions .btn:not(.dashboard-chat) { border-color: var(--border) !important; }
 }
 @media (max-width: 760px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-tile { padding: 15px 16px 17px !important; }

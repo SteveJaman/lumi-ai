@@ -1,7 +1,7 @@
 """Home's holiday banner for the web app: python scripts/build_holiday_art.py path/to/holiday-duo.png
 
-Writes web/art/holiday-duo.webp (1800 px wide, like hero-duo.webp). The dates it is offered on and the button that
-goes back to the usual art are in web/shell_revamp.js."""
+Writes web/art/holiday-duo.webp (1800 px wide, like hero-duo.webp). The Christmas look uses it
+(web/art/seasonal/christmas/theme.json, docs/seasonal-experiences.md)."""
 import os
 import sys
 

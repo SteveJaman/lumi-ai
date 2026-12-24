@@ -57,6 +57,7 @@ or in `style.css`.
 | `notices.js` | Notices panel |
 | `profile.js` | Your profile |
 | `display.js` | Clock, units and weather city |
+| `seasonal.js`, `seasonal_manager.js`, `seasonal_settings.js`, `seasonal.css`, `art/seasonal/` | Holiday looks on top of the theme ([docs](../docs/seasonal-experiences.md)) |
 | `places.js` | What the sidebar and quick dock can open |
 | `pin_lists.js` | Arranging pinned pages and tools |
 | `island_remote.js` | Remote Island settings |

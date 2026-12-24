@@ -9,6 +9,7 @@ const el = (tag, cls, text) => {
 };
 
 import { appOn } from './optional_apps.js';
+import * as seasonal from './seasonal_manager.js';
 
 const ART = '/web/art/';
 
@@ -24,42 +25,66 @@ const BANNERS = {
   settings:  'banner-agents.webp',
 };
 
-/** Home's art follows the chat's Lumi / Duo / Lux switch. */
+/** Home's art follows the chat's Lumi / Duo / Lux switch, and the season while one shows (web/seasonal_manager.js):
+ *  Duo gets the scene of them both; one sister alone stands before a matching sky. Your own characters keep the usual art. */
 export function setHomeArt(head, mode) {
-  const holiday = holidayOn();
-  BANNERS.dashboard = holiday ? HOLIDAY : HOME[mode] || 'home-night.webp';
-  if (head) { head.dataset.art = holiday ? 'holiday' : HOME[mode] ? mode : 'lumi'; dress(head, BANNERS.dashboard); }
+  BANNERS.dashboard = HOME[mode] || 'home-night.webp';
+  if (!head) return;
+  const duo = mode === 'duo' ? seasonal.art('homeDuo') : '';
+  const solo = mode === 'lumi' ? seasonal.art('lumi') : mode === 'shadow' ? seasonal.art('lux') : '';
+  figure(head, solo);
+  head.dataset.art = duo ? 'season-duo' : solo ? 'season-solo' : HOME[mode] ? mode : 'lumi';
+  if (duo) { dress(head, duo, `url("${duo}")`); check(duo); }
+  else if (solo) dress(head, solo, 'var(--season-sky)');
+  else dress(head, BANNERS.dashboard);
+}
+/* Her picture on the season's sky: decoration beside her name, so it says nothing to a screen reader and takes no clicks. */
+function figure(head, src) {
+  let img = head.querySelector(':scope > .season-figure');
+  if (!src) { if (img) img.remove(); return; }
+  if (!img) {
+    img = el('img', 'season-figure');
+    img.alt = ''; img.width = 448; img.height = 443; img.decoding = 'async';
+    img.setAttribute('aria-hidden', 'true');
+    img.onerror = () => seasonal.broken(img.getAttribute('src'));
+    head.prepend(img);
+  }
+  if (img.getAttribute('src') !== src) img.src = src;
+}
+/* A CSS background can't say it failed, so the same picture is asked for once as an image. */
+const checked = new Set();
+function check(src) {
+  if (checked.has(src)) return;
+  checked.add(src);
+  const img = new Image();
+  img.onerror = () => seasonal.broken(src);
+  img.src = src;
 }
 
-/* The holiday art: offered from December through January 6, on until you pick your usual art. */
-const HOLIDAY = 'holiday-duo.webp', ART_KEY = 'lumi-home-holiday-art';
-const inSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
-function holidayOn() {
-  try { return inSeason() && localStorage.getItem(ART_KEY) !== '0'; } catch (_) { return inSeason(); }
-}
-/** Home's button that swaps the holiday art and the usual art; hidden out of season. */
+/** Home's button that swaps the seasonal art and the usual art for this occurrence; hidden when nothing is on.
+ *  `changed` runs whenever the look changes. Returns the way to stop. */
 export function holidayButton(b, changed) {
-  b.hidden = !inSeason();
-  const label = () => { b.textContent = holidayOn() ? 'Usual art' : 'Holiday art'; };
+  const label = () => {
+    const s = seasonal.shortcut();
+    b.hidden = s.hidden;
+    b.textContent = s.on ? 'Usual art' : 'Holiday art';
+  };
   label();
-  b.addEventListener('click', () => {
-    try { localStorage.setItem(ART_KEY, holidayOn() ? '0' : '1'); } catch (_) { return; }
-    label();
-    changed();
-  });
+  b.addEventListener('click', () => { seasonal.toggleUsual(); });
+  return seasonal.on(() => { label(); changed(); });
 }
 
 /** Give the page header an art banner. Safe to call again: it only adds once per header. */
 export function decorateHeader(main, view) {
   const art = BANNERS[view];
   const head = main.querySelector('.page > .page-header, .page-header');
-  if (art && head) dress(head, art);
+  if (art && head && !(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
 }
-function dress(head, art) {
+function dress(head, art, value = `url("${ART}${art}")`) {
   if (head.dataset.banner === art) return;
   head.dataset.banner = art;
   head.classList.add('has-banner');
-  head.style.setProperty('--banner', `url("${ART}${art}")`);
+  head.style.setProperty('--banner', value);
 }
 
 // Activities: the two places you play with her, each opening the real controls. The state

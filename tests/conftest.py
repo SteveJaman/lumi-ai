@@ -58,6 +58,7 @@ os.environ.setdefault("LUMI_AUDIO_MIXER", "0")              # sound mixer (modul
 os.environ.setdefault("LUMI_CALL_MODE", "0")                # call mode (modules/call_mode.py); tests/test_call_mode.py turns it on
 os.environ.setdefault("LUMI_LINKS_FIREFOX", "0")         # opens your real Firefox (modules/firefox_links.py); its test uses a stand-in
 os.environ.setdefault("LUMI_STEAM", "0")                  # your real Steam library (modules/steam.py); tests/test_steam.py makes its own
+os.environ.setdefault("LUMI_SEASONAL", "0")               # the web app's one seasonal greeting; tests/test_seasonal.py turns it on
 os.environ.setdefault("LUMI_LITE", "0")                   # the full profile; test_lite_mode picks its own
 os.environ.setdefault("LUMI_OVERLAYS", "0")                # OBS overlays (modules/overlays.py): tests/test_overlays.py turns them on
 
