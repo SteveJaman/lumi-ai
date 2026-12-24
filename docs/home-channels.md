@@ -52,3 +52,11 @@ Code: `modules/follows.py` (accounts and alerts), `modules/home_channels.py` (ch
 `modules/watch.py` (browsing and your lists, `/api/watch`), `web/home_shelves.js`, `web/watch_browse.js`,
 `web/media_player.js`. Tokens are in `data/credentials/`, your channels in `data/tasks/home_channels.json`, your lists in
 `data/tasks/watch.json`; none are committed. The switch for all of it is **YouTube and Twitch** on Connections.
+
+## Your own Firefox
+
+Signing in, and every "Open on YouTube" or "Open on Twitch" button, opens a tab in the Firefox you use every day, so
+your own accounts are there. Lumi only hands Firefox an address; she reads no cookies or passwords. Google sends the
+YouTube sign-in back to Lumi, so be signed in to Lumi in Firefox too (or sign in there and reload that page).
+The player and chat inside Lumi use the accounts of the browser that shows Lumi: open Lumi in Firefox to have yours.
+`LUMI_LINKS_FIREFOX=0` goes back to the browser that shows Lumi.

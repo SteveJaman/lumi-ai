@@ -143,7 +143,7 @@ export const player = {
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   open(item, at = 0) {
     if (!RULE[item.kind]?.test(item.id)) return;
-    if (item.embed === false) { window.open(linkOf(item), '_blank', 'noopener'); return; }
+    if (item.embed === false) { openOutside(linkOf(item)); return; }
     if (!box) make();
     if (same(now, item) && !state.error && !state.ended) { tell(); return; }
     note();
@@ -199,7 +199,23 @@ export const player = {
     place();
   },
 };
-export function setupPlayer(deps) { ({ api, navigate } = deps); if (!box) make(); }
+export function setupPlayer(deps) {
+  ({ api, navigate } = deps);
+  if (box) return;
+  make();
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[target="_blank"]');
+    if (a && !e.defaultPrevented && OUTSIDE.test(a.href)) { e.preventDefault(); openOutside(a.href); }
+  });
+}
+
+const OUTSIDE = /^https:\/\/(www\.youtube\.com|(www|clips|dev)\.twitch\.tv)\//;
+/** A YouTube or Twitch page in your own Firefox (modules/firefox_links.py), else in a new tab here. */
+export async function openOutside(url) {
+  let done = false;
+  try { done = !!api && (await api('/api/watch', { method: 'POST', csrf: true, body: { do: 'open', url } })).opened; } catch (_) { /* an older Lumi, or another device */ }
+  if (!done) window.open(url, '_blank', 'noopener');
+}
 
 /** Play it on its site's page: one click from Home or a notification. */
 export function watch(item, at = 0) {

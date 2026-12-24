@@ -4,7 +4,7 @@
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
 
 import { btn, channelPanel, clock, el, ghostCard, mediaCard, needCss, picture, say, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
-import { kept, linkOf, lists, player, same, setKept, siteOf } from './media_player.js';
+import { kept, linkOf, lists, openOutside, player, same, setKept, siteOf } from './media_player.js';
 
 const CSS = `
 .wb { display:flex; flex-direction:column; min-height:0; }
@@ -206,7 +206,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
       r.live || r.soon ? null : [kept('queue', r) ? 'Remove from up next' : 'Play next', () => setKept('queue', item, !kept('queue', r)).catch((e) => tell(e.message))],
       [kept('saved', r) ? 'Remove from saved' : 'Save', () => setKept('save', item, !kept('saved', r)).catch((e) => tell(e.message))],
       ...(r.cid ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)], ...channelItems(r.cid, r.who)] : []),
-      [`Open on ${SITE[siteOf(r)].name}`, () => window.open(linkOf(r), '_blank', 'noopener')],
+      [`Open on ${SITE[siteOf(r)].name}`, () => openOutside(linkOf(r))],
     ]));
     return c;
   }

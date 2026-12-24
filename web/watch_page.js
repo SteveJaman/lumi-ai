@@ -3,7 +3,7 @@
  * this PC's speakers, so they also work for a video playing anywhere else (open it with no video id).
  * Lines are written with textContent. */
 
-import { player } from './media_player.js';
+import { openOutside, player } from './media_player.js';
 
 const CSS = `
 .wt { position:fixed; inset:0; z-index:1200; display:flex; flex-direction:column; background:#07090d; color:#fff; }
@@ -122,7 +122,7 @@ export function openWatch({ api, socket, video = null }) {
   document.addEventListener('keydown', onKey);
   subBtn.onclick = () => act(running() ? 'stop' : 'start');
   jaBtn.onclick = () => { showJa = !showJa; try { localStorage.setItem('lumi-watch-ja', showJa ? '1' : '0'); } catch (_) {} draw(); };
-  yt.onclick = () => window.open(`https://www.youtube.com/watch?v=${video.id}`, '_blank', 'noopener');
+  yt.onclick = () => openOutside(`https://www.youtube.com/watch?v=${video.id}`);
   x.onclick = close;
   open = close;
   draw();

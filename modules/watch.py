@@ -343,6 +343,9 @@ def register(router, server) -> None:
         ok, why = server._require_csrf(request, body)
         if not ok:
             return _json_error(403, why)
+        if body.get("do") == "open":                        # in your own Firefox (modules/firefox_links.py)
+            from modules import firefox_links
+            return web.json_response({"opened": await asyncio.to_thread(firefox_links.open_url, body.get("url"))})
         try:
             return web.json_response(await asyncio.to_thread(change, me(request), str(body.get("do") or ""), body))
         except home_channels.ChannelError as e:

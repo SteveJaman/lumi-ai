@@ -351,7 +351,11 @@ def register(router, server) -> None:
                 if (urlparse(f"//{request.host}").hostname or "") not in ("127.0.0.1", "localhost", "::1"):
                     return _json_error(403, "Sign in from the PC that runs Lumi, at 127.0.0.1:5000.")
                 back = f"http://{request.host}/api/home/youtube/callback"
-                return web.json_response({"url": await asyncio.to_thread(account.account.begin, back)})
+                from modules import firefox_links
+                url = await asyncio.to_thread(account.account.begin, back)
+                if await asyncio.to_thread(firefox_links.open_url, url, True):
+                    return web.json_response({"opened": True})
+                return web.json_response({"url": url})
             else:
                 return _json_error(400, "Unknown action.")
         except (ChannelError, follows.ProviderError) as e:
@@ -367,7 +371,8 @@ def register(router, server) -> None:
                                 text=f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title><body style='font:16px system-ui;"
                                      f"max-width:32rem;margin:4rem auto;padding:0 1rem'><h2>{html.escape(title)}</h2><p>{html.escape(message)}</p>")
         if gate(request):
-            return page("Sign in to Lumi first", "Open Lumi at 127.0.0.1:5000 on this PC, sign in, and try again.", 401)
+            return page("Sign in to Lumi first", f"This browser isn't signed in to Lumi yet. Open http://{request.host} in a new tab here, sign in, "
+                        "then come back and reload this page.", 401)
         q = request.query
         if q.get("error") or not q.get("code") or not q.get("state"):
             return page("YouTube isn't connected", "The Google sign-in was cancelled. Nothing changed.", 400)

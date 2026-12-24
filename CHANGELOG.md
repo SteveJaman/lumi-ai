@@ -14,6 +14,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   the same ID, as they happen. Codex messages work even while ChatGPT has the conversation open; a session open in Claude can
   be watched. Projects other than Lumi's are watch-only until you turn them on. `LUMI_DESK_SYNC=0` brings the quick chat
   pages back (`docs/desktop-sync.md`).
+- YouTube and Twitch sign-ins and "Open on" links open in your own Firefox, where you're already signed in, whichever
+  browser shows Lumi. `LUMI_LINKS_FIREFOX=0` turns it off.
 - Steam deals, new releases and your price watch on Home, and store filters for discount, price and genre.
 - Holiday art on Home from December 1 to January 6. **Usual art** switches back.
 - PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,

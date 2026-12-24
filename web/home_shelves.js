@@ -264,24 +264,25 @@ export function channelPanel({ api, navigate, sites, onTake, onOpen = () => {} }
   }
   const open = (p) => { p.edit.hidden = false; onOpen(); };
 
-  /* YouTube: Google's page in a new tab. Twitch: a code to enter on twitch.tv. Lumi never sees a password. */
+  /* YouTube: Google's page, in your own Firefox when it's there, else a new tab here. Twitch: a code to enter on twitch.tv. Lumi never sees a password. */
   async function signIn(site, b) {
     const p = parts[site], x = last && last.accounts[site];
     p.said.textContent = '';
     if (x && !x.ready) { open(p); p.acct.querySelector('input, button')?.focus(); return; }
-    const tabTo = site === 'youtube' ? window.open('about:blank', '_blank') : null;      // now, or the browser blocks it
     if (b) b.disabled = true;
     try {
       const r = await post({ do: 'sign_in', site });
-      if (site === 'youtube') {
+      if (site === 'youtube' && r.opened) p.said.textContent = 'Google’s sign-in is open in Firefox. Finish there.';
+      else if (site === 'youtube') {
         if (!/^https:\/\/accounts\.google\.com\//.test(r.url)) throw new Error('Google’s sign-in page didn’t open.');
+        const tabTo = window.open('about:blank', '_blank');
         if (!tabTo) throw new Error('Your browser blocked the sign-in tab. Allow pop-ups for Lumi and try again.');
         tabTo.opener = null;
         tabTo.location.replace(r.url);
       } else open(p);
       hurry = Date.now() + 1800000;
       onTake(null);
-    } catch (e) { if (tabTo) tabTo.close(); p.said.textContent = e.message; }
+    } catch (e) { p.said.textContent = e.message; }
     if (b) b.disabled = false;
   }
 
