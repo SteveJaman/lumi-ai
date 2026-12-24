@@ -866,7 +866,8 @@ class SocketIOServer:
         stock_guide.register(r, self)           # /api/robinhood/guide* (host only; suggests, can't order)
         from modules import trading_scanner
         trading_scanner.register(r, self)       # /api/robinhood/signals (preview-only signal scans)
-        from modules import codex_chat, coding
+        from modules import codex_chat, coding, optional_apps
+        optional_apps.register(r, self)         # /api/apps (host-only switches for Steam, Minecraft, karaoke...)
         coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)
         codex_chat.register(r, self)            # /api/codex_chat* (host-only Codex page, your ChatGPT plan)
         from modules import cove_routes
@@ -1209,12 +1210,14 @@ class SocketIOServer:
             return _json_error(401, "Not logged in.")
         cookies = _parse_cookies(request.headers.get("Cookie", ""))
         csrf = request.get(_ACCESS_CSRF) or cookies.get(_CSRF_COOKIE, "")
+        from modules import optional_apps
         return web.json_response({
             "user": user,
             "csrf": csrf,
             "host": {"name": HOST.name, "user_id": HOST.user_id},
             "is_local": self._is_local(request),
-            "features": {"stream": STREAMING_ENABLED},
+            "features": {"stream": STREAMING_ENABLED, "apps": await asyncio.get_running_loop().run_in_executor(
+                None, optional_apps.on_all)},
         })
 
     # ------------------------------------------------------------------

@@ -346,7 +346,7 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     others = [re.escape(host), _reg.other(speaker).label_re]
     who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
-    t = re.sub(r"\s+[—–]\s+(?=\S)", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
+    t = re.sub(r"\s*(?<![\s\d])\s*[—–]\s*(?=[^\s\d.!?,…\"])", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
     t = _drop_actions(_brackets(" ".join(t.split()))).strip('"“” ')
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
@@ -645,7 +645,7 @@ def _again(messages: list, ask: str) -> list:
 def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable, turn: str, host: str,
             opening: bool = False) -> str:
     """Her draft, checked before she says it: each kind of problem is sent back once."""
-    tidy = lambda t: prune(drop_self_address(strip_tics(t, speaker, signals), speaker))   # noqa: E731
+    tidy = lambda t: prune(drop_nod(drop_self_address(strip_tics(t, speaker, signals), speaker), signals))   # noqa: E731
     line, tried = tidy(line), set()
     while line:
         kind, ask = _problem(line, speaker, signals, turn, messages)
@@ -778,6 +778,21 @@ def copies_recent(line: str, signals, n: int = 6) -> bool:
         if words >= 5 and (mine in theirs or difflib.SequenceMatcher(None, mine, theirs).ratio() >= 0.85):
             return True
     return False
+
+
+# How a small model starts agreeing or objecting, whatever the subject. Fine once.
+_NOD = re.compile(r"^\s*(you[\u2019']?re (?:so |totally |absolutely )?(?:right|not wrong)|you have a point|fair enough|"
+                  r"that[\u2019']?s fair|no fair|not fair|fair point)\b(?!-\w)(?: about (?:that|it))?\s*[,.!;:—–-]+\s*(?:but |and )?", re.I)
+
+
+def drop_nod(line: str, signals, n: int = 8) -> str:
+    """"You're right, chaos is the fuel" again: just "Chaos is the fuel"."""
+    m = _NOD.match(line or "")
+    if not m or not any(_NOD.match(str(x.get("content") or "")) for x in list(getattr(signals, "history", []) or [])[-n:]
+                        if x.get("role") == "assistant"):
+        return line
+    rest = line[m.end():].strip()
+    return rest[:1].upper() + rest[1:] if len(rest.split()) >= 4 else line
 
 
 def vary_opener(line: str, signals, host: str, speaker: str = "") -> str:

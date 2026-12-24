@@ -465,10 +465,11 @@ CONFIRM_REQUIRED_TOOLS |= EVERYDAY_CONFIRM_TOOLS
 def everyday_tool_schemas(ctx):
     """Schemas for the branches usable right now (e.g. email only when an
     account is connected), so the model isn't offered dead tools."""
+    from modules import optional_apps
     out = []
     for m in EVERYDAY_MODULES:
         try:
-            ok = m.available(ctx)
+            ok = optional_apps.tool_module_on(m.__name__) and m.available(ctx)
         except Exception:
             ok = False
         if ok:

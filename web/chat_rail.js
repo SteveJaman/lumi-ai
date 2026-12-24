@@ -9,6 +9,8 @@
  *
  * The rail opens on wide screens from the chat's bar. The hero shows only in an empty chat. */
 
+import { appOn } from './optional_apps.js';
+
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -32,8 +34,8 @@ const HERO_LINE = {
 };
 
 const PLAY = [
-  { view: 'games',    label: 'Minecraft',    art: 'block-world-duo-thumb.webp' },
-  { view: 'stage',    label: 'Karaoke',      art: 'tile-karaoke.webp' },
+  { view: 'games',    app: 'minecraft', label: 'Minecraft',    art: 'block-world-duo-thumb.webp' },
+  { view: 'stage',    app: 'karaoke', label: 'Karaoke',      art: 'tile-karaoke.webp' },
   { view: 'pipeline', label: 'Agent office', art: 'tile-office.webp' },
   { view: 'memory',   label: 'Memories',     art: 'tile-memory.webp' },
 ];
@@ -138,7 +140,7 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
   play.append(el('h3', 'rail-h', 'Play and create'));
   const tiles = el('div', 'rail-tiles');
   for (const t of PLAY) {
-    if (!canSee(t.view)) continue;
+    if (!canSee(t.view) || !appOn(t.app)) continue;
     const b = el('button', 'rail-tile');
     b.type = 'button';
     const img = el('img');

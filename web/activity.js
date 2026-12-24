@@ -15,6 +15,7 @@
 import { openWatch } from './watch_page.js';
 import { injectClaudeStyles } from './claude_ui.js';
 import * as places from './places.js';
+import { appOn } from './optional_apps.js';
 
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
@@ -708,7 +709,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     const tRow = el('div', 'act-row');
     tRow.style.alignItems = 'stretch';
     for (const c of [tCard, cCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
-    tools.append(rCard, tRow, sCard);
+    tools.append(rCard, tRow);
+    if (appOn('holodex')) tools.append(sCard);
   }
   function drawTools() {
     if (quick) { drawShelf(); drawClips(); } else { drawTimers(); drawDue(); drawSports(); }

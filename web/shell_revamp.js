@@ -8,6 +8,8 @@ const el = (tag, cls, text) => {
   return n;
 };
 
+import { appOn } from './optional_apps.js';
+
 const ART = '/web/art/';
 
 // The banner behind each main destination's header: a scene that fits what the page is for.
@@ -80,7 +82,7 @@ function setState(node, text, tone) {
 
 async function fillPlayState(states, api) {
   if (!api) return;
-  try {
+  if (states.minecraft) try {
     const s = await api('/api/game/status?game=minecraft');
     const agent = (s && s.agent) || {};
     if (agent.crashed) setState(states.minecraft, 'Game agent crashed', 'bad');
@@ -88,7 +90,7 @@ async function fillPlayState(states, api) {
     else if (s && s.enabled) setState(states.minecraft, 'Starting', 'busy');
     else setState(states.minecraft, 'Off', '');
   } catch (_) { setState(states.minecraft, 'Status unavailable', 'bad'); }
-  try {
+  if (states.karaoke) try {
     const k = ((await api('/api/stage')) || {}).karaoke || {};
     const n = (k.songs || []).length;
     if (k.playing) setState(states.karaoke, 'Singing now', 'ok');
@@ -107,7 +109,7 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
     row.setAttribute('aria-label', 'Activities');
     const states = {};
     for (const t of PLAY) {
-      if (t.id === 'karaoke' && !canSee('stage')) continue;
+      if (!appOn(t.id) || (t.id === 'karaoke' && !canSee('stage'))) continue;
       const { card: c, state } = card(t, () => {
         if (t.id === 'karaoke') {
           try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }

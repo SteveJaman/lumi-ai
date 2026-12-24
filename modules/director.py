@@ -74,8 +74,10 @@ ANSWER_SHOT = "{other} took a shot at you. Answer it: hit back, shrug it off or 
 SOFTEN = ("This has gone on long enough. Let it go the way sisters do: a small honest thing to {other}, no speech, "
           "then something lighter.")
 CONTINUE = "You're not done. Add the thing you left out, or take back part of what you just said."
-REACT = "Something just happened: {event}. React to it, to {other}. Only what is written there is known."
-REACT_SECOND = "You both saw this: {event}. {other} already said something about it. Give your own take on it."
+REACT = ("Something just happened: {event}. It happened on {host}'s side: you two only watched. "
+         "React to it, to {other}. Only what is written there is known.")
+REACT_SECOND = ("You both saw this: {event}. {other} already said something about it. It happened on {host}'s side: "
+                "you two only watched. Give your own take on it.")
 TOPIC = "Change the subject. You've been wanting to talk about {topic}. Start with your own opinion on it, not a question."
 TOPIC_NOTE = "You read something about {topic}. Tell {other} the one part that stuck with you, and what you make of it."
 WRAP = "You're both winding down. Close it off with one last line that lands, no question."

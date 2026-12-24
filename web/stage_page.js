@@ -3,6 +3,8 @@
  * Everything from the server is written with textContent.
  */
 
+import { appOn } from './optional_apps.js';
+
 const CSS = `
 .stg-tabs { display:flex; gap:4px; margin-bottom:14px; border-bottom:1px solid var(--border); }
 .stg-tab { border:0; background:transparent; color:var(--text-dim); font:inherit; font-size:13px; font-weight:600; padding:8px 14px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
@@ -89,13 +91,14 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   const cards = { karaoke: el('section', 'stg-card'), teach: el('section', 'stg-card'),
                   stream: el('section', 'stg-card'), links: el('section', 'stg-card') };
   // One part at a time: singing, stream chat, or what your editor and games send her.
-  const PARTS = [['karaoke', 'Karaoke', ['karaoke', 'teach']], ['stream', 'Stream chat', ['stream']],
-                 ['links', 'Editor and games', ['links']]];
+  const PARTS = [appOn('karaoke') && ['karaoke', 'Karaoke', ['karaoke', 'teach']], appOn('streaming') && ['stream', 'Stream chat', ['stream']],
+                 ['links', 'Editor and games', ['links']]].filter(Boolean);
+  Object.values(cards).forEach((c) => { c.hidden = true; });
   const tabs = el('div', 'stg-tabs');
   tabs.setAttribute('role', 'tablist');
   let part = 'karaoke';
   try { part = localStorage.getItem('lumi-stage-part') || part; } catch (_) { /* first tab */ }
-  if (!PARTS.some((p) => p[0] === part)) part = 'karaoke';
+  if (!PARTS.some((p) => p[0] === part)) part = PARTS[0][0];
   function showPart(id) {
     part = id;
     try { localStorage.setItem('lumi-stage-part', id); } catch (_) { /* not remembered */ }

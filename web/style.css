@@ -5039,3 +5039,10 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .home-tile-h svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .home-tile-art { display: block; width: calc(100% + 36px); margin: -16px -18px 4px; height: 92px; object-fit: cover; object-position: 50% 35%; }
 .shell-more { display: none; }
+
+/* Connections: the switches for the optional apps (web/optional_apps.js) */
+.opt-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 28px; }
+.opt-app { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.opt-app__text { display: grid; gap: 2px; min-width: 0; }
+.opt-app__name { font-weight: 600; }
+.opt-app__about { font-size: 13px; color: var(--text-dim); }

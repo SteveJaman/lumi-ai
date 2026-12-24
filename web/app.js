@@ -33,6 +33,7 @@ import { renderPcPage } from './pc_page.js';
 import { renderSteamPage } from './steam_page.js';
 import { renderRobinhoodPage } from './robinhood_page.js';
 import * as places from './places.js';
+import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
 import * as chatRail from './chat_rail.js';
 import { looksLikeMarkdown, renderMarkdown } from './md.js';
 import * as homeSummary from './home_summary.js';
@@ -231,6 +232,7 @@ async function checkAuth() {
     state.host = me.host;
     state.isLocal = me.is_local !== false;
     state.features = me.features || { stream: false };
+    setApps(state.features.apps);
 
     profile.init({ api, state });        // photo + name in the sidebar chip; the chip opens the profile
     showShell();
@@ -278,11 +280,11 @@ const NAV = [
   { id: 'browser',      label: 'Live browser', icon: 'globe',     hostOnly: true },
   { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
-  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
-  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart' },
+  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true, app: 'jobs' },
+  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart', app: 'robinhood' },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
-  { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true },
+  { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
   { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
   { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true },
   { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
@@ -372,7 +374,7 @@ function mountSectionStrip(main) {
 function visibleNav() {
   return NAV.filter(n =>
     (state.isLocal || !n.hostOnly) &&
-    (!n.feature || state.features?.[n.feature]));
+    (!n.feature || state.features?.[n.feature]) && appOn(n.app));
 }
 
 function showShell() {
@@ -3108,11 +3110,11 @@ function renderGames(main) {
       </div>
       <div class="page-scroll">
         <div class="card game-list" id="game-list" hidden></div>
-        ${gameCardHtml()}
+        ${appOn('minecraft') ? gameCardHtml() : ''}
       </div>
     </div>
   `;
-  startGamePolling();
+  if (appOn('minecraft')) startGamePolling();
 }
 
 /* --------------------------------------------------------------
@@ -6202,7 +6204,7 @@ async function renderIntegrations(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Integrations</div>
+          <div class="page-title">Connections</div>
           <div class="page-sub">Everything Lumi connects to: your accounts, the apps she works with, and tool servers.</div>
         </div>
         <button class="btn btn-sm" id="integrations-refresh">Refresh</button>
@@ -6228,6 +6230,15 @@ async function renderIntegrations(main) {
             <div class="integration-empty">Loading…</div>
           </div>
         </section>
+        <section class="int-section" aria-labelledby="int-optional">
+          <div class="int-section-head">
+            <div>
+              <h2 class="int-section-title" id="int-optional">Optional apps</h2>
+              <p class="int-section-sub">Turn off what you don’t use. Its pages, cards and tools go away, and nothing is deleted.</p>
+            </div>
+          </div>
+          <div class="opt-apps" id="optional-apps"></div>
+        </section>
         <section class="int-section" aria-labelledby="int-mcp">
           <div class="int-section-head">
             <div>
@@ -6248,6 +6259,7 @@ async function renderIntegrations(main) {
   const loadAccounts = () => workspace.renderAccounts($('#accounts-holder'));
   $('#integrations-refresh').addEventListener('click', () => { loadAccounts(); loadIntegrations(); loadMcpServers(); });
   $('#mcp-add').addEventListener('click', () => openMcpServerModal());
+  renderOptionalApps($('#optional-apps'), { api, changed: renderNav });
   startMcpPolling();
   await Promise.all([loadAccounts(), loadIntegrations(), loadMcpServers()]);
 }

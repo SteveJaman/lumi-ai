@@ -251,3 +251,18 @@ def test_an_opening_that_only_asks_is_written_again(sig):
     out = duo.say("lumi", sig, "m", "x", chat_fn=lambda m, **k: SimpleNamespace(content=next(said)),
                   turn="REPLY", move=director.Move("lumi", "topic", "x", topic="leftovers"))
     assert out.startswith("Leftovers beat dinner")
+
+
+def test_agreeing_the_same_way_twice_is_cut_to_the_point(sig):
+    line = "You're right, chaos is the fuel here."
+    assert duo.drop_nod(line, sig) == line
+    sig.history.append({"role": "assistant", "content": "You\u2019re not wrong about that, but I like it."})
+    assert duo.drop_nod(line, sig) == "Chaos is the fuel here."
+    assert duo.drop_nod("You're right, sorry.", sig) == "You're right, sorry."          # nothing would be left
+    assert duo.drop_nod("You're right-handed and so is she.", sig).startswith("You're")
+
+
+def test_a_spoken_dash_is_a_comma():
+    say = lambda t: duo.clean(t, "lumi", "Sam", "REPLY")       # noqa: E731
+    assert say("Mine\u2014like yours \u2014 is loud.") == "Mine, like yours, is loud."
+    assert say("It was 1990\u20132000 or so.") == "It was 1990\u20132000 or so."
