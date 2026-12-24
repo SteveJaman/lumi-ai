@@ -144,30 +144,24 @@
 
 <!-- Wake-up screen. A direct child of <body> (never inside #app-shell, which
      themes turn into a stacking context); styles: the .lumi-boot block in
-     style.css; logic: initBootLoader … finishBootLoader in app.js. Visible
+     style.css; logic: initBootLoader … finishBootLoader in app.js; the picture:
+     chase/chase.js (Lux after Lumi and her tablet). Visible
      from the first paint; body.lumi-booting hides the SPA under it. -->
 <div id="lumi-boot" class="lumi-boot" role="dialog" aria-modal="true"
      aria-labelledby="lumi-boot-title" tabindex="-1">
-  <div class="lumi-boot__flower" aria-hidden="true">
-    <span class="lumi-boot__petal" style="--i:0"></span>
-    <span class="lumi-boot__petal" style="--i:1"></span>
-    <span class="lumi-boot__petal" style="--i:2"></span>
-    <span class="lumi-boot__petal" style="--i:3"></span>
-    <span class="lumi-boot__petal" style="--i:4"></span>
-    <span class="lumi-boot__petal" style="--i:5"></span>
-    <span class="lumi-boot__petal" style="--i:6"></span>
-    <span class="lumi-boot__petal" style="--i:7"></span>
-    <span class="lumi-boot__core"></span>
-  </div>
-  <h1 class="lumi-boot__title" id="lumi-boot-title">waking up…</h1>
-  <ul class="lumi-boot__steps" role="status" aria-live="polite" aria-label="Starting up"></ul>
-  <p class="lumi-boot__note" aria-live="polite" hidden></p>
-  <div class="lumi-boot__actions">
-    <button class="lumi-boot__btn lumi-boot__btn--primary lumi-boot__enter" type="button" hidden>Enter ✨</button>
-    <button class="lumi-boot__btn lumi-boot__retry" type="button" hidden>Retry</button>
-    <button class="lumi-boot__btn lumi-boot__skip" type="button" hidden>Skip →</button>
+  <canvas class="lumi-boot__scene" aria-hidden="true"></canvas>
+  <div class="lumi-boot__panel">
+    <h1 class="lumi-boot__title" id="lumi-boot-title">Waking up…</h1>
+    <ul class="lumi-boot__steps" role="status" aria-live="polite" aria-label="Starting up"></ul>
+    <p class="lumi-boot__note" aria-live="polite" hidden></p>
+    <div class="lumi-boot__actions">
+      <button class="lumi-boot__btn lumi-boot__btn--primary lumi-boot__retry" type="button" hidden>Retry</button>
+      <button class="lumi-boot__btn lumi-boot__skip" type="button" hidden>Skip</button>
+    </div>
   </div>
 </div>
+<!-- async: the chase starts while the rest of the app is still loading -->
+<script type="module" async src="/web/chase/chase.js"></script>
 
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <script src="/web/pipeline.js"></script>

@@ -11,7 +11,6 @@ The Island, the desktop pet and the website never change.
 | Sidebar | The mark with a snowflake |
 | Small faces | Lumi and Lux in winter clothes in recent chats, the character cards, the companion panel and a group chat's header |
 | An empty chat | A small figure on top of the banner, when the window is tall and wide enough. In Duo the sisters take turns by the day |
-| The wake-up screen | A small figure once everything is ready. It never holds up starting |
 
 Messages, colours of buttons and states, layout, your theme, and your own characters stay as they are.
 

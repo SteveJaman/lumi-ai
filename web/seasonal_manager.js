@@ -200,19 +200,6 @@ export function chibi(mode) {
   const who = mode === 'duo' ? (M.day % 2 ? 'shadow' : 'lumi') : mode;
   return who === 'lumi' ? art('lumiChibi') : who === 'shadow' ? art('luxChibi') : '';
 }
-/** On the settled wake-up screen, never holding it up. In Duo the festive mark: Home is about to load a wide picture and both faces. */
-export function welcome(box, mode) {
-  const url = mode === 'duo' ? art('mark') : chibi(mode);
-  if (!box || !url || box.querySelector('.lumi-boot__chibi')) return;
-  const i = document.createElement('img');
-  Object.assign(i, { className: 'lumi-boot__chibi', alt: '', width: 144, height: 146, decoding: 'async' });
-  if (mode === 'duo') i.classList.add('is-mark');
-  i.setAttribute('aria-hidden', 'true');
-  i.onerror = () => { i.remove(); broken(url); };
-  i.onload = () => box.classList.add('has-chibi');
-  i.src = url;
-  box.appendChild(i);
-}
 
 // ── Home's button, previews, greetings ───────────────────────────
 /** Home's shortcut: { hidden, on } while an event is on today (or one you turned off would be). */

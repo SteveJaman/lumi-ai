@@ -73,11 +73,6 @@ html[data-season] .brand-logo-img.is-season { object-fit: contain; }
   }
 }
 
-/* ── the wake-up screen ── */
-.lumi-boot__chibi { position: absolute; left: 50%; bottom: calc(100% - 22px); width: 132px; height: auto; transform: translateX(-50%); pointer-events: none; }
-img.lumi-boot__chibi.is-mark { width: 56px; bottom: calc(100% - 4px); border-radius: 14px; }
-@media (max-height: 700px) { .lumi-boot__chibi { display: none; } }
-
 /* ── a little frost on Settings and Studio ── */
 html[data-season][data-surface="web"] .settings-head { position: relative; padding-right: 32px; }
 html[data-season][data-surface="web"] .settings-head::after {
@@ -137,7 +132,7 @@ html[data-surface="web"][data-lumi-theme] :is(#app-shell .season-card :is(.seaso
 /* ── contrast and forced colours ── */
 @media (prefers-contrast: more) { .season-tile, .season-sum { background: var(--bg-elev-solid, var(--bg)); } }
 @media (forced-colors: active) {
-  .season-figure, .chat-hero-chibi, .lumi-boot__chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
+  .season-figure, .chat-hero-chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) .dashboard-chat { background: ButtonFace !important; color: ButtonText !important; }
   .season-preview { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
   .season-tile:has(input:checked) { outline: 3px solid Highlight; }

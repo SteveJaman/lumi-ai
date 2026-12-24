@@ -538,8 +538,14 @@ window.addEventListener('hashchange', (e) => {
      - /api/status failing BOOT_OFFLINE_AFTER times in a row shows
        "Can't reach Lumi", the error and Retry; polling stops
        until Retry (no endless spinner)
-     - the handoff waits (briefly) for the theme stylesheet, shows
-       the SPA under the loader, lets it paint, then fades out
+     - once every subsystem has settled it leaves by itself: the
+       sisters drop off the bottom, climb back up fighting and break
+       the glass (chase/ending.js); the SPA, painted behind it, shows
+       through. Skip plays that too; a click or key during it goes
+       straight in.
+       What failed to start is said in a notice in the app
+     - no art, no canvas or reduced motion: a plain backdrop or one
+       still picture, and the same handoff without the ending
    -------------------------------------------------------------- */
 document.documentElement.setAttribute('data-boot-js', '');   // theme-init.js watchdog: app.js is alive
 
@@ -548,8 +554,11 @@ const BOOT_SKIP_AFTER_MS = 3000;
 const BOOT_SLOW_AFTER_MS = 20000;
 const BOOT_OFFLINE_AFTER = 3;          // consecutive /api/status failures
 const BOOT_THEME_WAIT_MS = 1500;
-const BOOT_POP_MS = 600;
-const BOOT_EXIT_MS = 450;
+const BOOT_CHASE_WAIT_MS = 500;
+const BOOT_EXIT_MS = 320;              // .lumi-boot--exit's fade in style.css
+
+// The picture on the wake-up screen. Imported on the side: if it can't load, the app still starts.
+const chase = import('./chase/chase.js').catch(() => null);
 
 const _bootState = {
   ready: false,
@@ -561,6 +570,7 @@ const _bootState = {
   failures: 0,
   offline: false,
   complete: false,
+  failed: [],
 };
 
 const BOOT_LABELS = {
@@ -646,10 +656,8 @@ function initBootLoader() {
     return li;
   }));
 
-  bootEl('skip').addEventListener('click', () => finishBootLoader());
-  bootEl('enter').addEventListener('click', () => finishBootLoader());
+  bootEl('skip').addEventListener('click', () => finishBootLoader({ crash: true }));
   bootEl('retry').addEventListener('click', () => retryBoot());
-  bootEl('flower').addEventListener('click', () => { if (_bootState.complete) finishBootLoader(); });
 
   _bootState.timers.push(setTimeout(showBootSkip, BOOT_SKIP_AFTER_MS));
   _bootState.timers.push(setTimeout(() => {
@@ -689,8 +697,8 @@ function setBootTitle(text) {
 
 function updateBloomFromBoot(boot) {
   if (!boot) {
-    // No boot block from the server — skip immediately.
-    finishBootLoader();
+    // No boot block from the server: already up.
+    finishBootLoader({ crash: true });
     return;
   }
 
@@ -721,22 +729,16 @@ function updateBloomFromBoot(boot) {
     const s = boot[k] || {};
     return s.state === 'ready' || s.state === 'skipped' || s.state === 'error';
   }).length;
-  bootEl()?.style.setProperty('--bloom', (done / keys.length).toFixed(3));
 
-  // Everything settled: the user enters when they're ready.
+  // Everything settled: straight into the app.
   if (done === keys.length && !_bootState.complete && !_bootState.ready) {
     _bootState.complete = true;
     clearInterval(_bootState.pollTimer);
     _bootState.pollTimer = null;
-    const failed = keys.filter(k => boot[k]?.state === 'error').length;
-    bootEl().dataset.phase = 'ready';
-    setBootTitle(failed ? 'ready, with a few things missing' : 'ready');
+    _bootState.failed = keys.filter(k => boot[k]?.state === 'error');
+    setBootTitle(_bootState.failed.length ? 'Ready, with a few things missing' : 'Ready');
     setBootNote('');
-    bootEl('skip').hidden = true;
-    const enter = bootEl('enter');
-    enter.hidden = false;
-    enter.focus({ preventScroll: true });
-    seasonal.ready().then(() => { if (!_bootState.ready) seasonal.welcome(bootEl('flower'), state.status?.chat_mode); });
+    finishBootLoader({ crash: true });
   }
 }
 
@@ -768,6 +770,7 @@ function bootOffline(err) {
   clearInterval(_bootState.pollTimer);
   _bootState.pollTimer = null;
   bootEl().dataset.phase = 'offline';
+  chase.then((c) => c?.pause());             // nothing is happening, so nobody runs
   setBootTitle("Can't reach Lumi");
   setBootNote(`/api/status failed: ${err?.message || 'no response'}. Is Lumi still running?`, 'error');
   bootEl('retry').hidden = false;
@@ -779,8 +782,9 @@ function retryBoot() {
   _bootState.offline = false;
   _bootState.failures = 0;
   bootEl().dataset.phase = '';
+  chase.then((c) => c?.resume());
   bootEl('retry').hidden = true;
-  setBootTitle('waking up…');
+  setBootTitle('Waking up…');
   setBootNote('');
   bootEl().focus({ preventScroll: true });
   startBootPolling();
@@ -805,13 +809,14 @@ function nextPaint() {
 }
 
 function focusSpa() {
-  const target = document.querySelector(
-    '#main-content textarea, #main-content input, #main-content button, .nav-item.active') ||
-    document.getElementById('main-content');
+  // The first one you can see: some are in the page but hidden (a folded sidebar's links).
+  const target = [...document.querySelectorAll(
+    '#main-content textarea, #main-content input, #main-content button, .nav-item.active')]
+    .find((el) => !el.disabled && el.getClientRects().length) || document.getElementById('main-content');
   target?.focus?.({ preventScroll: true });
 }
 
-function finishBootLoader() {
+function finishBootLoader({ crash = false } = {}) {
   if (_bootState.ready) return;
   _bootState.ready = true;
 
@@ -823,24 +828,38 @@ function finishBootLoader() {
   // Populate pills right away so they aren't blank once the
   // loader finishes.
   updateStatusPills(state.status?.boot || null);
-  handOffFromBoot();
+  handOffFromBoot(crash);
 }
 
-async function handOffFromBoot() {
+async function handOffFromBoot(crash) {
   const root = bootEl();
   const still = bootStill();
+  let broke = false;                                      // the glass is gone: nothing left to fade
+  const themed = themeSettled(BOOT_THEME_WAIT_MS);
+  const reveal = () => themed.then(() => document.body.classList.remove('lumi-booting'));   // the SPA, already rendered, under the loader
   if (root) {
-    root.dataset.phase = 'leaving';                       // the bloom pops
+    root.focus({ preventScroll: true });                  // not on a button that is about to go
+    root.dataset.phase = 'leaving';
     root.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    if (crash) {                                          // resolves at once when there's nothing to play
+      const scene = await Promise.race([chase, bootWait(BOOT_CHASE_WAIT_MS)]);
+      const hurry = (e) => { if (!e.repeat) scene?.hurry(); };
+      const listen = setTimeout(() => ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, hurry)), 60);   // not the press that skipped
+      broke = await scene?.crash(reveal).catch(() => false);
+      clearTimeout(listen);
+      ['pointerdown', 'keydown'].forEach((t) => window.removeEventListener(t, hurry));
+    }
   }
-  await Promise.all([themeSettled(BOOT_THEME_WAIT_MS), still ? null : bootWait(BOOT_POP_MS)]);
-  document.body.classList.remove('lumi-booting');        // the SPA, already rendered, under the loader
+  await reveal();
   await nextPaint();
-  if (!root) { focusSpa(); return; }
-  root.classList.add('lumi-boot--exit');
-  if (!still) await bootWait(BOOT_EXIT_MS);
-  root.remove();
+  if (root) {
+    root.classList.add('lumi-boot--exit');
+    if (!still && !broke) await bootWait(BOOT_EXIT_MS);
+    root.remove();
+  }
   focusSpa();
+  const failed = _bootState.failed.map(k => BOOT_LABELS[k] + (state.status?.boot?.[k]?.detail ? ` (${state.status.boot[k].detail})` : ''));
+  if (failed.length) lumiUi.toast(`Started without: ${failed.join(', ')}`, { kind: 'error', ms: 9000 });
 }
 
 function updateStatusPills(boot) {

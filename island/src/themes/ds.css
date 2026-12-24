@@ -346,12 +346,6 @@ html[data-ds][data-surface="web"] :is(.modal, .notice, .notices-panel, .pf-modal
   border-radius: var(--r-lg) !important; box-shadow: var(--ds-overlay) !important; background-image: none !important;
 }
 
-/* ── Wake-up screen ─────────────────────────────────────────────── */
-html[data-ds] .lumi-boot { background-color: var(--bg) !important; background-image: var(--ds-pattern) !important; background-size: var(--ds-pattern-size) !important; }
-html[data-ds] .lumi-boot__title { color: var(--text) !important; text-shadow: none !important; font-family: var(--font-display) !important; }
-html[data-ds] .lumi-boot__steps { background: var(--bg-elev) !important; border: 1px solid var(--border) !important; box-shadow: var(--ds-shadow) !important; }
-html[data-ds] .lumi-boot__btn--primary { background: var(--accent) !important; color: var(--on-accent) !important; border-color: var(--accent) !important; }
-
 /* ── Phones ─────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   html[data-ds][data-surface="web"] .page-header { padding: 16px 16px 12px !important; }
