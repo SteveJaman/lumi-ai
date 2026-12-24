@@ -3,6 +3,12 @@
 **Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
 the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
 
+## For you, on Home
+
+Three videos at a time: the newest from your channels, and one from a channel yours recommend that you don't follow (marked
+**suggested**). **Refresh** shows three others. What you passed or played stays away until everything has had its turn; that
+is remembered in this browser only. Refresh uses no YouTube searches.
+
 ## The pages
 
 - **Live now**, on Home and on top of every page, is one row of everyone you follow who is live on YouTube, Twitch and

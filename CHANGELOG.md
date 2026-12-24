@@ -20,6 +20,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   with language and tags. **Surprise me** picks something. YouTube searches went from 20 to 90 a day.
 - **Holodex has a page** beside YouTube and Twitch instead of a card at the bottom of Home, and **Live now** is one row, on
   Home and those pages, of everyone you follow who is live on any of the three. Scroll it sideways or use its arrows.
+- **For you** on Home replaces New videos: your channels' newest and suggestions, with **Refresh** for others.
 - YouTube and Twitch sign-ins and "Open on" links open in your own Firefox, where you're already signed in, whichever
   browser shows Lumi. `LUMI_LINKS_FIREFOX=0` turns it off.
 - Steam deals, new releases and your price watch on Home, and store filters for discount, price and genre.

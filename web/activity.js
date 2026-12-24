@@ -594,8 +594,6 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
   return () => {
     clearInterval(tick);
     clearInterval(tickTimers);
-    window.removeEventListener('pointerup', hRelease);
-    window.removeEventListener('pointercancel', hRelease);
     document.removeEventListener('keydown', onKey);
     _joined = Math.max(0, _joined - 1);
     if (!_joined) { try { sock.emit('activity_leave'); } catch (_) {} }

@@ -32,7 +32,7 @@ const CSS = `
 .hs-side > .hs-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .hs-side > .hs-tabs button { flex:none; }
 .hs-rail { display:grid; gap:10px; min-width:0; } .hs-rail[hidden] { display:none; }
 .hs-rail-head { display:flex; align-items:center; gap:8px 12px; min-height:36px; } .hs-rail-head h2 { margin:0; font-size:17px; font-weight:650; color:var(--text); } .hs-rail-head .hs-arrows { margin-left:auto; }
-.hs-later { margin:4px 0 -2px; font-size:17px; font-weight:650; color:var(--text); } .hs-later:empty { display:none; } .home-tile :is(.hs-later, .hs-rail-head h2) { font-size:14.5px; }
+.hs-later { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; } .hs-later[hidden] { display:none; } .hs-later h2 { margin:0; font-weight:650; color:var(--text); } .home-tile :is(.hs-later, .hs-rail-head) h2 { font-size:14.5px; }
 .hs-lane { display:grid; grid-auto-flow:column; grid-auto-columns:var(--col, 236px); justify-content:start; gap:16px; margin:0 -4px; padding:4px 4px 10px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:4px; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
 .hs-lane .hs-item { scroll-snap-align:start; } .hs-lane .hs-name { -webkit-line-clamp:1; }
 .hs-ghost .hs-pic { cursor:default; } .hs-ghost .hs-line1 { width:80%; height:14px; border-radius:6px; background:var(--bg-hover); }
@@ -454,7 +454,7 @@ export function mediaCard(r, { onPlay, site = true, more = [] }) {
   const name = el('p', 'hs-name', r.title), sub = el('p', 'hs-sub');
   name.title = r.title;
   if (r.live) sub.append(el('b', '', 'Live'), ' · ');
-  sub.append([site && SITE[r.site].name, r.who, r.at, out && 'opens on YouTube'].filter(Boolean).join(' · '));
+  sub.append([site && SITE[r.site].name, r.who, r.at, r.hint, out && 'opens on YouTube'].filter(Boolean).join(' · '));
   text.append(name, sub, ...more);
   c.append(p, text);
   return c;
@@ -496,6 +496,47 @@ export function liveRows(d, h) {
   return [...seen.values()].sort((a, b) => pins.includes(b.cid) - pins.includes(a.cid) || b.viewers - a.viewers);
 }
 
+/* ── For you ── three videos at a time from the newest of your channels and of channels yours recommend (Discover's list).
+   What Refresh passes over, or you play, doesn't come back until everything has had its turn. */
+const PASSED = 'lumi-home-passed';
+function forYou(api) {
+  let own = null, near = [], set = [], at = 0, passed;
+  try { passed = new Set(JSON.parse(localStorage.getItem(PASSED)) || []); } catch { passed = new Set(); }
+  const pass = (rows) => {
+    for (const r of rows) passed.add(r.id);
+    passed = new Set([...passed].slice(-500));
+    try { localStorage.setItem(PASSED, JSON.stringify([...passed])); } catch { /* fine */ }
+  };
+  const ok = (r) => !r.soon && !lists.get().mutes.includes(r.cid);
+  function pick() {                                          // two of yours and one you don't follow yet, no channel twice
+    const out = [], left = (l) => l.filter((r) => ok(r) && !passed.has(r.id) && !out.some((x) => x.id === r.id || (x.cid && x.cid === r.cid)));
+    for (const from of [own, own, near, own, near]) { const r = out.length < 3 && left(from || [])[0]; if (r) out.push(r); }
+    return out;
+  }
+  async function read() {
+    const [mine, others] = await Promise.allSettled([api('/api/home/channels?all=1'), api('/api/watch/look?site=youtube&what=suggested')]);
+    if (others.status === 'fulfilled') near = others.value.videos.map((v) => ({ ...ytRow(v), hint: 'suggested' }));
+    if (mine.status === 'rejected') throw mine.reason;
+    own = siteRows(mine.value).youtube.filter((r) => !r.live);
+    at = Date.now();
+  }
+  return {
+    ready: () => !!own,
+    rows: () => set.filter(ok),
+    pass,
+    async start() { await read(); set = pick(); },
+    /** The next three. True when everything had its turn, so it starts over. */
+    async next() {
+      if (!own || Date.now() - at > 300000) await read();
+      pass(set);
+      let fresh = pick(), over = false;
+      if (!fresh.length) { passed = new Set(); fresh = pick(); over = fresh.length > 0; }
+      set = fresh;
+      return over;
+    },
+  };
+}
+
 /* ── Watch ── `onData` gets each answer of /api/home/channels (Home's notifications name the new ones). */
 export function mountFeeds(card, { api, navigate, socket, onData }) {
   needCss();
@@ -504,8 +545,22 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
   let [tab, saveTab] = choice('lumi-home-watch', TABS.map(([id]) => id), 'all');
   let more = false, gone = false, last = null, failed = '', holodex, drawn = '';
   const tabs = tabBar('Filter what to watch', TABS, (id) => { saveTab(id); filter(id); });
-  const rail = liveRail(() => 3), later = el('h2', 'hs-later'), media = el('div', 'hs-media'), notes = el('div', 'hs-notes'), foot = el('div', 'hs-foot');
+  const rail = liveRail(() => 3), later = el('div', 'hs-later'), laterName = el('h2'), media = el('div', 'hs-media'), notes = el('div', 'hs-notes'), foot = el('div', 'hs-foot');
   notes.setAttribute('role', 'status');
+  const pool = SITES.length ? forYou(api) : null;
+  let told = '', poolFailed = false;
+  const again = btn('Refresh', 'btn btn-sm', async () => {
+    if (again.getAttribute('aria-disabled')) return;         // not `disabled`: that would drop the keyboard's place
+    again.setAttribute('aria-disabled', 'true');
+    told = '';
+    try { if (await pool.next()) told = 'You’ve been through everything new, so this starts over.'; poolFailed = false; }
+    catch (e) { told = e.message; }
+    again.removeAttribute('aria-disabled');
+    draw();
+  });
+  again.setAttribute('aria-label', 'Refresh: show other videos for you');
+  later.append(laterName, again);
+  later.hidden = true;
   const mine = () => (tab === 'all' ? SITES : SITES.filter((s) => s === tab));
   const panel = channelPanel({ api, navigate, sites: SITES, onOpen: () => manage.setAttribute('aria-expanded', 'true'), onTake: (d) => (d ? take(d) : load()) });
   const manage = btn('Channels', 'home-link', () => {
@@ -533,9 +588,9 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
     draw();
   }
 
-  /* Live streams are the row on top; this is the rest: new videos, or what Holodex has coming up. */
+  /* Live streams are the row on top; this is the rest: videos for you, or what Holodex has coming up. */
   const live = () => liveRows(SITES.length ? last : null, holo ? holodex : null).filter((r) => tab === 'all' || r.site === tab || (tab === 'holodex' && r.row));
-  const rest = () => (tab === 'holodex' ? holoRows(holodex).upcoming : tab === 'twitch' ? [] : siteRows(last).youtube.filter((r) => !r.live));
+  const rest = () => (tab === 'holodex' ? holoRows(holodex).upcoming : tab === 'twitch' || !pool ? [] : pool.ready() ? pool.rows() : poolFailed ? siteRows(last).youtube.filter((r) => !r.live) : []);
   function item(r) {
     const under = [];
     if (r.live && r.row) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => openWatch({ api, socket, video: r.row })));
@@ -545,7 +600,7 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
       b.setAttribute('aria-label', `${on ? 'Saved' : 'Save for later'}: ${r.title}`);
       under.push(b);
     }
-    return mediaCard(r, { onPlay: (x) => watch(x), site: tab === 'all', more: under });
+    return mediaCard(r, { onPlay: (x) => { if (pool && x.kind === 'yt' && !x.live) pool.pass([x]); watch(x); }, site: tab === 'all', more: under });
   }
   function siteNotes(site, count) {
     if (!last) return failed ? [] : [say('Loading…')];
@@ -566,21 +621,25 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
     if (gone) return;
     const list = rest(), cap = 3, l = lists.get(), on = live();
     rail.draw(on, item, tab);
-    const key = JSON.stringify([tab, more, list, on.length, failed, l.saved.length, holodex && [holodex.error, holodex.checked], last && [last.accounts, last.twitch.channels, last.twitch.quiet, last.youtube.channels.length, last.youtube.quiet]]);
+    const key = JSON.stringify([tab, more, list, on.length, failed, told, poolFailed, pool && pool.ready(), l.saved.length, holodex && [holodex.error, holodex.checked], last && [last.accounts, last.twitch.channels, last.twitch.quiet, last.youtube.channels.length, last.youtube.quiet]]);
     if (key === drawn) return;                               // nothing new: keep your place and your focus
     drawn = key;
     const at = card.body.contains(document.activeElement) ? document.activeElement.dataset.k : '';
     const wait = !last && !failed && SITES.length && tab !== 'holodex' && !list.length && !on.length;
-    media.replaceChildren(...(wait ? [ghostCard(), ghostCard(), ghostCard()] : list.slice(0, more ? 24 : cap).map(item)));
+    const yours = pool && ['all', 'youtube'].includes(tab), picking = yours && !pool.ready() && !poolFailed;
+    media.replaceChildren(...(wait || picking ? [ghostCard(), ghostCard(), ghostCard()] : list.slice(0, more ? 24 : cap).map(item)));
     if (at) [...media.querySelectorAll('[data-k]')].find((n) => n.dataset.k === at)?.focus();
-    later.textContent = on.length && list.length ? (tab === 'holodex' ? 'Coming up' : 'New videos') : '';
-    const out = wait ? [] : mine().flatMap((s) => siteNotes(s, list.length));
+    later.hidden = !(picking || list.length || (yours && last?.youtube.videos.length));
+    laterName.textContent = yours ? 'For you' : 'Coming up';
+    again.hidden = !yours;
+    const out = wait || picking ? [] : mine().flatMap((s) => siteNotes(s, list.length));
     if (failed && SITES.length && tab !== 'holodex') out.push(say(last ? `${failed} Showing the last answer.` : failed, 'err', btn('Try again', 'btn btn-sm', load)));
     if (tab === 'holodex') {
       if (!holodex) out.push(say('Holodex needs a free API key (HOLODEX_API_KEY in .env). It shows your favorite streamers here.'));
       else if (holodex.error) out.push(say(holodex.error, 'err'));
       else if (!list.length && !on.length) out.push(say('None of your favorites are live or scheduled.'));
     }
+    if (yours && told) out.push(say(told));
     if (tab === 'all' && !list.length && !on.length && !out.length && !wait) out.push(say('Nothing new from your channels right now.'));
     notes.replaceChildren(...out);
     foot.replaceChildren(...(tab === 'holodex' && list.length > cap ? [btn(more ? 'Show fewer' : `Show ${Math.min(24, list.length) - cap} more`, 'btn btn-sm', () => { more = !more; draw(); foot.querySelector('button')?.focus(); })] : []));
@@ -603,6 +662,7 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
     off = player.on(draw);
     lists.load();
     load();
+    pool.start().catch(() => { poolFailed = true; }).finally(draw);
     t.every(120000, load);
   }
   return { filter, holodex(h) { holodex = h; draw(); }, stop() { gone = true; off(); panel.stop(); t.stop(); } };

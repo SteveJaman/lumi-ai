@@ -130,8 +130,16 @@ def test_one_row_of_everyone_live_on_home_and_the_watch_pages():
     rows = shelves[shelves.index("export function liveRows("):][:700]
     assert "h.source !== 'orgs'" in rows                                                # a whole group isn't who you follow
     assert "mutes" in shelves[shelves.index("export function holoRows("):][:300]
-    assert "sCard" not in activity                                                      # Holodex moved off the bottom of Home
+    assert not re.search(r"\b(sCard|hRelease|drawSports|hGroup)\b", activity)                                                      # Holodex moved off the bottom of Home
     assert "padding:0 var(--page-side)" in pages and "--lumi-gutter, 24px" not in pages  # every part shares its edges
+
+
+def test_home_has_videos_for_you_with_a_refresh():
+    shelves = read("web", "home_shelves.js")
+    block = shelves[shelves.index("function forYou(api)"):shelves.index("export function mountFeeds(")]
+    assert "what=suggested" in block and "what=search" not in block          # searches are limited to 90 a day
+    assert "mutes" in block and "'For you'" in shelves and "'New videos'" not in shelves
+    assert "pool.next()" in shelves and "btn('Refresh'" in shelves
 
 
 def test_recent_chat_falls_back_only_when_the_route_is_missing():
