@@ -117,10 +117,21 @@ def test_one_player_that_stops_and_two_media_pages_for_this_pc():
     app, player, pages = read("web", "app.js"), read("web", "media_player.js"), read("web", "watch_browse.js")
     for site in ("youtube", "twitch"):
         assert re.search(rf"id: '{site}',[^\n]*hostOnly: true, app: 'videos'", app)
+    assert re.search(r"id: 'holodex',[^\n]*hostOnly: true, app: 'holodex'", app)
     assert "player.stop();" in app[app.index("async function doLogout("):][:900]                  # signing out ends playback
     assert "frame.remove();" in player and "BroadcastChannel" in player and "player.stop();" in read("web", "watch_page.js")
     assert "innerHTML" not in player and "innerHTML" not in pages
     assert "createElement('iframe')" not in pages and pages.count("el('iframe'") == 1          # only Twitch's own chat
+
+
+def test_one_row_of_everyone_live_on_home_and_the_watch_pages():
+    shelves, pages, activity = read("web", "home_shelves.js"), read("web", "watch_browse.js"), read("web", "activity.js")
+    assert "liveRail(" in pages and shelves.count("liveRail(") == 2                     # the pages, and Home's card
+    rows = shelves[shelves.index("export function liveRows("):][:700]
+    assert "h.source !== 'orgs'" in rows                                                # a whole group isn't who you follow
+    assert "mutes" in shelves[shelves.index("export function holoRows("):][:300]
+    assert "sCard" not in activity                                                      # Holodex moved off the bottom of Home
+    assert "padding:0 var(--page-side)" in pages and "--lumi-gutter, 24px" not in pages  # every part shares its edges
 
 
 def test_recent_chat_falls_back_only_when_the_route_is_missing():

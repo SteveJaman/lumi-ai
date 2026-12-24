@@ -228,8 +228,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .ac
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > :not(.act-card),
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-result,
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card:first-child,
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card.hx { grid-column: 1 / -1; }   /* Agent activity and Holodex span the row */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act > .act-card:first-child { grid-column: 1 / -1; }   /* Agent activity spans the row */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #dash-activity .act-row { gap: 16px; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast { gap: 12px; padding-bottom: 4px; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card { min-height: 72px; padding: 12px 14px; transition: background-color var(--duration-base) var(--ease-standard); }
@@ -394,9 +393,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-group__c
 /* ── Status colours that read on light and dark: the hue pulled toward the theme's own ink ── */
 html[data-lumi-theme][data-ds][data-surface="web"] .lumi-privacy.is-local { color: color-mix(in srgb, #12B76A 45%, var(--text)); border-color: color-mix(in srgb, #12B76A 60%, var(--text)); }
 html[data-lumi-theme][data-ds][data-surface="web"] .act-k-done { color: color-mix(in srgb, #12B76A 45%, var(--text)) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] .hx-line.live { color: color-mix(in srgb, #EF4444 60%, var(--text)) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] :is(.hx-count, .hx-badge.live) { background: #C92A2A !important; color: #FFFFFF !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] .hx-chip.on { color: var(--on-accent) !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] .vts-fallback-slot[data-who="lux"] .vts-fallback-name { color: color-mix(in srgb, #E5344B 60%, var(--text)); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-av { color: #1B1033; }
 

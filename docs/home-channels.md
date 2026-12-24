@@ -1,10 +1,13 @@
-# YouTube and Twitch
+# YouTube, Twitch and Holodex
 
 **Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
-the YouTube or Twitch page (also in Apps) in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
+the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
 
-## The two pages
+## The pages
 
+- **Live now**, on Home and on top of every page, is one row of everyone you follow who is live on YouTube, Twitch and
+  Holodex: pinned channels first, then by viewers. Scroll it sideways or use its arrows. A stream that is on both YouTube
+  and Holodex shows once. On a page's Live tab the row holds the other sites (**Also live**).
 - **YouTube**: Discover, Latest, Live, Channels, Playlists and Your lists, plus search with filters (90 a day: Google limits them).
 - **Twitch**: Discover, who's live, categories, channels and search. A channel shows past broadcasts and its most watched clips of
   the last 30 days. Twitch's own chat opens beside the player; signing in to chat happens on Twitch.
@@ -15,6 +18,8 @@ the YouTube or Twitch page (also in Apps) in the site's own player. Lumi can onl
   Pins and groups become filters. They are Lumi's own and change nothing on YouTube or Twitch.
 - **Continue watching** is off until you turn it on under Your lists. It holds only what you played in Lumi.
 - Some videos can't play outside YouTube. Those open there.
+- **Holodex**: your favorites live and coming up, whole groups such as Hololive, a filter, **Watch with subtitles**, and
+  under **Channels and groups** what you add or remove (it was a card at the bottom of Home). The key: `docs/activity-feed.md`.
 
 ## YouTube
 

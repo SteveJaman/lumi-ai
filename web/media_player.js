@@ -122,7 +122,7 @@ function make() {
   name.type = stop.type = 'button';
   name.className = 'mp-name';
   name.title = 'Back to the player';
-  name.addEventListener('click', () => navigate(siteOf(now)));
+  name.addEventListener('click', () => navigate(now.page || siteOf(now)));
   stop.textContent = 'Stop';
   stop.addEventListener('click', () => player.stop());
   bar.append(name, stop);
@@ -145,7 +145,7 @@ export const player = {
     if (!RULE[item.kind]?.test(item.id)) return;
     if (item.embed === false) { openOutside(linkOf(item)); return; }
     if (!box) make();
-    if (same(now, item) && !state.error && !state.ended) { tell(); return; }
+    if (same(now, item) && !state.error && !state.ended) { now.page = item.page || now.page; tell(); return; }
     note();
     now = { ...item };
     state = { pos: at };
@@ -219,6 +219,7 @@ export async function openOutside(url) {
 
 /** Play it on its site's page: one click from Home or a notification. */
 export function watch(item, at = 0) {
-  player.open(item, at);
-  if (item.embed !== false) navigate(siteOf(item));
+  const page = item.site === 'holodex' ? 'holodex' : siteOf(item);
+  player.open({ ...item, page }, at);
+  if (item.embed !== false) navigate(page);
 }

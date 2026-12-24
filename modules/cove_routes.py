@@ -274,6 +274,8 @@ def register(router, server) -> None:
     async def holo_get(request):
         if not logged(request):
             return _json_error(401, "Not logged in.")
+        if request.query.get("now") == "1":       # who is live, from the last check: no request to Holodex
+            return web.json_response({**holo_state(), "now": holodex.snapshot_extra()})
         return web.json_response(await asyncio.get_running_loop().run_in_executor(None, holo_state, True))
 
     def holo_state(names=False):

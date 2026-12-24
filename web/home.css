@@ -156,7 +156,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
   .home-link { min-height: 44px; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page :is(.dashboard-actions, .home-hub > .home-tile, .home-grid) .btn { min-height: 44px !important; }
   .home-row { min-height: 48px; }
-  #app-shell .home-hub :is(.btn, button.home-step, .hx-tab, .hx-chip, .hx-watch, input:not([type=checkbox])) { min-height: 44px !important; } #app-shell .home-hub .act-x { min-width: 44px; min-height: 44px; }
+  #app-shell .home-hub :is(.btn, button.home-step, input:not([type=checkbox])) { min-height: 44px !important; } #app-shell .home-hub .act-x { min-width: 44px; min-height: 44px; }
   .home-head .hs-tabs { order: 3; flex-basis: 100%; } .home-head .hs-tabs button { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .home-track i, .home-more > summary::before { transition: none; } }

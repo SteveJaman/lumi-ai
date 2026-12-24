@@ -1,17 +1,24 @@
-/* The YouTube and Twitch pages (this PC only): Discover, who you follow, search, channels, playlists or categories, and your
+/* The YouTube, Twitch and Holodex pages (this PC only), under one row of everyone you follow who is live: Discover, who you follow, search, channels, playlists or categories, and your
  * own lists, with the player on top (web/media_player.js). One layout for both sites, each with its own sections.
- * Data: /api/home/channels (who is live, newest videos) and /api/watch (modules/watch.py). Each page comes back as
+ * Data: /api/home/channels (who is live, newest videos) and /api/watch (modules/watch.py); Holodex: /api/holodex. Each page comes back as
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
 
-import { btn, channelPanel, clock, el, ghostCard, mediaCard, needCss, picture, say, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
+import { btn, channelPanel, clock, el, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
 import { kept, linkOf, lists, openOutside, player, same, setKept, siteOf } from './media_player.js';
+import { appOn } from './optional_apps.js';
+import { openWatch } from './watch_page.js';
 
 const CSS = `
 .wb { display:flex; flex-direction:column; min-height:0; }
-.wb-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
-.wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; }
+/* One column for the back link, title, sections, player and cards: they share their left and right edges. */
+html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .wb) { --lumi-col:1480px; --page-side:max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
+.wb-top .page-title { line-height:1.2; }
+@media (min-width:1301px) { .wb-top > div:first-child { min-width:352px; } }        /* the site tabs stay put when you switch */
+@media (max-width:1300px) { .wb .page-sub { display:none; } }
+.wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; } .wb-find input { height:40px; } #app-shell .wb-find .btn { min-height:40px; }
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
-.wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:0 16px; padding:0 var(--lumi-gutter, 24px) 12px; }
+.wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:0 16px; padding:0 var(--page-side) 12px; }
 .wb-stage[hidden] { display:none; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
 .wb-slot { width:100%; height:clamp(300px, 46vh, 620px); border-radius:12px; background:#07090d; }
 .wb-stage.wide .wb-slot { height:clamp(300px, 54vh, 760px); }
@@ -26,8 +33,8 @@ const CSS = `
 .wb-live:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .wb-live i { position:relative; display:block; aspect-ratio:16/9; border-radius:6px; overflow:hidden; background:var(--bg-hover); } .wb-live img { width:100%; height:100%; object-fit:cover; }
 .wb-live b, .wb-live small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .wb-live b { font-size:13.5px; } .wb-live small { font-size:12.5px; color:var(--text-dim); }
-.wb-bar { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:0 var(--lumi-gutter, 24px) 8px; }
-.wb-bar .push { margin-left:auto; }
+.wb-bar { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:40px; padding:0 var(--page-side) 8px; }
+.wb-bar .push { display:flex; gap:8px; margin-left:auto; }
 .wb .page-scroll { flex:1; min-height:0; display:block; overflow-y:auto; }
 html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !important; }
 .wb-body > .wb-body:empty { display:none; }
@@ -59,20 +66,24 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
 @media (max-width:860px) {
   .wb-stage, .wb-stage.wide { grid-template-columns:minmax(0, 1fr); padding-inline:0; }
   .wb-slot, .wb-stage.wide .wb-slot { height:auto; aspect-ratio:16/9; min-height:200px; max-height:44vh; border-radius:0; }
-  .wb-info { padding-inline:16px; } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px 16px 0; }
+  .wb-info { padding-inline:var(--page-side); } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
 }
 @media (max-width:760px) {
   .wb .page-header { padding-bottom:8px !important; } .wb .page-sub { display:none; }
   .wb-find { flex-basis:100%; max-width:none; margin:0; } .wb-find input, .wb-field, .wb-menu button, #app-shell .wb .btn { min-height:44px !important; }
-  .wb-bar { padding-inline:16px; } .wb .hs-media { grid-template-columns:minmax(0, 1fr); gap:14px; } .wb-more { width:44px; height:44px; top:-10px; right:-8px; }
+  .wb-bar .push { margin-left:0; } .wb-bar .hs-tabs { flex-wrap:nowrap; flex-basis:100%; min-width:0; overflow-x:auto; scrollbar-width:none; } .wb-bar .hs-tabs button { flex:none; }
+  .wb .hs-media { grid-template-columns:minmax(0, 1fr); gap:14px; } .wb-more { width:44px; height:44px; top:-10px; right:-8px; }
   .wb-cats { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px 12px; } .wb-chan { min-height:44px; }
-  .wb-tools .hs-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-inline:-16px; padding-inline:16px; } .wb-tools .hs-tabs button { flex:none; } #app-shell .wb .wb-pick select { height:44px !important; min-height:44px !important; max-width:150px; }
+  .wb-top .hs-tabs { flex:none; } #app-shell .wb .wb-pick select { height:44px !important; min-height:44px !important; max-width:150px; }
 }
 `;
 const TABS = {
   youtube: [['discover', 'Discover'], ['latest', 'Latest'], ['live', 'Live'], ['channels', 'Channels'], ['playlists', 'Playlists'], ['mine', 'Your lists']],
   twitch: [['discover', 'Discover'], ['live', 'Live'], ['categories', 'Categories'], ['channels', 'Channels'], ['mine', 'Your lists']],
+  holodex: [['onair', 'Live'], ['upcoming', 'Upcoming'], ['setup', 'Channels and groups']],
 };
+const ABOUT = { youtube: 'Find something new, or see what your channels made.', twitch: 'Find someone new, or see who you follow live.', holodex: 'VTubers you follow, live and coming up.' };
+const FIND = { youtube: 'Search YouTube', twitch: 'Channels and categories', holodex: 'Filter by title, name or topic' };
 /* YouTube's own sections (their numbers are the API's); '' is made from your subscriptions. */
 const SECTIONS = [['', 'For you'], ['0', 'Popular'], ['10', 'Music'], ['20', 'Gaming'], ['28', 'Science & tech'], ['27', 'Learning'], ['1', 'Film'], ['23', 'Comedy'], ['24', 'Entertainment'], ['26', 'How-to'], ['17', 'Sports'], ['25', 'News'], ['19', 'Travel'], ['15', 'Animals'], ['2', 'Cars']];
 const LANGS = ['en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'zh', 'th', 'vi', 'id', 'tr', 'pl', 'ar'];
@@ -84,34 +95,36 @@ const here = (navigator.language || 'en-US').split('-');
 const PERIODS = [['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['month', 'Last 30 days']];
 const own = (site) => { const t = stored(`lumi-watch-tab-${site}`, ''); return TABS[site].some(([id]) => id === t) ? t : TABS[site][0][0]; };
 const fresh = (site) => ({ tab: own(site), topic: '', got: {}, wide: {}, stack: [], group: '', at: 0, find: '', all: false });
-const memory = { youtube: fresh('youtube'), twitch: fresh('twitch') };
+const memory = { youtube: fresh('youtube'), twitch: fresh('twitch'), holodex: fresh('holodex') };
+let holo = null, setup = null;                            // Holodex: who is live, and your channels and groups
 let feed = null, sideTab = 'live', wide = false;          // the last answer and the player's side, kept between visits
 try { sideTab = localStorage.getItem('lumi-watch-side') || 'chat'; wide = sideTab === 'none'; } catch { /* fine */ }
 const row2item = (r) => ({ kind: r.kind, id: r.id, title: r.title, who: r.who, cid: r.cid, secs: r.secs, embed: r.embed, live: r.live });
 const fromKept = (x) => ({ ...x, site: siteOf(x), key: `${x.kind}:${x.id}`, live: false, soon: false, at: x.kind === 'tw' ? 'channel' : x.kind === 'clip' ? 'clip' : '',
   img: x.kind === 'yt' ? `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` : '' });
 
-export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
+export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardown }) {
   needCss();
   if (!document.getElementById('wb-style')) { const s = el('style'); s.id = 'wb-style'; s.textContent = CSS; document.head.append(s); }
   try { localStorage.setItem('lumi-watch-site', site); } catch { /* fine */ }
   const name = SITE[site].name, m = memory[site], t = clock();
   let gone = false, failed = '', drawn = '', said = '', turn = 0, onView = [];      // onView: what Surprise me picks from
   const page = el('div', 'page wb'), head = el('div', 'page-header wb-top'), titles = el('div');
-  titles.append(el('div', 'page-title', name), el('div', 'page-sub', site === 'youtube' ? 'Find something new, or see what your channels made.' : 'Find someone new, or see who you follow live.'));
-  const sites = tabBar('Site', [['youtube', 'YouTube'], ['twitch', 'Twitch']], (id) => navigate(id));
+  titles.append(el('div', 'page-title', name), el('div', 'page-sub', ABOUT[site]));
+  const holoSite = site === 'holodex', videos = appOn('videos'), sites = tabBar('Site', [...(videos ? ['youtube', 'twitch'] : []), ...(appOn('holodex') ? ['holodex'] : [])].map((s) => [s, SITE[s].name]), (id) => navigate(id));
   sites.mark(site);
 
   // ── search ──
   const form = el('form', 'wb-find'), q = el('input'), go = el('button', 'btn', 'Search');
   q.type = 'search';
   q.maxLength = 100;
-  q.placeholder = site === 'youtube' ? 'Search YouTube' : 'Channels and categories';
-  q.setAttribute('aria-label', `Search ${name}`);
+  q.placeholder = FIND[site];
+  q.setAttribute('aria-label', holoSite ? FIND[site] : `Search ${name}`);
+  if (holoSite) { q.value = m.find; q.addEventListener('input', () => { m.find = q.value; draw(); }); }
   go.type = 'submit';
   form.setAttribute('role', 'search');
-  form.append(q, go);
-  form.addEventListener('submit', (e) => { e.preventDefault(); const text = q.value.trim(); if (text) push({ view: 'search', q: text }); });
+  form.append(q, ...(holoSite ? [] : [go]));                 // Holodex filters as you type
+  form.addEventListener('submit', (e) => { e.preventDefault(); const text = q.value.trim(); if (text && !holoSite) push({ view: 'search', q: text }); });
   head.append(titles, sites, form);
 
   // ── the player's place ──
@@ -123,18 +136,21 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
 
   const bar = el('div', 'wb-bar'), scroll = el('div', 'page-scroll'), body = el('div', 'wb-body');
   const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = 0; said = ''; draw(true); });
-  const panel = channelPanel({ api, navigate, sites: [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
-  const manage = btn('Sign-in and channels', 'btn btn-sm push', () => {
+  const panel = channelPanel({ api, navigate, sites: holoSite ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
+  const manage = btn('Sign-in and channels', 'btn btn-sm', () => {
     const show = !panel.isOpen();
     panel.show(show ? [site] : []);
     manage.setAttribute('aria-expanded', String(show));
     if (show) scroll.scrollTop = 0;
   });
   manage.setAttribute('aria-expanded', 'false');
-  bar.append(tabs, manage);
+  const acts = el('div', 'push'), again = btn('Refresh', 'btn btn-sm', () => refresh());
+  if (holoSite) acts.append(btn('Subtitles', 'btn btn-sm', () => openWatch({ api, socket })), again); else acts.append(manage);
+  bar.append(tabs, acts);
+  const rail = liveRail();
   const notes = el('div', 'hs-notes');
   notes.setAttribute('role', 'status');
-  body.append(panel.box, notes, el('div', 'wb-body'));
+  body.append(panel.box, notes, rail.box, el('div', 'wb-body'));
   const view = body.lastChild;
   scroll.append(body);
   page.append(head, stage, bar, scroll);
@@ -143,7 +159,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   const look = (o) => api(`/api/watch/look?${new URLSearchParams({ site, ...o })}`);
   const tell = (text) => { said = text; draw(); };
   async function mark(what, bodyOf) { try { await lists.change(what, bodyOf); said = ''; draw(); } catch (e) { tell(e.message); } }
-  const start = (r, at = 0) => { said = ''; player.open(row2item(r), at); };
+  const start = (r, at = 0) => { said = ''; player.open({ ...row2item(r), page: site }, at); };
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
@@ -213,14 +229,15 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     page.append(d);
     d.showModal();
   }
-  function card(r, extra = [], showSite = false, at = 0) {
-    onView.push(r);
-    const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: [] });
+  function card(r, extra = [], showSite = false, at = 0, inRail = false) {
+    if (!inRail) onView.push(r);
+    const subs = r.live && r.row ? [btn('Watch with subtitles', 'btn btn-sm hs-watch', () => openWatch({ api, socket, video: r.row }))] : [];
+    const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: subs });
     c.lastChild.append(more(r.title, () => [
       ...extra,
       r.live || r.soon ? null : [kept('queue', r) ? 'Remove from up next' : 'Play next', () => setKept('queue', item, !kept('queue', r)).catch((e) => tell(e.message))],
       [kept('saved', r) ? 'Remove from saved' : 'Save', () => setKept('save', item, !kept('saved', r)).catch((e) => tell(e.message))],
-      ...(r.cid ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)], ...channelItems(r.cid, r.who)] : []),
+      ...(r.cid && videos ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)], ...channelItems(r.cid, r.who)] : []),
       r.kind === 'yt' && site === 'youtube' ? ['More like this', () => push({ view: 'search', q: likeThis(r.title), f: {} })] : null,
       r.gid && site === 'twitch' ? [`More ${r.game || 'like this'}`, () => push({ view: 'category', id: r.gid, name: r.game })] : null,
       [`Open on ${SITE[siteOf(r)].name}`, () => openOutside(linkOf(r))],
@@ -320,7 +337,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     const own = m.topic.startsWith('t:') ? m.topic.slice(2) : '';
     line.append(btn('Add a topic', 'btn btn-sm', askTopic), ...(own ? [btn('Remove this topic', 'btn btn-sm', () => mark('topic', { topic: own, on: false }))] : []), surprise());
     if (m.topic) line.append(landPick());
-    tools.append(chips, line);
+    tools.append(sideways(chips, 'topics'), line);
     const where = { region: land(), ...(lang() ? { lang: lang() } : {}) };
     if (own) {
       const query = { what: 'search', q: own, when: 'month', ...where }, o = slotOf(JSON.stringify(query));
@@ -347,7 +364,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   function discoverTwitch() {
     const cats = lists.get().cats, tools = el('div', 'wb-tools'), line = el('div', 'wb-line'), where = lang() ? { lang: lang() } : {};
     line.append(langPick(), surprise());
-    if (cats.length) { const c = tabBar('Pinned categories', cats.map((x) => [x.id, `Pinned: ${x.name}`]), (id) => push({ view: 'category', ...cats.find((x) => x.id === id) })); c.dataset.strip = 'cats'; tools.append(c); }
+    if (cats.length) { const c = tabBar('Pinned categories', cats.map((x) => [x.id, `Pinned: ${x.name}`]), (id) => push({ view: 'category', ...cats.find((x) => x.id === id) })); c.dataset.strip = 'cats'; tools.append(sideways(c, 'pinned categories')); }
     tools.append(line);
     const mine = { what: 'foryou', ...(cats.length ? { id: cats.slice(-6).map((c) => c.id).join(',') } : {}), ...where }, all = { what: 'streams', ...where };
     const a = slotOf(JSON.stringify(mine)), b = slotOf(JSON.stringify(all));
@@ -436,7 +453,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     if (o.error) return [say(o.error, 'err', o.login ? signIn() : btn('Try again', 'btn btn-sm', () => { o.error = ''; turn += 1; draw(!some); }), ...(o.view === 'search' ? [outside(o.q)] : []))];
     if (!o.busy) {
       o.busy = true;
-      look(query).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !following()?.connected; }).finally(() => { o.busy = false; turn += 1; draw(!some); });
+      (typeof query === 'function' ? query() : look(query)).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !holoSite && !following()?.connected; }).finally(() => { o.busy = false; turn += 1; draw(!some); });
     }
     return [grid(Array.from({ length: 8 }, ghostCard))];
   }
@@ -456,7 +473,82 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     a.rel = 'noopener noreferrer';
     return a;
   }
+
+  // ── Holodex ──
+  const holoGroup = () => stored('lumi-holo-group', '');
+  const groupOf = (org, fresh) => api(`/api/holodex/org?name=${encodeURIComponent(org)}${fresh ? '&fresh=1' : ''}`);
+  const saveSetup = async (body) => {
+    try { setup = { ...setup, ...(await api('/api/holodex', { method: 'POST', csrf: true, body })) }; said = ''; turn += 1; draw(); return true; }
+    catch (e) { tell(e.message); return false; }
+  };
+  async function readGroup(fresh) {                         // keeps what is shown until the new answer is here
+    const org = holoGroup(), o = org && m.got[`org:${org}`];
+    if (!o || !o.data || o.busy) return;
+    o.data = await groupOf(org, fresh);
+    o.got = Date.now();
+    turn += 1;
+  }
+  async function refresh() {
+    again.disabled = true;
+    try {
+      if (holoGroup()) await readGroup(true);
+      else { const r = await api('/api/holodex', { method: 'POST', csrf: true, body: { action: 'refresh' } }); if (r.error) throw new Error(r.error); }
+      said = '';
+    } catch (e) { said = e.message; }
+    again.disabled = false;
+    await load();
+  }
+  function noKey() {
+    const a = el('a', 'btn btn-sm', 'Open holodex.net');
+    a.href = 'https://holodex.net';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return say('Holodex needs a free API key. Sign in at holodex.net, open Account Settings from the account icon, copy the key into .env as HOLODEX_API_KEY, then restart Lumi.', '', a);
+  }
+  function holoView(live) {
+    if (!holo) return [failed ? el('span') : grid(Array.from({ length: 8 }, ghostCard))];
+    if (!holo.key) return [noKey()];
+    const now = holo.now || {}, org = holoGroup(), names = [...new Set([...(holo.shown || []), ...(org ? [org] : [])])], text = m.find.trim().toLowerCase();
+    const chips = tabBar('Whose streams', [['', 'Favorites'], ...names.map((n) => [n, n])], (id) => { store('lumi-holo-group', id); m.at = 0; turn += 1; draw(true); });
+    chips.mark(org);
+    chips.dataset.strip = 'orgs';
+    const tools = el('div', 'wb-tools');
+    tools.append(sideways(chips, 'groups'));
+    const show = (h) => {
+      const all = holoRows(h)[live ? 'live' : 'upcoming'], rows = all.filter((r) => [r.title, r.who, r.topic, r.row.org].join(' ').toLowerCase().includes(text));
+      if (rows.length) return [grid(rows.map((r) => card(r)))];
+      return [say(all.length ? 'Nothing here matches that.' : live ? `${org ? `Nobody in ${org}` : 'Nobody you follow'} is live right now.` : 'Nothing scheduled in the next 24 hours.')];
+    };
+    if (org) return [tools, ...asked(slotOf(`org:${org}`), () => groupOf(org), show, true)];
+    if (!now.checked) return [tools, say('Checking who is live…')];
+    return [tools, ...(now.error ? [say(now.error, 'err')] : []), ...(now.source === 'orgs' ? [say('You have no Holodex favorites yet, so this shows your groups. Favorite someone on holodex.net, or add a channel under Channels and groups.')] : []), ...show(now)];
+  }
+  function setupView() {
+    if (holo && !holo.key) return [noKey()];
+    if (!setup) return [say('Loading…')];
+    const block = (title, about, list, hint, add, remove, names) => {
+      const f = el('form'), i = el('input'), ok = el('button', 'btn', 'Add'), box = el('div', 'hs-edit'), chips = el('div', 'hs-chips');
+      i.placeholder = hint;
+      i.maxLength = 200;
+      i.setAttribute('aria-label', hint);
+      i.dataset.k = `add:${title}`;
+      ok.type = 'submit';
+      f.append(i, ok);
+      if (names) { const d = el('datalist'); d.id = 'wb-orgs'; d.append(...names.map((n) => { const o = el('option'); o.value = n; return o; })); i.setAttribute('list', d.id); f.append(d); }
+      f.addEventListener('submit', async (e) => { e.preventDefault(); if (!i.value.trim() || ok.disabled) return; ok.disabled = true; if (!await saveSetup(add(i.value.trim()))) ok.disabled = false; });
+      chips.append(...list.map((n) => { const c = el('span', 'hs-chip', n), x = btn('×', '', () => { x.disabled = true; saveSetup(remove(n)); }); x.setAttribute('aria-label', `Remove ${n}`); c.append(x); return c; }));
+      box.append(el('h3', '', title), el('p', 'hs-sub', about), f, chips);
+      return box;
+    };
+    return [
+      block('Channels', 'Your Holodex favorites are always here. Add anyone else by link.', setup.channels || [], 'YouTube channel link or UC… id', (v) => ({ action: 'add', channel: v }), (v) => ({ action: 'remove', channel: v })),
+      block('Groups', 'Each one becomes a button above the streams and shows everyone in it.', setup.shown || [], 'Group name, such as Hololive', (v) => ({ action: 'group_add', group: v }), (v) => { if (holoGroup() === v) store('lumi-holo-group', ''); return { action: 'group_remove', group: v }; }, setup.all_groups || []),
+    ];
+  }
   const VIEWS = {
+    onair: () => holoView(true),
+    upcoming: () => holoView(false),
+    setup: setupView,
     discover: site === 'youtube' ? discoverYouTube : discoverTwitch,
     latest: () => feedView(false),
     live: () => feedView(true),
@@ -549,7 +641,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
         const strip = el('div', 'wb-tools'), chips = tabBar('Tag', [['', 'All tags'], ...tags.map((t) => [t, t])], (t) => change(() => { o.tag = t; }));
         chips.mark(o.tag);
         chips.dataset.strip = 'tags';
-        strip.append(chips);
+        strip.append(sideways(chips, 'tags'));
         const list = rows.filter((r) => !o.tag || r.tags.includes(o.tag));
         return [...(tags.length ? [strip] : []), list.length ? grid(list.map((r) => card(r))) : say('Nobody is live here in this language right now.'), ...moreButton(got, query, 'streams')];
       }, true)];
@@ -563,8 +655,11 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   /* moved: another section or view, so its own place in the list; otherwise yours stays. */
   function draw(moved = false) {
     if (gone) return;
+    // On a Live tab this site's streams are the page itself, so the row has the other sites'.
+    const onLive = ['live', 'onair'].includes(m.tab), going = top() ? [] : liveRows(feed, holo && holo.now).filter((r) => !onLive || !(r.site === site || (holoSite && r.row)));
+    rail.draw(going, (r) => card(r, [], true, 0, true), lists.get(), onLive ? 'Also live' : 'Live now');
     const o = top(), l = lists.get(), busy = o || m[m.tab];
-    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, m.tab === 'channels' && [m.find, m.all], feed && [feed[site], feed.accounts[site]], failed, said, l]);
+    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, (holoSite || m.tab === 'channels') && [m.find, m.all], holo, feed && [feed[site], feed.accounts[site]], failed, said, l]);
     if (key === drawn && !moved) return;
     drawn = key;
     tabs.mark(o ? '' : m.tab);
@@ -623,7 +718,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
       f.title = `${now.who} chat on Twitch`;
       sideChat.replaceChildren(f);
     }
-    const rows = at === 'next' ? l.queue.map(fromKept) : Object.values(siteRows(feed)).flat().filter((r) => r.live);
+    const rows = at === 'next' ? l.queue.map(fromKept) : liveRows(feed, holo && holo.now);
     const y = sideList.scrollTop;
     sideList.replaceChildren(...(rows.length ? rows.map((r) => {
       const b = btn('', 'wb-live', () => start(r)), i = el('i'), d = el('span');
@@ -640,8 +735,14 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   const saveSide = () => { try { localStorage.setItem('lumi-watch-side', wide ? 'none' : sideTab); } catch { /* fine */ } };
 
   async function load() {
-    try { const d = await api('/api/home/channels?all=1'); if (gone) return; feed = d; failed = ''; panel.take(d); }
-    catch (e) { if (gone) return; failed = e.status === 404 ? 'Restart Lumi to use this page.' : e.message; }
+    const wrong = (e) => { failed = e.status === 404 ? 'Restart Lumi to use this page.' : e.message; };
+    failed = '';
+    await Promise.all([
+      videos ? api('/api/home/channels?all=1').then((d) => { feed = d; if (!gone) panel.take(d); }).catch(wrong) : null,
+      appOn('holodex') ? api('/api/holodex?now=1').then((d) => { holo = d; if (setup) setup = { ...setup, ...d, all_groups: setup.all_groups }; }).catch(holoSite ? wrong : () => {}) : null,
+      holoSite ? readGroup().catch(wrong) : null,
+    ]);
+    if (gone) return;
     draw();
     if (player.now()) drawStage();
   }
@@ -652,6 +753,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   draw(true);
   lists.load().then(() => draw());
   load();
+  if (holoSite) api('/api/holodex').then((d) => { setup = d; turn += 1; draw(); }).catch(() => {});
   t.every(120000, load);
   setTeardown(() => {
     const o = top();

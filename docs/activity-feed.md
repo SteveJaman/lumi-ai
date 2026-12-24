@@ -25,7 +25,7 @@ taken, for example, Lumi still starts and says so in the terminal.
 
 **Where things are.** The Dashboard keeps what changes during the day: agent activity and
 approvals, Claude Code (only while a session is running or finished today), notifications, the
-last 5 agent runs, timers, classes and Holodex. The desk tools open from the sidebar's
+last 5 agent runs, timers and classes (Holodex has its own page). The desk tools open from the sidebar's
 **Apps** (or Ctrl+Shift+O): the screenshot shelf, the file shelf, clipboard history and the
 **Connections** checklist. Diagnostics, the live numbers and the event log are in
 **Settings > Advanced > Debug**.
@@ -274,19 +274,19 @@ only shows its site, and errors never include the link. `LUMI_ICS_URLS` (comma-s
   events (the way Canvas and D2L export assignments), and all-day items whose title says due,
   assignment, quiz or exam. A timed "Exam 1, 9:00–10:15" counts as a class, not a due date.
 
-### Holodex (replaces the Sports card)
+### Holodex (a page beside YouTube and Twitch)
 
 **Groups** are added and removed under *Channels and groups*; names are checked against Holodex's own list,
 so "vspo" becomes "VSpo" and an unknown name is refused. **↻** always asks Holodex again.
 
-**Watch with subtitles** (hover a live stream) plays it in Lumi with live English subtitles, and
-**Subtitles** in the card's header does the same for any Japanese sound on this PC. It runs locally
+**Watch with subtitles** (under a live stream) plays it in Lumi with live English subtitles, and
+**Subtitles** on the Holodex page does the same for any Japanese sound on this PC. It runs locally
 (`modules/live_translate.py`): the speakers' own sound -> Silero VAD -> Whisper large-v3-turbo -> one
 Ollama model. A line lands about 1.5 to 2.5 s after the phrase ends; it can't be faster than the phrase
 itself. Audio stays in memory. Refused in Gaming Mode, stops after 20 minutes without speech.
 `LUMI_TRANSLATE=0` removes it, `LUMI_TRANSLATE_MODEL` picks the model.
 
-The **Holodex** card shows who you follow on Holodex: who is live now, with viewer counts, and
+The **Holodex** page (Apps, or Browse on Home) shows who you follow on Holodex: who is live now, with viewer counts, and
 who goes live in the next 24 hours, each with a **Watch** link. When someone you follow goes live,
 a notice pops up. Lumi checks every 3 minutes.
 

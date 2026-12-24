@@ -13,10 +13,8 @@
  * set with textContent, never innerHTML.
  */
 
-import { openWatch } from './watch_page.js';
 import { injectClaudeStyles } from './claude_ui.js';
 import * as places from './places.js';
-import { appOn } from './optional_apps.js';
 
 const STYLE = `
 .act { display:grid; gap:12px; margin-bottom:16px; }
@@ -57,55 +55,11 @@ const STYLE = `
 .act-list li.act-col { flex-direction:column; align-items:stretch; }
 .act-scroll { max-height:220px; overflow-y:auto; }
 .act-code { font-family:ui-monospace,monospace; font-size:12px; user-select:all; word-break:break-all; }
-.hx-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-.hx-head h4 { margin:0; }
 .hx-tabs { display:flex; gap:4px; }
 .hx-tab { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid transparent;
   background:none; color:var(--text-dim); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
 .hx-tab:hover { background:var(--bg-hover); }
 .hx-tab.on { color:var(--text); background:var(--bg-elev); border-color:var(--border); }
-.hx-count { min-width:20px; padding:0 6px; border-radius:999px; font-size:11.5px; line-height:18px; text-align:center;
-  background:var(--bg-inset); color:var(--text-dim); }
-.hx-tab[data-tab="live"].on .hx-count { background:#e5484d; color:#fff; }
-.hx-src { color:var(--text-mute); font-size:12px; margin-left:auto; }
-.hx-groups { display:flex; gap:6px; flex-wrap:wrap; margin:-2px 0 14px; }
-.hx-chip { padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:none; color:var(--text-dim);
-  font:inherit; font-size:12.5px; cursor:pointer; }
-.hx-chip:hover { background:var(--bg-hover); color:var(--text); }
-.hx-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-.hx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:18px 14px; }
-.hx-video { display:block; color:inherit; text-decoration:none; min-width:0; border-radius:10px; }
-.hx-video:hover .hx-thumb img { transform:scale(1.03); }
-.hx-video:hover .hx-title { color:var(--accent); }
-.hx-thumb { position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:var(--bg-inset); }
-.hx-thumb img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .2s ease; }
-.hx-thumb img.hx-thumb-avatar { object-fit:contain; padding:14%; }
-.hx-topic { position:absolute; top:6px; left:6px; max-width:70%; padding:2px 7px; border-radius:5px; font-size:11px;
-  background:rgba(0,0,0,.66); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hx-badge { position:absolute; right:6px; bottom:6px; padding:2px 6px; border-radius:5px; font-size:11.5px; font-weight:600;
-  background:rgba(0,0,0,.72); color:#fff; font-variant-numeric:tabular-nums; }
-.hx-badge.live { background:#e5484d; }
-.hx-meta { display:flex; gap:10px; margin-top:9px; align-items:flex-start; }
-.hx-avatar { width:32px; height:32px; border-radius:50%; flex:0 0 auto; object-fit:cover; background:var(--bg-inset); }
-.hx-avatar--blank { display:inline-flex; align-items:center; justify-content:center; font-weight:600; color:var(--text-dim); }
-.hx-text { min-width:0; }
-.hx-title { font-size:13.5px; font-weight:600; line-height:1.35; color:var(--text);
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.hx-channel { font-size:12.5px; color:var(--accent); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hx-line { font-size:12px; color:var(--text-mute); margin-top:1px; }
-.hx-line.live { color:#e5484d; }
-.hx-empty { color:var(--text-mute); font-size:13px; padding:18px 0; text-align:center; }
-.hx-all { margin-top:12px; }
-.hx-more { margin-top:12px; }
-.hx-watch { position:absolute; left:6px; bottom:6px; padding:5px 9px; border:0; border-radius:6px; background:rgba(0,0,0,.78);
-  color:#fff; font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; opacity:0; transition:opacity .15s; }
-.hx-video:hover .hx-watch, .hx-watch:focus-visible { opacity:1; }
-.hx-watch:hover { background:#000; }
-@media (hover: none) { .hx-watch { opacity:1; } }
-.hx-spin { animation:hx-spin 1s linear infinite; }
-@keyframes hx-spin { to { transform:rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .hx-spin { animation:none; opacity:.5; } }
-@media (prefers-reduced-motion: reduce) { .hx-thumb img { transition:none; } }
 `;
 
 function injectStyle() {
@@ -242,281 +196,6 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
     }
   }
   api('/api/calendar/feeds').then((r) => drawFeeds(r.feeds)).catch(() => {});
-
-  // ── Holodex: who you follow is live (modules/holodex.py) ──
-  // Laid out like holodex.net: Live / Upcoming tabs over a grid of 16:9 thumbnails, each with
-  // its topic and a live-time badge, then avatar, title, channel and "Live now · N watching".
-  const sCard = el('div', 'act-card hx');
-  const hHead = el('div', 'hx-head');
-  hHead.appendChild(el('h4', '', 'Holodex'));
-  const hTabs = el('div', 'hx-tabs');
-  hTabs.setAttribute('role', 'tablist');
-  let hTab = 'live', hAll = false;
-  const tabBtn = (id, label) => {
-    const b = el('button', 'hx-tab');
-    b.type = 'button';
-    b.setAttribute('role', 'tab');
-    b.dataset.tab = id;
-    b.append(document.createTextNode(label), el('span', 'hx-count', '0'));
-    b.onclick = () => { hTab = id; hAll = false; drawSports(); };
-    hTabs.appendChild(b);
-    return b;
-  };
-  const tLive = tabBtn('live', 'Live'), tUp = tabBtn('upcoming', 'Upcoming');
-  const hSrc = el('span', 'hx-src');
-  const hRe = el('button', 'btn btn-sm btn-ghost', '↻');
-  hRe.title = 'Refresh';
-  hRe.setAttribute('aria-label', 'Refresh Holodex');
-  hRe.onclick = async () => {
-    if (hRe.disabled) return;
-    hRe.disabled = true; hRe.classList.add('hx-spin');
-    try {
-      if (hGroup) await loadGroup(hGroup, true);
-      else {
-        const r = await post('/api/holodex', { action: 'refresh' });
-        if (r.error) flash(`Holodex: ${r.error}`);
-      }
-    } catch (e) { flash(`Holodex: ${e.message}`); }
-    hRe.disabled = false; hRe.classList.remove('hx-spin');
-    drawSports(true);
-  };
-  const hSub = el('button', 'btn btn-sm btn-ghost', 'Subtitles');
-  hSub.title = 'English subtitles for Japanese playing on this PC';
-  hSub.onclick = () => openWatch({ api, socket });
-  hHead.append(hTabs, hSrc, hSub, hRe);
-  sCard.appendChild(hHead);
-  // Group switcher, like Holodex's org menu: your favorites, or one whole group.
-  const hGroups = el('div', 'hx-groups');
-  hGroups.setAttribute('role', 'group');
-  hGroups.setAttribute('aria-label', 'Show');
-  sCard.appendChild(hGroups);
-  let hGroup = '';
-  try { hGroup = localStorage.getItem('lumi-holo-group') || ''; } catch (_) {}
-  const groupData = new Map();               // org -> {at, data} | {at, error}
-  async function loadGroup(org, force) {
-    const hit = groupData.get(org);
-    if (hit && !force && Date.now() - hit.at < 150000) return;
-    groupData.set(org, { at: Date.now(), loading: true, data: hit && hit.data });
-    drawSports();
-    // A failed check keeps the streams already on the card and says so, with Try again.
-    try { groupData.set(org, { at: Date.now(), data: await api(`/api/holodex/org?name=${encodeURIComponent(org)}${force ? '&fresh=1' : ''}`) }); }
-    catch (e) { groupData.set(org, { at: Date.now(), error: e.message, data: hit && hit.data }); }
-    drawSports();
-  }
-  function pickGroup(org) {
-    hGroup = org; hAll = false;
-    try { localStorage.setItem('lumi-holo-group', org); } catch (_) {}
-    if (org) loadGroup(org); else drawSports();
-  }
-  function drawGroups(h) {
-    hGroups.innerHTML = '';
-    const names = shownGroups || (h.groups || []).map((g) => g.name);
-    const list = [{ name: '', label: 'Favorites' }].concat(names.map((n) => ({ name: n, label: n })));
-    if (hGroup && !list.some((g) => g.name === hGroup)) list.push({ name: hGroup, label: hGroup });
-    for (const g of list) {
-      const b = el('button', `hx-chip${g.name === hGroup ? ' on' : ''}`, g.label);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(g.name === hGroup));
-      b.onclick = () => pickGroup(g.name);
-      hGroups.appendChild(b);
-    }
-  }
-  const hBody = el('div', 'hx-body');
-  sCard.appendChild(hBody);
-  const hChans = el('ul', 'act-list');
-  const hForm = el('div', 'act-form');
-  const hIn = el('input'); hIn.placeholder = 'Add a channel (UC… id or YouTube link)'; hIn.style.flex = '1'; hIn.maxLength = 200;
-  const hAdd = el('button', 'btn btn-sm', 'Add');
-  hAdd.onclick = () => { if (hIn.value.trim()) holo({ action: 'add', channel: hIn.value.trim() }).then((ok) => { if (ok) hIn.value = ''; }); };
-  hForm.append(hIn, hAdd);
-  const hOrgs = el('ul', 'act-list');
-  const gForm = el('div', 'act-form');
-  const gIn = el('input'); gIn.placeholder = 'Add a group (start typing its name)'; gIn.style.flex = '1'; gIn.maxLength = 40;
-  const gNames = el('datalist'); gNames.id = 'hx-group-names'; gIn.setAttribute('list', gNames.id);
-  const gAdd = el('button', 'btn btn-sm', 'Add group');
-  let shownGroups = null;                    // the chips, as last saved (null until read)
-  gAdd.onclick = async () => {
-    const name = gIn.value.trim();
-    if (!name) { gIn.focus(); return; }
-    const before = shownGroups || [];
-    if (!await holo({ action: 'group_add', group: name })) return;
-    gIn.value = '';
-    // The server answers with Holodex's own spelling of what you typed.
-    pickGroup(shownGroups.find((g) => !before.includes(g)) || shownGroups.find((g) => g.toLowerCase() === name.toLowerCase()) || hGroup);
-  };
-  gIn.onkeydown = (e) => { if (e.key === 'Enter') gAdd.click(); };
-  hIn.onkeydown = (e) => { if (e.key === 'Enter') hAdd.click(); };
-  gForm.append(gIn, gAdd, gNames);
-  const hDetails = el('details', 'hx-more');
-  hDetails.appendChild(el('summary', 'act-muted', 'Channels and groups'));
-  hDetails.append(el('div', 'act-muted', 'Extra channels'), hChans, hForm,
-    el('div', 'act-muted', 'Groups on this card'), hOrgs, gForm);
-  sCard.appendChild(hDetails);
-  async function holo(body) {
-    try { drawHoloCfg(body ? await post('/api/holodex', body) : await api('/api/holodex')); return true; }
-    catch (e) { flash(`Holodex: ${e.message}`); return false; }
-  }
-  function drawHoloCfg(c) {
-    hChans.innerHTML = '';
-    for (const id of c.channels || []) {
-      const li = el('li');
-      li.appendChild(el('span', 'act-code', id));
-      const x = el('button', 'act-x', '✕');
-      x.setAttribute('aria-label', `Remove channel ${id}`);
-      x.onclick = () => holo({ action: 'remove', channel: id });
-      li.appendChild(x);
-      hChans.appendChild(li);
-    }
-    shownGroups = c.shown || c.groups || [];
-    if (c.all_groups) gNames.replaceChildren(...c.all_groups.map((n) => { const o = el('option'); o.value = n; return o; }));
-    if (!(c.channels || []).length) hChans.appendChild(el('li', 'act-muted', 'None.'));
-    hOrgs.innerHTML = '';
-    for (const o of shownGroups) {
-      const li = el('li');
-      li.appendChild(el('span', '', o));
-      const x = el('button', 'act-x', '✕');
-      x.title = `Remove ${o}`;
-      x.setAttribute('aria-label', x.title);
-      x.onclick = async () => { if (await holo({ action: 'group_remove', group: o }) && hGroup === o) pickGroup(''); };
-      li.appendChild(x);
-      hOrgs.appendChild(li);
-    }
-    if (!shownGroups.length) hOrgs.appendChild(el('li', 'act-muted', 'None.'));
-    drawSports();
-  }
-  const VID = /^[0-9A-Za-z_-]{6,20}$/;
-  const PHOTO = /^https:\/\/[^/]*(ggpht|googleusercontent|ytimg)\.com\//;
-  const elapsed = (t) => {
-    const s = Math.max(0, Math.floor(Date.now() / 1000 - t));
-    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-    return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
-  };
-  const until = (t) => {
-    const d = Math.round((t - Date.now() / 1000) / 60);
-    if (d <= 0) return 'Starting soon';
-    if (d < 60) return `In ${d} min`;
-    const when = new Date(t * 1000);
-    const day = when.toDateString() === new Date().toDateString() ? '' : `${when.toLocaleDateString([], { weekday: 'short' })} `;
-    return `${day}${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-  };
-  const topicName = (t) => String(t || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-  function videoCard(r, live) {
-    const a = el('a', 'hx-video');
-    if (r.id && VID.test(r.id)) { a.href = `https://www.youtube.com/watch?v=${r.id}`; a.target = '_blank'; a.rel = 'noopener'; }
-    a.title = `${r.title}\n${r.channel}`;
-    const th = el('div', 'hx-thumb');
-    if (r.id && VID.test(r.id)) {
-      const img = el('img'); img.src = `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`; img.alt = ''; img.loading = 'lazy';
-      // No medium thumbnail yet: try the large one, then the channel avatar.
-      img.onerror = () => {
-        if (!img.dataset.retry) { img.dataset.retry = '1'; img.src = `https://i.ytimg.com/vi/${r.id}/hqdefault.jpg`; }
-        else if (PHOTO.test(r.photo || '') && img.src !== r.photo) { img.src = r.photo; img.classList.add('hx-thumb-avatar'); }
-        else img.remove();
-      };
-      th.appendChild(img);
-    }
-    if (r.topic) th.appendChild(el('span', 'hx-topic', topicName(r.topic)));
-    const badge = el('span', `hx-badge${live ? ' live' : ''}`);
-    const tell = () => { badge.textContent = live ? (r.start ? elapsed(r.start) : 'LIVE') : until(r.start); };
-    tell(); hClocks.push(tell);
-    th.appendChild(badge);
-    if (live && r.id && VID.test(r.id)) {
-      const watch = el('button', 'hx-watch', 'Watch with subtitles');
-      watch.type = 'button';
-      watch.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openWatch({ api, socket, video: r }); };
-      th.appendChild(watch);
-    }
-    a.appendChild(th);
-    const meta = el('div', 'hx-meta');
-    if (PHOTO.test(r.photo || '')) {
-      const av = el('img', 'hx-avatar'); av.src = r.photo; av.alt = ''; av.loading = 'lazy';
-      meta.appendChild(av);
-    } else {
-      meta.appendChild(el('span', 'hx-avatar hx-avatar--blank', (r.channel || '?').slice(0, 1)));
-    }
-    const text = el('div', 'hx-text');
-    text.appendChild(el('div', 'hx-title', r.title));
-    text.appendChild(el('div', 'hx-channel', r.channel));
-    const line = el('div', `hx-line${live ? ' live' : ''}`);
-    const say = () => { line.textContent = live ? `Live now${r.viewers ? ` · ${r.viewers.toLocaleString()} watching` : ''}` : `Starts ${until(r.start).replace(/^In /, 'in ')}`; };
-    say(); hClocks.push(say);
-    text.appendChild(line);
-    meta.appendChild(text);
-    a.appendChild(meta);
-    return a;
-  }
-  // The activity feed pushes often (every agent step). Rebuilding the card each time swapped the
-  // button out from under the pointer, and that click was lost. So: rebuild only when something it
-  // shows changed, never while the pointer is down on it; otherwise only the times move.
-  let hClocks = [], hShown = '', hPressed = false, hLate = false;
-  sCard.addEventListener('pointerdown', () => { hPressed = true; });
-  const hRelease = () => {
-    if (!hPressed) return;
-    setTimeout(() => { hPressed = false; if (hLate) { hLate = false; drawSports(); } }, 0);   // after the click
-  };
-  window.addEventListener('pointerup', hRelease);
-  window.addEventListener('pointercancel', hRelease);
-  function drawSports(force) {
-    const h = snap && snap.holodex;
-    const g0 = hGroup ? groupData.get(hGroup) : null;
-    if (h && g0 && !g0.loading && Date.now() - g0.at > 150000) loadGroup(hGroup);      // keep a group current
-    const sig = JSON.stringify([hTab, hAll, hGroup, shownGroups, h && [h.groups, h.error, h.source, h.favorites, !!h.checked],
-      g0 ? [g0.error, !!g0.data, g0.data && [g0.data.live, g0.data.upcoming]] : h && [h.live, h.upcoming]]);
-    if (!force && sig === hShown) { for (const f of hClocks) f(); return; }
-    if (hPressed) { hLate = true; return; }
-    hShown = sig; hClocks = [];
-    hBody.innerHTML = '';
-    if (!h) {
-      hTabs.hidden = true;
-      hBody.appendChild(el('div', 'act-muted', 'Sign in at holodex.net, open the account icon → Account Settings, copy your API key into .env as HOLODEX_API_KEY, then restart Lumi.'));
-      return;
-    }
-    hTabs.hidden = false;
-    drawGroups(h);
-    let view = h;
-    if (hGroup) {
-      const g = groupData.get(hGroup);
-      if (!g) { loadGroup(hGroup); return; }
-      if (g.error) {
-        const row = el('div', 'act-row');
-        const again = el('button', 'btn btn-sm', 'Try again');
-        again.onclick = () => loadGroup(hGroup, true);
-        row.append(el('span', 'act-k-error', `${hGroup}: ${g.error}`), again);
-        hBody.appendChild(row);
-        if (!g.data) return;
-      }
-      if (!g.data) { hBody.appendChild(el('div', 'hx-empty', `Loading ${hGroup}…`)); return; }
-      view = { ...g.data, checked: true };
-    }
-    const live = view.live || [], up = view.upcoming || [];
-    tLive.lastChild.textContent = String(live.length);
-    tUp.lastChild.textContent = String(up.length);
-    for (const b of [tLive, tUp]) {
-      const on = b.dataset.tab === hTab;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', String(on));
-    }
-    hSrc.textContent = hGroup ? `Everyone in ${hGroup}`
-      : ({ favorites: `${h.favorites} favorites`, channels: 'Your channels', orgs: 'Your saved groups' }[h.source] || '');
-    if (h.error && !hGroup) hBody.appendChild(el('div', 'act-k-error', h.error));
-    const rows = hTab === 'live' ? live : up;
-    if (!rows.length) {
-      hBody.appendChild(el('div', 'hx-empty', !view.checked ? 'Checking…'
-        : hTab === 'live' ? (hGroup ? `Nobody in ${hGroup} is live right now.` : 'Nobody you follow is live right now.')
-        : 'Nothing scheduled soon.'));
-      return;
-    }
-    const LIMIT = 8;
-    const grid = el('div', 'hx-grid');
-    for (const r of hAll ? rows : rows.slice(0, LIMIT)) grid.appendChild(videoCard(r, hTab === 'live'));
-    hBody.appendChild(grid);
-    if (rows.length > LIMIT) {
-      const more = el('button', 'btn btn-sm btn-ghost hx-all', hAll ? 'Show less' : `Show all ${rows.length}`);
-      more.onclick = () => { hAll = !hAll; drawSports(); };
-      hBody.appendChild(more);
-    }
-  }
-  holo();
 
   // ── file shelf: drop files, convert, find files on this PC ──
   const fCard = el('div', 'act-card');
@@ -712,10 +391,9 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
     tRow.style.alignItems = 'stretch';
     for (const c of [tCard, cCard]) { c.style.flex = '1 1 260px'; tRow.appendChild(c); }
     tools.append(rCard, tRow);
-    if (appOn('holodex')) tools.append(sCard);
   }
   function drawTools() {
-    if (quick) { drawShelf(); drawClips(); } else { drawTimers(); drawDue(); drawSports(); }
+    if (quick) { drawShelf(); drawClips(); } else { drawTimers(); drawDue(); }
   }
   drawTools();
 
@@ -911,7 +589,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
     answer(approvals[0].id, k === 'y' ? 'approve' : 'decline');
   };
   document.addEventListener('keydown', onKey);
-  const tick = setInterval(() => { draw(); if (!quick) drawSports(); }, 30000);   // "x min ago", badges, live times
+  const tick = setInterval(() => { draw(); }, 30000);   // "x min ago"
   const tickTimers = setInterval(() => { if (snap && (snap.timers || []).length) drawTimers(); }, 1000);
   return () => {
     clearInterval(tick);

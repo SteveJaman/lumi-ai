@@ -24,11 +24,17 @@ const CSS = `
 .hs-tabs button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .hs-pic em { position:absolute; right:6px; bottom:6px; padding:1px 6px; border-radius:5px; background:rgba(5,7,12,.86); color:#fff; font-size:12px; font-style:normal; font-variant-numeric:tabular-nums; }
 .hs-media { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:18px 16px; } .hs-media:empty { display:none; }
-.hs-media.lead { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px 22px; align-items:start; }
-.hs-media.lead .hs-item:first-child { grid-row:span 2; }
-.hs-media.lead .hs-item:first-child .hs-name { font-size:16.5px; }
-.hs-media.lead .hs-item:not(:first-child) { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:14px; }
-.hs-media.lead:not(:has(.hs-item:nth-child(2))) .hs-item { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-column:1 / -1; gap:22px; }
+.hs-side { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:12px; min-width:0; }
+.hs-arrows { display:flex; gap:6px; } .hs-arrows[hidden] { display:none; }
+.hs-arrows button { display:grid; place-items:center; width:36px; height:36px; padding:0; border:1px solid var(--border); border-radius:999px; background:var(--bg-elev); color:var(--text); cursor:pointer; }
+.hs-arrows button:hover:not(:disabled) { background:var(--bg-hover); } .hs-arrows button:disabled { opacity:.38; cursor:default; } .hs-arrows button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.hs-arrows svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.hs-side > .hs-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .hs-side > .hs-tabs button { flex:none; }
+.hs-rail { display:grid; gap:10px; min-width:0; } .hs-rail[hidden] { display:none; }
+.hs-rail-head { display:flex; align-items:center; gap:8px 12px; min-height:36px; } .hs-rail-head h2 { margin:0; font-size:17px; font-weight:650; color:var(--text); } .hs-rail-head .hs-arrows { margin-left:auto; }
+.hs-later { margin:4px 0 -2px; font-size:17px; font-weight:650; color:var(--text); } .hs-later:empty { display:none; } .home-tile :is(.hs-later, .hs-rail-head h2) { font-size:14.5px; }
+.hs-lane { display:grid; grid-auto-flow:column; grid-auto-columns:var(--col, 236px); justify-content:start; gap:16px; margin:0 -4px; padding:4px 4px 10px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:4px; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+.hs-lane .hs-item { scroll-snap-align:start; } .hs-lane .hs-name { -webkit-line-clamp:1; }
 .hs-ghost .hs-pic { cursor:default; } .hs-ghost .hs-line1 { width:80%; height:14px; border-radius:6px; background:var(--bg-hover); }
 .hs-item .hs-acts { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; }
 .hs-item { display:grid; align-content:start; gap:9px; min-width:0; }
@@ -61,9 +67,9 @@ const CSS = `
 .hs-steps { margin:0; padding-left:20px; font-size:14px; line-height:1.6; color:var(--text-dim); } .hs-steps a { color:var(--accent); }
 .hs-all summary { cursor:pointer; font-size:14px; color:var(--text-dim); } .hs-all .hs-chips { margin-top:10px; max-height:220px; overflow-y:auto; } .hs-chip.plain { padding:4px 12px; }
 @media (max-width:760px) {
-  .hs-media, .hs-media.lead, .hs-games { grid-template-columns:minmax(0, 1fr); gap:14px; }
-  .hs-item, .hs-media.lead .hs-item:not(:first-child) { grid-template-columns:42% minmax(0, 1fr); align-items:start; gap:12px; }
-  .hs-media.lead .hs-item:first-child { grid-template-columns:minmax(0, 1fr); gap:9px; }
+  .hs-media, .hs-games { grid-template-columns:minmax(0, 1fr); gap:14px; }
+  .hs-media .hs-item { grid-template-columns:42% minmax(0, 1fr); align-items:start; gap:12px; }
+  .hs-lane { grid-auto-columns:min(72%, 260px); gap:12px; } .hs-arrows button { width:44px; height:44px; }
   .hs-game { grid-template-columns:42% minmax(0, 1fr); gap:12px; }
   .hs-chip button, .hs-edit input:not([type=checkbox]), .hs-tabs button, .hs-watch, .hs-line .btn { min-height:44px; }
 }
@@ -72,6 +78,7 @@ const CSS = `
 export const SITE = {
   youtube: { name: 'YouTube', hint: 'Channel link or @name' },
   twitch: { name: 'Twitch', hint: 'Channel link or name' },
+  holodex: { name: 'Holodex' },
 };
 export const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -126,6 +133,71 @@ export function tabBar(label, tabs, pick) {
   box.append(...tabs.map(([id, text]) => { const b = btn(text, '', () => pick(id)); b.dataset.tab = id; return b; }));
   box.mark = (id) => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.tab === id)); };
   return box;
+}
+
+/* Arrows for something that scrolls sideways; they hide when it all fits. Touch, a trackpad and Tab work as usual. */
+const ARROW = { '-1': 'M14.5 5.5L8 12l6.5 6.5', 1: 'M9.5 5.5L16 12l-6.5 6.5' };
+export function arrows(lane, what) {
+  const box = el('div', 'hs-arrows'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const [prev, next] = [-1, 1].map((way) => {
+    const b = btn('', '', () => lane.scrollBy({ left: way * Math.max(200, lane.clientWidth * 0.8), behavior: calm.matches ? 'auto' : 'smooth' }));
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', ARROW[way]);
+    s.append(p);
+    b.append(s);
+    b.setAttribute('aria-label', `${way < 0 ? 'Back' : 'More'}: ${what}`);
+    return b;
+  });
+  const fit = () => {
+    const room = lane.scrollWidth - lane.clientWidth;
+    box.hidden = room < 4;
+    prev.disabled = lane.scrollLeft < 4;
+    next.disabled = lane.scrollLeft > room - 4;
+  };
+  box.append(prev, next);
+  box.hidden = true;
+  lane.addEventListener('scroll', fit, { passive: true });
+  new ResizeObserver(fit).observe(lane);
+  box.fit = fit;
+  return box;
+}
+/** A row of buttons that scrolls sideways instead of wrapping. */
+export function sideways(bar, what) {
+  const box = el('div', 'hs-side');
+  box.append(bar, arrows(bar, what));
+  return box;
+}
+/** Everyone you follow who is live, in one row. `draw(rows, card)` keeps your place and your focus. */
+export function liveRail(fits = (w) => Math.max(1, Math.floor((w + 16) / 252))) {     // fits: how many cards the grid below has in a row, so both line up
+  const box = el('section', 'hs-rail'), head = el('div', 'hs-rail-head'), name = el('h2', '', 'Live now'), count = el('span', 'hs-sub'), lane = el('div', 'hs-lane'), moves = arrows(lane, 'live streams');
+  let drawn = '';
+  box.setAttribute('aria-label', 'Who you follow, live now');
+  head.append(name, count, moves);
+  box.append(head, lane);
+  box.hidden = true;
+  new ResizeObserver(() => {
+    const w = lane.clientWidth - 8, n = fits(w);
+    if (w > 0) lane.style.setProperty('--col', `${(w - 16 * (n - 1)) / n}px`);
+    moves.fit();
+  }).observe(lane);
+  return {
+    box,
+    draw(rows, card, extra = '', title = 'Live now') {
+      box.hidden = !rows.length;
+      name.textContent = title;
+      const key = JSON.stringify([rows, extra]);
+      if (key === drawn || lane.matches(':active')) return;      // never swap a card out from under a press
+      drawn = key;
+      const at = lane.contains(document.activeElement) ? document.activeElement.dataset.k : '', x = lane.scrollLeft;
+      count.textContent = String(rows.length);
+      lane.replaceChildren(...rows.map(card));
+      lane.scrollLeft = x;
+      if (at) [...lane.querySelectorAll('[data-k]')].find((n) => n.dataset.k === at)?.focus({ preventScroll: true });
+      moves.fit();
+    },
+  };
 }
 
 /* ── Steam ── `card` is Home's { head, body }. Prices are the US store's; buying is done in Steam. */
@@ -364,9 +436,9 @@ export function channelPanel({ api, navigate, sites, onTake, onOpen = () => {} }
 /* ── one shape for everything you can watch ── */
 export const liveShot = (id) => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${id}-440x248.jpg?t=${Math.floor(Date.now() / 180000)}`;
 const watching = (n) => (n ? `${n.toLocaleString()} watching` : '');
-export const ytRow = (r) => ({ kind: 'yt', site: 'youtube', id: r.id, key: `v:${r.id}`, title: r.title, who: r.channel, cid: r.cid ? `youtube:${r.cid}` : '', live: !!r.live, soon: !!r.soon,
+export const ytRow = (r) => ({ kind: 'yt', site: 'youtube', id: r.id, key: `v:${r.id}`, title: r.title, who: r.channel, cid: r.cid ? `youtube:${r.cid}` : '', viewers: r.viewers || 0, live: !!r.live, soon: !!r.soon,
   secs: r.live || r.soon ? 0 : r.secs || 0, at: r.live ? watching(r.viewers) : r.soon ? startsAt(Date.parse(r.at)) : when(r.at || ''), img: `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`, embed: r.embed !== false });
-export const twRow = (s) => ({ kind: 'tw', site: 'twitch', id: s.id, key: `t:${s.id}`, title: s.title || `${s.name} is live`, who: s.name, cid: `twitch:${s.id}`, live: true, soon: false, secs: 0,
+export const twRow = (s) => ({ kind: 'tw', site: 'twitch', id: s.id, key: `t:${s.id}`, title: s.title || `${s.name} is live`, who: s.name, cid: `twitch:${s.id}`, viewers: s.viewers || 0, live: true, soon: false, secs: 0,
   at: [s.game, watching(s.viewers), s.since ? `for ${ran(s.since)}` : ''].filter(Boolean).join(' · '), game: s.game || '', gid: s.gid || '', tags: s.tags || [], img: liveShot(s.id), embed: true });
 function ran(iso) { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
 function startsAt(ms) { return ms > 0 ? `starts ${new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'upcoming'; }
@@ -382,7 +454,7 @@ export function mediaCard(r, { onPlay, site = true, more = [] }) {
   const name = el('p', 'hs-name', r.title), sub = el('p', 'hs-sub');
   name.title = r.title;
   if (r.live) sub.append(el('b', '', 'Live'), ' · ');
-  sub.append([site && (r.site === 'holodex' ? 'Holodex' : SITE[r.site].name), r.who, r.at, out && 'opens on YouTube'].filter(Boolean).join(' · '));
+  sub.append([site && SITE[r.site].name, r.who, r.at, out && 'opens on YouTube'].filter(Boolean).join(' · '));
   text.append(name, sub, ...more);
   c.append(p, text);
   return c;
@@ -399,20 +471,44 @@ export function siteRows(d) {
   return out;
 }
 
+/** Holodex's streams (modules/holodex.py) as rows, muted channels left out. `row` is what the subtitles page takes. */
+export function holoRows(h) {
+  const { mutes } = lists.get(), out = { live: [], upcoming: [] };
+  for (const k of Object.keys(out)) {
+    const live = k === 'live';
+    out[k] = ((h && h[k]) || []).filter((r) => r && ID.test(r.id || '')).map((r) => {
+      const topic = String(r.topic || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+      return { ...ytRow({ ...r, cid: r.channel_id, live, soon: !live, at: '' }), site: 'holodex', row: r, topic,
+        at: [topic, live ? watching(r.viewers) : startsAt(r.start * 1000), live && r.start ? `for ${ran(new Date(r.start * 1000).toISOString())}` : ''].filter(Boolean).join(' · ') };
+    }).filter((r) => !mutes.includes(r.cid));
+  }
+  return out;
+}
+/** Everyone you follow who is live on any site: pinned first, then by viewers. A stream on both YouTube and Holodex shows
+    once. Without favorites Holodex lists whole groups, and those are not people you follow. */
+export function liveRows(d, h) {
+  const by = siteRows(d), { pins } = lists.get(), seen = new Map();
+  for (const r of [...by.youtube, ...by.twitch, ...(h && h.source !== 'orgs' ? holoRows(h).live : [])]) {
+    if (!r.live) continue;
+    const had = seen.get(r.key);
+    if (had) seen.set(r.key, { ...had, row: r.row || had.row }); else seen.set(r.key, r);
+  }
+  return [...seen.values()].sort((a, b) => pins.includes(b.cid) - pins.includes(a.cid) || b.viewers - a.viewers);
+}
+
 /* ── Watch ── `onData` gets each answer of /api/home/channels (Home's notifications name the new ones). */
-export function mountFeeds(card, { api, navigate, socket, openHolodex, onData }) {
+export function mountFeeds(card, { api, navigate, socket, onData }) {
   needCss();
   const SITES = appOn('videos') ? ['youtube', 'twitch'] : [], holo = appOn('holodex'), t = clock();
   const TABS = [['all', 'All'], ...SITES.map((s) => [s, SITE[s].name]), ...(holo ? [['holodex', 'Holodex']] : [])];
   let [tab, saveTab] = choice('lumi-home-watch', TABS.map(([id]) => id), 'all');
   let more = false, gone = false, last = null, failed = '', holodex, drawn = '';
   const tabs = tabBar('Filter what to watch', TABS, (id) => { saveTab(id); filter(id); });
-  const media = el('div', 'hs-media lead'), notes = el('div', 'hs-notes'), foot = el('div', 'hs-foot');
+  const rail = liveRail(() => 3), later = el('h2', 'hs-later'), media = el('div', 'hs-media'), notes = el('div', 'hs-notes'), foot = el('div', 'hs-foot');
   notes.setAttribute('role', 'status');
   const mine = () => (tab === 'all' ? SITES : SITES.filter((s) => s === tab));
   const panel = channelPanel({ api, navigate, sites: SITES, onOpen: () => manage.setAttribute('aria-expanded', 'true'), onTake: (d) => (d ? take(d) : load()) });
   const manage = btn('Channels', 'home-link', () => {
-    if (tab === 'holodex') { openHolodex(); return; }
     const show = !panel.isOpen();
     panel.show(show ? mine() : []);
     manage.setAttribute('aria-expanded', String(show));
@@ -420,10 +516,10 @@ export function mountFeeds(card, { api, navigate, socket, openHolodex, onData })
   const browse = btn('Browse', 'home-link', () => {
     let to = tab;
     if (to === 'all') try { to = localStorage.getItem('lumi-watch-site'); } catch { /* the first */ }
-    navigate(to === 'twitch' ? 'twitch' : 'youtube');
+    navigate(!SITES.length ? 'holodex' : ['twitch', 'holodex'].includes(to) ? to : 'youtube');
   });
   card.head.append(tabs, manage, browse);
-  card.body.append(panel.box, media, notes, foot);
+  card.body.append(panel.box, rail.box, later, media, notes, foot);
   function filter(id) {
     if (!TABS.some(([x]) => x === id)) return;
     tab = id;
@@ -431,30 +527,15 @@ export function mountFeeds(card, { api, navigate, socket, openHolodex, onData })
     tabs.mark(id);
     const open = panel.isOpen();
     panel.show(open ? mine() : []);
-    manage.textContent = id === 'holodex' ? 'Favorites and subtitles' : 'Channels';
-    if (id === 'holodex') manage.removeAttribute('aria-expanded'); else manage.setAttribute('aria-expanded', String(open));
-    browse.hidden = !SITES.length || id === 'holodex';
-    browse.setAttribute('aria-label', id === 'all' ? 'Browse YouTube and Twitch' : `Browse ${id === 'holodex' ? '' : SITE[id].name}`);
+    manage.hidden = id === 'holodex' || !SITES.length;
+    manage.setAttribute('aria-expanded', String(open));
+    browse.setAttribute('aria-label', id === 'all' ? 'Browse everything to watch' : `Browse ${SITE[id].name}`);
     draw();
   }
 
-  /* Each site's rows, live first, all in one shape. */
-  function rows() {
-    const out = { ...siteRows(last), holodex: [] };
-    if (holo && holodex) {
-      const ok = (r) => r && ID.test(r.id || ''), row = (r, live) => ({ ...ytRow({ ...r, live, soon: !live, at: '' }), site: 'holodex', row: r });
-      out.holodex = [...(holodex.live || []).filter(ok).map((r) => row(r, true)), ...(holodex.upcoming || []).filter(ok).map((r) => ({ ...row(r, false), at: startsAt(r.start * 1000) }))];
-    }
-    return out;
-  }
-  function picked() {
-    const by = rows();
-    if (tab !== 'all') return by[tab];
-    // A turn for each site, live ones first; a stream on both YouTube and Holodex shows once.
-    const seen = new Set();
-    return [by.twitch, by.youtube, by.holodex.filter((r) => !r.soon)].flatMap((l) => l.map((r, i) => ({ r, i })))
-      .sort((a, b) => b.r.live - a.r.live || a.i - b.i).map((x) => x.r).filter((r) => !seen.has(r.key) && seen.add(r.key));
-  }
+  /* Live streams are the row on top; this is the rest: new videos, or what Holodex has coming up. */
+  const live = () => liveRows(SITES.length ? last : null, holo ? holodex : null).filter((r) => tab === 'all' || r.site === tab || (tab === 'holodex' && r.row));
+  const rest = () => (tab === 'holodex' ? holoRows(holodex).upcoming : tab === 'twitch' ? [] : siteRows(last).youtube.filter((r) => !r.live));
   function item(r) {
     const under = [];
     if (r.live && r.row) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => openWatch({ api, socket, video: r.row })));
@@ -464,7 +545,7 @@ export function mountFeeds(card, { api, navigate, socket, openHolodex, onData })
       b.setAttribute('aria-label', `${on ? 'Saved' : 'Save for later'}: ${r.title}`);
       under.push(b);
     }
-    return mediaCard(r, { onPlay: (x) => (SITES.length ? watch(x) : openWatch({ api, socket, video: r.row })), more: under });
+    return mediaCard(r, { onPlay: (x) => watch(x), site: tab === 'all', more: under });
   }
   function siteNotes(site, count) {
     if (!last) return failed ? [] : [say('Loading…')];
@@ -477,29 +558,30 @@ export function mountFeeds(card, { api, navigate, socket, openHolodex, onData })
     const some = x.channels.length || who.connected;
     const off = site === 'twitch' && tab === site ? x.channels.filter((c) => c.live === false).map((c) => c.name) : [];
     const line = [off.length ? `Offline: ${off.join(', ')}.` : '', x.quiet.length ? `${name} didn’t answer for ${x.quiet.join(', ')}.` : '',
-      some && !count && !who.error && tab === site ? (site === 'youtube' ? 'No new videos.' : 'Nobody you follow is live right now.') : ''].filter(Boolean).join(' ');
+      some && !count && !live().length && !who.error && tab === site ? (site === 'youtube' ? 'No new videos.' : 'Nobody you follow is live right now.') : ''].filter(Boolean).join(' ');
     if (line) out.push(say(line));
     return out;
   }
   function draw() {
     if (gone) return;
-    const list = picked(), cap = 3, l = lists.get();
-    const key = JSON.stringify([tab, more, list, failed, l.saved.length, holodex && [holodex.error, holodex.checked], last && [last.accounts, last.twitch.channels, last.twitch.quiet, last.youtube.channels.length, last.youtube.quiet]]);
+    const list = rest(), cap = 3, l = lists.get(), on = live();
+    rail.draw(on, item, tab);
+    const key = JSON.stringify([tab, more, list, on.length, failed, l.saved.length, holodex && [holodex.error, holodex.checked], last && [last.accounts, last.twitch.channels, last.twitch.quiet, last.youtube.channels.length, last.youtube.quiet]]);
     if (key === drawn) return;                               // nothing new: keep your place and your focus
     drawn = key;
     const at = card.body.contains(document.activeElement) ? document.activeElement.dataset.k : '';
-    const wait = !last && !failed && SITES.length && tab !== 'holodex' && !list.length;
-    media.classList.toggle('lead', !more);
+    const wait = !last && !failed && SITES.length && tab !== 'holodex' && !list.length && !on.length;
     media.replaceChildren(...(wait ? [ghostCard(), ghostCard(), ghostCard()] : list.slice(0, more ? 24 : cap).map(item)));
     if (at) [...media.querySelectorAll('[data-k]')].find((n) => n.dataset.k === at)?.focus();
+    later.textContent = on.length && list.length ? (tab === 'holodex' ? 'Coming up' : 'New videos') : '';
     const out = wait ? [] : mine().flatMap((s) => siteNotes(s, list.length));
     if (failed && SITES.length && tab !== 'holodex') out.push(say(last ? `${failed} Showing the last answer.` : failed, 'err', btn('Try again', 'btn btn-sm', load)));
     if (tab === 'holodex') {
       if (!holodex) out.push(say('Holodex needs a free API key (HOLODEX_API_KEY in .env). It shows your favorite streamers here.'));
       else if (holodex.error) out.push(say(holodex.error, 'err'));
-      else if (!list.length) out.push(say('None of your favorites are live or scheduled.'));
+      else if (!list.length && !on.length) out.push(say('None of your favorites are live or scheduled.'));
     }
-    if (tab === 'all' && !list.length && !out.length && !wait) out.push(say('Nothing new from your channels right now.'));
+    if (tab === 'all' && !list.length && !on.length && !out.length && !wait) out.push(say('Nothing new from your channels right now.'));
     notes.replaceChildren(...out);
     foot.replaceChildren(...(tab === 'holodex' && list.length > cap ? [btn(more ? 'Show fewer' : `Show ${Math.min(24, list.length) - cap} more`, 'btn btn-sm', () => { more = !more; draw(); foot.querySelector('button')?.focus(); })] : []));
   }

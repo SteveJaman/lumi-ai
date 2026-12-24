@@ -502,7 +502,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   if (appOn('videos') || appOn('holodex')) {
     const c = card('Watch', 'is-feeds');
     row2.push(c.box);
-    feed = mountFeeds(c, { api, navigate, socket, openHolodex: () => openMore('.hx'), onData: (d) => { feeds = d; drawNews(); } });
+    feed = mountFeeds(c, { api, navigate, socket, onData: (d) => { feeds = d; drawNews(); } });
   }
   if (appOn('steam')) {
     const c = card('Steam', 'is-steam');
