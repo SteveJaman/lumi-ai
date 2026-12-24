@@ -6,6 +6,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-23
+
+### Fixed
+- 1.9.0 stopped with an error on start: it had lost the module behind Ctrl+Shift+Space, which is back. A new test looks
+  for names nothing defines in every file.
+- The background screen watcher no longer fails when it checks what it saw for secrets.
+
 ## [1.9.0] - 2026-12-23
 
 ### Added
@@ -40,7 +47,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ### Removed
 - Placing Robinhood orders. The page is read only: portfolio, scanner and research stay.
-- Eight modules nothing used any more, and 22 unused functions ([the list](docs/v1.9.md)).
+- Seven modules nothing used any more, and 22 unused functions ([the list](docs/v1.9.md)).
 
 ### Fixed
 - The agent team stops going in circles: its agents use the model's whole window instead of half of it, get a file again

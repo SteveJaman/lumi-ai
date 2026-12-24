@@ -215,6 +215,7 @@ class AmbientPerception(Module):
                     return ""
 
                 # Phase 9.6d — reject outputs that look like leaked secrets.
+                from modules.multimodal import _vlm_output_safe
                 if not _vlm_output_safe(text):
                     return ""
 
