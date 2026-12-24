@@ -15,7 +15,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .p
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header .page-sub { margin-top: 5px; }
 .dashboard-page .dashboard-actions .btn { min-height: 40px; padding: 0 18px; font-size: 14px; }
 .dashboard-page .dashboard-actions [hidden] { display: none !important; }
-.dashboard-page #dash-refresh { position: absolute; top: 16px; right: var(--page-side); }
+.dashboard-page .dash-tools { display: flex; gap: 8px; margin-left: 6px; } .dash-tools [hidden] { display: none !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header :is(.btn, .home-link):focus-visible,
 .home-hub :is(button, summary, pre):focus-visible, .home-sheet :is(button, pre):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 /* the banner scrolls away with the page */
@@ -129,11 +129,11 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-title { color: var(--text) !important; text-shadow: none !important; font-size: 25px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-sub { color: var(--text-dim) !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .dashboard-actions .btn:not(.dashboard-chat) { background: var(--bg-hover) !important; color: var(--text) !important; }
-  .dashboard-page #dash-refresh { top: 10px; right: auto; left: var(--page-side); }                                    /* the art stands at the right */
+  .dashboard-page .dash-tools { position: absolute; top: 10px; left: var(--page-side); margin: 0; }                                    /* the art stands at the right */
 }
 @media (max-width: 760px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-tile { padding: 15px 16px 17px !important; }
-  .dashboard-page #dash-refresh { min-height: 40px; }
+  .dashboard-page .dash-tools .btn { min-height: 44px; }
   .home-link { min-height: 44px; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page :is(.dashboard-actions, .home-hub > .home-tile, .home-grid) .btn { min-height: 44px !important; }
   .home-row { min-height: 48px; }

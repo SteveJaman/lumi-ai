@@ -1,0 +1,35 @@
+{
+  "id": "christmas",
+  "version": 1,
+  "light": {
+    "accent": "#07675f",
+    "secondary": "#89500c",
+    "background": "#f6fafb",
+    "panel": "#ffffffed",
+    "border": "#b4d6d2",
+    "shadow": "0 6px 20px #234c5510"
+  },
+  "dark": {
+    "accent": "#79eddb",
+    "secondary": "#ffd18a",
+    "background": "#071325",
+    "panel": "#101e2fee",
+    "border": "#294651",
+    "shadow": "0 6px 20px #0003"
+  },
+  "motion": {
+    "durationMs": 400,
+    "iterations": 1
+  },
+  "assets": {
+    "homeDuo": "shared/holiday-duo.webp",
+    "skyDark": "backgrounds/dark.svg",
+    "skyLight": "backgrounds/light.svg",
+    "lumi": "characters/lumi.webp",
+    "lux": "characters/lux.webp",
+    "lumiChibi": "characters/lumi-chibi.webp",
+    "luxChibi": "characters/lux-chibi.webp",
+    "mark": "icons/lumi.svg",
+    "frost": "decorations/frost.svg"
+  }
+}

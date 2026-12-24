@@ -69,6 +69,10 @@ block sets the accents (`--teal --ice --pink --ink`), text and line colours, and
 values listed there: the panel's background and corners, cards, menus, selected tab, bubbles
 and message box. The Island stays dark in every theme, because it sits over your desktop.
 
+## Holidays
+
+Seasonal looks sit on top of any theme without changing it ([seasonal-experiences.md](seasonal-experiences.md)).
+
 ## Adding a theme
 
 1. Make `web/themes/<id>/theme.json` with `"ds": true` (and `"mode"` if it is one-mode only).

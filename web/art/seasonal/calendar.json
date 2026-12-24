@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "default",
+      "title": "Default",
+      "priority": 0,
+      "window": null,
+      "motif": "Existing companion art",
+      "symbol": "✦",
+      "stage": "base",
+      "swatches": [
+        "#58dbc6",
+        "#e86b89"
+      ]
+    },
+    {
+      "id": "christmas",
+      "title": "Christmas",
+      "priority": 70,
+      "window": [
+        "12-15",
+        "12-26"
+      ],
+      "motif": "Frosted glass and candlelight",
+      "symbol": "❄",
+      "stage": "ready",
+      "swatches": [
+        "#6ee8d3",
+        "#ffd18a"
+      ]
+    },
+    {
+      "id": "new-year",
+      "title": "New Year",
+      "priority": 70,
+      "window": [
+        "12-27",
+        "01-02"
+      ],
+      "motif": "Fine gold fireworks over midnight blue",
+      "symbol": "✺",
+      "stage": "concept",
+      "swatches": [
+        "#b6cfff",
+        "#efd38c"
+      ]
+    },
+    {
+      "id": "lunar-new-year",
+      "title": "Lunar New Year / Tết",
+      "priority": 80,
+      "window": {
+        "anchor": "regional-table",
+        "before": 2,
+        "after": 4,
+        "regions": [
+          "VN",
+          "CN"
+        ]
+      },
+      "motif": "Silk lanterns and apricot blossom",
+      "symbol": "✿",
+      "stage": "concept",
+      "swatches": [
+        "#fc8074",
+        "#ffce65"
+      ]
+    },
+    {
+      "id": "valentines",
+      "title": "Valentine’s Day",
+      "priority": 65,
+      "window": [
+        "02-10",
+        "02-14"
+      ],
+      "motif": "Rose light and folded paper hearts",
+      "symbol": "♡",
+      "stage": "concept",
+      "swatches": [
+        "#ff9bb9",
+        "#f8d1b2"
+      ]
+    },
+    {
+      "id": "spring",
+      "title": "Spring",
+      "priority": 20,
+      "window": [
+        "03-01",
+        "05-31"
+      ],
+      "motif": "Cherry petals along the window",
+      "symbol": "❀",
+      "stage": "concept",
+      "swatches": [
+        "#92dbbd",
+        "#ffb7cb"
+      ]
+    },
+    {
+      "id": "summer",
+      "title": "Summer",
+      "priority": 20,
+      "window": [
+        "06-01",
+        "08-31"
+      ],
+      "motif": "Sea glass and sky reflections",
+      "symbol": "☀",
+      "stage": "concept",
+      "swatches": [
+        "#53d6ee",
+        "#ffe599"
+      ]
+    },
+    {
+      "id": "halloween",
+      "title": "Halloween",
+      "priority": 70,
+      "window": [
+        "10-20",
+        "10-31"
+      ],
+      "motif": "Violet dusk and carved lanterns",
+      "symbol": "☾",
+      "stage": "concept",
+      "swatches": [
+        "#caa7ff",
+        "#ffad63"
+      ]
+    },
+    {
+      "id": "thanksgiving",
+      "title": "Thanksgiving",
+      "priority": 70,
+      "window": {
+        "anchor": "fourth-thursday-november",
+        "before": 3,
+        "after": 3,
+        "regions": [
+          "US"
+        ]
+      },
+      "motif": "Copper maple leaves in amber light",
+      "symbol": "❧",
+      "stage": "concept",
+      "swatches": [
+        "#ffc177",
+        "#df9267"
+      ]
+    },
+    {
+      "id": "winter",
+      "title": "Winter",
+      "priority": 20,
+      "window": [
+        "12-01",
+        "02-29"
+      ],
+      "motif": "Ice crystals on a quiet window",
+      "symbol": "❅",
+      "stage": "concept",
+      "swatches": [
+        "#a5e4ff",
+        "#c5cbff"
+      ]
+    },
+    {
+      "id": "anniversary",
+      "title": "Lumi anniversary",
+      "priority": 90,
+      "window": [
+        "09-19",
+        "09-19"
+      ],
+      "motif": "Orbiting twin halos and a silver star",
+      "symbol": "◎",
+      "stage": "concept",
+      "swatches": [
+        "#67ebd7",
+        "#ff758d"
+      ]
+    },
+    {
+      "id": "birthday",
+      "title": "Birthday",
+      "priority": 100,
+      "window": {
+        "anchor": "private-month-day"
+      },
+      "motif": "A tiny cake with one candle",
+      "symbol": "✧",
+      "stage": "concept",
+      "swatches": [
+        "#ffc69d",
+        "#ff93b0"
+      ]
+    }
+  ],
+  "anniversaryOverride": null
+}

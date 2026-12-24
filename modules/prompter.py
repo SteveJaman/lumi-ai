@@ -2256,6 +2256,15 @@ class Prompter:
             live = ""
         if live:
             extra = f"{extra}\n\n{live}" if extra else live
+        # A seasonal remark, at most once per occurrence, on a casual reply only (modules/seasonal.py).
+        if pending_user is None and not quiet and not has_attachment and lookup is None and label not in ("cloud", "professor"):
+            try:
+                from modules import seasonal
+                season = seasonal.note(latest_user_text)
+                if season:
+                    extra = f"{extra}\n\n{season}" if extra else season
+            except Exception:
+                pass
         if extra:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         # Local models: the changing part goes right before your newest message (_CLOCK_MARK).
@@ -2480,6 +2489,8 @@ class Prompter:
             if pause:
                 await asyncio.sleep(pause)
         reply = await self._run_chat_request(req, latest_user_text, tier)
+        from modules import seasonal
+        seasonal.delivered(reply)
         if duo_room and isinstance(reply, str):
             long_ask = req.get("max_sentences") is None
             if long_ask and reply.strip():

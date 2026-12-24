@@ -9,6 +9,7 @@
  * Everything goes through GET/POST /api/chats. A phone gets the list and may open or start a chat;
  * the server says so by leaving out `roles`, and the controls that would be refused aren't drawn. */
 import { createTeamThinking } from './team_thinking.js';
+import * as seasonal from './seasonal_manager.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -451,7 +452,7 @@ export function createChats(deps) {
     const kids = [head.querySelector('.back-home'), all, names].filter(Boolean);     // back to Home is web/app.js's
     if (c && c.kind === 'group') {
       const who = button('cx-members', null, () => editMembers(c));
-      who.append(...c.members.map(face), el('span', '', String(c.members.length)));
+      who.append(...c.members.map((m) => seasonal.face(face(m), m.id)), el('span', '', String(c.members.length)));
       who.title = c.members.map((m) => m.name).join(', ');
       who.setAttribute('aria-label', `Members: ${who.title}. Change`);
       who.disabled = !local();

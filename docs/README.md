@@ -50,6 +50,7 @@ in this folder. Pick the doc that matches your question.
 | [v1.9.md](v1.9.md) | What 1.9 removed, joined, kept and made optional |
 | [remote-access-hitl.md](remote-access-hitl.md) | Approving tool calls from a Surface over Tailscale |
 | [design-system.md](design-system.md) | The shared look of the web app and Island |
+| [seasonal-experiences.md](seasonal-experiences.md) | Holiday looks on top of your theme: dates, settings, the greeting, adding one |
 | [cross-platform-plan.md](cross-platform-plan.md) | Plan for more devices (not built) |
 
 ## Where to look if you want to...

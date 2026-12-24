@@ -33,6 +33,8 @@ import { renderTasksPage, openTaskAt } from './tasks_page.js';
 import { renderPcPage } from './pc_page.js';
 import { renderSteamPage } from './steam_page.js';
 import * as places from './places.js';
+import * as seasonal from './seasonal_manager.js';
+import { buildSeasonalCard } from './seasonal_settings.js';
 import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
 import * as chatRail from './chat_rail.js';
 import { looksLikeMarkdown, renderMarkdown } from './md.js';
@@ -409,6 +411,7 @@ function showShell() {
   state.view = viewFromHash();
 
   places.setUser(state.user?.username);
+  seasonal.start(state.user?.username);
   registerPages();
   renderNav();
   mountShell();
@@ -719,6 +722,7 @@ function updateBloomFromBoot(boot) {
     const enter = bootEl('enter');
     enter.hidden = false;
     enter.focus({ preventScroll: true });
+    seasonal.ready().then(() => { if (!_bootState.ready) seasonal.welcome(bootEl('flower'), state.status?.chat_mode); });
   }
 }
 
@@ -1671,6 +1675,7 @@ async function setupDuoBar() {
 /* The hero banner and right rail around the chat (web/chat_rail.js); the default theme shows
    them, other themes hide them. They follow the chat's Lumi / Duo / Lux switch. */
 let _chatRail = null;
+let _stopSeason = null;           // Home's seasonal art button listens while Home is open
 let _home = null;                 // Home's cards while Home is open (web/home_summary.js)
 const _castNames = {};           // your personas by id, from Home's character picker
 // Home's greeting line names who is in the chat (Lumi / Duo / Lux), kept current by the status tick.
@@ -1696,7 +1701,7 @@ function mountChatExtras(main) {
   _chatRail = rail;
   const stop = chatRail.followMode((m) => { hero.setMode(m); rail.setMode(m); });
   const prev = _pageTeardown;
-  _pageTeardown = () => { stop(); rail.teardown(); if (_chatRail === rail) _chatRail = null; if (prev) prev(); };
+  _pageTeardown = () => { stop(); hero.teardown(); rail.teardown(); if (_chatRail === rail) _chatRail = null; if (prev) prev(); };
 }
 
 async function renderChatView(main) {
@@ -2488,7 +2493,7 @@ async function sendChat() {
   try {
     await api('/api/chat/send', {
       method: 'POST',
-      body: { text, attachments: payloadAttachments, ...(sticker ? { sticker } : {}) },
+      body: { text, attachments: payloadAttachments, ...(sticker ? { sticker } : {}), ...(seasonal.greeting() ? { season: seasonal.greeting() } : {}) },
       csrf: true,
     });
     if (!chatPushLive()) refreshHistory();     // otherwise the server pushes it (chat_message)
@@ -2986,8 +2991,8 @@ async function renderDashboard(main) {
           <button class="btn dashboard-chat" type="button" id="dash-chat">Open chat</button>
           <button class="btn" type="button" id="dash-task">New task</button>
           <button class="btn" type="button" id="dash-office">Office</button>
+        <div class="dash-tools"><button class="btn btn-sm" type="button" id="dash-art" hidden></button><button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button></div>
         </div>
-        <button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll" id="dash-scroll">
         <div class="cast" id="dash-cast" role="list" aria-label="Who is in the chat"></div>
@@ -3009,6 +3014,9 @@ async function renderDashboard(main) {
     greetWho(state.status);
   }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
+  if (_stopSeason) _stopSeason();          // the Refresh button re-renders without a teardown
+  const stopSeason = shell.holidayButton($('#dash-art'), () => shell.setHomeArt(main.querySelector('.dashboard-page > .page-header'), state.status?.chat_mode));
+  _stopSeason = stopSeason;
   drawCast();
   // Home's cards (web/home_summary.js); #dash-cast and #dash-activity move into them
   if (_home) _home.teardown();
@@ -3021,7 +3029,7 @@ async function renderDashboard(main) {
   if (state.status) home.update(state.status);
   {
     const prev = _pageTeardown;
-    _pageTeardown = () => { home.teardown(); if (_home === home) _home = null; if (prev) prev(); };
+    _pageTeardown = () => { stopSeason(); if (_stopSeason === stopSeason) _stopSeason = null; home.teardown(); if (_home === home) _home = null; if (prev) prev(); };
   }
 
   if (!state.isLocal) {
@@ -3055,7 +3063,7 @@ async function drawCast() {
     const n = document.createElement('div'); n.className = 'cast-name'; n.textContent = p.name;
     const t = document.createElement('div'); t.className = 'cast-sub'; t.textContent = sub;
     text.append(n, t);
-    b.append(personaAvatar(p), text);
+    b.append(seasonal.face(personaAvatar(p), p.builtin ? p.id : ''), text);
     b.addEventListener('click', onClick);
     return b;
   };
@@ -7421,6 +7429,7 @@ function settingsSaveRow(note) {
 function renderAppearanceTab(panel, data) {
   panel.replaceChildren(
     settingsGroup('Theme', null, [lumiUi.buildAppearanceCard()]),
+    settingsGroup('Seasonal looks', 'Holiday art and colours on top of your theme, on this browser only. Everything else stays where it is.', [buildSeasonalCard()]),
     settingsGroup('Clock, units and weather', null, [display.buildDisplayCard()]),
     settingsGroup('Region', null, [
       buildSettingsField({

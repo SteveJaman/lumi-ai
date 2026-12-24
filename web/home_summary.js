@@ -11,6 +11,7 @@
 import { mountFeeds, mountSteam, play } from './home_shelves.js';
 import { openTaskAt } from './tasks_page.js';
 import { appOn } from './optional_apps.js';
+import * as seasonal from './seasonal_manager.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -175,8 +176,8 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   function face(m) {
     if (!FACE[m.id]) return el('span', 'home-face', (m.name || '?').trim().charAt(0).toUpperCase());
     const i = el('img', 'home-face');
-    i.src = FACE[m.id]; i.alt = '';
-    return i;
+    i.alt = '';
+    return seasonal.face(i, m.id, FACE[m.id]);
   }
   function drawChats() {
     paintChats([chatRows, chatError, chatRows && chatRows.map((c) => ago(c.updated))], () => {
