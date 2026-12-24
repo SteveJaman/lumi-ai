@@ -22,9 +22,9 @@ def test_scene_loops_fits_every_screen_and_the_glass_falls_out():
 
 def test_only_the_scene_and_its_pictures_ship():
     assert sorted(p.name for p in (WEB / "chase").iterdir()) == [
-        "bay.webp", "chase.js", "climb.webp", "ending.js", "impact.webp", "lumi.webp", "lux.webp", "scene.js"]
+        "bay.webp", "chase.js", "climb.webp", "ending.js", "face.js", "impact.webp", "lumi.webp", "lux.webp", "scene.js"]
     imports = re.findall(r"from '([^']+)'", read("chase/chase.js") + read("chase/scene.js") + read("chase/ending.js"))
-    assert imports == ["./scene.js", "./ending.js", "./ending.js"]
+    assert imports == ["./scene.js", "./ending.js", "./ending.js", "./face.js", "./face.js"]
 
 
 def test_the_flower_is_gone_everywhere():

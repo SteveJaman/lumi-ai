@@ -3,6 +3,7 @@
 // fit() moves the camera for every other shape. `seconds` loops every 60 without a seam, `exit` is
 // seconds since the ending began (0 = still running), `room` the canvas pixels kept free at the bottom.
 import { SLAM_S, climb, cracks, drop, shake } from './ending.js';
+import { glassFaces } from './face.js';
 
 const CAST_W = 1160;                 // both runners at their widest gap, in stage units
 
@@ -143,8 +144,13 @@ function paint(ctx, images, seconds, exit=0, room=0) {
       const step=min(high*.93,tall-high*.78)         // a shorter screen: halos past the top, sleeves past the bottom
       const y0=900-tall+(tall-high-step)*.4
       ctx.drawImage(images.impact,iw*.487,0,iw*.513,ih,800-side/2,y0,side,high)
+      glassFaces(ctx,800-side/2-iw*.487*side/(iw*.513),y0,side/(iw*.513),1)
       ctx.drawImage(images.impact,0,0,iw*.505,ih,800-side/2,y0+step,side,high)
-    }else ctx.drawImage(images.impact,800-width/2,900-width/2,width,width/2)
+      glassFaces(ctx,800-side/2,y0+step,side/(iw*.505),-1)
+    }else{
+      ctx.drawImage(images.impact,800-width/2,900-width/2,width,width/2)
+      glassFaces(ctx,800-width/2,900-width/2,width/images.impact.width)
+    }
     const mid=900-450*to.ky                 // the middle of the screen: `hit` stands on its bottom edge
     for(let j=0;j<36;j++){
       const angle=tau*j/36

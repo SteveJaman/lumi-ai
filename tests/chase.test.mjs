@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const inline = (code) => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 const read = (name) => readFileSync(new URL(`../web/chase/${name}`, import.meta.url), 'utf8');
-const ending = inline(read('ending.js'));
+const faces = inline(read('face.js'));
+const ending = inline(read('ending.js').replace("'./face.js'", `'${faces}'`));
+const { mood } = await import(faces);
 const { END_S, SHATTER_S, SLAM_S, drop, hands, shake, shards } = await import(ending);
-const { fit, paint } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`)));
+const { fit, paint } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`).replace("'./face.js'", `'${faces}'`)));
 
 // A canvas that writes down every call and value it is given.
 function canvas(W, H) {
@@ -45,8 +47,8 @@ for (const [W, H] of [[1600, 900], [390, 844], [844, 390], [2560, 1080]]) {
   assert.ok(parts(1.3).includes('0,0') && parts(1.3).includes('950,0'), 'both heads');
   const sleeves = (x) => parts(x).filter((p) => p === '200,880' || p === '500,880').length;
   assert.equal(parts(1.3).filter((p) => p === '0,880').length, 4, 'four hands on the edge');
-  assert.equal(sleeves(.8), 0, 'no arms before anyone pulls up');
-  assert.equal(sleeves(2.4), 4, 'four arms holding them up');
+  assert.equal(sleeves(.8), 0, 'no cuffs before anyone pulls up');
+  assert.equal(sleeves(2.4), 4, 'an arm behind each hand once they are up');
   assert.ok(names(SLAM_S + .3).includes('impact') && !names(SLAM_S + .3).includes('climb'));
 }
 // all four hands take the edge before anyone pulls, and never let go: they shove with their shoulders
@@ -79,4 +81,10 @@ for (const [W, H, room] of [[1600, 900, 110], [1920, 1080, 110], [1280, 720, 110
     }
   }
 }
+// Faces: furious at first, a squeezed-shut wince for whoever is rammed, bared teeth for the last shove.
+const rams = [[1.7, -1], [2.05, 1], [2.5, -1]];
+assert.equal(mood(1.3, 1, rams)[0], 'shout'); assert.equal(mood(1.3, -1, rams)[0], 'shout');
+assert.equal(mood(1.78, 1, rams)[0], 'ouch'); assert.equal(mood(1.78, -1, rams)[0], 'shout');
+assert.equal(mood(2.12, -1, rams)[0], 'ouch'); assert.equal(mood(2.6, 1, rams)[0], 'rage');
+
 console.log('chase ok');

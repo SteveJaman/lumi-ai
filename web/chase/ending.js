@@ -2,13 +2,15 @@
 // bottom, their hands slap onto the screen's edge, they pull themselves up shoving each other,
 // fall against the glass, it cracks, and the pieces fall away to show the app.
 // Nothing here is random: the same x always draws the same picture.
+import { face, mood } from './face.js';
+
 export const SLAM_S = 2.92, SHATTER_S = 3.52, END_S = 4.3;
 const DROP_S = .5;
 
 // Where each part is on climb.webp: x, y, width, height. A bust is 1254 units wide and starts 130 down.
 const ART = {
   lux: [0, 0, 900, 745], lumi: [950, 0, 900, 745], haloLux: [0, 760, 388, 100], haloLumi: [400, 760, 388, 100],
-  hand: [0, 880, 157, 172], armLux: [200, 880, 253, 230], armLumi: [500, 880, 265, 264],
+  hand: [0, 880, 157, 172], cuffLux: [200, 880, 158, 103], cuffLumi: [500, 880, 208, 162],
 };
 const { sin, cos, PI, min, max, hypot, exp } = Math;
 const clamp = (v) => min(1, max(0, v));
@@ -26,7 +28,7 @@ const SHOVES = [[1.78, -1], [2.12, 1], [2.5, -1], [2.56, 1]];             // whe
 /** One sister at x: how far up she is (units of her picture showing), pushed aside, tilted, squashed. */
 function pose(x, who) {
   const late = who > 0 ? 0 : .1;
-  let up = 865 * spring((x - .9 - late) / .5) + 270 * ease((x - 1.32 - late) / .34) + 70 * ease((x - 2.3) / .5);
+  let up = 865 * spring((x - .9 - late) / .5) + 300 * ease((x - 1.32 - late) / .34) + 40 * ease((x - 2.3) / .5);
   let aside = 0, tilt = who * .03 * sin(x * 9 + who), squash = 0;
   const pull = bump(x, 1.5 + late, .16, .2);
   squash += .05 * pull;
@@ -35,7 +37,7 @@ function pose(x, who) {
     if (by === who) {
       // winds up away from her sister, then throws her shoulder in and stays leaning on her for a moment
       const wind = bump(x, at - .13, .12, .12), hit = bump(x, at, .1, last ? 9 : .26);
-      aside += who * (45 * wind - (last ? 32 : 150) * hit); tilt += who * (.07 * wind - (last ? .09 : .15) * hit); up += (last ? 10 : 45) * hit; continue;
+      aside += who * (45 * wind - (last ? 32 : 150) * hit); tilt += who * (.07 * wind - (last ? .08 : .11) * hit); up += (last ? 5 : 8) * hit; continue;
     }
     const hit = x < at ? 0 : exp(-(x - at) * (last ? 9 : 5.5)) * cos((x - at) * 9);
     aside += who * (last ? 20 : 170) * hit; tilt += who * (last ? .05 : .2) * hit; up -= (last ? 20 : 190) * hit; squash += .09 * hit;
@@ -78,24 +80,22 @@ function rim(ctx, x, half) {
 
 const CLOTH = { '-1': ['#43363f', '#2b222b', '#1b141c', '#160812'], 1: ['#fbf9ff', '#e9e5f6', '#c3bfe2', '#243060'] };   // light, middle, dark, line
 
-/** Her arm, standing on the hand that holds the edge: painted cuff and forearm, elbow up and out, and the upper arm
-    from the elbow back to her shoulder. It rises from behind the rim as she pulls up (`lift` 0 to 1) and leans with her. */
-function sleeve(ctx, images, who, side, shoulder, wrist, lift, lean) {
+/** Her arm, reaching from under her jacket to the hand on the edge. It is drawn behind her, so at rest her own painted
+    sleeve and hair cover it and it only shows when she stretches; the rim hides it while her shoulders are still below. */
+function reach(ctx, images, who, side, shoulder, wrist, lift) {
   if (lift < .02) return;
-  const lux = who < 0, [w, h, cx, cy, ex, ey] = lux ? [278, 253, 193, 226, 117, 96] : [270, 269, 205, 246, 108, 102], z = 1.06, c = CLOTH[who];
-  const x0 = wrist[0], y0 = wrist[1] + 270 * (1 - lift), lx = -side * z * (ex - cx), ly = z * (ey - cy);
-  const e = [x0 + lx * cos(lean) - ly * sin(lean), y0 + lx * sin(lean) + ly * cos(lean)], s = [shoulder[0], shoulder[1] + 60], R = 122, r = 84;
-  const a = Math.atan2(s[1] - e[1], s[0] - e[0]), t = Math.acos(clamp((R - r) / max(R - r + 1, hypot(s[0] - e[0], s[1] - e[1]))));
-  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(e[0], e[1], R, a + t, a - t + 2 * PI); ctx.arc(s[0], s[1], r, a - t, a + t); ctx.closePath();
-  const g = ctx.createRadialGradient(e[0] + side * 25, e[1] - 50, 20, e[0], e[1], 250);
-  g.addColorStop(0, c[0]); g.addColorStop(.45, c[1]); g.addColorStop(1, c[2]);
+  const lux = who < 0, c = CLOTH[who], [w, h] = lux ? [138, 90] : [146, 114], wy = wrist[1] + 200 * (1 - lift);
+  const dx = wrist[0] - shoulder[0], dy = wy - shoulder[1], far = max(1, hypot(dx, dy)), a = Math.atan2(dy, dx), under = dx < 0 ? -1 : 1;
+  ctx.save(); ctx.translate(wrist[0], wy); ctx.rotate(a); ctx.lineJoin = 'round';                                   // x runs along the arm, 0 is the wrist
+  const end = -h + 16, back = min(-far, end - 40), mid = (end + back) / 2;
+  ctx.beginPath(); ctx.moveTo(back, -78 * under); ctx.quadraticCurveTo(mid, -92 * under, end, -60 * under); ctx.lineTo(end, 60 * under); ctx.quadraticCurveTo(mid, 84 * under, back, 88 * under); ctx.closePath();
+  const g = ctx.createLinearGradient(0, -85 * under, 0, 85 * under); g.addColorStop(0, c[0]); g.addColorStop(.45, c[1]); g.addColorStop(1, c[2]);
   ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = c[3]; ctx.lineWidth = 6; ctx.stroke();
-  ctx.clip(); ctx.globalAlpha = .55; ctx.lineWidth = 4; ctx.beginPath();                                     // folds in the crook of the arm
-  for (const [i, l] of [[.3, 60], [.52, 78]]) { const px = e[0] + (s[0] - e[0]) * i - side * 66, py = e[1] + (s[1] - e[1]) * i + 40; ctx.moveTo(px, py); ctx.quadraticCurveTo(px + side * l * .5, py - 16, px + side * l, py - 48); }
-  ctx.stroke(); ctx.restore();
-  ctx.save(); ctx.translate(x0, y0); ctx.rotate(lean); ctx.scale(-side * z, z);
-  art(ctx, images, lux ? 'armLux' : 'armLumi', -cx, -cy, w, h); ctx.restore();
+  ctx.save(); ctx.clip(); ctx.fillStyle = c[2]; ctx.globalAlpha = .7;                                               // cloth gathers above the cuff
+  for (const [y, l] of [[-34, 70], [4, 96], [38, 60]]) { ctx.beginPath(); ctx.moveTo(end, (y - 11) * under); ctx.quadraticCurveTo(end - l * .5, (y - 4) * under, end - l, (y - 12) * under); ctx.quadraticCurveTo(end - l * .4, (y + 8) * under, end, (y + 11) * under); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  ctx.rotate(-PI / 2); ctx.scale(-side, 1); art(ctx, images, lux ? 'cuffLux' : 'cuffLumi', -w / 2 + (lux ? 0 : -6), -h, w, h);
+  ctx.restore();
 }
 
 /** Which hands hold the edge at x, and how firmly each has landed (0 to 1). They never let go: the shoving is all shoulders. */
@@ -122,16 +122,17 @@ export function climb(ctx, images, x, W, H) {
   const first = x < 2.0 ? 1 : -1;                         // whoever was just shoved is behind
   for (const who of [first, -first]) {
     const p = poses[who], n = who > 0 ? 'Lumi' : 'Lux';
+    for (const h of held) if (h.who === who) {
+      const [hx, hy] = spot(h); reach(ctx, images, who, h.side, place(who, 627 + h.side * 205, 1030), [hx - h.side * 34, hy - 44], ease((p.up - 900) / 200));
+    }
     if (p.up > 0) {
     ctx.save(); ctx.translate(who * (apart - near) + p.aside, 1168 - p.up); ctx.rotate(p.tilt); ctx.scale(1 + p.squash, 1 - p.squash);
     // her halo trails half a beat behind
     const back = pose(x - .05, who); ctx.save(); ctx.translate((back.aside - p.aside) * .7, (p.up - back.up) * .35); ctx.rotate((back.tilt - p.tilt) * .8);
     art(ctx, images, 'halo' + n, -267, 60 - 1168, 540, 140); ctx.restore();
     art(ctx, images, who > 0 ? 'lumi' : 'lux', -627, 130 - 1168, 1254, 1038);
+    ctx.translate(who > 0 ? 10 : 7, 668 - 1168); face(ctx, who, ...mood(x, who, SHOVES));
     ctx.restore();
-    }
-    for (const h of held) if (h.who === who) {
-      const [hx, hy] = spot(h); sleeve(ctx, images, who, h.side, place(who, 627 + h.side * 225, 1085), [hx, hy - 34], ease((p.up - 800) / 330), p.aside / 520 + p.tilt * .5);
     }
     if (x > 1.12) {                                      // both fuming
       const [mx, my] = place(who, who > 0 ? 1105 : 150, 330), beat = 1 + .16 * sin(x * 26 + who);
