@@ -16,17 +16,29 @@ things up herself, and she has skimmed today's headlines.
    Small talk and questions about Lumi or you ("what's your favorite game?", "what did I eat?")
    stay hers to answer.
 2. `lookup()` runs while the router picks a model, so it adds little or no wait:
-   - **Wikipedia**: a search, then the article summary. Used for named things.
-   - **Bing**: the plain results page over HTTPS (about 0.3 s). If those results don't
-     mention the question's main words, it falls back to Lumi's headless Firefox search
-     (`modules/web_search.py`).
-   - **wttr.in**: weather questions.
+   Named things go to the encyclopedia, anything recent to web search, weather questions to the weather.
 
    A turn waits at most `LUMI_LOOKUP_BUDGET_S` (6 s). A slower source is dropped for that
    turn, and its result is cached for 15 minutes for the follow-up.
 3. The results go into that turn's system prompt as a `LIVE LOOKUP` block, marked as data
    and not instructions. She's told to answer from them casually, and to say she couldn't
    find it rather than guess.
+
+## One place for every lookup
+
+`modules/retrieval.py` does all of Lumi's looking up: chat, the `web_search` tool, the researcher, headlines and the
+Robinhood page's news. `find(kind, query)` tries that kind's sources in order, moves on when one fails or finds nothing,
+keeps answers for 15 minutes, and says who answered and what failed.
+
+| Kind | Sources, in order |
+|---|---|
+| `web` | Bing's plain results page (about 0.3 s), then Lumi's own browser (3-6 s). The `web_search` tool starts with the browser, so you can watch |
+| `encyclopedia` | Wikipedia |
+| `weather` | wttr.in, then Open-Meteo. With no place named, your city from Settings |
+| `news` | Google News |
+
+To change the order or leave one out, write `data/tasks/lookup_providers.json`, for example
+`{"web": ["browser"], "weather": ["open_meteo", "wttr"]}`. A new source is one function with `@provider(kind, id, label)`.
 
 ## Today's headlines
 
@@ -49,5 +61,5 @@ turns them back on with fake sources.
 
 ## Privacy
 
-What you ask goes to Wikipedia, Bing or wttr.in as a search, with no account, cookies or
+What you ask goes to Wikipedia, Bing, wttr.in or Open-Meteo as a search, with no account, cookies or
 sign-in. The headlines feed gets nothing from you.

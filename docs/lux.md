@@ -10,8 +10,8 @@ becomes your name). Lumi's side of it is the "Little Sister" note in `config/lum
 The switch above the chat (**Lumi / Duo / Lux**, also on Lumi Island's chat tab) decides who
 is there. In **Duo**:
 
-- You message them both; Lumi answers, Lux answers after her, and about half the time Lumi
-  comes back once more.
+- You message them both and Lumi usually answers first. After that nobody takes turns: whoever has something to say
+  says it, or it goes quiet ([conversation.md](conversation.md)).
 - **Name one of them** anywhere in your message ("lux, rate my code", "I love Lumi's hair") and
   only she answers: no chime-in, no comeback, and the other one doesn't fill the next minute's
   quiet.
@@ -25,54 +25,29 @@ is there. In **Duo**:
   gave you?" is answered by Lux, not by Lumi's draft. Duo then picks who answers as above.
 - Speech recognition is told their names (`modules/stt_names.py`), so "Lumi and Lux" isn't
   heard as "okay, let me".
-- **Let them talk** (or `!duo <topic>`) has the two of them go back and forth for six lines.
-  Speaking or typing cuts in; `!duo stop` ends it.
+- **Let them talk** (or `!duo <topic>`, `!duo 30m <topic>`) starts a longer talk between them, 10 minutes unless you
+  change it. Speak or type and you're in it; they pick it up again afterwards. `!duo stop` ends it.
 
 While either of them is writing a line, the web chat's typing bubble shows her name, avatar and
 colours (Lux's on her turns, including her interjections), not always Lumi's.
 
-Each has her own name, avatar colour and bubble, and speaks in her own voice (pick Lux's
-beside the switch), one after the other. Every extra line is one short call on the model already
-loaded. `!duo` is host only. Code: `modules/duo.py`.
+Each has her own name, avatar colour and bubble, and speaks in her own voice (pick Lux's beside the switch). `!duo` is
+host only. Code: `modules/duo.py`, `modules/director.py`.
 
-## Pacing: snipes, speeches and who waits
+## Pacing
 
-Duo lines aren't all the same length any more (`modules/room_manager.py`). Before each line the
-room picks a turn type:
+How a line is said (`modules/room_manager.py`):
 
-| Type | Length | When |
-|---|---|---|
-| Snipe | one sentence | the room is heated (insults, "no, you", quick short lines), or right after the other one's speech, to answer its ending |
-| Monologue | three to six sentences | two lines left in a `!duo` talk and no speech in the last minute; Lumi's own long answers (a story, an explanation) count too |
-| Reply | one or two sentences | the line before was a question for her |
-| Backchannel | one to three words | 30% of the rest ("mm", "ugh, fine") |
+| Type | Length |
+|---|---|
+| Snipe | one sentence, up to 35 words |
+| Reply | one to three sentences, up to 60 words |
+| Monologue | three to six sentences, spoken as it's written |
+| Backchannel | one to three words, often over the other one's voice |
 
-The room also keeps a pace. After a monologue it's **reflective**: the next one waits until the
-speech has been spoken to the end, and Lumi takes 500-800 ms before answering you. Three snipes
-in a row make it **rapid**: the next snipe is written while the last is still being spoken. A
-line written over the other one's voice like that makes it **chaotic**. A Duo monologue streams:
-each sentence is spoken as soon as it's written, and the other one hears the first sentence at
-once. Lux never waits before answering you.
-
-Turn types are guided more than policed. A snipe is "one quick, snarky sentence" (35 words at
-most), a reply 1-3 sentences (60 words), a monologue up to six sentences (180 words). A
-monologue that comes back as a single sentence is sent back once ("Your response was too
-short…") and the extra sentences are added and spoken; in the stream room a reply under five
-words is asked once for a little more. Anything longer stands: concise is fine. A line that
-repeats one just said (the small model parrots her sister) is asked for again once, then
-dropped;
-that goes for Lumi's own answer to a story or explanation too, and a refusal still counts as her
-monologue, so Lux still snipes its ending. A snipe that's only filler ("Sure, sure sure.") is asked
-for again. When one sister takes a shot at the other (aimed at her, or naming her), or you set
-them against each other ("Lux, you're way better than Lumi"), the other one gets one snipe back
-before it's your turn again: up to three clap-backs per message from you
-(`room_manager.CLAPBACKS`), so they can trade a couple of snipes each.
-
-Each line is also aimed at someone, shown to the model as `[Target: User]`, `[Target: Lumi]` or
-`[Target: Lux]`: you right after you speak (and then she must answer you herself, never hand your request to her sister); after Lumi, Lux snipes at her (60%) or turns to you.
-
-The reply delays are `skip_threshold_ms` in the `## Duo Pacing` section of `LUMI.md` (500-800)
-and `LUX.md` (0). That section is left out of Lux's prompt.
+Who speaks and why is the director's part ([conversation.md](conversation.md)). `skip_threshold_ms` in the `## Duo Pacing`
+section of `LUMI.md` and `LUX.md` sets how long each waits before answering you. A shot at the other sister can be
+answered, at most three times per message from you (`room_manager.CLAPBACKS`).
 
 ## Who said what
 
@@ -80,17 +55,15 @@ With three of you in one chat, every line is attributed before either sister see
 (`duo.attributed`): who said it (you, Lumi or Lux) and who it was for. Duo lines keep their
 target on the chat entry (`to`). Your messages are read for a name (only Lux's is to her, only
 Lumi's to her; no name in Duo is to both of them). Lumi's own replies are to you. Each sister
-sees the last four lines, each starting with who said it, plus a note on who spoke last and the
+sees the last eight lines, each starting with who said it, plus a note on who spoke last and the
 line she should build on:
 
     [Anthony]: what are you two arguing about?
     [Lumi]: A technical discussion.
     [Lux]: she's lying, she's bored.
 
-Her prompt says who she is ("You are Lumi. You are talking to your sister Lux and the user
-Anthony ..."). Only one of them is active at a time: a turn lock is held from writing a line
-until it has been spoken (`[Duo] Lock acquired by Lumi` / `released`), and the urge to speak
-doesn't build meanwhile.
+Her prompt says who she is, and that Lumi is the older sister. One of them has the floor at a time
+(`[Duo] Lock acquired by Lumi` / `released`), but the other can be writing her answer meanwhile.
 
 She also gets a note on who spoke last and to whom ("The last line was said by Lux, to you.
 Lux said it, not Anthony"). In Lumi's own replies, Lux's lines read "(Lux, your little sister,
@@ -101,16 +74,8 @@ not Anthony, said to you: ...)" and yours "(Anthony, to Lux:) ...".
 In Duo they act like two streamers with one viewer (you). It's on by default;
 `LUMI_DUO_STREAM=0` turns it off and Duo goes back to a line or two after each reply.
 
-- **Exchanges, Neuro-and-Evil sized.** After your message Lumi answers and Lux may jump in,
-  then they bounce off each other. A shot at the other sister always gets answered (up to
-  three times); otherwise each line past the second has a 70% chance of another. Five lines
-  without you at most, the last a punchline aimed at you, then they wait.
-- **A hidden counter and cooldowns.** At most 8 extra lines (Lux chiming in, comebacks, dead
-  air) in any minute. After Lux has said something, she doesn't chime in on Lumi's next reply
-  for 15 seconds, so quick messages from you get Lumi alone. Every line waits for the last one
-  to be spoken to the end, then a 1-2 second beat: nobody talks over anybody. None of this is
-  shown to the model or in the chat (`room_manager.MAX_LINES_PER_MIN`, `CHIME_COOLDOWN_S`,
-  `LINE_GAP_S`).
+- **After your message** they carry on for a while: up to 8 lines without you on normal initiative (2 when off, 4 low,
+  14 high), then they leave you the floor. The Duo menu above the chat sets it.
 - **Dead air.** Twenty seconds without anyone talking and one of them starts, about what just
   happened or a new topic, and the other may answer. After a wound-down exchange the wait is a
   minute. If you ignore two in a row, they wait for you.

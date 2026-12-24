@@ -172,12 +172,8 @@ def start_job(text: str) -> Dict[str, Any]:
 
 def jobs(n: int = 12) -> List[Dict[str, Any]]:
     """The team's latest runs, newest first."""
-    try:
-        rows = [t for t in _agent().store.list(60) if t.get("kind") == "team"][:n]
-    except CodingError:
-        return []
-    return [{"id": t["id"], "goal": str(t["goal"])[:200], "status": t["status"], "chat": t.get("chat_id"),
-             "finished": t.get("finished") or t.get("started") or t.get("created")} for t in rows]
+    from modules import agents
+    return [{**r, "goal": str(r["goal"])[:200], "finished": r["finished"] or r["started"]} for r in agents.runs(n, ("team",))]
 
 
 def status() -> Dict[str, Any]:

@@ -1015,7 +1015,9 @@ def snapshot(agent: Optional[DuetAgent] = None, task_id: Optional[int] = None) -
     tasks = agent.store.list(20)
     pick = task_id or agent.current or (tasks[0]["id"] if tasks else None)
     sel = agent.store.get(pick) if pick else None
+    from modules import agents
     out = {"enabled": True, "tasks": [_public(t) for t in tasks], "current": agent.current,
+           "chat_runs": agents.chat_runs(12),                  # agent mode's runs, from the chat
            "takeover": agent.takeover, "paused": sorted(agent._paused), "selected": None,
            "rules": agent.store.rules(), "read_only": sorted(READ_ONLY)}
     if sel:
@@ -1060,6 +1062,9 @@ def act(data: dict, agent: Optional[DuetAgent] = None) -> tuple:
         except ValueError as e:
             return False, str(e)
         return True, f"{tool}: {decide(tool, agent.store.rules())}."
+    if str(data.get("id") or "").startswith("run:"):
+        from modules import agents
+        return agents.act(data["id"], action, str(data.get("text") or ""))
     try:
         tid = int(data.get("id"))
     except (TypeError, ValueError):

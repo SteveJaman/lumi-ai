@@ -1,0 +1,89 @@
+# How Lumi and Lux talk
+
+One engine runs their conversation everywhere: typing, voice, calls, Discord, games, karaoke, watching your screen.
+Each integration only adds what it saw or heard; none has its own way of making them talk.
+
+```
+ you (chat, voice)   screen, games, music, finished jobs
+        │                      │
+        │              modules/perception.py     one shared list; each sister has her own taste
+        ▼                      ▼
+ modules/director.py   after every line, both sisters bid to speak, and so does silence
+        │ who, and what she's after (answer, disagree, tease, bring something up, drop it...)
+        ▼
+ modules/duo.py say    her own prompt, memories, feelings and view of the scene → the words are hers
+        │                      ▲ the next line is prepared while this one is being spoken
+        ▼                      │
+ modules/tts.py  ──►  modules/heard.py    what was actually said out loud
+```
+
+## Nobody takes turns
+
+After each line `director.bid` scores both sisters: was she asked or teased, does the subject or something on screen
+interest her, how long has she been quiet, did she just talk, how does she feel about her sister. `quiet_bid` scores
+saying nothing. The highest wins. So one may carry on, the other may jump in, or it may go quiet.
+
+The winner picks an intention (`director.KINDS`). The two have different odds: Lux disagrees, schemes and teases more,
+Lumi builds, asks and concedes more. When a fight has gone on, either can let it go. The director never writes a line.
+
+A new subject comes from her own interests, a note from her curiosity reading, a headline, or something the two left
+open. `data/tasks/duo_topics.json` remembers used ones for days. When the subject changes, the old lines are left out of
+her prompt, because a small model keeps dragging the old jokes along.
+
+## Listening while talking
+
+While one sister's voice plays, the other already has the text. She can prepare her answer, make a short sound over the
+top ("mm.", a laugh), or cut in when she's heated and was the one aimed at. If she cuts in, she only knows the sentences
+that were really spoken, and the cut-off line is trimmed in the chat to what you heard.
+
+A prepared line is thrown away when you speak, the subject changes, or something new happens on screen. Every line
+carries the speech epoch it was made in (`signals.speech_epoch`), so an old one can't play late.
+
+## You can join any time
+
+Your message goes to whoever you name, or to both. The scene (subject, stances, jokes, loose ends) outlives your
+message, so they pick up again afterwards instead of starting over.
+
+## What stops them repeating themselves
+
+Before a line is spoken, code checks it: a phrase borrowed from her sister, her own words again (against the last 160
+lines), a question tossed straight back, a made-up memory, a sentence that trails off, "You're right" for the third time.
+Each problem is sent back once with what to change. Her rejected draft isn't shown to her again, since she'd write the same
+one. If that fails, the good part is kept or she says nothing. Words used too often lately are listed as worn out. Nine
+empty tries in a row end the talk.
+
+## The three layers
+
+| Layer | What it does | Runs on |
+|---|---|---|
+| Reflex | stop on "wait" or "stop", drop stale speech, who was named, pacing, repeats | plain code |
+| Reactive | is that speech (Silero VAD), are you done (`duplex.trails_off`), is that her own echo, is it for Lumi or Lux (`qwen2.5:1.5b`), did the screen change (image hash) | CPU or a small resident model |
+| Cognitive | what to say, looking closely at a picture | `qwen3:8b` for Duo (the `Duo` role in `LUMI.md`), the vision model |
+
+Bigger models only run when the layer below says it's worth it: a screen change below the threshold never reaches the
+vision model.
+
+## What they can see
+
+`modules/perception.py` captures nothing. Whatever is already switched on (the screen sampler, a look you asked for, game
+events, the song playing, a finished job) notes what it saw. Notes expire and are never written to disk. Each sister is
+told how long ago it was, that it's all she has seen, and that it happened to you, not to her.
+
+## Memory
+
+Private memories stay in each sister's own collection and are never read for the other. Facts about you are shared only
+after you approve the card. Shared gags, grudges and promises keep one view per sister. In a talk, memories are looked up only
+when you've just spoken or when she wants to bring something up, so they don't crowd every line. See [lux.md](lux.md).
+
+## Controls
+
+| Control | Where |
+|---|---|
+| How often they start by themselves: off, low, normal, high | the **Duo** menu above the chat, `!duo initiative low` |
+| How long "Let them talk" runs: 1 to 180 minutes | the same menu, `!duo 30m <topic>` |
+| Stop | the same menu, `!duo stop`, or just talk |
+| No unprompted talk at all | `LUMI_DUO_STREAM=0` |
+
+Settings are in `data/tasks/duo_settings.json`. `scripts/duo_eval.py --minutes 5` runs a test talk with a stand-in voice
+and host and measures it. Results: [conversation-evaluation.md](conversation-evaluation.md). Where the ideas come from:
+[neuro-research.md](neuro-research.md).

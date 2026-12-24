@@ -8,6 +8,7 @@ its `## Model` tiers.
 | Category | Role | Model | keep_alive |
 |---|---|---|---|
 | CASUAL | Mouth | `qwen2.5:7b-instruct` (the same model as the Researcher, so one copy in VRAM; it keeps to the facts better than the old role-play model, `gurubot/TopicalStorm-uncensored`, which made up an office life) | 10m |
+| (Duo) | Duo | `qwen3:8b`, thinking off: Lumi and Lux talking to each other, and casual replies while Duo is on. It kept to the subject better than `qwen2.5:7b` and `qwen3.5:9b` in our test talks | 10m |
 | RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
 | REASONING | Professor | `qwen3:14b` (thinking on; 9.3 GB, spills a little to RAM) | 5m |
 | REASONING in a full-screen game | Professor in a game | `qwen3:8b` (fits beside a game; [performance.md](performance.md)) | 30s |

@@ -1193,7 +1193,9 @@ the listener is reachable on the tailnet only (never `0.0.0.0`), a browser
 | `persona_editor.py` | Comment-preserving YAML round-trip |
 | `tts.py` | Fish Audio HTTP client, per-language references |
 | `mic_input.py`, `duplex.py` | Microphone with VAD, barge-in, split-speech holding, hotkey mute; the turn-taking rules |
-| `shadow.py`, `duo.py` | Lux, and the two of them taking turns in one chat |
+| `shadow.py`, `duo.py`, `director.py`, `perception.py` | Lux, and the two of them talking in one chat: who speaks and why, and what they both notice ([conversation.md](conversation.md)) |
+| `retrieval.py` | Every online lookup, with fallbacks, a cache and sources |
+| `agents.py`, `coding.py`, `optional_apps.py` | One list of agent runs, the Code page, the switches for optional apps |
 | `autonomy.py`, `persona_state.py`, `live_events.py`, `prosody.py` | Each sister's state file (goals, mood, how she feels about her sister), game and chat events filtered through it, and Lux's `## Prosody` pacing; no model calls (`LUMI_TOM=0` off) |
 | `turn_log.py` | `[Turn]` timing lines for split speech and barge-in (`LUMI_TURN_LOG=0` off) |
 | `karaoke.py`, `singing.py` | Songs with synced lyrics; re-singing a song in a voice sample (a separate environment) |

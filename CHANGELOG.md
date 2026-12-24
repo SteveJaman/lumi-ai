@@ -7,6 +7,17 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Added
+- Lumi and Lux decide for themselves when to speak. After every line both of them, and silence, bid for the next moment
+  (`modules/director.py`), so there is no fixed order. Each prepares her answer while the other is speaking, can cut in or
+  make a sound over the top, and drops what she prepared when you speak or something happens.
+- They share what they notice on your screen, in games and in music (`modules/perception.py`), and react to it differently.
+- Long talks: `!duo 30m <topic>` or the new Duo menu above the chat, up to 3 hours. Join and leave without them starting
+  over, and set how often they start by themselves.
+- A **Code** page in place of the Claude and Codex pages, with Lumi's agents, your uncommitted changes, reviews by Claude or
+  Codex, and a terminal that shows you a card before each command.
+- Switches for the apps not everyone uses, on Connections. One that isn't set up stays hidden, with its tools.
+- The Tasks page also lists runs you started in agent mode, with Pause, Cancel and Steer.
+- `scripts/duo_eval.py` runs and measures a test talk.
 - An illustrated office on the Office page and in the Island: Lumi or Lux at the lead desk (both in Duo) and helper
   robots for the other agents, with poses that follow what they're really doing. The pixel office is one click away and
   is used if the new art can't load. `scripts/build_office_art.py` rebuilds the art.
@@ -19,7 +30,15 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Fog, a tenth theme: a quiet, misty morning in soft grey-blue. Written by Lumi's own agent team.
 
 ### Changed
+- Every web search, encyclopedia, weather and news lookup goes through `modules/retrieval.py`: a second source when one
+  fails, one cache, and the source named. Weather with no place named uses your city from Settings, not a fixed one.
+- Duo talks on `qwen3:8b` (the `Duo` role in `LUMI.md`).
+- An agent team runs up to two looking-up steps at once when neither needs the other.
 - The office respects reduced motion, and approval cards always stay whole and in view.
+
+### Removed
+- Placing Robinhood orders. The page is read only: portfolio, scanner and research stay.
+- Eight modules nothing used any more, and 22 unused functions ([the list](docs/v1.9.md)).
 
 ### Fixed
 - The agent team stops going in circles: its agents use the model's whole window instead of half of it, get a file again

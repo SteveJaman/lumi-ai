@@ -39,6 +39,9 @@ While a task drives her browser by itself, every request that isn't a read (`POS
 Island tab say "Read-only: no forms can be sent". Take over lifts it until you hand back; it's off
 when no task is running.
 
+Runs you started from the chat in agent mode are listed there too, with the same Pause, Cancel and Steer
+(`modules/agents.py`). There is one agent engine, `modules/harness/`; agent mode, background tasks and teams are ways into it.
+
 ## What she can and can't do
 
 A background task only gets read-only tools: web search, her own browser (open a page, read it,
@@ -64,7 +67,8 @@ so in her result.
 
 A task waits while **Gaming Mode** is on and while she's answering you, so it never competes with
 you or a game for the GPU. It uses the daily model from `LUMI.md` (`qwen3.5:9b`) and lets it unload
-2 minutes after its last step. Tasks run one at a time. A task still running when Lumi stops starts
+2 minutes after its last step. Tasks run one at a time; inside a team, up to two looking-up steps that don't need each
+other run side by side, and anything that writes files runs alone. A task still running when Lumi stops starts
 over at the next boot. A task gets up to 40 steps and 30 minutes of work; time spent waiting
 (paused, Gaming Mode, Take over) doesn't count.
 

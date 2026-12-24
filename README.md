@@ -38,6 +38,14 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### Coming in 1.9
+
+- **They talk like two people.** Lumi and Lux each decide when they have something to say, listen while the other speaks,
+  notice what happens on your screen and in your games, and pick up again after you join in. [How it works](docs/conversation.md).
+- **One Code page.** Claude, Codex and Lumi's own agents, with your changes, a review button and a terminal beside them.
+- **Less in the way.** Steam, Minecraft, karaoke, stream chat, Holodex, music tools, Jobs and Robinhood have a switch each,
+  and stay hidden until you use them. Robinhood is read only again. [What changed](docs/v1.9.md).
+
 ### New in 1.8.0
 
 - **She can code.** Lumi edits files and runs commands in her own folder, and shows you each change before she makes it.
@@ -244,7 +252,7 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 - [x] Her own headless browser, files and allowlisted commands
 - [x] Calendar, Gmail, Spotify, timers, class links
 - [x] Job tracker that follows your applications (never submits)
-- [x] Robinhood page: Lumi only reads; you can place stock orders yourself (off by default)
+- [x] Robinhood page: your portfolio and stock research, read only
 - [x] Minecraft bot, external SDK for your own plugins
 - [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
 - [x] Background tasks while you're away, and a daily brief
@@ -356,7 +364,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 | `!state` | Her mood, traits and current frame |
 | `!voice [name]` | Switch her voice |
 | `!lux_on` / `!lux_off` | Swap to Lux and back |
-| `!duo <topic>` / `!duo stop` | Lumi and Lux talk between themselves |
+| `!duo <topic>` / `!duo 30m <topic>` / `!duo stop` | Lumi and Lux talk between themselves; join in any time |
 | `!karaoke [song]` / `!karaoke stop` | List songs, sing one, stop |
 | `!karaoke voice <file>` / `!karaoke add <file>` | Give a voice sample, then a song to re-sing in it |
 | `!stream_on twitch:<channel>` / `!stream_off` | Streamer Mode |

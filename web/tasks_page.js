@@ -58,7 +58,7 @@ const CSS = `
 @media (max-width: 1000px) { .dt { grid-template-columns:1fr; } }
 `;
 
-const STATUS_WORD = { queued: 'Queued', running: 'Working', paused: 'Paused', done: 'Done', failed: 'Stopped', cancelled: 'Cancelled' };
+const STATUS_WORD = { queued: 'Queued', running: 'Working', paused: 'Paused', done: 'Done', failed: 'Stopped', stopped: 'Stopped', cancelled: 'Cancelled' };
 const RULE_TOOLS = ['web_search', 'browse_url', 'browser_read', 'browser_scroll', 'browser_back', 'recall_memory',
   'search_library', 'save_report', 'write_file', 'run_command', 'send_email'];
 
@@ -174,6 +174,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
 
   // ── state ──
   let selected = null;          // task id picked in the list (null: the running one)
+  let run = null;               // an agent-mode run picked instead ("run:...")
   let snap = null;
   let stopped = false;
   let stateTimer = null, frameTimer = null;
@@ -201,18 +202,45 @@ export async function renderTasksPage(main, { api, setTeardown }) {
 
   function renderList() {
     list.innerHTML = '';
-    if (!snap.tasks.length) { list.append(el('div', 'dt-sub', 'Nothing yet. Give her a task above.')); return; }
+    const chat = snap.chat_runs || [];
+    if (!snap.tasks.length && !chat.length) { list.append(el('div', 'dt-sub', 'Nothing yet. Give her a task above.')); return; }
     const sel = snap.selected && snap.selected.id;
     for (const t of snap.tasks) {
       const b = el('button', 'dt-item' + (t.id === sel ? ' sel' : ''));
       b.append(el('span', 'dt-pill ' + t.status, STATUS_WORD[t.status] || t.status), el('span', 'g', `#${t.id} ${t.goal}`));
       b.title = t.goal;
-      b.addEventListener('click', () => { selected = t.id; refresh(); });
+      b.addEventListener('click', () => { selected = t.id; run = null; refresh(); });
+      if (run) b.classList.remove('sel');
+      list.append(b);
+    }
+    if (chat.length) list.append(el('div', 'dt-sub', 'From the chat, in agent mode'));
+    for (const r of chat) {
+      const b = el('button', 'dt-item' + (r.ref === run ? ' sel' : ''));
+      b.append(el('span', 'dt-pill ' + r.status, STATUS_WORD[r.status] || r.status), el('span', 'g', r.goal));
+      b.title = r.goal;
+      b.addEventListener('click', () => { run = r.ref; refresh(); });
       list.append(b);
     }
   }
 
+  function renderRun(r) {
+    goalEl.textContent = r.goal;
+    subEl.textContent = [STATUS_WORD[r.status] || r.status, `started ${clock(r.started)}`, r.finished && `finished ${clock(r.finished)}`,
+      `${r.steps} step${r.steps === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+    ctl.style.display = '';
+    takeBtn.style.display = 'none';
+    pauseBtn.textContent = 'Pause';
+    pauseBtn.style.display = r.can.includes('pause') ? '' : 'none';
+    cancelBtn.style.display = r.can.includes('cancel') ? '' : 'none';
+    steer.style.display = r.can.includes('steer') ? '' : 'none';
+    resultCard.style.display = r.result ? '' : 'none';
+    result.textContent = r.result;
+    steps.replaceChildren(el('div', 'dt-sub', 'The steps of a run from the chat are in its activity card there.'));
+  }
+
   function renderTask() {
+    const picked = run && (snap.chat_runs || []).find((r) => r.ref === run);
+    if (picked) { renderRun(picked); return; }
     const t = snap.selected;
     const mine = t && snap.takeover === t.id;
     ctl.style.display = steer.style.display = t ? '' : 'none';
@@ -336,16 +364,14 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   addBtn.addEventListener('click', async () => {
     const text = goal.value.trim();
     if (!text) return;
-    if (await doAction({ action: 'add', text }, addBtn, addMsg)) { goal.value = ''; selected = null; }
+    if (await doAction({ action: 'add', text }, addBtn, addMsg)) { goal.value = ''; selected = null; run = null; }
   });
   goal.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addBtn.click(); });
   pauseBtn.addEventListener('click', () => {
-    const t = snap.selected;
-    doAction({ action: pauseBtn.textContent === 'Resume' ? 'resume' : 'pause', id: t.id }, pauseBtn);
+    doAction({ action: pauseBtn.textContent === 'Resume' ? 'resume' : 'pause', id: run || snap.selected.id }, pauseBtn);
   });
   cancelBtn.addEventListener('click', () => {
-    const t = snap.selected;
-    if (confirm(`Cancel task #${t.id}?`)) doAction({ action: 'cancel', id: t.id }, cancelBtn);
+    if (confirm(run ? 'Cancel this run?' : `Cancel task #${snap.selected.id}?`)) doAction({ action: 'cancel', id: run || snap.selected.id }, cancelBtn);
   });
   takeBtn.addEventListener('click', () => {
     const t = snap.selected;
@@ -353,7 +379,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   });
   const sendSteer = async () => {
     const text = steerIn.value.trim();
-    if (text && await doAction({ action: 'steer', id: snap.selected.id, text }, steerBtn)) steerIn.value = '';
+    if (text && await doAction({ action: 'steer', id: run || snap.selected.id, text }, steerBtn)) steerIn.value = '';
   };
   steerBtn.addEventListener('click', sendSteer);
   steerIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendSteer(); });

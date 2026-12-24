@@ -229,7 +229,9 @@ Everything else here is architectural.
 - Transcribed lyrics have mistakes. An `.lrc` beside the source song is used instead.
 - The result only sounds as good as the voice sample; a sung, clean sample works best.
 - Seed-VC is no longer maintained.
-- Duo banter on a small local model can repeat itself or mix up who said what.
+- Duo talk runs on an 8B local model. It can still circle a joke, misread a metaphor or answer beside the point; see
+  [conversation-evaluation.md](conversation-evaluation.md). With VTube Studio using most of the GPU a line takes about 3 seconds
+  to write, so quick back-and-forth depends on lines being prepared while the last one is spoken.
 - **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two
   voices talking over each other at once is out of scope for v1.2. Each avatar's mouth still
   moves only on her own lines.
