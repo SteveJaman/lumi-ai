@@ -14,6 +14,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Changed
 - One **Characters** page for Lumi, Lux and your own characters, in place of Personas, Profiles and Voice library. Old
   links and pins open the right tab.
+- Every page has a **Home** back button at its top left, the chat too.
 - The Lumi logo and name at the top of the sidebar open **Home**, and Lumi starts there. A page you open from Settings
   keeps Settings highlighted instead of Apps.
 - `!pc <task>` starts the task instead of filling in the form.

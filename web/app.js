@@ -341,6 +341,18 @@ function keepStripFirst(main) {
   });
   _stripObserver.observe(main, { childList: true });
 }
+/* Back to Home, first at the top of every other page (the chat has it in its own header). */
+function homeButton() {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'back-home';
+  b.title = 'Back to Home';
+  b.setAttribute('aria-label', 'Back to Home');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  b.append(Object.assign(document.createElement('span'), { textContent: 'Home' }));
+  b.addEventListener('click', () => navigate('dashboard'));
+  return b;
+}
 function mountSectionStrip(main) {
   _strip = null;
   const prim = primaryOf(state.view);
@@ -349,11 +361,12 @@ function mountSectionStrip(main) {
   if (state.view === 'chat') return;      // the chat fills the page and has its own Lumi / Duo / Lux bar
   const vis = visibleNav();          // in the destination's own order: its main page first
   const shown = PRIMARY_OWNS[prim].map(id => vis.find(n => n.id === id)).filter(n => n && !STRIP_HIDDEN.includes(n.id));
-  if (shown.length < 2) return;
+  if (state.view === 'dashboard') return;
   const strip = document.createElement('nav');
   strip.className = 'section-strip';
   strip.setAttribute('aria-label', `${PRIMARY_LABELS[prim] || prim} sections`);
-  for (const n of shown) {
+  strip.append(homeButton());
+  for (const n of shown.length > 1 ? shown : []) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'section-strip-item' + (n.id === state.view ? ' active' : '');
@@ -1762,6 +1775,7 @@ async function renderChatView(main) {
     state.history = visibleHistory(res.history);
   } catch {}
   renderChat();
+  $('#chat-head').prepend(homeButton());
   chats.mountHead($('#chat-head'), $('#chat-run'));
 
   startChatPolling();

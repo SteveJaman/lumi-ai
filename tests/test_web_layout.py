@@ -102,6 +102,14 @@ def test_a_page_opened_from_settings_keeps_settings_lit():
     assert "deps.viaSettings() ||" in side and "'active', !inSettings &&" in side
 
 
+def test_every_page_but_home_has_a_way_back_to_it():
+    app, chat = read("web", "app.js"), read("web", "chats.js")
+    strip = app[app.index("function mountSectionStrip("):app.index("const MOVED = {")]
+    assert "if (state.view === 'dashboard') return;" in strip and "strip.append(homeButton());" in strip
+    assert "$('#chat-head').prepend(homeButton());" in app and "head.querySelector('.back-home')" in chat
+    assert "navigate('dashboard')" in app[app.index("function homeButton("):app.index("function mountSectionStrip(")]
+
+
 def test_the_character_pages_are_one_and_old_links_still_open_their_tab():
     app, page = read("web", "app.js"), read("web", "characters_page.js")
     for tab in ("cast", "lumi", "lux", "voice"):

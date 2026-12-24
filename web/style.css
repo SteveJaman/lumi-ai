@@ -5010,6 +5010,13 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
   color: var(--text-mute, #8a94a6); font: inherit; font-size: 13px; cursor: pointer; }
 .section-strip-item:hover { background: var(--bg-hover, rgba(127,127,127,.15)); color: var(--text, inherit); }
 .section-strip-item.active { background: var(--accent-bg); color: var(--accent); }
+/* back to Home: first in the strip, and in the chat's header */
+.back-home { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 8px;
+  background: none; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.back-home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.back-home:hover { background: var(--bg-hover, rgba(127,127,127,.15)); color: var(--text); }
+.back-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 760px) { .cx-head .back-home { min-height: 44px; padding: 0 6px; } .cx-head .back-home span { display: none; } }
 .section-strip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Chat hero and right rail (web/chat_rail.js): only the default theme shows them. */
