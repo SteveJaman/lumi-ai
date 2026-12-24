@@ -420,7 +420,7 @@ function registerPages() {
 let _sidebar = null;
 function renderNav() {
   _sidebar = _sidebar || createSidebar({
-    nav: $('#nav'), view: () => state.view, canSee,
+    nav: $('#nav'), view: () => state.view, viaSettings: () => state.viaSettings === state.view, canSee,
     search: () => chats.search(),
   });
   _sidebar.render();
@@ -465,6 +465,7 @@ function navigate(view, replace = false) {
   view = movedPage(view);
   if (!visibleNav().some(n => n.id === view)) view = 'dashboard';
   state.view = view;
+  state.viaSettings = '';
   setNavDrawer(false);
   if (view !== 'chat') { stopChatPolling(); stopChatCards(); }
   if (view !== 'stream') stopStreamPolling();
@@ -7285,7 +7286,11 @@ function renderSettingsSidebar() {
     if (t.link) {
       el.classList.add('settings-nav-link');
       el.title = t.desc;
-      el.addEventListener('click', () => navigate(t.link));
+      el.addEventListener('click', () => {
+        navigate(t.link);
+        state.viaSettings = state.view;      // Settings stays lit in the sidebar
+        _sidebar.mark();
+      });
       side.appendChild(el);
       continue;
     }

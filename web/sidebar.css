@@ -1,6 +1,9 @@
 /* The sidebar's Apps panel (web/sidebar.js). Colours and corners come from the theme. */
 html[data-surface="web"] .nav-apps, html[data-surface="web"] .nav-search { width: 100%; border: 0; background: none; font: inherit; text-align: left; flex: none; }
 html[data-surface="web"] .nav-all { display: none; }
+/* the logo and the name are the way Home */
+.brand-home { display: block; color: inherit; text-decoration: none; border-radius: var(--r-md); }
+.brand-home:hover .brand-name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 html[data-surface="web"] .nav-pins:empty { min-height: 0; }
 html[data-surface="web"] body.pin-dragging .nav-pins { min-height: 40px; }
 
@@ -33,7 +36,7 @@ html[data-surface="web"] body.pin-dragging .nav-pins { min-height: 40px; }
   html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-list { flex: 1; min-height: 0; overflow: hidden auto; }
 }
 @media (max-width: 760px) {
-  html[data-surface="web"] .nav > :is(.nav-apps, .nav-search, .nav-settings, .nav-home, .nav-pins) { display: none !important; }
+  html[data-surface="web"] .nav > :is(.nav-apps, .nav-search, .nav-settings, .nav-pins) { display: none !important; }
   html[data-surface="web"] body.nav-open .nav-all { display: flex; flex-direction: column; gap: 2px; }
   /* a blurred bar would trap the fixed drawer inside itself, 25 px tall */
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell#app-shell .sidebar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--bg-elev) !important; }

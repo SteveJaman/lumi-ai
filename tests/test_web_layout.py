@@ -88,10 +88,18 @@ def test_every_nav_id_is_owned_by_a_primary_destination():
     assert set(nav) <= owned, set(nav) - owned
 
 
-def test_home_has_its_own_row_and_is_where_lumi_opens():
-    app, side = read("web", "app.js"), read("web", "sidebar.js")
-    assert side.index("nav-item nav-home") < side.index("appsBtn,\n") < side.index("nav-item nav-settings")
+def test_the_lumi_logo_opens_home_and_lumi_opens_there():
+    app, side, html = read("web", "app.js"), read("web", "sidebar.js"), read("web", "index.html")
+    brand = html[html.index('<div class="brand">'):html.index('id="nav-toggle"')]
+    assert brand.count('href="#/dashboard"') == 2 and "nav-home" not in side        # the logo and the name
+    assert "all.append(...home.map(" in side                                       # a phone shows no logo
     assert "ELSEWHERE = ['dashboard'," in side and "id : 'dashboard';" in app
+
+
+def test_a_page_opened_from_settings_keeps_settings_lit():
+    app, side = read("web", "app.js"), read("web", "sidebar.js")
+    assert "state.viaSettings = state.view;" in app and "state.viaSettings = '';" in app
+    assert "deps.viaSettings() ||" in side and "'active', !inSettings &&" in side
 
 
 def test_the_character_pages_are_one_and_old_links_still_open_their_tab():
