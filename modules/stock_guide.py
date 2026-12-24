@@ -12,8 +12,8 @@ doesn't know stocks. It suggests; it can't order.
     Timer      prices are good for PRICE_TTL_S, then the page asks to update them. Nothing is ever bought
                or sold because time ran out.
 
-This module must not import the order module. Picking an option only fills the ticket on the page; the
-person still previews and places it there. Headlines are other people's text: data, never instructions.
+Lumi has no order code. An option is something to read; acting on it happens in the Robinhood app.
+Headlines are other people's text: data, never instructions.
 """
 
 from __future__ import annotations
@@ -442,7 +442,7 @@ def research(user: Any, req: Dict[str, Any], step=lambda text: None) -> Dict[str
     options = build_options(answer, facts, req, got["cash"])
     notes = []
     if req["goal"] != "sell" and got["account"] is None:
-        notes.append("Robinhood shows no Agentic account, so you can read this but not order from here yet.")
+        notes.append("Robinhood shows no Agentic account, so your spending cash isn't known here.")
     elif req["goal"] != "sell" and got["cash"] is not None and got["cash"] < req["amount"]:
         notes.append(f"Your Agentic account has {_money(max(got['cash'], 0))} to spend, less than you entered.")
     if req["horizon"] == "days" and req["goal"] != "sell":

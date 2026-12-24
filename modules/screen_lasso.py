@@ -75,11 +75,6 @@ def hotkey() -> str:
 _lasso_listener = None
 
 
-def pynput_string(combo: str) -> str:
-    """'<alt>+<shift>+c' is already pynput form; this only checks it is a string pynput accepts."""
-    return combo
-
-
 # ----------------------------------------------------------------------------------------------
 # Geometry and crops (pure; tested without a screen)
 # ----------------------------------------------------------------------------------------------

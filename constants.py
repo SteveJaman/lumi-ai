@@ -1304,6 +1304,3 @@ RANDOM_THOUGHTS = [
     "Current internal thought: You are slightly annoyed because Anthony's room is messy."
 ]
 
-def get_random_thought_seed():
-    """Injects a dynamic mood into the system prompt to prevent predictability."""
-    return f"System Info - {random.choice(RANDOM_THOUGHTS)}"

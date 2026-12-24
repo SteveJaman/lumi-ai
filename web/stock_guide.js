@@ -1,7 +1,7 @@
 /* "Help me choose" on the Robinhood page (modules/stock_guide.py): a few questions, an AI you pick, and up
- * to three explained choices plus waiting. Choosing one only fills the order ticket and previews it; placing
- * stays your click there. The countdown is how long the prices are fresh. When it ends you update them:
- * nothing is bought or sold because time ran out. All text is written with textContent. */
+ * to three explained choices plus waiting. Research only: Lumi can't place an order, so acting on one is up to
+ * you, in the Robinhood app. The countdown is how long the prices are fresh. All text is written with
+ * textContent. */
 
 const CSS = `
 .sg { display:flex; flex-direction:column; gap:12px; }
@@ -41,8 +41,8 @@ const GOALS = [['unsure', 'I’m not sure'], ['buy', 'Buy'], ['sell', 'Sell what
 const HORIZONS = [['', 'Choose'], ['days', 'Within days'], ['months', 'In some months'], ['years', 'In several years']];
 const RISKS = [['', 'Choose'], ['low', 'Any loss would upset me'], ['some', 'Some ups and downs are fine'], ['high', 'I could lose most of it']];
 
-/** @param {{ api: Function, onPick: (order: object) => void }} o */
-export function guideCard({ api, onPick }) {
+/** @param {{ api: Function }} o */
+export function guideCard({ api }) {
   if (!document.getElementById('sg-style')) {
     const s = el('style'); s.id = 'sg-style'; s.textContent = CSS; document.head.appendChild(s);
   }
@@ -154,9 +154,6 @@ export function guideCard({ api, onPick }) {
       for (const h of o.news) ul.appendChild(el('li', '', h));
       d.appendChild(ul); c.appendChild(d);
     }
-    const b = button('Preview this order', 'btn-primary', () => onPick(o.order));
-    b.classList.add('sg-pick');
-    c.appendChild(b);
     return c;
   }
 
@@ -186,8 +183,7 @@ export function guideCard({ api, onPick }) {
           const s = Math.max(0, Math.ceil((freshUntil - Date.now()) / 1000));
           left.textContent = job.stale ? 'This research is over 15 minutes old. Ask again.'
             : s ? `Prices are fresh for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}. Nothing happens when this ends.`
-              : 'These prices are old. Update them to continue.';
-          for (const b of node.querySelectorAll('.sg-pick')) b.disabled = busy || !s || job.stale;
+              : 'These prices are old. Update them before you decide.';
           again.disabled = busy || job.stale;
         };
         tick();
@@ -195,7 +191,7 @@ export function guideCard({ api, onPick }) {
       }
     }
     if (r.learn) node.append(el('h3', '', 'Worth knowing first'), el('p', '', r.learn));
-    node.appendChild(el('p', 'dim', `Looked at ${r.looked_at.join(', ')}. The AI can be wrong and isn’t a licensed adviser. It can’t order anything: you preview and place an order yourself.`));
+    node.appendChild(el('p', 'dim', `Looked at ${r.looked_at.join(', ')}. The AI can be wrong and isn’t a licensed adviser. Lumi can’t order anything: if you decide to act, you do it in the Robinhood app.`));
     const acts = el('div', 'sg-acts');
     acts.appendChild(button('Ask again', '', () => { asking = true; draw(); }));
     node.appendChild(acts);

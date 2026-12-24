@@ -222,10 +222,6 @@ class Store:
                       "ON CONFLICT(channel) DO UPDATE SET messages = excluded.messages, updated = excluded.updated",
                       (channel, json.dumps(list(messages), ensure_ascii=False), time.time()))
 
-    def channel_updated(self) -> dict:
-        with self._conn() as c:
-            return {r["channel"]: r["updated"] for r in c.execute("SELECT channel, updated FROM channel_history")}
-
     def meta(self, key: str, default=None):
         with self._conn() as c:
             row = c.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

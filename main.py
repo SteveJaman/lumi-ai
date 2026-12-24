@@ -23,7 +23,6 @@ from constants import (WORKSPACE_ROOT, STREAMING_ENABLED, TUNNEL_PORT,
 from modules.memory import Memory
 from modules.library_indexer import LibraryIndexer
 from modules.multimodal import MultiModal
-from modules.local_input import LocalInput
 from modules.screen_lasso import ScreenLasso
 from modules.pc_bar import PcBar
 from modules.duet_agent import DuetAgent, set_agent as set_duet_agent

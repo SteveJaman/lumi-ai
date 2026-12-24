@@ -579,11 +579,6 @@ class GameManager:
                     hub_emit(self.signals, game, f"{proc} stopped")
 
     # Kept for callers of the old names.
-    def _start_minecraft(self) -> None:
-        self._start_game("minecraft")
-
-    def _stop_minecraft(self) -> None:
-        self._stop_game("minecraft")
 
     def _spawn_bot(self) -> None:
         node = shutil.which("node")

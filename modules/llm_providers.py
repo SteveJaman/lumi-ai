@@ -328,13 +328,6 @@ class LLMResponse:
     latency_ms: int = 0
     thinking: str = ""             # what it thought before the answer, when it was asked to think
 
-    def as_ollama_json(self) -> Dict[str, Any]:
-        msg: Dict[str, Any] = {"content": self.content}
-        if self.tool_calls:
-            msg["tool_calls"] = [tc.as_ollama() for tc in self.tool_calls]
-        return {"message": msg}
-
-
 # ===============================================================
 # Content-block helpers (shared by all clients)
 # ===============================================================
@@ -563,11 +556,6 @@ class _RateLimiter:
 
 
 _LIMITER = _RateLimiter()
-
-
-def get_usage_snapshot() -> Dict[str, Any]:
-    with _LIMITER._lock:
-        return {k: dict(v) for k, v in _LIMITER._daily.items()}
 
 
 # ===============================================================

@@ -102,9 +102,6 @@ class APIHandler:
             self.outer.stop()
         self.outer.signals.sio_queue.put(('TTS_status', status))
 
-    def get_TTS_status(self):
-        return self.outer.enabled
-
     def abort_current(self):
         self.outer.interrupt(source="web")
 

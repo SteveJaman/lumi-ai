@@ -381,10 +381,6 @@ class TurnHold:
         self.recording = False
         self.last_final_at: Optional[float] = None
 
-    def in_window(self, now: float) -> bool:
-        with self._lock:
-            return self._in_window(now)
-
     def _in_window(self, now: float) -> bool:
         return bool(self.pending) or (
             self.last_final_at is not None and now - self.last_final_at <= continuation_s())

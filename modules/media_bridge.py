@@ -83,12 +83,6 @@ class WinMedia:
             return None
         return mgr.get_current_session()
 
-    def has_app(self, prefer: str) -> bool:
-        try:
-            return self._run(lambda: self._session(prefer)) is not None
-        except Exception:
-            return False
-
     def command(self, action: str, prefer: str = "", value: Any = None) -> bool:
         async def go():
             s = await self._session(prefer)

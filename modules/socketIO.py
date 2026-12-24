@@ -862,8 +862,6 @@ class SocketIOServer:
         pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)
         from modules import robinhood
         robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
-        from modules import robinhood_orders
-        robinhood_orders.register(r, self)      # /api/robinhood/orders* (host only; a person's click, no tool)
         from modules import stock_guide
         stock_guide.register(r, self)           # /api/robinhood/guide* (host only; suggests, can't order)
         from modules import trading_scanner

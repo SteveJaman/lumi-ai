@@ -53,7 +53,6 @@ Deleting `data/library/` loses your uploaded documents.
 | Path | Contents | Safe to delete? |
 |---|---|---|
 | `data/browser_profile/` | Playwright Firefox profile (cookies, logins, bookmarks) | Yes (loses browser state) |
-| `data/songs/` | Local audio for the legacy `audioPlayer` module, which `main.py` does not spawn | Yes |
 
 ### Miscellaneous
 

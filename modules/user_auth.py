@@ -316,13 +316,6 @@ class UserDB:
             )
             self._conn.commit()
 
-    def delete_all_sessions(self, user_id: int):
-        with self._lock:
-            self._conn.execute(
-                "DELETE FROM sessions WHERE user_id = ?", (user_id,)
-            )
-            self._conn.commit()
-
     # ------------------------------------------------------------------
     # Password change + session management (Phase 10.14)
     # ------------------------------------------------------------------

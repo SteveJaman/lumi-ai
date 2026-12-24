@@ -249,8 +249,6 @@ LIVE_MODULES = [
     "modules.integrations",
     "modules.llm_providers",
     "modules.socketIO",
-    "modules.customPrompt",
-    "modules.doc_manager",
     "modules.injection",
     "modules.library_indexer",
 ]

@@ -184,10 +184,6 @@ class VoiceSession:
         self.muted = bool(on)
         self._publish()
 
-    def set_connected(self, on: bool) -> None:
-        self.connected = bool(on)
-        self._publish()
-
     def tick(self, sig=None) -> None:
         """Call periodically. Lets a held 'interrupted' fall back, and, given the signals object,
         mirrors it. Session on only while a call is active or the conversation was live within

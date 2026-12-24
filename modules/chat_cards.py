@@ -350,6 +350,3 @@ def reset_for_tests(path: Optional[str] = None) -> None:
         _path_override = path
 
 
-def encode_image(card_id: str) -> Optional[str]:
-    data = image(card_id)
-    return base64.b64encode(data).decode("ascii") if data else None

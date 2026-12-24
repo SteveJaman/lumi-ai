@@ -300,11 +300,6 @@ class WakeGate:
                 self.error = self.error or self.engine.error
             self._log(f"engine {self.engine.name}" + (f" ({self.error})" if self.error else ""))
 
-    def reset_engine(self) -> None:
-        with self._lock:
-            self.engine = None
-            self.error = ""
-
     def _log(self, msg: str, level: str = "info") -> None:
         try:
             from modules.log_hub import emit
@@ -363,11 +358,6 @@ class WakeGate:
             self.armed_until = now + arm_seconds()
         self._log(f"armed for {self.persona} ({why or 'wake word'})")
         self.publish(now)
-
-    def disarm(self) -> None:
-        with self._lock:
-            self.armed_until = 0.0
-        self.publish()
 
     def note_speech(self, now: Optional[float] = None) -> None:
         """You are talking (VAD) while armed: the window starts counting from the end of it."""

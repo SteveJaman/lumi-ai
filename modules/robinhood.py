@@ -6,8 +6,7 @@ Robinhood's agent MCP server lets it read: accounts, positions, balances, orders
                   dynamic client registration, public client).
     Read only     Only tools that read (mcp_client.is_read_only_tool, plus a money/trading word
                   list) are listed or ever called. Placing, changing or cancelling orders and moving
-                  money are never sent from here, whatever the caller asks. The order ticket a person
-                  clicks is modules/robinhood_orders.py, on its own session.
+                  money are never sent, whatever the caller asks. Lumi has no order code at all.
     Tokens        data/credentials/robinhood/<user>.json, one file per Lumi user (gitignored).
     Island        refreshing the host's overview posts one live notice to the activity feed.
 

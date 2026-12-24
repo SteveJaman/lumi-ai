@@ -169,12 +169,6 @@ class SelfModel(Module):
                     except Exception:
                         pass
 
-    def reset_tool_call_counters(self):
-        """Optional: call at session start or on !reset to clear stats."""
-        with self._lock:
-            self.tool_call_counts.clear()
-            self._tool_alerted.clear()
-
     # ---------------------------------------------------------------
     # Persistence
     # ---------------------------------------------------------------

@@ -1425,27 +1425,6 @@ class Memory(Module):
             except Exception as e:
                 print(f"\033[91mMEMORY: wipe failed: {e}\033[0m")
 
-        def wipe_all_users(self):
-            """Full collection wipe. Used by Settings > Advanced."""
-            try:
-                self.outer.chroma_client.delete_collection(name="neuro_collection")
-            except Exception:
-                pass
-            self.outer.collection = (
-                self.outer.chroma_client.get_or_create_collection(
-                    name="neuro_collection"
-                )
-            )
-            for name, attr in [(e.collection, e.collection_attr) for e in _reg.all_entries() if e.id != "lumi"] + \
-                    [(RELATIONAL_COLLECTION, "relational_collection")]:
-                try:
-                    self.outer.chroma_client.delete_collection(name=name)
-                except Exception:
-                    pass
-                setattr(self.outer, attr, self.outer.chroma_client.get_or_create_collection(name=name))
-            self._index_changed()
-            print("MEMORY: Full collection wiped and reset.")
-
         def update_memory(self, mem_id, document=None,
                           importance=None, valence=None):
             if not mem_id:
@@ -1499,16 +1478,6 @@ class Memory(Module):
         def count(self):
             try:
                 return int(self.outer.collection.count())
-            except Exception:
-                return 0
-
-        def count_for_user(self, user_id=None):
-            user_id = user_id or _current_user_id()
-            try:
-                res = self.outer.collection.get(
-                    where={"user_id": user_id}
-                )
-                return len(res.get("ids") or [])
             except Exception:
                 return 0
 
@@ -1706,18 +1675,6 @@ class Memory(Module):
 
             collection.upsert(ids=ids, documents=docs, metadatas=metas)
             self._library_index().mark_dirty()
-
-        def is_file_indexed(self, filename):
-            collection = self._get_library_collection()
-            try:
-                res = collection.get(
-                    where={"$and": [{"source": filename},
-                                    {"user_id": _current_user_id()}]},
-                    limit=1,
-                )
-                return bool(res.get("ids"))
-            except Exception:
-                return False
 
         def search_library(self, query, top_k=3):
             """Hybrid search over the library. A list of {chunk, source, distance, space,

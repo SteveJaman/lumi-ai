@@ -12,13 +12,13 @@ This README is a map of the folder: which file does what, and where it sits in a
 |---|---|---|
 | [Core loop](#core-loop) | `prompter.py`, `agent_tools.py`, `module.py`, `injection.py` | Turn handling, tools, and shared module plumbing |
 | [Memory and state](#memory-and-state) | `memory.py`, `library_indexer.py`, `session_state.py`, `self_model.py`, `emotional_state.py` | What Lumi remembers, what she can retrieve from uploads, and how she feels |
-| [Input](#input) | `console_input.py`, `mic_input.py`, `local_input.py` | Terminal and microphone |
-| [Output](#output) | `tts.py`, `audioPlayer.py`, `multimodal.py`, `browser_controller.py`, `doc_manager.py` | Speech, screen description, web browsing, document reading |
-| [Avatar](#avatar) | `vtubeStudio.py`, `vts_manager.py`, `params.json` | VTube Studio control |
+| [Input](#input) | `console_input.py`, `mic_input.py` | Terminal and microphone |
+| [Output](#output) | `tts.py`, `multimodal.py`, `browser_controller.py` | Speech, screen description, web browsing, document reading |
+| [Avatar](#avatar) | `vtubeStudio.py`, `params.json` | VTube Studio control |
 | [Background loops](#background-loops) | `heartbeat.py`, `ambient_perception.py`, `game_manager.py` | Behavior that runs without a user message |
 | [Web client backend](#web-client-backend) | `socketIO.py`, `user_auth.py`, `persona_editor.py`, `settings_manager.py`, `model_manager.py`, `integrations.py`, `llm_providers.py` | Everything the browser UI talks to |
-| [Discord](#discord) | `discordClient.py`, `streamingSink.py` | Discord text and voice |
-| [Utilities](#utilities) | `log_hub.py`, `moods.py`, `stt.py`, `customPrompt.py` | Logging, mood profiles, shared helpers |
+| [Discord](#discord) | `discordClient.py` | Discord text and voice |
+| [Utilities](#utilities) | `log_hub.py` | Logging, mood profiles, shared helpers |
 
 ### Core loop
 
@@ -51,7 +51,6 @@ How text and speech reach the prompter. All of them feed the same `signals.histo
 |---|---|---|
 | `console_input.py` | Prompt-pinned terminal UI; yields stdin during `y/n` confirmations | spawned |
 | `mic_input.py` | Microphone capture with VAD and barge-in (`TTS.interrupt()` on speech start), feeds faster-whisper | spawned |
-| `local_input.py` | Earlier local input path | legacy |
 
 Web chat and Discord text also reach `signals.history`, through `socketIO.py` and `discordClient.py`.
 
@@ -63,10 +62,8 @@ Everything Lumi uses to speak, look, browse, and read.
 |---|---|---|
 | `tts.py` | Fish Audio client with emotion-tag handling; routes audio to speakers, Discord, and browser tabs. `VOICE_ENGINE = "local_fast"` uses Kokoro when it's installed. Every line passes `speech_filter.strip_slurs` first | spawned |
 | `speech_filter.py` | Removes slurs from what Lumi says and shows, silently. Ordinary swearing stays | imported |
-| `audioPlayer.py` | Earlier audio playback helper | legacy |
 | `multimodal.py` | On-demand screen capture and VLM description for "look at my screen" questions, and the Minecraft window capture behind the `look_at_minecraft` tool | spawned |
 | `browser_controller.py` | Playwright Firefox navigation; powers the `browse_url` tool | spawned |
-| `doc_manager.py` | Reads PDF, DOCX, TXT, MD, and JSON from the document library | imported |
 
 ### Avatar
 
@@ -75,7 +72,6 @@ VTube Studio control. Expression toggles are state-tracked so requests are idemp
 | File | Role | Status |
 |---|---|---|
 | `vtubeStudio.py` | Controller: expression state tracking, parameter probing at boot, keyboard fallback, organic motion | spawned |
-| `vts_manager.py` | Earlier VTS manager, superseded by `vtubeStudio.py` | legacy |
 | `params.json` | Avatar parameter data | data |
 
 ### Background loops
@@ -111,7 +107,6 @@ Discord text and voice. Read the module docstring in `discordClient.py` before t
 | File | Role | Status |
 |---|---|---|
 | `discordClient.py` | Bot, voice receive with DAVE decrypt, Opus decode, RMS VAD, roster tracking, send path | spawned |
-| `streamingSink.py` | Earlier voice-receive sink | legacy |
 
 ### Utilities
 
@@ -120,9 +115,6 @@ Small shared pieces.
 | File | Role | Status |
 |---|---|---|
 | `log_hub.py` | Diagnostics telemetry: `emit()` puts secret-scrubbed events into an 800-entry ring buffer and appends them to `data/logs/events.log`; a threaded HTTP server serves the dashboard and `/events` at `127.0.0.1:5001`. Started directly by `main.py`, not through the module list | spawned |
-| `moods.py` | Mood profiles (`default`, `bratty`, `brocon`, `soft`) | imported |
-| `stt.py` | Earlier speech-to-text helper | legacy |
-| `customPrompt.py` | Earlier prompt customization helper | legacy |
 
 ## Added since the groupings above
 
@@ -369,19 +361,10 @@ Persistent files the modules read and write:
 
 API keys and Discord IDs are read from `.env`, not `constants.py`.
 
-## Dead or legacy files
+## Notes
 
-Nothing in `main.py` spawns or imports these. They are kept for historical reference and are safe to ignore. If you find yourself tracing a bug into one, you are in the wrong file.
-
-| File | Note |
-|---|---|
-| `audioPlayer.py` | Not spawned. Kept for historical reference. Playback now goes through `tts.py`. |
-| `customPrompt.py` | Not spawned. Kept for historical reference. Persona now comes from `config/lumi.yaml`. |
-| `stt.py` | Not spawned. Kept for historical reference. Speech-to-text now lives in `mic_input.py`. |
-| `streamingSink.py` | Not spawned. Kept for historical reference. Voice receive now lives in `discordClient.py`. |
-| `local_input.py` | Not spawned. Kept for historical reference. |
-| `vts_manager.py` | Not spawned. Kept for historical reference. `vtubeStudio.py` is the live controller. |
-| `sdk.py` | Not spawned or imported. Superseded by the `sdk/` package at the repo root. |
+`sdk.py` is a thin loader: `main.py` starts the SDK server through it, and the code is the `sdk/` package at
+the repo root. The unused legacy modules once kept here were removed in v1.9.
 
 The edge-hardware layer (`modules/edge/`) was removed in commit `babb3fa`.
 There is no separate upload analyzer; upload analysis lives inline in

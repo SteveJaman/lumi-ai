@@ -60,13 +60,6 @@ class ConsoleInput(Module):
             except Exception:
                 pass
 
-    def _clear_line(self):
-        try:
-            sys.stdout.write("\r" + _CLEAR_LINE)
-            sys.stdout.flush()
-        except Exception:
-            pass
-
     # ---------------------------------------------------------------
     # Line reader
     # ---------------------------------------------------------------

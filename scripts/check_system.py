@@ -224,7 +224,6 @@ PACKAGES = [
     # Audio
     ("pyaudio",                 "pyaudio",                 "required", "TTS output routing"),
     ("simpleaudio",             "simpleaudio",             "optional", "TTS fallback when pyaudio missing"),
-    ("pydub",                   "pydub",                   "optional", "legacy audioPlayer.py only"),
 
     # Discord voice
     ("discord.py",              "discord",                 "required", "Discord bot"),
@@ -246,7 +245,6 @@ PACKAGES = [
 
     # Input
     ("keyboard",                "keyboard",                "required", "mute hotkey + VTS hotkey sim"),
-    ("pynput",                  "pynput",                  "optional", "legacy local_input.py"),
 
     # Location
     ("geopy",                   "geopy",                   "optional", "web_search timezone lookup"),

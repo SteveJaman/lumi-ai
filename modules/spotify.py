@@ -637,10 +637,6 @@ def set_volume(percent: int) -> str:
     return control("volume", percent)
 
 
-def queue_track(uri: str) -> str:
-    return add_to_queue(uri)
-
-
 def play_in_context(context_uri: str = "", track_uri: str = "", uris: Optional[List[str]] = None) -> str:
     """Start a playlist or album at a given song (or a list of songs, e.g. Liked Songs, at one of them)."""
     body: Dict[str, Any]
@@ -905,12 +901,6 @@ def play_search(query: str, kind: str = "track") -> str:
     _with_device(lambda dev: _api("PUT", "/me/player/play", params={"device_id": dev} if dev else None, body=body), wake_on_restriction=True, launch=True)
     who = ", ".join(a.get("name", "") for a in top.get("artists") or []) if kind in ("track", "album") else ""
     return f"Playing {kind} {top.get('name', '')!r}" + (f" by {who}" if who else "") + " from Spotify search."
-
-
-def top_artists(limit: int = 5) -> List[str]:
-    """Your most-played artists lately (for the profile Lumi keeps of your taste)."""
-    res = _api("GET", "/me/top/artists", params={"limit": max(1, min(limit, 20)), "time_range": "short_term"}) or {}
-    return [a.get("name", "") for a in res.get("items") or [] if a.get("name")]
 
 
 def describe(np: Optional[Dict[str, Any]]) -> str:

@@ -183,9 +183,16 @@ def test_the_guide_has_no_way_to_order():
     with open(os.path.join(ROOT, "web", "stock_guide.js"), encoding="utf-8") as f:
         js = f.read()
     assert "/orders" not in js and "innerHTML" not in js
-    with open(os.path.join(ROOT, "web", "robinhood_orders.js"), encoding="utf-8") as f:
-        fill = f.read().split("function fill(o) {")[1].split("\n  }\n")[0]
-    assert "place" not in fill and "send(" not in fill
+
+
+def test_lumi_has_no_way_to_place_an_order():
+    """v1.9 removed the order ticket: no module names Robinhood's order tools, and no route exists."""
+    assert not os.path.exists(os.path.join(ROOT, "modules", "robinhood_orders.py"))
+    for folder in ("modules", "web"):
+        for n in os.listdir(os.path.join(ROOT, folder)):
+            if n.endswith((".py", ".js")):
+                with open(os.path.join(ROOT, folder, n), encoding="utf-8") as f:
+                    assert not re.search(r"place_\w*order|review_equity_order|/api/robinhood/orders", f.read()), n
 
 
 def test_the_ais_get_no_tools_and_no_project_folder(monkeypatch):
