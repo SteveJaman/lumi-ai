@@ -1,0 +1,94 @@
+/* Snowy Christmas: snow falling over a pine forest (background.js), and snow resting on the top edge of
+   every card. Light mode is a bright winter morning in pine green, dark mode is Christmas Eve in candle gold; the
+   app's light/dark button switches between them. Sizes come from themes/shell.css. */
+
+/* ── Light: the morning ── */
+html[data-lumi-theme="christmas"][data-surface="web"],
+html[data-lumi-theme="christmas"][data-surface="web"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #DDE9EF;
+  --bg-elev: #FBFDFE;
+  --bg-inset: #EDF4F7;
+  --bg-hover: #E0EBEF;
+  --border: #C3D5DD;
+  --border-hi: #9DB6C1;
+  --text: #14291F;
+  --text-dim: #2F453B;
+  --text-mute: #42564D;
+  --accent: #1C6344;
+  --accent-hi: #124B32;
+  --accent-bg: rgba(28, 99, 68, .11);
+  --on-accent: #FFFFFF;
+  --live: #B3263A;
+  --accent-2: #B3263A;
+  --accent-2-hi: #8E1A2C;
+  --accent-2-bg: rgba(179, 38, 58, .09);
+
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 14' preserveAspectRatio='none'%3E%3Cpath d='M0 0H240V6C228 6 224 10 212 10S194 5 180 6S160 13 146 12S126 5 112 6S94 9 82 9S62 4 50 6S30 12 18 11S6 6 0 6Z' fill='%23FFFFFF'/%3E%3Cpath d='M240 6C228 6 224 10 212 10S194 5 180 6S160 13 146 12S126 5 112 6S94 9 82 9S62 4 50 6S30 12 18 11S6 6 0 6' fill='none' stroke='%23B9D0DC' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 240px 14px repeat-x;
+  --card-bg: var(--snow-cap), rgba(246, 250, 252, .96); --card-edge: #BDD1DA;
+  --launch-bg: rgba(246, 250, 252, .95);
+  --ds-shadow: 0 10px 24px -18px rgba(24, 62, 74, .5); --ds-overlay: 0 20px 48px -18px rgba(24, 62, 74, .4);
+  --side-bg: linear-gradient(180deg, rgba(249, 252, 253, .96), rgba(233, 242, 246, .94)); --side-edge: #C3D5DD; --side-foot: #EAF2F6;
+  --nav-on-bg: linear-gradient(90deg, rgba(28, 99, 68, .17), rgba(28, 99, 68, .06)); --nav-on-ink: #124B32;
+  --tab-bg: rgba(251, 253, 254, .86); --tab-on-bg: #1C6344; --tab-on-edge: #1C6344; --tab-on-ink: #FFFFFF;
+  --panel-bg: rgba(248, 251, 253, .92); --panel-edge: #BDD1DA;
+  --lumi-msg: rgba(252, 254, 254, .95); --lumi-msg-user: #D5E8DC;
+  --lumi-veil: linear-gradient(180deg, rgba(213, 228, 236, .16) 45%, rgba(226, 236, 241, .74) 78%); --msg-edge: #C6D7DE; --status-bank: rgba(230, 239, 243, .92); --lumi-veil-chat: rgba(213, 228, 236, .26);
+  --hero-shade: linear-gradient(90deg, rgba(228, 239, 244, .97) 0%, rgba(228, 239, 244, .86) 34%, rgba(228, 239, 244, .3) 66%, rgba(228, 239, 244, .06));
+}
+
+/* ── Dark: Christmas Eve ── */
+html[data-lumi-theme="christmas"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #07151A;
+  --bg-elev: #10242A;
+  --bg-inset: #0B1C21;
+  --bg-hover: #183138;
+  --border: #20393F;
+  --border-hi: #365259;
+  --text: #F3F5EE;
+  --text-dim: #CDD8D3;
+  --text-mute: #A3B5B0;
+  --accent: #F2C56B;
+  --accent-hi: #FFDD9A;
+  --accent-bg: rgba(242, 197, 107, .12);
+  --on-accent: #2A1B02;
+  --live: #FF7D86;
+  --accent-2: #FF8D94;
+  --accent-2-hi: #FFB3B8;
+  --accent-2-bg: rgba(255, 141, 148, .11);
+
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 14' preserveAspectRatio='none'%3E%3Cpath d='M0 0H240V6C228 6 224 10 212 10S194 5 180 6S160 13 146 12S126 5 112 6S94 9 82 9S62 4 50 6S30 12 18 11S6 6 0 6Z' fill='%23DCE8EC'/%3E%3Cpath d='M240 6C228 6 224 10 212 10S194 5 180 6S160 13 146 12S126 5 112 6S94 9 82 9S62 4 50 6S30 12 18 11S6 6 0 6' fill='none' stroke='%237D98A2' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 240px 14px repeat-x;
+  --card-bg: var(--snow-cap), rgba(14, 33, 39, .95); --card-edge: #28434A;
+  --launch-bg: rgba(14, 33, 39, .94);
+  --ds-shadow: 0 14px 30px -20px rgba(0, 0, 0, .8); --ds-overlay: 0 24px 56px -20px rgba(0, 0, 0, .8);
+  --side-bg: linear-gradient(180deg, rgba(11, 28, 33, .95), rgba(8, 23, 27, .95)); --side-edge: #20393F; --side-foot: #0C1E23;
+  --nav-on-bg: linear-gradient(90deg, rgba(242, 197, 107, .2), rgba(242, 197, 107, .05)); --nav-on-ink: #FFE9BD;
+  --tab-bg: rgba(16, 36, 42, .86); --tab-on-bg: rgba(242, 197, 107, .18); --tab-on-edge: #F2C56B; --tab-on-ink: #FFE9BD;
+  --panel-bg: rgba(12, 29, 35, .92); --panel-edge: #28434A;
+  --lumi-msg: rgba(16, 36, 42, .95); --lumi-msg-user: #37301B;
+  --lumi-veil: linear-gradient(180deg, rgba(7, 21, 26, .16) 45%, rgba(7, 21, 26, .7) 78%); --msg-edge: #2C474E; --status-bank: rgba(7, 21, 26, .86); --lumi-veil-chat: rgba(7, 21, 26, .3);
+  --hero-shade: linear-gradient(90deg, rgba(7, 21, 26, .95) 0%, rgba(7, 21, 26, .74) 34%, rgba(7, 21, 26, .16) 66%, transparent 84%);
+}
+
+html[data-lumi-theme="christmas"][data-surface="web"] {
+  --r-sm: 8px; --r-md: 11px; --r-lg: 16px; --ds-bubble: 18px;
+  --shape-card: 14px; --shape-panel: 14px; --shape-btn: 10px; --shape-nav: 11px; --shape-tab: 11px;
+  --ds-pattern: none; --ds-glow: none; --sky: 1; --side-blur: none;
+  --ds-head-weight: 600; --hero-weight: 600; --hero-track: 0; --font-display: "Sitka Heading", Constantia, Georgia, serif;
+}
+
+html[data-lumi-theme="christmas"][data-ds][data-surface="web"][data-theme="light"] #app-shell .chat-scroll .msg.from-shadow .msg-name { color: #981A2C; }
+
+/* The small buttons under the message box would sit on the trees: a snowbank behind them. */
+html[data-lumi-theme="christmas"][data-ds][data-surface="web"] #app-shell .chat-status { background: linear-gradient(180deg, transparent, var(--status-bank) 9%) !important; }
+html[data-lumi-theme="christmas"][data-ds][data-surface="web"] #app-shell .settings-field-help { color: var(--text-dim) !important; }
+
+/* On the Island (island.css has the layout): always the evening, since it sits over your desktop. */
+html[data-lumi-theme="christmas"][data-surface="island"] {
+  --bg: rgba(8, 26, 31, .95); --text: #F3F5EE; --dim: #CDD8D3; --mute: #A3B5B0; --teal: #F2C56B; --ice: #FFE3A6; --pink: #FF8D94; --violet: #A9D3BC; --ink: #2A1B02;
+  --line: rgba(220, 232, 236, .16); --line-hi: rgba(242, 197, 107, .42); --display: "Sitka Heading", Constantia, Georgia, serif;
+  --isl-bg: linear-gradient(180deg, rgba(14, 40, 46, .95), rgba(7, 24, 28, .96)); --isl-shape: 0 0 34px 6px;
+  --isl-card: rgba(220, 232, 236, .07); --isl-card-edge: rgba(220, 232, 236, .18); --isl-card-r: 14px; --isl-page: #0B2026; --isl-pop: #12303A; --isl-pop-r: 14px;
+  --isl-tab-r: 11px; --isl-tab-on: rgba(242, 197, 107, .22); --isl-bub: 16px; --isl-bar: 20px; --isl-send: 14px;
+}

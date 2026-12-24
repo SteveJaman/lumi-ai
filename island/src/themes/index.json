@@ -16,6 +16,11 @@
       "description": "Her own mint-and-ice colours, with the aurora and lilies drifting softly behind."
     },
     {
+      "id": "christmas",
+      "name": "Snowy Christmas",
+      "description": "Falling snow over a pine forest: a bright winter morning in light mode, Christmas Eve in dark."
+    },
+    {
       "id": "idol",
       "name": "Idol Stage",
       "description": "VTuber idol energy, inspired by Hololive: sky blue, stage pink, star sparkles and soft round shapes."

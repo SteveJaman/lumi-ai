@@ -154,8 +154,25 @@ export function buildAppearanceCard() {
   wrap.innerHTML = `
     <div class="settings-label">Theme</div>
     <div class="settings-field-help">Restyles the web app and every Lumi Island set to “Sync with Desktop”. Pipeline lighting follows it.</div>
-    <div class="theme-cards" role="radiogroup" aria-label="Theme"></div>`;
+    <div class="theme-cards" role="radiogroup" aria-label="Theme"></div>
+    <label class="theme-snow" hidden><input type="checkbox"> <span>Falling snow</span></label>`;
   const grid = wrap.querySelector('.theme-cards');
+  // A theme with snow can stand still (its background.js reads 'lumi-snow'). Kept in this browser.
+  const snow = wrap.querySelector('.theme-snow'), box = snow.querySelector('input');
+  try { box.checked = localStorage.getItem('lumi-snow') !== '0'; } catch (_) { box.checked = true; }
+  box.addEventListener('change', () => {
+    try { localStorage.setItem('lumi-snow', box.checked ? '1' : '0'); } catch (_) {}
+    window.dispatchEvent(new CustomEvent('lumi-snow'));
+  });
+  let shown = false;
+  const showSnow = () => {
+    if (shown && !wrap.isConnected) { window.removeEventListener('lumi-theme', showSnow); return; }
+    shown = shown || wrap.isConnected;
+    const bg = (window.LumiThemes && window.LumiThemes.manifest() || {}).background;
+    snow.hidden = !(bg && bg.options && bg.options.snow);
+  };
+  window.addEventListener('lumi-theme', showSnow);
+  showSnow();
   const draw = async () => {
     grid.innerHTML = '';
     for (const t of ui.themes.length ? ui.themes : [{ id: 'minimal', name: 'Clean' }]) {

@@ -37,6 +37,7 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 | `minimal` | Clean | light or dark | paper and ink: hairlines, no shadows, black and white art, underlined tabs, her replies as plain text |
 | `midnight` | Midnight | dark | moonlight on true black: outlines only, thin type, pills, a crescent moon |
 | `default` | Lumi | light or dark | mint and ice, her aurora canvas behind the panels |
+| `christmas` | Snowy Christmas | light or dark | snow falling over pines and resting on every card; a bright morning, or Christmas Eve with lit trees |
 | `idol` | Idol Stage | light | white cards with a ribbon on top, sky blue into stage pink, stars |
 | `arena` | Arena | dark | cut corners lit red, slanted tabs, Bahnschrift capitals, art in one red |
 | `cyberpunk` | Neon City | dark | cyan and magenta corner brackets, scanlines, monospace labels |

@@ -3717,6 +3717,8 @@ body.lumi-booting #app-shell { visibility: hidden; }
 .hybrid-problem { color: #e8b43a; }
 
 .theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.theme-snow { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; cursor: pointer; } .theme-snow[hidden] { display: none; }
+.theme-snow input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .theme-card { display: grid; gap: 6px; text-align: left; padding: 10px; border-radius: 10px; cursor: pointer;
               border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); }
 .theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }

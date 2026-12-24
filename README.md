@@ -81,7 +81,7 @@ and gets real work done, all on your own PC, with your own models.
 - **Chats, groups and projects.** Separate chats, groups of characters, and projects with their own agent team.
 - **Instant control.** "Pause" or "scroll down" runs in your Firefox at once, with no AI model.
 - **Your own hotkeys.** Click a shortcut in Settings, press the new keys, done.
-- **A new web app and Island** with ten themes, a mic button, a sound mixer and a voice per character.
+- **A new web app and Island** with eleven themes, a mic button, a sound mixer and a voice per character.
   [Release notes](docs/releases/RELEASE_NOTES_v1.5.0.md).
 
 <table>

@@ -1,0 +1,42 @@
+{
+  "id": "christmas",
+  "name": "Snowy Christmas",
+  "description": "Falling snow over a pine forest, snow resting on the cards: a bright morning in light mode, Christmas Eve in dark.",
+  "author": "Lumi",
+  "version": "1.0.0",
+  "dark": false,
+  "ds": true,
+  "palette": {
+    "primary": "#1C6344",
+    "secondary": "#B3263A",
+    "accent": "#E9B65A",
+    "glow": "#FFE3A6",
+    "bg": "#DDE9EF",
+    "surface": "#FBFDFE",
+    "text": "#14291F",
+    "muted": "#42564D",
+    "snow": "#FFFFFF"
+  },
+  "fonts": {
+    "display": "\"Sitka Heading\", Constantia, Georgia, serif",
+    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
+  },
+  "style": "style.css",
+  "background": {
+    "script": "background.js",
+    "fps": 30,
+    "maxDpr": 1.25,
+    "options": {
+      "snow": true,
+      "flakes": 170
+    }
+  },
+  "cursor": null,
+  "room": {
+    "tint": "#E9B65A",
+    "alpha": 0.1,
+    "blend": "soft-light",
+    "glow": "#FFE3A6"
+  }
+}

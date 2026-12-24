@@ -7,6 +7,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Added
+- **Snowy Christmas**, a theme for the web app and Island: snow falls over a pine forest and rests on every card. Light mode is
+  a winter morning, dark mode is Christmas Eve; the light/dark button switches. Settings, Appearance has **Falling snow** to
+  stop it, and it holds still when your system asks for less motion.
 - **YouTube and Twitch pages** (Apps, or Browse on Home): your subscriptions, playlists, who's live, search, categories,
   past broadcasts and clips, with the player on top and Twitch's own chat beside it. It keeps playing in the corner while
   you use the rest of Lumi. Save, play next, pin, mute and group are Lumi's own lists on this PC.

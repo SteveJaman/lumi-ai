@@ -80,6 +80,17 @@ def test_sakura_has_the_requested_effects():
     assert json.load(open(os.path.join(THEMES, "sakura", "theme.json"), encoding="utf-8"))["cursor"] == "sparkle"
 
 
+def test_christmas_snows_in_light_and_dark():
+    m = json.load(open(os.path.join(THEMES, "christmas", "theme.json"), encoding="utf-8"))
+    assert "mode" not in m and m["background"]["options"]["snow"] is True      # the light/dark button stays
+    css = open(os.path.join(THEMES, "christmas", "style.css"), encoding="utf-8").read()
+    assert all(f'html[data-lumi-theme="christmas"][data-surface="web"][data-theme="{t}"]' in css for t in ("light", "dark"))
+    js = open(os.path.join(THEMES, "christmas", "background.js"), encoding="utf-8").read()
+    ui = open(os.path.join(ROOT, "web", "lumi-ui.js"), encoding="utf-8").read()
+    assert "'data-theme'" in js and "mo.disconnect()" in js                     # repaints at once, and cleans up after itself
+    assert "lumi-snow" in js and "lumi-snow" in ui and "Falling snow" in ui
+
+
 def test_island_ships_the_same_theme_files():
     cmp = filecmp.dircmp(THEMES, os.path.join(ROOT, "island", "src", "themes"))
 
