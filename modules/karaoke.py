@@ -193,6 +193,8 @@ def play(signals, modules, song: Dict[str, Any], decode: Callable = to_wav,
             "at": int(clock() * 1000), "duration": round(duration, 2)}
     _now["show"] = show                      # the web Stage page reads it (modules/stage.py)
     _push(show)
+    from modules import perception
+    perception.note("music", "karaoke", f"Lumi is singing {song['title']}", silent=True)
     while getattr(signals, "AI_speaking", False) and getattr(signals, "speech_epoch", 0) == epoch:
         time.sleep(0.1)
     _now.update(song=None, show=None)

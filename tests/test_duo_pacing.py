@@ -34,7 +34,9 @@ def sig(tmp_path, monkeypatch):
     monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
     shadow.set_mode("duo")
     monkeypatch.setattr(rm, "ROOM", rm.RoomState())
+    monkeypatch.setattr(duo.director, "USED_PATH", str(tmp_path / "topics.json"))
     monkeypatch.setattr(rm.random, "random", lambda: 0.9)    # no backchannels unless a test asks
+    duo.director.SCENE.reset()
     return types.SimpleNamespace(history=[], tts_queue=TimedQueue(), AI_speaking=False,
                                  speech_epoch=0, save_history=lambda: None)
 
@@ -111,15 +113,16 @@ def test_story_is_a_monologue_and_lux_snipes_the_ending_after_it_is_spoken(sig, 
         asked["at"], asked["msgs"] = time.time(), messages
         return types.SimpleNamespace(content="It never left because it's lazy. Also the ending was weak.")
     assert duo.after_reply(sig, "m", story, chat_fn=chat, roll=0.9, block=True)
-    assert asked["at"] >= done_speaking["at"]                # waited for the whole monologue
+    assert asked["at"] < done_speaking["at"]                 # she thought of it while listening
+    assert sig.tts_queue.times[0] >= done_speaking["at"]     # and said it after the whole monologue
     assert "It never left." in asked["msgs"][1]["content"]   # with its ending in front of her
-    assert "One quick, snarky sentence." in asked["msgs"][1]["content"]
+    assert "One quick sentence." in asked["msgs"][1]["content"]
     assert sig.history[-1] == {"role": "assistant", "content": "It never left because it's lazy.",
                                "source": "duo", "speaker": "shadow", "to": "user"}
 
 
 def test_a_duo_monologue_streams_sentence_by_sentence(sig):
-    """In !duo with two lines left, Lumi takes the floor: each sentence is spoken as it's written,
+    """Lumi takes the floor: each sentence is spoken as it's written,
     Lux hears the first one at once, and one chat entry holds the whole speech."""
     sentences = ["Okay, listen.", "Cats are the superior pet.", "They clean themselves.", "Case closed."]
     spoken_before_done = []
@@ -132,7 +135,8 @@ def test_a_duo_monologue_streams_sentence_by_sentence(sig):
         spoken_before_done.append(sig.tts_queue.qsize())
         return types.SimpleNamespace(content=" ".join(sentences))
 
-    duo.banter(sig, "m", "cats", lines=2, chat_fn=chat, block=True)
+    duo._converse(sig, "m", [("lumi", "Tell her about cats.", rm.MONOLOGUE, "Lux"), ("shadow", "Answer.")],
+                  duo._start(), 0, 0, chat_fn=chat)
     lumi = [m for m in sig.history if duo.speaker_of(m) == "lumi"]
     assert lumi[0]["content"] == " ".join(sentences)
     assert spoken_before_done[0] >= 3                    # sentences went out while it was still writing
@@ -209,7 +213,7 @@ def test_lux_sniping_lumi_earns_clap_backs_until_they_run_out(sig):
                     ("shadow", "My basement has better wifi than your brain, Lumi."),
                     ("lumi", "Cute, but it is still my basement, Lux.")]      # CLAPBACKS = 3 answers, then you
     assert "[Target: Lux]" in asked[1][0]["content"]
-    assert "One quick, snarky sentence." in asked[1][1]["content"]
+    assert "One quick sentence." in asked[1][1]["content"]
 
 
 def test_lux_is_praised_then_lumi_fires_back(sig):

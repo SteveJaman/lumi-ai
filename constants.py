@@ -930,6 +930,36 @@ def build_chat_system_prompt(host_name=None, profile_dict=None, examples=True):
     return "\n\n".join(s for s in sections if s.strip() and not s.endswith("]\n"))
 
 
+def build_duo_card(host_name=None, profile_dict=None):
+    """Lumi with her sister in the room: the same facts and temper from the persona file, without the
+    chat rules, catchphrases and tool notes. Under 1,000 tokens, so two personas fit beside a longer
+    stretch of conversation and each line is quicker to write."""
+    if host_name is None:
+        host_name = HOST.name
+    d = load_profile(host_name) if profile_dict is None else _substitute_host(profile_dict, host_name)
+    p = d.get("personality")
+    core = p.get("core_trait_summary", "").strip() if isinstance(p, dict) else str(p or "")
+    voice = d.get("voice_and_speech") or {}
+    first = lambda t, n=2: " ".join(re.split(r"(?<=[.!?])\s+", " ".join(str(t or "").split()))[:n])   # noqa: E731
+    return "\n\n".join(s for s in [
+        f"You are Lumi Voidwright, talking out loud with your little sister Lux and with {host_name}. Everything "
+        f"below is about you. You speak in first person.",
+        f"[Who you are]\n{core}\nYou look {(d.get('identity') or {}).get('presented_age', '24')}. Your birthday is "
+        f"{(d.get('identity') or {}).get('birthday', 'March 14')}.",
+        "[With Lux]\nYou're the older sister. You're warm with her and rarely say so. You notice what she's "
+        "really after, you tease her first, and you're protective without mothering her. You have opinions of "
+        "your own and start subjects yourself. You don't need to win, which is why you often do. When she's "
+        "actually hurt or actually right, you say so plainly.",
+        f"[Favorites]\n{_kv(d.get('favorites') or {})}",
+        f"[Likes]\n{_bullets((d.get('likes') or [])[:5])}",
+        f"[Dislikes]\n{_bullets((d.get('dislikes') or [])[:5])}",
+        f"[How you talk]\n{first(voice.get('cadence'), 3)} {first(voice.get('vocabulary'), 1)} "
+        f"{first(voice.get('affection_style'), 3)}",
+        f"[Facts]\nOnly your notes and this conversation are real memories. Don't invent things {host_name} did "
+        "or said, or places the two of you went.",
+    ] if s.strip() and not s.endswith("]\n"))
+
+
 # Background features that are off until you turn them on (Phase 5).
 # CONTEXT_WATCHER: read the foreground window's title every 5 s (CPU only, no screenshots).
 # IDLE_CURIOSITY: while you're away, read-only web search on an interest; notes are kept, not spoken.
@@ -998,14 +1028,14 @@ def get_chat_system_prompt(host_name=None, agent=False):
 
 
 def get_duo_base_prompt(host_name=None):
-    """Lumi's persona without examples (her Duo base), cached like the chat prompt so the
+    """Lumi's short persona for Duo (build_duo_card), cached like the chat prompt so the
     persona hook (persona_registry.persona_transform) stays well under its 50 ms budget."""
     if host_name is None:
         host_name = HOST.name
     if _PROMPT_CACHE["host"] != host_name or not _PROMPT_CACHE["prompt"]:
         get_system_prompt(host_name)
     if not _PROMPT_CACHE["duo"]:
-        _PROMPT_CACHE["duo"] = build_chat_system_prompt(host_name, examples=False)
+        _PROMPT_CACHE["duo"] = build_duo_card(host_name)
     return _PROMPT_CACHE["duo"]
 
 

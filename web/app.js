@@ -40,6 +40,7 @@ import * as homeSummary from './home_summary.js';
 import * as shell from './shell_revamp.js';
 import { createChats } from './chats.js';
 import { createSidebar } from './sidebar.js';
+import { mountDuoMenu } from './duo_menu.js';
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1597,6 +1598,7 @@ function drawDuoBar(shadow, personaMode) {
   bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!custom && b.dataset.mode === shadow.mode)));
   $('#duo-note').textContent = '';
   $('#duo-talk').hidden = shadow.mode !== 'duo';
+  if (shadow.mode !== 'duo' && _duoMenu) _duoMenu.close();
   fitComposer();
 }
 
@@ -1619,7 +1621,11 @@ window.addEventListener('lumi:chat', fitComposer);
 async function loadDuo(known) {
   const res = known || await loadPersonas();
   if (known) { PERSONAS.clear(); (known.personas || []).filter((p) => !p.builtin).forEach((p) => PERSONAS.set(p.id, p)); }
-  try { drawDuoBar((await api('/api/stage')).shadow, res && res.active); } catch (_) { const bar = $('#duo-bar'); if (bar) bar.hidden = true; }
+  try {
+    const st = await api('/api/stage');
+    drawDuoBar(st.shadow, res && res.active);
+    if (_duoMenu) _duoMenu.update(st.duo);
+  } catch (_) { const bar = $('#duo-bar'); if (bar) bar.hidden = true; }
 }
 
 async function setDuo(body) {
@@ -1632,16 +1638,12 @@ async function setDuo(body) {
   }
 }
 
+let _duoMenu = null;              // "Let them talk" (web/duo_menu.js)
 async function setupDuoBar() {
   const bar = $('#duo-bar');
   if (!bar) return;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setDuo({ mode: b.dataset.mode })));
-  $('#duo-talk').addEventListener('click', () => {
-    const input = $('#chat-input');
-    const topic = input.value.trim();
-    input.value = `!duo ${topic}`.trim();
-    $('#chat-send').click();
-  });
+  _duoMenu = mountDuoMenu({ button: $('#duo-talk'), input: $('#chat-input'), api, note: $('#duo-note') });
   await loadDuo();
   // Your personas' names and colours arrive after the first draw: redraw their lines.
   if (state.history.some((m) => m.speaker && m.speaker !== 'shadow')) renderChat();
@@ -1710,7 +1712,7 @@ async function renderChatView(main) {
             <button type="button" data-mode="shadow">Lux</button>
           </div>
           <span class="duo-note" id="duo-note" role="status"></span>
-          <button type="button" class="duo-talk" id="duo-talk" title="They talk it over themselves (type a topic first, or leave the box empty)">Let them talk</button>
+          <button type="button" class="duo-talk" id="duo-talk">Let them talk</button>
         </div>
           <div class="activity" id="activity" role="status" aria-live="polite" hidden></div>
           <button class="mode-chip" id="tts-toggle"

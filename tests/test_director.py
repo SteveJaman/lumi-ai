@@ -1,0 +1,217 @@
+"""Who speaks next in Duo and why (modules/director.py), its settings, and sessions."""
+import types
+
+import pytest
+
+from modules import director, duo, duo_settings, gaming_mode, heard, perception, room_manager as rm, shadow
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def room(tmp_path, monkeypatch):
+    monkeypatch.setattr(duo_settings, "PATH", str(tmp_path / "duo.json"))
+    monkeypatch.setattr(director, "USED_PATH", str(tmp_path / "topics.json"))
+    monkeypatch.setattr(perception, "FIELD", perception.Field())
+    monkeypatch.setattr(rm, "ROOM", rm.RoomState())
+    monkeypatch.setenv("LUMI_DUO_STREAM", "1")
+    return rm.ROOM
+
+
+def test_being_asked_makes_her_want_the_line_more_than_having_just_spoken(room):
+    s = director.Scene()
+    room.note_line("shadow", "Lumi, would you eat a cloud?", target="Lumi")
+    assert director.bid("lumi", s, room, roll=0.5) > director.bid("shadow", s, room, roll=0.5) + 0.3
+
+
+def test_the_quiet_one_wants_in_and_the_talker_holds_back(room):
+    s = director.Scene()
+    for i in range(8):
+        s.note("shadow", f"point {i}")
+    room.note_line("user", "hello you two")
+    assert director.bid("lumi", s, room, roll=0.5) > director.bid("shadow", s, room, roll=0.5)
+
+
+def test_nobody_has_to_answer_every_line(room, monkeypatch):
+    s = director.Scene()
+    s.begin(5, "clouds")
+    s.topic_lines = s.topic_len
+    room.note_line("lumi", "Anyway.")
+    monkeypatch.setattr(director, "bid", lambda *a, **k: 0.2)
+    assert director.next_move(s, room, "Anthony") is None
+    assert director.next_move(s, room, "Anthony", may_pause=False) is not None
+    s.pauses = 2
+    assert director.quiet_bid(s, room, roll=0.5) < 0.2                # one pause, not a fade-out
+
+
+def test_the_same_sister_may_carry_on(room, monkeypatch):
+    s = director.Scene()
+    room.note_line("lumi", "Clouds are just shy lakes.")
+    monkeypatch.setattr(director, "bid", lambda sp, *a, **k: 0.9 if sp == "lumi" else 0.1)
+    m = director.next_move(s, room, "Anthony")
+    assert (m.speaker, m.kind) == ("lumi", "continue")
+
+
+def test_a_question_gets_an_answer_and_a_shot_gets_one_back(room):
+    s = director.Scene()
+    room.note_line("lumi", "Would you live on the moon?", target="Lux")
+    assert director.choose("shadow", s, room, "Anthony").kind == "answer"
+    room.note_line("shadow", "You're so dumb, Lumi, shut up.", target="Lumi")
+    room.heat = 0.0
+    assert director.choose("lumi", s, room, "Anthony").kind == "shot"
+
+
+def test_a_long_fight_can_end(room, monkeypatch):
+    s = director.Scene()
+    room.note_line("shadow", "You're so dumb, Lumi, shut up.", target="Lumi")
+    room.heat = 0.9
+    monkeypatch.setattr(director.random, "random", lambda: 0.1)
+    assert director.choose("lumi", s, room, "Anthony").kind == "soften"
+
+
+def test_something_on_screen_beats_the_subject(room):
+    s = director.Scene()
+    e = perception.FIELD.note("screen", "changed", "a game over screen", 0.8)
+    room.note_line("lumi", "Clouds, then.")
+    m = director.choose("shadow", s, room, "Anthony")
+    assert m.kind == "react" and m.event_id == e.id and "game over" in m.instruction
+    perception.FIELD.reacted(e.id, "lux")
+    assert "already said something" in director.choose("lumi", s, room, "Anthony").instruction
+
+
+def test_a_subject_wears_out_and_is_not_picked_twice(room):
+    s = director.Scene()
+    s.begin(30, "clouds")
+    s.topic_lines = s.topic_len
+    room.note_line("lumi", "Fine, clouds.")
+    m = director.choose("shadow", s, room, "Anthony")
+    assert m.kind == "topic" and m.topic
+    seen = [director.new_topic("lumi", s, "Anthony", "Lux").topic for _ in range(25)]
+    assert len(set(seen)) == len(seen)
+
+
+def test_repeats_and_worn_words():
+    s = director.Scene()
+    s.note("lumi", "The moon keeps terrible office hours for everyone.")
+    assert s.repeats("Honestly the moon keeps terrible office hours too.", "shadow")
+    assert not s.repeats("I would rather visit a lighthouse.", "shadow")
+    s.note("user", "I want to visit a small lighthouse tomorrow morning.")
+    assert not s.repeats("Fine, visit a small lighthouse tomorrow then.", "lumi")      # your words are yours to answer
+    for i in range(4):
+        s.note("shadow", f"glitter number {i}")
+    assert "glitter" in s.worn()
+
+
+def test_notes_keep_jokes_and_skip_quotes():
+    s = director.Scene()
+    s.note("shadow", "Ugh, like they'd rather eat a whole candle than share")
+    s.notes({"about": "candles", "lumi_thinks": "against", "jokes": ["the candle diet"],
+             "open": ["like they'd rather eat a whole candle", "whether Lux owes her a lamp"]})
+    assert s.jokes == ["the candle diet"] and s.open == ["whether Lux owes her a lamp"]
+    assert s.stance["lumi"] == "against" and s.callback()
+
+
+def test_settings_are_checked_and_scale_the_room(room):
+    assert duo_settings.load() == {"initiative": "normal", "minutes": 10}
+    duo_settings.save(initiative="high", minutes=45)
+    assert duo_settings.load() == {"initiative": "high", "minutes": 45}
+    assert duo_settings.level().lines > duo_settings.LEVELS["normal"].lines
+    for bad in ({"initiative": "max"}, {"minutes": 0}, {"minutes": True}, {"x": 1}):
+        with pytest.raises(ValueError):
+            duo_settings.save(**bad)
+
+
+# ---- what was heard ----
+def test_a_line_cut_short_keeps_what_was_heard():
+    entry = {"role": "assistant", "content": "One. Two. Three.", "source": "duo"}
+    d = heard.Delivery(entry)
+    for x in ("One.", "Two.", "Three."):
+        d.add(x)
+    d.played(0)
+    d.playing(1)
+    assert d.cancel() == 1 and d.skip(2) and not d.skip(1) and not d.done()
+    assert d.trim("[cut off by Lux]") and entry["content"] == "One. Two. [cut off by Lux]"
+    d.played(1)
+    assert d.done() and not d.trim("again")
+
+
+def test_talking_over_them_trims_the_open_lines():
+    entry = {"role": "assistant", "content": "One. Two.", "source": "duo"}
+    d = heard.track(heard.Delivery(entry))
+    d.add("One.")
+    d.add("Two.")
+    d.played(0)
+    assert heard.cut_open(types.SimpleNamespace(history=[entry])) == 1
+    assert entry["content"] == f"One. {heard.INTERRUPTED}"
+
+
+# ---- sessions ----
+@pytest.fixture
+def sig(room, tmp_path, monkeypatch):
+    monkeypatch.setattr(shadow, "STATE_PATH", str(tmp_path / "shadow.json"))
+    monkeypatch.setitem(shadow._hooks, "push", None)
+    monkeypatch.setitem(shadow._hooks, "vts", None)
+    monkeypatch.setenv("LUMI_SHADOW", "1")
+    monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
+    monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
+    monkeypatch.setattr(director, "_from_notes", lambda pid: "")
+    monkeypatch.setattr(director, "_headline", lambda used: "")
+    shadow.set_mode("duo")
+    director.SCENE.reset()
+    yield types.SimpleNamespace(history=[], tts_queue=None, AI_speaking=False, speech_epoch=0, save_history=lambda: None)
+    director.SCENE.reset()
+
+
+WORDS = ("anchor basil cactus dynamo ember fjord garnet hammock igloo jigsaw kettle lantern marble nectar opal pepper quartz "
+         "ribbon saddle thimble umbrella velvet walnut xylophone yogurt zipper almond banjo copper dragonfly").split()
+
+
+def writer():
+    n = {"i": 0}
+
+    def chat(messages, on_text=None):
+        i = n["i"]
+        n["i"] += 1
+        a, b, c = WORDS[i % 30], WORDS[(i * 7 + 3) % 30], WORDS[(i * 11 + 5) % 30]
+        text = f"{a.title()} beats {b} because {c} never lasts {i} winters."
+        if on_text:
+            on_text(text)
+        return types.SimpleNamespace(content=text)
+    return chat
+
+
+def test_a_session_runs_stops_at_its_limit_and_can_be_picked_up_again(sig):
+    assert duo.banter(sig, "m", "3m old lighthouses", lines=12, chat_fn=writer(), block=True) == ""
+    who = [duo.speaker_of(m) for m in sig.history]
+    assert len(who) == 12 and set(who) == {"lumi", "shadow"}
+    s = duo.status()
+    assert s["session"] and 0 < s["left_s"] <= 180 and s["lines"] == 12
+    now = rm.ROOM.last_activity + duo.RESUME_AFTER_S + 1
+    assert duo.resume_due(sig, now) or rm.ROOM.user_active()
+    duo.banter(sig, "m", "stop")
+    assert not duo.status()["session"] and not duo.resume_due(sig, now)
+
+
+def test_a_dead_model_ends_the_session_instead_of_spinning(sig):
+    duo.banter(sig, "m", "clouds", chat_fn=lambda m, on_text=None: types.SimpleNamespace(content=""), block=True)
+    assert sig.history == [] and not director.SCENE.active()
+
+
+def test_initiative_from_the_chat(sig):
+    assert "off" in duo.banter(sig, "m", "initiative")
+    duo.banter(sig, "m", "initiative low")
+    assert duo_settings.load()["initiative"] == "low"
+    assert "must be" in duo.banter(sig, "m", "initiative loud")
+
+
+def test_a_made_up_past_is_sent_back(sig):
+    assert duo.invented("Remember when Anthony set the kitchen on fire?", sig)
+    assert not duo.invented("Kitchens are just slow fires with drawers.", sig)
+    sig.history.append({"role": "user", "content": "last week the kitchen caught fire"})
+    assert not duo.invented("Remember when the kitchen caught fire?", sig)

@@ -45,10 +45,13 @@ class VoiceLine(str):
     speaker: str = ""
 
 
-def voice_line(text: str, reference_id: str, speaker: str = "shadow") -> VoiceLine:
+def voice_line(text: str, reference_id: str, speaker: str = "shadow", delivery=None, part: int = 0) -> VoiceLine:
+    """delivery/part: which sentence of which Duo line this is (modules/heard.py Delivery)."""
     v = VoiceLine(text)
     v.reference_id = reference_id or ""
     v.speaker = speaker
+    if delivery is not None:
+        v.delivery, v.part = delivery, part
     return v
 
 

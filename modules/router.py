@@ -93,10 +93,14 @@ DEFAULT_ROSTER: Dict[str, RosterEntry] = {
     "REASONING": RosterEntry("qwen3:14b", "5m"),
     "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
+    # Lumi and Lux talking to each other: of the installed models that fit beside the classifier, the one
+    # that keeps hold of an argument (docs/conversation-evaluation.md). Casual replies use it too in Duo,
+    # so going from your answer to their banter loads nothing.
+    "DUO": RosterEntry("qwen3:8b", "10m"),
 }
 _ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
                      "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER",
-                     "professor_in_a_game": "REASONING_IN_GAME"}
+                     "professor_in_a_game": "REASONING_IN_GAME", "duo": "DUO"}
 _LUMI_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "LUMI.md")
 
 
@@ -316,6 +320,11 @@ def mouth() -> Optional[RosterEntry]:
     """The Mouth (CASUAL model) for background lines in her casual voice, such as the
     heartbeat's unprompted remarks, or None when the roster is off or it isn't installed."""
     return roster_model("CASUAL")
+
+
+def duo_model() -> Optional[RosterEntry]:
+    """The model both sisters talk with, or None (roster off, not installed): the caller's own is used."""
+    return roster_model("DUO")
 
 
 def roster_model(category: str) -> Optional[RosterEntry]:

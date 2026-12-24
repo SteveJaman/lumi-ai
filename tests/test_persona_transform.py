@@ -34,6 +34,7 @@ def stub_bases(monkeypatch):
     monkeypatch.setattr(constants, "build_chat_system_prompt",
                         lambda host=None, profile_dict=None, examples=True: f"LUMI BASE for {host} ex={examples}")
     monkeypatch.setattr(duo, "_host", lambda: HOST)
+    monkeypatch.setattr(constants, "build_duo_card", lambda host=None, profile_dict=None: f"LUMI BASE for {host}")
     constants.invalidate_prompt_cache()
     monkeypatch.setattr(constants, "build_system_prompt", lambda host=None: "FULL")
     yield
@@ -57,7 +58,7 @@ def test_unknown_stage_is_refused():
 def test_speaker_keys_reach_the_same_persona(stub_bases):
     assert reg.persona_transform("shadow", "pre_prompt", {"host": HOST})["system"] == "LUX BASE for Anthony"
     assert reg.persona_transform("lux", "pre_prompt", {"host": HOST})["system"] == "LUX BASE for Anthony"
-    assert reg.persona_transform("", "pre_prompt", {"host": HOST})["system"] == "LUMI BASE for Anthony ex=False"
+    assert reg.persona_transform("", "pre_prompt", {"host": HOST})["system"] == "LUMI BASE for Anthony"
 
 
 def test_payload_is_copied_not_changed():

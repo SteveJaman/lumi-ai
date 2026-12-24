@@ -81,4 +81,6 @@ def look(question: str = "", capture=screen_context.capture_screen_context) -> s
         return f"Error: couldn't look at the screen ({type(e).__name__})."
     if not seen or not _vlm_output_safe(seen):
         return "The vision model gave no usable description of the screen."
+    from modules import perception
+    perception.note("screen", "look", seen, silent=True)      # you're getting an answer already; her sister knows too
     return f"[FROM SCREEN]\n{seen}\n[END FROM SCREEN]"

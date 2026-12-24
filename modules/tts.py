@@ -337,8 +337,8 @@ class TTS:
         ref = (FISH_REFERENCE_IDS or {}).get(lang)
         return ref or voices.active_id() or FISH_REFERENCE_ID
 
-    def fetch_audio(self, message):
-        """WAV bytes for one sentence: from the local engine when
+    def fetch_audio(self, message, voice=""):
+        """voice: a Fish Audio voice for this clip only (overlay). WAV bytes for one sentence: from the local engine when
         VOICE_ENGINE is "local_fast" and one is installed, else Fish Audio."""
         clean_message = re.sub(r'\*.*?\*', '', message).strip()
         if not clean_message:
@@ -354,7 +354,7 @@ class TTS:
             if not FISH_API_KEY:
                 return None
 
-        reference_id = self._reference_for(clean_message)
+        reference_id = voice or self._reference_for(clean_message)
 
         try:
             response = VOICE_HTTP.post(
@@ -612,7 +612,7 @@ class TTS:
                     if module.__class__.__name__ == "DiscordClient":
                         module.play_audio_in_voice(audio_bytes)
             if route == "discord":
-                heard.LOG.played(message)        # no local playback to wait for
+                self._line_played(message)        # no local playback to wait for
 
         # Local Playback
         if route in ["local", "both"]:
@@ -733,11 +733,43 @@ class TTS:
             finally:
                 if not backchannel:
                     if self.is_playing:                # played to the end, not cut off
-                        heard.LOG.played(message)
+                        self._line_played(message)
                     self.is_playing = False
                     self.audio_ended()
         elif not backchannel:
             self.audio_ended()
+
+    def _line_played(self, message):
+        """A sentence was heard to the end: her reply (heard.LOG) or a Duo line's own log."""
+        heard.LOG.played(message)
+        heard.report(message, "played")
+
+    def overlay(self, text, speaker="lumi", volume=0.5):
+        """A short sound from one sister while the other is talking ("pfft", "mm"): mixed over the
+        line that's playing, local speakers only. Blocking; call it from its own thread."""
+        from modules import shadow, voices
+        if self.audio_mode not in ("local", "both"):
+            return False
+        voice = shadow.voice_id() if speaker == "shadow" else voices.active_id()
+        from modules.backchannel import clip_path
+        path = clip_path(text, re.sub(r"[^A-Za-z0-9_-]", "_", f"duo-{voice or 'default'}")[:64])
+        data = None
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                data = f.read()
+        if not data:
+            data = self.fetch_audio(text, voice=voice or "")
+            if not data:
+                return False
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+        if not self.is_playing:                    # her sister finished meanwhile: too late to react
+            return False
+        self._remember_spoken(text)                # the mic mustn't take it for you
+        self.play_audio(text, data, volume=volume, backchannel=True)
+        return True
 
     def play_stream(self, message, stream):
         """Play a StreamingAudio while it downloads: the same devices, lip-sync
@@ -809,7 +841,7 @@ class TTS:
             print(f"\033[91mTTS Playback Error: {e}\033[0m")
         finally:
             if self.is_playing and not stream.cancelled:   # played to the end, not cut off
-                heard.LOG.played(message)
+                self._line_played(message)
             self.is_playing = False
             self.audio_ended()
 
@@ -849,6 +881,7 @@ class TTS:
             or not self.audio_queue.empty() or (tq is not None and not tq.empty())
             or getattr(self.signals, "AI_thinking", False))
         self.signals.speech_epoch = getattr(self.signals, "speech_epoch", 0) + 1
+        heard.cut_open(self.signals)               # Duo lines keep only what you heard
         self.stop()
         for module in self.modules:
             if module.__class__.__name__ == "DiscordClient" and hasattr(module, "stop_voice"):
@@ -887,6 +920,7 @@ class TTS:
         was = bool(getattr(self.signals, "AI_speaking", False) or self.is_playing or thinking
                    or not self.audio_queue.empty() or (tq is not None and not tq.empty()))
         self.signals.speech_epoch = getattr(self.signals, "speech_epoch", 0) + 1
+        heard.cut_open(self.signals, keep_playing=True)
         if tq is not None:
             with tq.mutex:
                 tq.queue.clear()
@@ -1041,6 +1075,9 @@ class TTS:
                 message, audio_bytes = item[0], item[1]
                 epoch = item[2] if len(item) > 2 else self.signals.speech_epoch
                 stale = epoch != self.signals.speech_epoch      # from before a barge-in
+                if heard.skipped(message):         # her sister cut in: the rest isn't said
+                    stale = True
+                heard.report(message, "dropped" if stale else "playing")
                 if isinstance(audio_bytes, StreamingAudio):
                     if stale:
                         audio_bytes.cancel()
@@ -1070,12 +1107,18 @@ class TTS:
                     # downloads run one at a time on this thread, so a plain attribute will do.
                     self._voice_override = getattr(message, "reference_id", "") or ""
                     speaker = getattr(message, "speaker", "") or ""
+                    delivery, part = getattr(message, "delivery", None), getattr(message, "part", 0)
+                    if heard.skipped(message):
+                        self.signals.tts_queue.task_done()
+                        continue
                     # Last gate for everything she says: replies, the
                     # heartbeat, game reactions (modules/speech_filter.py).
                     message = strip_slurs(message) if message else message
                     if message and speaker:                 # still Lux's line (the floating pet follows it)
                         from modules.shadow import voice_line
-                        message = voice_line(message, self._voice_override, speaker)
+                        message = voice_line(message, self._voice_override, speaker, delivery, part)
+                    elif delivery is not None:
+                        delivery.dropped(part)              # nothing left to say after the filter
                     if message:
                         # A barge-in during the request makes its answer
                         # stale: dropped instead of played.
@@ -1088,6 +1131,8 @@ class TTS:
                                 audio_bytes = self.fetch_audio(message)
                         finally:
                             self._fetching = False
+                            if not audio_bytes:
+                                heard.report(message, "dropped")   # no voice for it: don't wait for it
                         if audio_bytes and epoch == self.signals.speech_epoch:
                             self.audio_queue.put((message, audio_bytes, epoch))
 

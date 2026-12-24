@@ -21,6 +21,8 @@ def sig(tmp_path, monkeypatch):
     monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
     shadow.set_mode("duo")
     monkeypatch.setattr(room_manager, "ROOM", room_manager.RoomState())
+    duo.director.SCENE.reset()
+    monkeypatch.setattr(duo.director, "USED_PATH", str(tmp_path / "topics.json"))
     # These tests are about who speaks when; every line is a plain reply here
     # (turn types and pacing: tests/test_duo_pacing.py).
     monkeypatch.setattr(room_manager.RoomState, "decide_turn_type",
@@ -57,8 +59,8 @@ def test_shadow_answers_lumi_and_lumi_may_come_back(sig):
     assert [(m.get("speaker"), m["content"]) for m in said] == [
         ("shadow", "how sweet. disgusting."), (None, "go back to your basement.")]
     assert "[Lux]: how sweet." in seen[1][1]["content"]              # Lumi heard who said it
-    first, second = sig.tts_queue.get(), sig.tts_queue.get()
-    assert first.speaker == "shadow" and not hasattr(second, "speaker")
+    first, _, second = (sig.tts_queue.get() for _ in range(3))      # her line goes out a sentence at a time
+    assert first.speaker == "shadow" and second.speaker == "lumi"
 
 
 def test_off_outside_duo_and_stops_when_you_speak(sig):
@@ -74,13 +76,16 @@ def test_off_outside_duo_and_stops_when_you_speak(sig):
     assert [m["content"] for m in sig.history if m["role"] == "assistant"] == []
 
 
-def test_banter_takes_turns_and_switches_to_duo(sig):
+def test_banter_switches_to_duo_and_both_speak_their_mind(sig):
     shadow.set_mode("lumi")
-    chat, _ = fake_chat([f"line {i}." for i in range(4)])
+    chat, _ = fake_chat(["Cats own the house.", "Dogs earn their keep.", "Fish judge everybody quietly.",
+                         "Parrots would sell your secrets."])
     assert duo.banter(sig, "m", "cats", lines=4, chat_fn=chat, block=True) == ""
     assert shadow.mode() == "duo"
-    assert [duo.speaker_of(m) for m in sig.history[1:]] == ["lumi", "shadow", "lumi", "shadow"]
-    assert duo.banter(sig, "m", "stop") == "Alright, break it up."
+    said = [duo.speaker_of(m) for m in sig.history[1:]]
+    assert len(said) == 4 and set(said) == {"lumi", "shadow"}       # nobody has a fixed turn
+    assert duo.director.SCENE.active()
+    assert duo.banter(sig, "m", "stop") == "Alright, break it up." and not duo.director.SCENE.active()
 
 
 def test_addressing_cleaning_and_labels(sig):

@@ -25,7 +25,9 @@ def sig(tmp_path, monkeypatch):
     monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
     shadow.set_mode("duo")
     monkeypatch.setattr(rm, "ROOM", rm.RoomState())
+    monkeypatch.setattr(duo.director, "USED_PATH", str(tmp_path / "topics.json"))
     monkeypatch.setattr(rm.random, "random", lambda: 0.9)    # snipes, not backchannels
+    duo.director.SCENE.reset()
     monkeypatch.setattr(rm, "LINE_GAP_S", (0.0, 0.0))        # the beat between lines (its own test)
     return types.SimpleNamespace(history=[], tts_queue=Quiet(), AI_speaking=False, speech_epoch=0,
                                  save_history=lambda: None)
@@ -198,7 +200,7 @@ def test_dead_air_is_an_opener_and_an_answer(sig, monkeypatch):
                      "They're dead, like this conversation.", "unused"], asked)
     duo.dead_air(sig, "m", chat_fn=chat, roll=0.1)     # Lumi opens, at you
     assert [duo.speaker_of(m) for m in sig.history] == ["lumi", "shadow"]
-    assert "is quiet. You are live on stream." in asked[0][1]["content"]
+    assert "has gone quiet." in asked[0][1]["content"]
     assert "[Target: User]" in asked[0][0]["content"]
     assert rm.ROOM.locked and len(asked) == 2
     assert rm.ROOM.current_topic == "your plants"
@@ -309,13 +311,16 @@ def test_lines_wait_for_the_last_one_to_be_spoken_then_a_beat(sig, monkeypatch):
         ended["at"] = time.time()
         sig.AI_speaking = False
     threading.Thread(target=finish, daemon=True).start()
-    asked_at = []
+    asked_at, said_at = [], []
+    real = sig.tts_queue.put
+    monkeypatch.setattr(sig.tts_queue, "put", lambda x: (said_at.append(time.time()), real(x))[1])
 
     def chat(messages):
         asked_at.append(time.time())
         return types.SimpleNamespace(content="Hello yourself, Lumi.")
     duo.after_reply(sig, "m", "Hello.", chat_fn=chat, block=True)
-    assert asked_at and asked_at[0] - ended["at"] >= 0.29   # heard to the end, then a beat
+    assert asked_at and asked_at[0] < ended["at"]              # she thinks while listening
+    assert said_at and said_at[0] - ended["at"] >= 0.2       # and speaks once it was heard to the end, after a beat
 
 
 # ── who said what, to whom ──
@@ -341,7 +346,7 @@ def test_each_sister_sees_the_chat_from_her_own_side(sig):
     assert lumi[2] == "[Lux]: she's lying, she's bored."
     lux = duo.transcript(_talk(), "Anthony", viewer="shadow", n=10).splitlines()
     assert lux == lumi                                           # the same names from either side
-    assert len(duo.transcript(_talk() * 3, "Anthony").splitlines()) == duo.CONTEXT_LINES == 4
+    assert len(duo.transcript(_talk() * 3, "Anthony").splitlines()) == duo.CONTEXT_LINES == 8
 
 
 def test_the_last_line_note_names_the_real_speaker(sig):
@@ -514,10 +519,9 @@ def test_each_line_is_asked_to_build_on_the_one_before(sig):
 
 def test_each_sister_knows_who_she_is(sig):
     lumi = duo.persona("lumi", "Anthony")
-    assert ("You are Lumi. You are talking to your sister Lux and the user Anthony. DO NOT refer to yourself "
-            "as Lux. DO NOT refer to yourself in the third person. If you address Lux, start your sentence "
-            "with 'Lux,' not 'Lumi,'.") in lumi
-    assert "You are Lux. You are talking to your sister Lumi" in duo.persona("shadow", "Anthony")
+    assert "You are Lumi, the older sister; Lux is younger. You are talking to your sister Lux and the user Anthony." in lumi
+    assert "DO NOT refer to yourself as Lux." in lumi
+    assert "You are Lux, the younger sister; Lumi is older" in duo.persona("shadow", "Anthony")
     _said(sig, "shadow", "Moments my ass. You're just boring.")
     ask = duo._messages("lumi", sig, "Answer her.", rm.SNIPE, "Lux")[1]["content"]
     assert "[Lux]: Moments my ass. You're just boring." in ask and ask.endswith("[Lumi]:")
@@ -592,10 +596,10 @@ def test_a_question_that_only_echoes_her_sister_is_redone(sig):
 
     def chat(m, on_text=None):
         asked.append(m)
-        return type("R", (), {"content": "Heirloom? You burned toast last week, big sis." if len(asked) > 1
+        return type("R", (), {"content": "Heirloom? You burn toast, big sis." if len(asked) > 1
                               else "Lumi's beef bulgogi?"})()
     assert duo.say("shadow", sig, "m", "Answer Lumi.", chat, turn=rm.SNIPE, target="Lumi") == \
-        "Heirloom? You burned toast last week, big sis."
+        "Heirloom? You burn toast, big sis."
     assert "Don't hand her words back" in asked[1][-1]["content"]
 
 

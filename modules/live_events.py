@@ -14,7 +14,7 @@ from typing import Dict, Iterable, Optional, Tuple, Union
 
 from modules import persona_registry
 
-SOURCES = ("user", "vts", "game", "discord", "system")
+SOURCES = ("user", "vts", "game", "discord", "system", "screen", "app", "music")
 TEXT_CAP = 500
 ADDRESSED_SALIENCE = 0.5     # unaddressed events below this are dropped
 

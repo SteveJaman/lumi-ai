@@ -102,6 +102,7 @@ installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns th
 - Professor in a game: qwen3:8b — 30s
 - Coder: qwen2.5-coder:7b — 5m
 - Classifier: qwen2.5:1.5b-instruct — -1
+- Duo: qwen3:8b — 10m
 
 CODE_HEAVY goes to Claude Code (with your approval); if you decline, the Coder answers.
 The Researcher's web notes are embedded with `nomic-embed-text` into the `web_rag`

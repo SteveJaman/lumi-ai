@@ -1,7 +1,8 @@
 """Stage: one place the web app (Stage page) and Lumi Island use to see and drive Lux,
 Streamer Mode, Karaoke, and the VS Code / game-event connections.
 
-Web: `GET /api/stage`, `POST /api/stage/shadow` {active?, voice?}, `POST /api/stage/stream`
+Web: `GET /api/stage`, `POST /api/stage/shadow` {active?, voice?}, `POST /api/stage/duo`
+{start, topic?, minutes?} | {stop} | {initiative?, minutes?}, `POST /api/stage/stream`
 {on, twitch?, youtube?}, `POST /api/stage/karaoke` {song} or {stop: true}, and multipart
 `POST /api/stage/voice` / `song` (a voice sample; a song to re-sing in it). Host only (not in
 socketIO's remote allowlist), logged in, same-origin and CSRF for every POST.
@@ -35,12 +36,13 @@ def _recent(source: str, n: int = 6):
 
 
 def status() -> Dict[str, Any]:
-    from modules import ide_bridge, karaoke, shadow, singing, streamer_mode
+    from modules import duo, ide_bridge, karaoke, shadow, singing, streamer_mode
     s = streamer_mode.load_settings()
     jobs = sorted(ide_bridge._jobs.items(), key=lambda kv: kv[1]["created"])[-5:]
     return {
         "shadow": {"mode": shadow.mode(), "active": shadow.active(), "voice": shadow.voice_id(),
                    "chance": shadow.load().get("chance"), "cooldown_s": shadow.load().get("cooldown_s")},
+        "duo": duo.status(),
         "stream": {"active": bool(s["active"]) and streamer_mode.env_allows(), "twitch": s["twitch"],
                    "youtube": s["youtube"], "recent": _recent("stream")},
         "karaoke": {"folder": karaoke.songs_dir(), "songs": karaoke.list_songs(),
@@ -66,6 +68,23 @@ def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None,
         msg = {"lumi": "Just Lumi.", "duo": "Lumi and Lux are both here.",
                "shadow": "Lux has the mic."}[mode]
     return msg or "Nothing changed."
+
+
+def set_duo(body: Dict[str, Any]) -> str:
+    """The chat's Duo menu: {start: true, topic?, minutes?}, {stop: true}, {initiative} and/or {minutes}."""
+    from modules import duo, duo_settings
+    signals = _refs["signals"]
+    change = {k: body[k] for k in ("initiative", "minutes") if k in body}
+    if change:
+        duo_settings.save(**change)
+    if body.get("stop") is True:
+        return duo.banter(signals, "", "stop")
+    if body.get("start") is True:
+        topic = " ".join(str(body.get("topic") or "").split())[:200]
+        return duo.talk(signals, topic) or "They're on it."
+    if not change:
+        raise ValueError("Say start, stop, initiative or minutes.")
+    return "Saved."
 
 
 def set_stream(on: bool, twitch: str = "", youtube: str = "") -> str:
@@ -182,6 +201,7 @@ def register(router, server) -> None:
     router.add_post("/api/stage/song", upload("song"))
     router.add_get("/api/stage", get_status)
     router.add_post("/api/stage/shadow", post(lambda b: set_shadow(b.get("active"), b.get("voice"), b.get("mode"))))
+    router.add_post("/api/stage/duo", post(set_duo))
     router.add_post("/api/stage/stream", post(lambda b: set_stream(bool(b.get("on")), str(b.get("twitch") or ""),
                                                                    str(b.get("youtube") or ""))))
     router.add_post("/api/stage/karaoke", post(lambda b: karaoke_stop() if b.get("stop")

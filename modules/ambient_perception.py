@@ -273,6 +273,12 @@ class AmbientPerception(Module):
                     self.last_analysis_time = now
                     self.description_history.append((now, window, desc))
                     self.description_history = self.description_history[-DESCRIPTION_HISTORY:]
+                if not self.paused():                   # Focus Mode may have started during the look
+                    from modules import perception
+                    from modules.context_watcher import describe_activity
+                    doing = describe_activity(window)
+                    perception.note("screen", "changed", f"{doing}: {desc}" if doing else desc,
+                                    salience=0.6 if window_changed else 0.45)
                 # Hub only — terminal stays clean.
                 hub_emit(
                     self.signals, "ambient",

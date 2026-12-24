@@ -232,7 +232,10 @@ class MediaBridge:
         st["volume"] = self._volume(st)
         st["can"] = self._caps(st)
         changed = self._changed(self._state, st)
-        self._state = st
+        old, self._state = self._state, st
+        if old is not None and st.get("playing") and st.get("title") and st.get("title") != old.get("title"):
+            from modules import perception
+            perception.note("music", "track", f"now playing: {st['title']} by {st.get('artists') or 'someone'}", salience=0.4)
         if changed:
             for fn in list(self._listeners):
                 try:

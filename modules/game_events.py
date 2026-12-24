@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -105,6 +106,9 @@ class Commentator:
                 self.signals.emotional_state.note_game_event(ev["event"])
         except Exception:
             pass
+        from modules import perception           # both of them see it; the comment below is what's said about it
+        perception.note("game", ev["priority"], f"{ev['game']}: {ev['event']}",
+                        salience={"low": 0.3, "normal": 0.5, "high": 0.8}.get(ev["priority"], 0.6), silent=True)
         self._ensure_thread()
         return ev
 
@@ -141,9 +145,14 @@ class Commentator:
         from constants import AI_NAME, get_chat_system_prompt
         from modules.prompter import _clean_reply, limit_sentences
         from modules.speech_filter import strip_slurs
-        messages = build_messages(get_chat_system_prompt(), ev, self.recent[-4:])
+        who = speaker_for(ev)
+        base = get_chat_system_prompt()
+        if who:
+            from modules import duo
+            base = duo.persona(who, duo._host())
+        messages = build_messages(base, ev, self.recent[-4:])
         from modules import autonomy                 # the event through her own state (Milestone 4)
-        note = autonomy.game_reaction(ev)
+        note = autonomy.game_reaction(ev, "lux" if who else "lumi")
         if note:
             messages[0]["content"] += "\n" + note
         try:
@@ -161,14 +170,18 @@ class Commentator:
         if not text:
             return ""
         self.recent = (self.recent + [text])[-8:]
-        print(f"\n[{ev['game']}: {ev['event']}] {AI_NAME}: {text}")
+        print(f"\n[{ev['game']}: {ev['event']}] {'Lux' if who else AI_NAME}: {text}")
         self.signals.history.append({"role": "assistant", "content": text, "source": "game_event",
-                                     "game": ev["game"]})
+                                     "game": ev["game"], **({"speaker": who} if who else {})})
         import signals as _signals_mod
         _signals_mod.cap_history(self.signals)
         q = getattr(self.signals, "tts_queue", None)
         if q is not None:
-            q.put(text)
+            if who:
+                from modules import shadow
+                q.put(shadow.voice_line(text, shadow.voice_id(), who))
+            else:
+                q.put(text)
         return text
 
     def _ensure_thread(self) -> None:
@@ -188,6 +201,24 @@ class Commentator:
                 return
             self.thread = threading.Thread(target=loop, name="game-commentary", daemon=True)
             self.thread.start()
+
+
+def speaker_for(ev: Dict[str, Any]) -> str:
+    """Whose line this is: "" for Lumi, "shadow" for Lux. In Duo the one it matters more to says it,
+    with some luck; with only Lux in the chat it's hers."""
+    try:
+        from modules import live_events, perception, shadow
+        mode = shadow.mode()
+        if mode == "shadow":
+            return "shadow"
+        if mode != "duo":
+            return ""
+        e = live_events.make("game", ev["priority"], ev["event"],
+                             salience={"low": 0.3, "normal": 0.5, "high": 0.8}.get(ev["priority"], 0.6))
+        lead = perception.interest(e, "lux") - perception.interest(e, "lumi")
+        return "shadow" if random.random() < 0.5 + lead else ""
+    except Exception:
+        return ""
 
 
 def _model():

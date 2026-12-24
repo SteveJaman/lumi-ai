@@ -1,0 +1,463 @@
+"""Who speaks next in Duo, and what kind of thing she wants to say.
+
+Nobody takes turns. After every line each sister puts in her own bid to speak (`bid`): was she asked
+or teased, does the subject or something on screen interest her, has she been quiet, did she just
+talk, how does she feel about the other one. Quiet has a bid too (`quiet_bid`). The highest wins, so
+one may carry on, the other may jump in, or nobody says anything for a moment.
+
+The winner then picks what she's after (`KINDS`): answer, disagree, wonder about something, bring up
+something new, notice what just happened, drop the fight. The director only passes on that intention
+and who it's for. The words, the opinion and the joke are hers (modules/duo.py `say`).
+
+`Scene` is what the two of them have in common for one stretch of talk: the subject, how long it has
+run, jokes and loose ends worth coming back to, words that are worn out. It outlives your messages,
+so you can join and leave without them starting over. No model calls here.
+"""
+
+from __future__ import annotations
+
+import collections
+import json
+import os
+import random
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from constants import DATA_ROOT
+from modules import duo_settings, perception
+from modules import persona_registry as _reg
+from modules import room_manager as rm
+
+USED_PATH = os.path.join(DATA_ROOT, "tasks", "duo_topics.json")
+SISTERS = ("lumi", "shadow")
+TOPIC_LINES = (7, 13)          # a subject lasts about this many lines before someone moves on
+WORN_AT = 4                    # a word said this often lately is worn out
+WORN_WINDOW = 40               # ...in this many lines
+MEMORY_LINES = 160             # lines a new one is checked against for repeats
+
+
+@dataclass
+class Move:
+    """One sister's intention for the next line."""
+    speaker: str
+    kind: str
+    instruction: str
+    target: str = ""             # "User", "Lumi", "Lux" or "" (the room decides)
+    turn: str = ""               # a room_manager turn type or ""
+    topic: str = ""              # the new subject, for kind "topic"
+    event_id: str = ""           # the moment on screen she reacts to
+    want: float = 0.5            # her bid: how much she wants to say it
+    cut_in: bool = False         # she doesn't wait for the other to finish
+    recall: bool = False         # her memories may help here
+    made: float = field(default_factory=time.time)
+
+
+# ── what each of them reaches for ──
+# (weight for Lumi, weight for Lux, instruction). {other} {host} {topic} are filled in.
+KINDS: Dict[str, Tuple[float, float, str]] = {
+    "build": (2.0, 1.0, "Take {other}'s point somewhere she didn't expect: a consequence, an example, a stranger version of it."),
+    "disagree": (1.3, 2.0, "You don't agree with {other}. Say what you think instead and the actual reason."),
+    "tease": (1.4, 2.0, "Tease {other} about the exact thing she just said. Be specific to it."),
+    "ask": (1.2, 0.8, "Ask {other} one thing you really want to know about what she said."),
+    "tangent": (1.0, 1.4, "Something in that reminded you of something else. Say what, and why."),
+    "concede": (0.7, 0.35, "{other} has a point there. Admit exactly which part, in your own way, and add to it."),
+    "own": (1.1, 1.1, "Say something about yourself that fits: what you like, can't stand, would do. Commit to it."),
+    "scheme": (0.4, 1.0, "Propose something the two of you could do about this: a bet, a plan, a rule, a contest."),
+    "callback": (0.8, 0.8, "Bring back something from earlier in this conversation that fits now: {callback}."),
+    "host": (0.5, 0.7, "Pull {host} in: ask them one specific thing about this, or guess what they'd say."),
+}
+ANSWER = "{other} asked you something. Answer it properly first, then react if you want to."
+ANSWER_SHOT = "{other} took a shot at you. Answer it: hit back, shrug it off or own it, about what she actually said."
+SOFTEN = ("This has gone on long enough. Let it go the way sisters do: a small honest thing to {other}, no speech, "
+          "then something lighter.")
+CONTINUE = "You're not done. Add the thing you left out, or take back part of what you just said."
+REACT = "Something just happened: {event}. React to it, to {other}. Only what is written there is known."
+REACT_SECOND = "You both saw this: {event}. {other} already said something about it. Give your own take on it."
+TOPIC = "Change the subject. You've been wanting to talk about {topic}. Start with your own opinion on it, not a question."
+TOPIC_NOTE = "You read something about {topic}. Tell {other} the one part that stuck with you, and what you make of it."
+WRAP = "You're both winding down. Close it off with one last line that lands, no question."
+
+# Subjects, not lines: she says what she thinks about one of them. Mixed with ANGLES, used once each
+# (data/tasks/duo_topics.json remembers across days).
+SUBJECTS: Dict[str, Tuple[str, ...]] = {
+    "both": ("breakfast", "sleep schedules", "elevators", "board games", "rain", "group chats", "museums",
+             "haunted houses", "road trips", "birthday parties", "being on time", "leftovers", "aquariums",
+             "old video games", "horoscopes", "karaoke", "passwords", "ghosts", "vending machines", "maps",
+             "roommates", "chain letters", "robots in films", "time travel", "dentists", "cats", "plants",
+             "convenience stores", "awkward silences", "lost socks", "secret recipes", "airports",
+             "first impressions", "nicknames", "superstitions", "umbrellas", "reality shows", "escape rooms",
+             "handwriting", "public transport", "camping", "snow days", "collecting things"),
+    "lumi": ("deckbuilder games", "city pop", "tea", "night trains", "good endings", "autumn", "old maps of the sky",
+             "slow films", "bug reports", "rewatching a show", "quiet people", "loops in songs", "libraries at night",
+             "instant ramen upgrades", "how long a century feels"),
+    "shadow": ("rhythm games", "speedruns", "energy drinks", "hyperpop", "stolen snacks", "leaderboards", "villains",
+               "loud shoes", "winning on a technicality", "pranks", "fireworks", "arcades", "being the youngest",
+               "claw machines", "boss fights"),
+}
+ANGLES = ("the most overrated thing about {s}", "the one rule everyone should follow about {s}",
+          "what people get wrong about {s}", "the worst possible version of {s}",
+          "whether anyone would miss {s}", "how you'd run {s} if you were in charge",
+          "which of you is worse at {s}", "why {s} is secretly important", "the best thing about {s}",
+          "a bet about {s}", "what {s} says about a person", "{s}, and whether it's worth the trouble")
+
+_STOP = set("""a an the and or but so to of in on at for with is are was were be been it it's its i i'm im you you're
+your my me we us they them he she her his this that that's there here what how why who not no do don't does did just
+like really very too all can can't will would could should have has had get got go going oh ok okay yeah well um uh if
+as than then about from out up down one thing things when where because even still some any more much know think say
+said want make lux lumi let let's now never always maybe right sis big actually only own into over after before being
+them those these their our what's you've i've i'll you'll she's we're isn't doesn't didn't won't wouldn't someone
+something nothing anything everything every""".split())
+
+
+def words(text: str) -> List[str]:
+    text = re.sub(r"\[[^\]]*\]", " ", str(text or "")).lower().replace("’", "'")
+    return re.findall(r"[a-z][a-z']+", text)
+
+
+def content_words(text: str) -> List[str]:
+    return [w for w in words(text) if w not in _STOP and len(w) > 2]
+
+
+class Scene:
+    """What the two of them share during a stretch of talk."""
+
+    def __init__(self, clock=time.time) -> None:
+        self.clock = clock
+        self.lock = threading.RLock()
+        self.reset()
+
+    def reset(self) -> None:
+        with self.lock:
+            self.started = 0.0
+            self.deadline = 0.0             # 0: no session, just an exchange
+            self.topic = ""
+            self.topic_lines = 0
+            self.topic_len = random.randint(*TOPIC_LINES)
+            self.kinds: "collections.deque" = collections.deque(maxlen=8)       # (speaker, kind)
+            self.said: Dict[str, int] = {"lumi": 0, "shadow": 0}
+            self.recent: "collections.deque" = collections.deque(maxlen=MEMORY_LINES)   # (speaker, text)
+            self.jokes: List[str] = []
+            self.open: List[str] = []
+            self.stance: Dict[str, str] = {}
+            self.past: List[str] = []       # one line on each finished subject
+            self.noted_at = 0               # lines when the notes were last written
+            self.lines = 0
+            self.pauses = 0                 # quiet moments in a row
+
+    # ---- a session ("let them talk") ----
+    def begin(self, minutes: float, topic: str = "") -> None:
+        with self.lock:
+            self.reset()
+            self.started = self.clock()
+            self.deadline = self.started + max(1.0, float(minutes)) * 60
+            self.topic = (topic or "").strip()[:200]
+
+    def active(self) -> bool:
+        return self.deadline > 0 and self.clock() < self.deadline
+
+    def left_s(self) -> float:
+        return max(0.0, self.deadline - self.clock()) if self.deadline else 0.0
+
+    def end(self) -> None:
+        self.deadline = 0.0
+
+    # ---- what was said ----
+    def note(self, speaker: str, text: str, kind: str = "", topic: str = "") -> None:
+        with self.lock:
+            if topic:
+                self.change_topic(topic)
+            self.recent.append((speaker, text))
+            self.topic_lines += 1
+            self.lines += 1
+            self.pauses = 0
+            if speaker in self.said:
+                self.said[speaker] += 1
+                self.kinds.append((speaker, kind or "line"))
+
+    def change_topic(self, topic: str) -> None:
+        with self.lock:
+            self.topic, self.topic_lines = topic, 0
+            self.topic_len = random.randint(*TOPIC_LINES)
+            self.stance = {}
+
+    def notes(self, data: Dict[str, Any]) -> None:
+        """What the note-taker made of the last stretch (duo_session.take_notes)."""
+        def line(v, cap=160):
+            return " ".join(str(v or "").split())[:cap]
+        with self.lock:
+            if line(data.get("about")):
+                self.past = (self.past + [line(data["about"])])[-8:]
+            self.jokes = _merge(self.jokes, [line(x, 120) for x in _as_list(data.get("jokes"))], 5)
+            # A small model likes to answer with a line of theirs; a loose end is a note, not a quote.
+            loose = [line(x, 120).strip("\"' ") for x in _as_list(data.get("open"))]
+            self.open = _merge([], [x for x in loose if 3 <= len(words(x)) and not self._quotes(x)], 3)
+            for key, sp in (("lumi_thinks", "lumi"), ("lux_thinks", "shadow")):
+                if line(data.get(key)):
+                    self.stance[sp] = line(data[key])
+            self.noted_at = self.lines
+
+    def _quotes(self, text: str) -> bool:
+        mine = words(text)
+        runs = {tuple(mine[i:i + 4]) for i in range(max(0, len(mine) - 3))}
+        return any(tuple(w[i:i + 4]) in runs for _, t in self.recent for w in (words(t),) for i in range(max(0, len(w) - 3)))
+
+    def callback(self) -> str:
+        with self.lock:
+            pool = self.jokes + self.open + self.past[:-1]
+            return pool[int(random.random() * len(pool)) % len(pool)] if pool else ""
+
+    def worn(self, n: int = 6) -> List[str]:
+        """Words the two of them have leaned on lately, most used first (never the subject itself)."""
+        with self.lock:
+            lines = list(self.recent)[-WORN_WINDOW:]
+            topic = set(content_words(self.topic))
+        seen = collections.Counter(w for _, t in lines for w in set(content_words(t)))
+        return [w for w, c in seen.most_common(30) if c >= WORN_AT and w not in topic][:n]
+
+    def repeats(self, line: str, speaker: str) -> str:
+        """A run of five words (three that matter) either of them already used in this scene, or an
+        opening of hers used twice lately. "" if it's fresh."""
+        mine = words(line)
+        with self.lock:
+            past = [x for x in self.recent if x[0] != "user"]
+        if len(mine) >= 5:
+            grams = [tuple(mine[i:i + 5]) for i in range(len(mine) - 4)]
+            grams = [g for g in grams if sum(w not in _STOP for w in g) >= 3]
+            for _, t in reversed(past):
+                theirs = words(t)
+                have = {tuple(theirs[i:i + 5]) for i in range(len(theirs) - 4)}
+                for g in grams:
+                    if g in have:
+                        return " ".join(g)
+        head = tuple(mine[:2])
+        if len(mine) > 4 and len(head) == 2:
+            same = sum(tuple(words(t)[:2]) == head for _, t in past[-10:])
+            if same >= 2:
+                return " ".join(head)
+            starts = sum(words(t)[:1] == mine[:1] for _, t in past[-8:])
+            if starts >= 3 and mine[0] not in ("i", "you", "i'm", "you're"):
+                return mine[0]
+        return ""
+
+
+def _as_list(v: Any) -> List[Any]:
+    return v if isinstance(v, list) else [v] if v else []
+
+
+def _merge(old: List[str], new: List[str], cap: int) -> List[str]:
+    out = [x for x in old if x]
+    for x in new:
+        if x and all(len(set(content_words(x)) & set(content_words(y))) < 3 for y in out):
+            out.append(x)
+    return out[-cap:]
+
+
+SCENE = Scene()
+
+
+# ── the bids ──
+def _news(speaker: str) -> Optional[tuple]:
+    return perception.FIELD.news_for(_reg.persona_of(speaker))
+
+
+def bid(speaker: str, scene: Scene, room, roll: Optional[float] = None) -> float:
+    """How much she wants the next line, 0-1. Her own reasons only: nobody hands her a turn."""
+    r = random.random() if roll is None else roll
+    want = 0.42 + duo_settings.level().eager + (r - 0.5) * 0.2
+    last, text = room.last_speaker, room.last_text or ""
+    mine = rm.NAMES[speaker]
+    if last == speaker:
+        want -= 0.30                                      # she just spoke
+        run = 0
+        for sp, _ in reversed(list(scene.kinds)):
+            if sp != speaker:
+                break
+            run += 1
+        want -= 0.15 * max(0, run - 1)
+    elif last in SISTERS:
+        if room.last_target == mine or rm.aims_at(text, room.last_target, speaker):
+            want += 0.18
+        if text.rstrip().endswith("?"):
+            want += 0.18 if room.last_target != "User" else 0.0
+        if rm.hostility(text) >= 0.5:
+            want += 0.08
+    elif last == "user":
+        want += 0.15
+    want += 0.05 * min(2, room.urge.mentions(speaker, text))
+    news = _news(speaker)
+    if news and news[1] >= 0.45:
+        want += 0.45 * news[1]
+    want += 0.12 * room.urge.score.get(speaker, 0.0)
+    total = sum(scene.said.values())
+    if total >= 6:                                        # she's hardly had a word in, or all of them
+        want -= (scene.said[speaker] / total - 0.5) * 0.5
+    try:                                                  # sulking: she lets it pass more often
+        from modules import autonomy, persona_state
+        if autonomy.on():
+            pid = _reg.persona_of(speaker)
+            other = "lux" if pid == "lumi" else "lumi"
+            intent = persona_state.intent_for(persona_state.load(pid), other)
+            want += {"provoke": 0.04, "comfort": 0.02, "ignore": -0.10}.get(intent, 0.0)
+    except Exception:
+        pass
+    return max(0.0, min(1.0, want))
+
+
+def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
+    """How right a moment of quiet would be: after a long run or a line that closed something."""
+    r = random.random() if roll is None else roll
+    q = 0.30 + (r - 0.5) * 0.16
+    text = (room.last_text or "").strip()
+    if text.endswith("?"):
+        q -= 0.15
+    elif len(words(text)) <= 5:
+        q += 0.05
+    if scene.topic_lines >= scene.topic_len:
+        q += 0.10
+    return max(0.0, q - 0.2 * scene.pauses)               # one pause, not a fade-out
+
+
+# ── the choice ──
+def next_move(scene: Scene, room, host: str, may_pause: bool = True) -> Optional[Move]:
+    """The next line's speaker and intention, or None for a moment of quiet."""
+    bids = {s: bid(s, scene, room) for s in SISTERS}
+    who = max(SISTERS, key=lambda s: bids[s])
+    if may_pause and quiet_bid(scene, room) > bids[who]:
+        return None
+    m = choose(who, scene, room, host)
+    m.want = bids[who]
+    # An interruption needs a reason: she's hot about it and was the one aimed at.
+    heated = room.last_speaker not in (who, "user", "") and (
+        rm.hostility(room.last_text) >= 0.5 or room.heat > 0.6)
+    m.cut_in = bool(heated and m.kind in ("shot", "disagree", "tease", "react")
+                    and random.random() < (0.35 if who == "shadow" else 0.15))
+    return m
+
+
+def choose(speaker: str, scene: Scene, room, host: str) -> Move:
+    """What she wants to do with the line."""
+    other_key = "shadow" if speaker == "lumi" else "lumi"
+    other = rm.NAMES[other_key]
+    fill = {"other": other, "host": host, "topic": scene.topic, "callback": "", "event": ""}
+    last, text = room.last_speaker, room.last_text or ""
+
+    news = _news(speaker)
+    if news and news[1] >= 0.45:
+        e = news[0]
+        fill["event"] = e.text[:220]
+        second = perception.FIELD.reactions(e.id) > 0
+        return Move(speaker, "react", (REACT_SECOND if second else REACT).format(**fill), target=other, event_id=e.id)
+    if last == other_key and text.rstrip().endswith("?") and room.last_target != "User":
+        return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
+    if scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1):
+        return new_topic(speaker, scene, host, other)
+    if last == speaker:
+        return Move(speaker, "continue", CONTINUE, target=other)
+    if last == other_key and rm.aims_at(text, room.last_target, speaker) and rm.hostility(text) >= 0.5:
+        if room.heat > 0.7 and random.random() < (0.45 if speaker == "lumi" else 0.25):
+            return Move(speaker, "soften", SOFTEN.format(**fill), target=other, turn=rm.REPLY)
+        return Move(speaker, "shot", ANSWER_SHOT.format(**fill), target=other)
+
+    recent = {k for s, k in list(scene.kinds)[-5:]} | {k for s, k in list(scene.kinds)[-8:] if s == speaker}
+    col = 0 if speaker == "lumi" else 1
+    pool = []
+    for kind, row in KINDS.items():
+        w = row[col] * (0.15 if kind in recent else 1.0)
+        if kind == "callback":
+            fill["callback"] = scene.callback()
+            if not fill["callback"] or scene.lines < 10:
+                continue
+        if kind in ("tease", "disagree") and room.heat > 0.6:
+            w *= 0.4
+        pool.append((kind, w))
+    pick = random.random() * sum(w for _, w in pool)
+    for kind, w in pool:
+        pick -= w
+        if pick <= 0:
+            break
+    turn = rm.MONOLOGUE if kind in ("own", "tangent") and random.random() < 0.12 else ""
+    return Move(speaker, kind, KINDS[kind][2].format(**fill), target="User" if kind == "host" else other if scene.active() else "",
+                turn=turn, recall=kind in ("own", "callback"))
+
+
+# ── something new to talk about ──
+def _used() -> List[str]:
+    try:
+        with open(USED_PATH, encoding="utf-8") as f:
+            raw = json.load(f)
+        return [str(x) for x in raw][-400:] if isinstance(raw, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _remember_used(key: str) -> None:
+    rows = (_used() + [key])[-400:]
+    try:
+        os.makedirs(os.path.dirname(USED_PATH), exist_ok=True)
+        with open(USED_PATH + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(rows, f)
+        os.replace(USED_PATH + ".tmp", USED_PATH)
+    except OSError:
+        pass
+
+
+def _from_notes(pid: str) -> str:
+    """Something she read up on by herself (modules/curiosity.py), used once."""
+    try:
+        from modules import curiosity
+        store = curiosity.shared_store()
+        rows = store.unsurfaced(1, persona=pid)
+        if rows:
+            store.mark_surfaced([rows[0]["id"]])
+            return f"{rows[0]['topic']}: {rows[0]['note'][:220]}"
+    except Exception:
+        pass
+    return ""
+
+
+def _headline(used: List[str]) -> str:
+    try:
+        from modules import live_knowledge
+        items = list(live_knowledge._news["items"])
+    except Exception:
+        return ""
+    fresh = [h for h in items if h[:80] not in used and not _GRIM.search(h)]
+    return fresh[int(random.random() * len(fresh)) % len(fresh)] if fresh else ""
+
+
+_GRIM = re.compile(r"\b(kill\w*|dead|death\w*|die[sd]?|shoot\w*|shot|war|attack\w*|murder\w*|rape\w*|abuse\w*|suicid\w*|"
+                   r"bomb\w*|crash\w*|victim\w*|hostage\w*|massacre|genocide|terror\w*|election|president|senat\w*)\b", re.I)
+
+
+def new_topic(speaker: str, scene: Scene, host: str, other: str) -> Move:
+    """A subject she hasn't used: something she read, a headline, a loose end, or a subject and an angle."""
+    used, r = _used(), random.random()
+    if r < 0.25:
+        note = _from_notes(_reg.persona_of(speaker))
+        if note:
+            return Move(speaker, "topic", TOPIC_NOTE.format(topic=note, other=other), target=other,
+                        turn=rm.REPLY, topic=note.split(":")[0])
+    if r < 0.35:
+        h = _headline(used)
+        if h:
+            _remember_used(h[:80])
+            return Move(speaker, "topic", f"You saw a headline today: \"{h[:200]}\". You only know the headline. "
+                                          f"Say what you make of it, to {other}.", target=other, turn=rm.REPLY, topic=h[:100])
+    if r < 0.45 and scene.open:
+        loose = scene.open.pop(0)
+        return Move(speaker, "topic", f"Go back to something you two never finished: {loose}. Say where you stand on it now.",
+                    target=other, turn=rm.REPLY, topic=loose)
+    pool = list(SUBJECTS["both"]) + list(SUBJECTS[speaker]) * 2
+    pool += [w for w in room_interests(speaker) if w not in ("lumi", "lux")]
+    fresh = [s for s in pool if s not in used[-60:]] or pool
+    subject = fresh[int(random.random() * len(fresh)) % len(fresh)]
+    angle = ANGLES[int(random.random() * len(ANGLES)) % len(ANGLES)].format(s=subject, host=host)
+    _remember_used(subject)
+    return Move(speaker, "topic", TOPIC.format(topic=angle), target=other, turn=rm.REPLY, topic=angle)
+
+
+def room_interests(speaker: str) -> Tuple[str, ...]:
+    return rm.load_interests(speaker)

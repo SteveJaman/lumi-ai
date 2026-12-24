@@ -42,7 +42,7 @@ NAMES = {"user": "User", "lumi": "Lumi", "shadow": "Lux"}
 # How each turn type is asked for, and how much of a reply is kept (sentences, words).
 TURN_TEXT = {
     BACKCHANNEL: "React in one to three words only, like \"mm\", \"oh?\", \"ha, fair\" or \"ugh, fine\".",
-    SNIPE: "One quick, snarky sentence. Finish it, in your own words: cut in fast, but don't trail off.",
+    SNIPE: "One quick sentence. Finish it, in your own words.",
     MONOLOGUE: ("You are assigned a MONOLOGUE. You MUST write between 3 and 6 sentences. Even if you are "
                 "refusing the user's request, you must explain WHY in a rambling, 3-6 sentence monologue."),
     REPLY: "Reply naturally. You can use 1 to 3 sentences depending on how much you have to say. Only your line.",
@@ -99,10 +99,8 @@ MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in a
 LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
 CHIME_COOLDOWN_S = 15.0 # after an exchange, this long before Lux chimes in on Lumi's reply again
 USER_SHARE = 0.5        # after the other sister spoke: aim at you half the time, at her the rest
-STREAM_TEXT = ("You are on a stream. Look at {host} (the user) to validate your point, or use them as a prop: "
-               "ask them to back you up, or point at their reaction as proof you're right. Say it in your own "
-               "words, about the actual topic; never reuse a stock line. Keep it short and punchy, like a "
-               "streamer: one quick line, not a speech. Never repeat a joke, word or point already made "
+STREAM_TEXT = ("You are on a stream. Talk the way people talk: one quick thought, not a speech. You don't have to win, "
+               "agree or be funny every time; be interested. Never repeat a joke, word or point already made "
                "above; if the bit is used up, drop it or move on.")
 DEAD_AIR_TEXT = ("The user ({host}) is quiet. You are live on stream. Talk to {other} about what just "
                  "happened, or bring up a new topic to keep the stream entertaining: name something specific "
@@ -112,6 +110,17 @@ WIND_DOWN_TEXT = "The conversation is winding down. Deliver a final punchline an
 # Explicit pivots first ("Speaking of X, let's talk about Y" is about Y).
 _PIVOTS = [re.compile(p + r"\s+([^.!?]{3,80})", re.I) for p in (
     r"let'?s talk about", r"changing the subject[:,]?", r"new topic[:,]?", r"more importantly[:,]?", r"speaking of")]
+
+
+def wind_down_after() -> int:
+    """Lines without you before they leave you the floor, from your initiative setting."""
+    from modules import duo_settings
+    return max(2, round(WIND_DOWN_AFTER * duo_settings.chosen().lines / 8))
+
+
+def max_unanswered() -> int:
+    from modules import duo_settings
+    return round(MAX_UNANSWERED * duo_settings.chosen().unanswered / 2)
 
 
 def pivot_topic(text: str) -> str:
@@ -209,7 +218,7 @@ class RoomState:
                     self.current_topic = f'what the user just said: "{" ".join(text.split())[:120]}"'
                 return
             self.ai_streak += 1
-            if self.ai_streak >= WIND_DOWN_AFTER:
+            if self.ai_streak >= wind_down_after():
                 self.locked = True
             pivot = pivot_topic(text)
             if pivot:
@@ -269,7 +278,7 @@ class RoomState:
     @property
     def desire_to_speak(self) -> float:
         """1.0 right after you speak, falling to 0 after WIND_DOWN_AFTER lines between them."""
-        return max(0.0, 1.0 - self.ai_streak / WIND_DOWN_AFTER)
+        return max(0.0, 1.0 - self.ai_streak / wind_down_after())
 
     # ---- the hidden counter ----
     def note_extra(self, now: Optional[float] = None) -> None:
@@ -321,7 +330,7 @@ class RoomState:
 
     def winding_down(self) -> bool:
         """The next line is the last before they wait for you: a closing punchline."""
-        return self.ai_streak >= WIND_DOWN_AFTER - 1
+        return self.ai_streak >= wind_down_after() - 1
 
     def note_user_activity(self, now: Optional[float] = None) -> None:
         """You're typing or started talking: nobody starts a new line for a while."""
@@ -341,7 +350,7 @@ class RoomState:
         """Nothing stops a proactive line: you're not typing or talking, you haven't ignored
         MAX_UNANSWERED of these, you didn't say stop, and you've been here lately."""
         now = time.time() if now is None else now
-        if self.user_active(now) or self.unanswered >= MAX_UNANSWERED or self.over_budget(now):
+        if self.user_active(now) or self.unanswered >= max_unanswered() or self.over_budget(now):
             return False
         if now < self.hush_until or not self.user_spoke_at or now - self.user_spoke_at > PRESENCE_S:
             return False                       # asked to stop, or you haven't been here lately
@@ -430,8 +439,7 @@ def decide_turn_type(heat: float, banter_budget: Optional[int], last_message: st
 
 
 def topic_line(topic: str) -> str:
-    return (f"[Current Topic: {topic}] You must respond to the current topic. If you change the topic, "
-            f"you must say so out loud first, naming both the old topic and the new one in your own words.")
+    return f"[Current Topic: {topic}] Stay on it unless you're asked to change the subject."
 
 
 class TurnLock:
@@ -490,7 +498,8 @@ class UrgeScorer:
             self.last_tick = now
             if frozen and not talking:
                 return                     # someone is speaking: nobody's urge builds meanwhile
-            step = -URGE_DECAY * dt if talking else URGE_RISE * dt * (DEAD_AIR_S / RELOCK_S if slow else 1.0)
+            from modules import duo_settings
+            step = -URGE_DECAY * dt if talking else URGE_RISE * duo_settings.chosen().urge * dt * (DEAD_AIR_S / RELOCK_S if slow else 1.0)
             for k in self.score:
                 self.score[k] = min(1.0, max(0.0, self.score[k] + step))
 
@@ -558,6 +567,10 @@ async def dead_air_monitor(signals, ready, on_dead_air, tick: float = 1.0, room:
 
 def target_line(target: str) -> str:
     if target == "User":
+        from constants import HOST
+        if ROOM.last_speaker not in ("", "user"):     # you didn't ask anything: they're turning to you
+            return (f"[Target: User] Say this one to {getattr(HOST, 'name', 'the user')}, as \"you\": about what was "
+                    "just said, something they can answer.")
         return ("[Target: User] If the target is User, you MUST answer the user's prompt. You may use the "
                 "other AI as an insult, but you cannot delegate the user's request to the other AI unless "
                 "explicitly told to.")

@@ -182,7 +182,7 @@ COMMANDS = {
     "Lux": {
         "!lux_on": "Swap to Lux: Lumi's bratty little sister, same model (LUX.md)",
         "!lux_off": "Back to Lumi",
-        "!duo <topic>": "Lumi and Lux talk it over between themselves; !duo stop",
+        "!duo <topic>": "Lumi and Lux talk it over between themselves (!duo 30m <topic>, !duo stop, !duo initiative low)",
         "!lux": "Status; !lux voice <name|id|off> gives Lux her own Fish Audio voice",
     },
     "Minecraft": {
@@ -2205,6 +2205,10 @@ class Prompter:
                 use_fast, model, label = False, local.model, route.category.lower()
                 think_flag = route.category == "REASONING"
                 roster_keep_alive = local.keep_alive
+                from modules import shadow as _shadow
+                duo_entry = roster_router.duo_model() if route.category == "CASUAL" and _shadow.duo_on() else None
+                if duo_entry is not None:            # in Duo her casual answers come from the model they talk with
+                    model, roster_keep_alive = duo_entry.model, duo_entry.keep_alive
             # Thinking level (modules/thinking_level.py): low skips the thinking pass,
             # high sends puzzles to the Professor with thinking on.
             model, think_flag, label, roster_keep_alive = self._with_thinking_level(

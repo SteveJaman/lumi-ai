@@ -854,6 +854,9 @@ class DuetAgent(Module):
             status = "done" if out["ok"] else "failed"
             self.store.update(tid, status=status, finished=time.time(), result=out["text"],
                               error=None if out["ok"] else out["reason"])
+            from modules import perception
+            perception.note("system", "job", f"an agent job {'finished' if out['ok'] else 'failed'}: "
+                                             f"{str(task.get('goal') or '')[:120]}", salience=0.55)
             self._notice(tid, "done" if out["ok"] else "error",
                          out["text"] or f"Stopped: {out['reason'].replace('_', ' ')}")
         except Cancelled:

@@ -65,7 +65,7 @@ def test_web_routes_need_login_csrf_and_stay_on_the_host(env, live_lumi):
         assert (await live.local.get("/api/stage")).status == 401
         csrf = await live.register()
         got = await (await live.local.get("/api/stage")).json()
-        assert set(got) == {"shadow", "stream", "karaoke", "ide", "games"}
+        assert set(got) == {"duo", "shadow", "stream", "karaoke", "ide", "games"}
         hdr = {"Origin": "http://127.0.0.1:5000"}
         r = await live.local.post("/api/stage/shadow", json={"active": True}, headers=hdr)
         assert r.status == 403 and not shadow.active()                    # no CSRF token

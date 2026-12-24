@@ -94,3 +94,132 @@ class HeardLog:
 
 
 LOG = HeardLog()
+
+
+# ---- a Duo line: what was written, what was really said ----
+class Delivery:
+    """One Duo line on its way to the voice, sentence by sentence.
+
+    TTS reports each sentence (`playing`, `played`, `dropped`); her sister may cut the rest
+    (`cancel`), and a barge-in from you does too (`cut_open`). Either way the chat entry keeps
+    only the sentences that were heard, so neither of them remembers a line nobody heard."""
+
+    def __init__(self, entry: Optional[Dict[str, Any]] = None) -> None:
+        self.entry = entry
+        self.parts: List[str] = []
+        self.state: List[str] = []              # waiting | playing | played | dropped
+        self.cancelled = False
+        self.lock = threading.Lock()
+
+    def add(self, sentence: str) -> int:
+        with self.lock:
+            self.parts.append(sentence)
+            self.state.append("dropped" if self.cancelled else "waiting")
+            return len(self.parts) - 1
+
+    def _set(self, i: int, state: str) -> None:
+        with self.lock:
+            if 0 <= i < len(self.state):
+                self.state[i] = state
+
+    def skip(self, i: int) -> bool:
+        """The voice asks before fetching or playing sentence i."""
+        with self.lock:
+            return self.cancelled and 0 <= i < len(self.state) and self.state[i] in ("waiting", "dropped")
+
+    def playing(self, i: int) -> None:
+        self._set(i, "playing")
+
+    def played(self, i: int) -> None:
+        self._set(i, "played")
+
+    def dropped(self, i: int) -> None:
+        self._set(i, "dropped")
+
+    def count(self, *states: str) -> int:
+        with self.lock:
+            return sum(s in states for s in self.state)
+
+    def done(self) -> bool:
+        return self.count("waiting", "playing") == 0
+
+    def cancel(self) -> int:
+        """Drop the sentences she hasn't started (the one playing finishes). How many were dropped."""
+        with self.lock:
+            self.cancelled = True
+            n = 0
+            for i, s in enumerate(self.state):
+                if s == "waiting":
+                    self.state[i] = "dropped"
+                    n += 1
+            return n
+
+    def heard_text(self, with_playing: bool = True) -> str:
+        ok = ("played", "playing") if with_playing else ("played",)
+        with self.lock:
+            return " ".join(p for p, s in zip(self.parts, self.state) if s in ok)
+
+    def trim(self, note: str, with_playing: bool = True) -> bool:
+        """Shorten the chat entry to what was heard, with `note` at the end. True if it changed."""
+        e = self.entry
+        if e is None or e.get("interrupted"):
+            return False
+        kept = self.heard_text(with_playing)
+        with self.lock:
+            whole = all(s in ("played", "playing") if with_playing else s == "played" for s in self.state)
+        if whole:
+            return False
+        e["content"] = f"{kept} {note}".strip()
+        e["interrupted"] = True
+        return True
+
+
+_open: List[Delivery] = []
+_open_lock = threading.Lock()
+
+
+def track(d: Delivery) -> Delivery:
+    with _open_lock:
+        _open[:] = [x for x in _open if not x.done()][-8:]
+        _open.append(d)
+    return d
+
+
+def cut_open(signals, keep_playing: bool = False) -> int:
+    """You talked over them: every Duo line not finished yet keeps only what you heard."""
+    with _open_lock:
+        mine, _open[:] = list(_open), []
+    n = 0
+    for d in mine:
+        if d.done():
+            continue
+        d.cancel()
+        if d.trim(INTERRUPTED, with_playing=keep_playing):
+            n += 1
+            tell(signals, d.entry)
+    return n
+
+
+def tell(signals, entry) -> None:
+    """The chat windows and the saved history follow a changed entry."""
+    try:
+        touched = getattr(getattr(signals, "history", None), "touched", None)
+        if touched:
+            touched(entry)
+        save = getattr(signals, "save_history", None)
+        if save:
+            save()
+    except Exception:
+        pass
+
+
+def report(message: Any, what: str) -> None:
+    """TTS: this sentence is "playing", "played" or "dropped". Lines without a Delivery are ignored."""
+    d = getattr(message, "delivery", None)
+    if d is not None:
+        getattr(d, what)(getattr(message, "part", 0))
+
+
+def skipped(message: Any) -> bool:
+    d = getattr(message, "delivery", None)
+    return d is not None and d.skip(getattr(message, "part", 0))
