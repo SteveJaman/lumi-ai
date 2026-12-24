@@ -521,7 +521,8 @@ def guides(appid: int) -> str:
 
 _WINDOWS = {"friends": ("steam://open/friends", "Opened your friends list in Steam."),
             "downloads": ("steam://open/downloads", "Opened Steam's downloads."),
-            "bigpicture": ("steam://open/bigpicture", "Opened Big Picture.")}
+            "bigpicture": ("steam://open/bigpicture", "Opened Big Picture."),
+            "storefront": ("steam://openurl/https://store.steampowered.com/", "Opened the store in Steam.")}
 
 
 def open_window(name: str) -> str:
@@ -579,10 +580,11 @@ def _plain(html_text: Any, limit: int = 4000) -> str:
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"\n+- ", "\n- ", "\n".join(x for x in lines if x != "-"))).strip()[:limit]
 
 
-def store_items(ids: List[int]) -> List[Dict[str, Any]]:
+def store_items(ids: List[int], shots: bool = False) -> List[Dict[str, Any]]:
     """Names, tags, review scores, artwork and prices for up to 50 games in one public request."""
     q = {"ids": [{"appid": int(i)} for i in ids[:50]], "context": {"language": "english", "country_code": "US"},
-         "data_request": {"include_reviews": True, "include_basic_info": True, "include_assets": True, "include_release": True, "include_tag_count": 6}}
+         "data_request": {"include_reviews": True, "include_basic_info": True, "include_assets": True, "include_release": True, "include_tag_count": 6,
+                          **({"include_screenshots": True} if shots else {})}}
     d = _get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + urllib.parse.quote(json.dumps(q)))
     return [i for i in (d.get("response") or {}).get("store_items") or [] if i.get("name")]
 
@@ -597,11 +599,13 @@ def _store_card(i: Dict[str, Any]) -> Dict[str, Any]:
     p = i.get("best_purchase_option") or {}
     final, first = p.get("final_price_in_cents"), p.get("original_price_in_cents")
     ends = [_int(x.get("discount_end_date")) for x in p.get("active_discounts") or [] if isinstance(x, dict)]
-    out = i.get("release") or {}
+    out, seen = i.get("release") or {}, (i.get("reviews") or {}).get("summary_filtered") or {}
     return {"id": _int(i.get("appid")), "name": _clean(i.get("name")), "image": _asset(i, "header"),
             "ends": min([e for e in ends if e], default=0), "date": _int(out.get("steam_release_date")), "soon": out.get("is_coming_soon") is True,
             "adult": 3 in (i.get("content_descriptorids") or []),              # Steam's own "adult only" mark
             "tagids": [_int(t) for t in i.get("tagids") or []][:6],
+            "rated": {"label": str(seen.get("review_score_label") or "")[:40], "percent": _int(seen.get("percent_positive")), "count": _int(seen.get("review_count"))}
+            if seen.get("review_count") else None,
             "price": "Free" if i.get("is_free") else _money(final) if final is not None else "", "cents": _int(final) if final is not None else None,
             "was": _money(first) if first else "", "off": _int(p.get("discount_pct"))}
 
@@ -636,6 +640,88 @@ def shelves() -> List[Dict[str, Any]]:
             g["tags"] = [names[t] for t in g.pop("tagids", []) if t in names]
         s["items"] = [g for g in s["items"] if not g.pop("adult", False)][:16]
     return out
+
+
+# ── the store's front page and browsing, from its public search (no account: everyone gets the same answer) ──
+LISTS = {"specials": "filter=topsellers&specials=1", "new_releases": "filter=popularnew&sort_by=Released_DESC", "coming_soon": "filter=popularcomingsoon",
+         "top_sellers": "filter=topsellers", "cheap": "filter=topsellers&maxprice=10", "find": ""}
+_PRICES = {"free": "free", "1000": "10", "2000": "20", "4000": "40"}
+PAGE = 25
+
+
+def _found(kind: str, term: str = "", tag: int = 0, cap: str = "", start: int = 0) -> tuple:
+    """Game numbers in the store's own order, and how many there are in all."""
+    q = {"start": start, "count": PAGE, "infinite": 1, "cc": "us", "l": "english", "ndl": 1, "term": term or None, "tags": tag or None,
+         "maxprice": _PRICES.get(cap) if kind != "cheap" else None, "category1": 998 if not term else None}          # 998: games only
+    d = _public("https://store.steampowered.com/search/results/?" + "&".join(x for x in (LISTS[kind], urllib.parse.urlencode({k: v for k, v in q.items() if v is not None})) if x))
+    page = str(d.get("results_html") or "") if isinstance(d, dict) else ""
+    return [int(i) for i in dict.fromkeys(re.findall(r'data-ds-appid="(\d{1,9})"', page))], _int(d.get("total_count")) if isinstance(d, dict) else 0
+
+
+def _full(i: Dict[str, Any], names: Dict[int, str]) -> Dict[str, Any]:
+    """A store card with tags, a line about the game and four screenshots."""
+    c, info = _store_card(i), i.get("basic_info") or {}
+    c["tags"] = [names[t] for t in c.pop("tagids") if t in names]
+    c["short"], c["big"] = _plain(info.get("short_description"), 300), _asset(i, "main_capsule")
+    shots = [str(s.get("filename") or "") for s in ((i.get("screenshots") or {}).get("all_ages_screenshots") or [])[:4]]
+    c["shots"] = [u for u in (_pic("https://shared.akamai.steamstatic.com/store_item_assets/" + s.replace(".jpg", ".600x338.jpg")) for s in shots if s) if u]
+    return c
+
+
+def _cards(ids: List[int]) -> Dict[int, Dict[str, Any]]:
+    """Cards for any number of games; adult-only ones are left out."""
+    def names():
+        try:
+            return _tag_names()
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            tags, parts = pool.submit(names), list(pool.map(lambda n: store_items(ids[n:n + 50], shots=True), range(0, len(ids), 50)))
+            tags = tags.result()
+    except (OSError, ValueError):
+        raise EverydayError("Steam's site didn't answer. Try again in a moment.")
+    cards = [_full(i, tags) for p in parts for i in p if i.get("appid")]
+    return {c["id"]: c for c in cards if not c.pop("adult")}
+
+
+def front() -> Dict[str, Any]:
+    """The store's front page: what Steam features today, then its main lists."""
+    def quiet(fn, *a):
+        try:
+            return fn(*a)
+        except (EverydayError, OSError, ValueError, AttributeError):
+            return None
+    kinds = [k for k in LISTS if k != "find"]
+    with ThreadPoolExecutor(6) as pool:
+        featured = pool.submit(quiet, _public, "https://store.steampowered.com/api/featured?cc=us&l=english")
+        got = dict(zip(kinds, pool.map(lambda k: quiet(_found, k), kinds)))
+        featured = featured.result() or {}
+    ids = {k: v[0][:20] for k, v in got.items() if v and v[0]}
+    if not ids:
+        raise EverydayError("Steam's site didn't answer. Try again in a moment.")
+    top = [_int(i.get("id")) for i in [*(featured.get("large_capsules") or []), *(featured.get("featured_win") or [])] if not i.get("type")]
+    top = list(dict.fromkeys(x for x in top + ids.get("top_sellers", [])[:6] if x))[:16]
+    cards = _cards(list(dict.fromkeys(top + [i for l in ids.values() for i in l])))
+    return {"featured": [cards[i] for i in top if i in cards and cards[i]["shots"]][:12],
+            "lists": {k: [cards[i] for i in l if i in cards] for k, l in ids.items()}}
+
+
+def browse(kind: str = "top_sellers", term: str = "", tag: str = "", cap: str = "", start: int = 0) -> Dict[str, Any]:
+    """One page of a store list, narrowed by a tag's name and a top price, or a search. `next` is where the following page starts, 0 at the end."""
+    term, start = " ".join(str(term or "").split())[:80], max(0, min(int(start), 5000))
+    kind = "find" if term else kind if kind in LISTS and kind != "find" else "top_sellers"
+    number = 0
+    if tag:
+        try:
+            number = next((n for n, name in _tag_names().items() if name.lower() == str(tag).lower()), 0)
+        except (OSError, ValueError, KeyError, TypeError):
+            raise EverydayError("Steam's site didn't answer. Try again in a moment.")
+        if not number:
+            raise EverydayError("Steam has no category with that name.")
+    ids, total = _found(kind, term, number, cap, start)
+    cards = _cards(ids) if ids else {}
+    return {"items": [cards[i] for i in ids if i in cards], "total": total, "next": start + PAGE if start + PAGE < total and ids else 0}
 
 
 def _tag_names() -> Dict[int, str]:
@@ -967,6 +1053,10 @@ def register(router, server) -> None:
                                          headers={"Cache-Control": "no-store"})
             if q.get("page"):
                 return web.json_response(await run(store_page, _int(q["page"])))
+            if q.get("list") == "front":
+                return web.json_response(await run(front))
+            if q.get("browse"):
+                return web.json_response(await run(browse, q["browse"], q.get("term", ""), q.get("tag", "")[:40], q.get("cap", ""), _int(q.get("start"))))
             if q.get("list") in lists:
                 return web.json_response({"items": await run(lists[q["list"]])}, headers={"Cache-Control": "no-store"})
             return web.json_response({"items": await run(search, request.query.get("q", ""))})

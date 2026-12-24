@@ -18,6 +18,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   by topic and country, topics you add, "More like this", and filters for search. Twitch: live channels you don't follow in
   the categories yours stream, the day's clips, pinned categories, and live channels, clips and past broadcasts by category,
   with language and tags. **Surprise me** picks something. YouTube searches went from 20 to 90 a day.
+- **Steam's store has a front page** in Lumi: featured games with screenshots, special offers, games like the ones you play,
+  categories, and whole lists and search results with filters.
 - **Holodex has a page** beside YouTube and Twitch instead of a card at the bottom of Home, and **Live now** is one row, on
   Home and those pages, of everyone you follow who is live on any of the three. Scroll it sideways or use its arrows.
 - **For you** on Home replaces New videos: your channels' newest and suggestions, with **Refresh** for others.

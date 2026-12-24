@@ -160,6 +160,42 @@ def test_store_shelves_take_one_request_for_details_and_never_guess(home, monkey
     assert steam.shelves()[0]["items"][0]["price"] == "$5.00"                                          # the front page's own price still shows
 
 
+def test_front_page_and_browsing(home, monkeypatch):
+    asked = []
+    pic = "https://shared.akamai.steamstatic.com/store_item_assets/"
+
+    def get(url):
+        asked.append(url)
+        if "GetTagList" in url:
+            return {"response": {"tags": [{"tagid": 1667, "name": "Horror"}]}}
+        if "api/featured" in url:
+            return {"featured_win": [{"id": 1, "type": 0}, {"id": 9, "type": 1}, {"id": 3, "type": 0}]}
+        assert url.startswith("https://store.steampowered.com/search/results/?")
+        return {"total_count": 60, "results_html": '<a data-ds-appid="1"></a><a data-ds-appid="2,5"></a><a data-ds-appid="3"></a><a data-ds-appid="1"></a><script>x</script>'}
+
+    def items(ids, shots=False):
+        assert shots and 5 not in ids and 9 not in ids
+        return [{"appid": i, "name": f"G{i}", "tagids": [1667, 4], "content_descriptorids": [3] if i == 3 else [],
+                 "screenshots": {"all_ages_screenshots": [{"filename": f"steam/apps/{i}/ss_a.jpg?t=1"}]}} for i in ids]
+    monkeypatch.setattr(steam, "_get", get)
+    monkeypatch.setattr(steam, "store_items", items)
+    f = steam.front()
+    assert [g["id"] for g in f["featured"]] == [1] and set(f["lists"]) == {"specials", "new_releases", "coming_soon", "top_sellers", "cheap"}     # adult-only left out
+    assert f["lists"]["cheap"][0]["shots"] == [pic + "steam/apps/1/ss_a.600x338.jpg?t=1"] and f["lists"]["cheap"][0]["tags"] == ["Horror"]
+    b = steam.browse("specials", tag="horror", cap="2000", start=25)
+    assert (b["next"], b["total"], [g["id"] for g in b["items"]]) == (50, 60, [1])
+    last = lambda: [u for u in asked if "search/results" in u][-1]
+    assert all(x in last() for x in ("specials=1", "tags=1667", "maxprice=20", "start=25"))
+    assert steam.browse("specials", start=50)["next"] == 0
+    steam.browse("nonsense&x=1", term="a&b=c", cap="1&y=2")
+    assert "term=a%26b%3Dc" in last() and "nonsense" not in last() and "y=2" not in last()
+    with pytest.raises(EverydayError, match="category"):
+        steam.browse(tag="Nope")
+    monkeypatch.setattr(steam, "_get", lambda url: (_ for _ in ()).throw(OSError()))
+    with pytest.raises(EverydayError, match="didn't answer"):
+        steam.front()
+
+
 def test_no_network_is_said_plainly(home):
     assert "didn't answer" in steam.command("price hades")
 
@@ -231,9 +267,10 @@ def test_screenshots_stay_in_their_folder(home, tmp_path):
 
 def test_only_steams_own_links_and_never_a_purchase(home):
     _, opened = home
-    steam.install(999), steam.uninstall(30), steam.verify(30), steam.guides(30), steam.open_window("friends")
+    steam.install(999), steam.uninstall(30), steam.verify(30), steam.guides(30), steam.open_window("friends"), steam.open_window("storefront")
     assert opened == ["steam://install/999", "steam://uninstall/30", "steam://validate/30",
-                      "steam://openurl/https://steamcommunity.com/app/30/guides/", "steam://open/friends"]
+                      "steam://openurl/https://steamcommunity.com/app/30/guides/", "steam://open/friends",
+                      "steam://openurl/https://store.steampowered.com/"]
     for fn in (steam.uninstall, steam.verify):
         with pytest.raises(EverydayError):
             fn(777)
