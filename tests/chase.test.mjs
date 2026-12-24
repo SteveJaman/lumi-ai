@@ -81,7 +81,7 @@ for (const [W, H, room] of [[1600, 900, 110], [1920, 1080, 110], [1280, 720, 110
     }
   }
 }
-// Faces: squeezed up >w< on the way, with a wobbly mouth while they gather strength, both at the same time.
+// Faces: squeezed up on the way, with a wobbly mouth while they gather strength, both at the same time.
 const heaves = [1.76, 2.14, 2.52];
 for (const who of [1, -1]) { assert.equal(mood(1.3, who, heaves)[0], 'squeeze'); assert.equal(mood(1.68, who, heaves)[0], 'ouch'); assert.equal(mood(2.2, who, heaves)[0], 'squeeze'); }
 // the picture that breaks doesn't have them in it: they come out through it, in front of the pieces, and are gone at the end
