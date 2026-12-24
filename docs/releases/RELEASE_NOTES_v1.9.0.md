@@ -1,5 +1,7 @@
 # Lumi v1.9.0
 
+> This version stops with an error on start. Use [1.9.1](RELEASE_NOTES_v1.9.1.md) instead.
+
 Lumi and Lux talk like two people now, and the app is tidier around them.
 
 ## New

@@ -13,6 +13,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   for names nothing defines in every file.
 - The background screen watcher no longer fails when it checks what it saw for secrets.
 
+Notes: [RELEASE_NOTES_v1.9.1.md](docs/releases/RELEASE_NOTES_v1.9.1.md)
+
 ## [1.9.0] - 2026-12-23
 
 ### Added
