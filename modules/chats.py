@@ -154,6 +154,18 @@ def listing(private: bool = True) -> dict:
     return {"active": cur, "chats": chats, "projects": projects}
 
 
+def recent(signals, count: int = 3) -> List[dict]:
+    """The chats used last with the start of their newest message, for Home on this PC only."""
+    names, out = member_names(), []
+    for ch in sorted(listing()["chats"], key=lambda c: c["updated"] or 0, reverse=True)[:count]:
+        messages = list(signals.history) if ch["active"] and signals is not None else store().channel_history(ch["id"])
+        last = next((m for m in reversed(messages) if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                     and isinstance(m.get("content"), str) and m["content"].strip()), None)
+        who = "You" if last and last["role"] == "user" else names.get((last or {}).get("speaker") or "lumi", "Lumi")
+        out.append({**ch, "preview": {"who": who, "text": " ".join(last["content"].split())[:160]} if last else None})
+    return out
+
+
 def busy(signals) -> bool:
     if any(getattr(signals, f, False) for f in _BUSY_FLAGS):
         return True
@@ -649,6 +661,14 @@ def register(router, server) -> None:
         loop = asyncio.get_running_loop()
         return web.json_response(await loop.run_in_executor(None, payload, bool(server._is_local(request))))
 
+    async def get_recent(request):
+        if not server._current_user(request):
+            return _json_error(401, "Not logged in.")
+        if not server._is_local(request):              # a phone gets the titles from /api/chats
+            return _json_error(403, "Message previews are only shown on this PC.")
+        return web.json_response({"chats": await asyncio.get_running_loop().run_in_executor(None, recent, server.signals)},
+                                 headers={"Cache-Control": "no-store"})
+
     async def post_action(request):
         if not server._origin_ok(request):
             return _json_error(403, "Bad origin.")
@@ -690,6 +710,7 @@ def register(router, server) -> None:
     team_mod.on_thought(lambda p: server._emit_room_threadsafe("host", "team_thought", p))
     router.add_get("/api/chats/thinking", get_thinking)
     router.add_get("/api/chats", get_list)
+    router.add_get("/api/chats/recent", get_recent)
     router.add_post("/api/chats", post_action)
 
 

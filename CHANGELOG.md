@@ -12,6 +12,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   that sends, saves or deletes, and what she never touches is the same.
 
 ### Changed
+- **Home is a personal hub.** What needs your answer comes first, then agent progress and notifications, recent chats and
+  today's schedule, your YouTube, Twitch and Holodex feeds, and Steam. A percentage shows only when the task gives one
+  or its plan has a known number of steps. The daily brief, classes, recent runs and connections are one click below.
+  Same layout in every theme; on a phone, the art, greeting and recent chats.
 - One **Characters** page for Lumi, Lux and your own characters, in place of Personas, Profiles and Voice library. Old
   links and pins open the right tab.
 - **Steam, YouTube and Twitch on Home.** Your last played games with Play buttons (the full Steam page opens from

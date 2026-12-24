@@ -163,9 +163,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-b
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-sub { color: var(--hero-sub) !important; font-size: 15px !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
-  min-height: clamp(200px, 32vh, 310px) !important; padding: 28px var(--page-side) 40px !important; background-position: 70% 30% !important;
-}
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .dashboard-chat {
   background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important;
 }
@@ -211,7 +208,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card, .jb-card, .cp-card) { padding: 22px 24px !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .jb-row + .jb-row { margin-top: 8px; }
 /* the scenes on tiles and cards take the header art's treatment; portraits keep their colours */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile-art, .shell-launch:not(.is-studio) .shell-launch-card img, .shell-more-card img, .chat-hero-art, .rail-tile img) { filter: var(--art-filter, none); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.shell-launch:not(.is-studio) .shell-launch-card img, .shell-more-card img, .chat-hero-art, .rail-tile img) { filter: var(--art-filter, none); }
 /* cut corners, for the themes that have them */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile, .rail-card, .cast-card, .shell-more-card, .shell-launch-card, .settings-sidebar) { clip-path: var(--ds-clip-card); }
 /* cards inside cards drop to an inset tone instead of stacking outlines */
@@ -431,8 +428,6 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-
 }
 @media (max-width: 600px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before { background-size: 170% 100% !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner { min-height: 180px !important; padding: 18px var(--page-side) 26px !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner { align-items: flex-start; flex-direction: column; justify-content: flex-end; gap: 12px; }
 }
 
 /* ── Motion only in answer to you; none at all when asked ──────── */

@@ -29,7 +29,7 @@ import { renderStagePage } from './stage_page.js';
 import { renderHotkeysSettings } from './hotkeys_page.js';
 import { renderInstantControlSettings } from './instant_control_page.js';
 import { renderBrowserPage } from './browser_page.js';
-import { renderTasksPage } from './tasks_page.js';
+import { renderTasksPage, openTaskAt } from './tasks_page.js';
 import { renderPcPage } from './pc_page.js';
 import { renderSteamPage } from './steam_page.js';
 import * as places from './places.js';
@@ -1671,14 +1671,16 @@ async function setupDuoBar() {
 /* The hero banner and right rail around the chat (web/chat_rail.js); the default theme shows
    them, other themes hide them. They follow the chat's Lumi / Duo / Lux switch. */
 let _chatRail = null;
-let _home = null;
+let _home = null;                 // Home's cards while Home is open (web/home_summary.js)
+const _castNames = {};           // your personas by id, from Home's character picker
 // Home's greeting line names who is in the chat (Lumi / Duo / Lux), kept current by the status tick.
 function greetWho(st) {
   const sub = document.getElementById('dash-greeting')?.nextElementSibling;
   if (!sub || !st) return;
   const mode = st.chat_mode;
-  sub.textContent = mode === 'shadow' ? 'Lux is here with you.' : mode === 'duo' ? 'Lumi and Lux are here with you.' : 'Lumi is here with you.';
-}          // Home's Today row while Home is open (web/home_summary.js)
+  const name = _castNames[mode] || (mode === 'shadow' ? 'Lux' : 'Lumi');
+  sub.textContent = mode === 'duo' ? 'Lumi and Lux are here.' : `${name} is here.`;
+}
 function mountChatExtras(main) {
   const page = main.querySelector('.page');
   const wrap = main.querySelector('.chat-wrap');
@@ -2978,12 +2980,14 @@ async function renderDashboard(main) {
       <div class="page-header">
         <div>
           <div class="page-title" id="dash-greeting">Home</div>
-          <div class="page-sub">See who’s here, what’s next, and how your tasks are going.</div>
+          <div class="page-sub">Lumi is here.</div>
         </div>
         <div class="dashboard-actions">
-          <button class="btn btn-sm dashboard-chat" type="button" id="dash-chat">Open chat</button>
-          <button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button>
+          <button class="btn dashboard-chat" type="button" id="dash-chat">Open chat</button>
+          <button class="btn" type="button" id="dash-task">New task</button>
+          <button class="btn" type="button" id="dash-office">Office</button>
         </div>
+        <button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll" id="dash-scroll">
         <div class="cast" id="dash-cast" role="list" aria-label="Who is in the chat"></div>
@@ -2992,6 +2996,10 @@ async function renderDashboard(main) {
     </div>
   `;
   $('#dash-chat').addEventListener('click', () => navigate('chat'));
+  $('#dash-task').addEventListener('click', () => { openTaskAt('new'); navigate('tasks'); });
+  $('#dash-office').addEventListener('click', () => navigate('pipeline'));
+  $('#dash-task').hidden = !canSee('tasks');
+  $('#dash-office').hidden = !canSee('pipeline');
   {
     // The greeting in the hero: time of day and your name; "Home" stays the page's name in the nav.
     const h = new Date().getHours();
@@ -3002,11 +3010,12 @@ async function renderDashboard(main) {
   }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
   drawCast();
-  // Today: companion, next up, active work and the brief lead the page (web/home_summary.js)
+  // Home's cards (web/home_summary.js); #dash-cast and #dash-activity move into them
   if (_home) _home.teardown();
   const home = homeSummary.mount($('#dash-scroll'), {
     api, socket: lumiUi.socket, navigate, isLocal: state.isLocal,
-    canSee,
+    canSee, chats, openModal,
+    setArt: (mode) => shell.setHomeArt(main.querySelector('.dashboard-page > .page-header'), mode),
   });
   _home = home;
   if (state.status) home.update(state.status);
@@ -3016,16 +3025,12 @@ async function renderDashboard(main) {
   }
 
   if (!state.isLocal) {
-    $('#dash-activity').innerHTML = '<div class="empty" style="padding:24px">The live dashboard is on the PC running Lumi.</div>';
+    $('#dash-activity').innerHTML = '<p class="home-sub">Agent progress, notifications and your feeds are on the PC running Lumi.</p>';
     return;
   }
   if (state.isLocal) {                       // Agent Activity Feed, shelf, calendar (host only)
     if (_stopActivity) _stopActivity();      // the Refresh button re-renders without a teardown
-    _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket, csrf: () => state.csrf });
-    // The widgets come in one after another on the first draw only, not on every live refresh.
-    const dash = $('#dash-activity');
-    dash.classList.add('dash-enter');
-    setTimeout(() => dash.classList.remove('dash-enter'), 1500);
+    _stopActivity = activity.mountActivity($('#dash-activity'), { api, socket: lumiUi.socket, csrf: () => state.csrf, onState: home.feed });
     const prevTeardown = _pageTeardown;
     _pageTeardown = () => { if (_stopActivity) { _stopActivity(); _stopActivity = null; } if (prevTeardown) prevTeardown(); };
   }
@@ -3059,6 +3064,7 @@ async function drawCast() {
     navigate('chat');
   };
   for (const p of res.personas || []) {
+    _castNames[p.id] = p.name;
     const live = res.active === p.id || (res.active === 'duo' && p.builtin);
     box.append(card(p, live ? (res.active === 'duo' ? 'In the chat (Duo)' : 'In the chat') : (p.tagline || 'Tap to talk'), live, () => talk(p.id)));
   }
@@ -3066,6 +3072,7 @@ async function drawCast() {
   if (both.length === 2) {
     box.append(card({ name: 'Duo', color: '#c48bff', avatar: '' }, res.active === 'duo' ? 'In the chat' : 'Lumi and Lux together', res.active === 'duo', () => talk('duo')));
   }
+  greetWho(state.status);
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'cast-card cast-add';

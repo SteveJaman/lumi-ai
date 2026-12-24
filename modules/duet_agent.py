@@ -1003,6 +1003,15 @@ def _public(t: dict) -> dict:
     keep = ("id", "goal", "channel", "kind", "chat_id", "status", "created", "started", "finished", "result", "error")
     out = {k: t.get(k) for k in keep}
     out["steering"] = len(json.loads(t.get("steer") or "[]"))
+    if t.get("kind") == "team":                       # a team works from a written plan, so its total is known
+        try:
+            steps = json.loads(t.get("team") or "{}").get("steps") or []
+        except (ValueError, AttributeError):
+            steps = []
+        if steps:
+            now = next((s for s in steps if s.get("status") == "running"), None)
+            out["progress"] = {"done": sum(s.get("status") in ("done", "failed") for s in steps), "total": len(steps),
+                               "now": f"{now.get('name', '')}: {_short(now.get('task') or '', 120)}" if now else ""}
     return out
 
 

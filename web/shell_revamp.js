@@ -14,6 +14,8 @@ const ART = '/web/art/';
 
 // The banner behind each main destination's header: a scene that fits what the page is for.
 // Full-bleed on the destinations' own pages (the concept boards); sub-pages stay plain.
+// Home shows who is in the chat.
+const HOME = { duo: 'hero-duo.webp', lumi: 'banner-home.webp', shadow: 'banner-lux.webp' };
 const BANNERS = {
   dashboard: 'home-night.webp',
   workspace: 'banner-workspace.webp',
@@ -22,11 +24,20 @@ const BANNERS = {
   settings:  'banner-agents.webp',
 };
 
+/** Home's art follows the chat's Lumi / Duo / Lux switch. */
+export function setHomeArt(head, mode) {
+  BANNERS.dashboard = HOME[mode] || 'home-night.webp';
+  if (head) { head.dataset.art = HOME[mode] ? mode : 'lumi'; dress(head, BANNERS.dashboard); }
+}
+
 /** Give the page header an art banner. Safe to call again: it only adds once per header. */
 export function decorateHeader(main, view) {
   const art = BANNERS[view];
   const head = main.querySelector('.page > .page-header, .page-header');
-  if (!art || !head || head.dataset.banner === art) return;
+  if (art && head) dress(head, art);
+}
+function dress(head, art) {
+  if (head.dataset.banner === art) return;
   head.dataset.banner = art;
   head.classList.add('has-banner');
   head.style.setProperty('--banner', `url("${ART}${art}")`);

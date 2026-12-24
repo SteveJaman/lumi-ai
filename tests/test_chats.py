@@ -456,6 +456,46 @@ def test_a_phone_only_opens_and_starts_chats(store):
     assert C.active() == "general"
 
 
+def test_recent_chats_and_their_previews_stay_on_this_pc(live_lumi, store):
+    from modules import socketIO
+    assert ("GET", "/api/chats/recent") not in set(socketIO._REMOTE_API_ALLOW)
+    sig = Sig([msg("user", "hi"), msg("assistant", "第一行\n second   line")])
+    rows = C.recent(sig)
+    assert rows[0]["preview"] == {"who": "Lumi", "text": "第一行 second line"}
+    C.act(sig, {"action": "new", "title": "Empty one"}, local=True)
+    assert next(r for r in C.recent(sig, 9) if r["title"] == "Empty one")["preview"] is None
+
+    async def scenario(live):
+        assert (await live.local.get("/api/chats/recent")).status == 401
+        await live.register()
+        r = await live.local.get("/api/chats/recent")
+        assert r.status == 200 and 1 <= len((await r.json())["chats"]) <= 3
+    live_lumi(scenario)
+
+
+def test_a_teams_progress_comes_from_its_plan():
+    import json
+    row = {"id": 1, "goal": "g", "kind": "team", "status": "running", "steer": "[]", "team": json.dumps({"steps": [
+        {"name": "Coder", "task": "a", "status": "done"}, {"name": "Checker", "task": "b", "status": "running"}, {"status": "waiting"}]})}
+    assert duet_agent._public(row)["progress"] == {"done": 1, "total": 3, "now": "Checker: b"}
+    for team in ("", "{}", "not json", None):
+        assert "progress" not in duet_agent._public({**row, "team": team})
+    assert "progress" not in duet_agent._public({**row, "kind": "single"})
+
+
+def test_the_run_keeps_its_last_three_steps_for_home():
+    from modules import activity_feed as af
+    af._current.clear()
+    af.run_started("Tidy up")
+    for i, name in enumerate(("list_dir", "read_file", "search_files", "web_search")):
+        af.tool_started(name, {})
+        af.tool_finished(name, i != 3)
+    assert [(r["name"], r["ok"]) for r in af._current["recent"]] == [("web_search", False), ("search_files", True), ("read_file", True)]
+    af.run_finished("task_complete", "ok")
+    assert not af._current
+    af._result = None
+
+
 def test_island_handlers(store, monkeypatch):
     from modules import hitl_server
     handlers, sent = {}, []

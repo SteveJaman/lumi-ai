@@ -229,15 +229,6 @@ html[data-ds][data-surface="web"] #app-shell .rail-card { border-radius: 14px; b
   html[data-ds][data-surface="web"] #app-shell .chat-rail-toggle:hover { color: var(--text); }
 }
 
-/* Home tiles: art on top of the work and brief tiles */
-html[data-ds][data-surface="web"] #app-shell .home-today { gap: 16px; }
-html[data-ds][data-surface="web"] #app-shell .home-tile { padding: 18px 20px !important; }
-html[data-ds][data-surface="web"] #app-shell .home-tile-art {
-  width: calc(100% + 40px); margin: -18px -20px 6px; height: 104px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent);
-}
-html[data-ds][data-surface="web"] #app-shell .home-big { font-size: 18px; }
-
 /* Activities: the art fills the card, the words sit on its dark side */
 html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
 html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card { position: relative; min-height: 300px; justify-content: flex-end; }
@@ -323,11 +314,6 @@ html[data-ds][data-surface="web"] #app-shell :is(.chat-rail-toggle, .rail-person
   }
 }
 @media (max-width: 600px) {
-  html[data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
   html[data-ds][data-surface="web"] #app-shell .chat-hero-card {
     max-width: calc(100% - 48px);
   }

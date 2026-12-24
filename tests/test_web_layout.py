@@ -3,6 +3,8 @@
 import glob
 import os
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -104,9 +106,10 @@ def test_a_page_opened_from_settings_keeps_settings_lit():
 
 def test_steam_youtube_and_twitch_are_on_home():
     home, shelves = read("web", "home_summary.js"), read("web", "home_shelves.js")
-    assert "isLocal ? mountShelves(row, { api, navigate }) : null" in home and "stopShelves()" in home
-    assert "appOn('steam')" in shelves and "appOn('videos')" in shelves and "navigate('steam')" in shelves
-    assert "innerHTML" not in shelves.replace("h.innerHTML = `<svg", "")       # what the sites send is text
+    assert home.index("if (!isLocal) {") < home.index("mountFeeds(c,") < home.index("mountSteam(c,")   # this PC only
+    assert "if (feed) feed.stop();" in home and "stopSteam" in home[home.index("function teardown()"):]
+    assert "appOn('steam')" in home and "appOn('videos')" in shelves and "navigate('steam')" in shelves
+    assert "innerHTML" not in shelves and "innerHTML" not in home              # what the sites send is text
 
 
 def test_every_page_but_home_has_a_way_back_to_it():
@@ -179,12 +182,41 @@ def test_chats_and_projects_replace_the_channels():
     assert 'id="duo-bar"' in app and "fitComposer" in app               # a group hides the persona switch
 
 
-def test_redesign_home_today_reads_real_state():
-    home = read("web", "home_summary.js")
-    for src in ("/api/duet", "/api/brief", "activity_update", "next_event", "due_soon"):
+def test_home_reads_real_state():
+    home, act = read("web", "home_summary.js"), read("web", "activity.js")
+    for src in ("/api/duet", "/api/brief", "/api/chats/recent", "/api/timers", "next_event", "due_soon", "os_notifications"):
         assert src in home, src
+    assert "activity_join" not in home and "activity_join" in act      # one feed subscription, handed to Home
     app = read("web", "app.js")
+    assert "onState: home.feed" in app and "home.css" in read("web", "index.html")
+    for i in ("dash-chat", "dash-task", "dash-office", "dash-refresh", "dash-cast", "dash-activity"):
+        assert f'id="{i}"' in app, i
     assert "homeSummary.mount($('#dash-scroll')" in app and "if (_home) { _home.update(s); greetWho(s); }" in app
+
+
+def test_home_never_guesses_a_percentage_or_an_unread_count():
+    """A bar needs a percentage the task gave or a real total; a step number alone stays "Step 3"."""
+    script = """
+import { jobs, notifications } from './web/home_summary.js';
+const now = Date.now() / 1000;
+const run = jobs({ current: { goal: 'Tidy up', step: 3, started: now } }, null);
+const team = jobs({}, { tasks: [{ id: 8, status: 'running', kind: 'team', goal: 'Notes', progress: { done: 2, total: 5, now: 'Checker' } }] });
+const news = notifications({ notices: [{ id: 'duet3', title: 'Task 3', time: now, kind: 'done' }],
+  os_notifications: [{ id: 'n1', app: 'Discord', title: 'New mention', time: now }] }, null);
+console.log(JSON.stringify({ run, team, news }));
+"""
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node isn't installed")
+    r = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["run"][0]["step"] == 3 and out["run"][0].get("percent") is None and not out["run"][0].get("total")
+    assert (out["team"][0]["done"], out["team"][0]["total"]) == (2, 5)
+    assert {n["name"] for n in out["news"]} == {"Tasks", "Discord"}
+    assert "unread" not in read("web", "home_summary.js").lower()
 
 
 def test_brief_endpoint_is_read_only_and_host_only():

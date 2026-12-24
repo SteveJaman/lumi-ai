@@ -4839,20 +4839,12 @@ body.ds-collapsed .nav-row > .nav-item { padding-right: 10px; }
 #app-shell .nav-item svg { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), filter .14s; }   /* beats cyber.css, keeps its filter fade */
 #app-shell .nav-item:hover svg { transform: translateX(3px); }
 
-@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } }
-.dash-enter .act > * { animation: rise-in .5s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: var(--b, 0s); }
-.dash-enter .act + .act { --b: .18s; }            /* the second section follows the first */
-.dash-enter .act > :nth-child(2) { animation-delay: calc(var(--b, 0s) + .06s); }
-.dash-enter .act > :nth-child(3) { animation-delay: calc(var(--b, 0s) + .12s); }
-.dash-enter .act > :nth-child(4) { animation-delay: calc(var(--b, 0s) + .18s); }
-.dash-enter .act > :nth-child(5) { animation-delay: calc(var(--b, 0s) + .24s); }
-.dash-enter .act > :nth-child(n+6) { animation-delay: calc(var(--b, 0s) + .3s); }
 
 @keyframes notice-in { from { opacity: 0; transform: translateY(-6px); } }
 .notice-new { animation: notice-in .45s ease backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .msg, #main-content > *, .dash-enter .act > *, .notice-new, .dot-pulse span { animation: none; }
+  .msg, #main-content > *, .notice-new, .dot-pulse span { animation: none; }
   #app-shell .nav-item svg, #app-shell .nav-item:hover svg { transition: none; transform: none; }
 }
 
@@ -5024,33 +5016,11 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .chat-rail[hidden] { display: none !important; }
 .shell-launch { display: none; }
 
-/* Home's Today row (web/home_summary.js): shown in every theme, from theme tokens. */
-.home-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
-.home-tile { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: 14px;
-  background: var(--bg-elev); border: 1px solid var(--border); }
-.home-tile-h { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-mute); letter-spacing: 0; text-transform: none; }
-.home-tile-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
-.home-tile-foot { display: flex; flex-wrap: wrap; gap: 6px; }
-.home-tile-foot:empty { display: none; }
-.home-big { font-size: 17px; font-weight: 650; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
-.home-tile.is-who .home-big[data-mode="shadow"] { color: var(--live, #FF6B7A); }
-.home-line { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-dim); overflow-wrap: anywhere; }
-.home-sub { margin: 0; font-size: 12.5px; color: var(--text-mute); }
-.home-sub[data-tone]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--text-mute); }
-.home-sub[data-tone="ok"]::before { background: var(--success, #3FB68B); }
-.home-sub[data-tone="busy"]::before { background: var(--warn, #E0A84A); }
-.home-sub[data-tone="bad"]::before { background: var(--error, #E5484D); }
-.home-sub[data-tone=""]::before { display: none; }
-.home-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .shell-launch-state { margin: 0 !important; font-size: 12.5px !important; color: var(--text-mute) !important; flex: none !important; }
 .shell-launch-state::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--text-mute); }
 .shell-launch-state[data-tone="ok"]::before { background: var(--success, #3FB68B); }
 .shell-launch-state[data-tone="busy"]::before { background: var(--warn, #E0A84A); }
 .shell-launch-state[data-tone="bad"]::before { background: var(--error, #E5484D); }
-.home-tile { position: relative; overflow: hidden; }
-.home-tile-h { display: flex; align-items: center; gap: 8px; }
-.home-tile-h svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.home-tile-art { display: block; width: calc(100% + 36px); margin: -16px -18px 4px; height: 92px; object-fit: cover; object-position: 50% 35%; }
 .shell-more { display: none; }
 
 /* Connections: the switches for the optional apps (web/optional_apps.js) */

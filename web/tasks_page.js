@@ -81,6 +81,9 @@ function clock(t) {
   return t ? new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 }
 
+let wanted = null;             // what the page opens on: a task id, a "run:..." or "new" (the box to write one in)
+export function openTaskAt(ref) { wanted = ref; }
+
 export async function renderTasksPage(main, { api, setTeardown }) {
   injectStyle();
   main.innerHTML = '';
@@ -175,6 +178,10 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   // ── state ──
   let selected = null;          // task id picked in the list (null: the running one)
   let run = null;               // an agent-mode run picked instead ("run:...")
+  if (wanted === 'new') setTimeout(() => goal.focus(), 0);
+  else if (String(wanted || '').startsWith('run:')) run = wanted;
+  else if (wanted) selected = Number(wanted);
+  wanted = null;
   let snap = null;
   let stopped = false;
   let stateTimer = null, frameTimer = null;

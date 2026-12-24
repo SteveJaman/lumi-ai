@@ -141,6 +141,8 @@ def tool_finished(name: str, ok: bool) -> None:
         if _current.get("tool") == name:
             _current["tool"] = None
             _current["last_tool"] = {"name": name, "ok": bool(ok)}
+            _current["recent"] = [{"name": name, "ok": bool(ok), "time": time.time()},
+                                  *(_current.get("recent") or [])][:3]      # newest first, for Home
     _push()
 
 

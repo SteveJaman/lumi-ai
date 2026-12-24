@@ -1,6 +1,6 @@
 # YouTube and Twitch on Home
 
-Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
+**Your feeds** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
 the page in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
 
 ## YouTube

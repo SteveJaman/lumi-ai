@@ -1,13 +1,16 @@
-/* Home's first row (design/lumi-redesign "Home"): who is here, what's next, what's running and
- * the daily brief. Every tile reads state the app already has:
- *   companion  /api/status (pushed in by app.js's status poll: update(status))
- *   next up    the activity feed's snapshot (socket activity_update: next_event, due_soon)
- *   work       the same snapshot's agent run + /api/duet background tasks
- *   brief      GET /api/brief (modules/daily_brief.py latest(), read only)
- * The cast, timers, feed and utility cards stay below it, unchanged (web/activity.js).
- * A paired (remote) device only gets the companion tile: the rest is on the PC running Lumi. */
+/* Home, the personal hub: what waits for you, what the agents are doing and what came in, then your chats and
+ * today, then your feeds and Steam. Everything comes from state the app already has:
+ *   approvals, runs, notices   the activity feed (web/activity.js hands its snapshot to feed(); one subscription)
+ *   background tasks           GET /api/duet
+ *   chats                      GET /api/chats/recent (this PC, with the start of the last message) or /api/chats
+ *   today                      the snapshot's next_event, due_soon and timers, and Google Calendar when connected
+ *   brief                      GET /api/brief (modules/daily_brief.py latest(), read only)
+ * A percentage shows only for a job that reports one or a team with a written plan; a run that only counts its
+ * steps shows the step. A paired device gets the chats: the rest is on the PC running Lumi. */
 
-import { mountShelves } from './home_shelves.js';
+import { mountFeeds, mountSteam, play } from './home_shelves.js';
+import { openTaskAt } from './tasks_page.js';
+import { appOn } from './optional_apps.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -15,189 +18,506 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
-
-const WHO = { lumi: 'Lumi', duo: 'Lumi and Lux', shadow: 'Lux' };
-const PART = { memory: 'Memory', mic: 'Microphone', tts: 'Voice', vts: 'Avatar', self_model: 'Self model', discord: 'Discord' };
-const OPEN = ['running', 'queued', 'paused', 'waiting'];
-
-function ago(ts) {
-  const s = Math.max(0, Date.now() / 1000 - ts);
-  if (s < 90) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
-}
-
-// Line icons for the tile headings (24 px grid, stroke follows the text colour).
-const ICON = {
-  who:   '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
-  next:  '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  work:  '<path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/>',
-  brief: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
-};
-const ART = '/web/art/';
-
-function tile(title, cls, icon, art) {
-  const t = el('section', `home-tile ${cls || ''}`);
-  t.setAttribute('aria-label', title);
-  if (art) {
-    const img = el('img', 'home-tile-art');
-    img.src = ART + art; img.alt = ''; img.loading = 'lazy';
-    t.appendChild(img);
-  }
-  const h = el('h2', 'home-tile-h');
-  if (icon) h.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg>`;
-  h.append(title);
-  const body = el('div', 'home-tile-body');
-  const foot = el('div', 'home-tile-foot');
-  t.append(h, body, foot);
-  return { t, body, foot };
-}
-
-function button(label, onClick, primary) {
-  const b = el('button', `btn btn-sm${primary ? ' btn-primary' : ''}`, label);
+const button = (label, cls, onClick, k) => {
+  const b = el('button', cls, label);
   b.type = 'button';
+  if (k) b.dataset.k = k;
   b.addEventListener('click', onClick);
   return b;
+};
+
+const FACE = { lumi: '/web/art/face-lumi.webp', shadow: '/web/art/face-lux.webp' };
+const LIVE = ['running', 'queued', 'paused'];
+const STATUS = { running: 'Working', queued: 'Waiting for a turn', paused: 'Paused', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
+const REASON = { task_complete: 'Finished', turn_complete: 'Finished', task_failed: 'Couldn’t finish', model_stalled: 'Stalled',
+  stagnant: 'Got stuck', safety_cap: 'Reached the step limit', time_budget: 'Ran out of time', error: 'Stopped by an error' };
+const OPEN_KEY = 'lumi-home-more';
+let dismissed = 0;                      // the finished run you closed, kept while the app is open
+
+const words = (tool) => String(tool || '').replace(/_/g, ' ');
+const title = (tool) => words(tool).replace(/^./, (c) => c.toUpperCase());
+const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return 'Now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return s < 86400 * 7 ? `${Math.floor(s / 86400)} d ago` : new Date(ts * 1000).toLocaleDateString();
+}
+function day(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  if (d.toDateString() === now.toDateString()) return clock(ts);
+  return `${d.toLocaleDateString([], ts - now / 1000 < 86400 * 6 ? { weekday: 'short' } : { month: 'short', day: 'numeric' })} ${clock(ts)}`;
+}
+const left = (ends) => {
+  const s = Math.max(0, Math.round(ends - Date.now() / 1000));
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+    : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/* Redraws a box only when what it shows changed, never under a pressed pointer (that click would be lost),
+   and gives the keyboard its place back (data-k). */
+function painter(box, signal) {
+  let shown = null, held = false, late = null;
+  const paint = (key, build) => {
+    const k = JSON.stringify(key);
+    if (k === shown) { late = null; return; }
+    if (held) { late = [key, build]; return; }
+    shown = k;
+    const at = box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+    box.replaceChildren(...build().filter(Boolean));
+    if (at) [...box.querySelectorAll('[data-k]')].find((n) => n.dataset.k === at)?.focus();
+  };
+  const free = () => setTimeout(() => { held = false; if (late) { const l = late; late = null; paint(...l); } }, 0);
+  box.addEventListener('pointerdown', () => { held = true; });
+  window.addEventListener('pointerup', free, { signal });
+  window.addEventListener('pointercancel', free, { signal });
+  return paint;
 }
 
-export function mount(root, { api, socket, navigate, canSee, isLocal }) {
-  const row = el('div', 'home-today');
-  row.setAttribute('role', 'region');
-  row.setAttribute('aria-label', 'Today');
-  root.prepend(row);
+function card(title, cls) {
+  const box = el('section', `home-tile ${cls}`), head = el('div', 'home-head'), h = el('h2', 'home-tile-h', title), body = el('div', 'home-body');
+  h.id = `home-${cls}`;
+  box.setAttribute('aria-labelledby', h.id);
+  head.append(h);
+  box.append(head, body);
+  return { box, head, body, h };
+}
 
-  const who = tile('Companion', 'is-who', 'who');
-  row.appendChild(who.t);
-  const whoName = el('div', 'home-big');
-  const whoLine = el('p', 'home-line');
-  const whoParts = el('p', 'home-sub');
-  who.body.append(whoName, whoLine, whoParts);
-  who.foot.appendChild(button('Open chat', () => navigate('chat'), true));
+/* Where a notice came from, by the id its own module gives it. Feed updates are new videos and streams, not messages. */
+const SOURCES = [
+  [/^live-(tw-|Twitch$)/, 'twitch', 'Twitch', true], [/^live-(yt-|YouTube$)/, 'youtube', 'YouTube', true], [/^holo-/, 'holodex', 'Holodex', true],
+  [/^claude-/, 'claude', 'Claude Code'], [/^codex-/, 'codex', 'Codex'], [/^duet\d/, 'tasks', 'Tasks'], [/^timer-/, 'timer', 'Timer'],
+  [/^screenshot$/, 'screenshots', 'Screenshots'], [/^brief$/, 'brief', 'Daily brief'], [/^job/, 'jobs', 'Jobs'],
+];
+export function notifications(snap, feeds) {
+  const out = [];
+  for (const n of (snap && snap.notices) || []) {
+    if (typeof n.progress === 'number' && n.progress < 100) continue;                    // a job at work: it's under Agent progress
+    const [, src, name, feed] = SOURCES.find(([re]) => re.test(n.id)) || [0, 'lumi', 'Lumi', false];
+    out.push({ id: n.id, src, name, feed: !!feed, title: n.title, body: n.body || '', time: n.time, kind: n.kind, sticky: !!n.sticky,
+      same: feed ? `live|${src}|${n.title.replace(/ is live( on \w+)?$/, '').toLowerCase()}` : `${src}|${n.title}|${n.body || ''}` });
+  }
+  for (const n of (snap && snap.os_notifications) || []) {
+    const discord = /discord/i.test(n.app || '');
+    out.push({ id: '', src: discord ? 'discord' : `win:${n.app}`, name: discord ? 'Discord' : n.app || 'Windows', feed: false, title: n.title || '',
+      body: n.body || '', time: n.time, kind: 'info', same: `win|${n.app}|${n.title}|${n.body}` });
+  }
+  const since = Date.now() / 1000 - 86400;                                               // what your channels put out today
+  for (const v of (feeds && feeds.youtube.videos) || []) {
+    const t = Date.parse(v.at || '') / 1000;
+    if (t > since) out.push({ id: '', src: 'youtube', name: 'YouTube', feed: true, title: v.live ? `${v.channel} is live` : `New video from ${v.channel}`, body: v.title, time: t,
+      kind: 'info', video: v, same: v.live ? `live|youtube|${v.channel.toLowerCase()}` : `v|${v.id}` });
+  }
+  for (const s of (feeds && feeds.twitch.streams) || []) {
+    const t = Date.parse(s.since || '') / 1000;
+    if (t > since) out.push({ id: '', src: 'twitch', name: 'Twitch', feed: true, title: `${s.name} is live`, body: s.title || '', time: t, kind: 'info', stream: s,
+      same: `live|twitch|${s.name.toLowerCase()}` });
+  }
+  const seen = new Set();
+  return out.sort((a, b) => !!b.sticky - !!a.sticky || b.time - a.time).filter((n) => !seen.has(n.same) && seen.add(n.same));
+}
 
-  let next = null, work = null, brief = null;
-  if (isLocal) {
-    next = tile('Next up', 'is-next', 'next');
-    work = tile('Active work', 'is-work', 'work', 'tile-office.webp');
-    brief = tile('Daily brief', 'is-brief', 'brief', 'banner-home.webp');
-    row.append(next.t, work.t, brief.t);
-    if (canSee('tasks')) work.foot.appendChild(button('Open tasks', () => navigate('tasks')));
-    if (canSee('pipeline')) work.foot.appendChild(button('Office', () => navigate('pipeline')));
+/* The jobs at work, one shape for every kind. `percent` only from a job that reports it, or done/total of a plan. */
+export function jobs(snap, duet) {
+  const out = [], cur = snap && snap.current;
+  if (cur && cur.goal != null) {
+    const run = ((duet && duet.chat_runs) || []).find((r) => r.status === 'running');
+    const task = String(cur.task || '').replace(/^#\d+ /, '');
+    out.push({ key: 'run', title: cur.goal || 'Agent run', who: 'Lumi', status: 'Working', step: cur.step || 0, ref: run ? run.ref : '',
+      now: cur.tool ? `Using ${words(cur.tool)}` : task && !String(cur.goal).startsWith(task.replace(/…$/, '')) ? task : 'Choosing the next step', since: cur.tool_since || cur.since,
+      past: (cur.recent || []).slice(0, 2).map((r) => ({ text: title(r.name), ok: r.ok, time: r.time })) });
+  }
+  const sel = duet && duet.selected;
+  for (const t of ((duet && duet.tasks) || []).filter((x) => LIVE.includes(x.status)).sort((a, b) => (b.status === 'running') - (a.status === 'running'))) {
+    const p = t.progress, steps = sel && sel.id === t.id ? sel.steps || [] : [];
+    out.push({ key: `task${t.id}`, title: t.goal, who: t.kind === 'team' ? 'Agent team' : 'Lumi', status: STATUS[t.status], ref: t.id,
+      ...(p && p.total > 0 ? { done: p.done, total: p.total, percent: Math.round(100 * p.done / p.total) } : {}),
+      now: t.status !== 'running' ? '' : (p && p.now) || '', since: t.started || t.created,
+      past: steps.slice(-2).reverse().map((s) => ({ text: s.tool ? `${title(s.tool)}: ${s.summary}` : s.summary, ok: !!s.ok, time: s.time })) });
+  }
+  for (const n of (snap && snap.notices) || []) {
+    if (typeof n.progress === 'number' && n.progress < 100) out.push({ key: n.id, title: n.title, who: 'On this PC', status: 'Working', ref: '', percent: Math.round(n.progress), now: n.body || '', since: n.time, past: [] });
+  }
+  return out;
+}
+
+export function mount(root, { api, socket, navigate, canSee, isLocal, chats, openModal, setArt }) {
+  const stop = new AbortController(), { signal } = stop, timers = [];
+  const every = (ms, fn) => timers.push(setInterval(() => { if (document.visibilityState === 'visible') fn(); }, ms));
+  const listeners = [];
+  const on = (sock, name, fn) => { if (sock) { sock.on(name, fn); listeners.push([sock, name, fn]); } };
+  const sock = socket && socket();
+  const post = (path, body) => api(path, { method: 'POST', csrf: true, body });
+  const link = (label, onClick) => button(label, 'home-link', onClick);
+
+  const hub = el('div', 'home-hub'), grid = el('div', 'home-grid');
+  root.prepend(hub);
+  let snap = null, approvals = [], decide = () => {}, connected = !!(sock && sock.connected), duet = null, feeds = null, calendar = null, mode = '';
+
+  // ── Recent chat (every device) ──
+  const talk = card('Recent chat', 'is-chats'), talkList = el('div', 'home-list'), talkNote = el('p', 'home-sub cx-note'), paintChats = painter(talkList, signal);
+  talkNote.hidden = true;
+  talkNote.setAttribute('role', 'status');                      // chats.js writes here when a chat can't open now
+  talk.head.append(link('All chats', () => chats.showAll()));
+  talk.body.append(talkList, talkNote);
+  const cast = document.getElementById('dash-cast');
+  if (cast) talk.body.append(cast);
+  let chatRows = null, chatError = '';
+  async function loadChats() {
+    try {
+      const r = await api(isLocal ? '/api/chats/recent' : '/api/chats');
+      chatRows = isLocal ? r.chats : [...r.chats].sort((a, b) => b.updated - a.updated).slice(0, 3);
+      chatError = '';
+    } catch (e) { chatError = e.message || 'Your chats didn’t load.'; }
+    drawChats();
+  }
+  function face(m) {
+    if (!FACE[m.id]) return el('span', 'home-face', (m.name || '?').trim().charAt(0).toUpperCase());
+    const i = el('img', 'home-face');
+    i.src = FACE[m.id]; i.alt = '';
+    return i;
+  }
+  function drawChats() {
+    paintChats([chatRows, chatError, chatRows && chatRows.map((c) => ago(c.updated))], () => {
+      if (chatError) return [el('p', 'home-sub', chatError)];
+      if (!chatRows) return [el('p', 'home-sub', 'Loading…')];
+      if (!chatRows.length) return [el('p', 'home-sub', 'No chats yet. Say hello and it will show here.')];
+      return chatRows.map((c) => {
+        const b = button('', 'home-row', () => chats.openChat(c.id), `chat${c.id}`), faces = el('span', 'home-faces'), text = el('span', 'home-text');
+        const who = c.members.length ? c.members : [{ id: 'lumi', name: 'Lumi' }];
+        faces.append(...who.slice(0, 2).map(face));
+        const sub = c.preview ? `${c.preview.who}: ${c.preview.text}` : c.members.map((m) => m.name).join(', ');
+        text.append(el('strong', '', c.title), el('span', 'home-sub', sub));
+        b.append(faces, text, el('time', 'home-time', ago(c.updated)));
+        b.title = c.title;
+        return b;
+      });
+    });
+  }
+  on(sock, 'chats_update', () => setTimeout(loadChats, 250));
+
+  if (!isLocal) {
+    hub.append(talk.box);
+    loadChats();
+    every(60000, loadChats);
+    return { update(s) { setArt(s.chat_mode); }, feed() {}, teardown };
   }
 
-  const stopShelves = isLocal ? mountShelves(row, { api, navigate }) : null;      // Steam, YouTube, Twitch
-
-  let snap = null;
-  let duet = null;
-
-  function drawWho(s) {
-    if (!s) { whoName.textContent = 'Lumi'; whoLine.textContent = 'Checking in…'; return; }
-    const mode = s.chat_mode || 'lumi';
-    whoName.textContent = WHO[mode] || 'Lumi';
-    whoName.dataset.mode = mode;
-    const speaker = s.thinking_speaker === 'shadow' ? 'Lux' : (mode === 'shadow' ? 'Lux' : 'Lumi');
-    whoLine.textContent = s.ai_speaking ? `${speaker} is speaking`
-      : s.ai_thinking ? `${speaker} is thinking`
-      : s.agent_mode ? 'Agent mode is on'
-      : 'Here and ready';
-    const boot = s.boot || {};
-    const parts = Object.entries(PART).filter(([k]) => boot[k] && boot[k].state !== 'skipped');
-    const down = parts.filter(([k]) => boot[k].state === 'error').map(([, v]) => v);
-    const loading = parts.filter(([k]) => boot[k].state === 'loading').map(([, v]) => v);
-    whoParts.dataset.tone = down.length ? 'bad' : loading.length ? 'busy' : 'ok';
-    whoParts.textContent = down.length ? `Unavailable: ${down.join(', ')}`
-      : loading.length ? `Starting: ${loading.join(', ')}`
-      : parts.length ? `${parts.length} of ${parts.length} parts ready` : '';
+  // ── Waiting for you ──
+  const wait = card('Waiting for you', 'is-wait'), paintWait = painter(wait.body, signal);
+  wait.box.hidden = true;
+  wait.box.setAttribute('aria-live', 'polite');
+  function drawWait() {
+    wait.box.hidden = !approvals.length;
+    paintWait(approvals, () => approvals.map((r) => {
+      const row = el('div', 'home-ask'), text = el('div', 'home-text'), acts = el('div', 'home-acts');
+      text.append(el('strong', '', title(r.tool)));
+      if (r.preview) { const p = el('pre', 'home-preview', r.preview); p.tabIndex = 0; text.append(p); }
+      const b = (label, decision, cls) => {
+        const x = button(label, `btn ${cls}`, () => decide(r.id, decision), `${r.id}${decision}`);
+        x.setAttribute('aria-label', `${label}: ${words(r.tool)}`);
+        return x;
+      };
+      acts.append(b('Approve', 'approve', 'btn-primary'));
+      if (r.can_always) acts.append(b('Always allow', 'always', ''));
+      acts.append(b('Deny', 'decline', ''));
+      row.append(text, acts);
+      return row;
+    }));
   }
 
-  function drawNext() {
-    if (!next) return;
-    next.body.replaceChildren();
-    next.foot.replaceChildren();
-    const ne = snap && snap.next_event;
-    const due = ((snap && snap.due_soon) || []).slice(0, 2);
-    if (!snap) { next.body.appendChild(el('p', 'home-sub', 'Waiting for the activity feed…')); return; }
-    if (ne) {
-      next.body.appendChild(el('div', 'home-big', ne.text));
-      if (ne.join && /^https:\/\//i.test(ne.join)) {
-        next.foot.appendChild(button('Join', () => window.open(ne.join, '_blank', 'noopener'), true));
-      }
-    }
-    for (const d of due) {
-      const line = el('p', 'home-line', d.title || '');
-      if (d.text) line.appendChild(el('span', 'home-sub', ` · due ${d.text}`));
-      next.body.appendChild(line);
-    }
-    if (!ne && !due.length) {
-      next.body.append(el('div', 'home-big', 'Nothing scheduled'),
-        el('p', 'home-sub', 'Add a class or calendar link under Classes and due dates.'));
-    }
-  }
-
+  // ── Agent progress ──
+  const work = card('Agent progress', 'is-work'), paintWork = painter(work.body, signal);
+  if (canSee('tasks')) work.head.append(link('View tasks', () => navigate('tasks')));
+  const openTask = (ref) => { openTaskAt(ref); navigate('tasks'); };
   function drawWork() {
-    if (!work) return;
-    work.body.replaceChildren();
-    const cur = snap && snap.current;
-    if (cur) {
-      work.body.appendChild(el('div', 'home-big', cur.task || cur.goal || 'Agent run'));
-      work.body.appendChild(el('p', 'home-sub', `Step ${cur.step || 0}${cur.tool ? ` · ${cur.tool}` : ''}`));
-    }
-    const open = ((duet && duet.tasks) || []).filter((t) => OPEN.includes(t.status));
-    for (const t of open.slice(0, cur ? 1 : 2)) {
-      const line = el('p', 'home-line', t.goal || 'Background task');
-      line.appendChild(el('span', 'home-sub', ` · ${t.status}`));
-      work.body.appendChild(line);
-    }
-    if (!cur && !open.length) {
-      work.body.append(el('div', 'home-big', 'Nothing running'),
-        el('p', 'home-sub', duet && duet.enabled === false ? 'Background tasks are off.' : 'Queue a background task with !duet in the chat.'));
-    }
+    const list = jobs(snap, duet), res = snap && !snap.current && snap.result && snap.result.time > dismissed ? snap.result : null;
+    const past = [...((duet && duet.tasks) || []), ...((duet && duet.chat_runs) || [])].filter((t) => t.finished && !LIVE.includes(t.status))
+      .sort((a, b) => b.finished - a.finished).slice(0, 2);
+    const off = duet && duet.enabled === false;
+    paintWork([list, res, list.length || res ? 0 : past, approvals.length, connected, off, Math.floor(Date.now() / 60000)], () => [
+      connected ? null : el('p', 'home-sub', 'Not connected to Lumi. This fills in when she’s back.'),
+      ...list.slice(0, 3).map((j, i) => jobView(j, i === 0)),
+      list.length > 3 ? el('p', 'home-sub', `${list.length - 3} more running or waiting.`) : null,
+      ...(res ? result(res) : []),
+      ...(list.length || res ? [] : idle(past, off)),
+    ]);
   }
-
+  function jobView(j, first) {
+    const box = el('article', 'home-job'), top = el('div', 'home-line'), name = el('h3', '', j.title), counted = j.percent != null;
+    name.title = j.title;
+    if (j.ref && canSee('tasks')) {
+      const go = button('', 'home-open', () => openTask(j.ref), `open${j.key}`);
+      go.append(name);
+      go.setAttribute('aria-label', `Open this run: ${j.title}`);
+      top.append(go);
+    } else top.append(name);
+    box.append(top);
+    if (counted) {
+      const bar = el('div', 'home-track'), fill = el('i');
+      top.append(el('strong', 'home-pct', `${j.percent}%`));
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', j.title);
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-valuenow', String(j.percent));
+      fill.style.width = `${j.percent}%`;
+      bar.append(fill);
+      box.append(bar);
+    }
+    const foot = el('div', 'home-line');
+    const at = j.total ? `${j.done} of ${j.total} steps finished` : j.step ? `Step ${j.step}` : '';
+    foot.append(el('span', 'home-sub', first ? at : [at, j.now].filter(Boolean).join(' · ')),
+      el('span', 'home-sub', `${j.who} · ${approvals.length && j.key === 'run' ? 'Waiting for you' : j.status}`));
+    box.append(foot);
+    const steps = el('ol', 'home-steps');
+    if (first && j.now) steps.append(stepRow('now', j.now, 'Now'));
+    if (first) steps.append(...j.past.map((p) => stepRow(p.ok ? 'ok' : 'bad', p.text, ago(p.time))));
+    if (steps.childNodes.length) box.append(steps);
+    return box;
+  }
+  function stepRow(state, text, time) {
+    const li = el('li', '', null), t = el('span', 'home-step', text);
+    li.dataset.state = state;
+    t.title = text;
+    li.append(el('span', 'home-mark', state === 'ok' ? '✓' : state === 'bad' ? '!' : '↳'), t, el('time', 'home-time', time));
+    li.firstChild.setAttribute('aria-label', state === 'ok' ? 'Done' : state === 'bad' ? 'Failed' : 'Now');
+    li.firstChild.setAttribute('role', 'img');
+    return li;
+  }
+  function result(r) {
+    const box = el('article', 'home-job'), top = el('div', 'home-line'), name = el('h3', '', r.goal || 'Agent run');
+    name.title = r.goal || '';
+    top.append(name, el('strong', r.ok ? 'home-good' : 'home-bad', REASON[r.reason] || words(r.reason)));
+    const foot = el('div', 'home-line');
+    foot.append(el('span', 'home-sub', `${r.steps} step${r.steps === 1 ? '' : 's'}, ${Math.round(r.duration_s)} s`), el('time', 'home-time', ago(r.time)));
+    box.append(top, r.text ? el('p', 'home-answer', r.text) : '', foot, button('Dismiss', 'btn btn-sm', () => { dismissed = r.time; drawWork(); }, 'dismiss'));
+    return [box];
+  }
+  function idle(past, off) {
+    const out = [el('p', 'home-calm', !snap && !duet ? 'Checking what’s running…' : 'Nothing is running right now.')];
+    if (off) out.push(el('p', 'home-sub', 'Background tasks are turned off.'));
+    else if (canSee('tasks')) out.push(button('Give Lumi a task', 'btn btn-sm', () => openTask('new'), 'new'));
+    if (past.length) {
+      const list = el('ol', 'home-steps');
+      list.append(...past.map((t) => {
+        const li = stepRow(t.status === 'done' || t.status === 'completed' ? 'ok' : 'bad', t.goal, ago(t.finished)), b = button(t.goal, 'home-step', () => openTask(t.ref || t.id), `past${t.ref || t.id}`);
+        b.title = `${t.goal} (${STATUS[t.status] || words(t.status)})`;
+        li.children[1].replaceWith(b);
+        return li;
+      }));
+      out.push(list);
+    }
+    return out;
+  }
   async function loadDuet() {
-    if (!work) return;
-    try { duet = await api('/api/duet'); } catch (_) { duet = null; }
+    try { duet = await api('/api/duet'); } catch (_) { /* keep what it last said */ }
     drawWork();
   }
+  let soon = 0;
+  on(sock, 'duet_update', () => { clearTimeout(soon); soon = setTimeout(loadDuet, 300); });
 
-  async function loadBrief() {
-    if (!brief) return;
-    brief.body.replaceChildren();
-    let r = null;
-    try { r = await api('/api/brief'); } catch (_) { r = null; }
-    if (!r) { brief.body.appendChild(el('p', 'home-sub', 'The brief is unavailable right now.')); return; }
-    const b = r.brief;
-    if (!r.enabled && !b) {
-      brief.body.append(el('div', 'home-big', 'Briefs are off'), el('p', 'home-sub', 'Turn them on with !brief settings in the chat.'));
-      return;
-    }
-    if (!b) {
-      brief.body.append(el('div', 'home-big', 'No brief yet'),
-        el('p', 'home-sub', 'Morning and evening briefs arrive the first time you sit down. Ask for one with !brief.'));
-      return;
-    }
-    brief.body.appendChild(el('div', 'home-big', b.title || 'Your brief'));
-    if (b.intro) brief.body.appendChild(el('p', 'home-line home-clamp', b.intro));
-    if (b.time) brief.body.appendChild(el('p', 'home-sub', ago(b.time)));
+  // ── Notifications ──
+  const news = card('Notifications', 'is-news'), paintNews = painter(news.body, signal);
+  let sheet = null;
+  news.head.append(link('See all', () => showAll()));
+  const mirror = () => (!snap ? '' : snap.os_notifications == null ? 'off' : 'on');
+  function where(n) {
+    if (n.video) return n.video.embed === false ? () => feedTo('youtube') : () => play('youtube', n.video.id, n.video.title);
+    if (n.stream) return () => play('twitch', n.stream.id, n.stream.title || n.stream.name);
+    if (n.feed) return () => feedTo(n.src);
+    if (n.src === 'tasks' && canSee('tasks')) return () => openTask(Number(n.id.slice(4)));
+    if ((n.src === 'claude' || n.src === 'codex') && canSee('code')) return () => navigate('code');
+    if (n.src === 'jobs' && canSee('jobs')) return () => navigate('jobs');
+    if (n.src === 'brief') return () => openMore(brief.box);
+    return null;                                                // Windows tells Lumi nothing to open
+  }
+  function noteRow(n, full) {
+    const go = where(n), row = go ? button('', 'home-row', () => { if (sheet) sheet.modal.close(); go(); }, `${n.same}`) : el('div', 'home-row');
+    const mark = el('span', 'home-src', n.name.charAt(0).toUpperCase()), text = el('span', 'home-text'), top = el('span', 'home-from', n.name);
+    mark.dataset.src = n.src.split(':')[0];
+    mark.setAttribute('aria-hidden', 'true');
+    if (n.feed) top.append(el('span', 'home-tag', 'Feed'));
+    text.append(top, el('span', full ? 'home-say full' : 'home-say', n.title));
+    if (n.body && (full || n.feed)) text.append(el('span', `home-sub${full ? ' full' : ''}`, n.body));
+    if (n.kind === 'error' || n.kind === 'attention') row.dataset.kind = n.kind;
+    row.append(mark, text, el('time', 'home-time', ago(n.time)));
+    return row;
+  }
+  const mirrorLine = () => el('p', 'home-sub', !connected ? 'Not connected to Lumi: nothing new arrives until she’s back.'
+    : mirror() === 'on' ? 'Discord and other Windows apps: on, as long as Windows shows their notifications.'
+    : 'Discord and other Windows apps: off. To show them here, set LUMI_MIRROR_NOTIFICATIONS=1 in .env and restart Lumi. They stay on this PC, in memory only.');
+  function drawNews() {
+    const list = notifications(snap, feeds);
+    paintNews([list.slice(0, 4), mirror(), connected, Math.floor(Date.now() / 60000)], () => [
+      ...list.slice(0, 4).map((n) => noteRow(n)),
+      list.length ? null : el('p', 'home-calm', snap ? 'You’re all caught up.' : 'Waiting for the activity feed…'),
+      mirror() === 'off' ? button('Discord and Windows alerts are off', 'home-link', () => showAll(), 'mirror') : null,
+    ]);
+    if (sheet) sheet.draw();
+  }
+  function showAll() {
+    const modal = openModal({ title: 'Notifications', onClose: () => { sheet = null; } }), bar = el('div', 'hs-tabs'), box = el('div', 'home-list home-all'), state = el('div');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Filter by source');
+    const paintBar = painter(bar, signal), paintBox = painter(box, signal), paintState = painter(state, signal);
+    let only = '';
+    modal.card.classList.add('home-sheet');
+    modal.card.append(bar, box, state);
+    const draw = () => {
+      const list = notifications(snap, feeds), from = [...new Map(list.map((n) => [n.src, n.name]))];
+      if (only && !from.some(([id]) => id === only)) only = '';
+      paintBar([from, only], () => (from.length < 2 ? [] : [['', 'All'], ...from].map(([id, name]) => {
+        const b = button(name, '', () => { only = id; draw(); }, `f${id}`);
+        b.setAttribute('aria-pressed', String(id === only));
+        return b;
+      })));
+      const shown = list.filter((n) => !only || n.src === only);
+      paintBox([shown, Math.floor(Date.now() / 60000)], () => (shown.length ? shown.map((n) => noteRow(n, true)) : [el('p', 'home-calm', 'Nothing yet.')]));
+      paintState([mirror(), connected], () => [mirrorLine()]);
+    };
+    sheet = { modal, draw };
+    draw();
   }
 
-  const sock = isLocal && socket ? socket() : null;
-  const onSnap = (s) => { if (s && s.type === 'activity_update') { snap = s; drawNext(); drawWork(); } };
-  if (sock) sock.on('activity_update', onSnap);
-  const timer = isLocal ? setInterval(loadDuet, 15000) : null;
+  // ── Today ──
+  const today = card('Today', 'is-today'), days = el('div', 'home-list'), paintDay = painter(days, signal), clocks = el('div', 'home-list'), paintClocks = painter(clocks, signal), set = el('div', 'home-timers'), said = el('p', 'home-sub');
+  if (canSee('workspace')) today.head.append(link('Agenda', () => navigate('workspace')));
+  said.setAttribute('role', 'status');
+  const begin = async (minutes, b) => {
+    b.disabled = true;
+    try { await post('/api/timers', { minutes, label: '' }); said.textContent = `${minutes} minute timer started.`; }
+    catch (e) { said.textContent = e.message; }
+    b.disabled = false;
+  };
+  const five = button('5 min', 'btn btn-sm', () => begin(5, five)), more25 = button('25 min', 'btn btn-sm', () => begin(25, more25));
+  set.append(el('span', 'home-sub', 'Start a timer'), five, more25, button('Other', 'btn btn-sm', () => openMore('[data-home=timers]', 'input')));
+  today.body.append(days, clocks, set, said);
+  function agenda() {
+    const out = [], ev = snap && snap.next_event, now = Date.now() / 1000;
+    if (ev) out.push({ time: ev.start, title: ev.title || ev.text, now: ev.start <= now, join: /^https:\/\//i.test(ev.join || '') ? ev.join : '', note: ev.start <= now && ev.left != null ? `${ev.left} min left` : '' });
+    for (const e of (calendar && calendar.events) || []) {
+      const t = Date.parse(e.all_day ? `${e.start}T00:00` : e.start) / 1000;
+      if (Number.isFinite(t) && !out.some((x) => x.title === e.title && Math.abs(x.time - t) < 300)) out.push({ time: t, title: e.title, all: e.all_day, now: !e.all_day && t <= now, note: e.location || '' });
+    }
+    out.sort((a, b) => a.time - b.time);
+    const due = ((snap && snap.due_soon) || []).map((d) => ({ time: d.due, title: d.title, due: true, note: d.text ? `Due ${d.text}` : 'Due' }));
+    const events = out.slice(0, due.length ? 3 : 4);
+    return [...events, ...due.slice(0, 4 - Math.min(events.length, 2))].slice(0, 4);
+  }
+  function drawDay() {
+    const list = agenda(), state = !calendar ? '' : calendar.error;
+    paintDay([list, state, !!snap, Math.floor(Date.now() / 60000)], () => [
+      ...list.map((e) => {
+        const row = el('div', 'home-row'), text = el('span', 'home-text');
+        if (e.due) row.dataset.kind = 'due';
+        text.append(el('span', 'home-say', e.title));
+        if (e.note) text.append(el('span', 'home-sub', e.note));
+        row.append(el('time', 'home-when', e.all ? 'All day' : e.now ? 'Now' : day(e.time)), text);
+        text.firstChild.title = e.title;
+        if (e.join) row.append(button('Join', 'btn btn-sm btn-primary', () => window.open(e.join, '_blank', 'noopener'), 'join'));
+        return row;
+      }),
+      list.length ? null : el('p', 'home-calm', snap || calendar ? 'Nothing coming up.' : 'Loading…'),
+      state === 'off' && !list.length ? button('Connect Google Calendar', 'home-link', () => navigate('integrations'), 'connect') : null,
+      state === 'off' && !list.length ? button('Add a class link', 'home-link', () => openMore('[data-home=classes]', 'input'), 'classes') : null,
+      state && state !== 'off' ? el('p', 'home-sub', `Google Calendar: ${state}`) : null,
+    ]);
+    const running = (snap && snap.timers) || [];
+    paintClocks(running, () => running.map((t) => {
+      const row = el('div', 'home-row'), text = el('span', 'home-text'), at = el('time', 'home-when', left(t.ends_at));
+      at.dataset.ends = t.ends_at;
+      text.append(el('span', 'home-say', t.label || 'Timer'));
+      const x = button('Cancel', 'btn btn-sm', async () => {
+        x.disabled = true;
+        try { await post('/api/timers/cancel', { id: String(t.id) }); said.textContent = ''; } catch (e) { said.textContent = e.message; x.disabled = false; }
+      }, `t${t.id}`);
+      x.setAttribute('aria-label', `Cancel ${t.label || 'timer'}`);
+      row.append(at, text, x);
+      return row;
+    }));
+  }
+  async function loadCalendar() {
+    if (!canSee('workspace')) { calendar = { events: [] }; drawDay(); return; }
+    try { calendar = await api('/api/workspace/calendar?days=1'); }
+    catch (e) { calendar = { events: (calendar && calendar.events) || [], error: /isn.t connected/i.test(e.message || '') ? 'off' : e.message || 'no answer' }; }
+    drawDay();
+  }
 
-  drawWho(null);
-  drawNext();
-  loadDuet();
-  loadBrief();
+  // ── Everything else, folded ──
+  const more = el('details', 'home-more'), inside = el('div', 'home-more-in'), brief = card('Daily brief', 'is-brief');
+  more.append(el('summary', '', 'Daily brief, classes, Claude Code and connections'), inside);
+  try { more.open = localStorage.getItem(OPEN_KEY) === '1'; } catch (_) { /* no storage: closed */ }
+  more.addEventListener('toggle', () => { try { localStorage.setItem(OPEN_KEY, more.open ? '1' : '0'); } catch (_) { /* fine */ } });
+  inside.append(brief.box, document.getElementById('dash-activity'));
+  function openMore(target, focus) {
+    more.open = true;
+    const box = typeof target === 'string' ? inside.querySelector(target) : target;
+    if (!box) return;
+    box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const at = focus ? box.querySelector(focus) : null;
+    if (at) at.focus({ preventScroll: true });
+    else { box.tabIndex = -1; box.focus({ preventScroll: true }); }
+  }
+  async function loadBrief() {
+    let r = null;
+    try { r = await api('/api/brief'); } catch (_) { /* said below */ }
+    const b = r && r.brief, out = [];
+    if (b) out.push(el('p', 'home-calm', b.title || 'Your brief'), b.intro ? el('p', 'home-answer', b.intro) : '', b.time ? el('p', 'home-sub', ago(b.time)) : '');
+    else out.push(el('p', 'home-calm', !r ? 'The brief didn’t load.' : r.enabled ? 'No brief yet' : 'Briefs are off'),
+      el('p', 'home-sub', !r ? 'Refresh Home to try again.' : r.enabled ? 'Morning and evening briefs arrive the first time you sit down. Write !brief in the chat to get one now.' : 'Write !brief settings in the chat to turn them on.'));
+    brief.body.replaceChildren(...out);
+  }
 
+  // ── Feeds and Steam ──
+  let stopSteam = null, feed = null;
+  const row2 = [];
+  if (appOn('videos') || appOn('holodex')) {
+    const c = card('Your feeds', 'is-feeds');
+    row2.push(c.box);
+    feed = mountFeeds(c, { api, navigate, socket, openHolodex: () => openMore('.hx'), onData: (d) => { feeds = d; drawNews(); } });
+  }
+  if (appOn('steam')) {
+    const c = card('Steam', 'is-steam');
+    row2.push(c.box);
+    stopSteam = mountSteam(c, { api, navigate });
+  }
+  function feedTo(site) {
+    if (!feed) return;
+    feed.filter(site);
+    hub.querySelector('.is-feeds').scrollIntoView({ block: 'center' });
+  }
+
+  grid.append(work.box, news.box, talk.box, today.box);
+  hub.append(wait.box, grid, ...row2, more);
+  const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
+  drawAll();
+  loadDuet(); loadChats(); loadCalendar(); loadBrief();
+  every(15000, loadDuet);
+  every(30000, () => { drawAll(); drawChats(); });                                     // "3 min ago"
+  every(300000, loadCalendar);
+  timers.push(setInterval(() => { for (const t of clocks.querySelectorAll('[data-ends]')) t.textContent = left(Number(t.dataset.ends)); }, 1000));
+
+  function teardown() {
+    stop.abort();
+    clearTimeout(soon);
+    timers.forEach(clearInterval);
+    for (const [s, name, fn] of listeners) s.off(name, fn);
+    if (sheet) sheet.modal.close();
+    if (feed) feed.stop();
+    if (stopSteam) stopSteam();
+    hub.remove();
+  }
   return {
-    update(status) { drawWho(status); },
-    teardown() {
-      if (sock) sock.off('activity_update', onSnap);
-      if (timer) clearInterval(timer);
-      if (stopShelves) stopShelves();
-      row.remove();
+    /** Each status poll: who is in the chat. */
+    update(s) { if (s.chat_mode !== mode) { mode = s.chat_mode; setArt(mode); } },
+    /** Each change of the activity feed (web/activity.js): snapshot, approvals, and how to answer one. */
+    feed(state) {
+      ({ snap, approvals, decide, connected } = state);
+      if (feed) feed.holodex(snap && snap.holodex);
+      drawAll();
     },
+    teardown,
   };
 }

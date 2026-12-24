@@ -1,8 +1,9 @@
 /* Agent Activity Feed (dashboard) and Quick Claude (a chat panel on every page).
  *
  * mountActivity(el, {api, socket, kind}) -> teardown
- *     kind 'dashboard' (default): agent activity, Claude Code, notifications, runs, timers,
- *                                 classes, Holodex
+ *     kind 'dashboard' (default): what Home keeps folded: devices, Claude Code, GitHub, recent runs,
+ *                                 timers, classes, Holodex. onState({snap, approvals, decide, connected})
+ *                                 gives Home's cards (web/home_summary.js) the rest
  *     kind 'quick': the Quick access drawer: screenshot shelf, file shelf, clipboard, connections
  * initTools({state, quick})   Screenshots, Files, Clipboard and Connections in the Apps panel (host only)
  *
@@ -137,7 +138,7 @@ const REASON = {
 
 let _joined = 0;                 // dashboard and Quick access can both be open: leave only when both close
 
-export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
+export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onState = null }) {
   injectStyle();
   const quick = kind === 'quick';
   const sock = socket && socket();
@@ -148,7 +149,6 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   root.appendChild(tools);
   let snap = null;
   let approvals = [];
-  let dismissed = 0;
 
   const post = (path, body) => api(path, { method: 'POST', csrf: true, body });
   const mmss = (s) => {
@@ -159,6 +159,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
 
   // ── timers ──
   const tCard = el('div', 'act-card');
+  tCard.dataset.home = 'timers';
   tCard.appendChild(el('h4', '', 'Timers'));
   const tList = el('ul', 'act-list');
   tCard.appendChild(tList);
@@ -197,6 +198,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
 
   // ── classes: due soon + calendar links ──
   const cCard = el('div', 'act-card');
+  cCard.dataset.home = 'classes';
   cCard.appendChild(el('h4', '', 'Classes and due dates'));
   const dueList = el('ul', 'act-list');
   cCard.appendChild(dueList);
@@ -733,7 +735,13 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
   let flashMsg = '';
   function flash(msg) { flashMsg = msg; draw(); setTimeout(() => { if (flashMsg === msg) { flashMsg = ''; draw(); } }, 5000); }
 
+  const answer = (id, decision) => {
+    sock.emit('activity_approval', { id, decision });
+    approvals = approvals.filter((x) => x.id !== id);
+    draw();
+  };
   function draw() {
+    if (onState) onState({ snap, approvals, decide: answer, connected: !!(sock && sock.connected) });      // Home's own cards
     wrap.innerHTML = '';
     if (quick) {
       if (flashMsg) wrap.appendChild(el('div', 'act-muted', flashMsg));
@@ -741,16 +749,6 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       return;
     }
     const top = el('div', 'act-row');
-    const ne = snap && snap.next_event;
-    if (ne) {
-      const b = el('span', 'act-badge', `📅 ${ne.text}`);
-      if (ne.join && /^https:\/\//i.test(ne.join)) {
-        const j = el('button', 'btn btn-sm btn-primary', 'Join');
-        j.onclick = () => window.open(ne.join, '_blank', 'noopener');
-        b.appendChild(j);
-      }
-      top.appendChild(b);
-    }
     const sys = (snap && snap.system) || {};
     if ((sys.camera || []).length) {
       const d = el('span', 'act-badge'); d.appendChild(el('i', 'act-dot cam'));
@@ -764,38 +762,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     for (const d of sys.bluetooth || []) top.appendChild(el('span', 'act-badge', `🎧 ${d.name} ${d.percent}%`));
     const sp = snap && snap.sports;
     if (sp) top.appendChild(el('span', 'act-badge', `🏀 ${sp.line}`));
-    if (!sock || !sock.connected) top.appendChild(el('span', 'act-muted', 'Not connected'));
     if (flashMsg) top.appendChild(el('span', 'act-muted', flashMsg));
     if (top.childNodes.length) wrap.appendChild(top);
-
-    // now
-    const now = el('div', 'act-card act-now');
-    now.appendChild(el('h4', '', 'Agent activity'));
-    const cur = snap && snap.current;
-    if (cur) {
-      const line = el('div');
-      line.appendChild(el('b', '', `Step ${cur.step || 0}`));
-      line.appendChild(document.createTextNode(` · ${cur.task || 'choosing a task'}`));
-      now.appendChild(line);
-      if (cur.tool) now.appendChild(el('div', 'act-muted', `Running ${cur.tool} ${cur.tool_args || ''}`));
-      now.appendChild(el('div', 'act-muted', `Goal: ${cur.goal || ''}`));
-    } else {
-      now.appendChild(el('div', 'act-muted', 'Idle. Turn on agent mode (!agent_on) and give Lumi a task.'));
-    }
-    wrap.appendChild(now);
-
-    // result banner
-    const res = snap && snap.result;
-    if (res && res.time > dismissed) {
-      const b = el('div', `act-card act-result${res.ok ? '' : ' bad'}`);
-      const h = el('h4', '', `${REASON[res.reason] || res.reason} · ${res.steps} step(s), ${res.duration_s}s`);
-      const x = el('button', 'btn btn-sm', 'Dismiss');
-      x.style.float = 'right';
-      x.onclick = () => { dismissed = res.time; draw(); };
-      b.appendChild(x); b.appendChild(h);
-      b.appendChild(el('div', '', res.text));
-      wrap.appendChild(b);
-    }
 
     // Claude Code on this PC (modules/claude_hooks.py)
     const cc = (snap && snap.claude) || { live: [], recap: [] };
@@ -837,33 +805,6 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     // Only while there is something to show; how to connect it is under Quick access > Connections.
     if ((cc.live || []).length || (cc.recap || []).length) wrap.appendChild(cl);
 
-    // approvals
-    if (approvals.length) {
-      const a = el('div', 'act-card');
-      a.appendChild(el('h4', '', `Waiting for you (${approvals.length}) · Ctrl+Alt+Y approve, Ctrl+Alt+N deny the first`));
-      for (const r of approvals) {
-        const row = el('div', 'act-appr');
-        row.appendChild(el('code', '', r.tool));
-        // A shared-memory card is read in full: who wants to write, what, and who could read it.
-        if (r.tool === 'share_memory') row.appendChild(el('div', 'act-appr-text', (r.preview || '').slice(0, 1200)));
-        else row.appendChild(el('span', 'act-muted', (r.preview || '').slice(0, 140)));
-        const btn = (label, decision, cls) => {
-          const b = el('button', `btn btn-sm ${cls || ''}`, label);
-          b.onclick = () => {
-            sock.emit('activity_approval', { id: r.id, decision });
-            approvals = approvals.filter((x) => x.id !== r.id);
-            draw();
-          };
-          row.appendChild(b);
-        };
-        btn('Approve', 'approve', 'btn-primary');
-        if (r.can_always) btn('Always allow', 'always');
-        btn('Deny', 'decline');
-        a.appendChild(row);
-      }
-      wrap.appendChild(a);
-    }
-
     // GitHub Actions (modules/github_ci.py); buttons only, the model can only read
     const ci = snap && snap.ci;
     if (ci) {
@@ -904,50 +845,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
       wrap.appendChild(c);
     }
 
-    // notices (Event API) and sessions
-    const grid = el('div', 'act-row');
-    grid.style.alignItems = 'stretch';
-    const notes = el('div', 'act-card');
-    notes.style.flex = '1 1 260px';
-    notes.appendChild(el('h4', '', 'Notifications'));
-    const nl = el('ul', 'act-list');
-    for (const n of (snap && snap.notices) || []) {
-      const li = el('li');
-      const left = el('div');
-      left.style.flex = '1';
-      left.appendChild(el('span', `act-k-${n.kind}`, `${n.sticky ? '📌 ' : ''}${n.title}`));
-      if (n.body) left.appendChild(el('div', 'act-muted', n.body));
-      if (typeof n.progress === 'number') {
-        const bar = el('div', 'act-bar');
-        const fill = el('i');
-        fill.style.width = `${n.progress}%`;
-        bar.appendChild(fill);
-        left.appendChild(bar);
-      }
-      li.appendChild(left);
-      li.appendChild(el('span', 'act-muted', ago(n.time)));
-      nl.appendChild(li);
-    }
-    if (!nl.childNodes.length) nl.appendChild(el('li', 'act-muted', 'None yet. Try: lumi-notify "Hello"'));
-    notes.appendChild(nl);
-    const osn = snap && snap.os_notifications;
-    if (osn && osn.length) {
-      notes.appendChild(el('div', 'act-muted', 'From Windows'));
-      const ol = el('ul', 'act-list');
-      for (const n of osn) {
-        const li = el('li');
-        const left = el('div'); left.style.flex = '1';
-        left.appendChild(el('span', '', `${n.app}: ${n.title || ''}`));
-        if (n.body) left.appendChild(el('div', 'act-muted', String(n.body).slice(0, 140)));
-        li.append(left, el('span', 'act-muted', ago(n.time)));
-        ol.appendChild(li);
-      }
-      notes.appendChild(ol);
-    }
-    grid.appendChild(notes);
-
     const ses = el('div', 'act-card');
-    ses.style.flex = '1 1 260px';
     ses.appendChild(el('h4', '', 'Recent agent runs'));
     const sl = el('ul', 'act-list');
     for (const s of ((snap && snap.sessions) || []).slice(0, 5)) {
@@ -959,8 +857,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     }
     if (!sl.childNodes.length) sl.appendChild(el('li', 'act-muted', 'No runs logged yet.'));
     ses.appendChild(sl);
-    grid.appendChild(ses);
-    wrap.appendChild(grid);
+    wrap.appendChild(ses);
   }
 
   function screenshotCard() {
@@ -1011,10 +908,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard' }) {
     const k = e.key.toLowerCase();
     if (k !== 'y' && k !== 'n') return;
     e.preventDefault();
-    const r = approvals[0];
-    sock.emit('activity_approval', { id: r.id, decision: k === 'y' ? 'approve' : 'decline' });
-    approvals = approvals.filter((x) => x.id !== r.id);
-    draw();
+    answer(approvals[0].id, k === 'y' ? 'approve' : 'decline');
   };
   document.addEventListener('keydown', onKey);
   const tick = setInterval(() => { draw(); if (!quick) drawSports(); }, 30000);   // "x min ago", badges, live times

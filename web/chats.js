@@ -103,8 +103,9 @@ export function createChats(deps) {
     focusInput();
   }
   async function openChat(id) {
-    if (!data || data.active !== id) { if (!(await tryAct({ action: 'open', id }, { opens: true }))) return; }
+    if (!data || data.active !== id) { if (!(await tryAct({ action: 'open', id }, { opens: true }))) return false; }
     if (deps.view() !== 'chat') navigate('chat');
+    return true;
   }
 
   // ── menus ──
@@ -676,7 +677,7 @@ export function createChats(deps) {
   }
 
   return {
-    mountSidebar, search, mountHead, renderProjects, listen, newChat, openChat, load, draw,
+    mountSidebar, search, showAll: listSheet, mountHead, renderProjects, listen, newChat, openChat, load, draw,
     active, activeId: () => (data ? data.active : null),
     /** The team's thoughts, folded, for the answer of run `id`. */
     thinkingFor: (id) => thinking.forMessage(id),
