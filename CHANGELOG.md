@@ -6,6 +6,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-23
+
 ### Added
 - Lumi and Lux decide for themselves when to speak. After every line both of them, and silence, bid for the next moment
   (`modules/director.py`), so there is no fixed order. Each prepares her answer while the other is speaking, can cut in or
@@ -49,6 +51,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - While a team works, or you type in a team chat, Lumi doesn't load other models beside the team's, which made it several
   times slower.
 - The notices button no longer covers Send when a long message meets the team's panel on a narrow window.
+
+Notes: [RELEASE_NOTES_v1.9.0.md](docs/releases/RELEASE_NOTES_v1.9.0.md)
 
 ## [1.8.0] - 2026-12-23
 

@@ -38,13 +38,14 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
-### Coming in 1.9
+### New in 1.9.0
 
 - **They talk like two people.** Lumi and Lux each decide when they have something to say, listen while the other speaks,
   notice what happens on your screen and in your games, and pick up again after you join in. [How it works](docs/conversation.md).
 - **One Code page.** Claude, Codex and Lumi's own agents, with your changes, a review button and a terminal beside them.
 - **Less in the way.** Steam, Minecraft, karaoke, stream chat, Holodex, music tools, Jobs and Robinhood have a switch each,
-  and stay hidden until you use them. Robinhood is read only again. [What changed](docs/v1.9.md).
+  and stay hidden until you use them. Robinhood is read only again.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.9.0.md).
 
 ### New in 1.8.0
 
@@ -85,7 +86,7 @@ and gets real work done, all on your own PC, with your own models.
 
 <table>
 <tr>
-<td width="50%"><img src="site/art/app/themes-1200.webp" alt="One page of the web app in four themes"><br><sub>Nine themes on one layout</sub></td>
+<td width="50%"><img src="site/art/app/themes-1200.webp" alt="One page of the web app in four themes"><br><sub>Ten themes on one layout</sub></td>
 <td width="50%"><img src="site/art/app/hotkeys-1200.webp" alt="The Hotkeys settings with a keyboard that marks Lumi's keys"><br><sub>Hotkeys: click a shortcut and press the new keys</sub></td>
 </tr>
 </table>
