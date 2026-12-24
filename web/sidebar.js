@@ -21,12 +21,12 @@ const APPS_ICON = svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rec
 const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>');
 
 /* Which group an app is drawn in. A page named nowhere here still shows, under More, so a new one
- * can't go missing. Settings has its own row under Apps and its pages open from there. */
+ * can't go missing. Home has its own row above Apps, Settings one under it (its pages open from there). */
 const GROUPS = [
-  ['Everyday', ['dashboard', 'chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs', 'robinhood']],
-  ['Lumi and Lux', ['stage', 'personas', 'persona', 'voice', 'stream', 'pipeline']],
+  ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs']],
+  ['Lumi and Lux', ['personas', 'stage', 'stream', 'pipeline']],
 ];
-const ELSEWHERE = ['projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
+const ELSEWHERE = ['dashboard', 'projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
 
 function groups() {
   const all = places.all();
@@ -123,12 +123,12 @@ export function createSidebar(deps) {
     (node.querySelector('.apps-item.active') || node.querySelector('.apps-item')).focus({ preventScroll: true });
   }
 
-  const sidePins = () => places.sidePins().filter((id) => id !== 'settings');   // it has its own row
+  const sidePins = () => places.sidePins().filter((id) => id !== 'settings' && id !== 'dashboard');   // they have their own rows
 
   function mark() {
     const view = deps.view();
     const pinned = sidePins();
-    const here = ELSEWHERE.includes(view) && view !== 'projects' ? 'settings' : view;   // Models, Hotkeys... belong to Settings
+    const here = ELSEWHERE.includes(view) && !['projects', 'dashboard'].includes(view) ? 'settings' : view;   // Models, Hotkeys... belong to Settings
     if (appsBtn) appsBtn.classList.toggle('active', !['chat', ...ELSEWHERE].includes(view) && !pinned.includes(view));
     nav.querySelectorAll('.nav-item[data-view]').forEach((n) => {
       const on = n.dataset.view === here;
@@ -156,12 +156,15 @@ export function createSidebar(deps) {
     pins.dataset.zone = 'side-pinned';
     pins.append(...sidePins().map((id) => row(places.get(id))));
 
+    const home = [places.get('dashboard')].filter(Boolean);
     const all = el('div', 'nav-all');      // the phone's drawer
+    all.append(...home.map((p) => link(p, 'nav-item')));
     for (const [name, list] of groups()) all.append(el('div', 'nav-label', name), ...list.map((p) => link(p, 'nav-item')));
 
     const settings = deps.canSee('settings') ? [places.get('settings')] : [];
     all.append(...settings.map((p) => link(p, 'nav-item')));
-    nav.replaceChildren(button('nav-search', SEARCH_ICON, 'Search chats', deps.search), appsBtn,
+    nav.replaceChildren(button('nav-search', SEARCH_ICON, 'Search chats', deps.search),
+      ...home.map((p) => link(p, 'nav-item nav-home')), appsBtn,
       ...settings.map((p) => link(p, 'nav-item nav-settings')), pins, all);
     if (pop && pop.node.classList.contains('apps-panel')) {   // a pin changed while it's open
       const at = pop.node.scrollTop;

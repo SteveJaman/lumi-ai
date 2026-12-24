@@ -1,6 +1,6 @@
-/* Personas (nav "Personas", host only): who is in Lumi's chat (modules/personas.py).
- * Lumi (her profile; the full editor is the Persona page), Lux (LUX.md + LUX_LORE.md) and
- * personas you add: name, tagline, accent colour, personality, backstory and voice.
+/* The Characters page's first tab (host only): who is in Lumi's chat (modules/personas.py).
+ * Lumi and Lux (each has her own profile tab beside this one) and characters you add: name,
+ * tagline, accent colour, personality, backstory and voice.
  * "Talk to her" hands the chat to that persona; Duo is Lumi and Lux together.
  * Everything from the server is written with textContent or as input values.
  */
@@ -70,22 +70,13 @@ export function personaAvatar(p, cls = 'ps-av') {
   return d;
 }
 
-export async function renderPersonasPage(main, { api, navigate }) {
+export async function mountCast(host, { api, navigate, editProfile }) {
   if (!document.getElementById('ps-css')) document.head.append(el('style', { id: 'ps-css', textContent: CSS }));
-  main.innerHTML = '';
-  const page = el('div', { className: 'page' });
-  const header = el('div', { className: 'page-header' },
-    el('div', {},
-      el('div', { className: 'page-title', textContent: 'Personas' }),
-      el('div', { className: 'page-sub', textContent: 'Lumi, her sister Lux, and anyone you add. Pick who answers in the chat.' })));
-  const body = el('div', { className: 'page-scroll' });
   const wrap = el('div', { className: 'ps' });
   const list = el('div', { className: 'ps-list', role: 'list' });
   const detail = el('div', { className: 'ps-detail' });
   wrap.append(list, detail);
-  body.append(wrap);
-  page.append(header, body);
-  main.append(page);
+  host.append(wrap);
 
   let data = { personas: [], active: 'lumi' };
   let voices = [];
@@ -121,7 +112,7 @@ export async function renderPersonasPage(main, { api, navigate }) {
       list.append(card);
     }
     if (data.personas.filter((p) => !p.builtin).length < (data.limits?.max_custom ?? 24)) {
-      const add = el('button', { type: 'button', className: 'ps-card ps-new' + (selected === 'new' ? ' sel' : ''), textContent: '+ New persona' });
+      const add = el('button', { type: 'button', className: 'ps-card ps-new' + (selected === 'new' ? ' sel' : ''), textContent: '+ New character' });
       add.addEventListener('click', () => { selected = 'new'; draw(); });
       list.append(add);
     }
@@ -167,7 +158,7 @@ export async function renderPersonasPage(main, { api, navigate }) {
     const hero = el('div', { className: 'ps-hero' },
       personaAvatar(draft),
       el('div', { style: 'min-width:0' },
-        el('h2', { textContent: isNew ? 'New persona' : draft.name }),
+        el('h2', { textContent: isNew ? 'New character' : draft.name }),
         el('p', { textContent: isNew ? 'Give her a name and a personality. She answers in the chat when you pick her.' : (draft.tagline || '') })),
       heroActs);
     hero.style.setProperty('--c', draft.color);
@@ -175,12 +166,12 @@ export async function renderPersonasPage(main, { api, navigate }) {
     const form = el('form', { className: 'ps-form' });
     form.addEventListener('submit', (e) => e.preventDefault());
 
-    if (!draft.editable) {                      // Lumi: read only here, the Persona page edits her
+    if (draft.id === 'lumi' || draft.id === 'shadow') {          // read only here: each sister's own tab edits her
       form.append(
         el('label', {}, 'Personality', el('div', { className: 'ps-ro', textContent: draft.personality || '—' })),
         el('label', {}, 'Backstory', el('div', { className: 'ps-ro', textContent: draft.backstory || '—' })));
-      const edit = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Edit Lumi’s full profile' });
-      edit.addEventListener('click', () => navigate('persona'));
+      const edit = el('button', { type: 'button', className: 'btn btn-primary', textContent: `Edit ${draft.name}’s profile` });
+      edit.addEventListener('click', () => editProfile(draft.id === 'lumi' ? 'lumi' : 'lux'));
       form.append(el('div', { className: 'ps-acts' }, edit, msg));
       detail.replaceChildren(hero, form);
       return;
@@ -201,13 +192,13 @@ export async function renderPersonasPage(main, { api, navigate }) {
       placeholder: 'How she talks, what she cares about, what she never does. Write {host} for your name.' });
     inputs.backstory = el('textarea', { value: draft.backstory || '', maxLength: data.limits?.backstory ?? 8000,
       placeholder: 'Where she comes from. She brings it up when you ask about her past.' });
-    inputs.voice = voiceSelect(draft.voice, draft.id === 'shadow' ? 'Lumi’s voice' : 'Lumi’s voice (default)');
+    inputs.voice = voiceSelect(draft.voice, 'Lumi’s voice (default)');
     form.append(
       el('label', {}, 'Personality', el('span', { className: 'ps-hint', textContent: 'Her system prompt. {host} becomes your name.' }), inputs.personality),
       el('label', {}, 'Backstory', inputs.backstory),
-      el('label', {}, 'Voice', el('span', { className: 'ps-hint', textContent: 'Fish Audio voices from the Voice page.' }), inputs.voice));
+      el('label', {}, 'Voice', el('span', { className: 'ps-hint', textContent: 'Fish Audio voices from the Voices tab.' }), inputs.voice));
 
-    const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: isNew ? 'Add persona' : 'Save' });
+    const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: isNew ? 'Add character' : 'Save' });
     const acts = el('div', { className: 'ps-acts' }, save);
     save.addEventListener('click', async () => {
       const payload = {};
@@ -340,7 +331,7 @@ export async function renderLuxProfile(wrap, { api, voices = [] }) {
       sel.value = data.voice || '';
       sel.addEventListener('change', () => { data.voice = sel.value; dirty.add('voice'); drawSide(); });
       panel.append(el('h2', { className: 'persona-section-title', textContent: 'Voice & pacing' }),
-        el('label', { className: 'lux-pf-help', textContent: 'Her Fish Audio voice (from the Voice page)' }), sel,
+        el('label', { className: 'lux-pf-help', textContent: 'Her Fish Audio voice (from the Voices tab)' }), sel,
         el('p', { className: 'lux-pf-help', style: 'margin-top:14px', textContent: 'Duo pacing (LUX.md, kept as it is when you save):' }),
         el('pre', { textContent: data.pacing || '—' }));
     } else {
@@ -366,4 +357,5 @@ export async function renderLuxProfile(wrap, { api, voices = [] }) {
 
   drawSide();
   drawPanel();
+  return { unsaved: () => dirty.size > 0 };
 }

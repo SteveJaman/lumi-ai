@@ -1,6 +1,6 @@
 """Personas: who is in Lumi's chat.
 
-- Lumi: her profile in config/lumi.yaml, edited on the Persona page (shown here read only).
+- Lumi: her profile in config/lumi.yaml, edited on the Characters page's Lumi tab (shown here read only).
 - Lux: LUX.md (who she is) and LUX_LORE.md (her past), editable here. LUX.md's
   `## Duo Pacing` settings are kept as they are when it is saved.
 - Your own: data/tasks/personas.json. Each one has a name, a one-line tagline, an accent
@@ -238,7 +238,7 @@ def update(pid: str, body: Dict[str, Any]) -> Dict[str, Any]:
     if pid == "shadow":
         return save_lux(body)
     if pid == "lumi":
-        raise ValueError("Lumi is edited on the Persona page.")
+        raise ValueError("Lumi is edited on her own tab of the Characters page.")
     fields = _clean(body, partial=True)
     with _lock:
         data = _load()

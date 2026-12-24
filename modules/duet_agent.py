@@ -45,7 +45,7 @@ ALLOW, ASK, DENY = "allow", "ask", "deny"
 READ_ONLY = frozenset({
     "web_search", "browse_url", "browser_read", "browser_scroll", "browser_back",
     "recall_memory", "search_library", "search_library_text", "read_file", "list_dir",
-    "search_files", "calculate", "run_trade_scanner",
+    "search_files", "calculate",
 })
 # Can never be set to allow: they write, run things or reach other people.
 _PROTECTED = re.compile(r"write|edit|run_command|run_in_terminal|send|mail|message|post|reply|"

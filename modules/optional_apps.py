@@ -1,5 +1,5 @@
-"""The parts of Lumi not everyone uses: Steam, Minecraft, karaoke, stream chat, Holodex, music making, Jobs
-and Robinhood. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
+"""The parts of Lumi not everyone uses: Steam, Minecraft, karaoke, stream chat, Holodex, music making and
+Jobs. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
 the agent; nothing is deleted, and turning it back on brings everything back.
 
 Until you choose, one that isn't set up on this PC is off. Your choices: data/tasks/optional_apps.json.
@@ -61,11 +61,6 @@ def _jobs():
     return os.path.isfile(job_tracker._path("profile.json"))
 
 
-def _robinhood():
-    from modules import trading_scanner
-    return bool(trading_scanner.connected_users())
-
-
 APPS: Tuple[App, ...] = (
     App("steam", "Steam", "Your games, hours, news and prices. She knows what you're playing.", _steam, ("steam",)),
     App("minecraft", "Minecraft", "Her game agent plays in your world.", _minecraft),
@@ -76,7 +71,6 @@ APPS: Tuple[App, ...] = (
     App("music", "Music making", "FL Studio, singing voices, and songs she writes or listens to.", _music,
         ("fl_studio_tools", "vocaloid_tools", "song_composer", "song_analyzer", "song_generator")),
     App("jobs", "Job tracker", "Matches, applications, résumés and cover letters.", _jobs, ("job_tracker",)),
-    App("robinhood", "Robinhood", "Your portfolio and stock research, read only.", _robinhood, ("trading_scanner",)),
 )
 _BY_TOOL = {m: a.id for a in APPS for m in a.tool_modules}
 

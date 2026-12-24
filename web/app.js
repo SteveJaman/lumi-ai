@@ -22,8 +22,9 @@ import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { chooseCodingTab, renderCodingPage } from './coding_page.js';
 import { renderJobsPage } from './jobs_page.js';
-import { renderVoicesPage } from './voices_page.js';
-import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
+import { mountVoices } from './voices_page.js';
+import { mountCast, personaAvatar, renderLuxProfile } from './personas_page.js';
+import { chooseCharactersTab, renderCharactersPage } from './characters_page.js';
 import { renderStagePage } from './stage_page.js';
 import { renderHotkeysSettings } from './hotkeys_page.js';
 import { renderInstantControlSettings } from './instant_control_page.js';
@@ -31,7 +32,6 @@ import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage } from './tasks_page.js';
 import { renderPcPage } from './pc_page.js';
 import { renderSteamPage } from './steam_page.js';
-import { renderRobinhoodPage } from './robinhood_page.js';
 import * as places from './places.js';
 import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
 import * as chatRail from './chat_rail.js';
@@ -281,14 +281,11 @@ const NAV = [
   { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true, app: 'jobs' },
-  { id: 'robinhood',    label: 'Robinhood',    icon: 'chart', app: 'robinhood' },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
   { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
-  { id: 'personas',     label: 'Personas',     icon: 'personas',  hostOnly: true },
-  { id: 'persona',      label: 'Profiles',     icon: 'persona',   hostOnly: true },
-  { id: 'voice',        label: 'Voice library', icon: 'voice',    hostOnly: true },
+  { id: 'personas',     label: 'Characters',   icon: 'personas',  hostOnly: true, desc: 'Lumi, Lux and your own characters: who’s in the chat, their profiles and their voices.' },
   { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream' },
   { id: 'settings',     label: 'Settings',     icon: 'settings',  hostOnly: true, group: 'Settings' },
   { id: 'models',       label: 'Models',       icon: 'models',    hostOnly: true },
@@ -309,9 +306,9 @@ const NAV = [
 const PRIMARY_OWNS = {
   dashboard: ['dashboard'],
   chat:      ['chat', 'projects'],
-  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code', 'robinhood'],
+  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code'],
   games:     ['games', 'steam'],
-  stage:     ['stage', 'personas', 'persona', 'voice', 'stream'],
+  stage:     ['stage', 'personas', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
 };
 const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
@@ -340,7 +337,7 @@ function keepStripFirst(main) {
     const hero = main.querySelector('.page > .page-header.has-banner');
     if (_strip && hero) { if (hero.nextElementSibling !== _strip) hero.after(_strip); }
     else if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
-    shell.decoratePage(main, state.view, { navigate, api, canSee: (id) => visibleNav().some((n) => n.id === id) });
+    shell.decoratePage(main, state.view, { navigate, api, canSee });
   });
   _stripObserver.observe(main, { childList: true });
 }
@@ -370,6 +367,17 @@ function mountSectionStrip(main) {
   main.prepend(strip);
   keepStripFirst(main);
 }
+
+/* Pages that became a tab of another one. Old links, pins and buttons still open the right tab. */
+const MOVED = { claude: ['code', chooseCodingTab], codex: ['code', chooseCodingTab],
+  persona: ['personas', () => chooseCharactersTab('lumi')], lux: ['personas', chooseCharactersTab],
+  voice: ['personas', chooseCharactersTab] };
+function movedPage(id) {
+  if (!Object.hasOwn(MOVED, id)) return id;
+  MOVED[id][1](id);
+  return MOVED[id][0];
+}
+const canSee = (id) => visibleNav().some((n) => n.id === (Object.hasOwn(MOVED, id) ? MOVED[id][0] : id));
 
 function visibleNav() {
   return NAV.filter(n =>
@@ -412,7 +420,7 @@ function registerPages() {
 let _sidebar = null;
 function renderNav() {
   _sidebar = _sidebar || createSidebar({
-    nav: $('#nav'), view: () => state.view, canSee: (id) => visibleNav().some((n) => n.id === id),
+    nav: $('#nav'), view: () => state.view, canSee,
     search: () => chats.search(),
   });
   _sidebar.render();
@@ -449,12 +457,13 @@ function setNavDrawer(open) {
 
 function viewFromHash() {
   let id = (location.hash || '').replace(/^#\/?/, '');
-  if (id === 'claude' || id === 'codex') { chooseCodingTab(id); id = 'code'; }     // links from before the Code page
-  return visibleNav().some(n => n.id === id) ? id : 'chat';
+  id = movedPage(id);
+  return visibleNav().some(n => n.id === id) ? id : 'dashboard';      // no page in the address: Home
 }
 
 function navigate(view, replace = false) {
-  if (!visibleNav().some(n => n.id === view)) view = 'chat';
+  view = movedPage(view);
+  if (!visibleNav().some(n => n.id === view)) view = 'dashboard';
   state.view = view;
   setNavDrawer(false);
   if (view !== 'chat') { stopChatPolling(); stopChatCards(); }
@@ -473,8 +482,10 @@ function navigate(view, replace = false) {
 }
 
 window.addEventListener('hashchange', () => {
+  const old = Object.hasOwn(MOVED, location.hash.replace(/^#\/?/, ''));   // its page may be open already, on another tab
   const view = viewFromHash();
-  if (view !== state.view) navigate(view, true);
+  if (old || view !== state.view) navigate(view, true);
+  if (old) history.replaceState(null, '', `#/${view}`);
 });
 
 /* --------------------------------------------------------------
@@ -1165,14 +1176,11 @@ function render() {
     case 'dashboard':    return renderDashboard(main);
     case 'code':         return renderCodingPage(main, { api, openChat: async (id) => { await chats.open(id); navigate('chat'); } });
     case 'jobs':         return renderJobsPage(main, { api, state });
-    case 'robinhood':    return renderRobinhoodPage(main, { api });
     case 'workspace':    return workspace.renderWorkspace(main);
     case 'pipeline':     return renderPipeline(main);
     case 'games':        return renderGames(main);
     case 'memory':       return renderMemory(main);
-    case 'personas':     return renderPersonasPage(main, { api, navigate });
-    case 'persona':      return renderPersona(main);
-    case 'voice':        return renderVoicesPage(main, { api });
+    case 'personas':     return renderCharactersPage(main, characterTabs());
     case 'projects':     return chats.renderProjects(main);
     case 'stage':        return renderStagePage(main, { api, csrf: () => state.csrf || '', setTeardown: fn => { _pageTeardown = fn; } });
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
@@ -1665,7 +1673,7 @@ function mountChatExtras(main) {
   const hero = chatRail.mountHero(wrap, { hostName: state.host?.name || '' });
   const rail = chatRail.mountRail(page, {
     icons: ICONS, navigate,
-    canSee: (id) => visibleNav().some((n) => n.id === id),
+    canSee,
     socket: () => lumiUi.socket(),
   });
   rail.update(state.status || {});
@@ -2983,7 +2991,7 @@ async function renderDashboard(main) {
   if (_home) _home.teardown();
   const home = homeSummary.mount($('#dash-scroll'), {
     api, socket: lumiUi.socket, navigate, isLocal: state.isLocal,
-    canSee: (id) => visibleNav().some((n) => n.id === id),
+    canSee,
   });
   _home = home;
   if (state.status) home.update(state.status);
@@ -3009,7 +3017,7 @@ async function renderDashboard(main) {
 }
 
 /* The cast on the dashboard: Lumi, Lux and your personas (modules/personas.py). A tap hands
-   the chat to her and opens it; "+ New" opens the Personas page. Host only (the route is). */
+   the chat to her and opens it; "+ New" opens the Characters page. Host only (the route is). */
 async function drawCast() {
   const box = $('#dash-cast');
   if (!box) return;
@@ -4466,54 +4474,43 @@ function markPersonaDirty() {
   if (revertBtn) revertBtn.disabled = false;
 }
 
-async function renderPersona(main) {
-  main.innerHTML = `
-    <div class="page">
-      <div class="page-header">
-        <div>
-          <div class="page-title">Profiles</div>
-          <div class="page-sub" id="persona-sub">Edit traits, personality, lore, voice, and rules.</div>
-          <div class="duo-seg persona-who" role="tablist" aria-label="Whose profile">
-            <button type="button" role="tab" data-who="lumi">Lumi</button>
-            <button type="button" role="tab" data-who="shadow">Lux</button>
-          </div>
-        </div>
-        <div class="row" id="persona-lumi-actions">
-          <button class="btn btn-sm" id="persona-reload">Reload from disk</button>
-          <button class="btn btn-sm" id="persona-preview">Preview Prompt</button>
-          <button class="btn btn-sm" id="persona-revert" disabled>Revert</button>
-          <button class="btn btn-sm btn-primary" id="persona-save" disabled>Save</button>
-        </div>
-      </div>
-      <div id="persona-banner"></div>
-      <div class="persona-wrap">
-        <aside class="persona-sidebar" id="persona-sidebar"></aside>
-        <div class="persona-main">
-          <div class="persona-fields" id="persona-fields"></div>
-        </div>
+/* The Characters page (characters_page.js): who's in the chat, each sister's profile, and voices. */
+function characterTabs() {
+  return [
+    { id: 'cast', label: 'Who’s in the chat', about: 'Pick who answers you, and add characters of your own.',
+      mount: (host, { open }) => mountCast(host, { api, navigate, editProfile: open }) },
+    { id: 'lumi', label: 'Lumi', about: 'Her traits, personality, lore, voice and rules.', mount: mountLumiProfile },
+    { id: 'lux', label: 'Lux', about: 'Who she is, how she talks, her past and her voice.', mount: mountLuxProfile },
+    { id: 'voice', label: 'Voices', about: 'Pick the Fish Audio voice each of them speaks with. You hear a change on her next line.',
+      mount: (host) => mountVoices(host, { api }) },
+  ];
+}
+
+async function mountLuxProfile(host) {
+  const wrap = document.createElement('div');
+  wrap.className = 'persona-wrap';
+  host.append(wrap);
+  let voices = [];
+  try { voices = (await api('/api/voices')).voices || []; } catch (_) { /* Lumi's voice only */ }
+  return renderLuxProfile(wrap, { api, voices });
+}
+
+async function mountLumiProfile(host) {
+  host.innerHTML = `
+    <div class="row persona-actions">
+      <button class="btn btn-sm" id="persona-reload">Reload from disk</button>
+      <button class="btn btn-sm" id="persona-preview">Preview Prompt</button>
+      <button class="btn btn-sm" id="persona-revert" disabled>Revert</button>
+      <button class="btn btn-sm btn-primary" id="persona-save" disabled>Save</button>
+    </div>
+    <div id="persona-banner"></div>
+    <div class="persona-wrap">
+      <aside class="persona-sidebar" id="persona-sidebar"></aside>
+      <div class="persona-main">
+        <div class="persona-fields" id="persona-fields"></div>
       </div>
     </div>
   `;
-
-  // Lumi / Lux: Lux's profile (LUX.md in sections) replaces Lumi's editor below.
-  const who = _personaState.who || 'lumi';
-  main.querySelectorAll('[data-who]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.who === who));
-    b.setAttribute('aria-selected', String(b.dataset.who === who));
-    b.addEventListener('click', () => {
-      if (b.dataset.who === (_personaState.who || 'lumi')) return;
-      _personaState.who = b.dataset.who;
-      renderPersona(main);
-    });
-  });
-  if (who === 'shadow') {
-    $('#persona-lumi-actions').style.setProperty('display', 'none', 'important');   // the theme's .row beats [hidden]
-    $('#persona-sub').textContent = 'Lux: who she is, how she talks, her past and her voice.';
-    let voices = [];
-    try { voices = (await api('/api/voices')).voices || []; } catch (_) { /* Lumi's voice only */ }
-    await renderLuxProfile(main.querySelector('.persona-wrap'), { api, voices });
-    return;
-  }
 
   $('#persona-save').addEventListener('click', savePersona);
   $('#persona-revert').addEventListener('click', revertPersona);
@@ -4522,7 +4519,7 @@ async function renderPersona(main) {
 
   if (!_personaState.yaml) {
     const ok = await loadPersonaFromServer();
-    if (!ok) return;
+    if (!ok || !host.isConnected) return;
   } else if (_personaState.dirty) {
     $('#persona-save').disabled = false;
     $('#persona-revert').disabled = false;
@@ -7206,9 +7203,9 @@ const SETTINGS_TABS = [
   { id: 'appearance', group: 'Look and feel', label: 'Appearance', icon: _SI('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>'),
     desc: 'Theme, clock, units, weather city and timezone.' },
   { id: 'go-personas', group: 'Companion', link: 'personas', label: 'Characters', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
-    desc: 'Lumi, Lux and your own companions (Studio).' },
+    desc: 'Lumi, Lux and your own: who’s in the chat and their profiles (Studio).' },
   { id: 'go-voice', link: 'voice', label: 'Voice and audio', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
-    desc: 'Voice library and the voices they speak with (Studio).' },
+    desc: 'The voices they speak with (Characters).' },
   { id: 'ai', label: 'AI & models', icon: _SI('<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>'),
     desc: 'Where Lumi thinks: local models, Cloud Escalation and Gaming Mode.' },
   { id: 'go-models', link: 'models', label: 'Local models', icon: _SI('<path d="M7 17L17 7M9 7h8v8"/>'),
@@ -7275,7 +7272,7 @@ function renderSettingsSidebar() {
       g.textContent = t.group;
       side.appendChild(g);
     }
-    if (t.link && !visibleNav().some((n) => n.id === t.link)) continue;
+    if (t.link && !canSee(t.link)) continue;
     const el = document.createElement('button');
     el.type = 'button';
     const on = !t.link && t.id === _settingsState.activeTab;

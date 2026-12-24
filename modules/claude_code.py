@@ -257,3 +257,20 @@ def _parse(code: int, out: str, err: str) -> str:
         result = result[:MAX_OUTPUT_CHARS].rstrip() + "\n… (cut off)"
     turns = data.get("num_turns")
     return result + (f"\n\n(Claude Code, {turns} step{'s' if turns != 1 else ''})" if turns else "")
+
+
+_signed_in_seen = {"at": 0.0, "ok": True}
+
+
+def signed_in(exe: str) -> bool:
+    """`claude auth status` says loggedIn (asked at most once a minute). Unknown counts as yes."""
+    if time.time() - _signed_in_seen["at"] > 60:
+        ok = True
+        try:
+            r = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=15,
+                               env=child_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            ok = json.loads(r.stdout).get("loggedIn") is not False
+        except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+            pass
+        _signed_in_seen.update(at=time.time(), ok=ok)
+    return _signed_in_seen["ok"]

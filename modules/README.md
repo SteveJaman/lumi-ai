@@ -196,7 +196,6 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `quick_math.py` | Exact arithmetic without a model: Lumi's calculator. |
 | `quick_timer.py` | Quick timers (after Cove's QuickTimer): "set a 10 minute timer for the pasta". |
 | `researcher.py` | The Researcher: what Lumi answers a RESEARCH message from (modules/router.py sorts it). |
-| `robinhood.py` | Robinhood, read only: each Lumi user signs in to their own Robinhood (OAuth) and Lumi shows what Robinhood's agent MCP server lets it read: accounts, positions… |
 | `router.py` | Intent router for the multi-model roster: which model answers this chat message? |
 | `screen_context.py` | On-demand screen look (Phase 5): capture_screen_context. |
 | `screen_lasso.py` | Circle-to-Ask: circle something on screen and Lumi answers about it. |
@@ -224,7 +223,6 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `theme_store.py` | The UI theme shared by the web app and every Lumi Island. |
 | `thinking_level.py` | How hard Lumi thinks: low, medium or high. |
 | `tool_status.py` | What Lumi is doing with a tool, in a form the Island and the desktop pet can show: a kind (which icon) and a short label (the words beside it). |
-| `trading_scanner.py` | Preview-only trade signal scanner on top of the read-only Robinhood connection (modules/robinhood.py). |
 | `tunnel.py` | Cloudflare quick tunnel manager. |
 | `ui_routes.py` | Shared UI state for the web app and the islands: theme and hybrid (cloud escalation) switch. |
 | `ui_sync.py` | One place that tells every open UI (web app tabs over socket.io, Lumi Islands over the approval server's WebSocket) that shared state changed |

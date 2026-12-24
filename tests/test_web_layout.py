@@ -67,7 +67,7 @@ def test_every_page_is_reachable_from_apps_or_settings():
     assert "p.kind === 'page' && !named.has(p.id)" in side
     owns = app[app.index("const PRIMARY_OWNS = {"):]
     settings = ids(owns[owns.index("settings:"):owns.index("};")])
-    assert elsewhere - {"projects"} == settings                        # opened from Settings; projects from the list
+    assert elsewhere - {"projects", "dashboard"} == settings           # opened from Settings; Home and projects have their own rows
 
 
 def test_phone_drawer_is_not_trapped_by_the_blurred_bar():
@@ -88,10 +88,26 @@ def test_every_nav_id_is_owned_by_a_primary_destination():
     assert set(nav) <= owned, set(nav) - owned
 
 
+def test_home_has_its_own_row_and_is_where_lumi_opens():
+    app, side = read("web", "app.js"), read("web", "sidebar.js")
+    assert side.index("nav-item nav-home") < side.index("appsBtn,\n") < side.index("nav-item nav-settings")
+    assert "ELSEWHERE = ['dashboard'," in side and "id : 'dashboard';" in app
+
+
+def test_the_character_pages_are_one_and_old_links_still_open_their_tab():
+    app, page = read("web", "app.js"), read("web", "characters_page.js")
+    for tab in ("cast", "lumi", "lux", "voice"):
+        assert f"{{ id: '{tab}', label:" in app
+    for old in ("persona:", "voice:", "lux:"):
+        assert f"{old} ['personas'," in app
+    assert "persona: 'personas', voice: 'personas'" in read("web", "places.js")
+    assert "mounted?.unsaved?.()" in page
+
+
 def test_no_nav_entry_was_removed():
     nav = _nav_ids(read("web", "app.js"))
     for want in ("chat", "dashboard", "code", "workspace", "browser", "tasks", "jobs",
-                 "robinhood", "games", "stream", "stage", "personas", "persona", "voice", "hotkeys",
+                 "games", "stream", "stage", "personas", "hotkeys",
                  "instant", "memory", "models", "integrations", "pipeline", "settings"):
         assert want in nav, want
 
@@ -128,7 +144,7 @@ def test_shell_revamp_is_wired_and_its_art_ships():
         assert os.path.isfile(os.path.join(ROOT, "web", "art", art)), art
     nav = _nav_ids(app)
     for view in re.findall(r"view: '([a-z]+)'", shell):
-        assert view in nav, view
+        assert view in nav or f"{view}: ['personas'," in app, view
 
 
 def test_chats_and_projects_replace_the_channels():
@@ -163,7 +179,7 @@ def test_settings_are_grouped():
     tabs = app[app.index("const SETTINGS_TABS = ["):app.index("const _SETTINGS_ALIASES")]
     for link in ("link: 'personas'", "link: 'voice'", "link: 'models'", "link: 'memory'", "link: 'integrations'"):
         assert link in tabs, link                                    # every option reachable from Settings
-    assert "if (t.link && !visibleNav().some((n) => n.id === t.link)) continue;" in app
+    assert "if (t.link && !canSee(t.link)) continue;" in app
 
 
 def test_activities_and_studio_use_real_state_and_ship_their_art():
@@ -204,11 +220,11 @@ def test_celestial_pass_uses_real_pages_and_shipped_art():
 
 
 def test_voices_are_picked_on_the_voice_page_not_in_chat():
-    """The Voice page is in the sidebar; every saved and library voice has a Use for…
+    """Voices is a tab of the Characters page; every saved and library voice has a Use for…
     picker (Lumi, Lux, your personas) that saves a library voice first, then assigns it."""
     app = read("web", "app.js")
     page = read("web", "voices_page.js")
-    assert 'id="duo-voice"' not in app and "id: 'voice'," in app
+    assert 'id="duo-voice"' not in app and "id: 'voice', label: 'Voices'" in app
     assert "function useForPicker(" in page
     assert page.count("useForPicker(") >= 3
     assert "/api/voices/assign" in page and "'/api/voices/add'" in page

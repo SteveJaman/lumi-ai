@@ -45,7 +45,6 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
 }
 
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: 8px 8px 0 0 !important; font-family: var(--font-display) !important; line-height: 20px; }
-html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .rh-card h3) { padding-bottom: 8px; border-bottom: 1px dashed #CDB797; }
 
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="cafe"][data-surface="island"] {

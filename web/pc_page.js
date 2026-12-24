@@ -75,7 +75,7 @@ export async function renderPcPage(main, { api, setTeardown }) {
   }
   const page = el('div', 'page'), header = el('div', 'page-header'), titles = el('div');
   titles.append(el('div', 'page-title', 'PC control'),
-    el('div', 'page-sub', 'Lumi clicks and types in the apps you allow, while you watch.'));
+    el('div', 'page-sub', 'Ask her in the chat or out loud, or start a task here. She clicks and types while you watch.'));
   header.append(titles);
   const scroll = el('div', 'page-scroll'), root = el('div', 'pcx');
   scroll.append(root);
@@ -128,7 +128,7 @@ export async function renderPcPage(main, { api, setTeardown }) {
       i.name = 'pcx-engine';
       i.value = e.id;
       i.disabled = !e.ready;
-      i.checked = n === 0;
+      i.checked = s.engines.some((x) => x.ready && x.id === s.engine) ? e.id === s.engine : n === 0;
       t.append(el('b', '', e.label), el('small', '', e.ready ? e.note : e.why));
       l.append(i, t);
       who.append(l);
@@ -166,7 +166,18 @@ export async function renderPcPage(main, { api, setTeardown }) {
     foot.append(go, el('p', 'pcx-fine', 'Ctrl+Alt+C opens this from any app, and stops her. So do Esc twice and Ctrl+Alt+M. She waits while you use the mouse or keyboard.'));
     const rules = el('p', 'pcx-fine', 'She asks before sending, saving or deleting. Passwords, sign-ins and payments are always yours, and she never touches banking, trading or Lumi’s own windows.');
     rules.style.marginTop = '12px';
-    card.replaceChildren(cols, foot, err, rules);
+    const ear = el('label'), earBox = el('input'), earText = el('span');
+    earBox.type = 'checkbox';
+    earBox.checked = s.listen;
+    earText.append(el('b', '', 'Start when I ask'), el('small', '', 'Say or type it to her on this PC, like “open Notepad and write a packing list”. She may then use any app she’s allowed in.'));
+    ear.append(earBox, earText);
+    earBox.addEventListener('change', async () => {
+      try { await post({ do: 'listen', on: earBox.checked }); } catch (e) { earBox.checked = !earBox.checked; err.textContent = e.message; }
+    });
+    const earPick = el('div', 'pcx-pick');
+    earPick.style.marginBottom = '18px';
+    earPick.append(ear);
+    card.replaceChildren(earPick, cols, foot, err, rules);
     goal.focus({ preventScroll: true });
   }
 

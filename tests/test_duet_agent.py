@@ -59,7 +59,7 @@ def test_steering_notes_are_taken_once(store):
 
 # ----- standing rules ---------------------------------------------------------------------------
 def test_defaults_allow_reading_and_ask_for_the_rest():
-    for tool in ("web_search", "browse_url", "browser_read", "recall_memory", "run_trade_scanner"):
+    for tool in ("web_search", "browse_url", "browser_read", "recall_memory"):
         assert duet.decide(tool) == duet.ALLOW
     for tool in ("write_file", "run_command", "run_in_terminal", "send_email", "save_report", "mystery"):
         assert duet.decide(tool) == duet.ASK

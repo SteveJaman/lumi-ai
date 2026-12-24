@@ -6,6 +6,21 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,
+  then tells you how it went. Turn it off with **Start when I ask** on the PC control page. She still asks before anything
+  that sends, saves or deletes, and what she never touches is the same.
+
+### Changed
+- One **Characters** page for Lumi, Lux and your own characters, in place of Personas, Profiles and Voice library. Old
+  links and pins open the right tab.
+- **Home** has its own place in the sidebar, above Apps, and Lumi opens on it.
+- `!pc <task>` starts the task instead of filling in the form.
+
+### Removed
+- Robinhood: its page, stock research ("Help me choose"), the trading scanner and their tools. Your saved sign-in and logs
+  stay in `data/` until you delete them.
+
 ## [1.9.1] - 2026-12-23
 
 ### Fixed

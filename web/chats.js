@@ -222,7 +222,7 @@ export function createChats(deps) {
       l.append(box, face(p), el('span', '', p.name));
       set.appendChild(l);
     }
-    form.append(set, el('p', 'cx-hint', 'Pick 2 to 5. Make your own on the Personas page. Name someone in a message and only they answer; say “everyone” for all of them.'));
+    form.append(set, el('p', 'cx-hint', 'Pick 2 to 5. Make your own on the Characters page. Name someone in a message and only they answer; say “everyone” for all of them.'));
     return () => [...set.querySelectorAll('input:checked')].map((b) => b.value);
   }
   function newGroup(project_id = null) {

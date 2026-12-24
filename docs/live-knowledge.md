@@ -26,8 +26,8 @@ things up herself, and she has skimmed today's headlines.
 
 ## One place for every lookup
 
-`modules/retrieval.py` does all of Lumi's looking up: chat, the `web_search` tool, the researcher, headlines and the
-Robinhood page's news. `find(kind, query)` tries that kind's sources in order, moves on when one fails or finds nothing,
+`modules/retrieval.py` does all of Lumi's looking up: chat, the `web_search` tool, the researcher and
+headlines. `find(kind, query)` tries that kind's sources in order, moves on when one fails or finds nothing,
 keeps answers for 15 minutes, and says who answered and what failed.
 
 | Kind | Sources, in order |

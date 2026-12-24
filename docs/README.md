@@ -43,12 +43,10 @@ in this folder. Pick the doc that matches your question.
 | [performance.md](performance.md) | What Lumi costs to run, before and after, which model answers what and why, measuring it again, undoing each change |
 | [vision-click.md](vision-click.md) | Clicking by sight: which model looks, and installing the small one |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
-| [robinhood.md](robinhood.md) | The Robinhood page: your account and stock research, read only |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
 | [conversation-evaluation.md](conversation-evaluation.md) | Measured talks, an hour long included, and what still goes wrong |
 | [neuro-research.md](neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |
 | [v1.9.md](v1.9.md) | What 1.9 removed, joined, kept and made optional |
-| [trading-scanner.md](trading-scanner.md) | The preview-only trade signal scanner |
 | [remote-access-hitl.md](remote-access-hitl.md) | Approving tool calls from a Surface over Tailscale |
 | [design-system.md](design-system.md) | The shared look of the web app and Island |
 | [cross-platform-plan.md](cross-platform-plan.md) | Plan for more devices (not built) |

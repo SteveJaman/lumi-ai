@@ -860,12 +860,6 @@ class SocketIOServer:
         steam.register(r, self)                 # /api/steam* (host only: installed games, play, news, prices)
         from modules import pc_control
         pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)
-        from modules import robinhood
-        robinhood.register(r, self)             # /api/robinhood* (each user's own Robinhood, read only)
-        from modules import stock_guide
-        stock_guide.register(r, self)           # /api/robinhood/guide* (host only; suggests, can't order)
-        from modules import trading_scanner
-        trading_scanner.register(r, self)       # /api/robinhood/signals (preview-only signal scans)
         from modules import codex_chat, coding, optional_apps
         optional_apps.register(r, self)         # /api/apps (host-only switches for Steam, Minecraft, karaoke...)
         coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)

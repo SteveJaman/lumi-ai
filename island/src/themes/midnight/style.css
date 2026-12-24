@@ -42,7 +42,6 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
   --brand-weight: 300; --brand-track: .01em;
 }
 
-html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell :is(.act-card h4, .home-tile-h, .rh-card h3) { font-weight: 500 !important; }
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 

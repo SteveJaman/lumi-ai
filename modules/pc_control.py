@@ -10,7 +10,9 @@ Who picks the actions (you choose per task): Lumi's own vision model (nothing le
 Claude Code on your own plan (then pictures of the allowed apps go to OpenAI / Anthropic). No API key.
 
 Limits, in code, whatever the AI or the text on screen says:
-  - It starts only from the page's Start button. !pc <task> just fills the form in.
+  - It starts only from you: the page, the Ctrl+Alt+C bar, or a task you say or type to her on this PC
+    (spoken_task, plain rules over your own words). Never from a model, Discord, viewers, a schedule or text
+    she read. The page has a switch for starting by voice and chat.
   - Only windows you allowed. Another app needs an approval card first.
   - Never: Lumi's own windows and web page, password managers, sign-ins, banks, brokers, wallets,
     other AI apps, system tools (app_rule -> "no"). Browsers, terminals, code editors and Windows
@@ -279,9 +281,9 @@ Answer with ONE JSON object and nothing else. Start it with "see" (what the app 
 
 # ═══════════════ the AI that picks ═══════════════
 def engines() -> List[Dict[str, Any]]:
-    from modules import claude_code, codex_chat, stock_guide
+    from modules import claude_code, codex_chat
     exe = claude_code.find_cli()
-    claude = exe is not None and stock_guide._claude_signed_in(exe)
+    claude = exe is not None and claude_code.signed_in(exe)
     codex = codex_chat.find_cli() is not None
     signed_in = codex and codex_chat.auth_mode() == "chatgpt"
     return [
@@ -502,6 +504,36 @@ class _INPUT(ctypes.Structure):
 
 class _LASTINPUT(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+_apps_seen: Tuple[float, List[Tuple[str, str]]] = (0.0, [])
+
+
+def start_menu() -> List[Tuple[str, str]]:
+    """(name, id) of every Start menu app, kept for five minutes."""
+    global _apps_seen
+    if _apps_seen[1] and time.time() - _apps_seen[0] < 300:
+        return _apps_seen[1]
+    r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        apps = json.loads(r.stdout)
+    except ValueError:
+        return []
+    found = [(str(a.get("Name") or ""), str(a.get("AppID") or "")) for a in (apps if isinstance(apps, list) else [apps])]
+    _apps_seen = (time.time(), found)
+    return found
+
+
+def find_app(name: str) -> Optional[Tuple[str, str]]:
+    """The Start menu app with exactly this name, else the only one starting with it."""
+    want = name.strip().lower()
+    apps = start_menu()
+    exact = [a for a in apps if a[0].lower() == want]
+    near = [a for a in apps if want and a[0].lower().startswith(want)]
+    return exact[0] if exact else near[0] if len(near) == 1 else None
 
 
 class Desktop:
@@ -917,20 +949,7 @@ class Desktop:
 
     # ── starting an app ──
     def find_app(self, name: str) -> Optional[Tuple[str, str]]:
-        """(name, id) of a Start menu app: the exact name, else the only one starting with it."""
-        r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
-        try:
-            apps = json.loads(r.stdout)
-        except ValueError:
-            return None
-        apps = [(str(a.get("Name") or ""), str(a.get("AppID") or "")) for a in (apps if isinstance(apps, list) else [apps])]
-        want = name.strip().lower()
-        exact = [a for a in apps if a[0].lower() == want]
-        near = [a for a in apps if a[0].lower().startswith(want)]
-        return exact[0] if exact else near[0] if len(near) == 1 else None
+        return find_app(name)
 
     def start_app(self, app: Tuple[str, str]) -> Optional[Win]:
         before = {w.hwnd for w in self.windows()}
@@ -1586,6 +1605,9 @@ def snapshot(full: bool = False) -> Dict[str, Any]:
             "app": _name(s.cur) if s.cur else "", "apps": [_name(a) for a in s.apps],
             "card": _card if s.live else None}
     if full:
+        from modules import pc_bar
+        out["listen"] = pc_bar.listening()
+        out["engine"] = pc_bar.engine()
         out["engines"] = engines()
         out["windows"] = open_windows()
     return out
@@ -1603,6 +1625,10 @@ def act(body: Dict[str, Any], signals=None) -> None:
         if ready is None or not ready["ready"]:
             raise PCError((ready or {}).get("why") or "Pick who controls the PC.")
         start(str(body.get("goal") or ""), engine, ids, signals, anywhere=body.get("anywhere") is True)
+        return
+    if do == "listen":
+        from modules import pc_bar
+        pc_bar.save_prefs(listen=body.get("on") is True)
         return
     if do == "clear":
         if s is not None and not s.live:
@@ -1642,7 +1668,8 @@ def _on_card(payload: Dict[str, Any]) -> None:
 
 
 def command(text: str) -> str:
-    """!pc <task> fills in the page's form (it never starts anything); !pc stop ends what is running."""
+    """!pc stop ends what is running. !pc <task> is started by the prompter; when it can't be, the task waits
+    in the page's form."""
     global _draft
     text = str(text or "").strip()
     if text.lower() == "stop":
@@ -1653,7 +1680,58 @@ def command(text: str) -> str:
     if text:
         _draft = text[:2000]
         return "I put that on the PC control page. Pick the apps I may use there and press Start."
-    return "Open PC control in Apps to give me a task, or write !pc <task>. !pc stop ends it."
+    return "Tell me what to do, like \"open Notepad and write a packing list\", or write !pc <task>. !pc stop ends it."
+
+
+# ═══════════════ a task in your own words ═══════════════
+_POLITE = re.compile(r"^(?:(?:please|now|okay|ok|go ahead and|can you|could you|would you|will you|"
+                     r"i(?:'d like| want| need) you to)\b[\s,]*)+", re.I)
+_MY_PC = r"(?:my|the|this) (?:pc|computer|desktop|laptop|mouse(?: and keyboard)?|screen)"
+_TAKE = re.compile(rf"^(?:take (?:over|control)(?: of)?(?: {_MY_PC})?|(?:control|use|take over) {_MY_PC}|on {_MY_PC})"
+                   r"\s*(?:,|\bto\b|\band\b|\bthen\b|:)\s*(?:then )?(?P<task>\S.*)$", re.I)
+_OPEN = re.compile(r"^(?:open|launch|start|bring up|switch to|go to)(?: up)? (?:the |my )?(?P<app>[^,.:;]+?)(?: app| window)?"
+                   r"(?:(?:,| and\b| then\b)+\s*(?P<rest>\S.*))?[.!]*$", re.I)
+_INSIDE = re.compile(r"^(?:in|using|with) (?:the |my )?(?P<app>[^,.:;]{2,40}?)(?: app| window)?, ?(?P<rest>\S.*)$", re.I)
+_DOES = (r"(?:click|double[- ]click|right[- ]click|press|type|write|enter|draw|paint|scroll|drag|select|choose|pick|tick|"
+         r"untick|fill|paste|copy|calculate|work out|add|make|create|set|change|rename|resize|play|find|search|put)")
+_WITHIN = re.compile(rf"^{_DOES}\b.* (?:in|on|into|with|using) (?:the |my )?(?P<app>[^,.:;]{{2,40}}?)(?: app| window)?[.!]*$", re.I)
+_CLICK = re.compile(r"^(?:double[- ]|right[- ])?(?:click|tap|press)(?: on)? (?:the |that |this )?.+ "
+                    r"(?:button|tab|menu|icon|checkbox|box|field|slider|option)\b", re.I)
+# She can only look at these (app_rule), or something else does the job better: the turn goes on as usual.
+_NOT_HERE = re.compile(r"\b(firefox|chrome|edge|brave|opera|vivaldi|browser|terminal|powershell|command prompt|"
+                       r"visual studio|vs ?code|cursor|steam|epic games|settings|minecraft|lumi|lux)\b", re.I)
+
+
+def spoken_task(text: str, voice: bool = False, named: bool = False, known: Optional[Callable[[str], bool]] = None) -> str:
+    """The PC task in something you said or typed to her, or "" when it is just conversation. Rules, no model:
+    "take control and ...", or an order that names an app this PC has (`known`), or a click on a named control
+    (by voice only after her name, so a video saying "click the subscribe button" starts nothing)."""
+    text = str(text or "").strip()
+    if not text or len(text) > 500 or "\n" in text or text.endswith("?") and not _POLITE.match(text):
+        return ""
+    text = _POLITE.sub("", text).strip().rstrip("?").strip()
+    m = _TAKE.match(text)
+    if m:
+        return m["task"]
+    if _CLICK.match(text):
+        return text if named or not voice else ""
+    known = known or app_here
+    for rx in (_OPEN, _INSIDE, _WITHIN):
+        m = rx.match(text)
+        if m and not _NOT_HERE.search(m["app"]) and known(m["app"].strip()):
+            return text
+    return ""
+
+
+def app_here(name: str) -> bool:
+    """An app that is open or in the Start menu, by its name."""
+    if sys.platform != "win32" or len(name) < 3:
+        return False
+    try:
+        want = name.lower()
+        return any(want == _name(w).lower() for w in Desktop().windows()) or find_app(name) is not None
+    except Exception:
+        return False
 
 
 def register(router, server) -> None:

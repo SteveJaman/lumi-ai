@@ -39,7 +39,7 @@ READ_ONLY_TOOLS = frozenset({
     "read_file", "list_dir", "search_files", "web_search", "browse_url", "calculate",
     "recall_memory", "search_library_text", "task_list", "task_next", "get_active_window_info",
     "browser_firefox_read", "browser_firefox_search_read", "browser_firefox_video_status",
-    "run_trade_scanner_status", "weather", "get_time",
+    "weather", "get_time",
 })
 # Write tools: their path argument decides whether a standing rule may cover them.
 PATH_WRITE_TOOLS = frozenset({"write_file", "edit_file", "save_report"})

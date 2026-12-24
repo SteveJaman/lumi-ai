@@ -33,7 +33,7 @@ html[data-surface="web"] body.pin-dragging .nav-pins { min-height: 40px; }
   html[data-ds][data-surface="web"] body:not(.ds-collapsed) .cx-list { flex: 1; min-height: 0; overflow: hidden auto; }
 }
 @media (max-width: 760px) {
-  html[data-surface="web"] .nav > :is(.nav-apps, .nav-search, .nav-settings, .nav-pins) { display: none !important; }
+  html[data-surface="web"] .nav > :is(.nav-apps, .nav-search, .nav-settings, .nav-home, .nav-pins) { display: none !important; }
   html[data-surface="web"] body.nav-open .nav-all { display: flex; flex-direction: column; gap: 2px; }
   /* a blurred bar would trap the fixed drawer inside itself, 25 px tall */
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell#app-shell .sidebar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--bg-elev) !important; }

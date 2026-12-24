@@ -2,7 +2,8 @@
 The PC control bar: Ctrl+Alt+C from any app opens a small bar at the bottom of the screen. Type or say what
 Lumi should do; she does it in any app that isn't blocked (modules/pc_control.py holds every rule), a ring
 marks each spot before she clicks it, and the bar stays for the next task. The shortcut again, the Stop
-button or Esc twice stops her.
+button or Esc twice stops her. A task you say or type to her in the chat opens the same bar, already working
+(begin; pc_control.spoken_task decides what is one).
 
 Voice: the first thing said after the shortcut is the task (if your mic is on). After that only "stop", or a
 sentence that starts with her name, is taken, so a video or someone in the room can't steer her; the rest goes
@@ -53,11 +54,21 @@ def _prefs() -> Dict[str, Any]:
         return {}
 
 
-def _save_engine(engine: str) -> None:
+def engine() -> str:
+    """Who picked the steps last time."""
+    return str(_prefs().get("engine") or "local")
+
+
+def listening() -> bool:
+    """May a task you say or type in the chat start PC control? (the switch on its page)"""
+    return _prefs().get("listen", True) is not False
+
+
+def save_prefs(**changes) -> None:
     try:
         os.makedirs(os.path.dirname(PREFS), exist_ok=True)
         with open(PREFS + ".tmp", "w", encoding="utf-8") as f:
-            json.dump({"engine": engine}, f)
+            json.dump({**_prefs(), **changes}, f)
         os.replace(PREFS + ".tmp", PREFS)
     except OSError:
         pass
@@ -67,13 +78,15 @@ class Sitting:
     """What the bar does, without its window: tasks one after another, each knowing what came before."""
 
     def __init__(self, signals, hwnd: int = 0, start=None, show=None):
-        self.signals, self.hwnd, self.show = signals, hwnd, show
+        self.signals, self.hwnd = signals, hwnd
+        self.points: "queue.Queue" = queue.Queue()                   # the spots the window's ring marks
+        self.show = show or (lambda x, y: self.points.put((x, y)))
         self._start = start or pc.start
         self.past: List[str] = []
         self.session = None
         self.first = True
         self.error = ""
-        self.engine = str(_prefs().get("engine") or "local")
+        self.engine = engine()
 
     @property
     def live(self) -> bool:
@@ -127,6 +140,13 @@ class Sitting:
         return s.note, "ask" if s.state in ("yours", "waiting") else "busy"
 
 
+def in_front() -> int:
+    """The window you are in, or 0 when it is one she may not touch."""
+    desk = pc.Desktop()
+    front = desk.info(desk.u.GetForegroundWindow())
+    return front.hwnd if front and front.mode != "no" else 0
+
+
 # ═══════════════ the window ═══════════════
 def _run_window(owner: "PcBar") -> None:
     import ctypes
@@ -137,11 +157,8 @@ def _run_window(owner: "PcBar") -> None:
         u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))          # real pixels, like her clicks
     except AttributeError:
         pass
-    desk = pc.Desktop()
-    front = desk.info(desk.u.GetForegroundWindow())
-    points: "queue.Queue" = queue.Queue()
-    sit = owner.sitting = Sitting(owner.signals, front.hwnd if front and front.mode != "no" else 0,
-                                  show=lambda x, y: points.put((x, y)))
+    sit = owner.sitting = owner.sitting or Sitting(owner.signals, in_front())
+    points = sit.points
     from modules import screen_lasso
     mic = screen_lasso.mic_available(owner.signals)
     engines: List[Dict[str, Any]] = []
@@ -225,7 +242,7 @@ def _run_window(owner: "PcBar") -> None:
         ready = [e["id"] for e in engines if e["ready"]]
         if ready and not sit.live:
             sit.engine = ready[(ready.index(sit.engine) + 1) % len(ready)] if sit.engine in ready else ready[0]
-            _save_engine(sit.engine)
+            save_prefs(engine=sit.engine)
 
     def esc(_e=None):
         if sit.live:
@@ -283,6 +300,14 @@ def _run_window(owner: "PcBar") -> None:
 
 
 _listener: Optional[Tuple[Any, Any]] = None
+_bar: Optional["PcBar"] = None                   # the running one
+
+
+def begin(task: str):
+    """A task you said or typed in the chat. Returns the session working on it; PCError says why not."""
+    if _bar is None:
+        raise pc.PCError("PC control isn't running.")
+    return _bar.begin(task)
 
 
 class PcBar(Module):
@@ -306,6 +331,24 @@ class PcBar(Module):
         self.closing.clear()
         threading.Thread(target=self._open, name="lumi-pc-bar", daemon=True).start()
 
+    def begin(self, task: str):
+        sit = self.sitting
+        if sit is not None:                              # the bar is open: the next task, or a correction
+            sit.say(task)
+        else:
+            free = self._busy.acquire(blocking=False)
+            sit = Sitting(self.signals, in_front())
+            sit.say(task)
+            if free and sit.session is not None:
+                self.sitting = sit
+                self.closing.clear()
+                threading.Thread(target=self._open, name="lumi-pc-bar", daemon=True).start()
+            elif free:
+                self._busy.release()
+        if sit.error:
+            raise pc.PCError(sit.error)
+        return sit.session
+
     def _open(self) -> None:
         try:
             _run_window(self)
@@ -318,9 +361,10 @@ class PcBar(Module):
     async def run(self):
         import asyncio
         import sys
-        global _listener
+        global _listener, _bar
         if not self.enabled or not pc.enabled() or sys.platform != "win32":
             return
+        _bar = self
         try:
             from pynput import keyboard
             from modules import hotkey_config

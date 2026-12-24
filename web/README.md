@@ -43,10 +43,9 @@ or in `style.css`.
 |---|---|
 | `stage_page.js` | Stage page: Karaoke (and Teach her a song), Stream chat, Editor and games |
 | `tasks_page.js` | Tasks page: background tasks and watching her browser |
-| `voices_page.js` | Voice page: Fish Audio voices |
+| `characters_page.js` | Characters page: who's in the chat (`personas_page.js`), Lumi's and Lux's profiles, voices (`voices_page.js`), each a tab. `#/persona` and `#/voice` still open theirs |
 | `browser_page.js` | Browser page: her headless browser, live |
 | `jobs_page.js` | Jobs page |
-| `robinhood_page.js` | Robinhood page (read only) |
 | `claude_page.js` | Claude page |
 | `claude_ui.js` | Shared Claude panel pieces |
 | `activity.js` | Agent activity feed and Quick Claude panel |
@@ -146,7 +145,6 @@ in `app.js` applies the same filter as a backstop.
 | `#/dashboard` | `renderDashboard()` | Stat cards plus the event stream from `GET /api/log_events` (a session-authenticated proxy of the log hub; refreshed by the Refresh button), filterable by category chip. Remote sessions see the stats and a "Log events are local-only" note |
 | `#/games` | `renderGames()` | Host-only. The **Minecraft AI** card: a switch (`POST /api/game/toggle`), the game agent's current thought, order and stats, an **AI directive / nudge** box (`POST /api/games/minecraft/directive`, cleared after sending), the bot's live view, and the **HUD** (`renderHud()`). The HUD has a connection line, pixel-art hearts, hunger and armor (inline SVG sprites generated once into CSS variables), the 27-slot inventory and hotbar with icons from `GET /api/games/minecraft/item/{name}.png` (falling back to the item's name), a game-style tooltip, a Drop 1 / Drop stack menu (`POST /api/games/minecraft/action`), and skin upload (`POST /api/games/minecraft/skin`). Above them, **Server connection**: host and port with **Reconnect** and a button per detected LAN world (`POST /api/games/minecraft/server`; the fields are filled from the current server but never while you type). Polled from `GET /api/game/status` every 2 s while the page is open; the HUD re-renders only when its data changes (`fingerprint()`) |
 | `#/memory` | `renderMemory()` | Table of stored facts with semantic search, sort (newest, oldest, importance), rows that expand to full metadata by click or Enter/Space, inline edit, delete, add through a modal, and export to JSON |
-| `#/persona` | `renderPersona()` | Form-based editor for `config/lumi.yaml` with a section sidebar, trait sliders, list and map editors, raw YAML mode, preview, revert, and save |
 | `#/models` | `renderModels()` | Four sections: currently loaded models with unload; installed models with filter and load/delete, plus pull progress; a provider registry (OpenAI, Anthropic, Gemini, Groq, OpenRouter) with API key config; and a routing form (main model, fast model, context sizes, keep-alive) |
 | `#/integrations` | `renderIntegrations()` | Cards for Ollama, VTube Studio, Discord, Fish Audio, Browser, and OBS Studio, each with a status pill, a Configure modal for env-backed fields, a Test button, and a module toggle where applicable |
 | `#/stream` | `renderStream()` | **Hidden unless `STREAMING_ENABLED`.** Optional stream player embed, OBS card (status, scene buttons, Go live / Stop with confirmation), subtitle setup, and remote-access status. Polls `/api/stream/status` every 3 s while open; `stopStreamPolling()` runs on navigation |

@@ -82,7 +82,7 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - **Asking Lux.** A message naming only her goes to her, wherever her name is ("well Lux, ...",
   "what do you think, lux?"). A real question gets a real answer, and her backstory comes from
   her lore (`LUX_LORE.md`). Your message ends whatever they were in the middle of.
-- **Her profile.** The web **Profiles** page has a Lumi / Lux switch; Lux's tab edits `LUX.md` in
+- **Her profile.** The web **Characters** page has a tab for each sister; Lux's edits `LUX.md` in
   sections (add or remove them), her backstory and her voice. Her Duo Pacing settings are kept.
 - **They look at you.** Once the other sister has spoken, a line is aimed at you half the time
   and at her the rest. The prompt tells them to use you to back them up, or as a prop.
@@ -211,7 +211,7 @@ an event she filters through her own mood.
 
 How she sounds in Duo is the `## Prosody` section of LUX.md (pause before her lines,
 how often she grunts a short reaction); it's a setting, not part of her personality,
-and the Personas page keeps it when you save. Lumi uses the defaults.
+and the Characters page keeps it when you save. Lumi uses the defaults.
 
 The state files are written atomically with a `.bak` first.
 `scripts/migrate_persona_state.py` shows what it would create from older data (dry run),

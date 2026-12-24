@@ -4994,8 +4994,14 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .cast-sub { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cast-card.cast-add { grid-template-columns: 1fr; text-align: center; border-style: dashed; color: var(--text-dim); background: transparent; }
 .cast-card .ps-av { border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--c); border: 2px solid var(--c); }
-.persona-who { display: inline-flex; margin-top: 8px; }
-.persona-who [data-who="shadow"][aria-pressed="true"] { background: #ff4d5e; color: #fff; }
+
+/* Lumi's profile is a tab of the Characters page: the page scrolls, not the two columns. */
+.persona-actions { justify-content: flex-end; margin-bottom: var(--s-3); }
+.code-pane .persona-wrap { overflow: visible; align-items: start; }
+@media (max-width: 760px) {
+  .code-pane .persona-wrap { grid-template-columns: minmax(0, 1fr); }
+  .code-pane .persona-sidebar { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); }
+}
 
 /* Section strip: the secondary views of the open primary destination (sidebar: Home, Chat, Workspace, Activity, Studio) */
 .section-strip { flex: none; display: flex; gap: var(--s-1, 4px); padding: 6px var(--s-4, 16px); overflow-x: auto;

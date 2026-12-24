@@ -1,4 +1,4 @@
-/* The Voice page (nav "Voice", host only): Lumi's Fish Audio voices (modules/voices.py).
+/* The Characters page's Voices tab (host only): Lumi's Fish Audio voices (modules/voices.py).
  * Your saved voices with the active one marked (switching is heard on her next line),
  * add a voice by pasting its id or fish.audio link, and browse Fish Audio's voice library
  * (or your own voices) with your API key, with each voice's sample clip to listen to first.
@@ -101,23 +101,13 @@ function fmt(n) {
   return String(n);
 }
 
-export async function renderVoicesPage(main, { api }) {
+export async function mountVoices(host, { api }) {
   injectStyle();
-  main.innerHTML = '';
-  const page = el('div', 'page');
-  const header = el('div', 'page-header');
-  const titles = el('div');
-  titles.append(el('div', 'page-title', 'Voice'),
-    el('div', 'page-sub', 'Pick the Fish Audio voice each of them speaks with. A switch is heard on their next line; no restart. In chat: !voice <name> (Lumi), !lux voice <name> (Lux).'));
-  header.append(titles);
-  const body = el('div', 'page-scroll');
   const grid = el('div', 'vc');
   const left = el('div', 'vc-col');
   const right = el('div', 'vc-col');
   grid.append(left, right);
-  body.appendChild(grid);
-  page.append(header, body);
-  main.appendChild(page);
+  host.append(grid);
 
   // ---------------- who speaks with which voice ----------------
   const castCard = el('div', 'vc-card');

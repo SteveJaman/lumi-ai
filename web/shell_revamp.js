@@ -50,7 +50,7 @@ const MORE = [
 // Studio: who she is and how she sounds; each card opens its own page.
 const STUDIO = [
   { view: 'persona', who: 'lumi', label: 'Lumi', art: 'card-lumi.webp', blurb: 'Your older sister AI companion: her profile, personality and lore.', go: 'Edit profile' },
-  { view: 'personas', who: 'lux', label: 'Lux', art: 'card-lux.webp', blurb: 'The little sister who keeps things interesting, and any companions you add.', go: 'Open personas' },
+  { view: 'lux', who: 'lux', label: 'Lux', art: 'card-lux.webp', blurb: 'The little sister who keeps things interesting: who she is, her past and her voice.', go: 'Edit profile' },
   { view: 'voice', who: 'voice', label: 'Voice library', art: 'hero-duo.webp', blurb: 'Preview and pick the voices they speak with.', go: 'Open voice library' },
 ];
 

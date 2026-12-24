@@ -255,7 +255,76 @@ def test_start_checks(monkeypatch):
         pc.start("x", "local", [], desktop=Desk())
 
 
-def test_chat_command_never_starts_anything():
+def test_what_counts_as_a_task_in_the_chat():
+    known = lambda n: n.lower() in ("notepad", "paint", "calculator", "firefox")
+    task = lambda t, **k: pc.spoken_task(t, known=known, **k)
+    for t in ("open Notepad and write a packing list", "in Paint, draw a red circle", "type hello in notepad",
+              "work out 12 times 30 in the calculator", "Open Paint."):
+        assert task(t, voice=True) == t, t
+    assert task("can you open Notepad and type hi?") == "open Notepad and type hi"
+    assert task("Take control of my PC and mute Discord", voice=True) == "mute Discord"
+    assert task("on my computer, close the calculator") == "close the calculator"
+    for t in ("open up about your day", "start thinking about dinner", "in the end, we won", "do you like Paint?",
+              "what did you write in Notepad?", "write me a poem in French", "open Firefox and search for cats",
+              "paint is my favorite app", "x" * 600, "open Notepad\nand type hi", ""):
+        assert task(t) == "", t
+    click = "click the subscribe button"
+    assert task(click, voice=True) == "" and task(click, voice=True, named=True) == task(click) == click
+
+
+@pytest.mark.parametrize("entry,starts", [
+    ({"from_host": True}, True), ({"from_host": True, "voice": True}, True), ({}, False),
+    ({"from_host": True, "attachments": [1]}, False), ({"from_host": True, "source": "team"}, False)])
+def test_only_your_own_message_on_this_pc_starts_a_task(entry, starts, monkeypatch):
+    import asyncio
+    import types
+    from modules import pc_bar
+    from modules.prompter import Prompter
+    began = []
+
+    async def start(task): began.append(task)
+    me = types.SimpleNamespace(_start_pc_task=start)
+    monkeypatch.setattr(pc, "enabled", lambda: True)
+    monkeypatch.setattr(pc, "app_here", lambda n: n == "Notepad")
+    monkeypatch.setattr(pc_bar, "_prefs", lambda: {})
+    text = "Lumi, open Notepad and type hi"
+    assert asyncio.run(Prompter._handle_pc_task(me, entry, text)) is starts
+    assert began == (["open Notepad and type hi"] if starts else [])
+    monkeypatch.setattr(pc_bar, "_prefs", lambda: {"listen": False})
+    assert asyncio.run(Prompter._handle_pc_task(me, entry, text)) is False
+
+
+def test_a_task_from_the_chat_says_what_happened(monkeypatch):
+    import asyncio
+    import types
+    from modules import pc_bar
+    from modules.prompter import Prompter
+    spoken, ended = [], types.SimpleNamespace(goal="draw", live=False, state="done", result="Drew  it.")
+    me = types.SimpleNamespace(signals=types.SimpleNamespace(history=[], terminate=False), _push_to_tts=spoken.append)
+
+    async def go_():
+        await Prompter._start_pc_task(me, "draw")
+        await me._pc_report
+    monkeypatch.setattr(pc_bar, "begin", lambda t: ended)
+    asyncio.run(go_())
+    assert spoken[1] == "Drew it." and [h["content"] for h in me.signals.history] == spoken
+
+    def no(t): raise pc.PCError("Not now")
+    monkeypatch.setattr(pc_bar, "begin", no)
+    asyncio.run(Prompter._start_pc_task(me, "draw"))
+    assert spoken[-1] == "Not now"
+
+
+def test_the_switch_and_who_picks_the_steps_are_kept_together(monkeypatch, tmp_path):
+    from modules import pc_bar
+    monkeypatch.setattr(pc_bar, "PREFS", str(tmp_path / "p.json"))
+    assert pc_bar.listening() is True
+    pc_bar.save_prefs(engine="codex")
+    pc.act({"do": "listen", "on": False})
+    assert pc_bar.listening() is False and pc_bar.engine() == "codex"
+
+
+def test_the_task_waits_on_the_page_when_it_cannot_start():
     assert "press Start" in pc.command("draw a cat") and pc._draft == "draw a cat" and pc._session is None
 
 

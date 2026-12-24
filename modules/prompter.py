@@ -173,7 +173,7 @@ COMMANDS = {
         "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
         "!steam": "Your Steam games; !steam play <game>, news <game>, price <game>, deals",
-        "!pc <task>": "Fill in the PC control page with a task (you press Start there); !pc stop ends it",
+        "!pc <task>": "Do a task in the apps on this PC while you watch; !pc stop ends it",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!perf": "What I'm using right now: CPU, memory and models on the graphics card",
         "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
@@ -204,7 +204,7 @@ COMMANDS = {
         "!think <low|medium|high>": "Low is fastest; high gives puzzles, math and photos the Professor model",
     },
     "Voice": {
-        "!voice":"List the saved Fish Audio voices (the Voice page adds more)",
+        "!voice":"List the saved Fish Audio voices (Characters, Voices adds more)",
         "!voice <name|id|link>": "Switch her voice, from her next line",
     },
     "Persona": {
@@ -4432,6 +4432,53 @@ class Prompter:
             runtime_state.finish("error" if failed else "complete", reply if failed else "")
         return True
 
+    async def _handle_pc_task(self, entry, text):
+        """A PC task in your own words, said into this PC's mic or typed on this PC: start PC control on it.
+        Only your own message can (from_host, no attachment, no source), never a model or something she read."""
+        from modules import pc_bar, pc_control
+        if (not entry.get("from_host") or entry.get("attachments") or entry.get("source") or text.startswith("!")
+                or not pc_control.enabled() or not pc_bar.listening()):
+            return False
+        voice = bool(entry.get("voice"))
+        name = pc_bar._NAME.match(text)
+        words = text[name.end():] if name else text
+        if voice and not name:
+            from modules import wake_word
+            name = wake_word.enabled()                   # only speech after her wake phrase gets here
+        task = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: pc_control.spoken_task(words, voice=voice, named=bool(name)))
+        if not task:
+            return False
+        await self._start_pc_task(task)
+        return True
+
+    async def _start_pc_task(self, task):
+        from modules import pc_bar, pc_control
+        loop = asyncio.get_running_loop()
+
+        def say(line):
+            print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {line}")
+            self.signals.history.append({"role": "assistant", "content": line, "source": "command"})
+            self.signals.last_message_time = time.time()
+            self._push_to_tts(line)
+
+        try:
+            session = await loop.run_in_executor(None, pc_bar.begin, task)
+        except pc_control.PCError as e:
+            say(str(e))
+            return
+        if session.goal != task:                         # one was running: this was a correction to it
+            say("Okay, I'll do that.")
+            return
+        say("On it. Say stop or press Escape twice to stop me.")
+
+        async def report():
+            while session.live and not self.signals.terminate:
+                await asyncio.sleep(0.3)
+            if session.state != "stopped" and not self.signals.terminate:
+                say(" ".join(session.result.split())[:400] or "Done.")
+        self._pc_report = asyncio.create_task(report())  # kept, or it could be collected while it waits
+
     async def run_agent_turn(self, latest_user_text):
         # Agent turns always run on the main model (it has the tools); the tier
         # still shows on the Pipeline view and picks Claude Code's model if she
@@ -4930,6 +4977,11 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # "Open Notepad and write a packing list": she does it on this PC, no model call to decide.
+                    if await self._handle_pc_task(self.signals.history[-1], stripped):
+                        self.signals.AI_thinking = False
+                        continue
+
                     # Game-event commentary is throttled (proactive.EventThrottle): an event over the
                     # limit stays in the history but gets no reply and no speech.
                     if is_sdk_event and not self._game_event_allowed():
@@ -5363,13 +5415,18 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
-                    # !pc <task> / stop: fills in the PC control page (modules/pc_control.py), host only
+                    # !pc <task> / stop: PC control (modules/pc_control.py), host only
                     if stripped_lower == "!pc" or stripped_lower.startswith("!pc "):
                         from modules import pc_control
                         if not self.signals.history[-1].get("from_host"):
                             reply = "Only the host can use PC control."
                         else:
-                            reply = pc_control.command(stripped[len("!pc"):])
+                            task = stripped[len("!pc"):].strip()
+                            if task and task.lower() != "stop":
+                                await self._start_pc_task(task)
+                                self.signals.AI_thinking = False
+                                continue
+                            reply = pc_control.command(task)
                         print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
                         self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
                         self.signals.AI_thinking = False

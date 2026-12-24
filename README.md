@@ -43,8 +43,8 @@ and gets real work done, all on your own PC, with your own models.
 - **They talk like two people.** Lumi and Lux each decide when they have something to say, listen while the other speaks,
   notice what happens on your screen and in your games, and pick up again after you join in. [How it works](docs/conversation.md).
 - **One Code page.** Claude, Codex and Lumi's own agents, with your changes, a review button and a terminal beside them.
-- **Less in the way.** Steam, Minecraft, karaoke, stream chat, Holodex, music tools, Jobs and Robinhood have a switch each,
-  and stay hidden until you use them. Robinhood is read only again.
+- **Less in the way.** Steam, Minecraft, karaoke, stream chat, Holodex, music tools and Jobs have a switch each,
+  and stay hidden until you use them.
   [Release notes](docs/releases/RELEASE_NOTES_v1.9.1.md).
 
 ### New in 1.8.0
@@ -63,7 +63,7 @@ and gets real work done, all on your own PC, with your own models.
 
 ### New in 1.6.0
 
-- **PC control.** Press Ctrl+Alt+C, say what you need, and Lumi clicks and types in your apps while you watch.
+- **PC control.** Say or type "open Notepad and write a packing list", or press Ctrl+Alt+C, and Lumi clicks and types in your apps while you watch.
 - **Steam.** Your whole library with achievements and screenshots, the store, and a price watch.
 - **Live English subtitles** for Japanese streams, made on your own PC.
 - **A chats-first sidebar**, with every page in **Apps**.
@@ -242,7 +242,7 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 **Stage**
 - [x] Lux, her bratty little sister: alone, or talking with Lumi in the same chat
 - [x] Duo knows who you're talking to: one name, one answer; both names, both answer
-- [x] Profiles for Lumi and Lux, and your own characters
+- [x] Characters page: Lumi, Lux and your own, with their profiles and voices
 - [x] The sisters remember gags, grudges and promises, and feel something about each other
 - [x] Streamer Mode: she reads Twitch and YouTube chat and banters (read only)
 - [x] Comments on your games through the SDK
@@ -253,7 +253,6 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 - [x] Her own headless browser, files and allowlisted commands
 - [x] Calendar, Gmail, Spotify, timers, class links
 - [x] Job tracker that follows your applications (never submits)
-- [x] Robinhood page: your portfolio and stock research, read only
 - [x] Minecraft bot, external SDK for your own plugins
 - [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
 - [x] Background tasks while you're away, and a daily brief

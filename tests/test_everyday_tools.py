@@ -57,7 +57,7 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
                      "calendar_next_event",
                      "find_jobs", "job_applications", "track_job_application", "update_job_application",
                      "make_application_kit", "fill_job_application",
-                     "run_trade_scanner", "timer_start", "timer_list", "timer_cancel",
+                     "timer_start", "timer_list", "timer_cancel",
                      "sports_scores", "sports_pin", "github_ci_status",
                      "browser_firefox_search", "browser_firefox_open", "browser_firefox_read",
                      "browser_firefox_scroll", "browser_firefox_back", "browser_firefox_click",

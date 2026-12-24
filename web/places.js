@@ -28,14 +28,15 @@ export const get = (id) => places.get(id);
 export const all = () => [...places.values()];
 export const ids = () => [...places.keys()];
 
-/* Claude and Codex became one Code page: once per user, a pin on either becomes a pin on it. */
-const CODE_MERGED = () => `lumi-nav-code-merged:${user}`;
-function mergeCodeOnce() {
+/* Pages that became tabs of one page: once per user, a pin on any of them becomes a pin on it. */
+const MERGED = { claude: 'code', codex: 'code', persona: 'personas', voice: 'personas' };
+const CODE_MERGED = () => `lumi-nav-merged-2:${user}`;
+function mergePinsOnce() {
   try {
     if (!places.has('code') || localStorage.getItem(CODE_MERGED())) return;
     const raw = JSON.parse(localStorage.getItem(sideKey()) || 'null');
     if (raw && Array.isArray(raw.ids)) {
-      savePins(sideKey(), [...new Set(raw.ids.map((id) => (id === 'claude' || id === 'codex' ? 'code' : id)))]);
+      savePins(sideKey(), [...new Set(raw.ids.map((id) => MERGED[id] || id))]);
     }
     localStorage.setItem(CODE_MERGED(), '1');
   } catch (_) { /* storage off: nothing to move */ }
@@ -53,7 +54,7 @@ function applyChatsFirstOnce() {
   } catch (_) { /* storage off: the default already applies */ }
 }
 
-export function sidePins() { applyChatsFirstOnce(); mergeCodeOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+export function sidePins() { applyChatsFirstOnce(); mergePinsOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
 
 export const isPinned = (id) => sidePins().includes(id);
 

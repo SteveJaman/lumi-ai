@@ -63,7 +63,7 @@ html[data-ds][data-surface="web"] #app-shell :is(div, section, article, aside, h
   font-family: var(--font-sans);
   letter-spacing: normal;
 }
-html[data-ds][data-surface="web"] #app-shell :is(h1, h2, h3, h4, .page-title, .card-title, .act-card h4, .rh-card h3, .brand-name) {
+html[data-ds][data-surface="web"] #app-shell :is(h1, h2, h3, h4, .page-title, .card-title, .act-card h4, .brand-name) {
   font-family: var(--font-display) !important;
   font-weight: var(--ds-head-weight) !important;
   text-transform: var(--ds-head-case) !important;
@@ -77,7 +77,7 @@ html[data-ds][data-surface="web"] :is(.main, .page, .page-scroll, .chat-wrap, .c
 
 /* ── Cards ──────────────────────────────────────────────────────── */
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .stat-card, .act-card, .settings-group__card,
-  .models-section, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div, .rh-card, .jb-card, .cp-card) {
+  .models-section, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div, .jb-card, .cp-card) {
   background: var(--bg-elev) !important;
   background-image: none !important;
   border: 1px solid var(--border) !important;
@@ -87,7 +87,7 @@ html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card
 }
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::before,
 html[data-ds][data-surface="web"] #app-shell :is(.card, .diag, .integration-card, .act-card, .settings-group__card)::after { display: none !important; }
-html[data-ds][data-surface="web"] #app-shell :is(.act-card, .rh-card, .jb-card, .cp-card) { padding: 20px 24px !important; }
+html[data-ds][data-surface="web"] #app-shell :is(.act-card, .jb-card, .cp-card) { padding: 20px 24px !important; }
 /* Models and Pipeline sections become cards above but had no padding of their own, so their
    titles sat on the card's edge. (Settings cards pad their rows instead.) */
 html[data-ds][data-surface="web"] #app-shell :is(.models-section, .pl-web) { padding: 18px 24px 22px !important; }
@@ -225,7 +225,7 @@ html[data-ds][data-surface="web"] .act-card h4 {
   font-size: 12px !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: var(--text-dim) !important;
 }
 html[data-ds][data-surface="web"] :is(.diag-sub, .stat-label, .mp__label, .mp__stats dt) { color: var(--text-mute) !important; font-weight: 500 !important; font-size: 13px !important; }
-html[data-ds][data-surface="web"] :is(.int-section-sub, .act-muted, .diag-empty, .integration-empty, .memory-empty, .settings-field-help, .rh-muted, .jb-muted, .cp-muted) { color: var(--text-mute) !important; }
+html[data-ds][data-surface="web"] :is(.int-section-sub, .act-muted, .diag-empty, .integration-empty, .memory-empty, .settings-field-help, .jb-muted, .cp-muted) { color: var(--text-mute) !important; }
 html[data-ds][data-surface="web"] .stat-value { font-size: 22px !important; font-weight: 600 !important; color: var(--text) !important; }
 
 /* ── Controls ───────────────────────────────────────────────────── */
@@ -263,7 +263,7 @@ html[data-ds][data-surface="web"] :is(input, select, textarea)::placeholder { co
 html[data-ds][data-surface="web"] #app-shell :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; box-shadow: none !important; }
 
 /* Badges: one pill shape, semantic colours */
-html[data-ds][data-surface="web"] :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router, .jb-pill, .rh-ro) {
+html[data-ds][data-surface="web"] :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router, .jb-pill) {
   border-radius: 999px !important; border: 1px solid var(--border) !important; background: var(--bg-inset) !important;
   color: var(--text-dim) !important; box-shadow: none !important; font-weight: 600 !important; font-size: 12px !important;
   padding: 2px 10px !important; text-transform: none !important; letter-spacing: normal !important;
@@ -279,18 +279,14 @@ html[data-ds][data-surface="web"] :is(.ws-tabs, .jb-tabs, .hx-tabs, .settings-ta
 }
 
 /* ── Data tables: sticky header, roomy rows, numbers aligned ────── */
-html[data-ds][data-surface="web"] :is(.rh-t, .memory-table) { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13.5px; }
-html[data-ds][data-surface="web"] :is(.rh-t, .memory-table) th {
+html[data-ds][data-surface="web"] :is(.memory-table) { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13.5px; }
+html[data-ds][data-surface="web"] :is(.memory-table) th {
   position: sticky; top: 0; z-index: 1; background: var(--bg-inset) !important; color: var(--text-dim) !important;
   font-size: 12px !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: normal !important;
   padding: 10px 14px !important; border-bottom: 1px solid var(--border) !important; text-align: left; white-space: nowrap;
 }
-html[data-ds][data-surface="web"] :is(.rh-t, .memory-table) td { padding: 12px 14px !important; border-bottom: 1px solid var(--border) !important; vertical-align: middle; }
-html[data-ds][data-surface="web"] :is(.rh-t, .memory-table) tbody tr:hover td { background: var(--bg-hover); }
-html[data-ds][data-surface="web"] .rh-t td { font-variant-numeric: tabular-nums; }
-html[data-ds][data-surface="web"] .rh-tw { max-height: 520px; border: 1px solid var(--border); border-radius: var(--r-md); }
-html[data-ds][data-surface="web"] .rh-card h3 { font-size: 12px !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: var(--text-dim) !important; margin-bottom: 12px !important; }
-html[data-ds][data-surface="web"] .rh-cards { gap: 24px !important; }
+html[data-ds][data-surface="web"] :is(.memory-table) td { padding: 12px 14px !important; border-bottom: 1px solid var(--border) !important; vertical-align: middle; }
+html[data-ds][data-surface="web"] :is(.memory-table) tbody tr:hover td { background: var(--bg-hover); }
 
 /* Jobs: each application is a row card */
 html[data-ds][data-surface="web"] .jb-row { padding: 16px 20px !important; border-radius: var(--r-lg) !important; border: 1px solid var(--border) !important; background: var(--bg-elev) !important; box-shadow: var(--ds-shadow); }

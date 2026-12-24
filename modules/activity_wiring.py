@@ -72,11 +72,6 @@ def install(signals=None) -> None:
     except Exception as e:
         print(f"[jobs] tracker not started ({type(e).__name__}: {e}).")
     try:
-        from modules import trading_scanner
-        trading_scanner.install()             # weekday preview scans; never orders anything
-    except Exception as e:
-        print(f"[signals] scanner not started ({type(e).__name__}: {e}).")
-    try:
         from modules import updater
         updater.install(signals)              # installed copies take releases when idle
     except Exception as e:

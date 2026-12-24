@@ -433,8 +433,8 @@ def command(arg: str) -> str:
     if not arg:
         names = [("* " if v["id"] == st["active"] else "  ") + v["name"] for v in st["voices"]]
         return ("Voices (the * one is on):\n" + "\n".join(names) +
-                "\nSay !voice <name> to switch, or add more on the Voice page.") if names else \
-            "No voices saved yet. Add one on the Voice page, or !voice <fish.audio id>."
+                "\nSay !voice <name> to switch, or add more under Characters, Voices.") if names else \
+            "No voices saved yet. Add one under Characters, Voices, or !voice <fish.audio id>."
     try:
         v = set_active(arg)
     except VoiceError as e:
