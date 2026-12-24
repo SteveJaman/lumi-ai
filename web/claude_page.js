@@ -124,7 +124,7 @@ export async function mountClaude(host, { api }) {
       const b = el('button', `cp-dsess${viewing && viewing.sid === s.sid ? ' on' : ''}`);
       b.type = 'button';
       b.appendChild(el('span', 'cp-dtitle', s.title));
-      b.appendChild(el('span', 'cp-dmeta', `${s.folder_name} \u00b7 ${ago(s.updated)} \u00b7 ${s.messages} msg${s.here ? ' \u00b7 this folder' : ''}`));
+      b.appendChild(el('span', 'cp-dmeta', `${s.folder_name} \u00b7 ${ago(s.updated)} ${s.messages ? `\u00b7 ${s.messages} msg` : ''}${s.here ? ' \u00b7 this folder' : ''}`));
       b.onclick = () => openDesktop(s);
       li.appendChild(b);
       list.appendChild(li);

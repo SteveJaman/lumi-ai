@@ -6,10 +6,31 @@
 import { injectClaudeStyles, el } from './claude_ui.js';
 import { mountClaude } from './claude_page.js';
 import { mountCodex } from './codex_page.js';
+import { mountSync } from './sync_page.js';
+
+/* Live conversations (web/sync_page.js); the quick chat when the server has none, or when you ask for it. */
+const live = (provider, quickChat) => async (host, ctx) => {
+  const quick = () => {
+    stop();
+    const inner = el('div'), back = el('button', 'btn btn-sm', 'Back to conversations');
+    back.type = 'button';
+    back.addEventListener('click', () => { host.replaceChildren(); start(); });
+    host.replaceChildren(back, inner);
+    quickChat(inner, ctx);
+  };
+  let stop = () => {};
+  const start = async () => {
+    try { stop = await mountSync(host, { ...ctx, provider, quick }); }
+    catch (_) { host.replaceChildren(); quickChat(host, ctx); return; }
+    if (!host.isConnected) stop();
+  };
+  await start();
+  return () => stop();
+};
 
 const PROVIDERS = [
-  { id: 'claude', label: 'Claude', about: 'Claude Code on your plan. It can edit files when Edit is on.', mount: mountClaude },
-  { id: 'codex', label: 'Codex', about: 'Codex on your ChatGPT plan. It reads the project and changes nothing.', mount: mountCodex },
+  { id: 'claude', label: 'Claude', about: 'Claude Code on your plan. It can edit files when Edit is on.', mount: live('claude', mountClaude) },
+  { id: 'codex', label: 'Codex', about: 'Codex on your ChatGPT plan. It reads the project and changes nothing.', mount: live('codex', mountCodex) },
   { id: 'agents', label: 'Lumi’s agents', about: 'Local agents that plan, write and check. You approve every change.', mount: mountAgents },
 ];
 const TOOLS = [
@@ -27,7 +48,7 @@ export function chooseCodingTab(id) {
   try { localStorage.setItem(KEY, id); } catch (_) { /* storage off: it opens on the first */ }
 }
 
-export function renderCodingPage(main, { api, openChat }) {
+export function renderCodingPage(main, { api, openChat, setTeardown }) {
   injectClaudeStyles();
   const page = el('div', 'page');
   const header = el('div', 'page-header');
@@ -48,7 +69,9 @@ export function renderCodingPage(main, { api, openChat }) {
 
   const all = [...PROVIDERS, ...TOOLS];
   const buttons = new Map();
-  let shown = '';
+  let shown = '', leave = null;
+  const left = () => { if (leave) leave.then((f) => typeof f === 'function' && f()); leave = null; };
+  if (setTeardown) setTeardown(left);
   function open(id, focus = false) {
     const tab = all.find((t) => t.id === id) || all[0];
     if (tab.id === shown) return;
@@ -59,8 +82,9 @@ export function renderCodingPage(main, { api, openChat }) {
     pane.setAttribute('aria-labelledby', `code-tab-${tab.id}`);
     sub.textContent = tab.about;
     const host = el('div');                      // a fresh one, so a slow answer for the last tab lands nowhere
+    left();
     pane.replaceChildren(host);
-    tab.mount(host, { api, openChat });
+    leave = Promise.resolve(tab.mount(host, { api, openChat, openTab: open }));
   }
   for (const group of [PROVIDERS, TOOLS]) {
     const g = el('div', 'code-tabs__group');

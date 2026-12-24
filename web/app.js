@@ -21,6 +21,7 @@ import * as wake from './wake.js';
 import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { chooseCodingTab, renderCodingPage } from './coding_page.js';
+import { openConversationAt } from './sync_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { mountVoices } from './voices_page.js';
 import { mountCast, personaAvatar, renderLuxProfile } from './personas_page.js';
@@ -479,6 +480,7 @@ function setNavDrawer(open) {
 function viewFromHash(deep = true) {
   let [id, ...rest] = (location.hash || '').replace(/^#\/?/, '').split('/');
   if (deep && id === 'steam' && rest.length) openSteamAt(rest.join('/'));           // #/steam/game/620, #/steam/specials
+  if (deep && (id === 'claude' || id === 'codex') && rest[0]) openConversationAt(`${id}:${rest[0]}`);   // #/codex/<conversation>
   id = movedPage(id);
   return visibleNav().some(n => n.id === id) ? id : 'dashboard';      // no page in the address: Home
 }
@@ -505,8 +507,8 @@ function navigate(view, replace = false) {
 }
 
 window.addEventListener('hashchange', (e) => {
-  const old = Object.hasOwn(MOVED, location.hash.replace(/^#\/?/, ''));   // its page may be open already, on another tab
-  const deep = new URL(e.newURL).hash.startsWith('#/steam/');            // the Steam page writes its own place there itself
+  const old = Object.hasOwn(MOVED, location.hash.replace(/^#\/?/, '').split('/')[0]);   // its page may be open already, on another tab
+  const deep = /^#\/(steam|claude|codex)\/./.test(new URL(e.newURL).hash);            // the Steam page writes its own place there itself
   const view = viewFromHash(deep);
   if (old || view !== state.view || deep) navigate(view, true);
   if (old) history.replaceState(null, '', `#/${view}`);
@@ -1198,7 +1200,7 @@ function render() {
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
-    case 'code':         return renderCodingPage(main, { api, openChat: async (id) => { await chats.open(id); navigate('chat'); } });
+    case 'code':         return renderCodingPage(main, { api, openChat: async (id) => { await chats.open(id); navigate('chat'); }, setTeardown: fn => { _pageTeardown = fn; } });
     case 'jobs':         return renderJobsPage(main, { api, state });
     case 'workspace':    return workspace.renderWorkspace(main);
     case 'pipeline':     return renderPipeline(main);

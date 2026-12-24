@@ -322,7 +322,7 @@ def _read_history(path: str, limit: int = 40) -> List[Dict[str, str]]:
 
 # ── Claude desktop's Code sessions (read only) ─────────────────────────────
 
-_meta_cache: Dict[str, Any] = {}
+_meta_cache: Dict[str, Dict[str, Any]] = {}
 
 
 def _first_text(o: dict) -> str:
@@ -333,48 +333,63 @@ def _first_text(o: dict) -> str:
     return "" if t.startswith(("<", "Caveat:")) else t
 
 
+META_ENDS = 16 * 1024 * 1024          # a transcript can pass 1 GB: past four of these, only its two ends are read
+
+
 def _session_meta(path: str) -> Optional[Dict[str, Any]]:
-    """Title, folder and size of one transcript; cached until the file changes."""
+    """Title, folder and size of one transcript; kept, and only what was added since is read again."""
     try:
         st = os.stat(path)
     except OSError:
         return None
-    key = (st.st_mtime, st.st_size)
-    hit = _meta_cache.get(path)
-    if hit and hit[0] == key:
-        return hit[1]
-    custom = summary = first = cwd = ""
-    msgs = 0
+    m = _meta_cache.get(path)
+    if m is None or st.st_size < m["pos"]:
+        m = {"pos": 0, "custom": "", "summary": "", "first": "", "cwd": "", "msgs": 0, "cut": False}
+    if st.st_size > m["pos"]:
+        m = dict(m)
+        try:
+            with open(path, "rb") as f:
+                f.seek(m["pos"])
+                skip = not m["pos"] and st.st_size > 4 * META_ENDS
+                while True:
+                    if skip and f.tell() > META_ENDS:
+                        f.seek(st.st_size - META_ENDS)
+                        f.readline()
+                        skip, m["cut"] = False, True
+                    line = f.readline()
+                    if not line.endswith(b"\n"):
+                        break                             # the end, or a line still being written
+                    m["pos"] = f.tell()
+                    _meta_line(m, line)
+        except OSError:
+            return None
+        _meta_cache[path] = m
+    if not m["msgs"]:
+        return None
+    return {"title": (m["custom"] or m["summary"] or m["first"] or "Untitled session")[:120], "folder": m["cwd"],
+            "messages": 0 if m["cut"] else m["msgs"], "updated": st.st_mtime}
+
+
+def _meta_line(m: Dict[str, Any], line: bytes) -> None:
+    named = b'"custom-title"' in line or b'"type":"summary"' in line
+    asked = b'"type":"user"' in line
+    if not named and (asked or b'"type":"assistant"' in line):
+        m["msgs"] += 1
+        if (m["first"] and m["cwd"]) or not asked or b'"isSidechain":true' in line:
+            return
+    elif not named:
+        return
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if '"custom-title"' in line or '"type":"summary"' in line:
-                    try:
-                        o = json.loads(line)
-                    except ValueError:
-                        continue
-                    if o.get("type") == "custom-title" and o.get("customTitle"):
-                        custom = str(o["customTitle"])
-                    elif o.get("type") == "summary" and o.get("summary"):
-                        summary = str(o["summary"])
-                    continue
-                if '"type":"user"' in line or '"type":"assistant"' in line:
-                    msgs += 1
-                    if (not first or not cwd) and '"type":"user"' in line and '"isSidechain":true' not in line:
-                        try:
-                            o = json.loads(line)
-                        except ValueError:
-                            continue
-                        cwd = cwd or str(o.get("cwd") or "")
-                        first = first or _first_text(o)
-    except OSError:
-        return None
-    if not msgs:
-        return None
-    meta = {"title": (custom or summary or first or "Untitled session")[:120], "folder": cwd,
-            "messages": msgs, "updated": st.st_mtime}
-    _meta_cache[path] = (key, meta)
-    return meta
+        o = json.loads(line)
+    except ValueError:
+        return
+    if not named:
+        m["cwd"] = m["cwd"] or str(o.get("cwd") or "")
+        m["first"] = m["first"] or _first_text(o)
+    elif o.get("type") == "custom-title" and o.get("customTitle"):
+        m["custom"] = str(o["customTitle"])
+    elif o.get("type") == "summary" and o.get("summary"):
+        m["summary"] = str(o["summary"])
 
 
 def desktop_sessions(limit: int = 60, projects: Optional[str] = None, root: str = WORKSPACE_ROOT) -> List[Dict[str, Any]]:
@@ -606,6 +621,48 @@ def _title_from(text: str) -> str:
     return " ".join(text.split())[:40]
 
 
+def add_session(sid: str, title: str = "", path: str = STATE) -> None:
+    """A session the live view (modules/desk_sync.py) is about to start, in Lumi's list; it doesn't become the active one."""
+    with _lock:
+        st = _state(path)
+        was = st.get("active")
+        s = _add(st, "code", title)
+        s["sid"], st["active"] = sid, was or s["id"]
+        _save(st, path)
+
+
+def note_turn(sid: str, title: str, result: Dict[str, Any], path: str = STATE) -> None:
+    """A turn finished in the live view: the Island and !claude sessions count it too."""
+    with _lock:
+        st = _state(path)
+        s = next((x for x in st["sessions"] if x.get("sid") == sid), None)
+        if s is None:
+            return                                        # another project's session: Lumi keeps no copy of it
+        usage = result.get("usage") or {}
+        n = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        u = s.get("usage") or {}
+        s["started"], s["title"] = True, s["title"] or title[:40]
+        s["usage"] = {"turns": u.get("turns", 0) + 1, "input_tokens": u.get("input_tokens", 0) + n,
+                      "output_tokens": u.get("output_tokens", 0) + int(usage.get("output_tokens") or 0),
+                      "cost_usd": round(u.get("cost_usd", 0.0) + float(result.get("total_cost_usd") or 0), 6)}
+        s["last_input_tokens"], s["updated"] = n // max(1, int(result.get("num_turns") or 1)), time.time()
+        _save(st, path)
+
+
+def _leased(sid: Optional[str], real: bool, fn):
+    """One writer per conversation, whichever of Lumi's windows (or Claude's own) has it."""
+    from modules import desk_sync
+    try:
+        with desk_sync.lease("claude", sid):
+            if real and sid and desk_sync.enabled():
+                who = desk_sync.service().providers["claude"].owner(sid)
+                if who and who[0] == "desktop":
+                    raise ClaudeChatError("Claude has this session open on this PC. Answer it there, or close it there first.")
+            return fn()
+    except desk_sync.SyncError as e:
+        raise ClaudeChatError(str(e))
+
+
 def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
     """Blocking. A slash command or a message to Claude -> {"text", "model", "command"?}."""
     text = str(message or "").strip()
@@ -660,10 +717,10 @@ def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
         name = NAME_PREFIX + title
         edit = edit_enabled(path) and not chat
         try:
-            res = runner(build_command(exe, model, sid if started else None, chat,
-                                       None if started else sid, name, edit), text)
+            res = _leased(sid if started else None, runner is _run_cli, lambda: runner(
+                build_command(exe, model, sid if started else None, chat, None if started else sid, name, edit), text))
         except ClaudeChatError as e:
-            if started and "session" in str(e).lower():     # an expired session: start over once, same entry
+            if started and "session" in str(e).lower() and "open on this pc" not in str(e).lower():     # an expired session: start over once, same entry
                 sid, started = str(uuid.uuid4()), False
                 res = runner(build_command(exe, model, None, chat, sid, name, edit), text)
             else:

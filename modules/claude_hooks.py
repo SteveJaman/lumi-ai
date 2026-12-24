@@ -261,7 +261,8 @@ def reply(sid: str, text: str, runner=None) -> dict:
         exe = claude_code.find_cli()
         if not exe:
             raise ValueError("Claude Code isn't installed (claude.exe not found).")
-        runner = lambda: _run_reply(exe, sid, cwd, text)
+        from modules import claude_chat
+        runner = lambda: claude_chat._leased(sid, True, lambda: _run_reply(exe, sid, cwd, text))
     project = _project(cwd)
     with _lock:
         row = _sessions.setdefault(sid, {"id": sid, "project": project, "cwd": cwd, "started": time.time(),

@@ -862,9 +862,10 @@ class SocketIOServer:
         steam.register(r, self)                 # /api/steam* (host only: installed games, play, news, prices)
         from modules import pc_control
         pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)
-        from modules import codex_chat, coding, optional_apps
+        from modules import codex_chat, coding, desk_sync, optional_apps
         optional_apps.register(r, self)         # /api/apps (host-only switches for Steam, Minecraft, karaoke...)
         coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)
+        desk_sync.register(r, self)             # /api/sync/* (host-only: live Claude and Codex conversations)
         codex_chat.register(r, self)            # /api/codex_chat* (host-only Codex page, your ChatGPT plan)
         from modules import cove_routes
         cove_routes.register(r, self)           # calendar, sports, timers, shelf, files, CI, Claude reply (host-only)

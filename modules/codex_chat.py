@@ -386,38 +386,99 @@ def _texts(content) -> str:
 _meta_cache: Dict[str, Any] = {}
 
 
-def read_rollout(path: str, history_limit: int = 80) -> Dict[str, Any]:
-    """A thread log -> {"cwd", "originator", "history", "limits", "context_window", "last_input"}."""
-    out: Dict[str, Any] = {"cwd": "", "originator": "", "history": [], "limits": None,
-                           "context_window": 0, "last_input": 0, "first": ""}
+BIG_LOG = 12 * 1024 * 1024            # a long thread's log runs to hundreds of MB: only its two ends are read
+
+
+def _log_lines(path: str):
+    with open(path, "rb") as f:
+        size = os.fstat(f.fileno()).st_size
+        if size > BIG_LOG:
+            for _ in range(40):                          # the folder and first message are at the start
+                yield f.readline().decode("utf-8", "replace")
+            if size - BIG_LOG // 2 > f.tell():
+                f.seek(size - BIG_LOG // 2)
+                f.readline()
+        for line in f:
+            yield line.decode("utf-8", "replace")
+
+
+def thread_meta(path: str) -> Dict[str, str]:
+    """Where a thread runs and its first message, from the start of its log; kept, since they don't change."""
+    hit = _meta_cache.get(path)
+    if hit and hit["first"]:
+        return hit
+    out = {"cwd": "", "originator": "", "first": ""}
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
+        with open(path, "rb") as f:
+            for _ in range(400):
+                line = f.readline()
+                if not line or out["first"] or f.tell() > BIG_LOG:
+                    break
                 try:
                     o = json.loads(line)
                 except ValueError:
                     continue
                 p = o.get("payload") or {}
-                t = o.get("type")
-                if t == "session_meta":
-                    out["cwd"] = str(p.get("cwd") or "")
-                    out["originator"] = str(p.get("originator") or "")
-                elif t == "response_item" and p.get("type") == "message" and p.get("role") in ("user", "assistant"):
+                if o.get("type") == "session_meta":
+                    out["cwd"], out["originator"] = str(p.get("cwd") or ""), str(p.get("originator") or "")
+                elif o.get("type") == "response_item" and p.get("type") == "message" and p.get("role") == "user":
                     text = _texts(p.get("content"))
-                    if not text or text.startswith("<"):
-                        continue                                # environment and instruction blocks
-                    if p["role"] == "user" and text.startswith(_NOTE[:30]):
-                        text = text.split("]", 1)[1].strip() if "]" in text else text   # Lumi's own note
-                    if p["role"] == "user" and not out["first"]:
-                        out["first"] = text
-                    out["history"].append({"role": "me" if p["role"] == "user" else "codex", "text": text[:4000]})
-                elif t == "event_msg" and p.get("type") == "token_count":
-                    info = p.get("info") or {}
-                    last = info.get("last_token_usage") or {}
-                    out["last_input"] = int(last.get("input_tokens") or 0) or out["last_input"]
-                    out["context_window"] = int(info.get("model_context_window") or 0) or out["context_window"]
-                    if p.get("rate_limits"):
-                        out["limits"] = p["rate_limits"]
+                    if text.startswith(_NOTE[:30]) and "]" in text:
+                        text = text.split("]", 1)[1].strip()
+                    if text and not text.startswith(("<", "# AGENTS.md")):
+                        out["first"] = text[:400]
+    except OSError:
+        pass
+    _meta_cache[path] = out
+    return out
+
+
+def thread_state(thread: str, updated: float, max_age: float = 600) -> str:
+    """"working" while its log has a turn that started and hasn't ended (only a log written to lately is read)."""
+    path = rollout_path(thread) if time.time() - updated < max_age else None
+    if not path:
+        return "idle"
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 2 * 1024 * 1024))
+            data = f.read()
+    except OSError:
+        return "idle"
+    end = max(data.rfind(b'"type":"task_complete"'), data.rfind(b'"type":"turn_aborted"'))
+    return "working" if data.rfind(b'"type":"task_started"') > end else "idle"
+
+
+def read_rollout(path: str, history_limit: int = 80) -> Dict[str, Any]:
+    """A thread log -> {"cwd", "originator", "history", "limits", "context_window", "last_input"}."""
+    out: Dict[str, Any] = {"cwd": "", "originator": "", "history": [], "limits": None,
+                           "context_window": 0, "last_input": 0, "first": ""}
+    try:
+        for line in _log_lines(path):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            p = o.get("payload") or {}
+            t = o.get("type")
+            if t == "session_meta":
+                out["cwd"] = str(p.get("cwd") or "")
+                out["originator"] = str(p.get("originator") or "")
+            elif t == "response_item" and p.get("type") == "message" and p.get("role") in ("user", "assistant"):
+                text = _texts(p.get("content"))
+                if not text or text.startswith("<"):
+                    continue                                # environment and instruction blocks
+                if p["role"] == "user" and text.startswith(_NOTE[:30]):
+                    text = text.split("]", 1)[1].strip() if "]" in text else text   # Lumi's own note
+                if p["role"] == "user" and not out["first"]:
+                    out["first"] = text
+                out["history"].append({"role": "me" if p["role"] == "user" else "codex", "text": text[:4000]})
+            elif t == "event_msg" and p.get("type") == "token_count":
+                info = p.get("info") or {}
+                last = info.get("last_token_usage") or {}
+                out["last_input"] = int(last.get("input_tokens") or 0) or out["last_input"]
+                out["context_window"] = int(info.get("model_context_window") or 0) or out["context_window"]
+                if p.get("rate_limits"):
+                    out["limits"] = p["rate_limits"]
     except OSError:
         pass
     out["history"] = out["history"][-history_limit:]
@@ -460,13 +521,7 @@ def desktop_threads(limit: int = 40, root: str = WORKSPACE_ROOT) -> List[Dict[st
             st = os.stat(p)
         except OSError:
             continue
-        key = (st.st_mtime, st.st_size)
-        hit = _meta_cache.get(p)
-        if not hit or hit[0] != key:
-            r = read_rollout(p, history_limit=1)
-            hit = (key, {"cwd": r["cwd"], "first": r["first"], "originator": r["originator"]})
-            _meta_cache[p] = hit
-        meta = hit[1]
+        meta = thread_meta(p)
         title = names.get(thread) or meta["first"] or "Untitled thread"
         folder = meta["cwd"]
         rows.append({"thread": thread, "title": " ".join(title.split())[:120], "folder": folder,
@@ -581,6 +636,9 @@ def parse(code: int, out: str, err: str) -> Dict[str, Any]:
         low = blob.lower()
         if "401" in low or "unauthorized" in low or "log in" in low or "login" in low or "sign in" in low:
             raise CodexChatError("Codex isn't signed in. Open the Codex app (or run `codex login`) and sign in with ChatGPT.")
+        if "active writer" in low:
+            raise CodexChatError("ChatGPT has this conversation open. Answer it on the Code page, where your message "
+                                 "joins ChatGPT's queue, or start another with /new.")
         if "usage limit" in low or "rate limit" in low or "429" in low:
             raise CodexChatError(f"Your ChatGPT plan's Codex limit is used up for now: {blob[:240]}")
         raise CodexChatError(f"Codex didn't return an answer (exit {code}): {blob[:240]}")
@@ -697,6 +755,33 @@ def _title_from(text: str) -> str:
     return " ".join(text.split())[:40]
 
 
+def note_turn(thread: str, title: str, asked: str, reply: str, context: int, tokens: int, path: str = STATE) -> None:
+    """A turn finished in the live view (modules/desk_sync.py): the Island and !codex sessions see it too."""
+    with _lock:
+        st = _state(path)
+        s = next((x for x in st["sessions"] if x.get("thread") == thread), None)
+        if s is None:
+            was = st.get("active")
+            s = _add(st, title[:80], thread)
+            st["active"] = was or s["id"]                 # watching one conversation never switches another
+        s["history"] = (list(s.get("history") or []) + [{"role": "me", "text": asked[:4000]},
+                                                        {"role": "codex", "text": reply[:4000]}])[-MAX_HISTORY:]
+        u = s.get("usage") or {}
+        s["usage"] = {**u, "turns": u.get("turns", 0) + 1, "input_tokens": u.get("input_tokens", 0) + int(tokens or 0)}
+        s["last_input_tokens"], s["updated"] = int(context or 0) or s.get("last_input_tokens", 0), time.time()
+        _save(st, path)
+
+
+def _leased(thread: Optional[str], fn):
+    """One writer per conversation, whichever of Lumi's windows it comes from."""
+    from modules import desk_sync
+    try:
+        with desk_sync.lease("codex", thread):
+            return fn()
+    except desk_sync.SyncError as e:
+        raise CodexChatError(str(e))
+
+
 def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
     """Blocking. A slash command or a message to Codex -> {"text", "model", "command"?, ...status}."""
     text = str(message or "").strip()
@@ -743,7 +828,7 @@ def send(message: str, path: str = STATE, runner=_run_cli) -> Dict[str, Any]:
         model, eff = pinned_model(path), effort(path)
         prompt = text if thread else _NOTE + text
         try:
-            res = runner(build_command(exe, thread, model, eff), prompt)
+            res = _leased(thread, lambda: runner(build_command(exe, thread, model, eff), prompt))
         except CodexChatError as e:
             if thread and ("not found" in str(e).lower() or "no rollout" in str(e).lower()):
                 thread = None                                  # the thread is gone: start over once

@@ -12,6 +12,7 @@ import { mountFeeds, mountSteam, twRow, ytRow } from './home_shelves.js';
 import { watch } from './media_player.js';
 import { openTaskAt } from './tasks_page.js';
 import { appOn } from './optional_apps.js';
+import { openConversationAt } from './sync_page.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -314,6 +315,28 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     }
     return out;
   }
+  // Claude and Codex, live or used today (web/sync_page.js); nothing here when there are none
+  const agents = el('div', 'home-agents'), paintAgents = painter(agents, signal);
+  let talks = [];
+  agents.hidden = true;
+  work.box.append(agents);
+  async function loadTalks() {
+    if (!canSee('code')) return;
+    try { talks = (await api('/api/sync/recent')).rows; } catch (_) { talks = []; }
+    drawTalks();
+  }
+  function drawTalks() {
+    agents.hidden = !talks.length;
+    paintAgents([talks, talks.map((t) => ago(t.updated))], () => [...talks.map((t) => {
+      const b = button('', 'home-row', () => { openConversationAt(t.key); navigate(t.provider); }, t.key), text = el('span', 'home-text'), who = t.provider === 'codex' ? 'Codex' : 'Claude';
+      const doing = t.state === 'waiting' ? 'Waiting for you' : t.state === 'working' ? 'Working' : '';
+      text.append(el('strong', '', t.title), el('span', 'home-sub', [doing, who, t.folder_name].filter(Boolean).join(', ')));
+      b.append(text, el('time', 'home-time', ago(t.updated)));
+      b.title = t.title;
+      return b;
+    }), link('All conversations', () => navigate(talks[0].provider))]);
+  }
+
   async function loadDuet() {
     try { duet = await api('/api/duet'); } catch (_) { /* keep what it last said */ }
     drawWork();
@@ -331,7 +354,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     if (n.stream) return () => watch(twRow(n.stream));
     if (n.feed) return () => feedTo(n.src);
     if (n.src === 'tasks' && canSee('tasks')) return () => openTask(Number(n.id.slice(4)));
-    if ((n.src === 'claude' || n.src === 'codex') && canSee('code')) return () => navigate('code');
+    if ((n.src === 'claude' || n.src === 'codex') && canSee('code')) return () => navigate(n.src);
     if (n.src === 'jobs' && canSee('jobs')) return () => navigate('jobs');
     if (n.src === 'brief') return () => openMore(brief.box);
     return null;                                                // Windows tells Lumi nothing to open
@@ -499,8 +522,9 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   hub.append(wait.box, grid, ...row2, more);
   const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
   drawAll();
-  loadDuet(); loadChats(); loadCalendar(); loadBrief();
+  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief();
   every(15000, loadDuet);
+  every(60000, loadTalks);
   every(30000, () => { drawAll(); drawChats(); });                                     // "3 min ago"
   every(300000, loadCalendar);
   timers.push(setInterval(() => { for (const t of clocks.querySelectorAll('[data-ends]')) t.textContent = left(Number(t.dataset.ends)); }, 1000));

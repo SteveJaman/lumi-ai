@@ -10,6 +10,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - **YouTube and Twitch pages** (Apps, or Browse on Home): your subscriptions, playlists, who's live, search, categories,
   past broadcasts and clips, with the player on top and Twitch's own chat beside it. It keeps playing in the corner while
   you use the rest of Lumi. Save, play next, pin, mute and group are Lumi's own lists on this PC.
+- **Live Claude and Codex conversations** on the Code page and Home: the ones from the desktop apps and Lumi's own, under
+  the same ID, as they happen. Codex messages work even while ChatGPT has the conversation open; a session open in Claude can
+  be watched. Projects other than Lumi's are watch-only until you turn them on. `LUMI_DESK_SYNC=0` brings the quick chat
+  pages back (`docs/desktop-sync.md`).
 - Steam deals, new releases and your price watch on Home, and store filters for discount, price and genre.
 - Holiday art on Home from December 1 to January 6. **Usual art** switches back.
 - PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,
