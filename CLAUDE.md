@@ -15,7 +15,7 @@ what a Claude Code session needs to work on the repo cold. Read it fully before 
   `C:/Users/anguy/anaconda3/envs/lumi/python.exe -m pytest tests -q -p no:cacheprovider -rfE`
 - Pre-harness baseline (recorded in `data/tasks/baseline_tests.txt`): **829 passed,
   1 failed**. The harness added `tests/test_harness_*.py` and `tests/test_mode_shapes.py`.
-- Current count (v1.8.0): **4028 passed, 1 skipped, 0 failed** on Windows (with
+- Current count (v1.9.0): **4088 passed, 1 skipped, 0 failed** on Windows (with
   `data/memories/sdk_token.txt` present; in a fresh worktree without it,
   `tests/test_minecraft_governor.py` gives 6 errors, since the file only exists after Lumi has run once).
   Skips are optional installs (`sqlite_vec`, the Minecraft bot's `node_modules`). There are no known failures. Any failure is a regression.
