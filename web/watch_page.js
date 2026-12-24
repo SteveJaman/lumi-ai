@@ -3,6 +3,8 @@
  * this PC's speakers, so they also work for a video playing anywhere else (open it with no video id).
  * Lines are written with textContent. */
 
+import { player } from './media_player.js';
+
 const CSS = `
 .wt { position:fixed; inset:0; z-index:1200; display:flex; flex-direction:column; background:#07090d; color:#fff; }
 .wt-bar { display:flex; gap:10px; align-items:center; padding:10px 14px; min-width:0; }
@@ -35,6 +37,7 @@ function el(tag, cls, text) {
 
 export function openWatch({ api, socket, video = null }) {
   if (open) open();
+  player.stop();                         // one thing plays at a time
   if (!document.getElementById('wt-style')) {
     const s = el('style'); s.id = 'wt-style'; s.textContent = CSS; document.head.appendChild(s);
   }

@@ -4,6 +4,7 @@
 
 const CSS = `
 .stm { max-width:1280px; margin:0 auto; display:grid; gap:26px; }
+.stm, .stm .stm { grid-template-columns:minmax(0, 1fr); } .stm .stm { width:100%; } .stm > .hx-tabs { justify-self:start; max-width:100%; }
 .stm h3 { margin:0; font-size:17px; font-weight:600; }
 .stm button { font-family:inherit; }
 .stm-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -12,6 +13,7 @@ const CSS = `
 #app-shell .stm-top .hx-tabs { display:flex; }
 #app-shell .stm-top .hx-tab { border:0; background:transparent; color:var(--text-dim); font-size:14.5px; font-weight:600; padding:8px 18px; cursor:pointer; } #app-shell .stm-top .hx-tab:hover { color:var(--text); }
 #app-shell .stm-top .hx-tab.on { background:var(--accent-bg); color:var(--text); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.stm-tick { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text); cursor:pointer; } .stm-tick input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
 .stm-field { font:inherit; font-size:14px; color:var(--text); background:var(--bg-elev); border:1px solid var(--border); border-radius:var(--shape-input, 10px); padding:8px 12px; min-width:0; }
 .stm-search { flex:1 1 220px; max-width:340px; }
 .stm-dim { font-size:13.5px; color:var(--text-dim); margin:0; }
@@ -83,6 +85,8 @@ const CSS = `
 @media (max-width:900px) { .stm-cols { grid-template-columns:1fr; } }
 @media (max-width:760px) {
   .stm-grid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 12px; } .stm-search { max-width:none; flex-basis:100%; }
+  #app-shell :is(.stm, .page:has(.stm)) :is(.btn, .hx-tab, .stm-field) { min-height:44px !important; }
+  .stm > .hx-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .stm > .hx-tabs button { flex:none; white-space:nowrap; }
   .stm-hero .in { padding:16px; } .stm-hero .logo { max-height:74px; } .stm-news { grid-template-columns:96px minmax(0, 1fr); } .stm-shelf { grid-auto-columns:78%; }
   .stm-shots, .stm-shots.big { grid-template-columns:repeat(2, 1fr); }
 }
@@ -116,9 +120,23 @@ const ago = (t) => {
 const hours = (h) => (!h ? 'Not played yet' : h < 1 ? `${Math.round(h * 60)} minutes` : `${h >= 10 ? Math.round(h).toLocaleString() : h} hours`);
 const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2v12l11-6z"/></svg>';
 
-let startAt = 0;
-/** The game the page opens on next time (Home's Steam shelf). */
-export function showGame(id) { startAt = id; }
+/* Where the page was: it opens there again. */
+const place = { tab: 'library', open: null, back: [], at: 0, query: '', shelf: '', f: { text: '', sort: 'last', show: 'all', tag: '' }, shop: { off: 0, cents: '', tag: '', mine: false } };
+const SHELVES = [['', 'Everything'], ['specials', 'Deals'], ['new_releases', 'New releases'], ['coming_soon', 'Coming soon'], ['top_sellers', 'Best sellers'], ['played', 'Most played'], ['watching', 'Price watch']];
+/** What the page opens on next: { game }, { store: id }, { shelf }, or { tab }. */
+export function openSteam({ game = 0, store = 0, shelf = null, tab = '' }) {
+  Object.assign(place, { open: game ? { game } : store ? { store } : null, back: [], at: 0, tab: tab || (game ? 'library' : 'store') });
+  if (shelf != null && SHELVES.some(([k]) => k === shelf)) Object.assign(place, { shelf, query: '' });
+}
+const where = () => (place.open?.game ? `game/${place.open.game}` : place.open?.store ? `store/${place.open.store}` : place.tab === 'store' && place.shelf ? place.shelf : place.tab);
+/** The page's address after #/steam/: game/620, store/620, a shelf's name, or a tab's. */
+export function openSteamAt(rest) {
+  if (rest === where()) return;                                  // back to where you were: keep your place in it
+  const [what, id] = rest.split('/'), n = Number(id);
+  if ((what === 'game' || what === 'store') && Number.isInteger(n) && n > 0) openSteam({ [what]: n });
+  else if (what && SHELVES.some(([k]) => k === what)) openSteam({ shelf: what });
+  else if (['library', 'store', 'shots'].includes(what)) openSteam({ tab: what });
+}
 
 export async function renderSteamPage(main, { api, setTeardown }) {
   if (!document.getElementById('stm-style')) {
@@ -140,10 +158,8 @@ export async function renderSteamPage(main, { api, setTeardown }) {
 
   let gone = false, timer = 0, quiet = 0, seq = 0, drawn = '';
   let data = { games: [], playing: null, drives: [] }, all = { games: [], more: {} }, watched = null, shelves = null, feed = null;
-  let tab = 'library', open = startAt ? { game: startAt } : null;                               // open: { game: id } or { store: id } over a tab
-  startAt = 0;
-  const asked = open;
-  const back = [], f = { text: '', sort: 'last', show: 'all', tag: '' };
+  let { tab, open } = place, resume = place.at;                                                 // open: { game: id } or { store: id } over a tab
+  const asked = open, back = place.back, f = place.f, shop = place.shop;
   const say = (t, bad) => {
     clearTimeout(quiet);
     msg.textContent = t || '';
@@ -180,17 +196,27 @@ export async function renderSteamPage(main, { api, setTeardown }) {
   function goBack() {
     const b = back.pop() || { tab, open: null, at: 0 };
     ({ tab, open } = b);
+    resume = b.at;
     show();
-    scroll.scrollTop = b.at;
+    settle();
   }
   function show() {
     seq += 1;
+    Object.assign(place, { tab, open });
+    history.replaceState(null, '', `#/steam/${where()}`);
     for (const b of tabs.children) { b.classList.toggle('on', b.dataset.id === tab); b.setAttribute('aria-selected', String(b.dataset.id === tab)); }
     scroll.scrollTop = 0;
     if (open?.game) return gamePage(open.game);
     if (open?.store) return storePage(open.store);
     return { library: libraryTab, store: storeTab, shots: shotsTab }[tab]();
   }
+  /* Back where you were in the list, once it is long enough to scroll there; your own scroll wins. */
+  function settle() {
+    if (!resume) return;
+    scroll.scrollTop = resume;
+    if (Math.abs(scroll.scrollTop - resume) < 4) resume = 0;
+  }
+  scroll.addEventListener('wheel', () => { resume = 0; }, { passive: true });
   const backRow = () => { const r = el('div', 'stm-row'); r.append(btn('Back', 'btn btn-sm', goBack)); return r; };
   const onKey = (e) => {
     if (e.key === 'Escape' && open && !document.querySelector('dialog[open]') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) goBack();
@@ -224,7 +250,7 @@ export async function renderSteamPage(main, { api, setTeardown }) {
   function price(g) {
     const p = el('span', 'stm-price');
     if (g.was) p.append(el('s', '', g.was));
-    p.append(g.price || 'No price yet');
+    p.append(g.price || (g.soon ? 'Coming soon' : 'No price yet'));
     if (g.off) p.append(el('i', '', `-${g.off}%`));
     return p;
   }
@@ -233,6 +259,9 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     b.append(g.image ? pic(g.image) : el('div', 'none'));
     d.append(el('b', '', g.name), price(g));
     if (g.players) d.append(el('p', '', `${g.players.toLocaleString()} at today’s busiest`));
+    else if (g.soon) d.append(el('p', '', g.date ? `Coming ${day(g.date)}` : 'Coming soon'));
+    else if (g.off && g.ends) d.append(el('p', '', `Sale ends ${day(g.ends)}`));
+    else if (place.shelf === 'new_releases' && g.date) d.append(el('p', '', `Out ${day(g.date)}`));
     if (g.drop) d.append(el('p', '', `${g.drop} cheaper than when you added it`));
     const mine = games().find((x) => x.id === g.id);
     if (mine) d.append(el('p', '', mine.drive ? 'Installed' : 'You’ve played it'));
@@ -454,7 +483,10 @@ export async function renderSteamPage(main, { api, setTeardown }) {
   }
 
   // ── the store ──
-  let query = '';
+  let query = place.query;
+  const fits = (g) => (!shop.off || g.off >= shop.off) && (!shop.tag || (g.tags || []).includes(shop.tag)) && (!shop.mine || !games().some((x) => x.id === g.id))
+    && (shop.cents === '' || (shop.cents === 'free' ? g.price === 'Free' : g.price === 'Free' || (g.cents != null && g.cents <= Number(shop.cents))));
+  const filtered = () => shop.off || shop.cents !== '' || shop.tag || shop.mine;
   async function storeTab() {
     const mine = seq, find = el('form', 'stm-row'), q = el('input', 'stm-field stm-search'), box = el('div', 'stm');
     q.type = 'search';
@@ -462,11 +494,54 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     q.value = query;
     q.setAttribute('aria-label', 'Search the Steam store');
     find.append(q, el('button', 'btn', 'Search'));
-    find.addEventListener('submit', (e) => { e.preventDefault(); query = q.value.trim(); fill(); });
-    q.addEventListener('input', () => { if (!q.value && query) { query = ''; fill(); } });
-    root.replaceChildren(find, box);
+    find.addEventListener('submit', (e) => { e.preventDefault(); query = place.query = q.value.trim(); fill(); });
+    q.addEventListener('input', () => { if (!q.value && query) { query = place.query = ''; fill(); } });
+    const parts = el('div', 'hx-tabs'), bar = el('div', 'stm-row');
+    parts.setAttribute('role', 'group');
+    parts.setAttribute('aria-label', 'Part of the store');
+    const mark = () => { for (const b of parts.children) { b.classList.toggle('on', b.dataset.id === place.shelf); b.setAttribute('aria-pressed', String(b.dataset.id === place.shelf)); } };
+    parts.append(...SHELVES.map(([k, name]) => { const b = btn(name, 'hx-tab', () => { place.shelf = k; query = place.query = q.value = ''; history.replaceState(null, '', `#/steam/${k || 'store'}`); mark(); fill(); }); b.dataset.id = k; return b; }));
+    mark();
+    root.replaceChildren(find, parts, bar, box);
+    function filters() {
+      const pick = (label, opts, value, set) => {
+        const s = el('select', 'stm-field');
+        s.setAttribute('aria-label', label);
+        s.append(...opts.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+        s.value = value;
+        s.addEventListener('change', () => { set(s.value); draw(); });
+        return s;
+      };
+      const tags = [...new Set((shelves || []).flatMap((s) => s.items.flatMap((g) => g.tags || [])))].sort();
+      if (tags.length && shop.tag && !tags.includes(shop.tag)) shop.tag = '';
+      const tick = el('label', 'stm-tick'), box1 = el('input');
+      box1.type = 'checkbox';
+      box1.checked = shop.mine;
+      box1.addEventListener('change', () => { shop.mine = box1.checked; draw(); });
+      tick.append(box1, 'Hide games I’ve played or installed');
+      bar.replaceChildren(pick('Discount', [['0', 'Any discount'], ['25', '25% off or more'], ['50', '50% off or more'], ['75', '75% off or more']], String(shop.off), (v) => { shop.off = Number(v); }),
+        pick('Price', [['', 'Any price'], ['free', 'Free'], ['1000', 'Up to $10'], ['2000', 'Up to $20'], ['4000', 'Up to $40']], shop.cents, (v) => { shop.cents = v; }),
+        ...(tags.length ? [pick('Genre', [['', 'Any genre'], ...tags.map((t) => [t, t])], shop.tag, (v) => { shop.tag = v; })] : []), tick, el('p', 'stm-dim push', 'US prices, in US dollars'));
+    }
+    function draw() {
+      const on = place.shelf, all = [...(watched?.length || on === 'watching' ? [{ key: 'watching', title: 'Your price watch', items: watched || [] }] : []), ...(shelves || [])].filter((x) => !on || x.key === on);
+      const out = all.map((x) => ({ ...x, items: x.items.filter(fits) })).filter((x) => x.items.length).map((x) => {
+        const shelf = el('div', on ? 'stm-shop' : 'stm-shelf');
+        shelf.append(...x.items.map(shopCard));
+        return part(x.title, shelf);
+      });
+      if (!out.length) {
+        const r = el('div', 'stm-row');
+        r.append(el('p', 'stm-msg', filtered() ? 'Nothing here fits those filters.' : on === 'watching' ? 'You’re not watching any prices. Open a game and press Watch the price.' : 'Steam lists nothing here right now.'));
+        if (filtered()) r.append(btn('Clear the filters', 'btn btn-sm', () => { Object.assign(shop, { off: 0, cents: '', tag: '', mine: false }); filters(); draw(); }));
+        out.push(r);
+      }
+      box.replaceChildren(...out);
+      settle();
+    }
     async function fill() {
       const text = query, still = () => mine === seq && text === query;
+      bar.hidden = !!text;
       box.replaceChildren(wait());
       try {
         if (text) {
@@ -480,11 +555,8 @@ export async function renderSteamPage(main, { api, setTeardown }) {
         shelves = s;
         watched = w;
         if (!still()) return;
-        box.replaceChildren(...[...(w.length ? [{ title: 'Your price watch', items: w }] : []), ...s].map((x) => {
-          const shelf = el('div', 'stm-shelf');
-          shelf.append(...x.items.map(shopCard));
-          return part(x.title, shelf);
-        }));
+        filters();
+        draw();
       } catch (e) { if (still()) box.replaceChildren(oops(e, fill)); }
     }
     fill();
@@ -572,11 +644,12 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     if (document.visibilityState === 'visible') { try { await load(); } catch { /* next time */ } }
     if (!gone) timer = setTimeout(tick, 6000);
   }
-  setTeardown(() => { gone = true; seq += 1; clearTimeout(timer); clearTimeout(quiet); document.removeEventListener('keydown', onKey); });
+  setTeardown(() => { place.at = scroll.scrollTop || resume; gone = true; seq += 1; clearTimeout(timer); clearTimeout(quiet); document.removeEventListener('keydown', onKey); });
 
   root.append(wait());
   try { if (!(await load())) return; } catch (e) { root.replaceChildren(el('p', 'stm-msg err', e.message)); return; }
   show();
+  settle();
   timer = setTimeout(tick, 6000);
-  try { all = (await look('list=all')).items; if (!gone && tab === 'library' && open === (open && asked)) show(); } catch { /* the installed games still show */ }
+  try { all = (await look('list=all')).items; if (!gone && tab === 'library' && open === (open && asked)) { resume = resume || scroll.scrollTop; show(); settle(); } } catch { /* the installed games still show */ }
 }

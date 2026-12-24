@@ -26,8 +26,27 @@ const BANNERS = {
 
 /** Home's art follows the chat's Lumi / Duo / Lux switch. */
 export function setHomeArt(head, mode) {
-  BANNERS.dashboard = HOME[mode] || 'home-night.webp';
-  if (head) { head.dataset.art = HOME[mode] ? mode : 'lumi'; dress(head, BANNERS.dashboard); }
+  const holiday = holidayOn();
+  BANNERS.dashboard = holiday ? HOLIDAY : HOME[mode] || 'home-night.webp';
+  if (head) { head.dataset.art = holiday ? 'holiday' : HOME[mode] ? mode : 'lumi'; dress(head, BANNERS.dashboard); }
+}
+
+/* The holiday art: offered from December through January 6, on until you pick your usual art. */
+const HOLIDAY = 'holiday-duo.webp', ART_KEY = 'lumi-home-holiday-art';
+const inSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+function holidayOn() {
+  try { return inSeason() && localStorage.getItem(ART_KEY) !== '0'; } catch (_) { return inSeason(); }
+}
+/** Home's button that swaps the holiday art and the usual art; hidden out of season. */
+export function holidayButton(b, changed) {
+  b.hidden = !inSeason();
+  const label = () => { b.textContent = holidayOn() ? 'Usual art' : 'Holiday art'; };
+  label();
+  b.addEventListener('click', () => {
+    try { localStorage.setItem(ART_KEY, holidayOn() ? '0' : '1'); } catch (_) { return; }
+    label();
+    changed();
+  });
 }
 
 /** Give the page header an art banner. Safe to call again: it only adds once per header. */

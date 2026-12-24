@@ -211,6 +211,7 @@ data/tasks/claude_recap.json
 data/tasks/github.json
 data/tasks/holodex.json
 data/tasks/home_channels.json
+data/tasks/watch.json
 data/tasks/steam_names.json
 data/tasks/steam_watch.json
 data/tasks/shelf/

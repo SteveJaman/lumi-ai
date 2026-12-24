@@ -133,6 +133,33 @@ def test_store_and_news_are_cleaned(home, monkeypatch):
     assert n["image"] == "https://clan.akamai.steamstatic.com/images/1/a.png"
 
 
+def test_store_shelves_take_one_request_for_details_and_never_guess(home, monkeypatch):
+    asked = []
+    card = lambda i, **k: {"id": i, "type": 0, "name": f"G{i}", "currency": "USD", **k}
+    front = {"specials": {"items": [card(1, discounted=True, discount_percent=50, original_price=1000, final_price=500)]},
+             "new_releases": {"items": [card(2, final_price=0), card(3, final_price=900)]}, "coming_soon": {"items": [card(4, final_price=0)]}}
+
+    def get(url):
+        if "featured" in url:
+            return front
+        raise OSError
+    monkeypatch.setattr(steam, "_get", get)
+    monkeypatch.setattr(steam, "store_items", lambda ids: asked.append(list(ids)) or [
+        {"appid": 1, "name": "G1", "tagids": [19], "best_purchase_option": {"final_price_in_cents": "500", "original_price_in_cents": "1000", "discount_pct": 50,
+                                                                              "active_discounts": [{"discount_end_date": 99}]}},
+        {"appid": 3, "name": "G3", "content_descriptorids": [3]},
+        {"appid": 4, "name": "G4", "release": {"is_coming_soon": True, "steam_release_date": 77}}])
+    monkeypatch.setattr(steam, "_tag_names", lambda: {19: "Action"})
+    got = {s["key"]: s["items"] for s in steam.shelves()}
+    assert list(got) == ["specials", "new_releases", "coming_soon"] and asked == [[1, 2, 3, 4]]
+    deal = got["specials"][0]
+    assert (deal["price"], deal["was"], deal["ends"], deal["tags"], deal["cents"]) == ("$5.00", "$10.00", 99, ["Action"], 500)
+    assert [g["id"] for g in got["new_releases"]] == [2] and got["new_releases"][0]["price"] == ""     # adult-only left out; no price isn't "Free"
+    assert got["coming_soon"][0]["soon"] and got["coming_soon"][0]["price"] == ""
+    monkeypatch.setattr(steam, "store_items", lambda ids: (_ for _ in ()).throw(OSError()))
+    assert steam.shelves()[0]["items"][0]["price"] == "$5.00"                                          # the front page's own price still shows
+
+
 def test_no_network_is_said_plainly(home):
     assert "didn't answer" in steam.command("price hades")
 

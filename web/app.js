@@ -31,7 +31,9 @@ import { renderInstantControlSettings } from './instant_control_page.js';
 import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage, openTaskAt } from './tasks_page.js';
 import { renderPcPage } from './pc_page.js';
-import { renderSteamPage } from './steam_page.js';
+import { openSteamAt, renderSteamPage } from './steam_page.js';
+import { player, setupPlayer } from './media_player.js';
+import { renderWatchBrowse } from './watch_browse.js';
 import * as places from './places.js';
 import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
 import * as chatRail from './chat_rail.js';
@@ -207,6 +209,8 @@ const ICONS = {
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
   cursor:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 7.5-6 1.8L10 18z"/><path d="M13 13l5 6"/></svg>',
+  youtube:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3.5"/><path d="M10.2 9.3v5.4l4.6-2.7z"/></svg>',
+  twitch:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M11 8.5v4M15.5 8.5v4"/></svg>',
   steam:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><circle cx="15.5" cy="8.5" r="1.6"/><circle cx="7.5" cy="17" r="3"/><path d="M10.2 15.6l3-3"/></svg>',
   globe:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>',
   voice:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>',
@@ -254,6 +258,7 @@ async function checkAuth() {
 }
 
 async function doLogout() {
+  player.stop();
   try { await api('/auth/logout', { method: 'POST' }); } catch {}
   location.href = '/login';
 }
@@ -284,6 +289,8 @@ const NAV = [
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
+  { id: 'youtube',      label: 'YouTube',      icon: 'youtube',   hostOnly: true, app: 'videos' },
+  { id: 'twitch',       label: 'Twitch',       icon: 'twitch',    hostOnly: true, app: 'videos' },
   { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
   { id: 'personas',     label: 'Characters',   icon: 'personas',  hostOnly: true, desc: 'Lumi, Lux and your own characters: who’s in the chat, their profiles and their voices.' },
   { id: 'stream',       label: 'Stream',       icon: 'stream',    hostOnly: true, feature: 'stream' },
@@ -304,7 +311,7 @@ const NAV = [
  * links keep working. Hotkeys and Instant control are Settings tabs with their own routes: they
  * stay out of the strip (STRIP_HIDDEN) and light Settings. Personas is owned by Studio. */
 const PRIMARY_OWNS = {
-  dashboard: ['dashboard', 'steam'],
+  dashboard: ['dashboard', 'steam', 'youtube', 'twitch'],
   chat:      ['chat', 'projects'],
   workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code'],
   games:     ['games'],
@@ -314,7 +321,7 @@ const PRIMARY_OWNS = {
 const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
 // The strip names a destination's own page by what it holds, not by the destination again.
 const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
-const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects', 'steam'];   // projects open from the sidebar's own list
+const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects', 'steam', 'youtube', 'twitch'];   // projects open from the sidebar's own list
 // A secondary page the open sidebar already reaches: one of its destinations is visible here.
 let _lastPrimary = 'chat';
 
@@ -412,6 +419,7 @@ function showShell() {
   registerPages();
   renderNav();
   mountShell();
+  if (canSee('youtube')) setupPlayer({ api, navigate });
 
   navigate(state.view, true);
   startStatusPolling();
@@ -468,8 +476,9 @@ function setNavDrawer(open) {
   NAV_DRAWER.addEventListener('change', (e) => { if (!e.matches) setNavDrawer(false); });
 })();
 
-function viewFromHash() {
-  let id = (location.hash || '').replace(/^#\/?/, '');
+function viewFromHash(deep = true) {
+  let [id, ...rest] = (location.hash || '').replace(/^#\/?/, '').split('/');
+  if (deep && id === 'steam' && rest.length) openSteamAt(rest.join('/'));           // #/steam/game/620, #/steam/specials
   id = movedPage(id);
   return visibleNav().some(n => n.id === id) ? id : 'dashboard';      // no page in the address: Home
 }
@@ -495,10 +504,11 @@ function navigate(view, replace = false) {
   render();
 }
 
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (e) => {
   const old = Object.hasOwn(MOVED, location.hash.replace(/^#\/?/, ''));   // its page may be open already, on another tab
-  const view = viewFromHash();
-  if (old || view !== state.view) navigate(view, true);
+  const deep = new URL(e.newURL).hash.startsWith('#/steam/');            // the Steam page writes its own place there itself
+  const view = viewFromHash(deep);
+  if (old || view !== state.view || deep) navigate(view, true);
   if (old) history.replaceState(null, '', `#/${view}`);
 });
 
@@ -1200,6 +1210,8 @@ function render() {
     case 'browser':      return renderBrowserPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'tasks':        return renderTasksPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'pc':           return renderPcPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
+    case 'youtube':
+    case 'twitch':       return renderWatchBrowse(main, { site: state.view, api, navigate, setTeardown: fn => { _pageTeardown = fn; } });
     case 'steam':        return renderSteamPage(main, { api, setTeardown: fn => { _pageTeardown = fn; } });
     case 'models':       return renderModels(main);
     case 'integrations': return renderIntegrations(main);
@@ -2986,8 +2998,8 @@ async function renderDashboard(main) {
           <button class="btn dashboard-chat" type="button" id="dash-chat">Open chat</button>
           <button class="btn" type="button" id="dash-task">New task</button>
           <button class="btn" type="button" id="dash-office">Office</button>
+        <div class="dash-tools"><button class="btn btn-sm" type="button" id="dash-art" hidden></button><button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button></div>
         </div>
-        <button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button>
       </div>
       <div class="page-scroll" id="dash-scroll">
         <div class="cast" id="dash-cast" role="list" aria-label="Who is in the chat"></div>
@@ -3009,6 +3021,7 @@ async function renderDashboard(main) {
     greetWho(state.status);
   }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
+  shell.holidayButton($('#dash-art'), () => shell.setHomeArt(main.querySelector('.dashboard-page > .page-header'), state.status?.chat_mode));
   drawCast();
   // Home's cards (web/home_summary.js); #dash-cast and #dash-activity move into them
   if (_home) _home.teardown();

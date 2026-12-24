@@ -230,12 +230,16 @@ def _from_page(cid: str) -> List[Dict[str, Any]]:
     return out
 
 
-def _videos(cid: str) -> List[Dict[str, Any]]:
+def _all_videos(cid: str) -> List[Dict[str, Any]]:
     """A channel's newest videos: its feed (exact times), else its Videos page. The feed often answers 503."""
     try:
-        return _from_feed(cid)[:PER_CHANNEL]
+        return _from_feed(cid)
     except Exception:
-        return _from_page(cid)[:PER_CHANNEL]
+        return _from_page(cid)
+
+
+def _videos(cid: str) -> List[Dict[str, Any]]:
+    return _all_videos(cid)[:PER_CHANNEL]
 
 
 def _youtube_live(cid: str) -> Optional[Dict[str, Any]]:
@@ -256,7 +260,7 @@ def _twitch_live(login: str) -> bool:
     return status == 200
 
 
-def snapshot() -> Dict[str, Any]:
+def snapshot(shown: int = SHOWN) -> Dict[str, Any]:
     """Your channels with what's live and new. Channels that didn't answer are named in `quiet`."""
     from modules import follows
     data = load()
@@ -280,8 +284,8 @@ def snapshot() -> Dict[str, Any]:
         if new is None:
             quiet.append(c["name"])
         if now:
-            live.append({**now, "channel": c["name"], "live": True})
-        videos += [{**v, "channel": c["name"], "live": False} for v in new or [] if not now or v["id"] != now["id"]]
+            live.append({**now, "channel": c["name"], "cid": c["id"], "live": True})
+        videos += [{**v, "channel": c["name"], "cid": c["id"], "live": False} for v in new or [] if not now or v["id"] != now["id"]]
     if known["youtube"]:
         live += [v for v in mine["youtube"].videos if v["live"]]
         videos += [v for v in mine["youtube"].videos if not v["live"]]
@@ -289,7 +293,7 @@ def snapshot() -> Dict[str, Any]:
     channels = [{**c, "live": got["t", c["id"]]} for c in data["twitch"]]
     streams = sorted(mine["twitch"].live if known["twitch"] else [], key=lambda s: -s["viewers"])
     quiet_t = [c["name"] for c in channels if c["live"] is None]
-    return {"youtube": {"channels": data["youtube"], "videos": (live + videos)[:max(SHOWN, len(live))], "quiet": quiet},
+    return {"youtube": {"channels": data["youtube"], "videos": (live + videos)[:max(shown, len(live))], "quiet": quiet},
             "alerts": data["alerts"], "accounts": {site: a.status() for site, a in mine.items()},
             "twitch": {"streams": streams, "channels": sorted(channels, key=lambda c: not c["live"]), "quiet": quiet_t}}
 
@@ -305,11 +309,11 @@ def register(router, server) -> None:
             return _json_error(401, "Not logged in.")
         return None if server._is_local(request) else _json_error(403, "Your channels are only shown on this PC.")
 
-    async def answer():
-        return web.json_response(await asyncio.to_thread(snapshot), headers={"Cache-Control": "no-store"})
+    async def answer(shown=SHOWN):
+        return web.json_response(await asyncio.to_thread(snapshot, shown), headers={"Cache-Control": "no-store"})
 
     async def show(request):
-        return gate(request) or await answer()
+        return gate(request) or await answer(100 if request.query.get("all") == "1" else SHOWN)
 
     async def change(request):
         err = gate(request)
@@ -325,7 +329,7 @@ def register(router, server) -> None:
         ok, why = server._require_csrf(request, body)
         if not ok:
             return _json_error(403, why)
-        from modules import follows
+        from modules import follows, watch
         site, channel, do = str(body.get("site") or ""), str(body.get("channel") or ""), str(body.get("do") or "")
         account = {"youtube": follows.youtube, "twitch": follows.twitch}.get(site)
         try:
@@ -338,6 +342,7 @@ def register(router, server) -> None:
             elif do == "sign_out" and account:
                 await asyncio.to_thread((account.account if site == "youtube" else account).disconnect)
                 account.clear()
+                watch.clear()
             elif do == "client" and site == "twitch":
                 await asyncio.to_thread(account.set_client, channel)
             elif do == "sign_in" and site == "twitch":

@@ -63,7 +63,7 @@ def _jobs():
 
 APPS: Tuple[App, ...] = (
     App("steam", "Steam", "Your games, hours, news and prices. She knows what you're playing.", _steam, ("steam",)),
-    App("videos", "YouTube and Twitch", "On Home: who is live and what's new on the channels you add.", lambda: True),
+    App("videos", "YouTube and Twitch", "Who is live and what's new, on Home and on pages of their own.", lambda: True),
     App("minecraft", "Minecraft", "Her game agent plays in your world.", _minecraft),
     App("karaoke", "Karaoke", "Songs in her voice with lyrics that light up.", _karaoke),
     App("streaming", "Stream chat", "She reads your Twitch or YouTube chat and answers it.", _streaming),

@@ -8,7 +8,8 @@
  * A percentage shows only for a job that reports one or a team with a written plan; a run that only counts its
  * steps shows the step. A paired device gets the chats: the rest is on the PC running Lumi. */
 
-import { mountFeeds, mountSteam, play } from './home_shelves.js';
+import { mountFeeds, mountSteam, twRow, ytRow } from './home_shelves.js';
+import { watch } from './media_player.js';
 import { openTaskAt } from './tasks_page.js';
 import { appOn } from './optional_apps.js';
 
@@ -166,8 +167,9 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   let chatRows = null, chatError = '';
   async function loadChats() {
     try {
-      const r = await api(isLocal ? '/api/chats/recent' : '/api/chats');
-      chatRows = isLocal ? r.chats : [...r.chats].sort((a, b) => b.updated - a.updated).slice(0, 3);
+      // A Lumi started before /api/chats/recent existed answers 404: the titles then. Any other refusal is said as it is.
+      const r = await (isLocal ? api('/api/chats/recent').catch((e) => { if (e.status === 404) return api('/api/chats').then((x) => ({ ...x, titles: true })); throw e; }) : api('/api/chats').then((x) => ({ ...x, titles: true })));
+      chatRows = !r.titles ? r.chats : [...r.chats].sort((a, b) => b.updated - a.updated).slice(0, 3);
       chatError = '';
     } catch (e) { chatError = e.message || 'Your chats didn’t load.'; }
     drawChats();
@@ -180,10 +182,10 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   }
   function drawChats() {
     paintChats([chatRows, chatError, chatRows && chatRows.map((c) => ago(c.updated))], () => {
-      if (chatError) return [el('p', 'home-sub', chatError)];
+      if (chatError && !chatRows) return [el('p', 'home-sub', chatError), button('Try again', 'btn btn-sm', loadChats, 'again')];
       if (!chatRows) return [el('p', 'home-sub', 'Loading…')];
       if (!chatRows.length) return [el('p', 'home-sub', 'No chats yet. Say hello and it will show here.')];
-      return chatRows.map((c) => {
+      const rows = chatRows.map((c) => {
         const b = button('', 'home-row', () => chats.openChat(c.id), `chat${c.id}`), faces = el('span', 'home-faces'), text = el('span', 'home-text');
         const who = c.members.length ? c.members : [{ id: 'lumi', name: 'Lumi' }];
         faces.append(...who.slice(0, 2).map(face));
@@ -193,6 +195,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
         b.title = c.title;
         return b;
       });
+      return chatError ? [...rows, el('p', 'home-sub', `${chatError} These are from before.`)] : rows;
     });
   }
   on(sock, 'chats_update', () => setTimeout(loadChats, 250));
@@ -234,12 +237,12 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   function drawWork() {
     const list = jobs(snap, duet), res = snap && !snap.current && snap.result && snap.result.time > dismissed ? snap.result : null;
     const past = [...((duet && duet.tasks) || []), ...((duet && duet.chat_runs) || [])].filter((t) => t.finished && !LIVE.includes(t.status))
-      .sort((a, b) => b.finished - a.finished).slice(0, 2);
+      .sort((a, b) => b.finished - a.finished).slice(0, 1);
     const off = duet && duet.enabled === false;
     paintWork([list, res, list.length || res ? 0 : past, approvals.length, connected, off, Math.floor(Date.now() / 60000)], () => [
       connected ? null : el('p', 'home-sub', 'Not connected to Lumi. This fills in when she’s back.'),
-      ...list.slice(0, 3).map((j, i) => jobView(j, i === 0)),
-      list.length > 3 ? el('p', 'home-sub', `${list.length - 3} more running or waiting.`) : null,
+      ...list.slice(0, 2).map((j, i) => jobView(j, i === 0)),
+      list.length > 2 ? el('p', 'home-sub', `${list.length - 2} more running or waiting.`) : null,
       ...(res ? result(res) : []),
       ...(list.length || res ? [] : idle(past, off)),
     ]);
@@ -324,8 +327,8 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   news.head.append(link('See all', () => showAll()));
   const mirror = () => (!snap ? '' : snap.os_notifications == null ? 'off' : 'on');
   function where(n) {
-    if (n.video) return n.video.embed === false ? () => feedTo('youtube') : () => play('youtube', n.video.id, n.video.title);
-    if (n.stream) return () => play('twitch', n.stream.id, n.stream.title || n.stream.name);
+    if (n.video) return () => watch(ytRow(n.video));
+    if (n.stream) return () => watch(twRow(n.stream));
     if (n.feed) return () => feedTo(n.src);
     if (n.src === 'tasks' && canSee('tasks')) return () => openTask(Number(n.id.slice(4)));
     if ((n.src === 'claude' || n.src === 'codex') && canSee('code')) return () => navigate('code');
@@ -350,8 +353,8 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     : 'Discord and other Windows apps: off. To show them here, set LUMI_MIRROR_NOTIFICATIONS=1 in .env and restart Lumi. They stay on this PC, in memory only.');
   function drawNews() {
     const list = notifications(snap, feeds);
-    paintNews([list.slice(0, 4), mirror(), connected, Math.floor(Date.now() / 60000)], () => [
-      ...list.slice(0, 4).map((n) => noteRow(n)),
+    paintNews([list.slice(0, 3), mirror(), connected, Math.floor(Date.now() / 60000)], () => [
+      ...list.slice(0, 3).map((n) => noteRow(n)),
       list.length ? null : el('p', 'home-calm', snap ? 'You’re all caught up.' : 'Waiting for the activity feed…'),
       mirror() === 'off' ? button('Discord and Windows alerts are off', 'home-link', () => showAll(), 'mirror') : null,
     ]);
@@ -474,7 +477,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   let stopSteam = null, feed = null;
   const row2 = [];
   if (appOn('videos') || appOn('holodex')) {
-    const c = card('Your feeds', 'is-feeds');
+    const c = card('Watch', 'is-feeds');
     row2.push(c.box);
     feed = mountFeeds(c, { api, navigate, socket, openHolodex: () => openMore('.hx'), onData: (d) => { feeds = d; drawNews(); } });
   }
@@ -489,7 +492,10 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     hub.querySelector('.is-feeds').scrollIntoView({ block: 'center' });
   }
 
-  grid.append(work.box, news.box, talk.box, today.box);
+  const main = el('div', 'home-col'), aside = el('div', 'home-col');
+  main.append(work.box, talk.box);
+  aside.append(news.box, today.box);
+  grid.append(main, aside);
   hub.append(wait.box, grid, ...row2, more);
   const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
   drawAll();

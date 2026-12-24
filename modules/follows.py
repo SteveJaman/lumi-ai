@@ -155,7 +155,7 @@ class YouTube:
     def _load_recent(self) -> None:
         def one(sub):
             items = self.account.get("playlistItems", part="contentDetails", playlistId="UU" + sub["id"][2:], maxResults=3).get("items") or []
-            return [{"id": str(d.get("videoId") or ""), "channel": sub["name"], "at": str(d.get("videoPublishedAt") or "")[:25]}
+            return [{"id": str(d.get("videoId") or ""), "channel": sub["name"], "cid": sub["id"], "at": str(d.get("videoPublishedAt") or "")[:25]}
                     for d in (i.get("contentDetails") or {} for i in items)]
         with ThreadPoolExecutor(max_workers=8) as pool:
             rows = [r for group in pool.map(one, self.subs) for r in group]
@@ -170,8 +170,8 @@ class YouTube:
                 r = by.get(v.get("id"))
                 if not r or state == "upcoming" or (state != "live" and _seconds((v.get("contentDetails") or {}).get("duration")) <= 60):
                     continue                          # planned streams and Shorts
-                out.append({"id": r["id"], "title": str(s.get("title") or "")[:200], "at": r["at"], "channel": r["channel"],
-                            "live": state == "live", "embed": (v.get("status") or {}).get("embeddable") is not False})
+                out.append({"id": r["id"], "title": str(s.get("title") or "")[:200], "at": r["at"], "channel": r["channel"], "cid": r["cid"],
+                            "secs": _seconds((v.get("contentDetails") or {}).get("duration")), "live": state == "live", "embed": (v.get("status") or {}).get("embeddable") is not False})
         self.videos = sorted(sorted(out, key=lambda v: v["at"], reverse=True), key=lambda v: not v["live"])
 
     def status(self) -> Dict[str, Any]:
@@ -299,6 +299,8 @@ class Twitch:
                 raise ProviderError("Twitch didn't answer.")
             if r.status_code != 401:
                 break
+        if r.status_code == 429:
+            raise ProviderError("Twitch is limiting requests. Try again in a minute.")
         raise ProviderError(f"Twitch returned an error ({r.status_code}).")
 
     def pages(self, what: str, limit: int):
@@ -390,14 +392,15 @@ alerts = Alerts()
 
 
 def check() -> None:
-    from modules import holodex, optional_apps
+    from modules import holodex, optional_apps, watch
     if not optional_apps.is_on("videos"):
         return
+    quiet = {site: watch.muted(site) for site in ("twitch", "youtube")}
     twitch.refresh()
-    alerts.look("Twitch", twitch, [{"key": f"tw-{s['id']}-{s['since']}", "name": s["name"], "title": s["title"]} for s in twitch.live])
+    alerts.look("Twitch", twitch, [{"key": f"tw-{s['id']}-{s['since']}", "name": s["name"], "title": s["title"]} for s in twitch.live if s["id"] not in quiet["twitch"]])
     youtube.refresh()
     alerts.look("YouTube", youtube, [{"key": f"yt-{v['id']}", "name": v["channel"], "title": v["title"]} for v in youtube.videos
-                                     if v["live"] and v["id"] not in holodex._announced])      # Holodex told you already
+                                     if v["live"] and v.get("cid") not in quiet["youtube"] and v["id"] not in holodex._announced])      # Holodex told you already
 
 
 _monitor: Optional[threading.Thread] = None

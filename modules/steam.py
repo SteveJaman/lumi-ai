@@ -582,7 +582,7 @@ def _plain(html_text: Any, limit: int = 4000) -> str:
 def store_items(ids: List[int]) -> List[Dict[str, Any]]:
     """Names, tags, review scores, artwork and prices for up to 50 games in one public request."""
     q = {"ids": [{"appid": int(i)} for i in ids[:50]], "context": {"language": "english", "country_code": "US"},
-         "data_request": {"include_reviews": True, "include_basic_info": True, "include_assets": True, "include_tag_count": 6}}
+         "data_request": {"include_reviews": True, "include_basic_info": True, "include_assets": True, "include_release": True, "include_tag_count": 6}}
     d = _get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + urllib.parse.quote(json.dumps(q)))
     return [i for i in (d.get("response") or {}).get("store_items") or [] if i.get("name")]
 
@@ -596,28 +596,50 @@ def _asset(item: Dict[str, Any], kind: str) -> str:
 def _store_card(i: Dict[str, Any]) -> Dict[str, Any]:
     p = i.get("best_purchase_option") or {}
     final, first = p.get("final_price_in_cents"), p.get("original_price_in_cents")
+    ends = [_int(x.get("discount_end_date")) for x in p.get("active_discounts") or [] if isinstance(x, dict)]
+    out = i.get("release") or {}
     return {"id": _int(i.get("appid")), "name": _clean(i.get("name")), "image": _asset(i, "header"),
+            "ends": min([e for e in ends if e], default=0), "date": _int(out.get("steam_release_date")), "soon": out.get("is_coming_soon") is True,
+            "adult": 3 in (i.get("content_descriptorids") or []),              # Steam's own "adult only" mark
+            "tagids": [_int(t) for t in i.get("tagids") or []][:6],
             "price": "Free" if i.get("is_free") else _money(final) if final is not None else "", "cents": _int(final) if final is not None else None,
             "was": _money(first) if first else "", "off": _int(p.get("discount_pct"))}
 
 
 def shelves() -> List[Dict[str, Any]]:
-    """The store's front page: deals, best sellers, new, coming soon, and what most people play."""
+    """The store's front page: deals, new, coming soon, best sellers, and what most people play. Prices, tags and
+    dates come from one more request for all of them together (adult-only games are left out); without it the front page's own prices are shown."""
     d = _public("https://store.steampowered.com/api/featuredcategories?cc=us&l=english")
     out = []
-    for key, title in (("specials", "Deals"), ("top_sellers", "Best sellers"), ("new_releases", "New releases"), ("coming_soon", "Coming soon")):
+    for key, title in (("specials", "Deals"), ("new_releases", "New releases"), ("coming_soon", "Coming soon"), ("top_sellers", "Best sellers")):
         found = [_featured(i) for i in (d.get(key) or {}).get("items") or [] if not i.get("type")]
         if found:
-            out.append({"key": key, "title": title, "items": list({g["id"]: g for g in found}.values())[:16]})
+            out.append({"key": key, "title": title, "items": list({g["id"]: g for g in found}.values())[:30]})
     try:
         ranks = _get("https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/")["response"]["ranks"][:12]
         cards = {c["id"]: c for c in map(_store_card, store_items([r["appid"] for r in ranks]))}
         top = [{**cards[r["appid"]], "players": _int(r.get("peak_in_game"))} for r in ranks if r["appid"] in cards]
         if top:
-            out.insert(1, {"key": "played", "title": "Most played", "items": top})
+            out.append({"key": "played", "title": "Most played", "items": top})
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    ids, more, names = list(dict.fromkeys(g["id"] for s in out for g in s["items"])), {}, {}
+    try:
+        for n in range(0, len(ids), 50):
+            more.update({c["id"]: c for c in map(_store_card, store_items(ids[n:n + 50]))})
+        names = _tag_names()
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    for s in out:
+        for g in s["items"]:
+            g.update({k: v for k, v in more.get(g["id"], {}).items() if k not in ("id", "name", "image")})
+            g["tags"] = [names[t] for t in g.pop("tagids", []) if t in names]
+        s["items"] = [g for g in s["items"] if not g.pop("adult", False)][:16]
     return out
+
+
+def _tag_names() -> Dict[int, str]:
+    return {t["tagid"]: t["name"] for t in _get("https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english")["response"]["tags"]}
 
 
 def store_page(appid: int) -> Dict[str, Any]:
@@ -636,7 +658,7 @@ def store_page(appid: int) -> Dict[str, Any]:
     with ThreadPoolExecutor(3) as pool:
         item = pool.submit(quiet, lambda: store_items([appid])[0], {})
         players = pool.submit(quiet, lambda: _get(f"https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid={appid}")["response"]["player_count"], None)
-        tags = pool.submit(quiet, lambda: {t["tagid"]: t["name"] for t in _get("https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english")["response"]["tags"]}, {})
+        tags = pool.submit(quiet, _tag_names, {})
         item, players, tags = item.result(), players.result(), tags.result()
     p, need = g.get("price_overview") or {}, g.get("pc_requirements") if isinstance(g.get("pc_requirements"), dict) else {}
     seen = ((item.get("reviews") or {}).get("summary_filtered") or {})
@@ -737,7 +759,9 @@ def feed() -> List[Dict[str, Any]]:
 
 def _featured(i: Dict[str, Any]) -> Dict[str, Any]:
     cur = str(i.get("currency") or "USD")
-    return {"id": _int(i.get("id")), "name": str(i.get("name") or "")[:120], "price": _money(i.get("final_price"), cur),
+    known = bool(_int(i.get("final_price")) or _int(i.get("original_price")))        # 0 with no first price: free, or not on sale yet
+    return {"id": _int(i.get("id")), "name": str(i.get("name") or "")[:120], "price": _money(i.get("final_price"), cur) if known else "",
+            "cents": _int(i.get("final_price")) if known else None, "ends": _int(i.get("discount_expiration")),
             "was": _money(i.get("original_price"), cur) if i.get("discounted") else "",
             "off": _int(i.get("discount_percent")), "image": _pic(i.get("header_image"))}
 

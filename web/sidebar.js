@@ -24,6 +24,7 @@ const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.
  * can't go missing. Home opens from the Lumi logo; Settings has its own row (its pages open from there). */
 const GROUPS = [
   ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'jobs']],
+  ['Watch', ['youtube', 'twitch']],
   ['Lumi and Lux', ['personas', 'stage', 'stream', 'pipeline']],
 ];
 const ELSEWHERE = ['dashboard', 'steam', 'projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];

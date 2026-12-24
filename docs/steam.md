@@ -10,7 +10,9 @@ opens the Steam page: your Steam in one place, on this PC only. YouTube and Twit
   they are.
 - **A game's page** (click its cover): hours, achievements with how many players have each one, news and your
   screenshots. **More** has the store page, community page, guides, checking the files and uninstalling.
-- **Store**: deals, most played, best sellers, new and coming soon, and search. A store page has trailers,
+- **Store**: deals, new releases, coming soon, best sellers and most played, each on its own or together, with filters for
+  discount, price, genre and games you've played or installed, and search. Adult-only games are left out. Each view has its
+  own address (`#/steam/specials`, `#/steam/store/620`), and the page opens where you left it. A store page has trailers,
   screenshots, reviews, players right now, price and what your PC needs. **Watch the price** keeps a game on top
   of the Store tab and says how much cheaper it is than when you added it.
 - **Screenshots**: the ones you took with Steam, by game.

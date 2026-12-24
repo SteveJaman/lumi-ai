@@ -1,7 +1,20 @@
-# YouTube and Twitch on Home
+# YouTube and Twitch
 
-**Your feeds** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
-the page in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
+**Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
+the YouTube or Twitch page (also in Apps) in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
+
+## The two pages
+
+- **YouTube**: Latest, Live, Channels, Playlists and Your lists, plus search (20 searches a day: Google limits them).
+- **Twitch**: who's live, categories, channels and search. A channel shows past broadcasts and its most watched clips of
+  the last 30 days. Twitch's own chat opens beside the player; signing in to chat happens on Twitch.
+- **What plays keeps playing** while you browse. On other pages it shrinks to the corner with a **Stop** button. Only one
+  thing plays at a time, in all of Lumi's tabs. On a phone-sized window Twitch stops when you leave its page: its
+  player may not be smaller than 400 by 300.
+- **⋯ on a video or channel**: play next, save, pin, mute (hidden from your lists, no alerts) or put the channel in a group.
+  Pins and groups become filters. They are Lumi's own and change nothing on YouTube or Twitch.
+- **Continue watching** is off until you turn it on under Your lists. It holds only what you played in Lumi.
+- Some videos can't play outside YouTube. Those open there.
 
 ## YouTube
 
@@ -36,5 +49,6 @@ these are Lumi's own alerts.
 **Channels** also takes a channel link or name. Those come from public pages. They have no alerts.
 
 Code: `modules/follows.py` (accounts and alerts), `modules/home_channels.py` (channels you add, `/api/home/channels`),
-`web/home_shelves.js`. Tokens are in `data/credentials/`, your channels in `data/tasks/home_channels.json`; neither is
-committed. The switch for all of it is **YouTube and Twitch** on Connections.
+`modules/watch.py` (browsing and your lists, `/api/watch`), `web/home_shelves.js`, `web/watch_browse.js`,
+`web/media_player.js`. Tokens are in `data/credentials/`, your channels in `data/tasks/home_channels.json`, your lists in
+`data/tasks/watch.json`; none are committed. The switch for all of it is **YouTube and Twitch** on Connections.

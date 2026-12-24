@@ -1,5 +1,6 @@
 """The web app's layout rules: one home for connections, and a sidebar that fits the window."""
 
+import re
 import glob
 import os
 
@@ -108,8 +109,29 @@ def test_steam_youtube_and_twitch_are_on_home():
     home, shelves = read("web", "home_summary.js"), read("web", "home_shelves.js")
     assert home.index("if (!isLocal) {") < home.index("mountFeeds(c,") < home.index("mountSteam(c,")   # this PC only
     assert "if (feed) feed.stop();" in home and "stopSteam" in home[home.index("function teardown()"):]
-    assert "appOn('steam')" in home and "appOn('videos')" in shelves and "navigate('steam')" in shelves
+    assert "appOn('steam')" in home and "appOn('videos')" in shelves and "navigate('steam')" in shelves and "openSteam(" in shelves
     assert "innerHTML" not in shelves and "innerHTML" not in home              # what the sites send is text
+
+
+def test_one_player_that_stops_and_two_media_pages_for_this_pc():
+    app, player, pages = read("web", "app.js"), read("web", "media_player.js"), read("web", "watch_browse.js")
+    for site in ("youtube", "twitch"):
+        assert re.search(rf"id: '{site}',[^\n]*hostOnly: true, app: 'videos'", app)
+    assert "player.stop();" in app[app.index("async function doLogout("):][:900]                  # signing out ends playback
+    assert "frame.remove();" in player and "BroadcastChannel" in player and "player.stop();" in read("web", "watch_page.js")
+    assert "innerHTML" not in player and "innerHTML" not in pages
+    assert "createElement('iframe')" not in pages and pages.count("el('iframe'") == 1          # only Twitch's own chat
+
+
+def test_recent_chat_falls_back_only_when_the_route_is_missing():
+    home = read("web", "home_summary.js")
+    line = next(x for x in home.splitlines() if "api('/api/chats/recent')" in x)
+    assert "e.status === 404" in line and "throw e;" in line
+
+
+def test_the_holiday_art_can_be_swapped_for_the_usual_art():
+    shell = read("web", "shell_revamp.js")
+    assert "export function holidayButton(" in shell and "Usual art" in shell and "holidayButton($('#dash-art')" in read("web", "app.js")
 
 
 def test_every_page_but_home_has_a_way_back_to_it():
