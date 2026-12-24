@@ -283,7 +283,7 @@ def test_the_same_opening_again_and_again_is_noticed():
     s = director.Scene()
     for t in ("You're loud today", "I like tea a lot", "You're late again", "You're so dramatic"):
         s.note("lumi", t)
-    assert s.opening_habit("lumi") == "you're" and s.opening_habit("shadow") == ""
+    assert s.opening_habit("lumi") == "you" and s.opening_habit("shadow") == ""
 
 
 def test_a_stray_colon_is_not_spoken():
@@ -315,3 +315,20 @@ def test_a_speech_leaves_out_her_sisters_sentence(monkeypatch):
     line = duo.say("shadow", sig, "m", "", chat_fn=lambda m: types.SimpleNamespace(content=reply), turn=rm.MONOLOGUE,
                    on_sentence=out.append)
     assert theirs not in out and " ".join(out) == line and line.startswith("Mine are art.")
+
+
+@pytest.mark.parametrize("said, topic", [
+    ("Can we talk about music instead?", "music"), ("let's talk about the ocean now", "ocean"), ("talk about night trains", "night trains"),
+    ("I don't want to talk about it", ""), ("that's funny", ""), ("What are you two on about?", "")])
+def test_you_can_change_the_subject(said, topic):
+    s = director.Scene()
+    s.note("lumi", "ramen is a spell", topic="ramen")
+    s.note("user", said)
+    assert s.topic == (topic or "ramen")
+
+
+def test_a_worn_phrase_is_named():
+    s = director.Scene()
+    for x in ("hides the snacks", "started this", "lost the bet"):
+        s.note("shadow", f"You're the one who {x}")
+    assert s.worn_phrases() == ["you're the one who"]

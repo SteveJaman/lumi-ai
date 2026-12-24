@@ -102,8 +102,8 @@ SUBJECTS: Dict[str, Tuple[str, ...]] = {
 ANGLES = ("the most overrated thing about {s}", "the one rule everyone should follow about {s}",
           "what people get wrong about {s}", "the worst possible version of {s}",
           "whether anyone would miss {s}", "how you'd run {s} if you were in charge",
-          "which of you is worse at {s}", "why {s} is secretly important", "the best thing about {s}",
-          "a bet about {s}", "what {s} says about a person", "{s}, and whether it's worth the trouble")
+          "which of you is worse at {s}", "the secret importance of {s}", "the best thing about {s}",
+          "a bet about {s}", "what someone's taste in {s} tells you about them", "{s}, worth the trouble or not")
 
 _STOP = set("""a an the and or but so to of in on at for with is are was were be been it it's its i i'm im you you're
 your my me we us they them he she her his this that that's there here what how why who not no do don't does did just
@@ -112,6 +112,17 @@ as than then about from out up down one thing things when where because even sti
 said want make lux lumi let let's now never always maybe right sis big actually only own into over after before being
 them those these their our what's you've i've i'll you'll she's we're isn't doesn't didn't won't wouldn't someone
 something nothing anything everything every""".split())
+
+
+_ASKED = re.compile(r"\b(?:talk|chat|argue|gossip) about\s+(?:the\s+)?(.{2,80}?)(?:\s+(?:instead|now|please|then|for a (?:bit|while)))*\s*[?.!]*$", re.I)
+
+
+def asked_topic(text: str) -> str:
+    """"Can we talk about music instead?" is about music. "" when you didn't ask for a subject."""
+    m = _ASKED.search(" ".join(str(text or "").split()))
+    topic = m.group(1).strip(" ,") if m else ""
+    return "" if topic.lower() in ("it", "that", "this", "me", "you", "him", "her", "them", "something else", "yourself",
+                                   "yourselves", "something") else topic
 
 
 def words(text: str) -> List[str]:
@@ -170,6 +181,7 @@ class Scene:
     # ---- what was said ----
     def note(self, speaker: str, text: str, kind: str = "", topic: str = "") -> None:
         with self.lock:
+            topic = topic or (asked_topic(text) if speaker == "user" else "")
             if topic:
                 self.change_topic(topic)
             self.recent.append((speaker, text))
@@ -224,11 +236,19 @@ class Scene:
         return [w for w, c in seen.most_common(40) if (c >= WORN_AT or old[w] >= WORN_AT - 1) and w not in topic][:n]
 
     def opening_habit(self, speaker: str) -> str:
-        """The word at least three of her last five lines start with ("" if none): "You're ..., You're ..."."""
+        """The word at least three of her last five lines start with ("" if none). "You're", "You'd" and "You"
+        are the same habit."""
         with self.lock:
             mine = [words(t)[:1] for sp, t in self.recent if sp == speaker][-5:]
-        first = collections.Counter(w[0] for w in mine if w).most_common(1)
+        first = collections.Counter(w[0].split("'")[0] for w in mine if w).most_common(1)
         return first[0][0] if first and first[0][1] >= 3 else ""
+
+    def worn_phrases(self, n: int = 3) -> List[str]:
+        """Four words in a row said three times or more in the last stretch, small words and all ("you're the one who")."""
+        with self.lock:
+            lines = [words(t) for sp, t in list(self.recent)[-80:] if sp != "user"]
+        seen = collections.Counter(g for w in lines for g in {tuple(w[i:i + 4]) for i in range(len(w) - 3)})
+        return [" ".join(g) for g, c in seen.most_common(n) if c >= 3]
 
     def lines_on_topic(self, most: int) -> int:
         """How many of the last lines belong to this subject. Shown more, a small model drags the old one along."""

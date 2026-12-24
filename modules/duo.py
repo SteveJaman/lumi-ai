@@ -422,10 +422,14 @@ def _scene_lines(speaker: str) -> str:
         out.append(f"You've both gone on about {host} enough: leave {host} out of this line.")
     if len(scene.past) > 1:
         out.append("Earlier you two talked about: " + " / ".join(scene.past[-4:-1]))
+    phrases = scene.worn_phrases()
+    if phrases:
+        out.append("Never say these again, they're used up: " + ", ".join(f'"{p}"' for p in phrases))
     worn = scene.worn()
     habit = scene.opening_habit(speaker)
     if habit:
-        out.append(f"Your last lines keep starting with \"{habit.capitalize()}\". Start this one with something else.")
+        habit = "you\", \"You're\" or \"You'd" if habit == "you" else habit
+        out.append(f"Your last lines keep starting with \"{habit[:1].upper() + habit[1:]}\". Start this one with something else.")
     if worn:
         out.append("These words are worn out by now, say it another way: " + ", ".join(worn))
     return "\n".join(out)
