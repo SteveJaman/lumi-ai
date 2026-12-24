@@ -14,6 +14,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   the same ID, as they happen. Codex messages work even while ChatGPT has the conversation open; a session open in Claude can
   be watched. Projects other than Lumi's are watch-only until you turn them on. `LUMI_DESK_SYNC=0` brings the quick chat
   pages back (`docs/desktop-sync.md`).
+- **Discover on YouTube and Twitch.** YouTube: new videos from channels yours recommend and you don't follow, what's popular
+  by topic and country, topics you add, "More like this", and filters for search. Twitch: live channels you don't follow in
+  the categories yours stream, the day's clips, pinned categories, and live channels, clips and past broadcasts by category,
+  with language and tags. **Surprise me** picks something. YouTube searches went from 20 to 90 a day.
 - YouTube and Twitch sign-ins and "Open on" links open in your own Firefox, where you're already signed in, whichever
   browser shows Lumi. `LUMI_LINKS_FIREFOX=0` turns it off.
 - Steam deals, new releases and your price watch on Home, and store filters for discount, price and genre.

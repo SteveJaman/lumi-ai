@@ -1,4 +1,8 @@
-"""The YouTube and Twitch pages: search, channels, playlists and categories, and your own lists.
+"""The YouTube and Twitch pages: Discover, search, channels, playlists and categories, and your own lists.
+
+Discover is made here from what the APIs still offer, not from the sites' own recommendations (they share none):
+channels featured by the ones you follow, what is popular by topic and country, your own topics, and on Twitch the
+categories your channels stream, minus the channels you already follow.
 
 Browsing asks the sites' official APIs through the two read-only sign-ins Home already has (modules/follows.py);
 no scope is added and nothing on either account is changed. Without a sign-in, a YouTube channel still opens from
@@ -11,9 +15,12 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import threading
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List
 
@@ -22,13 +29,20 @@ from modules.workspace_hub import ProviderError
 
 STATE = os.path.join("data", "tasks", "watch.json")
 KEEP_S = 600.0
-SEARCHES_A_DAY = 20                       # one search costs 100 of Google's 10,000 a day; the feeds need most of the rest
+SEARCHES_A_DAY = 90                       # Google allows 100 a day, counted apart from everything else (2026-06)
+SUGGEST_S = 12 * 3600.0                   # channels your channels feature: about 90 requests, twice a day at most
+TOPICS, CATS = 30, 60
 MARKS, QUEUE, SAVED, SEEN = 500, 100, 300, 60
 _KIND = {"yt": re.compile(r"[0-9A-Za-z_-]{11}"), "tw": re.compile(r"[a-z0-9_]{1,25}"),
          "vod": re.compile(r"\d{5,15}"), "clip": re.compile(r"[0-9A-Za-z_-]{5,120}")}
 _CHANNEL = re.compile(r"youtube:UC[0-9A-Za-z_-]{22}|twitch:[a-z0-9_]{1,25}")
 _LIST = re.compile(r"[0-9A-Za-z_-]{12,64}")
 _NEXT = re.compile(r"[0-9A-Za-z_=-]{1,400}")
+_DAYS = {"day": 1, "week": 7, "month": 30, "quarter": 90, "year": 365}
+_FILTERS = {"lang": re.compile(r"[a-z]{2}"), "region": re.compile(r"[A-Z]{2}"), "when": re.compile("day|week|month|year"),
+            "sort": re.compile("date|viewCount"), "length": re.compile("medium|long")}
+SECTIONS = {"10": "music", "20": "gaming", "28": "science and technology", "27": "learning", "1": "film and animation", "23": "comedy",
+            "24": "entertainment", "26": "how to", "17": "sports", "25": "news", "19": "travel", "15": "animals", "2": "cars"}
 _lock = threading.Lock()
 _kept: Dict[tuple, tuple] = {}
 _searches: List[float] = []
@@ -78,7 +92,10 @@ def lists(user: str) -> Dict[str, Any]:
     def marks(key: str) -> List[str]:
         return [c for c in (d.get(key) if isinstance(d.get(key), list) else []) if isinstance(c, str) and _CHANNEL.fullmatch(c)]
     groups = d.get("groups") if isinstance(d.get("groups"), dict) else {}
-    return {"pins": marks("pins"), "mutes": marks("mutes"), "queue": rows("queue"), "saved": rows("saved"), "seen": rows("seen"),
+    topics = [" ".join(t.split())[:60] for t in (d.get("topics") if isinstance(d.get("topics"), list) else []) if isinstance(t, str) and t.strip()]
+    cats = [{"id": str(c["id"]), "name": str(c.get("name") or "")[:80], "img": _pic(c.get("img"))}
+            for c in (d.get("cats") if isinstance(d.get("cats"), list) else []) if isinstance(c, dict) and re.fullmatch(r"\d{1,12}", str(c.get("id") or ""))]
+    return {"topics": topics[:TOPICS], "cats": cats[:CATS], "pins": marks("pins"), "mutes": marks("mutes"), "queue": rows("queue"), "saved": rows("saved"), "seen": rows("seen"),
             "groups": {k: str(v)[:40] for k, v in groups.items() if _CHANNEL.fullmatch(str(k)) and v}, "history": d.get("history") is True}
 
 
@@ -112,6 +129,21 @@ def change(user: str, do: str, body: Dict[str, Any]) -> Dict[str, Any]:
                 raise home_channels.ChannelError(f"That list is full ({most}). Remove something first.")
             on = [it] if body.get("on") is True else []
             d[key] = rest + on if do == "queue" else on + rest
+        elif do == "topic":
+            t = " ".join(str(body.get("topic") or "").split())[:60]
+            if not t:
+                raise home_channels.ChannelError("Type a topic first.")
+            d["topics"] = [x for x in d["topics"] if x.lower() != t.lower()] + ([t] if body.get("on") is True else [])
+            if len(d["topics"]) > TOPICS:
+                raise home_channels.ChannelError(f"That's the most topics Lumi keeps ({TOPICS}).")
+        elif do == "cat":
+            i = str(body.get("id") or "")
+            if not re.fullmatch(r"\d{1,12}", i):
+                raise home_channels.ChannelError("Unknown category.")
+            on = [{"id": i, "name": str(body.get("name") or i)[:80], "img": _pic(body.get("img"))}] if body.get("on") is True else []
+            d["cats"] = [c for c in d["cats"] if c["id"] != i] + on
+            if len(d["cats"]) > CATS:
+                raise home_channels.ChannelError(f"That's the most categories Lumi pins ({CATS}).")
         elif do == "clear" and body.get("list") in ("queue", "seen"):
             d[body["list"]] = []
         elif do == "history":
@@ -141,9 +173,9 @@ def clear() -> None:
     _kept.clear()
 
 
-def _cached(key: tuple, make: Callable[[], Any]) -> Any:
+def _cached(key: tuple, make: Callable[[], Any], keep: float = KEEP_S) -> Any:
     hit = _kept.get(key)
-    if hit and time.time() - hit[0] < KEEP_S:
+    if hit and time.time() - hit[0] < keep:
         return hit[1]
     value = make()
     if len(_kept) > 200:
@@ -199,10 +231,18 @@ def _list_page(playlist: str, page: str) -> Dict[str, Any]:
     return {"videos": _videos([str((i.get("contentDetails") or {}).get("videoId") or "") for i in got.get("items") or []]), "next": got.get("nextPageToken") or ""}
 
 
-def _yt_search(q: str, live: bool, page: str) -> Dict[str, Any]:
+def _since(when: str) -> str:
+    """A start for the API, on the hour so a second look is the same question."""
+    return (datetime.now(timezone.utc) - timedelta(days=_DAYS[when])).strftime("%Y-%m-%dT%H:00:00Z")
+
+
+def _yt_search(q: str, live: bool, page: str, f: Dict[str, str]) -> Dict[str, Any]:
     _search_allowed()
-    got = follows.youtube.account.get("search", part="snippet", q=q, maxResults=24, type="video" if live else "video,channel",
-                                      **({"eventType": "live"} if live else {}), **({"pageToken": page} if page else {}))
+    narrow = {**({"eventType": "live"} if live else {}), **({"order": f["sort"]} if f.get("sort") else {}), **({"regionCode": f["region"]} if f.get("region") else {}),
+              **({"publishedAfter": _since(f["when"])} if f.get("when") and not live else {}), **({"videoDuration": f["length"]} if f.get("length") and not live else {})}
+    only = live or f.get("sort") or f.get("when") or f.get("length")
+    got = follows.youtube.account.get("search", part="snippet", q=q, maxResults=24, type="video" if only else "video,channel",
+                                      **({"relevanceLanguage": f["lang"]} if f.get("lang") else {}), **narrow, **({"pageToken": page} if page else {}))
     channels, ids = [], []
     for i in got.get("items") or []:
         w, s = i.get("id") or {}, i.get("snippet") or {}
@@ -212,6 +252,83 @@ def _yt_search(q: str, live: bool, page: str) -> Dict[str, Any]:
             channels.append({"id": w["channelId"], "name": str(s.get("title") or "")[:80], "about": str(s.get("description") or "")[:200],
                              "img": _pic(((s.get("thumbnails") or {}).get("default") or {}).get("url"))})
     return {"videos": _videos(ids), "channels": channels, "next": got.get("nextPageToken") or ""}
+
+
+def _watchable(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Without Shorts and premieres that haven't started."""
+    return [v for v in rows if v["live"] or (v["secs"] > 60 and not v["soon"] and "#shorts" not in v["title"].lower())]
+
+
+def _yt_popular(section: str, page: str, f: Dict[str, str]) -> Dict[str, Any]:
+    """YouTube's popular chart for a country, whole or one section; a section without a chart becomes a search."""
+    videos, first = [], not page
+    for _ in range(4):                                       # Shorts fill much of some charts
+        try:
+            got = follows.youtube.account.get("videos", part="id", chart="mostPopular", regionCode=f.get("region") or "US", maxResults=50,
+                                              **({"videoCategoryId": section} if section else {}), **({"pageToken": page} if page else {}))
+        except follows.NotConnected:
+            raise
+        except ProviderError:
+            if not (first and section):
+                raise
+            got = {}
+        videos += _watchable(_videos([str(v.get("id") or "") for v in got.get("items") or []]))
+        page = got.get("nextPageToken") or ""
+        if not page or len(videos) >= 24:
+            break
+    if len(videos) < 6 and first and section:                # some sections have next to no chart
+        have = {v["id"] for v in videos}
+        videos += [v for v in _watchable(_yt_search(SECTIONS[section], False, "", {**f, "when": "month"})["videos"]) if v["id"] not in have]
+        page = ""
+    return {"videos": videos, "next": page}
+
+
+def _yt_suggested() -> Dict[str, Any]:
+    """Channels that the ones you follow feature on their own page and you don't follow, with each one's newest video."""
+    yt = follows.youtube
+    if not yt.subs:
+        yt.refresh()
+    subs = list(yt.subs)
+    if not subs:
+        return {"channels": [], "videos": []}
+    pick, rest = subs[:20], subs[20:]                         # the ones you watch most, and others that change by the day
+    pick += random.Random(datetime.now().strftime("%Y%m%d")).sample(rest, min(40, len(rest)))
+    failed: List[ProviderError] = []
+
+    def ask(what: str, **params) -> List[Dict[str, Any]]:
+        try:
+            return yt.account.get(what, **params).get("items") or []
+        except ProviderError as e:                            # one closed channel doesn't spoil the rest
+            failed.append(e)
+            return []
+
+    def features(sub) -> List[str]:
+        return list(dict.fromkeys(c for s in ask("channelSections", part="contentDetails", channelId=sub["id"]) for c in (s.get("contentDetails") or {}).get("channels") or []))
+    mine, by = {s["id"] for s in subs}, {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for sub, found in zip(pick, pool.map(features, pick)):
+            for c in found:
+                if c not in mine and _CHANNEL.fullmatch(f"youtube:{c}"):
+                    by.setdefault(c, []).append(sub["name"])
+        if len(failed) == len(pick):
+            raise failed[0]
+        best = sorted(by, key=lambda c: -len(by[c]))[:40]     # equal ones keep the order of what you watch most
+        about = {c.get("id"): c for c in (ask("channels", part="snippet,statistics", id=",".join(best), maxResults=50) if best else [])}
+        channels = []
+        for c in best:
+            s, n = (about.get(c) or {}).get("snippet") or {}, (about.get(c) or {}).get("statistics") or {}
+            if s and _num(n.get("videoCount")):
+                channels.append({"id": c, "name": str(s.get("title") or c)[:80], "by": by[c][:3], "more": max(0, len(by[c]) - 3),
+                                 "img": _pic(((s.get("thumbnails") or {}).get("default") or {}).get("url")),
+                                 "fans": None if n.get("hiddenSubscriberCount") else _num(n.get("subscriberCount"))})
+        newest = pool.map(lambda c: ask("playlistItems", part="contentDetails", playlistId="UU" + c["id"][2:], maxResults=3), channels[:30])
+        ids = [str((i.get("contentDetails") or {}).get("videoId") or "") for items in newest for i in items]
+    videos, seen, recent = [], set(), _since("quarter")       # a channel that stopped is still worth a visit, not "new"
+    for v in _watchable([v for n in range(0, len(ids), 50) for v in _videos(ids[n:n + 50])]):
+        if v["cid"] not in seen and v["at"] >= recent:                              # one each, so no channel fills the row
+            seen.add(v["cid"])
+            videos.append(v)
+    return {"channels": channels, "videos": sorted(videos, key=lambda v: (v["live"], v["at"]), reverse=True)}
 
 
 def _yt_channel(cid: str, page: str) -> Dict[str, Any]:
@@ -234,7 +351,8 @@ def _yt_channel(cid: str, page: str) -> Dict[str, Any]:
 
 def _streams(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [{"id": s["user_login"], "name": str(s.get("user_name") or s["user_login"])[:80], "title": str(s.get("title") or "")[:200], "live": True,
-             "game": str(s.get("game_name") or "")[:80], "gid": str(s.get("game_id") or "")[:20], "viewers": _num(s.get("viewer_count")), "since": str(s.get("started_at") or "")[:25]}
+             "game": str(s.get("game_name") or "")[:80], "gid": str(s.get("game_id") or "")[:20], "viewers": _num(s.get("viewer_count")), "since": str(s.get("started_at") or "")[:25],
+             "tags": [str(t)[:30] for t in (s.get("tags") if isinstance(s.get("tags"), list) else [])[:10]]}
             for s in rows if _KIND["tw"].fullmatch(str(s.get("user_login") or ""))]
 
 
@@ -245,6 +363,71 @@ def _games(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def _tw(what: str, **params) -> Dict[str, Any]:
     return follows.twitch.get(what, **{"user_id": None, **params})      # only the follow lists ask about you
+
+
+def _more(got: Dict[str, Any]) -> str:
+    c = str((got.get("pagination") or {}).get("cursor") or "")
+    return c if _NEXT.fullmatch(c) else ""
+
+
+def _size(url: Any) -> str:
+    return re.sub(r"%?\{width\}x%?\{height\}", "440x248", str(url or ""))
+
+
+def _clips(rows: List[Dict[str, Any]], names: Dict[str, str]) -> List[Dict[str, Any]]:
+    return [{"id": c["id"], "title": str(c.get("title") or "")[:200], "at": str(c.get("created_at") or "")[:25], "img": _pic(c.get("thumbnail_url")),
+             "secs": _num(c.get("duration")), "views": _num(c.get("view_count")), "who": str(c.get("broadcaster_name") or "")[:80],
+             "login": names.get(str(c.get("broadcaster_id")), "")} for c in rows if _KIND["clip"].fullmatch(str(c.get("id") or ""))]
+
+
+def _tw_streams(gid: str, page: str, f: Dict[str, str], first: int = 36) -> Dict[str, Any]:
+    got = _tw("streams", first=first, **({"game_id": gid} if gid else {}), **({"language": f["lang"]} if f.get("lang") else {}), **({"after": page} if page else {}))
+    return {"streams": _streams(got.get("data") or []), "next": _more(got)}
+
+
+def _tw_clips(gid: str, page: str, f: Dict[str, str], first: int = 50) -> Dict[str, Any]:
+    rows, since = [], _since(f.get("when") or "week")
+    for _ in range(4 if f.get("lang") else 1):                # Twitch can't filter clips by language, so look further
+        got = _tw("clips", game_id=gid, first=first, started_at=since, **({"after": page} if page else {}))
+        rows += [c for c in got.get("data") or [] if not f.get("lang") or str(c.get("language") or "")[:2] == f["lang"]]
+        page = _more(got)
+        if not page or len(rows) >= 12:
+            break
+    ids = sorted({str(c.get("broadcaster_id")) for c in rows if str(c.get("broadcaster_id") or "").isdigit()})
+    names = {str(u.get("id")): str(u["login"]) for u in (_tw("users", id=ids[:100]).get("data") or [] if ids else []) if _KIND["tw"].fullmatch(str(u.get("login") or ""))}
+    return {"clips": _clips(rows, names), "next": page}
+
+
+def _tw_past(gid: str, f: Dict[str, str]) -> Dict[str, Any]:
+    got = _tw("videos", game_id=gid, first=36, type="archive", sort="views", period=f.get("when") if f.get("when") in ("day", "week", "month") else "week",
+              **({"language": f["lang"]} if f.get("lang") else {}))
+    return {"past": [{"id": str(v["id"]), "title": str(v.get("title") or "")[:200], "at": str(v.get("created_at") or "")[:25], "img": _pic(_size(v.get("thumbnail_url"))),
+                      "secs": follows._seconds("PT" + str(v.get("duration") or "").upper()), "views": _num(v.get("view_count")),
+                      "who": str(v.get("user_name") or "")[:80], "login": str(v.get("user_login") or "") if _KIND["tw"].fullmatch(str(v.get("user_login") or "")) else ""}
+                     for v in got.get("data") or [] if _KIND["vod"].fullmatch(str(v.get("id") or ""))], "next": ""}
+
+
+def _tw_for_you(pinned: List[str], f: Dict[str, str]) -> Dict[str, Any]:
+    """Live channels you don't follow, in the categories you pinned and the ones your channels stream most."""
+    followed = follows.twitch.get("channels/followed").get("data") or []
+    ids = [str(c["broadcaster_id"]) for c in followed if str(c.get("broadcaster_id") or "").isdigit()][:100]
+    known = {str(c.get("broadcaster_login")) for c in followed} | {c["id"] for c in follows.twitch.following}
+    count = Counter(str(c.get("game_id")) for c in (_tw("channels", broadcaster_id=ids).get("data") or [] if ids else []) if str(c.get("game_id") or "").isdigit())
+    want = list(dict.fromkeys(pinned + [g for g, _ in count.most_common(6)]))[:6]
+    if not want:
+        return {"groups": [], "clips": []}
+    games = {g["id"]: g for g in _games(_tw("games", id=want).get("data") or [])}
+    want = [g for g in want if g in games]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        live = list(pool.map(lambda g: _tw_streams(g, "", f, 30)["streams"], want))
+        clips = [c for part in pool.map(lambda g: _tw_clips(g, "", {**f, "when": "day"}, 20)["clips"][:6], want[:4]) for c in part]
+    groups, shown = [], set(known)
+    for g, streams in zip(want, live):
+        new = [s for s in streams if s["id"] not in shown][:8]
+        shown |= {s["id"] for s in new}
+        if new:
+            groups.append({**games[g], "yours": count.get(g, 0), "pinned": g in pinned, "streams": new})
+    return {"groups": groups, "clips": sorted(clips, key=lambda c: -c["views"])[:12]}
 
 
 def _tw_search(q: str) -> Dict[str, Any]:
@@ -262,8 +445,7 @@ def _tw_channel(login: str) -> Dict[str, Any]:
     if u is None:
         raise ProviderError("Twitch has no channel with that name.")
     month = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    size = lambda v: re.sub(r"%?\{width\}x%?\{height\}", "440x248", str(v or ""))
-    past = [{"id": str(v["id"]), "title": str(v.get("title") or "")[:200], "at": str(v.get("created_at") or "")[:25], "img": _pic(size(v.get("thumbnail_url"))),
+    past = [{"id": str(v["id"]), "title": str(v.get("title") or "")[:200], "at": str(v.get("created_at") or "")[:25], "img": _pic(_size(v.get("thumbnail_url"))),
              "secs": follows._seconds("PT" + str(v.get("duration") or "").upper()), "views": _num(v.get("view_count"))}
             for v in _tw("videos", user_id=u["id"], type="archive", first=12).get("data") or [] if _KIND["vod"].fullmatch(str(v.get("id") or ""))]
     clips = [{"id": c["id"], "title": str(c.get("title") or "")[:200], "at": str(c.get("created_at") or "")[:25], "img": _pic(c.get("thumbnail_url")),
@@ -273,8 +455,9 @@ def _tw_channel(login: str) -> Dict[str, Any]:
             "stream": next(iter(_streams(_tw("streams", user_login=login).get("data") or [])), None), "past": past, "clips": clips}
 
 
-def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: bool = False) -> Dict[str, Any]:
-    """One browsing answer, kept ten minutes. ProviderError says why there is none."""
+def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: bool = False, **asked: str) -> Dict[str, Any]:
+    """One browsing answer, kept ten minutes. `asked` narrows it (_FILTERS). ProviderError says why there is none."""
+    f, keep = {k: v for k, v in sorted(asked.items()) if k in _FILTERS and _FILTERS[k].fullmatch(str(v or ""))}, KEEP_S
     account = {"youtube": follows.youtube, "twitch": follows.twitch}.get(site)
     q, page = " ".join(q.split())[:100], page if _NEXT.fullmatch(page or "") else ""
     if account is None:
@@ -285,18 +468,30 @@ def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: b
     if what == "channel" and _CHANNEL.fullmatch(f"{site}:{i}"):
         make = (lambda: _yt_channel(i, page)) if site == "youtube" else (lambda: _tw_channel(i))
     elif what == "search" and q:
-        make = (lambda: _yt_search(q, live, page)) if site == "youtube" else (lambda: _tw_search(q))
+        make = (lambda: _yt_search(q, live, page, f)) if site == "youtube" else (lambda: _tw_search(q))
+    elif site == "youtube" and what == "popular" and (not i or i in SECTIONS):
+        make = lambda: _yt_popular(i, page, f)
+    elif site == "youtube" and what == "suggested":
+        make, keep = _yt_suggested, SUGGEST_S
+    elif site == "twitch" and what == "foryou" and re.fullmatch(r"(\d{1,12}(,\d{1,12}){0,5})?", i):
+        make = lambda: _tw_for_you([g for g in i.split(",") if g], f)
+    elif site == "twitch" and what == "streams":
+        make = lambda: _tw_streams("", page, f)
+    elif site == "twitch" and what == "clips" and i.isdigit():
+        make = lambda: _tw_clips(i, page, f)
+    elif site == "twitch" and what == "past" and i.isdigit():
+        make = lambda: _tw_past(i, f)
     elif site == "youtube" and what == "playlists":
         make = lambda: {"playlists": _playlists(mine="true")}
     elif site == "youtube" and what == "playlist" and _LIST.fullmatch(i):
         make = lambda: _list_page(i, page)
     elif site == "twitch" and what == "categories":
-        make = lambda: {"categories": _games(_tw("games/top", first=36).get("data") or [])}
+        make = lambda: (lambda got: {"categories": _games(got.get("data") or []), "next": _more(got)})(_tw("games/top", first=48, **({"after": page} if page else {})))
     elif site == "twitch" and what == "category" and i.isdigit():
-        make = lambda: {"streams": _streams(_tw("streams", game_id=i, first=36).get("data") or [])}
+        make = lambda: _tw_streams(i, page, f)
     else:
         raise home_channels.ChannelError("Nothing to look for.")
-    return _cached((site, what, q.lower(), i, page, live, account.connected()), make)
+    return _cached((site, what, q.lower(), i, page, live, tuple(f.items()), account.connected()), make, keep)
 
 
 def register(router, server) -> None:
@@ -322,7 +517,8 @@ def register(router, server) -> None:
             return err
         q = request.query
         try:
-            got = await asyncio.to_thread(look, q.get("site", ""), q.get("what", ""), q.get("q", ""), q.get("id", ""), q.get("page", ""), q.get("live") == "1")
+            got = await asyncio.to_thread(look, q.get("site", ""), q.get("what", ""), q.get("q", ""), q.get("id", ""), q.get("page", ""), q.get("live") == "1",
+                                          **{k: q[k] for k in _FILTERS if k in q})
         except home_channels.ChannelError as e:
             return _json_error(400, str(e))
         except (ProviderError, OSError) as e:

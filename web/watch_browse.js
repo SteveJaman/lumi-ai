@@ -1,4 +1,4 @@
-/* The YouTube and Twitch pages (this PC only): who you follow, search, channels, playlists or categories, and your
+/* The YouTube and Twitch pages (this PC only): Discover, who you follow, search, channels, playlists or categories, and your
  * own lists, with the player on top (web/media_player.js). One layout for both sites, each with its own sections.
  * Data: /api/home/channels (who is live, newest videos) and /api/watch (modules/watch.py). Each page comes back as
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
@@ -52,6 +52,9 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
 .wb-cat { display:grid; gap:8px; padding:0; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; font-size:14px; font-weight:600; text-align:left; cursor:pointer; } .wb-cat i { display:block; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:var(--bg-hover); } .wb-cat img { width:100%; height:100%; object-fit:cover; } .wb-cat:hover img { filter:brightness(1.12); } .wb-cat:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .wb-cat span { overflow-wrap:anywhere; }
 .wb-group { margin:auto; width:min(380px, calc(100vw - 32px)); padding:20px; border:1px solid var(--border); border-radius:14px; background:var(--bg-elev); color:var(--text); } .wb-group form { display:grid; gap:14px; } .wb-group label { display:grid; gap:8px; font-size:14px; } .wb-group::backdrop { background:rgba(4,6,10,.6); }
+.wb-pick { display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--text-dim); } .wb-pick select { min-height:36px; max-width:190px; padding:0 10px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:13.5px; } .wb-pick select:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.wb-tools { display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; }
+.wb-line > .push { margin-left:auto; }
 @media (max-width:1100px) { .wb-stage { grid-template-columns:minmax(0, 1fr) 300px; } }
 @media (max-width:860px) {
   .wb-stage, .wb-stage.wide { grid-template-columns:minmax(0, 1fr); padding-inline:0; }
@@ -63,13 +66,24 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
   .wb-find { flex-basis:100%; max-width:none; margin:0; } .wb-find input, .wb-field, .wb-menu button, #app-shell .wb .btn { min-height:44px !important; }
   .wb-bar { padding-inline:16px; } .wb .hs-media { grid-template-columns:minmax(0, 1fr); gap:14px; } .wb-more { width:44px; height:44px; top:-10px; right:-8px; }
   .wb-cats { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px 12px; } .wb-chan { min-height:44px; }
+  .wb-tools .hs-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-inline:-16px; padding-inline:16px; } .wb-tools .hs-tabs button { flex:none; } #app-shell .wb .wb-pick select { height:44px !important; min-height:44px !important; max-width:150px; }
 }
 `;
 const TABS = {
-  youtube: [['latest', 'Latest'], ['live', 'Live'], ['channels', 'Channels'], ['playlists', 'Playlists'], ['mine', 'Your lists']],
-  twitch: [['live', 'Live'], ['categories', 'Categories'], ['channels', 'Channels'], ['mine', 'Your lists']],
+  youtube: [['discover', 'Discover'], ['latest', 'Latest'], ['live', 'Live'], ['channels', 'Channels'], ['playlists', 'Playlists'], ['mine', 'Your lists']],
+  twitch: [['discover', 'Discover'], ['live', 'Live'], ['categories', 'Categories'], ['channels', 'Channels'], ['mine', 'Your lists']],
 };
-const fresh = (site) => ({ tab: TABS[site][0][0], stack: [], group: '', at: 0, find: '', all: false });
+/* YouTube's own sections (their numbers are the API's); '' is made from your subscriptions. */
+const SECTIONS = [['', 'For you'], ['0', 'Popular'], ['10', 'Music'], ['20', 'Gaming'], ['28', 'Science & tech'], ['27', 'Learning'], ['1', 'Film'], ['23', 'Comedy'], ['24', 'Entertainment'], ['26', 'How-to'], ['17', 'Sports'], ['25', 'News'], ['19', 'Travel'], ['15', 'Animals'], ['2', 'Cars']];
+const LANGS = ['en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'zh', 'th', 'vi', 'id', 'tr', 'pl', 'ar'];
+const LANDS = ['US', 'GB', 'CA', 'AU', 'JP', 'KR', 'DE', 'FR', 'ES', 'MX', 'BR', 'IT', 'IN', 'ID', 'TH', 'VN', 'PH', 'TW'];
+const nameOf = (type, code) => { try { return new Intl.DisplayNames(undefined, { type }).of(code); } catch { return code; } };
+const stored = (key, first) => { try { return localStorage.getItem(key) ?? first; } catch { return first; } };
+const store = (key, v) => { try { localStorage.setItem(key, v); } catch { /* fine */ } };
+const here = (navigator.language || 'en-US').split('-');
+const PERIODS = [['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['month', 'Last 30 days']];
+const own = (site) => { const t = stored(`lumi-watch-tab-${site}`, ''); return TABS[site].some(([id]) => id === t) ? t : TABS[site][0][0]; };
+const fresh = (site) => ({ tab: own(site), topic: '', got: {}, wide: {}, stack: [], group: '', at: 0, find: '', all: false });
 const memory = { youtube: fresh('youtube'), twitch: fresh('twitch') };
 let feed = null, sideTab = 'live', wide = false;          // the last answer and the player's side, kept between visits
 try { sideTab = localStorage.getItem('lumi-watch-side') || 'chat'; wide = sideTab === 'none'; } catch { /* fine */ }
@@ -82,9 +96,9 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   if (!document.getElementById('wb-style')) { const s = el('style'); s.id = 'wb-style'; s.textContent = CSS; document.head.append(s); }
   try { localStorage.setItem('lumi-watch-site', site); } catch { /* fine */ }
   const name = SITE[site].name, m = memory[site], t = clock();
-  let gone = false, failed = '', drawn = '', said = '';
+  let gone = false, failed = '', drawn = '', said = '', turn = 0, onView = [];      // onView: what Surprise me picks from
   const page = el('div', 'page wb'), head = el('div', 'page-header wb-top'), titles = el('div');
-  titles.append(el('div', 'page-title', name), el('div', 'page-sub', site === 'youtube' ? 'Your subscriptions, playlists and what’s live.' : 'Who’s live, categories and past broadcasts.'));
+  titles.append(el('div', 'page-title', name), el('div', 'page-sub', site === 'youtube' ? 'Find something new, or see what your channels made.' : 'Find someone new, or see who you follow live.'));
   const sites = tabBar('Site', [['youtube', 'YouTube'], ['twitch', 'Twitch']], (id) => navigate(id));
   sites.mark(site);
 
@@ -108,7 +122,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   stage.append(slot, side, info);
 
   const bar = el('div', 'wb-bar'), scroll = el('div', 'page-scroll'), body = el('div', 'wb-body');
-  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; m.stack = []; m.at = 0; said = ''; draw(true); });
+  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = 0; said = ''; draw(true); });
   const panel = channelPanel({ api, navigate, sites: [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
   const manage = btn('Sign-in and channels', 'btn btn-sm push', () => {
     const show = !panel.isOpen();
@@ -200,16 +214,21 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     d.showModal();
   }
   function card(r, extra = [], showSite = false, at = 0) {
+    onView.push(r);
     const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: [] });
     c.lastChild.append(more(r.title, () => [
       ...extra,
       r.live || r.soon ? null : [kept('queue', r) ? 'Remove from up next' : 'Play next', () => setKept('queue', item, !kept('queue', r)).catch((e) => tell(e.message))],
       [kept('saved', r) ? 'Remove from saved' : 'Save', () => setKept('save', item, !kept('saved', r)).catch((e) => tell(e.message))],
       ...(r.cid ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)], ...channelItems(r.cid, r.who)] : []),
+      r.kind === 'yt' && site === 'youtube' ? ['More like this', () => push({ view: 'search', q: likeThis(r.title), f: {} })] : null,
+      r.gid && site === 'twitch' ? [`More ${r.game || 'like this'}`, () => push({ view: 'category', id: r.gid, name: r.game })] : null,
       [`Open on ${SITE[siteOf(r)].name}`, () => openOutside(linkOf(r))],
     ]));
     return c;
   }
+  /** n rounded up to whole rows of the grid, so no card is left alone on a line. */
+  const rowsOf = (n) => { const c = innerWidth <= 760 ? 1 : Math.max(1, Math.floor(((view.clientWidth || 900) + 16) / 252)); return Math.ceil(n / c) * c; };
   const grid = (cards) => { const g = el('div', 'hs-media'); g.append(...cards); return g; };
   function part(title, content, ...side) {
     const s = el('section', 'wb-part');
@@ -225,7 +244,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   }
   function channelRow(c) {
     const cid = `${site}:${c.id}`, r = el('div', 'wb-chan'), d = el('div'), l = lists.get();
-    const about = [c.live && 'Live now', c.from, l.pins.includes(cid) && 'pinned', l.mutes.includes(cid) && 'muted', l.groups[cid], c.game].filter(Boolean).join(' · ');
+    const about = c.by ? `Featured by ${c.by.join(', ')}${c.more ? ` and ${c.more} more` : ''}` : [c.live && 'Live now', c.from, l.pins.includes(cid) && 'pinned', l.mutes.includes(cid) && 'muted', l.groups[cid], c.game].filter(Boolean).join(' · ');
     const open = btn(c.name, 'wb-name', () => openChannel(cid, c.name));
     open.title = c.name;
     d.append(open, el('p', 'hs-sub', about));
@@ -235,12 +254,114 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   function categories(list) {
     const g = el('div', 'wb-cats');
     g.append(...list.map((c) => {
-      const b = btn('', 'wb-cat', () => push({ view: 'category', id: c.id, name: c.name })), i = el('i');
+      const b = btn('', 'wb-cat', () => push({ view: 'category', id: c.id, name: c.name, img: c.img })), i = el('i');
       if (c.img) i.append(picture(c.img));
       b.append(i, el('span', '', c.name));
       return b;
     }));
     return g;
+  }
+
+  // ── Discover ──
+  const change = (fn) => { fn(); turn += 1; draw(); };
+  const heard = (r) => !lists.get().mutes.includes(r.cid);
+  /** The answer a part of Discover keeps, by what was asked. */
+  const slotOf = (key) => (m.got[key] ||= {});
+  const likeThis = (title) => title.replace(/[[(【「|#].*$/u, (x, at) => (at > 12 ? '' : x)).replace(/[^\p{L}\p{N}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 7).join(' ') || title.slice(0, 60);
+  function pick(label, options, value, on) {
+    const box = el('label', 'wb-pick', label), s = el('select');
+    s.append(...options.map(([v, text]) => { const o = el('option', '', text); o.value = v; return o; }));
+    s.value = value;
+    s.dataset.k = `pick:${label}`;
+    s.addEventListener('change', () => change(() => on(s.value)));
+    box.append(s);
+    return box;
+  }
+  const lang = () => stored('lumi-watch-lang', LANGS.includes(here[0]) ? here[0] : '');
+  const land = () => stored('lumi-watch-land', here[1]?.length === 2 ? here[1].toUpperCase() : 'US');
+  const langPick = () => pick('Language', [['', 'Any'], ...LANGS.map((c) => [c, nameOf('language', c)])], lang(), (v) => store('lumi-watch-lang', v));
+  const landPick = () => pick('Country', [...new Set([land(), ...LANDS])].map((c) => [c, nameOf('region', c)]), land(), (v) => store('lumi-watch-land', v));
+  const surprise = () => btn('Surprise me', 'btn btn-sm', () => {
+    const now = player.now(), all = onView.filter((r) => r.embed !== false && !r.soon && !same(r, now));
+    if (all.length) start(all[Math.floor(Math.random() * all.length)]); else tell('Nothing to pick from yet. Try again when the page has loaded.');
+  });
+  /** The first few of a list, and a button for the rest. */
+  function some(key, list, n, build) {
+    const all = m.wide[key] || list.length <= n;
+    return [build(all ? list : list.slice(0, n)), ...(all ? [] : [btn(`Show all ${list.length}`, 'btn btn-sm', () => change(() => { m.wide[key] = true; }))])];
+  }
+  function askTopic() {
+    const d = el('dialog', 'wb-group'), f = el('form'), label = el('label', '', 'A topic to follow'), i = el('input', 'wb-field'), acts = el('div', 'wb-line'), ok = el('button', 'btn btn-primary', 'Add');
+    i.maxLength = 60;
+    i.placeholder = 'Indie games, lofi, woodworking…';
+    ok.type = 'submit';
+    acts.append(ok, btn('Cancel', 'btn', () => d.close()));
+    label.append(i);
+    f.append(label, el('p', 'hs-sub', 'Shows this month’s videos about it. Kept in Lumi, not on your account.'), acts);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = i.value.trim().replace(/\s+/g, ' ');
+      if (!text) { i.focus(); return; }
+      d.close();
+      await mark('topic', { topic: text, on: true });
+      if (lists.get().topics.includes(text)) change(() => { m.topic = `t:${text}`; });
+    });
+    d.append(f);
+    d.addEventListener('close', () => d.remove());
+    page.append(d);
+    d.showModal();
+  }
+  function discoverYouTube() {
+    const mine = lists.get().topics, tools = el('div', 'wb-tools'), line = el('div', 'wb-line');
+    if (m.topic.startsWith('t:') && !mine.includes(m.topic.slice(2))) m.topic = '';
+    const chips = tabBar('Topic', [...SECTIONS, ...mine.map((t) => [`t:${t}`, t])], (id) => { m.at = 0; m.topic = id; turn += 1; draw(true); });
+    chips.mark(m.topic);
+    chips.dataset.strip = 'topic';
+    const own = m.topic.startsWith('t:') ? m.topic.slice(2) : '';
+    line.append(btn('Add a topic', 'btn btn-sm', askTopic), ...(own ? [btn('Remove this topic', 'btn btn-sm', () => mark('topic', { topic: own, on: false }))] : []), surprise());
+    if (m.topic) line.append(landPick());
+    tools.append(chips, line);
+    const where = { region: land(), ...(lang() ? { lang: lang() } : {}) };
+    if (own) {
+      const query = { what: 'search', q: own, when: 'month', ...where }, o = slotOf(JSON.stringify(query));
+      return [tools, ...asked(o, query, (d) => [d.videos.length ? grid(d.videos.map(ytRow).filter((r) => heard(r) && (r.live || r.secs > 60)).map((r) => card(r))) : say('Nothing new about this in the last month.', '', outside(own)), ...moreButton(o, query, 'videos')], true)];
+    }
+    const chart = (i) => ({ what: 'popular', ...(i ? { id: i } : {}), ...where });
+    if (m.topic) {
+      const query = chart(m.topic === '0' ? '' : m.topic), o = slotOf(JSON.stringify(query));
+      return [tools, ...asked(o, query, (d) => [d.videos.length ? grid(d.videos.map(ytRow).filter(heard).map((r) => card(r))) : say('YouTube has nothing here for this country.'), ...moreButton(o, query, 'videos')], true)];
+    }
+    const near = slotOf('suggested'), pop = slotOf(JSON.stringify(chart('')));
+    return [tools,
+      ...asked(near, { what: 'suggested' }, (d) => {
+        const vids = d.videos.map(ytRow).filter(heard), chans = d.channels.filter((c) => heard({ cid: `youtube:${c.id}` }));
+        if (!chans.length) return [say('Your channels don’t feature others. The topics above still work.')];
+        return [...(vids.length ? [part('New from channels yours recommend', el('p', 'hs-sub', 'You don’t follow these yet.'))] : []), ...(vids.length ? some('near', vids, rowsOf(9), (l) => grid(l.map((r) => card(r)))) : []),
+          part('Channels you might like', el('span')), ...some('chans', chans, 12, (l) => { const box = el('div', 'wb-chans'); box.append(...l.map(channelRow)); return box; })];
+      }, true),
+      part('Popular right now', el('p', 'hs-sub', nameOf('region', land())), btn('See all', 'btn btn-sm', () => { m.at = 0; m.topic = '0'; turn += 1; draw(true); })),
+      ...asked(pop, chart(''), (d) => [grid(d.videos.map(ytRow).filter(heard).slice(0, rowsOf(6)).map((r) => card(r)))], true)];
+  }
+  const recorded = (kind, v, who = v.who, login = v.login) => ({ kind, site: 'twitch', id: v.id, key: `${kind}:${v.id}`, title: v.title, who, cid: login ? `twitch:${login}` : '', live: false, soon: false, secs: v.secs,
+    at: [when(v.at), v.views ? `${v.views.toLocaleString()} views` : ''].filter(Boolean).join(' · '), img: v.img, embed: true });
+  function discoverTwitch() {
+    const cats = lists.get().cats, tools = el('div', 'wb-tools'), line = el('div', 'wb-line'), where = lang() ? { lang: lang() } : {};
+    line.append(langPick(), surprise());
+    if (cats.length) { const c = tabBar('Pinned categories', cats.map((x) => [x.id, `Pinned: ${x.name}`]), (id) => push({ view: 'category', ...cats.find((x) => x.id === id) })); c.dataset.strip = 'cats'; tools.append(c); }
+    tools.append(line);
+    const mine = { what: 'foryou', ...(cats.length ? { id: cats.slice(-6).map((c) => c.id).join(',') } : {}), ...where }, all = { what: 'streams', ...where };
+    const a = slotOf(JSON.stringify(mine)), b = slotOf(JSON.stringify(all));
+    return [tools,
+      ...asked(a, mine, (d) => [
+        ...d.groups.flatMap((g) => {
+          const rows = g.streams.map(twRow).filter(heard);
+          const why = g.yours ? `${g.yours} channel${g.yours === 1 ? '' : 's'} you follow stream${g.yours === 1 ? 's' : ''} this` : 'Pinned by you';
+          return rows.length ? [part(g.name, el('p', 'hs-sub', why), btn('See all', 'btn btn-sm', () => push({ view: 'category', id: g.id, name: g.name, img: g.img }))), grid(rows.slice(0, rowsOf(3)).map((r) => card(r)))] : [];
+        }),
+        ...(d.clips.length ? [part('Clips of the day', grid(d.clips.map((c) => recorded('clip', c)).filter(heard).slice(0, rowsOf(5)).map((r) => card(r))))] : []),
+      ], true),
+      part('Popular right now', el('span')),
+      ...asked(b, all, (d) => [grid(d.streams.map(twRow).filter(heard).map((r) => card(r))), ...moreButton(b, all, 'streams')], true)];
   }
 
   // ── what a section shows ──
@@ -310,12 +431,12 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   }
 
   /* A section or view that asks the site: `o` keeps its answer, so coming back needs no new request. */
-  function asked(o, query, build) {
-    if (o.data && (Date.now() - o.got < 900000 || o.data.next === '')) return build(o.data);
-    if (o.error) return [say(o.error, 'err', o.login ? signIn() : btn('Try again', 'btn btn-sm', () => { o.error = ''; draw(true); }), ...(o.view === 'search' ? [outside(o.q)] : []))];
+  function asked(o, query, build, some = false) {       // some: one part of a page, so its answer leaves your place alone
+    if (o.data && (Date.now() - o.got < 900000 || (site === 'youtube' && o.data.next === ''))) return build(o.data);
+    if (o.error) return [say(o.error, 'err', o.login ? signIn() : btn('Try again', 'btn btn-sm', () => { o.error = ''; turn += 1; draw(!some); }), ...(o.view === 'search' ? [outside(o.q)] : []))];
     if (!o.busy) {
       o.busy = true;
-      look(query).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !following()?.connected; }).finally(() => { o.busy = false; draw(true); });
+      look(query).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !following()?.connected; }).finally(() => { o.busy = false; turn += 1; draw(!some); });
     }
     return [grid(Array.from({ length: 8 }, ghostCard))];
   }
@@ -323,7 +444,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     if (!o.data.next) return [];
     const b = btn('Load more', 'btn', async () => {
       b.disabled = true;
-      try { const d = await look({ ...query, page: o.data.next }); o.data = { ...o.data, [into]: [...o.data[into], ...d[into]], next: d.next }; said = ''; draw(); }
+      try { const d = await look({ ...query, page: o.data.next }); o.data = { ...o.data, [into]: [...o.data[into], ...d[into].filter((x) => !o.data[into].some((y) => y.id === x.id))], next: d.next }; turn += 1; said = ''; draw(); }
       catch (e) { tell(e.message); b.disabled = false; }
     });
     return [b];
@@ -336,17 +457,26 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
     return a;
   }
   const VIEWS = {
+    discover: site === 'youtube' ? discoverYouTube : discoverTwitch,
     latest: () => feedView(false),
     live: () => feedView(true),
     channels: channelsView,
     mine: mineView,
     playlists: () => asked(m.playlists ||= {}, { what: 'playlists' }, (d) => (d.playlists.length ? [playlistGrid(d.playlists)] : [say('You have no playlists on YouTube.')])),
-    categories: () => asked(m.categories ||= {}, { what: 'categories' }, (d) => [categories(d.categories)]),
+    categories: () => asked(m.categories ||= {}, { what: 'categories' }, (d) => {
+      const pinned = lists.get().cats;
+      return [...(pinned.length ? [part('Pinned', categories(pinned)), part('Most watched right now', el('span'))] : []), categories(d.categories), ...moreButton(m.categories, { what: 'categories' }, 'categories')];
+    }),
     search(o) {
-      const query = { what: 'search', q: o.q, ...(o.live ? { live: '1' } : {}) };
+      const f = (o.f ||= {}), query = { what: 'search', q: o.q, ...(o.live ? { live: '1' } : Object.fromEntries(Object.entries(f).filter(([, v]) => v))) };
+      const again = (k) => (v) => { f[k] = v; o.data = null; o.error = ''; };
       const only = site === 'youtube' ? tabBar('Kind of result', [['', 'Everything'], ['live', 'Live now']], (id) => { o.live = id === 'live'; o.data = null; o.error = ''; draw(true); }) : null;
       if (only) only.mark(o.live ? 'live' : '');
-      return [...(only ? [only] : []), ...asked(o, query, (d) => {
+      const narrow = el('div', 'wb-line');
+      if (only) narrow.append(only, ...(o.live ? [] : [pick('Sort', [['', 'Best match'], ['date', 'Newest'], ['viewCount', 'Most viewed']], f.sort || '', again('sort')),
+        pick('Uploaded', [['', 'Any time'], ['day', 'Today'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year']], f.when || '', again('when')),
+        pick('Length', [['', 'Any'], ['medium', '4 to 20 minutes'], ['long', 'Over 20 minutes']], f.length || '', again('length'))]));
+      return [...(only ? [narrow] : []), ...asked(o, query, (d) => {
         const chans = d.channels || [], vids = (d.videos || []).map((v) => card(ytRow(v))), out = [];
         if (site === 'twitch') {
           const on = chans.filter((c) => c.live), offline = chans.filter((c) => !c.live);
@@ -375,7 +505,7 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
         const out = [line];
         if (c.about) out.push(el('p', 'wb-about', c.about));
         if (site === 'twitch') {
-          const clip = (kind) => (v) => card({ kind, site, id: v.id, key: `${kind}:${v.id}`, title: v.title, who: c.name, cid, live: false, soon: false, secs: v.secs, at: [when(v.at), v.views ? `${v.views.toLocaleString()} views` : ''].filter(Boolean).join(' · '), img: v.img, embed: true });
+          const clip = (kind) => (v) => card(recorded(kind, v, c.name, o.id));
           if (d.stream) out.push(part('Live now', grid([card(twRow(d.stream))])));
           else if (!following()?.connected) out.push(say('Sign in to see past broadcasts and clips.', '', signIn(), btn('Watch the channel', 'btn btn-sm', () => start(twRow({ id: o.id, name: c.name })))));
           else out.push(say(`${c.name} is offline.`));
@@ -399,7 +529,31 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
         return [part(o.name, vids.length ? grid(vids.map((v) => card(v))) : say('This playlist has nothing to show.'), ...(vids.length > 1 ? [all] : [])), ...moreButton(o, query, 'videos')];
       });
     },
-    category: (o) => asked(o, { what: 'category', id: o.id }, (d) => [part(o.name, d.streams.length ? grid(d.streams.map((s) => card(twRow(s)))) : say('Nobody is live in this category.'))]),
+    category(o) {
+      const kind = o.kind ||= 'live', where = lang() ? { lang: lang() } : {}, pinned = lists.get().cats.some((c) => c.id === o.id), line = el('div', 'wb-line'), tools = el('div', 'wb-line');
+      line.append(el('h2', '', o.name), btn(pinned ? 'Unpin' : 'Pin category', 'btn btn-sm', () => mark('cat', { id: o.id, name: o.name, img: o.img || `https://static-cdn.jtvnw.net/ttv-boxart/${o.id}-285x380.jpg`, on: !pinned })));
+      const kinds = tabBar('In this category', [['live', 'Live'], ['clips', 'Clips'], ['past', 'Past broadcasts']], (id) => { o.kind = id; o.at = 0; turn += 1; draw(true); });
+      kinds.mark(kind);
+      tools.append(kinds, langPick(), ...(kind === 'live' ? [] : [pick('From', PERIODS, o.when || 'week', (v) => { o.when = v; })]), surprise());
+      const query = kind === 'live' ? { what: 'category', id: o.id, ...where } : { what: kind, id: o.id, when: o.when || 'week', ...where };
+      const got = ((o.parts ||= {})[JSON.stringify(query)] ||= {});
+      return [line, tools, ...asked(got, query, (d) => {
+        if (kind !== 'live') {
+          const rows = d[kind].map((v) => recorded(kind === 'clips' ? 'clip' : 'vod', v)).filter(heard);
+          return [rows.length ? grid(rows.map((r) => card(r))) : say('Nothing here for this language and time.'), ...(kind === 'clips' ? moreButton(got, query, 'clips') : [])];
+        }
+        const rows = d.streams.map(twRow).filter(heard), n = new Map();
+        for (const r of rows) for (const t of new Set(r.tags)) n.set(t, (n.get(t) || 0) + 1);
+        const tags = [...n].filter(([, c]) => c > 1 && c < rows.length * 0.8).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([t]) => t);
+        if (!tags.includes(o.tag)) o.tag = '';
+        const strip = el('div', 'wb-tools'), chips = tabBar('Tag', [['', 'All tags'], ...tags.map((t) => [t, t])], (t) => change(() => { o.tag = t; }));
+        chips.mark(o.tag);
+        chips.dataset.strip = 'tags';
+        strip.append(chips);
+        const list = rows.filter((r) => !o.tag || r.tags.includes(o.tag));
+        return [...(tags.length ? [strip] : []), list.length ? grid(list.map((r) => card(r))) : say('Nobody is live here in this language right now.'), ...moreButton(got, query, 'streams')];
+      }, true)];
+    },
   };
   function playlistGrid(list) {
     return grid(list.map((p) => mediaCard({ kind: 'list', site: 'youtube', id: p.id, key: `l:${p.id}`, title: p.title, who: p.channel, at: `${p.count} video${p.count === 1 ? '' : 's'}`, img: p.img, embed: true },
@@ -410,14 +564,17 @@ export function renderWatchBrowse(main, { site, api, navigate, setTeardown }) {
   function draw(moved = false) {
     if (gone) return;
     const o = top(), l = lists.get(), busy = o || m[m.tab];
-    const key = JSON.stringify([m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, m.tab === 'channels' && [m.find, m.all], feed && [feed[site], feed.accounts[site]], failed, said, l]);
+    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, m.tab === 'channels' && [m.find, m.all], feed && [feed[site], feed.accounts[site]], failed, said, l]);
     if (key === drawn && !moved) return;
     drawn = key;
     tabs.mark(o ? '' : m.tab);
     const on = view.contains(document.activeElement) ? document.activeElement.dataset.k : '', caret = document.activeElement.selectionStart, y = scroll.scrollTop;
+    const strips = Object.fromEntries([...view.querySelectorAll('[data-strip]')].map((x) => [x.dataset.strip, x.scrollLeft]));
+    onView = [];
     const out = (o ? VIEWS[o.view](o) : VIEWS[m.tab]());
     if (o) { const b = el('div', 'wb-line'); b.append(btn('Back', 'btn btn-sm', back)); if (o.view === 'search') b.append(el('h2', '', `Results for “${o.q}”`)); out.unshift(b); }
     view.replaceChildren(...out);
+    for (const x of view.querySelectorAll('[data-strip]')) x.scrollLeft = strips[x.dataset.strip] || 0;      // a phone scrolls these sideways
     const who = following(), lines = [];
     if (failed) lines.push(say(feed ? `${failed} Showing the last answer.` : failed, 'err', btn('Try again', 'btn btn-sm', load)));
     if (who?.error) lines.push(say(who.error, 'err', signIn()));

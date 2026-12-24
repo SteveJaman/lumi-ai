@@ -42,7 +42,7 @@ def test_lists_belong_to_one_account_and_keep_only_checked_things():
     W.change("ann", "queue", {"item": {**VIDEO, "evil": "<script>"}, "on": True})
     mine = W.lists("ann")
     assert mine["pins"] == [YT] and mine["groups"] == {TW: "Late night"} and "evil" not in mine["queue"][0]
-    assert W.lists("bob") == {"pins": [], "mutes": [], "queue": [], "saved": [], "seen": [], "groups": {}, "history": False}
+    assert W.lists("bob") == {"topics": [], "cats": [], "pins": [], "mutes": [], "queue": [], "saved": [], "seen": [], "groups": {}, "history": False}
     W.change("ann", "group", {"channel": TW, "group": ""})
     W.change("ann", "queue", {"item": VIDEO, "on": False})
     assert W.lists("ann")["groups"] == {} and W.lists("ann")["queue"] == []
@@ -92,6 +92,99 @@ def test_a_search_is_cached_and_counted(monkeypatch):
         W.look("youtube", "search", q=f"q{n}")
     with pytest.raises(ProviderError, match="searches"):
         W.look("youtube", "search", q="one more")
+
+
+def test_topics_and_pinned_categories_are_yours_and_checked():
+    W.change("ann", "topic", {"topic": "  Indie   games ", "on": True})
+    W.change("ann", "topic", {"topic": "indie games", "on": True})
+    W.change("ann", "cat", {"id": "27471", "name": "Minecraft", "img": "https://evil.test/x.png", "on": True})
+    mine = W.lists("ann")
+    assert mine["topics"] == ["indie games"] and mine["cats"] == [{"id": "27471", "name": "Minecraft", "img": ""}]
+    for do, body in (("topic", {"topic": " ", "on": True}), ("cat", {"id": "../1", "on": True})):
+        with pytest.raises(H.ChannelError):
+            W.change("ann", do, body)
+    assert W.change("ann", "cat", {"id": "27471", "on": False})["cats"] == [] and W.change("ann", "topic", {"topic": "Indie Games"})["topics"] == []
+
+
+def _video(i, cid, secs="PT9M", at=None, title="A video"):
+    return {"id": i * 11, "snippet": {"title": title, "channelId": cid, "publishedAt": at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "liveBroadcastContent": "none"},
+            "contentDetails": {"duration": secs}}
+
+
+def test_suggestions_are_channels_yours_feature_and_you_do_not_follow(monkeypatch):
+    mine, new, quiet = ["UC" + c * 22 for c in "ab"], "UC" + "n" * 22, "UC" + "q" * 22
+
+    class Yt(Account):
+        subs = [{"id": c, "name": n} for c, n in zip(mine, ("Ada", "Bea"))]
+
+        def get(self, what, **p):
+            self.asked.append((what, p))
+            if what == "channelSections":
+                if p["channelId"] == mine[1]:
+                    raise ProviderError("closed")                  # one that fails doesn't spoil the rest
+                return {"items": [{"contentDetails": {"channels": [new, quiet, mine[1], "../x"]}}, {}]}
+            if what == "channels":
+                return {"items": [{"id": c, "snippet": {"title": c[-1]}, "statistics": {"videoCount": "5", "subscriberCount": "7"}} for c in (new, quiet)]}
+            if what == "playlistItems":
+                return {"items": [{"contentDetails": {"videoId": i * 11}} for i in ("nms" if p["playlistId"].endswith("n") else "o")]}
+            return {"items": [_video("n", new), _video("m", new), _video("s", new, title="x #Shorts"), _video("o", quiet, at="2020-01-01T00:00:00Z")]}
+    monkeypatch.setattr(follows, "youtube", Yt())
+    got = W.look("youtube", "suggested")
+    assert [c["id"] for c in got["channels"]] == [new, quiet] and got["channels"][0]["by"] == ["Ada"]
+    assert [v["id"] for v in got["videos"]] == ["n" * 11]          # one per channel, nothing old, no Shorts
+    n = len(follows.youtube.asked)
+    W.look("youtube", "suggested")
+    assert len(follows.youtube.asked) == n
+
+
+def test_popular_skips_shorts_and_a_section_without_a_chart_is_searched(monkeypatch):
+    cid = "UC" + "a" * 22
+
+    class Yt(Account):
+        def get(self, what, **p):
+            self.asked.append((what, p))
+            if p.get("chart"):
+                if p.get("videoCategoryId") == "27":
+                    raise ProviderError("no chart")
+                return {"items": [{"id": "v" * 11}, {"id": "s" * 11}]}
+            if what == "search":
+                return {"items": [{"id": {"videoId": "v" * 11}}]}
+            return {"items": [_video("v", cid), _video("s", cid, "PT30S")]}
+    monkeypatch.setattr(follows, "youtube", Yt())
+    assert [v["id"] for v in W.look("youtube", "popular", region="JP")["videos"]] == ["v" * 11]
+    assert follows.youtube.asked[0][1]["regionCode"] == "JP" and not W._searches
+    assert W.look("youtube", "popular", i="27")["videos"] and len(W._searches) == 1
+    with pytest.raises(H.ChannelError):
+        W.look("youtube", "popular", i="99")
+
+
+def test_only_known_filters_reach_the_site(monkeypatch):
+    a = Account({"search": {"items": []}})
+    monkeypatch.setattr(follows, "youtube", a)
+    W.look("youtube", "search", q="tea", sort="date", when="week", length="long", lang="../x", region="us", evil="1")
+    p = a.asked[0][1]
+    assert p["order"] == "date" and p["videoDuration"] == "long" and p["publishedAfter"].endswith(":00:00Z") and p["type"] == "video"
+    assert not {"relevanceLanguage", "regionCode", "evil"} & set(p)
+
+
+def test_twitch_for_you_leaves_out_who_you_follow(monkeypatch):
+    class Tw(Account):
+        following = [{"id": "bee", "name": "Bee"}]
+
+        def get(self, what, **p):
+            self.asked.append((what, p))
+            return {"channels/followed": {"data": [{"broadcaster_id": "1", "broadcaster_login": "bee"}]}, "channels": {"data": [{"game_id": "10"}]},
+                    "games": {"data": [{"id": g, "name": f"Game {g}"} for g in p.get("id") or [] if g != "11"]},
+                    "streams": {"data": [{"user_login": "bee"}, {"user_login": f"new{p.get('game_id')}", "tags": ["Cozy", 5]}, {"user_login": "same"}]},
+                    "clips": {"data": [{"id": "NiceClip", "broadcaster_id": "9", "language": "ja", "view_count": 4}, {"id": "OtherClip", "broadcaster_id": "9", "language": "en"}]},
+                    "users": {"data": [{"id": "9", "login": "cat"}]}}[what]
+    monkeypatch.setattr(follows, "twitch", Tw())
+    got = W.look("twitch", "foryou", i="11,12", lang="ja")
+    assert [(g["id"], g["yours"], g["pinned"], [s["id"] for s in g["streams"]]) for g in got["groups"]] == [("12", 0, True, ["new12", "same"]), ("10", 1, False, ["new10"])]
+    assert {c["id"] for c in got["clips"]} == {"NiceClip"} and got["clips"][0]["login"] == "cat"
+    assert all(p.get("language") == "ja" for w, p in follows.twitch.asked if w == "streams")
+    with pytest.raises(H.ChannelError):
+        W.look("twitch", "foryou", i="1;2")
 
 
 def test_twitch_answers_are_checked_and_pictures_come_from_twitch(monkeypatch):

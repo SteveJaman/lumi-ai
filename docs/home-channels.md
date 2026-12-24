@@ -5,8 +5,8 @@ the YouTube or Twitch page (also in Apps) in the site's own player. Lumi can onl
 
 ## The two pages
 
-- **YouTube**: Latest, Live, Channels, Playlists and Your lists, plus search (20 searches a day: Google limits them).
-- **Twitch**: who's live, categories, channels and search. A channel shows past broadcasts and its most watched clips of
+- **YouTube**: Discover, Latest, Live, Channels, Playlists and Your lists, plus search with filters (90 a day: Google limits them).
+- **Twitch**: Discover, who's live, categories, channels and search. A channel shows past broadcasts and its most watched clips of
   the last 30 days. Twitch's own chat opens beside the player; signing in to chat happens on Twitch.
 - **What plays keeps playing** while you browse. On other pages it shrinks to the corner with a **Stop** button. Only one
   thing plays at a time, in all of Lumi's tabs. On a phone-sized window Twitch stops when you leave its page: its
@@ -60,3 +60,16 @@ your own accounts are there. Lumi only hands Firefox an address; she reads no co
 YouTube sign-in back to Lumi, so be signed in to Lumi in Firefox too (or sign in there and reload that page).
 The player and chat inside Lumi use the accounts of the browser that shows Lumi: open Lumi in Firefox to have yours.
 `LUMI_LINKS_FIREFOX=0` goes back to the browser that shows Lumi.
+
+## Discover
+
+The sites don't share their own recommendations, and youtube.com and twitch.tv refuse to open inside another page, so
+Lumi makes her own from what their APIs offer:
+
+- **YouTube, For you:** channels that the ones you follow feature on their page and you don't follow, with the newest
+  video of each from the last 90 days. She asks about up to 60 of your channels, others each day, twice a day at most.
+- **Topics:** YouTube's popular chart for your country and that section. A section without a chart, and topics you add,
+  use a search. Google allows 100 searches a day; Lumi stops at 90.
+- **Twitch, For you:** the six categories you pinned or your channels stream most, without the channels you follow.
+- **Muted** channels stay out of Discover too. Shorts are left out.
+- Language, country and the last tab are kept in this browser. Topics and pinned categories are kept in `data/tasks/watch.json`.

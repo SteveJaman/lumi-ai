@@ -49,7 +49,7 @@ const listeners = new Set();
 const tell = () => { for (const fn of [...listeners]) fn(); };
 
 /* ── your lists ── one copy for every page; a failed change says why and leaves them as they were */
-const NONE = { pins: [], mutes: [], queue: [], saved: [], seen: [], groups: {}, history: false };
+const NONE = { topics: [], cats: [], pins: [], mutes: [], queue: [], saved: [], seen: [], groups: {}, history: false };
 let mine = NONE, asked = null;
 export const lists = {
   get: () => mine,

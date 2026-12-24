@@ -367,7 +367,7 @@ const watching = (n) => (n ? `${n.toLocaleString()} watching` : '');
 export const ytRow = (r) => ({ kind: 'yt', site: 'youtube', id: r.id, key: `v:${r.id}`, title: r.title, who: r.channel, cid: r.cid ? `youtube:${r.cid}` : '', live: !!r.live, soon: !!r.soon,
   secs: r.live || r.soon ? 0 : r.secs || 0, at: r.live ? watching(r.viewers) : r.soon ? startsAt(Date.parse(r.at)) : when(r.at || ''), img: `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`, embed: r.embed !== false });
 export const twRow = (s) => ({ kind: 'tw', site: 'twitch', id: s.id, key: `t:${s.id}`, title: s.title || `${s.name} is live`, who: s.name, cid: `twitch:${s.id}`, live: true, soon: false, secs: 0,
-  at: [s.game, watching(s.viewers), s.since ? `for ${ran(s.since)}` : ''].filter(Boolean).join(' · '), game: s.game || '', gid: s.gid || '', img: liveShot(s.id), embed: true });
+  at: [s.game, watching(s.viewers), s.since ? `for ${ran(s.since)}` : ''].filter(Boolean).join(' · '), game: s.game || '', gid: s.gid || '', tags: s.tags || [], img: liveShot(s.id), embed: true });
 function ran(iso) { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
 function startsAt(ms) { return ms > 0 ? `starts ${new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'upcoming'; }
 export function clockTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(Math.floor(s % 60)).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; }
