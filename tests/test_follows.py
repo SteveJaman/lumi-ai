@@ -129,3 +129,24 @@ def test_alerts_once_not_for_who_was_already_live_and_off_means_off(monkeypatch)
     on[0] = True
     a.look("Twitch", acc, [row("z")])                              # turning alerts on doesn't replay
     assert len(said) == 2
+
+
+def test_the_monitor_checks_both_real_feeds(monkeypatch):
+    """check() with the real YouTube and Twitch objects: signed out is quiet, signed in tells you who went live."""
+    from modules import optional_apps
+    yt, told, on = F.YouTube(), [], [False]
+    monkeypatch.setattr(yt.account, "connected", lambda: on[0])
+    monkeypatch.setattr(yt, "refresh", lambda: None)
+    monkeypatch.setattr(F, "youtube", yt)
+    monkeypatch.setattr(F.twitch, "refresh", lambda: None)
+    monkeypatch.setattr(F.twitch, "connected", lambda: False)
+    monkeypatch.setattr(F, "alerts", F.Alerts())
+    monkeypatch.setattr(F, "_alerts_on", lambda: True)
+    monkeypatch.setattr(optional_apps, "is_on", lambda app: True)
+    monkeypatch.setattr(F.activity_feed, "notify", lambda title, *a, **k: told.append(title))
+    F.check()
+    on[0], yt.checked = True, 1.0
+    F.check()
+    yt.videos = [{"id": "v1", "channel": "Ado", "title": "Song night", "live": True}]
+    F.check()
+    assert told == ["Ado is live on YouTube"]

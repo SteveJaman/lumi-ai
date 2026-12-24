@@ -117,8 +117,11 @@ class YouTube:
         self._subs_at = self._recent_at = self._videos_at = self._failed_at = 0.0
         self.checked = 0.0
 
+    def connected(self) -> bool:
+        return self.account.connected()
+
     def refresh(self, force: bool = False) -> None:
-        if not self.account.connected():
+        if not self.connected():
             return
         with self._lock:
             now = time.time()
