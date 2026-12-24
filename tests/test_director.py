@@ -266,3 +266,39 @@ def test_a_spoken_dash_is_a_comma():
     say = lambda t: duo.clean(t, "lumi", "Sam", "REPLY")       # noqa: E731
     assert say("Mine\u2014like yours \u2014 is loud.") == "Mine, like yours, is loud."
     assert say("It was 1990\u20132000 or so.") == "It was 1990\u20132000 or so."
+
+
+def test_an_old_subject_stays_behind():
+    s = director.Scene()
+    for i, sp in enumerate(["lumi", "shadow"] * 4):
+        s.note(sp, f"that loot is mine, version {i}" if i < 3 else f"sentence number {i} about robots")
+    assert s.lines_on_topic(8) == 8 and "loot" not in s.worn()          # the first subject: all of it, not worn yet
+    s.note("lumi", "rain makes everything sound like a drum", topic="rain")
+    assert s.lines_on_topic(8) == 1 and "loot" in s.worn() and "rain" not in s.worn()
+    s.note("shadow", "rain ruins hair")
+    assert s.lines_on_topic(8) == 2
+
+
+def test_the_same_opening_again_and_again_is_noticed():
+    s = director.Scene()
+    for t in ("You're loud today", "I like tea a lot", "You're late again", "You're so dramatic"):
+        s.note("lumi", t)
+    assert s.opening_habit("lumi") == "you're" and s.opening_habit("shadow") == ""
+
+
+def test_a_stray_colon_is_not_spoken():
+    from modules import duo
+    assert duo.clean(": You're just loud.", "shadow", "Sam") == "You're just loud."
+
+
+def test_what_is_left_of_a_bad_line_is_checked_too(monkeypatch):
+    from modules import duo
+    monkeypatch.setattr(director, "SCENE", director.Scene())
+    old = "You’re just trying to make chaos sound poetic so you don’t have to write an ending."
+    director.SCENE.note("shadow", old)
+    kinds = iter([("borrowed", "again"), ("borrowed", "again")])
+    monkeypatch.setattr(duo, "_problem", lambda *a, **k: next(kinds, ("", "")))
+    monkeypatch.setattr(duo, "drop_borrowed", lambda line, *a: old.replace("’", "'"))
+    sig = types.SimpleNamespace(history=[])
+    new = lambda m: types.SimpleNamespace(content="I would take the chain letter over that any day.")      # noqa: E731
+    assert duo._revise("I'd rather take the chain letter.", "shadow", sig, [{"role": "user", "content": "x"}], new, "", "Sam") == ""

@@ -148,6 +148,7 @@ class Scene:
             self.noted_at = 0               # lines when the notes were last written
             self.lines = 0
             self.pauses = 0                 # quiet moments in a row
+            self.moved = False              # a new subject was brought up at least once
 
     # ---- a session ("let them talk") ----
     def begin(self, minutes: float, topic: str = "") -> None:
@@ -181,7 +182,7 @@ class Scene:
 
     def change_topic(self, topic: str) -> None:
         with self.lock:
-            self.topic, self.topic_lines = topic, 0
+            self.topic, self.topic_lines, self.moved = topic, 0, True
             self.topic_len = random.randint(*TOPIC_LINES)
             self.stance = {}
 
@@ -212,12 +213,26 @@ class Scene:
             return pool[int(random.random() * len(pool)) % len(pool)] if pool else ""
 
     def worn(self, n: int = 6) -> List[str]:
-        """Words the two of them have leaned on lately, most used first (never the subject itself)."""
+        """Words the two of them have leaned on lately, most used first (never the subject itself). One
+        left over from an earlier subject wears out sooner: that's how an old joke follows them around."""
         with self.lock:
             lines = list(self.recent)[-WORN_WINDOW:]
             topic = set(content_words(self.topic))
+            before = lines[:-self.topic_lines or None] if self.moved else []
         seen = collections.Counter(w for _, t in lines for w in set(content_words(t)))
-        return [w for w, c in seen.most_common(30) if c >= WORN_AT and w not in topic][:n]
+        old = collections.Counter(w for _, t in before for w in set(content_words(t)))
+        return [w for w, c in seen.most_common(40) if (c >= WORN_AT or old[w] >= WORN_AT - 1) and w not in topic][:n]
+
+    def opening_habit(self, speaker: str) -> str:
+        """The word at least three of her last five lines start with ("" if none): "You're ..., You're ..."."""
+        with self.lock:
+            mine = [words(t)[:1] for sp, t in self.recent if sp == speaker][-5:]
+        first = collections.Counter(w[0] for w in mine if w).most_common(1)
+        return first[0][0] if first and first[0][1] >= 3 else ""
+
+    def lines_on_topic(self, most: int) -> int:
+        """How many of the last lines belong to this subject. Shown more, a small model drags the old one along."""
+        return max(1, min(most, self.topic_lines)) if self.moved else most
 
     def repeats(self, line: str, speaker: str) -> str:
         """A run of five words (three that matter) either of them already used in this scene, or an

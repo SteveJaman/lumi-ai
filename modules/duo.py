@@ -347,7 +347,7 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = re.sub(r"\s*(?<![\s\d])\s*[—–]\s*(?=[^\s\d.!?,…\"])", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
-    t = _drop_actions(_brackets(" ".join(t.split()))).strip('"“” ')
+    t = _drop_actions(_brackets(" ".join(t.split()))).strip('"“” ').lstrip(":;, ")
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
     kept, words = [], 0
@@ -423,6 +423,9 @@ def _scene_lines(speaker: str) -> str:
     if len(scene.past) > 1:
         out.append("Earlier you two talked about: " + " / ".join(scene.past[-4:-1]))
     worn = scene.worn()
+    habit = scene.opening_habit(speaker)
+    if habit:
+        out.append(f"Your last lines keep starting with \"{habit.capitalize()}\". Start this one with something else.")
     if worn:
         out.append("These words are worn out by now, say it another way: " + ", ".join(worn))
     return "\n".join(out)
@@ -467,7 +470,7 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str, m
         note, seen = "That subject is finished. Leave its words and jokes there.", 1
     else:
         note = last_line_note(history, host, speaker, build=move is None or move.kind in ("open", "answer", "shot"))
-        seen = CONTEXT_LINES
+        seen = director.SCENE.lines_on_topic(CONTEXT_LINES)
     return [{"role": "system", "content": system},
             {"role": "user", "content": f"The conversation so far:\n{transcript(history, host, seen, viewer=speaker)}\n\n"
                                         f"{note}\n{instruction} {ask}\n\n"
@@ -670,6 +673,8 @@ def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable,
         else:
             line = _salvage(kind, line, speaker, signals)
             break
+    if line and len(director.SCENE.repeats(line, speaker).split()) > 2:      # what was kept can itself be an old line
+        line = _salvage("repeat", line, speaker, signals)
     return vary_opener(line, signals, host, speaker) if line else ""
 
 
@@ -681,7 +686,7 @@ def _is_filler(line: str) -> bool:
 
 
 def _plain(text: str) -> str:
-    text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower()
+    text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower().replace("’", "'")
     return " ".join(re.findall(r"[a-z0-9']+", text))
 
 
