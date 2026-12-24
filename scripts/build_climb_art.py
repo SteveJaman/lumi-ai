@@ -102,7 +102,12 @@ def cel(a,ink,out=5,firm=1.):
     if out:
         big=cv2.GaussianBlur(cv2.dilate((al*255).astype("uint8"),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*out+1,2*out+1))),(0,0),.8)/255.; c=c*al[...,None]+np.array(ink)*(1-al[...,None]); r[...,3]=np.clip(np.maximum(big,al)*255,0,255)
     r[...,:3]=np.clip(c,0,255); return r
-L=cel(L,(38,42,88)); X=cel(X,(44,12,28)); yc=205+24*((np.arange(S[1])-640)/190.)**2; L[...,3]=np.where((yy<yc[None])&(abs(xx-640)<215)&(yy<232)&(rg[...,1]-rg[...,0]>-40),0,L[...,3])
+# one of Lux's curls is ragged where her sticker's edge was cut away: fill the gap with the curl's own pink
+q=poly(S,[(156,710),(139,750),(124,770),(86,816),(50,816),(70,792),(87,773),(122,737)],1.2)/255.; X[...,:3]=(X[...,:3]*(1-q[...,None])+np.median(X[802:810,100:108,:3].reshape(-1,3),0)*q[...,None]).astype("uint8"); X[q>.4,3]=255
+# white sticker border left between the strands of hair
+for x0,y0,x1,y1 in ((150,745,238,890),(1086,815,1125,915),(1045,940,1090,1000)):
+    c=X[y0:y1,x0:x1]; w=nd.binary_dilation(nd.binary_opening((c[...,:3].min(-1)>232)&(c[...,3]>0),np.ones((3,3))),np.ones((3,3)),iterations=2); c[w,3]=0
+L=cel(L,(38,42,88),4,.12); X=cel(X,(44,12,28),4,.12); yc=205+24*((np.arange(S[1])-640)/190.)**2; L[...,3]=np.where((yy<yc[None])&(abs(xx-640)<215)&(yy<232)&(rg[...,1]-rg[...,0]>-40),0,L[...,3])
 L[1168:,:,3]=0; X[1168:,:,3]=0; Image.fromarray(L).save(TMP+"/L.png"); Image.fromarray(X).save(TMP+"/X.png")
 # ── hands
 def piece(a,m,name):
