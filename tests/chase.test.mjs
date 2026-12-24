@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const inline = (code) => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 const read = (name) => readFileSync(new URL(`../web/chase/${name}`, import.meta.url), 'utf8');
 const ending = inline(read('ending.js'));
-const { END_S, SHATTER_S, SLAM_S, drop, shake, shards } = await import(ending);
+const { END_S, SHATTER_S, SLAM_S, drop, hands, shake, shards } = await import(ending);
 const { fit, paint } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`)));
 
 // A canvas that writes down every call and value it is given.
@@ -42,13 +42,19 @@ for (const [W, H] of [[1600, 900], [390, 844], [844, 390], [2560, 1080]]) {
   const names = (x) => drawn(W, H, x).map((c) => c[0]);
   assert.deepEqual([...new Set(names(.52))], ['bay'], `empty ${W}x${H}`);          // the app's first paint is hidden here
   const parts = (x) => drawn(W, H, x).filter((c) => c[0] === 'climb').map((c) => `${+c[1]},${+c[2]}`);
-  assert.equal(parts(1.3).filter((p) => p === '0,880' || p === '200,880').length, 4, 'four hands on the edge');
   assert.ok(parts(1.3).includes('0,0') && parts(1.3).includes('950,0'), 'both heads');
   assert.ok(parts(1.78).includes('420,880') && !parts(1.78).includes('720,880'), 'Lux pushes first');
   assert.ok(parts(2.12).includes('720,880'), 'Lumi pushes back');
   assert.ok(parts(2.7).includes('420,880') && parts(2.7).includes('720,880'), 'then both at once');
   assert.ok(names(SLAM_S + .3).includes('impact') && !names(SLAM_S + .3).includes('climb'));
 }
+// all four hands hold the edge before anyone pulls; pushing takes that sister's near hand off it, and it comes back
+const holding = (x) => hands(x).filter((h) => h.lands === 1 && h.off < .15).map((h) => `${h.who}${h.side > 0 ? 'r' : 'l'}`).sort().join();
+assert.equal(holding(1.3), '-1l,-1r,1l,1r');
+assert.equal(holding(1.78), '-1l,1l,1r');
+assert.equal(holding(2.12), '-1l,-1r,1r');
+assert.equal(holding(2.36), '-1l,-1r,1l,1r');
+assert.equal(holding(2.75), '-1l,1r');
 // tall screens stack the sisters: the sheet is drawn twice
 assert.equal(drawn(390, 844, 3.2).filter((c) => c[0] === 'impact').length, 2);
 assert.equal(drawn(1600, 900, 3.2).filter((c) => c[0] === 'impact').length, 1);

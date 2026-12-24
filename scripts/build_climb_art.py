@@ -1,6 +1,6 @@
 """The climbing art of the wake-up screen: python scripts/build_climb_art.py path/to/assets/branding/
 
-Cuts web/chase/climb.webp (busts, halos, gripping hands, pushing palms) out of Lumi's and Lux's sticker
+Cuts web/chase/climb.webp (busts, halos, pushing palms) out of Lumi's and Lux's sticker
 art and web/chase/impact.webp. ending.js has where each part is on the sheet. Needs numpy, scipy, opencv."""
 import os
 import sys
@@ -75,12 +75,14 @@ I2=np.zeros((S[0],S[1],4),"uint8"); I2[:887]=I[:887,:1254]
 mx=[(500,492),(520,494),(552,494),(570,503),(572,540),(574,598),(545,606),(490,604),(466,596),(468,560),(482,520)]
 paste(X,I2,poly(S,mx,1.2),520,550,632,815,1.22)
 yy,xx=np.mgrid[:S[0],:S[1]]
+ring=lambda cx,cy,rx,ry:((xx-cx)/rx)**2+((yy-cy)/ry)**2<=1
+LUX=ring(628,131,264,70)&(yy<200); LUMI=ring(618,141,276,92)
 def split(a,m):
     h=a.copy(); h[...,3]=np.where(m,h[...,3],0); return Image.fromarray(h)
-split(X,(yy<196)&(xx>360)&(xx<895)).save(TMP+"/haloLux.png")
+split(X,LUX).save(TMP+"/haloLux.png")
 h=np.array(Image.open(TMP+"/haloLux.png")); v=cv2.cvtColor(h[...,:3],cv2.COLOR_RGB2HSV).astype(int); v[...,0]=88; v[...,1]=v[...,1]*.72; v[...,2]=np.minimum(255,v[...,2]*1.12+8); h[...,:3]=cv2.cvtColor(v.astype("uint8"),cv2.COLOR_HSV2RGB); Image.fromarray(h).save(TMP+"/haloLumi.png")
-rg=L[...,:3].astype(int); L[...,3]=np.where((xx>345)&(xx<900)&((yy<207)|((yy<236)&(rg[...,2]-rg[...,0]>75)&(rg[...,2]>185))),0,L[...,3])
-X[...,3]=np.where(((yy<196)&(xx>360)&(xx<895))|((yy<243)&(xx>595)&(xx<660)),0,X[...,3])
+rg=L[...,:3].astype(int); L[...,3]=np.where(LUMI&((yy<207)|((yy<240)&(rg[...,2]-rg[...,0]>75)&(rg[...,2]>185))),0,L[...,3])
+X[...,3]=np.where(LUX|((yy<243)&(xx>595)&(xx<660)),0,X[...,3])
 L[1168:,:,3]=0; X[1168:,:,3]=0
 for a in (L,X):
     l,n=nd.label(a[...,3]>40); a[...,3]=np.where(nd.binary_dilation(l==1+int(np.argmax(nd.sum(l>0,l,range(1,n+1)))),iterations=1),a[...,3],0)
@@ -92,9 +94,6 @@ Image.fromarray(L).save(TMP+"/L.png"); Image.fromarray(X).save(TMP+"/X.png")
 # ── hands
 def piece(a,m,name):
     r=a.copy(); r[...,3]=np.minimum(r[...,3],m); im=Image.fromarray(r); bb=im.getchannel("A").point(lambda v:255*(v>20)).getbbox(); im.crop(bb).save(TMP+f"/{name}.png"); print(name,bb)
-LL0=np.array(Image.open(B+"alt_model_art/lumi/"+P+"lumi_03_laugh.png").convert("RGBA")); XA0=np.array(Image.open(B+"alt_model_art/lux/"+P+"lux_06_angry.png").convert("RGBA"))
-piece(LL0,poly(S,[(388,905),(389,872),(400,856),(420,843),(442,837),(462,845),(485,857),(507,874),(526,893),(529,915),(521,945),(504,968),(505,988),(480,1057),(353,990),(377,922),(394,916)]),"gripLumi")
-piece(XA0,poly(S,[(401,935),(405,908),(420,890),(450,879),(472,888),(492,891),(512,905),(532,912),(541,932),(540,950),(543,972),(533,1008),(550,1032),(533,1112),(392,1040),(410,973),(424,966),(408,952)]),"gripLux")
 def palm(seed,box,cuff,name):
     rgb=I[...,:3].astype(int); sk=(rgb[...,0]>205)&(rgb[...,0]-rgb[...,2]>12)&(rgb[...,1]>120)&(I[...,3]>200); q=np.zeros(sk.shape,bool); q[box[1]:box[3],box[0]:box[2]]=sk[box[1]:box[3],box[0]:box[2]]
     q=nd.binary_erosion(q,iterations=1); l,n=nd.label(q); m=l==l[seed[1],seed[0]]; m=nd.binary_fill_holes(nd.binary_dilation(m,iterations=5)); m=np.array(Image.fromarray((m*255).astype("uint8")).filter(ImageFilter.GaussianBlur(1)))
@@ -107,5 +106,5 @@ def put(n,im,k,x,y,crop=None):
     im=im.crop(crop) if crop else im; q=im.resize((round(im.width*k),round(im.height*k)),Image.LANCZOS); sheet.paste(q,(x,y)); meta[n]=[x,y,q.width,q.height]
 put("lux",Image.open(TMP+"/X.png"),K,0,0,(0,130,1254,1168)); put("lumi",Image.open(TMP+"/L.png"),K,950,0,(0,130,1254,1168))
 put("haloLux",Image.open(TMP+"/haloLux.png"),K,0,760,(360,60,900,200)); put("haloLumi",Image.open(TMP+"/haloLumi.png"),K,400,760,(360,60,900,200))
-put("gripLux",Image.open(TMP+"/gripLux.png"),1.1,0,880); put("gripLumi",Image.open(TMP+"/gripLumi.png"),1.1,200,880); put("palmLux",Image.open(TMP+"/palmLux.png"),.9,420,880); put("palmLumi",Image.open(TMP+"/palmLumi.png"),.9,720,880)
+put("palmLux",Image.open(TMP+"/palmLux.png"),.9,420,880); put("palmLumi",Image.open(TMP+"/palmLumi.png"),.9,720,880)
 sheet=sheet.crop((0,0,1850,1140)); sheet.save(os.path.join(ROOT,"web","chase","climb.webp"),quality=90,method=6,alpha_quality=95); print(sheet.size,meta)

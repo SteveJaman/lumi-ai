@@ -8,7 +8,7 @@ const DROP_S = .5;
 // Where each part is on climb.webp: x, y, width, height. A bust is 1254 units wide and starts 130 down.
 const ART = {
   lux: [0, 0, 900, 745], lumi: [950, 0, 900, 745], haloLux: [0, 760, 388, 100], haloLumi: [400, 760, 388, 100],
-  gripLux: [0, 880, 175, 257], gripLumi: [200, 880, 195, 243], palmLux: [420, 880, 274, 249], palmLumi: [720, 880, 278, 238],
+  palmLux: [420, 880, 274, 249], palmLumi: [720, 880, 278, 238],
 };
 const { sin, cos, PI, min, max, hypot, exp } = Math;
 const clamp = (v) => min(1, max(0, v));
@@ -26,7 +26,7 @@ const SHOVES = [[1.78, -1], [2.12, 1], [2.5, -1], [2.56, 1]];             // whe
 /** One sister at x: how far up she is (units of her picture showing), pushed aside, tilted, squashed. */
 function pose(x, who) {
   const late = who > 0 ? 0 : .1;
-  let up = 780 * spring((x - .9 - late) / .5) + 260 * ease((x - 1.32 - late) / .34) + 110 * ease((x - 2.3) / .5);
+  let up = 865 * spring((x - .9 - late) / .5) + 270 * ease((x - 1.32 - late) / .34) + 70 * ease((x - 2.3) / .5);
   let aside = 0, tilt = who * .03 * sin(x * 9 + who), squash = 0;
   const pull = bump(x, 1.5 + late, .16, .2);
   squash += .05 * pull;
@@ -60,13 +60,85 @@ function burst(ctx, x, y, size, age, color) {
   ctx.stroke(); ctx.restore();
 }
 
+const LIP = 88;                       // the screen's edge they hold on to, in units of their pictures
+
+const SLEEVE = { '-1': { light: '#4a3a4c', mid: '#2b2230', dark: '#17111c', line: '#1a0b16', cuff: ['#e32c55', '#2b2230'] },
+                 1: { light: '#ffffff', mid: '#eceeff', dark: '#b9bfe8', line: '#2f3a72', cuff: ['#5fd6cb', '#f4f6ff'] } };
+
+/** The bottom edge of the screen: a glass rim that comes into view as they fall past it. */
+function rim(ctx, x, half) {
+  const y = -LIP * ease((x - .4) / .16);
+  const g = ctx.createLinearGradient(0, y, 0, 0);
+  g.addColorStop(0, '#2c4f8f'); g.addColorStop(.3, '#12245a'); g.addColorStop(1, '#070f2c');
+  ctx.fillStyle = g; ctx.fillRect(-half, y, 2 * half, LIP + 60);
+  ctx.fillStyle = '#9ff3ff'; ctx.fillRect(-half, y - 3, 2 * half, 8);
+  ctx.fillStyle = '#ffffff30'; ctx.fillRect(-half, y + 14, 2 * half, 7);
+}
+
+/** Her bent arm: from the jacket, elbow up and out to the side, forearm down to the wrist on the edge. The rim
+    hides whatever is still below it. A loose sleeve: wide at the elbow, folds where it bends, a cuff at the hand. */
+function reach(ctx, who, side, shoulder, wrist, lift) {
+  const c = SLEEVE[who], sx = shoulder[0], sy = shoulder[1], wx = wrist[0], wy = wrist[1];
+  const ex = wx + side * 74, ey = wy + 230 - 385 * lift;                       // the elbow
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(sx - side * 46, sy + 70);                                         // out of the jacket, behind the rim
+  ctx.bezierCurveTo(sx - side * 20, sy - 40, ex - side * 84, ey - 44, ex - side * 6, ey - 40);     // over the upper arm
+  ctx.quadraticCurveTo(ex + side * 60, ey - 36, ex + side * 48, ey + 40);                 // round the elbow
+  ctx.quadraticCurveTo(wx + side * 88, wy - 50, wx + side * 62, wy + 6);                  // down the forearm
+  ctx.lineTo(wx - side * 62, wy + 6);
+  ctx.quadraticCurveTo(wx - side * 58, wy - 60, (wx + ex) / 2 - side * 66, ey + 74);      // the crook of the arm
+  ctx.lineTo(sx, sy + 130);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, ey - 50, 0, wy + 10);
+  g.addColorStop(0, c.light); g.addColorStop(.4, c.mid); g.addColorStop(1, c.dark);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = 7; ctx.stroke();
+  ctx.save(); ctx.clip();
+  ctx.lineWidth = 5; ctx.globalAlpha = .5; ctx.beginPath();
+  ctx.moveTo(ex - side * 74, ey + 66); ctx.quadraticCurveTo(ex - side * 20, ey + 40, ex + side * 4, ey + 12);
+  ctx.moveTo(ex - side * 66, ey + 84); ctx.quadraticCurveTo(ex - side * 14, ey + 74, ex + side * 18, ey + 48); ctx.stroke();
+  ctx.restore();
+  // the cuff, just above the hand
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = c.cuff[i % 2]; ctx.fillRect(wx - 68, wy - 40 + i * 13, 136, 13.5); }
+  ctx.beginPath(); ctx.moveTo(wx - 68, wy - 40); ctx.lineTo(wx + 68, wy - 40); ctx.lineTo(wx + 68, wy + 12); ctx.lineTo(wx - 68, wy + 12); ctx.closePath();
+  ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
+}
+
+/** A hand hooked over the edge: its back on top, four fingers bent down over the front. (0, 0) is the edge. */
+function grip(ctx, side) {
+  ctx.save(); ctx.scale(side, 1); ctx.lineJoin = 'round';
+  const skin = '#ffeae2', shade = '#f7c8bd', line = '#6f2f33';
+  ctx.beginPath(); ctx.moveTo(-92, 14); ctx.bezierCurveTo(-100, -44, -62, -70, -8, -70); ctx.bezierCurveTo(56, -70, 98, -44, 92, 14); ctx.closePath();
+  ctx.fillStyle = skin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = 7; ctx.stroke();
+  const fingers = [[-68, 62], [-23, 74], [22, 72], [66, 56]];
+  for (const [fx, long] of fingers) {
+    ctx.beginPath(); ctx.moveTo(fx - 23, -8); ctx.lineTo(fx - 22, long - 20); ctx.quadraticCurveTo(fx - 20, long + 2, fx, long + 2); ctx.quadraticCurveTo(fx + 20, long + 2, fx + 22, long - 20); ctx.lineTo(fx + 23, -8);
+    ctx.quadraticCurveTo(fx, -34, fx - 23, -8); ctx.closePath();
+    ctx.fillStyle = skin; ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = shade; ctx.fillRect(fx + 9, -4, 16, long); ctx.fillRect(fx - 24, long - 12, 48, 16); ctx.restore();
+    ctx.strokeStyle = line; ctx.lineWidth = 6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fx - 11, 16); ctx.quadraticCurveTo(fx, 21, fx + 11, 16); ctx.lineWidth = 3.5; ctx.strokeStyle = '#c98078'; ctx.stroke();
+  }
+  // no outline where the fingers join the back of the hand
+  ctx.fillStyle = skin; for (const [fx] of fingers) ctx.fillRect(fx - 18, -30, 36, 24);
+  ctx.fillStyle = '#ffffffb0'; ctx.beginPath(); ctx.ellipse(-30, -46, 30, 8, -.12, 0, 2 * PI); ctx.fill();
+  ctx.restore();
+}
+
+/** Which hands hold the edge at x: how firmly each has landed (0 to 1) and how far it is lifted off to push. */
+export function hands(x) {
+  const out = { '-1': 0, 1: 0 };
+  for (const [at, by] of SHOVES) out[by] = max(out[by], bump(x, at, .13, at > 2.4 ? 9 : .3));
+  return SLAPS.filter(([at]) => x > at - .1).map(([at, who, side]) => ({ at, who, side, lands: ease((x - at + .1) / .1), off: side === -who ? out[who] : 0 }));
+}
+
 /** A sleeve from her shoulder to a flat hand on her sister's cheek. */
 function arm(ctx, images, who, from, to, scale) {
   const lux = who < 0, dx = to[0] - from[0], dy = to[1] - from[1], len = max(1, hypot(dx, dy)), a = Math.atan2(dy, dx);
   ctx.save(); ctx.translate(from[0], from[1]); ctx.rotate(a);
   ctx.lineJoin = 'round';
   const sleeve = max(40, len - 130);
-  ctx.beginPath(); ctx.moveTo(-50, -88); ctx.quadraticCurveTo(sleeve * .5, -108, sleeve, -70); ctx.lineTo(sleeve, 70); ctx.quadraticCurveTo(sleeve * .5, 104, -50, 88); ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(-10, -92); ctx.quadraticCurveTo(sleeve * .5, -108, sleeve, -70); ctx.lineTo(sleeve, 70); ctx.quadraticCurveTo(sleeve * .5, 104, -10, 92); ctx.bezierCurveTo(-110, 88, -110, -88, -10, -92); ctx.closePath();
   const g = ctx.createLinearGradient(0, -95, 0, 95);
   for (const [at, c] of lux ? [[0, '#4a3a4c'], [.45, '#2b2230'], [1, '#17111c']] : [[0, '#ffffff'], [.5, '#eceeff'], [1, '#b9bfe8']]) g.addColorStop(at, c);
   ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = lux ? '#1a0b16' : '#2f3a72'; ctx.lineWidth = 7; ctx.stroke();
@@ -81,7 +153,7 @@ function arm(ctx, images, who, from, to, scale) {
 
 /** Everything from the hands on the edge to the last shove. */
 export function climb(ctx, images, x, W, H) {
-  if (x < .55 || x > SLAM_S + .1) return;
+  if (x < .4 || x > SLAM_S + .1) return;
   const k = min(W / (W < H ? 1290 : 1800), H / 1230), apart = W < H ? 330 : 440;
   const poses = { '-1': pose(x, -1), 1: pose(x, 1) };
   const near = 25 * ease((x - 2.4) / .4);
@@ -90,15 +162,25 @@ export function climb(ctx, images, x, W, H) {
     const p = poses[who], c = cos(p.tilt), s = sin(p.tilt), ux = (px - 627) * (1 + p.squash), uy = (py - 1168) * (1 - p.squash);
     return [who * (apart - near) + p.aside + ux * c - uy * s, 1168 - p.up + ux * s + uy * c];
   };
+  const held = hands(x), half = W / k;
+  const spot = (h) => {                                 // where a hand is: up and over the edge, then it stays put
+    const dip = x > h.at ? exp(-(x - h.at) * 14) : 0;
+    return [h.who * apart + h.side * (W < H ? (h.side === -h.who ? 200 : 260) : (h.side === -h.who ? 285 : 350)), -LIP + 250 * (1 - h.lands) * (1 - h.lands) - 110 * sin(h.lands * PI) + 10 * dip - h.off * 300];
+  };
   const first = x < 2.0 ? 1 : -1;                         // whoever was just shoved is behind
   for (const who of [first, -first]) {
     const p = poses[who], n = who > 0 ? 'Lumi' : 'Lux';
+    if (p.up > 0) {
     ctx.save(); ctx.translate(who * (apart - near) + p.aside, 1168 - p.up); ctx.rotate(p.tilt); ctx.scale(1 + p.squash, 1 - p.squash);
     // her halo trails half a beat behind
     const back = pose(x - .05, who); ctx.save(); ctx.translate((back.aside - p.aside) * .7, (p.up - back.up) * .35); ctx.rotate((back.tilt - p.tilt) * .8);
     art(ctx, images, 'halo' + n, -267, 60 - 1168, 540, 140); ctx.restore();
     art(ctx, images, who > 0 ? 'lumi' : 'lux', -627, 130 - 1168, 1254, 1038);
     ctx.restore();
+    }
+    for (const h of held) if (h.who === who && h.off < .15) {
+      const [hx, hy] = spot(h); reach(ctx, who, h.side, place(who, 627 + h.side * 235, 1085), [hx, hy - 66], ease((p.up - 870) / 280));
+    }
     if (x > 1.12) {                                      // laughing and fuming
       const [mx, my] = place(who, who > 0 ? 1105 : 150, 330), beat = 1 + .16 * sin(x * 26);
       ctx.save(); ctx.translate(mx, my); ctx.scale(beat, beat); ctx.globalAlpha = ease((x - 1.12) / .12); ctx.lineCap = 'round';
@@ -112,24 +194,21 @@ export function climb(ctx, images, x, W, H) {
     }
   }
   // a push: the arm shoots out, stays on the cheek, comes back
-  const out = { '-1': 0, 1: 0 };
-  for (const [at, by] of SHOVES) out[by] = max(out[by], bump(x, at, .13, at > 2.4 ? 9 : .3));
   for (const who of [-1, 1]) {
-    if (out[who] < .05) continue;
+    const out = { [who]: held.find((h) => h.who === who && h.side === -who)?.off || 0 };
+    if (out[who] < .15) continue;
     const from = place(who, 627 - who * 235, 1050), cheek = place(-who, 627 + who * 215, who > 0 ? 850 : 700);
+    from[1] = min(from[1], -LIP - 40); cheek[1] = min(cheek[1], -LIP - 170);
     const o = out[who]; arm(ctx, images, who, from, [from[0] + (cheek[0] - from[0]) * o, from[1] + (cheek[1] - from[1]) * o], .92);
   }
+  rim(ctx, x, half);
   for (const [at, by] of SHOVES) { const [bx, by_] = place(-by, 627 + by * 230, 760); burst(ctx, bx, by_, 300, x - at, '#fff6c9'); }
-  // hands on the edge of your screen
-  for (const [at, who, side] of SLAPS) {
-    if (x < at - .1) continue;
-    const pushing = side === -who ? out[who] : 0, lands = ease((x - at + .1) / .1), slip = 50 * bump(x, who > 0 ? 1.9 : 2.24, .08, .2);
-    const hx = who * apart + side * (W < H ? (side === -who ? 200 : 250) : (side === -who ? 285 : 345)), n = who > 0 ? 'gripLumi' : 'gripLux', w = 232, h = who > 0 ? 290 : 340;
-    ctx.save(); ctx.translate(hx, 0); ctx.scale(side, 1);
-    const dip = 1 + .16 * (x > at ? exp(-(x - at) * 14) : 0);
-    ctx.translate(0, -175 / dip + 260 * (1 - lands) * (1 - lands) - 90 * sin(lands * PI) + pushing * 330 + slip); ctx.scale(dip, 1 / dip); ctx.rotate(-.42);
-    art(ctx, images, n, -w * .62, -26, w, h); ctx.restore();
-    burst(ctx, hx, -110, 210, x - at, who > 0 ? '#bffff8' : '#ffc2d0');
+  // hands over the edge of your screen
+  for (const h of held) {
+    if (h.off >= .15) continue;                           // that hand is in her sister's face
+    const [hx, hy] = spot(h), dip = 1 + .14 * (x > h.at ? exp(-(x - h.at) * 14) : 0), pull = 1 + .04 * poses[h.who].strain * sin(x * 70 + h.side);
+    ctx.save(); ctx.translate(hx, hy); ctx.scale(dip * 1.12, 1.12 * pull / dip); grip(ctx, h.side); ctx.restore();
+    burst(ctx, hx, -LIP - 30, 230, x - h.at, h.who > 0 ? '#bffff8' : '#ffc2d0');
   }
   ctx.restore();
 }
