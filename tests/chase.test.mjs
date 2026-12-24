@@ -7,7 +7,7 @@ const faces = inline(read('face.js'));
 const ending = inline(read('ending.js').replace("'./face.js'", `'${faces}'`));
 const { mood } = await import(faces);
 const { END_S, SHATTER_S, SLAM_S, drop, hands, shake, shards } = await import(ending);
-const { fit, paint } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`).replace("'./face.js'", `'${faces}'`)));
+const { fit, paint, through } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`).replace("'./face.js'", `'${faces}'`)));
 
 // A canvas that writes down every call and value it is given.
 function canvas(W, H) {
@@ -24,7 +24,7 @@ function canvas(W, H) {
 const img = (name, width, height) => ({ name, width, height });
 function record(W, H, ...args) {
   const [proxy, log] = canvas(W, H);
-  paint(proxy, { lumi: img('lumi', 1254, 1254), lux: img('lux', 1254, 1254), bay: img('bay', 1672, 941), impact: img('impact', 1774, 887), climb: img('climb', 1850, 1140) }, ...args);
+  paint(proxy, { lumi: img('lumi', 1254, 1254), lux: img('lux', 1254, 1254), bay: img('bay', 1672, 941), impact: img('impact', 1850, 1130), climb: img('climb', 1850, 1140) }, ...args);
   return log;
 }
 
@@ -49,15 +49,15 @@ for (const [W, H] of [[1600, 900], [390, 844], [844, 390], [2560, 1080]]) {
   assert.equal(parts(1.3).filter((p) => p === '0,880').length, 4, 'four hands on the edge');
   assert.equal(sleeves(.8), 0, 'no cuffs before anyone pulls up');
   assert.equal(sleeves(2.4), 4, 'an arm behind each hand once they are up');
-  assert.ok(names(SLAM_S + .3).includes('impact') && !names(SLAM_S + .3).includes('climb'));
+  assert.ok(names(SLAM_S + .3).includes('impact'));
 }
-// all four hands take the edge before anyone pulls, and never let go: they shove with their shoulders
+// all four hands take the edge before anyone pulls, and never let go
 const holding = (x) => hands(x).filter((h) => h.lands === 1).length;
 assert.equal(holding(.6), 0);
-for (const x of [1, 1.3, 1.78, 2.12, 2.36, 2.75]) assert.equal(holding(x), 4, `four hands at ${x}`);
-// tall screens stack the sisters: the sheet is drawn twice
-assert.equal(drawn(390, 844, 3.2).filter((c) => c[0] === 'impact').length, 2);
-assert.equal(drawn(1600, 900, 3.2).filter((c) => c[0] === 'impact').length, 1);
+for (const x of [1, 1.3, 1.76, 2.14, 2.52, 2.75]) assert.equal(holding(x), 4, `four hands at ${x}`);
+// four palms on the glass, whatever the shape
+assert.equal(drawn(390, 844, 3.2).filter((c) => c[0] === 'impact').length, 4);
+assert.equal(drawn(1600, 900, 3.2).filter((c) => c[0] === 'impact').length, 4);
 // the glass: whole at first, every piece gone by the end, and the canvas is see-through behind it
 for (const [W, H] of [[1600, 900], [390, 844], [844, 390], [2560, 1080]]) {
   const left = (x) => { const [ctx, log] = canvas(W, H); shards(ctx, img('shot', W, H), x, W, H); assert.ok(log[0].startsWith('clearRect(0.000,0.000')); return log.filter((c) => c.startsWith('drawImage(shot')).length; };
@@ -81,10 +81,18 @@ for (const [W, H, room] of [[1600, 900, 110], [1920, 1080, 110], [1280, 720, 110
     }
   }
 }
-// Faces: furious at first, a squeezed-shut wince for whoever is rammed, bared teeth for the last shove.
-const rams = [[1.7, -1], [2.05, 1], [2.5, -1]];
-assert.equal(mood(1.3, 1, rams)[0], 'shout'); assert.equal(mood(1.3, -1, rams)[0], 'shout');
-assert.equal(mood(1.78, 1, rams)[0], 'ouch'); assert.equal(mood(1.78, -1, rams)[0], 'shout');
-assert.equal(mood(2.12, -1, rams)[0], 'ouch'); assert.equal(mood(2.6, 1, rams)[0], 'rage');
+// Faces: squeezed up >^< on the way, with a wobbly mouth while they gather strength, both at the same time.
+const heaves = [1.76, 2.14, 2.52];
+for (const who of [1, -1]) { assert.equal(mood(1.3, who, heaves)[0], 'squeeze'); assert.equal(mood(1.68, who, heaves)[0], 'ouch'); assert.equal(mood(2.2, who, heaves)[0], 'squeeze'); }
+// the picture that breaks doesn't have them in it: they come out through it, in front of the pieces, and are gone at the end
+for (const [W, H] of [[1600, 900], [390, 844]]) {
+  const [ctx, log] = canvas(W, H), im = { impact: img('impact', 1850, 1130), climb: img('climb', 1850, 1140) };
+  const out = (x) => { log.length = 0; through(ctx, im, img('shot', W, H), x); return log.map((c) => c.startsWith('drawImage(') ? c.slice(10).split(',')[0] : '').filter(Boolean); };
+  const first = out(SHATTER_S + .2); assert.ok(first[0] === 'shot' && first.at(-1) === 'impact', `out in front ${W}`);
+  assert.deepEqual(out(END_S), [], `nothing left ${W}`);
+  const [bare, seen] = canvas(W, H);
+  paint(bare, { lumi: img('lumi'), lux: img('lux'), bay: img('bay'), impact: img('impact', 1850, 1130), climb: img('climb') }, 5, SHATTER_S - .001, 0, true);
+  assert.ok(!seen.some((c) => c.startsWith('drawImage(impact')), 'the broken picture is only the view');
+}
 
 console.log('chase ok');

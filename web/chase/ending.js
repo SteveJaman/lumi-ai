@@ -1,10 +1,11 @@
 // How the wake-up screen ends. `x` is seconds since Lumi was up (or you pressed Skip): both drop off the
-// bottom, their hands slap onto the screen's edge, they pull themselves up shoving each other,
-// fall against the glass, it cracks, and the pieces fall away to show the app.
+// bottom, their hands slap onto the screen's edge, they pull themselves up and squeeze against your screen
+// together, three big heaves and three more with their faces on the glass. It cracks with every push, breaks,
+// and they pop out in front of the app and tumble off the bottom.
 // Nothing here is random: the same x always draws the same picture.
 import { face, mood } from './face.js';
 
-export const SLAM_S = 2.92, SHATTER_S = 3.52, END_S = 4.3;
+export const SLAM_S = 2.92, SHATTER_S = 3.7, END_S = 4.6;
 const DROP_S = .5;
 
 // Where each part is on climb.webp: x, y, width, height. A bust is 1254 units wide and starts 130 down.
@@ -23,39 +24,47 @@ const noise = (n) => { const v = sin(n * 127.1 + 3.7) * 43758.5453; return v - M
 export function drop(x, late) { const p = max(0, x - late) / (DROP_S - .06); return p * p * 1.7 - p * .6; }
 
 const SLAPS = [[.62, 1, -1], [.7, -1, 1], [.75, 1, 1], [.85, -1, -1]];     // when, Lumi 1 or Lux -1, which hand
-const SHOVES = [[1.78, -1], [2.12, 1], [2.5, -1], [2.56, 1]];             // when, who throws her shoulder
+const HEAVES = [1.76, 2.14, 2.52];                                       // when both push at once, cheek to cheek
+export const PUSHES = [SLAM_S + .06, SLAM_S + .32, SLAM_S + .56];        // when they push with their faces on the glass
 
-/** One sister at x: how far up she is (units of her picture showing), pushed aside, tilted, squashed. */
+/** One sister at x: how far up she is (units of her picture showing), moved aside, tilted, squashed, and how near to you. */
 function pose(x, who) {
   const late = who > 0 ? 0 : .1;
   let up = 865 * spring((x - .9 - late) / .5) + 300 * ease((x - 1.32 - late) / .34) + 40 * ease((x - 2.3) / .5);
-  let aside = 0, tilt = who * .03 * sin(x * 9 + who), squash = 0;
-  const pull = bump(x, 1.5 + late, .16, .2);
-  squash += .05 * pull;
-  for (const [at, by] of SHOVES) {
-    const last = at > 2.4;
-    if (by === who) {
-      // winds up away from her sister, then throws her shoulder in and stays leaning on her for a moment
-      const wind = bump(x, at - .13, .12, .12), hit = bump(x, at, .1, last ? 9 : .26);
-      aside += who * (45 * wind - (last ? 32 : 150) * hit); tilt += who * (.07 * wind - (last ? .08 : .11) * hit); up += (last ? 5 : 8) * hit; continue;
-    }
-    const hit = x < at ? 0 : exp(-(x - at) * (last ? 9 : 5.5)) * cos((x - at) * 9);
-    aside += who * (last ? 20 : 170) * hit; tilt += who * (last ? .05 : .2) * hit; up -= (last ? 20 : 190) * hit; squash += .09 * hit;
-  }
-  const strain = ease((x - 2.4) / .4);
-  aside += strain * 9 * sin(x * 74 + who); tilt += strain * .015 * sin(x * 61);
-  return { up, aside, tilt, squash, strain };
+  let aside = 0, tilt = who * .03 * sin(x * 9 + who) * (1 - ease((x - 1.6) / .2)), squash = .05 * bump(x, 1.5 + late, .16, .2), near = 1;
+  HEAVES.forEach((at, i) => {
+    // breathe in and sink a little, then push up and forward against each other and the screen; each time a bit closer
+    const sink = bump(x, at - .1, .12, .1), push = bump(x, at + .06, .13, .24), stays = ease((x - at) / .12);
+    up += 6 * push - 85 * sink; squash += .07 * sink - .035 * push;
+    aside -= who * (34 * push + 13 * stays); tilt -= who * (.045 * push + (i ? 0 : .025) * stays); near += .035 * push + .03 * stays;
+  });
+  const strain = ease((x - 1.7) / .2) * (.4 + .6 * ease((x - 2.4) / .3));
+  aside += strain * 7 * sin(x * 74 + who); tilt += strain * .009 * sin(x * 61);
+  return { up, aside, tilt, squash, near, strain };
 }
 
 export function shake(x) {
   let s = 0;
   for (const [at] of SLAPS) if (x > at) s += 5 * exp(-(x - at) * 16);
-  for (const [at] of SHOVES) if (x > at) s += 9 * exp(-(x - at) * 13);
-  if (x > SLAM_S) s += 26 * exp(-(x - SLAM_S) * 9);
+  for (const at of HEAVES) if (x > at) s += 8 * exp(-(x - at) * 13);
+  for (const at of [...PUSHES, SHATTER_S]) if (x > at) s += 20 * exp(-(x - at) * 10);
   return [s * sin(x * 91), s * cos(x * 77)];
 }
 
 function art(ctx, images, name, x, y, w, h) { const a = ART[name]; ctx.drawImage(images.climb, a[0], a[1], a[2], a[3], x, y, w, h); }
+
+/** One sister pressed against the glass, (0, 0) at the bottom middle of her picture, in its units: the same bust that climbed,
+    both palms flat on the screen. `look` is her face, or nothing for her own painted wide eyes (impact.webp). */
+export function pressed(ctx, images, who, look, x) {
+  const lux = who < 0, [px, w, h] = lux ? [0, 269, 341] : [350, 275, 350];
+  art(ctx, images, lux ? 'haloLux' : 'haloLumi', -267, 60 - 1168 - (look ? 0 : 14), 540, 140);
+  if (look) { art(ctx, images, lux ? 'lux' : 'lumi', -627, 130 - 1168, 1254, 1038); ctx.save(); ctx.translate(lux ? 7 : 10, 668 - 1168); face(ctx, who, ...look); ctx.restore(); }
+  else ctx.drawImage(images.impact, lux ? 0 : 950, 0, 900, 745, -627, 130 - 1168, 1254, 1038);
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.translate(side * 372, -28); ctx.rotate(side * (.1 + .012 * sin(x * 67 + side))); ctx.scale(lux ? side : -side, 1);      // Lux's is painted as her right-hand one, Lumi's as her left
+    ctx.drawImage(images.impact, px, 750, w, h, -w * .72, -h * 1.44, w * 1.44, h * 1.44); ctx.restore();
+  }
+}
 
 function burst(ctx, x, y, size, age, color) {
   if (age < 0 || age > .26) return;
@@ -64,6 +73,19 @@ function burst(ctx, x, y, size, age, color) {
   ctx.beginPath();
   for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * PI + .3, r = size * (.45 + p * .6), l = size * (.25 + .2 * noise(i)) * (1 - p); ctx.moveTo(cos(a) * r, sin(a) * r); ctx.lineTo(cos(a) * (r + l), sin(a) * (r + l)); }
   ctx.stroke(); ctx.restore();
+}
+
+/** Three drops flying off her head with a heave. */
+function sweat(ctx, [x, y], who, age) {
+  if (age < 0 || age > .32) return;
+  const p = age / .32;
+  ctx.save(); ctx.globalAlpha *= 1 - p * p; ctx.fillStyle = '#c9f6ff'; ctx.strokeStyle = '#3f86c4'; ctx.lineWidth = 5;
+  for (let i = 0; i < 3; i++) {
+    const a = -PI / 2 + who * (.35 + .5 * i), r = 60 + 190 * p;
+    ctx.save(); ctx.translate(x + cos(a) * r, y + sin(a) * r + 90 * p * p); ctx.rotate(a + PI / 2); ctx.scale(1.25 - .2 * i, 1.25 - .2 * i);
+    ctx.beginPath(); ctx.moveTo(0, 34); ctx.quadraticCurveTo(-24, -4, 0, -20); ctx.quadraticCurveTo(24, -4, 0, 34); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
 }
 
 const LIP = 88;                       // the screen's edge they hold on to, in units of their pictures
@@ -98,20 +120,21 @@ function reach(ctx, images, who, side, shoulder, wrist, lift) {
   ctx.restore();
 }
 
-/** Which hands hold the edge at x, and how firmly each has landed (0 to 1). They never let go: the shoving is all shoulders. */
+/** Which hands hold the edge at x, and how firmly each has landed (0 to 1). They hold on the whole time. */
 export function hands(x) {
   return SLAPS.filter(([at]) => x > at - .1).map(([at, who, side]) => ({ at, who, side, lands: ease((x - at + .1) / .1) }));
 }
 
-/** Everything from the hands on the edge to the last shove. */
+/** Everything from the hands on the edge to the last heave. */
 export function climb(ctx, images, x, W, H) {
   if (x < .4 || x > SLAM_S + .1) return;
   const k = min(W / (W < H ? 1290 : 1800), H / 1230), apart = W < H ? 330 : 440;
   const poses = { '-1': pose(x, -1), 1: pose(x, 1) };
+  if (W < H) for (const p of Object.values(poses)) { p.aside *= .1; p.near = 1 + (p.near - 1) * .35; }      // no room to lean in: they are side by side already
   const near = 25 * ease((x - 2.4) / .4);
   ctx.save(); ctx.translate(W / 2, H); ctx.scale(k, k);
   const place = (who, px, py) => {                      // a point on her picture, on the screen
-    const p = poses[who], c = cos(p.tilt), s = sin(p.tilt), ux = (px - 627) * (1 + p.squash), uy = (py - 1168) * (1 - p.squash);
+    const p = poses[who], c = cos(p.tilt), s = sin(p.tilt), ux = (px - 627) * (1 + p.squash) * p.near, uy = (py - 1168) * (1 - p.squash) * p.near;
     return [who * (apart - near) + p.aside + ux * c - uy * s, 1168 - p.up + ux * s + uy * c];
   };
   const held = hands(x), half = W / k;
@@ -119,34 +142,23 @@ export function climb(ctx, images, x, W, H) {
     const dip = x > h.at ? exp(-(x - h.at) * 14) : 0;
     return [h.who * apart + h.side * (W < H ? (h.side === -h.who ? 200 : 260) : (h.side === -h.who ? 285 : 350)), -LIP + 250 * (1 - h.lands) * (1 - h.lands) - 110 * sin(h.lands * PI) + 10 * dip];
   };
-  const first = x < 2.0 ? 1 : -1;                         // whoever was just shoved is behind
-  for (const who of [first, -first]) {
+  for (const who of [-1, 1]) {
     const p = poses[who], n = who > 0 ? 'Lumi' : 'Lux';
     for (const h of held) if (h.who === who) {
       const [hx, hy] = spot(h); reach(ctx, images, who, h.side, place(who, 627 + h.side * 205, 1030), [hx - h.side * 34, hy - 44], ease((p.up - 900) / 200));
     }
     if (p.up > 0) {
-    ctx.save(); ctx.translate(who * (apart - near) + p.aside, 1168 - p.up); ctx.rotate(p.tilt); ctx.scale(1 + p.squash, 1 - p.squash);
+    ctx.save(); ctx.translate(who * (apart - near) + p.aside, 1168 - p.up); ctx.rotate(p.tilt); ctx.scale((1 + p.squash) * p.near, (1 - p.squash) * p.near);
     // her halo trails half a beat behind
     const back = pose(x - .05, who); ctx.save(); ctx.translate((back.aside - p.aside) * .7, (p.up - back.up) * .35); ctx.rotate((back.tilt - p.tilt) * .8);
     art(ctx, images, 'halo' + n, -267, 60 - 1168, 540, 140); ctx.restore();
     art(ctx, images, who > 0 ? 'lumi' : 'lux', -627, 130 - 1168, 1254, 1038);
-    ctx.translate(who > 0 ? 10 : 7, 668 - 1168); face(ctx, who, ...mood(x, who, SHOVES));
+    ctx.translate(who > 0 ? 10 : 7, 668 - 1168); face(ctx, who, ...mood(x, who, HEAVES));
     ctx.restore();
-    }
-    if (x > 1.12) {                                      // both fuming
-      const [mx, my] = place(who, who > 0 ? 1105 : 150, 330), beat = 1 + .16 * sin(x * 26 + who);
-      ctx.save(); ctx.translate(mx, my); ctx.scale(beat, beat); ctx.globalAlpha = ease((x - 1.12) / .12); ctx.lineCap = 'round';
-      for (const [c, w] of [['#fff', 34], [who > 0 ? '#3fd9cc' : '#e8294f', 17]]) {
-        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
-        for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; ctx.moveTo(cos(a - .55) * 66, sin(a - .55) * 66); ctx.quadraticCurveTo(cos(a) * 14, sin(a) * 14, cos(a + .55) * 66, sin(a + .55) * 66); }
-        ctx.stroke();
-      }
-      ctx.restore();
     }
   }
   rim(ctx, x, half);
-  for (const [at, by] of SHOVES) { const [bx, by_] = place(-by, 627 + by * 330, 960); burst(ctx, bx, min(by_, -LIP - 150), 330, x - at, '#fff6c9'); }
+  for (const at of HEAVES) for (const who of [-1, 1]) sweat(ctx, place(who, 627 + who * 330, 330), who, x - at);
   // hands over the edge of your screen
   for (const h of held) {
     const [hx, hy] = spot(h), dip = 1 + .14 * (x > h.at ? exp(-(x - h.at) * 14) : 0), pull = 1 + .04 * poses[h.who].strain * sin(x * 70 + h.side);
@@ -174,10 +186,12 @@ function glass(W, H) {
   return mesh = { W, H, cx, cy, far, at, pieces };
 }
 
-/** Cracks running out from where they hit, in three jerks. */
+/** Cracks running out from where they press: hairlines while they heave, then further with every push. */
 export function cracks(ctx, x, W, H) {
-  if (x < SLAM_S + .06) return;
-  const g = glass(W, H), t = x - SLAM_S - .06, reach = .2 * ease(t / .05) + .36 * ease((t - .15) / .06) + .7 * ease((t - .32) / .08);
+  const early = H > W * 1.6 ? 0 : .06 * ease((x - HEAVES[1] - .04) / .06) + .06 * ease((x - HEAVES[2] - .04) / .06);     // on a tall screen they are still below it
+  const reach = early + [.16, .34, .7].reduce((r, far, i) => r + far * ease((x - PUSHES[i]) / .06), 0);
+  if (!reach) return;
+  const g = glass(W, H);
   const unit = max(1, min(W, H) / 900);
   ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.far * reach, 0, 2 * PI); ctx.clip();
   const trace = () => {
@@ -192,17 +206,20 @@ export function cracks(ctx, x, W, H) {
   ctx.restore();
 }
 
-/** The last picture (`shot`) in pieces, falling off a see-through canvas. */
+/** The last picture (`shot`) in pieces, falling off a see-through canvas. Without a picture: the outer pieces as clear glass,
+    flying past in front of whoever comes through. */
 export function shards(ctx, shot, x, W, H) {
   const g = glass(W, H), t = max(0, x - SHATTER_S), unit = max(1, min(W, H) / 900);
-  ctx.clearRect(0, 0, W, H);
+  if (shot) ctx.clearRect(0, 0, W, H);
   for (let i = g.pieces.length - 1; i >= 0; i--) {
-    const q = g.pieces[i], a = max(0, t - .035 * q.r - .05 * noise(q.n)), away = hypot(q.mx - g.cx, q.my - g.cy) || 1;
+    const q = g.pieces[i]; if (!shot && (q.r < 2 || noise(q.n + 9) > .62)) continue;
+    const a = max(0, t - .035 * q.r - .05 * noise(q.n)), away = hypot(q.mx - g.cx, q.my - g.cy) || 1;
     const vx = (q.mx - g.cx) / away * W * (.1 + .22 * noise(q.n + 1)), vy = (q.my - g.cy) / away * H * .2 - H * (.1 + .35 * noise(q.n + 2));
     const x1 = q.mx + vx * a, y1 = q.my + vy * a + H * 6.2 * a * a, big = 1 + a * (.2 + .5 * noise(q.n + 4));
     if (y1 - q.h * big > H * 1.25) continue;
     ctx.save(); ctx.translate(x1, y1); ctx.rotate((noise(q.n + 5) - .5) * 5 * a); ctx.scale(big * max(.12, cos(a * 5 * noise(q.n + 6))), big); ctx.translate(-q.mx, -q.my);
     ctx.beginPath(); q.p.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    if (!shot) { ctx.fillStyle = noise(q.n + 8) > .5 ? '#e6fbff4d' : '#a9e6ff38'; ctx.fill(); ctx.strokeStyle = '#ffffffe0'; ctx.lineWidth = 3 * unit; ctx.stroke(); ctx.restore(); continue; }
     ctx.save(); ctx.clip(); ctx.drawImage(shot, q.x0, q.y0, q.w, q.h, q.x0, q.y0, q.w, q.h); ctx.restore();
     ctx.strokeStyle = '#d9fbffcc'; ctx.lineWidth = 2 * unit; if (!q.cut) ctx.stroke(); ctx.restore();
   }

@@ -2,8 +2,8 @@
    index.html loads this on its own so it starts while the app is still loading; app.js imports the
    same module and calls crash() once Lumi is up or you skip. Without art, a canvas or motion the screen keeps
    its plain backdrop (or one still picture) and crash() resolves at once: it never holds up starting. */
-import { paint } from './scene.js';
-import { END_S, SHATTER_S, shards } from './ending.js';
+import { paint, through } from './scene.js';
+import { END_S, SHATTER_S } from './ending.js';
 
 const NAMES = ['lumi', 'lux', 'bay', 'impact', 'climb'];
 const ART_WAIT_MS = 700;             // Lumi is up and the art isn't here yet: go in without the ending
@@ -58,9 +58,9 @@ function plain(why) {
   return false;
 }
 
-/** The cracked picture, kept to break into pieces. */
+/** The cracked picture without the two of them, kept to break into pieces. */
 function takeShot() {
-  draw(clock, SHATTER_S - 0.001);
+  draw(clock, SHATTER_S - 0.001, true);
   shot = document.createElement('canvas');
   shot.width = canvas.width; shot.height = canvas.height;
   shot.getContext('2d').drawImage(canvas, 0, 0);
@@ -80,9 +80,9 @@ let panelRoom = 0;                   // read when the panel changes, not every f
 const measure = () => { panelRoom = panel ? root.clientHeight - panel.offsetTop : 0; };
 if (panel && window.ResizeObserver) { const o = new ResizeObserver(measure); o.observe(panel); o.observe(root); }
 
-function draw(seconds, exit) {
+function draw(seconds, exit, bare = false) {
   const k = size();
-  try { paint(ctx, images, seconds, exit, room * k); } catch (e) { plain(e); return; }
+  try { paint(ctx, images, seconds, exit, room * k, bare); } catch (e) { plain(e); return; }
   canvas.classList.add('is-on');
 }
 
@@ -100,7 +100,7 @@ function tick(now) {
   if (!exitAt) room = room && dt < 1 ? room + (panelRoom - room) * Math.min(1, dt * 7) : panelRoom;
   if (exit >= SHATTER_S) {
     if (!shot) takeShot();
-    try { shards(ctx, shot, exit, canvas.width, canvas.height); } catch (e) { plain(e); return; }
+    try { through(ctx, images, shot, exit); } catch (e) { plain(e); return; }
     root.classList.add('is-open');                        // nothing behind the pieces but the app
   } else if (!paused || exitAt || !canvas.classList.contains('is-on') || Math.abs(panelRoom - room) > 0.5 || sized()) draw(clock, exit);
   if (exitAt && exit >= REVEAL_S && onReveal) { onReveal(); onReveal = null; }

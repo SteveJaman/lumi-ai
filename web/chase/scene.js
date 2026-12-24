@@ -2,8 +2,7 @@
 // From design/chase-render/clean/scene.mjs. A 16:9 canvas with no `room` draws exactly that scene;
 // fit() moves the camera for every other shape. `seconds` loops every 60 without a seam, `exit` is
 // seconds since the ending began (0 = still running), `room` the canvas pixels kept free at the bottom.
-import { SLAM_S, climb, cracks, drop, shake } from './ending.js';
-import { glassFaces } from './face.js';
+import { PUSHES, SHATTER_S, SLAM_S, climb, cracks, drop, pressed, shake, shards } from './ending.js';
 
 const CAST_W = 1160;                 // both runners at their widest gap, in stage units
 
@@ -22,10 +21,56 @@ function fit(W, H, room) {
   return {bg, cast, hit, stacked: H > W*1.6};
 }
 
-function paint(ctx, images, seconds, exit=0, room=0) {
+const smooth = (x) => { const v = Math.min(1, Math.max(0, x)); return v*v*(3 - 2*v); };
+
+/** Both sisters with their faces and palms on the glass, in stage units of `hit`: nearer and trembling with every push. */
+function press(ctx, images, view, exit, look) {
+  const {hit: to, stacked} = view;
+  let width = 1000 + 760*smooth((exit - SLAM_S + .05)/.13);
+  for (const at of PUSHES) width += 45*smooth((exit - at)/.08) + (exit > at ? 75*Math.sin(Math.min(1, (exit - at)/.2)*Math.PI) : 0);
+  const shiver = 5*Math.sin(exit*83)*smooth((SHATTER_S - exit)/.02);
+  ctx.save();
+  ctx.translate(shiver, 0);
+  const one = (who, x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(who * -.03); pressed(ctx, images, who, look, exit); ctx.restore(); };
+  if (stacked) {
+    // A tall screen: Lumi above, Lux below, each as wide as the screen.
+    const s = width*.00082, tall = 900*to.ky, high = 1168*s;
+    const step = Math.min(high*.86, tall - high*.78);      // a shorter screen: halos past the top, sleeves past the bottom
+    const y0 = 900 - tall + (tall - high - step)*.4;
+    one(1, 800, y0 + high, s);
+    one(-1, 800, y0 + step + high + 60*s, s);
+  } else {
+    one(-1, 800 - width*.236, 900 + width*.045, width*.00044);
+    one(1, 800 + width*.236, 900 + width*.045, width*.00044);
+  }
+  ctx.restore();
+}
+
+/** After the glass breaks: `shot` (the cracked view without them) falls away in pieces, and the two pop out in front
+    of the app, hang there for a blink and drop off the bottom. */
+function through(ctx, images, shot, exit) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, t = exit - SHATTER_S;
+  shards(ctx, shot, exit, W, H);
+  const fall = Math.max(0, t - .36), y = H*7*fall*fall - H*.35*fall*(fall < .1 ? 1 : .1/fall);
+  if (y < H*1.3) {
+    const view = fit(W, H, 0), big = 1 + .14*(1 - Math.exp(-t*16)*Math.cos(t*24));
+    ctx.save();
+    ctx.translate(W/2, H + y + H*.03*(big - 1)/.14);
+    ctx.rotate(.05*smooth(fall/.3));
+    ctx.scale(big, big);
+    ctx.translate(-W/2, -H);
+    ctx.translate(view.hit.x, view.hit.y);
+    ctx.scale(view.hit.s, view.hit.s);
+    press(ctx, images, view, exit, t < .1 ? ['squeeze', 1.3] : null);
+    ctx.restore();
+  }
+  shards(ctx, null, exit, W, H);
+}
+
+/** `bare`: without the sisters on the glass, for the picture that breaks. */
+function paint(ctx, images, seconds, exit=0, room=0, bare=false) {
   const {sin,cos,PI,max,min}=Math
   const tau=2*PI, t=seconds%60, phase=t*tau/60
-  const smooth=x=>{const v=min(1,max(0,x));return v*v*(3-2*v)}
   const W=ctx.canvas.width, H=ctx.canvas.height
   const view=fit(W,H,room)
   const place=v=>{ctx.translate(v.x,v.y);ctx.scale(v.s,v.s)}
@@ -130,27 +175,12 @@ function paint(ctx, images, seconds, exit=0, room=0) {
   }
   if(exit>SLAM_S){
     const since=exit-SLAM_S
-    const {hit:to,stacked}=view
+    const {hit:to}=view
     ctx.save()
     place(to)
     const hit=smooth((since+.05)/.13)
-    const width=1000+800*hit+70*sin(max(0,since-.08)*33)*Math.exp(-max(0,since-.08)*9)
     ctx.globalAlpha=smooth(since/.06)
-    if(stacked){
-      // A tall screen: Lumi above, Lux below, each as wide as the screen. The sheet has them side by side.
-      const {width:iw,height:ih}=images.impact
-      const side=width*1.02, tall=900*to.ky
-      const high=side*.97
-      const step=min(high*.93,tall-high*.78)         // a shorter screen: halos past the top, sleeves past the bottom
-      const y0=900-tall+(tall-high-step)*.4
-      ctx.drawImage(images.impact,iw*.487,0,iw*.513,ih,800-side/2,y0,side,high)
-      glassFaces(ctx,800-side/2-iw*.487*side/(iw*.513),y0,side/(iw*.513),1)
-      ctx.drawImage(images.impact,0,0,iw*.505,ih,800-side/2,y0+step,side,high)
-      glassFaces(ctx,800-side/2,y0+step,side/(iw*.505),-1)
-    }else{
-      ctx.drawImage(images.impact,800-width/2,900-width/2,width,width/2)
-      glassFaces(ctx,800-width/2,900-width/2,width/images.impact.width)
-    }
+    if(!bare)press(ctx,images,view,exit,['squeeze',1+.3*sin(exit*52)])
     const mid=900-450*to.ky                 // the middle of the screen: `hit` stands on its bottom edge
     for(let j=0;j<36;j++){
       const angle=tau*j/36
@@ -168,8 +198,8 @@ function paint(ctx, images, seconds, exit=0, room=0) {
     ctx.fillStyle='#ffffff'
     ctx.fillRect(0,0,W,H)
     ctx.restore()
-    cracks(ctx,exit,W,H)
   }
+  if(exit>0)cracks(ctx,exit,W,H)
 }
 
-export { fit, paint };
+export { fit, paint, through };
