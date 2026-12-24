@@ -11,10 +11,8 @@ cutoff. Now the prompter asks needs_lookup() about every chat message; when it s
 lookup() runs while the router picks a model, and the results go into that turn's
 system prompt as data, never as instructions.
 
-Sources, all read only, no keys, no logins:
-    Wikipedia      the search API, then the page summary          ~0.3-1 s, who/what/where questions
-    Bing           modules/web_search (Lumi's headless Firefox)    ~3-6 s, anything recent
-    Google News    the public top-stories RSS feed                 refreshed every 2 h in the background
+Where the facts come from, their order and the cache are in modules/retrieval.py. The headlines are
+refreshed every 2 h in the background.
 
 A slow Bing search never holds up the reply past LOOKUP_BUDGET_S: the turn goes on with
 whatever arrived, and the late result is cached for a follow-up question.
@@ -32,34 +30,18 @@ import os
 import re
 import threading
 import time
-import xml.etree.ElementTree as ET
-from html.parser import HTMLParser
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
-from urllib.parse import quote, urlparse
+from typing import Callable, Dict, List, NamedTuple, Optional
+from urllib.parse import urlparse
 
-import requests
-
-USER_AGENT = "LumiCompanion/1.0 (local desktop assistant; read-only lookups)"
-# Bing serves its plain results page only to a browser-like client.
-BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-              "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-WIKI_API = "https://en.wikipedia.org/w/api.php"
-WIKI_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-NEWS_RSS = "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"
+from modules import retrieval
 
 LOOKUP_BUDGET_S = 6.0
-WIKI_TIMEOUT_S = 3.0
-CACHE_TTL_S = 15 * 60
 NEWS_TTL_S = 2 * 60 * 60
 NEWS_RETRY_S = 10 * 60
 NEWS_COUNT = 8
-MAX_EXTRACT = 700
-MAX_SNIPPET = 300
 
 _pool = cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="lumi-lookup")
-_cache: Dict[str, Tuple[float, object]] = {}
-_cache_lock = threading.Lock()
 
 
 def _on(name: str) -> bool:
@@ -149,17 +131,6 @@ def web_query(query: str) -> str:
     return " ".join(words)[:160] or q[:160]
 
 
-def relevant(keywords: str, results: List[Dict[str, str]]) -> bool:
-    """Does any result mention the query's main words? (Bing sometimes answers a
-    different question, like WhatsApp for "what's".)"""
-    words = {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", keywords)} - {"news", "latest", "today", "now"}
-    if not words:
-        return True
-    text = " ".join((r.get("title", "") + " " + r.get("body", "")).lower() for r in results)
-    hits = sum(1 for w in words if w in text)
-    return hits >= max(1, len(words) // 2)
-
-
 def needs_lookup(text: str) -> Optional[Need]:
     """What to look up when the message needs facts from outside the model, else None."""
     t = " ".join(str(text or "").split())
@@ -190,7 +161,7 @@ def needs_lookup(text: str) -> Optional[Need]:
     return Need(query, fresh or explicit, " ".join(names)[:120])
 
 
-# ── Sources ─────────────────────────────────────────────────────────────────
+# ── Lookups ─────────────────────────────────────────────────────────────────
 
 @dataclass
 class Lookup:
@@ -226,139 +197,30 @@ class Lookup:
         return "\n".join(lines)
 
 
-def _get(url: str, *, params=None, timeout: float = WIKI_TIMEOUT_S):
-    return requests.get(url, params=params, timeout=timeout, headers={"User-Agent": USER_AGENT})
-
-
-def wikipedia(query: str) -> Optional[Dict[str, str]]:
-    """The summary of the best-matching Wikipedia article, or None."""
-    r = _get(WIKI_API, params={"action": "query", "list": "search", "srsearch": query,
-                               "srlimit": 1, "format": "json", "srprop": ""})
-    r.raise_for_status()
-    hits = (r.json().get("query") or {}).get("search") or []
-    if not hits:
-        return None
-    title = hits[0].get("title") or ""
-    s = _get(WIKI_SUMMARY + quote(title.replace(" ", "_"), safe=""))
-    if s.status_code != 200:
-        return None
-    data = s.json()
-    if data.get("type") == "disambiguation":
-        return None
-    extract = " ".join(str(data.get("extract") or "").split())
-    if not extract:
-        return None
-    url = ((data.get("content_urls") or {}).get("desktop") or {}).get("page") or ""
-    return {"title": data.get("title") or title, "extract": extract[:MAX_EXTRACT], "url": url}
-
-
-class _BingParser(HTMLParser):
-    """Results from a Bing results page: each li.b_algo's h2 link and its first paragraph."""
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.items: List[Dict[str, str]] = []
-        self._li_depth = 0          # >0 while inside a li.b_algo
-        self._h2 = False            # inside that result's heading
-        self._cur: Optional[Dict[str, str]] = None
-        self._in = None             # "title" or "body" while collecting text
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        if tag == "li":
-            if self._li_depth:
-                self._li_depth += 1
-            elif "b_algo" in (a.get("class") or "").split():
-                self._li_depth = 1
-                self._cur = {"title": "", "href": "", "body": ""}
-                self.items.append(self._cur)
-            return
-        if not self._li_depth or self._cur is None:
-            return
-        if tag == "h2":
-            self._h2 = True
-        elif tag == "a" and self._h2 and self._in is None and not self._cur["href"]:
-            self._cur["href"] = a.get("href") or ""
-            self._in = "title"
-        elif tag == "p" and not self._cur["body"]:
-            self._in = "body"
-
-    def handle_endtag(self, tag):
-        if tag == "h2":
-            self._h2 = False
-        elif tag == "li" and self._li_depth:
-            self._li_depth -= 1
-            if not self._li_depth:
-                self._cur, self._in = None, None
-        elif (tag == "a" and self._in == "title") or (tag == "p" and self._in == "body"):
-            self._in = None
-
-    def handle_data(self, data):
-        if self._cur is not None and self._in:
-            self._cur[self._in] += data
-
-
-def parse_bing(html: str, limit: int = 4) -> List[Dict[str, str]]:
-    from modules.web_search import parse_results
-    p = _BingParser()
-    p.feed(html)
-    return [dict(r, body=r["body"][:MAX_SNIPPET]) for r in parse_results(p.items, limit)]
-
-
-def bing(query: str) -> List[Dict[str, str]]:
-    """Bing over plain HTTPS (~0.3 s); Lumi's headless Firefox search when that comes back empty."""
-    from modules import web_search
-    keywords = web_query(query)
-    try:
-        r = requests.get(web_search.BING, params={"q": keywords, "setlang": "en", "cc": "US"}, timeout=5,
-                         headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"})
-        if r.status_code == 200:
-            found = parse_bing(r.text)
-            if found and relevant(keywords, found):
-                return found
-    except requests.RequestException:
-        pass
-    out = web_search.search(keywords, max_results=4)
-    return [{"title": x.get("title", "")[:160], "href": x.get("href", ""),
-             "body": x.get("body", "")[:MAX_SNIPPET]} for x in out]
-
-
 _WEATHER = re.compile(r"\b(weather|forecast|temperature|rain(ing)?|snow(ing)?)\b", re.I)
 _PLACE = re.compile(r"\b(?:in|for|at|near)\s+([A-Za-z][A-Za-z .,'-]{1,60})", re.I)
 
 
+def wikipedia(query: str) -> Optional[Dict[str, str]]:
+    """The best-matching article: {title, extract, url}, or None."""
+    r = next(iter(retrieval.find("encyclopedia", query, 1).results), None)
+    return {"title": r["title"], "extract": r["body"], "url": r["href"]} if r else None
+
+
+def web(query: str) -> List[Dict[str, str]]:
+    return retrieval.find("web", web_query(query)).results
+
+
 def weather(query: str) -> List[Dict[str, str]]:
-    """Current weather from wttr.in, for the place named in the query (else wttr.in's guess)."""
+    """The weather for the place named in the query (else yours)."""
     m = _PLACE.search(query)
     place = re.sub(r"\b(today|tonight|tomorrow|right now|now|this week)\b", "", m.group(1), flags=re.I) if m else ""
-    place = place.strip(" ,.?")
-    url = "https://wttr.in/" + quote(place) + "?format=%l:+%C,+%t+(feels+%f),+humidity+%h,+wind+%w"
-    r = _get(url, timeout=5)
-    text = " ".join(r.text.split())
-    if r.status_code != 200 or not text or "Unknown location" in text or "<html" in text.lower():
-        return []
-    return [{"title": "Weather right now", "href": "https://wttr.in/" + quote(place), "body": text[:MAX_SNIPPET]}]
-
-
-def _cached(kind: str, query: str, fn: Callable):
-    key = f"{kind}:{query.lower()}"
-    now = time.time()
-    with _cache_lock:
-        hit = _cache.get(key)
-        if hit and now - hit[0] < CACHE_TTL_S:
-            return hit[1]
-    value = fn(query)
-    with _cache_lock:
-        _cache[key] = (time.time(), value)
-        if len(_cache) > 200:
-            for k, _ in sorted(_cache.items(), key=lambda kv: kv[1][0])[:50]:
-                _cache.pop(k, None)
-    return value
+    return retrieval.find("weather", place.strip(" ,.?")).results
 
 
 def _safe(kind: str, query: str, fn: Callable):
     try:
-        return _cached(kind, query, fn)
+        return fn(query)
     except Exception as e:                       # a lookup never breaks a turn
         print(f"\033[90m[Lookup] {kind} failed: {type(e).__name__}: {str(e)[:120]}\033[0m")
         return None
@@ -377,7 +239,7 @@ def _takeover_target(text: str) -> bool:
     return False
 
 
-def lookup(text: str, *, wiki_fn: Callable = wikipedia, web_fn: Callable = bing,
+def lookup(text: str, *, wiki_fn: Callable = wikipedia, web_fn: Callable = web,
            budget_s: Optional[float] = None, force: bool = False) -> Optional[Lookup]:
     """Blocking, at most budget_s. None when the message needs no lookup or nothing was found.
     force: search even if needs_lookup says no (the router sorted it as RESEARCH)."""
@@ -422,28 +284,12 @@ _news = {"at": 0.0, "tried": 0.0, "items": [], "busy": False}
 _news_lock = threading.Lock()
 
 
-def parse_rss(xml_data, limit: int = NEWS_COUNT) -> List[str]:
-    """Headline titles from an RSS feed ("Headline - Source"), de-duplicated.
-    xml_data: bytes (so the feed's own encoding declaration is used) or str."""
-    root = ET.fromstring(xml_data)
-    out, seen = [], set()
-    for item in root.iter("item"):
-        title = " ".join((item.findtext("title") or "").split())
-        if not title or title.lower() in seen:
-            continue
-        seen.add(title.lower())
-        out.append(title[:200])
-        if len(out) >= limit:
-            break
-    return out
-
-
-def refresh_news(fetch: Optional[Callable[[], bytes]] = None) -> List[str]:
+def refresh_news(fetch: Optional[Callable[[], List[str]]] = None) -> List[str]:
     """Fetch the headlines now (blocking). Keeps the old ones if the fetch fails."""
     with _news_lock:
         _news["tried"] = time.time()
     try:
-        items = parse_rss(fetch() if fetch else _get(NEWS_RSS, timeout=8).content)
+        items = fetch() if fetch else [r["title"] for r in retrieval.find("news", "", NEWS_COUNT).results]
         if items:
             with _news_lock:
                 _news.update(at=time.time(), items=items)

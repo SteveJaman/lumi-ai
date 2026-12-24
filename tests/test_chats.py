@@ -962,3 +962,33 @@ def test_only_a_step_that_was_not_done_counts_as_failed():
     for text in ("I couldn't find a sushi place that is open after 10 pm on Sunday, but Umi Sushi closes at 9:30.",
                  "I could not find an official page, so read this as unconfirmed: entry is $12."):
         assert not team._COULD_NOT.search(text), text
+
+
+def test_two_lookups_that_need_nothing_from_each_other_run_side_by_side(store, agent, monkeypatch):
+    """Both are in flight at once, each keeps its own notes, and the one that needs them waits."""
+    import threading
+    both = threading.Barrier(2, timeout=10)
+    order = []
+
+    async def run_goal(self, prompt, system, names, tag=""):
+        n = tag.split("-")[1]
+        if n in "12":
+            both.wait()                                   # breaks unless the other one is running too
+            self.pages.append(f"https://example.com/{n}")
+        order.append((n, prompt))
+        return {"ok": True, "text": f"found {n}", "reason": "task_complete", "steps": 1}
+    plan = json.dumps({"steps": [{"id": 1, "agent": "researcher", "task": "a"}, {"id": 2, "agent": "researcher", "task": "b"},
+                                 {"id": 3, "agent": "researcher", "task": "c", "needs": [1, 2]}]})
+    asks = [plan, "All done."]
+    monkeypatch.setattr(team.TeamRunner, "run_goal", run_goal)
+    monkeypatch.setattr(team.TeamRunner, "_ask", lambda self, s, p: asks.pop(0))
+    monkeypatch.setattr(agent, "_gate_for", lambda tid: lambda: None)
+    sig = agent.signals = Sig()
+    ch = C.create(sig, team=True)
+    team.start(sig, ch["id"], "compare two museums")
+    agent.run_task(store.next_queued())
+    run = team.latest(ch["id"])
+    assert [s["status"] for s in run["steps"]] == ["done"] * 3 and order[-1][0] == "3"
+    assert "found 1" in order[-1][1] and "found 2" in order[-1][1]
+    answer = sig.history[-1]["content"]
+    assert "example.com/1" in answer and "example.com/2" in answer

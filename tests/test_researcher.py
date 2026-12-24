@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from modules import live_knowledge as lk
+from modules import live_knowledge as lk, retrieval
 from modules import researcher as RS
 
 
@@ -115,7 +115,7 @@ def test_page_text_drops_scripts_and_chunks_by_sentence():
 
 def test_forced_lookup_searches_what_the_detector_skipped(monkeypatch):
     monkeypatch.setenv("LUMI_LIVE_LOOKUP", "1")
-    lk._cache.clear()
+    retrieval._cache.clear()
     text = "compare the economies of japan and korea"
     assert lk.needs_lookup(text) is None
     res = lk.lookup(text, force=True, wiki_fn=lambda q: None,

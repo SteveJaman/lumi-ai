@@ -350,7 +350,8 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
         fill["event"] = e.text[:220]
         second = perception.FIELD.reactions(e.id) > 0
         return Move(speaker, "react", (REACT_SECOND if second else REACT).format(**fill), target=other, event_id=e.id)
-    if last == other_key and text.rstrip().endswith("?") and room.last_target != "User":
+    asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
+    if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
     if scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1):
         return new_topic(speaker, scene, host, other)

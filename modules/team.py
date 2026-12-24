@@ -28,6 +28,8 @@ handed to another agent, put in the chat history or shown on the phone. Thinking
 
 from __future__ import annotations
 
+import asyncio
+import copy
 import json
 import os
 import re
@@ -423,6 +425,19 @@ def _is_ours(path: str) -> bool:
     return path.count("/") >= 2 or here(path) or bool(re.search(r"\.\w+$", path)) and here(folder)
 
 
+SIDE_BY_SIDE = 2          # looking-up steps that may run at once
+
+
+class _Job:
+    """What every step of one run shares."""
+
+    def __init__(self, goal, host, team, maker, about, use_web, looked_at, state, steps):
+        self.goal, self.host, self.team, self.maker, self.about = goal, host, team, maker, about
+        self.use_web, self.looked_at, self.state, self.steps = use_web, looked_at, state, steps
+        self.unseen: List[str] = []
+        self.fixed = False                     # the checker's problems were already sent back once
+
+
 class TeamRunner(Runner):
     """Runs one team task. The model, tools, approvals and waiting all come from Runner."""
 
@@ -579,74 +594,16 @@ class TeamRunner(Runner):
         state.update(phase="working", steps=steps)
         self._save(state)
 
-        unseen: List[str] = []
-        fixed = False
-        for step in steps:                                      # grows by one when the checker finds problems
-            checks = is_checker(step["agent"], team[step["agent"]])
-            if checks:
-                step["needs"] = list(range(1, step["id"]))      # it checks everything, whatever the plan said
-            before, wrote = len(self.pages), len(self.changed)
-            step["status"] = "running"
-            self.section = str(step["id"])
-            self._save(state)
-            started = time.monotonic()
-            agent = team[step["agent"]]
-            if not use_web:                                     # the project has it: nothing to look up online
-                agent = {**agent, "tools": tuple(t for t in agent["tools"] if t not in WEB_TOOLS)}
-            prompt = f"Your step: {step['task']}" if self.file_job else f"{about}\n\nYour step: {step['task']}"
-            for n in step["needs"]:
-                done = steps[n - 1]
-                lost = ("" if done["status"] == "done" else
-                        ", who couldn't do it. Don't take this as fact, and do that part yourself if you can")
-                prompt += f"\n\nResult from the {done['name']} (step {n}){lost}:\n{done['result'] or '(nothing)'}"
-                if done.get("unseen"):
-                    prompt += "\n\n" + UNSEEN_NOTE + ", ".join(done["unseen"]) + "."
-            if self.file_job:
-                prompt += f"\n\nFiles really changed so far: {', '.join(self.changed) or 'none'}."
-            system = AGENT_PROMPT.format(name=agent["name"], host=host, job=agent["job"])
-            if checks and "PASS" not in agent["job"]:
-                system += VERDICT
-            ok, text = True, ""
-            if agent["tools"]:
-                system += FILES_NOTE if "read_file" in agent["tools"] else ""
-                if self.file_job:                               # in the system prompt, so trimming never loses it
-                    system += f"\n\n{about}" + (
-                        "\n\nThe files the request points at, in full. You have them here, so don't read them again:\n"
-                        + looked_at if looked_at else "")
-                out = await self.run_goal(prompt, system, agent["tools"], tag=f"{self.task['id']}-{step['id']}")
-                lacks = missing_beside(self.changed) if self.file_job and _makes(agent) else ""
-                if self.file_job and _makes(agent) and not (set(CHANGE_TOOLS[:2]) & set(self.declined.values())) and (
-                        not out["ok"] or lacks or (len(self.changed) == wrote and not fixed)):
-                    out = await self.run_goal(
-                        prompt + STOPPED_EARLY.format(changed=", ".join(self.changed) or "none")
-                        + (f"\nCompared with every folder beside it, yours still lacks: {lacks}. Add each one, with exactly these names, unless "
-                           "the request says it isn't needed." if lacks else ""), system, agent["tools"],
-                        tag=f"{self.task['id']}-{step['id']}b")
-                ok, text = out["ok"], out["text"]
-                if checks and out["reason"] == "task_failed" and text:
-                    ok, text = True, re.sub(r"^I couldn't finish that:\s*", "", text)    # it reported problems
+        job = _Job(goal, host, team, maker, about, use_web, looked_at, state, steps)
+        at = 0
+        while at < len(steps):                                  # grows by one when the checker finds problems
+            batch = self._batch(job, at)
+            at += len(batch)
+            if len(batch) == 1:
+                await self._step(batch[0], job)
             else:
-                text = self._ask(system, prompt)
-            ok = ok and bool(text) and (checks or not _COULD_NOT.search(text))
-            text = text[:RESULT_CHARS]
-            if self.file_job and _makes(agent):
-                text += "\n\nFiles this step really changed: " + (", ".join(self.changed[wrote:]) or (
-                    "none new" if fixed else "none"))
-                ok = ok and (fixed or len(self.changed) > wrote)
-            elif agent["tools"] and text and not self.file_job:
-                names = unseen_names(text, " ".join([about, *self.seen]))
-                unseen += [n for n in names if n not in unseen]
-                if self.pages[before:]:
-                    text += "\n\nPages read: " + " ".join(self.pages[before:])
-                step["unseen"] = names           # for the next agents; the answer never quotes it
-            step.update(status="done" if ok else "failed", result=text,
-                        seconds=round(time.monotonic() - started, 1))
-            self.store.log_step(self.task["id"], "note", summary=f"{agent['name']}: {_short(text or 'no result', 240)}",
-                                ok=ok)
-            if self.file_job and checks and not fixed and self.changed and not text.lstrip("*# ").upper().startswith("PASS"):
-                fixed = True
-                steps.append(_new_step(len(steps) + 1, maker, team, FIX_TASK.format(name=agent["name"]), [step["id"]]))
-            self._save(state)
+                await self._side_by_side(batch, job)
+        unseen = job.unseen
 
         useful = [s for s in steps if s["result"]]
         if not useful:
@@ -681,6 +638,106 @@ class TeamRunner(Runner):
         state["phase"] = "done"
         self._save(state)
         return {"ok": True, "reason": "team_complete", "text": text, "steps": len(steps)}
+
+    def _batch(self, job: "_Job", at: int) -> List[dict]:
+        """The next step, and the ones right after it that can run at the same time: they only look things
+        up, and none needs another's result. Anything that changes files, or checks, runs alone."""
+        def alone(s):
+            a = job.team[s["agent"]]
+            return self.file_job or _makes(a) or is_checker(s["agent"], a)
+        batch = [job.steps[at]]
+        if not alone(batch[0]):
+            for s in job.steps[at + 1:at + SIDE_BY_SIDE]:
+                if alone(s) or any(n > at for n in s["needs"]):
+                    break
+                batch.append(s)
+        return batch
+
+    async def _side_by_side(self, batch: List[dict], job: "_Job") -> None:
+        """Each step on its own thread with its own notes; one model answers them in turn, so what's saved
+        is the waiting (a page loading for one while the other thinks)."""
+        lanes, seen = [], len(self.seen)
+        for _ in batch:
+            lane = copy.copy(self)
+            lane.seen, lane.pages, lane.done_calls = list(self.seen), list(self.pages), {}
+            lane.harness, lane.waited = None, 0.0
+            lanes.append(lane)
+        done = await asyncio.gather(*(asyncio.to_thread(asyncio.run, lane._step(step, job))
+                                      for lane, step in zip(lanes, batch)), return_exceptions=True)
+        for lane in lanes:
+            self.seen += lane.seen[seen:]
+            self.pages += [u for u in lane.pages if u not in self.pages]
+            self.waited = max(self.waited, lane.waited)
+        for e in done:
+            if isinstance(e, BaseException):
+                raise e
+
+    async def _step(self, step: dict, job: "_Job") -> None:
+        checks = is_checker(step["agent"], job.team[step["agent"]])
+        if checks:
+            step["needs"] = list(range(1, step["id"]))      # it checks everything, whatever the plan said
+        before, wrote = len(self.pages), len(self.changed)
+        step["status"] = "running"
+        self.section = str(step["id"])
+        self._save(job.state)
+        started = time.monotonic()
+        agent = job.team[step["agent"]]
+        if not job.use_web:                                     # the project has it: nothing to look up online
+            agent = {**agent, "tools": tuple(t for t in agent["tools"] if t not in WEB_TOOLS)}
+        prompt = f"Your step: {step['task']}" if self.file_job else f"{job.about}\n\nYour step: {step['task']}"
+        for n in step["needs"]:
+            done = job.steps[n - 1]
+            lost = ("" if done["status"] == "done" else
+                    ", who couldn't do it. Don't take this as fact, and do that part yourself if you can")
+            prompt += f"\n\nResult from the {done['name']} (step {n}){lost}:\n{done['result'] or '(nothing)'}"
+            if done.get("unseen"):
+                prompt += "\n\n" + UNSEEN_NOTE + ", ".join(done["unseen"]) + "."
+        if self.file_job:
+            prompt += f"\n\nFiles really changed so far: {', '.join(self.changed) or 'none'}."
+        system = AGENT_PROMPT.format(name=agent["name"], host=job.host, job=agent["job"])
+        if checks and "PASS" not in agent["job"]:
+            system += VERDICT
+        ok, text = True, ""
+        if agent["tools"]:
+            system += FILES_NOTE if "read_file" in agent["tools"] else ""
+            if self.file_job:                               # in the system prompt, so trimming never loses it
+                system += f"\n\n{job.about}" + (
+                    "\n\nThe files the request points at, in full. You have them here, so don't read them again:\n"
+                    + job.looked_at if job.looked_at else "")
+            out = await self.run_goal(prompt, system, agent["tools"], tag=f"{self.task['id']}-{step['id']}")
+            lacks = missing_beside(self.changed) if self.file_job and _makes(agent) else ""
+            if self.file_job and _makes(agent) and not (set(CHANGE_TOOLS[:2]) & set(self.declined.values())) and (
+                    not out["ok"] or lacks or (len(self.changed) == wrote and not job.fixed)):
+                out = await self.run_goal(
+                    prompt + STOPPED_EARLY.format(changed=", ".join(self.changed) or "none")
+                    + (f"\nCompared with every folder beside it, yours still lacks: {lacks}. Add each one, with exactly these names, unless "
+                       "the request says it isn't needed." if lacks else ""), system, agent["tools"],
+                    tag=f"{self.task['id']}-{step['id']}b")
+            ok, text = out["ok"], out["text"]
+            if checks and out["reason"] == "task_failed" and text:
+                ok, text = True, re.sub(r"^I couldn't finish that:\s*", "", text)    # it reported problems
+        else:
+            text = self._ask(system, prompt)
+        ok = ok and bool(text) and (checks or not _COULD_NOT.search(text))
+        text = text[:RESULT_CHARS]
+        if self.file_job and _makes(agent):
+            text += "\n\nFiles this step really changed: " + (", ".join(self.changed[wrote:]) or (
+                "none new" if job.fixed else "none"))
+            ok = ok and (job.fixed or len(self.changed) > wrote)
+        elif agent["tools"] and text and not self.file_job:
+            names = unseen_names(text, " ".join([job.about, *self.seen]))
+            job.unseen += [n for n in names if n not in job.unseen]
+            if self.pages[before:]:
+                text += "\n\nPages read: " + " ".join(self.pages[before:])
+            step["unseen"] = names           # for the next agents; the answer never quotes it
+        step.update(status="done" if ok else "failed", result=text,
+                    seconds=round(time.monotonic() - started, 1))
+        self.store.log_step(self.task["id"], "note", summary=f"{agent['name']}: {_short(text or 'no result', 240)}",
+                            ok=ok)
+        if self.file_job and checks and not job.fixed and self.changed and not text.lstrip("*# ").upper().startswith("PASS"):
+            job.fixed = True
+            job.steps.append(_new_step(len(job.steps) + 1, job.maker, job.team, FIX_TASK.format(name=agent["name"]), [step["id"]]))
+        self._save(job.state)
 
 
 # ----------------------------------------------------------------------------------------------

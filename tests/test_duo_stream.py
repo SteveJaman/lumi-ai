@@ -228,10 +228,10 @@ def test_a_message_that_starts_with_filler_still_reaches_lux():
 def test_typing_stops_their_next_line(sig):
     rm.ROOM.start_fill()
     asked = []
-    chat = scripted(["So, Lux, what's your excuse today?", "What do you want now?", "Nothing."], asked,
+    chat = scripted(["So, Lux, elevators should have a couch.", "What do you want now?", "Nothing."], asked,
                     on_call=lambda n: duo.user_activity() if n == 2 else None)   # you start typing
     duo.dead_air(sig, "m", chat_fn=chat, roll=0.1)
-    assert [m["content"] for m in sig.history] == ["So, Lux, what's your excuse today?"]
+    assert [m["content"] for m in sig.history] == ["So, Lux, elevators should have a couch."]
     assert len(asked) == 2 and not duo.running()
 
 

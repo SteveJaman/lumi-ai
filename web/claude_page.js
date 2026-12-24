@@ -1,4 +1,4 @@
-/* The Claude page (nav "Claude"): the chat, with the environment beside it.
+/* Claude on the Code page: the chat, with the environment beside it.
  *
  * It uses the same backend as the floating ✳ panel and the Island tab (modules/claude_chat.py):
  * /api/claude_chat sends a message or a slash command, /api/claude_chat/environment shows the
@@ -13,21 +13,11 @@
 
 import { injectClaudeStyles, el, backendToggle, sessionPicker, showHistory, editToggle, msgNode } from './claude_ui.js';
 
-export async function renderClaudePage(main, { api }) {
+/** Claude's side of the Code page (web/coding_page.js). */
+export async function mountClaude(host, { api }) {
   injectClaudeStyles();
-  main.innerHTML = '';
-
-  const page = el('div', 'page');
-  const header = el('div', 'page-header');
-  const titles = el('div');
-  titles.append(el('div', 'page-title', 'Claude'),
-    el('div', 'page-sub', 'Chat with Claude on this PC, and pick up your Claude desktop sessions.'));
-  header.appendChild(titles);
-  const body = el('div', 'page-scroll');
   const layout = el('div', 'cp');
-  body.appendChild(layout);
-  page.append(header, body);
-  main.appendChild(page);
+  host.appendChild(layout);
 
   // ── chat column ──
   const chat = el('div', 'cp-chat');

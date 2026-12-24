@@ -20,8 +20,7 @@ import * as chatCards from './chat_cards.js';
 import * as wake from './wake.js';
 import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
-import { renderClaudePage } from './claude_page.js';
-import { renderCodexPage } from './codex_page.js';
+import { chooseCodingTab, renderCodingPage } from './coding_page.js';
 import { renderJobsPage } from './jobs_page.js';
 import { renderVoicesPage } from './voices_page.js';
 import { renderPersonasPage, personaAvatar, renderLuxProfile } from './personas_page.js';
@@ -203,7 +202,7 @@ const ICONS = {
   chart:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
   briefcase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
   codex:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4"/></svg>',
-  claude: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2L18 18M6 18l2.8-2.8M15.2 8.8L18 6"/></svg>',
+  code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.4 5l-2.8 14"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   tasks:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/></svg>',
   cursor:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 7.5-6 1.8L10 18z"/><path d="M13 13l5 6"/></svg>',
@@ -269,9 +268,6 @@ document.addEventListener('click', (e) => {
 // Every page. The sidebar shows the ones you pinned (places.SIDE_DEFAULT until you change it:
 // press and hold a page, drag it in or out of "More"); the rest sit under More, by group.
 // An item without `group` joins the one above.
-// Claude and Codex (the coding assistants on your own plans) get their own labelled section in
-// the sidebar too, wherever they're pinned (renderNav).
-const ASSISTANTS = 'AI assistants';
 const NAV = [
   { id: 'chat',         label: 'Chat',         icon: 'chat' },
   { id: 'projects',     label: 'Projects',     icon: 'workspace', hostOnly: true },
@@ -284,8 +280,7 @@ const NAV = [
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true },
   { id: 'robinhood',    label: 'Robinhood',    icon: 'chart' },
-  { id: 'claude',       label: 'Claude',       icon: 'claude',    hostOnly: true, group: ASSISTANTS },
-  { id: 'codex',        label: 'Codex',        icon: 'codex',     hostOnly: true },
+  { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true },
   { id: 'stage',        label: 'Studio',       icon: 'stage',     hostOnly: true, group: 'Studio' },
@@ -312,7 +307,7 @@ const NAV = [
 const PRIMARY_OWNS = {
   dashboard: ['dashboard'],
   chat:      ['chat', 'projects'],
-  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'claude', 'codex', 'robinhood'],
+  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code', 'robinhood'],
   games:     ['games', 'steam'],
   stage:     ['stage', 'personas', 'persona', 'voice', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
@@ -451,7 +446,8 @@ function setNavDrawer(open) {
 })();
 
 function viewFromHash() {
-  const id = (location.hash || '').replace(/^#\/?/, '');
+  let id = (location.hash || '').replace(/^#\/?/, '');
+  if (id === 'claude' || id === 'codex') { chooseCodingTab(id); id = 'code'; }     // links from before the Code page
   return visibleNav().some(n => n.id === id) ? id : 'chat';
 }
 
@@ -1158,15 +1154,14 @@ function render() {
   const main = $('#main-content');
   if (_pageTeardown) { try { _pageTeardown(); } catch (_) {} _pageTeardown = null; }
   main.innerHTML = '';
-  document.body.classList.toggle('view-claude', state.view === 'claude');   // the page replaces the floating panel
+  document.body.classList.toggle('view-claude', state.view === 'code');   // the page replaces the floating panel
   document.body.classList.toggle('view-chat', state.view === 'chat');       // the quick dock moves above Send
   mountSectionStrip(main);
   keepStripFirst(main);           // also gives each page header its banner
   switch (state.view) {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
-    case 'claude':       return renderClaudePage(main, { api, state });
-    case 'codex':        return renderCodexPage(main, { api });
+    case 'code':         return renderCodingPage(main, { api, openChat: async (id) => { await chats.open(id); navigate('chat'); } });
     case 'jobs':         return renderJobsPage(main, { api, state });
     case 'robinhood':    return renderRobinhoodPage(main, { api });
     case 'workspace':    return workspace.renderWorkspace(main);

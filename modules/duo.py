@@ -257,6 +257,8 @@ def last_line_note(history: List[Dict[str, Any]], host: str, viewer: str, build:
     note = f"The last line was said by {by}, to {to}."
     if last["by"] != "user":
         note += f" {by} said it, not {host}: answer {by} as {by}."
+    else:
+        note += f" {by} hasn't followed all of it: say it so someone who just walked in would understand."
     said = " ".join(last["text"].split())[:300]
     # Build on it: the line just said is the one to answer, not the whole transcript again.
     note += f'\n{by} just said: "{said}"'
@@ -286,7 +288,8 @@ VOICE = {
                "nothing like Lumi."),
 }
 OWN_WORDS = ("Use your own words and start your line your own way, not the way {other} or anyone "
-             "before you started theirs. Finish every sentence. Only spoken words: no actions, no narration.")
+             "before you started theirs. Say something a person could picture: a real example, a reason, a plan. "
+             "The fun is in what you think, not in twisting the last line's words. Finish every sentence. Only spoken words: no actions, no narration.")
 
 # Ollama sampling for Duo lines: new words instead of the same phrase three lines running. Only
 # here: code, JSON tool calls and chat replies repeat names and identifiers on purpose.
@@ -460,9 +463,13 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str, m
         if topic and not (move is not None and move.topic):
             system += "\n" + room_manager.topic_line(topic)
     ask = room_manager.TURN_TEXT.get(turn, room_manager.TURN_TEXT[room_manager.REPLY])
-    note = last_line_note(history, host, speaker, build=move is None or move.kind in ("open", "answer", "shot"))
+    if move is not None and move.kind == "topic":        # what came before stays behind: seen, it leaks into the new subject
+        note, seen = "That subject is finished. Leave its words and jokes there.", 1
+    else:
+        note = last_line_note(history, host, speaker, build=move is None or move.kind in ("open", "answer", "shot"))
+        seen = CONTEXT_LINES
     return [{"role": "system", "content": system},
-            {"role": "user", "content": f"The conversation so far:\n{transcript(history, host, viewer=speaker)}\n\n"
+            {"role": "user", "content": f"The conversation so far:\n{transcript(history, host, seen, viewer=speaker)}\n\n"
                                         f"{note}\n{instruction} {ask}\n\n"
                                         f"Write only your next line, as {NAMES[speaker]}:\n[{NAMES[speaker]}]:"}]
 
@@ -474,7 +481,7 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
     over as soon as the model has written it; the whole cleaned line is returned at the end."""
     host = _host()
     messages = _messages(speaker, signals, instruction, turn, target, move, heard_only)
-    sent = {"n": 0, "buf": ""}
+    sent = {"n": 0, "buf": "", "opening": move is not None and move.kind == "topic"}
     _thinking(signals, speaker)
     try:
         return _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent)
@@ -533,7 +540,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             line = better if better and not _is_filler(better) else line
         spoken_live = turn not in (room_manager.SNIPE, room_manager.REPLY)   # backchannel, or a monologue already spoken
         if not spoken_live and line:
-            line = _revise(line, speaker, signals, messages, chat_fn, turn, host)
+            line = _revise(line, speaker, signals, messages, chat_fn, turn, host, sent["opening"])
         if (turn == room_manager.MONOLOGUE and line
                 and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE_RETRY):
             more = _expand(messages, line, speaker, chat_fn)
@@ -616,12 +623,34 @@ def _salvage(kind: str, line: str, speaker: str, signals) -> str:
     return "" if kind in ("trails", "copy") else line
 
 
-def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable, turn: str, host: str) -> str:
+def prune(line: str) -> str:
+    """Drop what doesn't need a rewrite: a sentence either of them already said, and a question on the end
+    when the last lines ended in one too ("Want a soda?" went back and forth for a minute)."""
+    past = [t for sp, t in director.SCENE.recent if sp != "user"]
+    said = {_plain(x) for t in past for x in _split(t)}
+    parts = _split(line)
+    kept = [x for x in parts if _plain(x) not in said or len(_plain(x).split()) < 2]
+    if len(kept) > 1 and kept[-1].rstrip().endswith("?") and any(t.rstrip().endswith("?") for t in past[-2:]):
+        kept.pop()
+    return " ".join(kept) if len(kept) != len(parts) else line
+
+
+def _again(messages: list, ask: str) -> list:
+    """The same request with a correction added. Her rejected draft isn't quoted back: a small model
+    that sees it in the conversation writes it again."""
+    last = messages[-1]
+    return messages[:-1] + [{**last, "content": f"{last['content']}\n\n{ask}"}]
+
+
+def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable, turn: str, host: str,
+            opening: bool = False) -> str:
     """Her draft, checked before she says it: each kind of problem is sent back once."""
-    tidy = lambda t: drop_self_address(strip_tics(t, speaker, signals), speaker)   # noqa: E731
+    tidy = lambda t: prune(drop_self_address(strip_tics(t, speaker, signals), speaker))   # noqa: E731
     line, tried = tidy(line), set()
     while line:
         kind, ask = _problem(line, speaker, signals, turn, messages)
+        if not kind and opening and "question" not in tried and line.endswith("?") and len(_split(line)) == 1:
+            kind, ask = "question", "Open with what you think about it and why, in one or two sentences. Not a question."
         if not kind:
             break
         if kind in tried or len(tried) >= MAX_REWRITES:
@@ -629,7 +658,9 @@ def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable,
             break
         tried.add(kind)
         print(f"\033[90m[Duo] {NAMES[speaker]} rewrites ({kind}): {line[:90]}\033[0m")
-        retry = messages + [{"role": "assistant", "content": line}, {"role": "user", "content": ask}]
+        keep = kind in ("short", "trails", "invented")            # these fix her draft; the others need a new one
+        retry = messages + [{"role": "assistant", "content": line}, {"role": "user", "content": ask}] if keep \
+            else _again(messages, ask)
         better = tidy(clean(getattr(chat_fn(retry), "content", "") or "", speaker, host,
                             room_manager.REPLY if kind == "echo" else turn))
         if kind == "short" and len(better.split()) <= len(line.split()):
@@ -1081,7 +1112,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
                 if dry >= DRY_LIMIT:                           # the model is gone or has nothing: don't spin
                     scene.end()
                     break
-                if misses >= 3 or not (session or banter):
+                if misses >= 2 or not (session or banter):
                     if not session:
                         break
                     scene.topic_lines, misses = scene.topic_len, 0     # stuck on this: something new

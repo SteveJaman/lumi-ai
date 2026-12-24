@@ -215,3 +215,39 @@ def test_a_made_up_past_is_sent_back(sig):
     assert not duo.invented("Kitchens are just slow fires with drawers.", sig)
     sig.history.append({"role": "user", "content": "last week the kitchen caught fire"})
     assert not duo.invented("Remember when the kitchen caught fire?", sig)
+
+
+def test_a_question_does_not_bounce_back_and_forth(sig):
+    sc = director.SCENE
+    sc.note("shadow", "Sugar is bad for my teeth. Want a soda?")
+    assert duo.prune("Fine, lands again. Want a soda?") == "Fine, lands again."          # said already
+    assert duo.prune("Fine, lands again. Want a pickle?") == "Fine, lands again."        # and no question on a question
+    assert duo.prune("Want a pickle?") == "Want a pickle?"
+    sc.note("lumi", "No.")
+    sc.note("shadow", "Rude.")
+    assert duo.prune("Fine, lands again. Want a pickle?").endswith("pickle?")
+
+
+def test_a_rejected_draft_is_not_shown_to_the_model_again():
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    again = duo._again(msgs, "New words.")
+    assert [m["role"] for m in again] == ["system", "user"] and again[-1]["content"] == "u\n\nNew words."
+    assert msgs[-1]["content"] == "u"
+
+
+def test_a_new_subject_leaves_the_old_one_behind(sig):
+    for sp, t in (("lumi", "The floor remembers my footprints."), ("shadow", "Lava has a nice view."), ("lumi", "Shoes, then.")):
+        sig.history.append({"role": "assistant", "speaker": "shadow" if sp == "shadow" else "", "content": t})
+    m = director.Move("shadow", "topic", "Change the subject.", target="Lumi", topic="tea")
+    asked = duo._messages("shadow", sig, m.instruction, "", "Lumi", m)[-1]["content"]
+    assert "footprints" not in asked and "Lava" not in asked and "Shoes, then." in asked and "just said" not in asked
+    asked = duo._messages("shadow", sig, "x", "", "Lumi", None)[-1]["content"]
+    assert "footprints" in asked and "just said" in asked
+
+
+def test_an_opening_that_only_asks_is_written_again(sig):
+    from types import SimpleNamespace
+    said = iter(["Best thing about leftovers?", "Leftovers beat dinner, since nobody is watching you eat at midnight."])
+    out = duo.say("lumi", sig, "m", "x", chat_fn=lambda m, **k: SimpleNamespace(content=next(said)),
+                  turn="REPLY", move=director.Move("lumi", "topic", "x", topic="leftovers"))
+    assert out.startswith("Leftovers beat dinner")

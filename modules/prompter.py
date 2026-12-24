@@ -3396,6 +3396,7 @@ class Prompter:
                 pass
 
     def web_search(self, query):
+        from modules import retrieval
         try:
             query = query.strip()
             if len(query.split()) < 2 and query.lower() in ["short", "story", "short story", "test"]:
@@ -3414,8 +3415,7 @@ class Prompter:
                 else:
                     clean_loc = re.sub(r'\b(what|time|is|it|the|clock|current|now|please|you|are|incorrect|about)\b', '', lowered, flags=re.IGNORECASE).strip()
 
-                if not clean_loc:
-                    clean_loc = "Atlanta"
+                clean_loc = clean_loc or retrieval.home_place() or "Atlanta"
 
                 try:
                     geolocator = Nominatim(user_agent="lumi_companion")
@@ -3434,23 +3434,18 @@ class Prompter:
             if "weather" in lowered or "temperature" in lowered or "forecast" in lowered:
                 print(f"\n\033[93m[Lumi checking atmospheric sensors for: '{query}']\033[0m")
                 clean_loc = re.sub(r'\b(weather|temperature|forecast|in|for|at|current|today)\b', '', lowered, flags=re.IGNORECASE).strip()
-                if not clean_loc:
-                    clean_loc = "Stone Mountain Georgia"
+                found = retrieval.find("weather", clean_loc)
+                if found.results:
+                    return f"System Info - Live Weather Data: {found.results[0]['body']} (from {found.label})"
 
-                url = f"https://wttr.in/{requests.utils.quote(clean_loc)}?format=%l:+%C,+%t.+Humidity:+%h,+Wind:+%w"
-                res = requests.get(url, timeout=5)
-
-                if res.status_code == 200 and "Unknown location" not in res.text:
-                    return f"System Info - Live Weather Data: {res.text.strip()}"
-
-            print(f"\n\033[93m[Lumi searching the web (Firefox, Bing) for: '{query}']\033[0m")
-            from modules import web_search as firefox_search
-            results = firefox_search.search(query, max_results=3)
-            if not results:
-                return "System Info: No relevant web results found."
+            print(f"\n\033[93m[Lumi searching the web for: '{query}']\033[0m")
+            found = retrieval.find("web", query, 3, prefer="browser")      # her own browser first: you can watch it
+            if not found.results:
+                return (f"System Info - Search error: {'; '.join(found.errors.values())}" if found.errors
+                        else "System Info: No relevant web results found.")
 
             context = "System Info - Live Web Search Results:\n"
-            for r in results:
+            for r in found.results:
                 context += f"- Title: {r.get('title')}\n  Source: {r.get('href')}\n  Snippet: {r.get('body')}\n\n"
             return context.strip()
         except Exception as e:

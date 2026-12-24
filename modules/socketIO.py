@@ -866,7 +866,8 @@ class SocketIOServer:
         stock_guide.register(r, self)           # /api/robinhood/guide* (host only; suggests, can't order)
         from modules import trading_scanner
         trading_scanner.register(r, self)       # /api/robinhood/signals (preview-only signal scans)
-        from modules import codex_chat
+        from modules import codex_chat, coding
+        coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)
         codex_chat.register(r, self)            # /api/codex_chat* (host-only Codex page, your ChatGPT plan)
         from modules import cove_routes
         cove_routes.register(r, self)           # calendar, sports, timers, shelf, files, CI, Claude reply (host-only)

@@ -258,7 +258,7 @@ def chunks(text: str, size: int = NOTE_CHARS) -> List[str]:
 
 def _read_page(url: str) -> str:
     from modules.curiosity import safe_url               # https only, no local or private hosts
-    from modules.live_knowledge import BROWSER_UA
+    from modules.retrieval import BROWSER_UA
     if not safe_url(url):
         return ""
     r = requests.get(url, timeout=6, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"})

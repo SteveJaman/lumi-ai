@@ -35,23 +35,13 @@ function option(value, label) {
   return o;
 }
 
-export async function renderCodexPage(main, { api }) {
+/** Codex's side of the Code page (web/coding_page.js). */
+export async function mountCodex(host, { api }) {
   injectStyles();
-  main.innerHTML = '';
-
-  const page = el('div', 'page');
-  const header = el('div', 'page-header');
-  const titles = el('div');
-  titles.append(el('div', 'page-title', 'Codex'),
-    el('div', 'page-sub', 'Chat with Codex on your ChatGPT plan. It reads Lumi\u2019s folder and changes nothing.'));
-  header.appendChild(titles);
-  const body = el('div', 'page-scroll');
   const banner = el('div', 'cx-banner');
   banner.hidden = true;
   const layout = el('div', 'cp');
-  body.append(banner, layout);
-  page.append(header, body);
-  main.appendChild(page);
+  host.append(banner, layout);
 
   // ── chat column ──
   const chat = el('div', 'cp-chat');

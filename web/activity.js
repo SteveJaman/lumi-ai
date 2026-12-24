@@ -1050,6 +1050,6 @@ export function initTools({ state, quick }) {
     open: () => quick.open(k),
   })));
   document.addEventListener('keydown', (e) => {   // Ctrl+Shift+K: the Claude page
-    if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); location.hash = '#/claude'; }
+    if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); location.hash = '#/code'; }
   });
 }

@@ -207,16 +207,8 @@ class HomeInfo:
             c = self._cache
         if c and c["key"] == key and not refresh and now - c["at"] < WEATHER_TTL:
             return {**c["data"], "stale": False}
-        imperial = p["units"] == "imperial"
         try:
-            r = requests.get(FORECAST_URL, timeout=HTTP_TIMEOUT, params={
-                "latitude": p["lat"], "longitude": p["lon"], "timezone": "auto", "forecast_days": 1,
-                "current": "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m",
-                "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-                "temperature_unit": "fahrenheit" if imperial else "celsius",
-                "wind_speed_unit": "mph" if imperial else "kmh"})
-            r.raise_for_status()
-            data = self._parse(r.json(), p, imperial)
+            data = self._read(p)
         except (requests.RequestException, ValueError, KeyError, TypeError):
             if c and c["key"] == key:
                 return {**c["data"], "stale": True}              # better an old reading than none
@@ -224,6 +216,24 @@ class HomeInfo:
         with self._lock:
             self._cache = {"key": key, "at": now, "data": data}
         return {**data, "stale": False}
+
+    def weather_in(self, place: str) -> Dict[str, Any]:
+        """The weather somewhere else, in your units; your saved city stays."""
+        name, lat, lon = self.geocode(place)
+        with self._lock:
+            p = {**self._prefs, "place": name, "lat": lat, "lon": lon}
+        return self._read(p)
+
+    def _read(self, p: dict) -> dict:
+        imperial = p["units"] == "imperial"
+        r = requests.get(FORECAST_URL, timeout=HTTP_TIMEOUT, params={
+            "latitude": p["lat"], "longitude": p["lon"], "timezone": "auto", "forecast_days": 1,
+            "current": "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m",
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            "temperature_unit": "fahrenheit" if imperial else "celsius",
+            "wind_speed_unit": "mph" if imperial else "kmh"})
+        r.raise_for_status()
+        return self._parse(r.json(), p, imperial)
 
     @staticmethod
     def _parse(j: dict, p: dict, imperial: bool) -> dict:

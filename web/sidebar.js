@@ -23,9 +23,8 @@ const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.
 /* Which group an app is drawn in. A page named nowhere here still shows, under More, so a new one
  * can't go missing. Settings has its own row under Apps and its pages open from there. */
 const GROUPS = [
-  ['Everyday', ['dashboard', 'chat', 'workspace', 'tasks', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs', 'robinhood']],
+  ['Everyday', ['dashboard', 'chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'steam', 'jobs', 'robinhood']],
   ['Lumi and Lux', ['stage', 'personas', 'persona', 'voice', 'stream', 'pipeline']],
-  ['AI assistants', ['claude', 'codex']],
 ];
 const ELSEWHERE = ['projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
 

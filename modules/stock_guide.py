@@ -30,7 +30,6 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote_plus
 
 from modules import robinhood as rh
 from modules.trading_scanner import _data, _list, _num
@@ -215,13 +214,8 @@ def price_of(quote: Any) -> Optional[float]:
 
 
 def headlines(symbol: str, limit: int = 4) -> List[str]:
-    from modules import live_knowledge as lk
-    url = ("https://news.google.com/rss/search?q=" + quote_plus(f"{symbol} stock when:7d")
-           + "&hl=en-US&gl=US&ceid=US:en")
-    try:
-        return lk.parse_rss(lk._get(url, timeout=5).content, limit)
-    except Exception:
-        return []
+    from modules import retrieval
+    return [r["title"] for r in retrieval.find("news", f"{symbol} stock when:7d", limit).results]
 
 
 def facts_for(symbol: str, got: Dict[str, Any]) -> Optional[Dict[str, Any]]:

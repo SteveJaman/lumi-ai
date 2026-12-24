@@ -40,8 +40,7 @@ const PLAY = [
 
 const WORK = [
   { view: 'tasks',   label: 'Tasks',   icon: 'tasks' },
-  { view: 'claude',  label: 'Claude',  icon: 'claude' },
-  { view: 'codex',   label: 'Codex',   icon: 'codex' },
+  { view: 'code',    label: 'Code',    icon: 'code' },
   { view: 'browser', label: 'Browser', icon: 'globe' },
 ];
 

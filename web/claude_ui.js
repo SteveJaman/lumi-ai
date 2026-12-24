@@ -75,6 +75,29 @@ body.view-claude .qc-panel { display:none !important; }
 .cp-mem { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
 .cp-mem small { color:var(--text-dim); display:block; }
 @media (max-width: 900px) { .cp { grid-template-columns: 1fr; } }
+.code-tabs { display:flex; flex-wrap:wrap; gap:6px 18px; margin-bottom:14px; border-bottom:1px solid var(--border); }
+.code-tabs__group { display:flex; gap:2px; }
+.code-tab { min-height:40px; padding:0 12px; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:none; color:var(--text-dim);
+  font:inherit; font-size:13.5px; cursor:pointer; }
+.code-tab:hover { color:var(--text); }
+.code-tab[aria-selected="true"] { color:var(--text); font-weight:600; border-bottom-color:var(--accent); }
+.code-h { font-size:14px; margin:20px 0 8px; }
+.code-job { display:grid; gap:10px; max-width:720px; justify-items:start; }
+.code-job textarea, .code-term__form input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-elev); color:var(--text); font:inherit; }
+.code-jobs { list-style:none; margin:0; padding:0; max-width:720px; display:grid; gap:4px; }
+.code-changes { display:grid; grid-template-columns:minmax(200px,300px) minmax(0,1fr); gap:14px; align-items:start; }
+.code-files { display:grid; gap:2px; max-height:calc(100vh - 240px); overflow-y:auto; }
+.code-files__top, .code-diff__bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between; }
+.code-diff { min-width:0; display:grid; gap:10px; }
+.code-diff__name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:600; font-size:13px; }
+.code-diff__text, .code-term { margin:0; padding:12px 14px; border-radius:10px; background:#0F1419; color:#E6EDF3; font:12.5px/1.55 "Cascadia Code", Consolas, monospace; overflow:auto; max-height:calc(100vh - 290px); min-height:120px; }
+.code-term { white-space:pre-wrap; word-break:break-word; min-height:240px; }
+.code-term__form { display:flex; gap:8px; margin-top:10px; }
+.code-review { white-space:pre-wrap; font-size:13.5px; line-height:1.55; max-width:80ch; }
+.code-review:empty { display:none; }
+#app-shell .code-diff__text span, #app-shell .code-term span { font-family:inherit !important; }
+.df-add { color:#7EE2A8; } .df-del { color:#FF9D96; } .df-hunk { color:#8CC2FF; } .df-meta { color:#9BA7B4; }
+@media (max-width: 900px) { .code-changes { grid-template-columns:1fr; } .code-files { max-height:260px; } }
 `;
 
 export function injectClaudeStyles() {

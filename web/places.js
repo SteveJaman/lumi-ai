@@ -28,19 +28,16 @@ export const get = (id) => places.get(id);
 export const all = () => [...places.values()];
 export const ids = () => [...places.keys()];
 
-/* Codex came after many sidebars were saved: once per user, a saved sidebar that has Claude gets
- * Codex right after it (the two share the AI assistants section). Unpinning it later sticks. */
-const CODEX_ADDED = () => `lumi-nav-codex-added:${user}`;
-function addCodexOnce() {
+/* Claude and Codex became one Code page: once per user, a pin on either becomes a pin on it. */
+const CODE_MERGED = () => `lumi-nav-code-merged:${user}`;
+function mergeCodeOnce() {
   try {
-    if (!places.has('codex') || localStorage.getItem(CODEX_ADDED())) return;
+    if (!places.has('code') || localStorage.getItem(CODE_MERGED())) return;
     const raw = JSON.parse(localStorage.getItem(sideKey()) || 'null');
-    if (raw && Array.isArray(raw.ids) && raw.ids.includes('claude') && !raw.ids.includes('codex')) {
-      const ids = [...raw.ids];
-      ids.splice(ids.indexOf('claude') + 1, 0, 'codex');
-      savePins(sideKey(), ids);
+    if (raw && Array.isArray(raw.ids)) {
+      savePins(sideKey(), [...new Set(raw.ids.map((id) => (id === 'claude' || id === 'codex' ? 'code' : id)))]);
     }
-    localStorage.setItem(CODEX_ADDED(), '1');
+    localStorage.setItem(CODE_MERGED(), '1');
   } catch (_) { /* storage off: nothing to move */ }
 }
 
@@ -56,7 +53,7 @@ function applyChatsFirstOnce() {
   } catch (_) { /* storage off: the default already applies */ }
 }
 
-export function sidePins() { applyChatsFirstOnce(); addCodexOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
+export function sidePins() { applyChatsFirstOnce(); mergeCodeOnce(); return loadPins(sideKey(), SIDE_DEFAULT, ids()); }
 
 export const isPinned = (id) => sidePins().includes(id);
 
