@@ -302,3 +302,16 @@ def test_what_is_left_of_a_bad_line_is_checked_too(monkeypatch):
     sig = types.SimpleNamespace(history=[])
     new = lambda m: types.SimpleNamespace(content="I would take the chain letter over that any day.")      # noqa: E731
     assert duo._revise("I'd rather take the chain letter.", "shadow", sig, [{"role": "user", "content": "x"}], new, "", "Sam") == ""
+
+
+def test_a_speech_leaves_out_her_sisters_sentence(monkeypatch):
+    from modules import duo
+    monkeypatch.setattr(director, "SCENE", director.Scene())
+    theirs = "I prank people because they're the only ones who'll laugh."
+    director.SCENE.note("lumi", theirs)
+    sig = types.SimpleNamespace(history=[{"role": "assistant", "content": theirs}], duo_thinking="")
+    monkeypatch.setattr(duo, "_messages", lambda *a, **k: [{"role": "system", "content": ""}, {"role": "user", "content": "x"}])
+    out, reply = [], theirs + " Mine are art. Yours come with a manual. Nobody reads the manual."
+    line = duo.say("shadow", sig, "m", "", chat_fn=lambda m: types.SimpleNamespace(content=reply), turn=rm.MONOLOGUE,
+                   on_sentence=out.append)
+    assert theirs not in out and " ".join(out) == line and line.startswith("Mine are art.")

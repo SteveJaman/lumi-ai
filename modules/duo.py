@@ -502,7 +502,20 @@ def _thinking(signals, speaker: str) -> None:
         pass
 
 
+def _worth_saying(sentence: str, speaker: str, signals, messages: list) -> bool:
+    """A sentence of a longer speech, checked on its own: it's spoken as it's written, so it can't be sent back."""
+    return not (borrowed(sentence, signals, speaker) or director.SCENE.repeats(sentence, speaker)
+                or invented(sentence, signals, messages))
+
+
 def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent) -> str:
+    said = []                                     # the sentences of a speech that were passed on
+
+    def pass_on(sentence: str) -> None:
+        if sentence and _worth_saying(sentence, speaker, signals, messages):
+            sent["n"] += 1
+            said.append(sentence)
+            on_sentence(sentence)
 
     def on_text(piece: str) -> None:              # stream: pass on each complete sentence
         if on_sentence is None:
@@ -511,9 +524,8 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
         parts = _SENTENCE_END.split(sent["buf"])
         for done in parts[:-1]:
             line = clean(done, speaker, host, room_manager.SNIPE)
-            if line and sent["n"] < room_manager.LIMITS[room_manager.MONOLOGUE][0]:
-                sent["n"] += 1
-                on_sentence(line)
+            if sent["n"] < room_manager.LIMITS[room_manager.MONOLOGUE][0]:
+                pass_on(line)
         sent["buf"] = parts[-1]
 
     try:
@@ -531,9 +543,10 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
                 on_text(getattr(resp, "content", "") or "")
         line = clean(getattr(resp, "content", "") or "", speaker, host, turn)
         if on_sentence and sent["buf"].strip() and sent["n"] < room_manager.LIMITS[room_manager.MONOLOGUE][0]:
-            tail = clean(sent["buf"], speaker, host, room_manager.SNIPE)
-            if tail:
-                on_sentence(tail)
+            pass_on(clean(sent["buf"], speaker, host, room_manager.SNIPE))
+        if turn == room_manager.MONOLOGUE and line:
+            line = " ".join(said) if on_sentence else \
+                " ".join(x for x in _split(line) if _worth_saying(x, speaker, signals, messages))
         if turn in (room_manager.SNIPE, room_manager.REPLY) and _is_filler(line):
             # "Sure, sure sure." is her catchphrase, not a snipe: ask once for a real line.
             retry = messages + [{"role": "assistant", "content": line},
@@ -546,7 +559,8 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             line = _revise(line, speaker, signals, messages, chat_fn, turn, host, sent["opening"])
         if (turn == room_manager.MONOLOGUE and line
                 and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE_RETRY):
-            more = _expand(messages, line, speaker, chat_fn)
+            more = " ".join(x for x in _split(_expand(messages, line, speaker, chat_fn))
+                            if _worth_saying(x, speaker, signals, messages))
             for sentence in _split(more):
                 if on_sentence:
                     on_sentence(sentence)
