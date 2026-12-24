@@ -34,7 +34,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   Appearance has the dates, your own pick, a preview and the off switch. It works offline and is kept per browser. Lumi or
   Lux may mention the holiday once (`docs/seasonal-experiences.md`).
 - **A new wake-up screen.** Lux chases Lumi for her tablet along the bay while Lumi starts. When everything is up, or
-  you press Skip, they drop off the bottom, grab the edge of your screen, heave themselves up together with their eyes squeezed shut (>^<), press against the glass until it breaks, and pop out in front of the app;
+  you press Skip, they drop off the bottom, grab the edge of your screen, heave themselves up together with their eyes squeezed shut (>w<), press against the glass until it breaks, and pop out in front of the app;
   the pieces fall away and the app is there. A second press goes straight in. There is no
   Enter button any more, and anything that failed to start is said in a notice. With reduced motion it is one still picture.
 - PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,

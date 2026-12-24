@@ -1,6 +1,6 @@
 // Lumi's and Lux's squeezed-up faces for the end of the wake-up screen, drawn on their blank pictures in the finish of their
 // own art (tapered brown lashes, hairline brows, thin mouth lines). Their wide eyes are painted: impact.webp.
-// Moods: 'squeeze' (>^<), 'ouch' (the same eyes, wobbly mouth: gathering strength).
+// Moods: 'squeeze' (>w<), 'ouch' (the same eyes, wobbly mouth: gathering strength).
 // (0, 0) is halfway between the eyes; units are those of the climbing pictures. who: Lumi 1, Lux -1.
 const { sin, PI } = Math;
 const LASH = '#25080f', LINE = '#4a1019', BROW = { 1: '#4d5384', '-1': '#5e1025' };
@@ -18,7 +18,9 @@ function eye(ctx, who) {
 
 function mouth(ctx, mood, open) {
   if (mood === 'ouch') { stroke(ctx, [['M', -42, 6], ['Q', -28, -14, -14, 4], ['Q', 0, 18, 14, 2], ['Q', 28, -14, 42, 6]], LINE, 5.5); return; }
-  shape(ctx, [['M', -40, 20], ['Q', -16, 2, -5, -20 * open], ['Q', 0, -27 * open, 5, -20 * open], ['Q', 16, 2, 40, 20], ['Q', 14, 10, 0, -9 * open], ['Q', -14, 10, -40, 20]], LINE, LINE, 4);
+  // a cat's w: two round scoops under the nose, the corners curling up
+  const d = 15 * open;
+  stroke(ctx, [['M', -43, -9], ['C', -41, d + 5, -5, d + 7, 0, -7], ['C', 5, d + 7, 41, d + 5, 43, -9]], LINE, 6);
 }
 
 export function face(ctx, who, mood, open = 1) {
@@ -33,7 +35,7 @@ export function face(ctx, who, mood, open = 1) {
   ctx.restore();
 }
 
-/** How she looks at x seconds into the climb, and how tall her mouth is: squeezed up with the effort, never quite still. */
+/** How she looks at x seconds into the climb, and how deep her mouth is: squeezed up with the effort, never quite still. */
 export function mood(x, who, heaves) {
   if (heaves.some((at) => x >= at - .16 && x < at - .01)) return ['ouch', 1];
   return ['squeeze', 1 + (x > 1.7 ? .3 : .14) * sin(x * (x > 1.7 ? 52 : 26) + who)];
