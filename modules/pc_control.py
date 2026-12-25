@@ -56,6 +56,9 @@ MAX_TYPE = 2000
 MAX_CONTROLS = 70
 MAX_SIDE = 1280                      # longest side of the picture the AI gets
 IDLE_S = 2.5                         # she goes on this long after you stop using the mouse or keyboard
+KEY_GAP_S = 0.015                     # between typed letters: slower apps lose or repeat letters sent all at once
+FIRST_GAP_S = 0.08                    # after the first letters: an app that just opened stalls on them
+PACKET_GAP_S = 0.03                   # after a letter that has no key of its own (emoji, accents)
 APPROVE_S = 120.0
 AI_TIMEOUT_S = 180
 WATCH_S = 6.0                        # the page counts as open this long after its last request
@@ -556,6 +559,9 @@ class Desktop:
                 ("PrintWindow", wintypes.BOOL, [H, P, wintypes.UINT]),
                 ("GetDC", P, [H]), ("ReleaseDC", ctypes.c_int, [H, P]),
                 ("SendInput", wintypes.UINT, [wintypes.UINT, P, ctypes.c_int]),
+                ("GetKeyboardLayout", P, [wintypes.DWORD]), ("GetKeyState", ctypes.c_short, [ctypes.c_int]),
+                ("VkKeyScanExW", ctypes.c_short, [wintypes.WCHAR, P]),
+                ("MapVirtualKeyExW", wintypes.UINT, [wintypes.UINT, wintypes.UINT, P]),
                 ("GetLastInputInfo", wintypes.BOOL, [P])):
             f = getattr(u, name)
             f.restype, f.argtypes = res, args
@@ -922,6 +928,20 @@ class Desktop:
     def may_paste(self) -> bool:
         return bool(self._copied) and self.u.GetClipboardSequenceNumber() == self._copied
 
+    def _real_key(self, ch: str) -> Tuple[int, bool]:
+        """(key, with Shift) that types `ch` in the app in front, or (0, False) to send it as a character packet.
+        Packets sent quickly all turn into the newest one in apps like the new Notepad ("Beach eeeeeee")."""
+        layout = self.u.GetKeyboardLayout(self.u.GetWindowThreadProcessId(self.u.GetForegroundWindow(), None)) or 0
+        if layout & 0x3FF in (0x04, 0x11, 0x12):                  # Chinese, Japanese, Korean: keys would go to the IME
+            return 0, False
+        r = self.u.VkKeyScanExW(ch, layout)
+        vk, mods = r & 0xFF, (r >> 8) & 0xFF
+        if r == -1 or mods > 1 or self.u.MapVirtualKeyExW(vk, 2, layout) & 0x80000000:       # AltGr, or an accent key
+            return 0, False
+        if ch.isalpha() and self.u.GetKeyState(0x14) & 1:         # Caps Lock is on
+            mods ^= 1
+        return vk, bool(mods)
+
     def type(self, text: str, go_on: Callable[[], bool]) -> int:
         """Types, asking go_on() every few letters. Returns how many characters went in."""
         text = text.replace("\r\n", "\n").replace("\r", "\n")
@@ -933,6 +953,13 @@ class Desktop:
                 if ch in "\n\t":
                     vk = _VK["enter" if ch == "\n" else "tab"]
                     self._send(self._key(vk, False), self._key(vk, True))
+                    time.sleep(KEY_GAP_S)
+                    continue
+                vk, shift = self._real_key(ch)
+                if vk:
+                    keys = [self._key(vk, False), self._key(vk, True)]
+                    self._send(*([self._key(0x10, False), *keys, self._key(0x10, True)] if shift else keys))
+                    time.sleep(KEY_GAP_S if i else FIRST_GAP_S)
                     continue
                 raw = ch.encode("utf-16-le")
                 for j in range(0, len(raw), 2):
@@ -943,6 +970,7 @@ class Desktop:
                         k.ki = _KEYBDINPUT(0, unit, flag, 0, 0)
                         pair.append(k)
                     self._send(*pair)
+                time.sleep(PACKET_GAP_S)
             done = min(len(text), i + 12)
             self.mark()
         return done

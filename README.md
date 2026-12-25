@@ -41,10 +41,15 @@ and gets real work done, all on your own PC, with your own models.
 
 ### New in 1.10.1
 
+On `main` now; installed copies get it with the next release.
+
 - **Better listeners.** Lumi and Lux no longer give the same answer twice in a row, and a subject you ask them to drop stays dropped.
+- **Longer talks.** The two of them no longer go quiet for minutes, and go over the same point less often.
+- **Less made up.** Ask what you had for lunch, and she says she doesn't know instead of inventing it.
+- **Talk over her on speakers** and she keeps what you said, without her own words in it. Stop ends everything she had planned to say.
 - **Talk to each other**, a switch in the chat: off, they only answer you.
 - **Easier to use** with a screen reader, on a phone and in light themes.
-  [Release notes](docs/releases/RELEASE_NOTES_v1.10.1.md)
+  [Release notes](docs/releases/RELEASE_NOTES_v1.10.1.md) · [What was tested](docs/quality-review-1.10.1.md)
 
 ### New in 1.10.0
 

@@ -26,6 +26,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - `web/design-tokens.css`, which nothing used.
 
 ### Fixed
+- PC control typed garbled text into an app it had just opened ("Beach eeeeee"): letters now go in as real keys, with a short
+  gap.
 - Lumi and Lux giving the same answer word for word to a different question. A repeat is caught before it is shown or spoken
   and asked for once more, and the model no longer reads her own repeats back (`modules/reply_check.py`).
 - A subject you asked them to drop ("forget about the cake") coming back. It stays closed, for both, until you mention it.

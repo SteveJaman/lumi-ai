@@ -554,3 +554,18 @@ def test_a_see_through_overlay_does_not_hide_or_fake_a_fullscreen_app():
     assert automation_stop._under_overlays(u, 1) == 3                       # the game under both is what counts
     assert automation_stop._under_overlays(u, 3) == 3
     assert automation_stop._under_overlays(u, 4) is None                    # the bare desktop is no fullscreen app
+
+
+@pytest.mark.skipif(pc.sys.platform != "win32", reason="Windows only")
+def test_letters_are_typed_as_real_keys_not_all_at_once(monkeypatch):
+    """The new Notepad turned character packets sent in a burst into "Beach eeeeeeeee"."""
+    d, sent, gaps = pc.Desktop(), [], []
+    monkeypatch.setattr(d, "_send", lambda *inputs: sent.append([(i.ki.wVk, i.ki.dwFlags & 6) for i in inputs]))
+    monkeypatch.setattr(d, "mark", lambda: None)
+    monkeypatch.setattr(d, "_real_key", lambda ch: {"a": (0x41, False), "A": (0x41, True)}.get(ch, (0, False)))
+    monkeypatch.setattr(pc.time, "sleep", gaps.append)
+    assert d.type("aA\u2744", lambda: True) == 3
+    assert sent[0] == [(0x41, 0), (0x41, 2)]
+    assert sent[1] == [(0x10, 0), (0x41, 0), (0x41, 2), (0x10, 2)]
+    assert [f for _, f in sent[2]] == [4, 6]                      # no key for a snowflake: a packet
+    assert gaps == [pc.FIRST_GAP_S, pc.FIRST_GAP_S, pc.PACKET_GAP_S]

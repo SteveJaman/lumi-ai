@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dev log: Project Lumi</title>
-<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.0, the holiday update.">
+<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.1, better listeners.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/devlog/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi dev log">
@@ -43,6 +43,32 @@
     <div class="wrap log">
       <h1 id="d-title">Dev log</h1>
       <p class="lead">What changed in each release, and why.</p>
+
+      <article class="entry" id="v1.10.1">
+        <h2>1.10.1: Better listeners <time datetime="2026-12-25">December 25, 2026</time></h2>
+        <p class="sum">No new rooms this time. We let Lumi and Lux talk for half an hour at a stretch, read every line, and fixed what went wrong.</p>
+        <p>It's on GitHub now. Installed copies get it with the next release.</p>
+
+        <h3>They kept going quiet</h3>
+        <p>Left alone for half an hour, the sisters said 45 lines and once sat in silence for more than three minutes. The checks that stop them repeating themselves could turn down nine tries in a row, and that ended the talk for good. Now they take a short break and pick something else. The same half hour has 171 lines, and the longest pause was 12 seconds.</p>
+
+        <h3>They made things up</h3>
+        <p>Ask Lumi what you had for lunch and she'd describe a sandwich she never saw. Now an answer about your life is checked against what she was told, and she tries again when it doesn't match. They also stopped giving one answer to several questions, and a subject you ask them to drop stays dropped. They still say odd things: the model that runs on your own computer is a small one.</p>
+
+        <h3>Talking over her</h3>
+        <p>On speakers, the microphone hears her too. Your words could be thrown away as her own voice, and her voice could even stop her. Now she keeps your part and drops hers, and Stop ends everything she still had to say. We tested this with computer voices. With very loud speakers she can still miss a quick "wait, stop".</p>
+
+        <h3>Also in this update</h3>
+        <ul>
+          <li>A "Talk to each other" switch in the chat. Off, they only answer you.</li>
+          <li>Easier to use with a screen reader, on a phone and in light themes.</li>
+          <li>The tablet stays in the picture when they fall off the screen.</li>
+          <li>The Island's Claude tab works again.</li>
+          <li>When Lumi types into an app she just opened, the letters come out right.</li>
+          <li>The job tracker is gone.</li>
+        </ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.10.1.md" rel="noopener">Release notes</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/quality-review-1.10.1.md" rel="noopener">what was tested</a></p>
+      </article>
 
       <article class="entry" id="v1.10.0">
         <h2>1.10.0: The holiday update <time datetime="2026-12-24">December 24, 2026</time></h2>
