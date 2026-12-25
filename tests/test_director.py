@@ -198,7 +198,29 @@ def test_a_session_runs_stops_at_its_limit_and_can_be_picked_up_again(sig):
     assert not duo.status()["session"] and not duo.resume_due(sig, now)
 
 
-def test_a_dead_model_ends_the_session_instead_of_spinning(sig):
+def test_a_dry_spell_is_a_break_not_the_end(sig, monkeypatch):
+    monkeypatch.setattr(duo, "DRY_BREAK_S", 0.0)
+    monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
+    tries, lines = [], iter(["Clouds are only lakes that got too shy to stay.", "Rain is just gravity showing off for everybody tonight."])
+
+    def model(m, on_text=None):
+        tries.append(1)
+        return types.SimpleNamespace(content="" if len(tries) <= duo.DRY_LIMIT + 2 else next(lines, ""))
+    duo.banter(sig, "m", "clouds", chat_fn=model, block=True, lines=2)
+    assert len(sig.history) == 2 and director.SCENE.active()
+
+
+def test_an_event_she_has_nothing_to_say_about_is_let_go(sig, monkeypatch):
+    monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
+    perception.note("music", "track", "now playing: a slow city pop song", salience=.9)
+    kinds, real = [], director.next_move
+    monkeypatch.setattr(director, "next_move", lambda *a, **k: (lambda m: (kinds.append((m.speaker, m.kind) if m else None), m)[1])(real(*a, **k)))
+    duo.banter(sig, "m", "clouds", chat_fn=lambda m, on_text=None: types.SimpleNamespace(content=""), block=True)
+    assert max(kinds.count((s, "react")) for s in ("lumi", "shadow")) <= 1
+
+
+def test_a_dead_model_ends_the_session_instead_of_spinning(sig, monkeypatch):
+    monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
     duo.banter(sig, "m", "clouds", chat_fn=lambda m, on_text=None: types.SimpleNamespace(content=""), block=True)
     assert sig.history == [] and not director.SCENE.active()
 

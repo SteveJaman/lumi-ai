@@ -260,6 +260,67 @@ def is_echo(transcript: str, recent: Iterable[Tuple[float, str]], now: Optional[
     return any(difflib.SequenceMatcher(None, heard, c).ratio() >= ECHO_MATCH for c in candidates if c)
 
 
+def without_her(transcript: str, recent: Iterable[Tuple[float, str]], now: Optional[float] = None) -> str:
+    """You talked over her on speakers, so one recording holds the end of her line and then yours: the
+    transcript without her part at the front. Unchanged when it doesn't start with her words; "" when
+    there's nothing but her."""
+    if not _cfg("ECHO_GUARD_ENABLED", True):
+        return transcript
+    now = time.time() if now is None else now
+    hers = _her_words(recent, now)
+    owner = [(_same(w), m) for m in re.finditer(r"\S+", transcript or "") for w in _words(m.group(0))]
+    end = 0
+    for i, _j, n in difflib.SequenceMatcher(None, [w for w, _ in owner], hers, autojunk=False).get_matching_blocks():
+        if n < 2 or i - end > 2:           # a word or two misheard in between is still her
+            if n >= 2:
+                break
+            continue
+        end = i + n
+    cut = owner[end - 1][1].end() if end else 0
+    if end < 3 and not (end == 2 and transcript[cut - 1] in ".!?…"):
+        return transcript
+    rest = transcript[cut:].lstrip(" ,.;:!?-…")
+    if len(_words(rest)) < 2:
+        rest = _your_stop(transcript[:cut], hers) or rest       # "...every single night. Stop. In the rain."
+    stub = re.match(r"((?:[\w']+ ){0,1}[\w']+)[.!?…]+\s+(?=\S+ \S+ \S)", rest)     # "...every day. I think we" -> her last word, misheard
+    if transcript[cut - 1] not in ".!?…" and stub and not has_interrupt_word(stub.group(1)):
+        rest = rest[stub.end():]
+    return rest
+
+
+def _your_stop(transcript: str, hers: Iterable[str]) -> str:
+    """A "stop" or "wait" in the middle of her line that she never said: you, talking over her."""
+    m = next((m for m in _STRONG.finditer(transcript or "") if f" {_plain(m.group(0))} " not in f" {' '.join(hers)} "), None)
+    return m.group(0) if m else ""
+
+
+def _plain(text: str) -> str:
+    return " ".join(_same(w) for w in _words(text))
+
+
+def only_her(partial: str, recent: Iterable[Tuple[float, str]], now: Optional[float] = None) -> bool:
+    """So far the mic has heard nothing but her own line (a partial transcript, perhaps with its last word misheard)."""
+    now = time.time() if now is None else now
+    if _your_stop(partial, _her_words(recent, now)):
+        return False
+    heard, hers = [_same(w) for w in _words(partial)], " ".join(_her_words(recent, now))
+    if not heard or not hers or not _cfg("ECHO_GUARD_ENABLED", True):
+        return False
+    if f" {' '.join(heard)} " in f" {hers} ":
+        return True
+    rest = without_her(partial, recent, now)
+    return len(_words(rest)) <= 1 if rest != partial else is_echo(partial, recent, now)
+
+
+def _same(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def _her_words(recent: Iterable[Tuple[float, str]], now: float) -> list:
+    said = " ".join(re.sub(r"\[[^\]]*\]", " ", t) for ts, t in recent if now - ts <= ECHO_RECENT_S)
+    return [_same(w) for w in _words(said)]
+
+
 # ── 3. barge-in ────────────────────────────────────────────────
 class BargeIn:
     """Pending -> confirmed (she's stopped) or resolved at the final transcript."""
@@ -274,6 +335,7 @@ class BargeIn:
         self.mode = ""                 # "speaking" | "generating"
         self.voiced_ms = 0.0
         self.partial = ""
+        self.only_her = False          # the partial is just her own line coming back through the mic
         self.armed_at = 0.0
         self.continuation = False      # you're finishing a thought: only strong words stop her
 
@@ -286,6 +348,8 @@ class BargeIn:
             self.continuation = continuation
 
     def _should_confirm(self) -> bool:
+        if self.only_her:
+            return False
         if self.continuation:
             return has_strong_interrupt(self.partial)
         if has_interrupt_word(self.partial):
@@ -311,11 +375,11 @@ class BargeIn:
                 self.voiced_ms += chunk_ms
             return self._confirm_if_ready()
 
-    def on_partial(self, text: str) -> bool:
+    def on_partial(self, text: str, only_her: bool = False) -> bool:
         with self._lock:
             if not self.pending or self.confirmed:
                 return False
-            self.partial = text or ""
+            self.partial, self.only_her = text or "", only_her
             return self._confirm_if_ready()
 
     def resolve_final(self, text: str) -> Optional[str]:

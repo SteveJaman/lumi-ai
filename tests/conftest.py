@@ -44,6 +44,7 @@ os.environ.setdefault("LUMI_GOVERNOR", "0")            # unloads real models (mo
 # Lux (modules/shadow.py) reads data/tasks/shadow_state.json: off in tests.
 os.environ.setdefault("LUMI_SHADOW", "0")
 os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
+os.environ.setdefault("LUMI_DUO_MEANING", "0")      # compares lines through Ollama; tests/test_duo.py brings its own vectors
 os.environ.setdefault("LUMI_DUO_STREAM", "0")       # the Duo stream room (tests/test_duo_stream.py turns it on)
 # Streamer Mode (modules/streamer_mode.py): no chat readers in tests.
 os.environ.setdefault("LUMI_STREAMER", "0")

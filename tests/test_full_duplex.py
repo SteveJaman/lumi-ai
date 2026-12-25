@@ -142,6 +142,58 @@ def test_your_voice_doesnt_teach_the_echo_guard():
     assert g.gain == pytest.approx(0.4)
 
 
+HER = ["So the thing about lighthouses is that somebody had to climb all those stairs every single night",
+       "in the rain, just to keep one lamp burning for people they would never meet."]
+OVER_HER = "So the thing about Lighthouse is that somebody had to climb all those stairs every day. I think we should play something else tonight."
+
+
+@pytest.mark.parametrize("heard, yours", [
+    (OVER_HER, "I think we should play something else tonight."),
+    ("So the thing about Lighthouse is that somebody had to climb all those stairs every single night, in the rain", ""),
+    ("What about the stairs in the rain?", "What about the stairs in the rain?"),       # her words, but your question
+    ("I think we should play something else tonight.", "I think we should play something else tonight."),
+    ("all those stairs every single night stop", "stop"),
+    ("Lighthouse is... I think we should play something else.", "I think we should play something else."),
+    ("So the thing about lighthouse is that somebody had to climb all those stairs every single night. Stop. In the rain.", "Stop"),
+    ("So the thing about lighthouses wait. That is not what I meant", "wait. That is not what I meant"),
+])
+def test_her_part_is_cut_off_the_front(heard, yours):
+    now = 1000.0
+    assert duplex.without_her(heard, [(now, t) for t in HER], now) == yours
+
+
+@pytest.mark.parametrize("heard, confirmed, voiced, got", [
+    (OVER_HER, True, 1300, "I think we should play something else tonight."),
+    (OVER_HER, False, 900, "I think we should play something else tonight."),
+    (OVER_HER, False, 0, OVER_HER),                                                    # no sign of your voice: still echo
+    ("So the thing about Lighthouse is that somebody had to climb all those stairs mm", True, 1300, None),   # too little to be you
+])
+def test_what_you_said_over_her_is_kept(heard, confirmed, voiced, got):
+    from modules.mic_input import MicInput
+    mic = MicInput.__new__(MicInput)
+    mic.signals = SimpleNamespace(tts_instance=SimpleNamespace(recent_spoken=[(time.time(), t) for t in HER]))
+    mic.barge = duplex.BargeIn()
+    mic.barge.arm("speaking")
+    mic.barge.confirmed, mic.barge.voiced_ms = confirmed, voiced
+    assert mic._your_words(heard) == (got or heard)
+    mic.barge.reset()
+    assert mic._your_words(heard) == heard                                             # nobody was talked over
+
+
+@pytest.mark.parametrize("partial, hers", [
+    ("So the thing", True), ("Lighthouse is", True), ("So the thing about lighthouse is that so", True),
+    ("that somebody had to climb all those stairs every single night. Stop. In the rain", False),
+    ("So the thing about lighthouses is that I think we", False), ("I think we", False), ("", False)])
+def test_a_partial_of_only_her_words_never_stops_her(partial, hers):
+    now = time.time()
+    recent = [(now, t) for t in HER]
+    assert duplex.only_her(partial, recent, now) is hers
+    b = duplex.BargeIn()
+    b.arm("speaking")
+    stopped = b.on_partial(duplex.without_her(partial, recent, now), hers)
+    assert (stopped or feed(b, 4000) > 0) is not hers
+
+
 def test_transcript_of_her_own_words_is_echo():
     now = time.time()
     recent = [(now - 5, "[happy] Pasta with garlic is the move tonight."),

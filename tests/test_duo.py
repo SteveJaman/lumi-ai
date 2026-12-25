@@ -237,3 +237,78 @@ def test_stopping_lux_before_her_first_word_keeps_her_quiet_and_lumi_doesnt_step
     out, me = _turn(sig, monkeypatch, "lux, you there?", lambda: "Lumi's here instead.")
     assert out == "..." and not me._reply_posted
     assert not [m for m in sig.history if m["role"] == "assistant"]
+
+
+# ---- the same point in other words, and claims about her sister ----
+def _scene(*lines):
+    duo.director.SCENE.reset()
+    for sp, t in lines:
+        duo.director.SCENE.note(sp, t)
+    return types.SimpleNamespace(history=[])
+
+
+def test_a_point_already_made_is_sent_back_in_other_words_too(monkeypatch):
+    monkeypatch.setenv("LUMI_DUO_MEANING", "1")
+    duo._vectors.clear()
+    duo._vectors_down["until"] = 0
+    about = lambda t: [1.0, 0.1, 0.0] if "drink" in t or "soda" in t else [0.0, 0.1, 1.0]   # noqa: E731
+    monkeypatch.setattr("modules.researcher.embed", lambda texts, **k: [about(t) for t in texts])
+    _scene(("shadow", "I steal every energy drink before anyone wakes up."), ("lumi", "The kitchen door squeaks, so we all know."),
+           ("shadow", "Then I will climb in through the window instead."), ("lumi", "That window has been painted shut for years."))
+    assert duo.same_point("All the soda is mine long before you open your eyes.", "shadow")
+    assert duo.same_point("All the soda is mine long before you open your eyes.", "lumi")       # her sister's, a while ago
+    duo.director.SCENE.reset()
+    assert not duo.same_point("All the soda is mine long before you open your eyes.", "shadow")
+
+
+def test_what_her_sister_just_said_is_not_a_repeat(monkeypatch):
+    monkeypatch.setenv("LUMI_DUO_MEANING", "1")
+    duo._vectors.clear()
+    duo._vectors_down["until"] = 0
+    monkeypatch.setattr("modules.researcher.embed", lambda texts, **k: [[1.0, 0.0] for _ in texts])
+    _scene(("lumi", "Night trains make every small town look secret."))
+    assert not duo.same_point("Small towns look better from a train at night.", "shadow")
+    assert duo.same_point("Small towns look better from a train at night.", "lumi")
+
+
+def test_no_embedding_model_means_no_meaning_check_and_no_waiting(monkeypatch):
+    monkeypatch.setenv("LUMI_DUO_MEANING", "1")
+    duo._vectors.clear()
+    duo._vectors_down["until"] = 0
+    calls = []
+
+    def down(texts, **k):
+        calls.append(1)
+        raise ConnectionError("Ollama is away")
+    monkeypatch.setattr("modules.researcher.embed", down)
+    _scene(("lumi", "Night trains make every small town look secret."))
+    for _ in range(3):
+        assert not duo.same_point("Small towns look better from a train at night.", "lumi")
+    assert len(calls) == 1
+    duo._vectors_down["until"] = 0
+
+
+@pytest.mark.parametrize("line,made_up", [
+    ("You're the one who always said lava was just a metaphor for comfort.", True),
+    ("You're the one who paid for the box and then acted like it was a spa day.", True),
+    ("You told me the escape room was easy.", True),
+    ("You said maps are boring, and I still disagree.", False),           # she did say that
+    ("If you stole my snacks I'd write it in the ledger.", False),
+    ("You would have screamed at the first ghost.", False),
+    ("Would you have paid for that box?", False),
+    ("Maps are only honest about rivers.", False),
+])
+def test_words_and_deeds_put_on_her_sister_need_a_source(line, made_up):
+    sig = _scene(("lumi", "Maps are boring when every street has a name."), ("shadow", "Boring? I collect them."))
+    assert duo.claims_about_her(line, sig, "shadow") is made_up
+
+
+@pytest.mark.parametrize("raw,said", [
+    ("I'm not crying, I'm *thriving*, and that's with a keyboard in one hand.", "I'm not crying, I'm thriving, and that's with a keyboard in one hand."),
+    ("They eat cold pizza and call it *balance*, so obviously they're fine.", "They eat cold pizza and call it balance, so obviously they're fine."),
+    ("*smirks* Fine, you win.", "Fine, you win."),
+    ("Whatever *shrugs*. I still win.", "Whatever. I still win."),
+    ("You lost again *rolls eyes*", "You lost again"),
+])
+def test_a_stressed_word_stays_and_a_stage_direction_goes(raw, said):
+    assert duo.clean(raw, "shadow", "Sam", room_manager.REPLY).replace(" .", ".") == said

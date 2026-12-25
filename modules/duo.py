@@ -289,7 +289,8 @@ VOICE = {
                "nothing like Lumi."),
 }
 OWN_WORDS = ("Use your own words and start your line your own way, not the way {other} or anyone "
-             "before you started theirs. Say something a person could picture: a real example, a reason, a plan. "
+             "before you started theirs. Say something a person could picture: a comparison, a reason, a plan, a what-if. "
+             "What you and {other} have said or done together is only what's in this conversation and your notes. "
              "The fun is in what you think, not in twisting the last line's words. Finish every sentence. Only spoken words: no actions, no narration.")
 
 # Ollama sampling for Duo lines: new words instead of the same phrase three lines running. Only
@@ -385,10 +386,21 @@ def _brackets(t: str) -> str:
     return re.sub(r"\[([^\]]*)\]", one, t)
 
 
+_STAGE = re.compile(r"^(?:\w+ly\s+)?(?:smirk|grin|laugh|sigh|pout|wink|roll|shrug|giggl|snort|cross|lean|look|glare|huff|paus|whisper|"
+                    r"mutter|smil|chuckl|gasp|groan|gestur|point|wave|tilt|raise|stare|blink|yawn|nod|flick|stick|throw|clap)", re.I)
+
+
+def _no_action(m) -> str:
+    """"I'm *thriving*, and" stresses a word, so it stays; "Fine *smirks*." is a stage direction."""
+    before, after = m.string[:m.start()].rstrip()[-1:], m.string[m.end():m.end() + 1]
+    stressed = m.group(1).isspace() and before.isalnum() and after and after in ",.!?…" and not _STAGE.match(m.group(2))
+    return m.group(1) + (m.group(2) if stressed else "")
+
+
 def _drop_actions(t: str) -> str:
     """"*smirks* Fine." is "Fine.": she speaks, she doesn't narrate. *Emphasis* keeps its word."""
     if not _ACTION.fullmatch(t.strip()):
-        t = _ACTION.sub(r"\1", t)
+        t = _ACTION.sub(_no_action, t)
     return re.sub(r"\s{2,}", " ", _ACTION_PAREN.sub("", t).replace("*", "")).strip()
 
 
@@ -490,7 +502,8 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
     over as soon as the model has written it; the whole cleaned line is returned at the end."""
     host = _host()
     messages = _messages(speaker, signals, instruction, turn, target, move, heard_only)
-    sent = {"n": 0, "buf": "", "opening": move is not None and move.kind == "topic"}
+    sent = {"n": 0, "buf": "", "opening": move is not None and move.kind == "topic",
+            "to_user": target == "User" or (move is not None and move.kind in ("callback", "soften"))}
     _thinking(signals, speaker)
     try:
         return _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent)
@@ -562,7 +575,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             line = better if better and not _is_filler(better) else line
         spoken_live = turn not in (room_manager.SNIPE, room_manager.REPLY)   # backchannel, or a monologue already spoken
         if not spoken_live and line:
-            line = _revise(line, speaker, signals, messages, chat_fn, turn, host, sent["opening"])
+            line = _revise(line, speaker, signals, messages, chat_fn, turn, host, sent["opening"], sent["to_user"])
         if (turn == room_manager.MONOLOGUE and line
                 and room_manager.sentences(line) < room_manager.MIN_MONOLOGUE_RETRY):
             more = " ".join(x for x in _split(_expand(messages, line, speaker, chat_fn))
@@ -608,7 +621,7 @@ def invented(line: str, signals, messages: list = ()) -> bool:
     return False
 
 
-def _problem(line: str, speaker: str, signals, turn: str, messages: list = ()) -> tuple:
+def _problem(line: str, speaker: str, signals, turn: str, messages: list = (), to_user: bool = False) -> tuple:
     """(what's wrong with this line, how to ask for a better one), or ("", "")."""
     other = NAMES[_other(speaker)]
     phrase = borrowed(line, signals, speaker)
@@ -618,7 +631,7 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = ()) -
     again = "" if phrase else repeats_self(line, signals, speaker) or director.SCENE.repeats(line, speaker)
     if again:
         return "repeat", f"You already said \"{again}\". Say something new, in different words, starting differently."
-    if invented(line, signals, messages):
+    if invented(line, signals, messages) or claims_about_her(line, signals, speaker):
         return "invented", ("That didn't happen: it's nowhere in your notes or this conversation. Say it again without "
                             "making anything up about the past or about what anyone did. An opinion, a guess you call "
                             "a guess, or a what-if is fine.")
@@ -632,6 +645,9 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = ()) -
         return "trails", "You trailed off. Say it as one finished sentence."
     if copies_recent(line, signals):
         return "copy", "That repeats a line already said. Answer it in your own words with something new."
+    if not to_user and same_point(line, speaker):
+        return "same", ("That point was already made earlier in this talk, in other words. Leave it behind and go on from "
+                        "there: what follows from it, a different example, or another side of the subject.")
     if turn == room_manager.REPLY and stream_on() and len(line.split()) < room_manager.SHORT_REPLY_WORDS:
         return "short", room_manager.TOO_SHORT_REPLY
     return "", ""
@@ -645,8 +661,9 @@ def _salvage(kind: str, line: str, speaker: str, signals) -> str:
         return " ".join(x for x in _split(line) if not repeats_self(x, signals, speaker)
                         and not director.SCENE.repeats(x, speaker)).strip()
     if kind == "invented":
-        return " ".join(x for x in _split(line) if not _PAST.search(x) and not _host_did(x)).strip()
-    return "" if kind in ("trails", "copy", "dropped") else line
+        return " ".join(x for x in _split(line) if not _PAST.search(x) and not _host_did(x)
+                        and not claims_about_her(x, signals, speaker)).strip()
+    return "" if kind in ("trails", "copy", "dropped", "same") else line
 
 
 def prune(line: str) -> str:
@@ -669,12 +686,12 @@ def _again(messages: list, ask: str) -> list:
 
 
 def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable, turn: str, host: str,
-            opening: bool = False) -> str:
+            opening: bool = False, to_user: bool = False) -> str:
     """Her draft, checked before she says it: each kind of problem is sent back once."""
     tidy = lambda t: prune(drop_nod(drop_self_address(strip_tics(t, speaker, signals), speaker), signals))   # noqa: E731
     line, tried = tidy(line), set()
     while line:
-        kind, ask = _problem(line, speaker, signals, turn, messages)
+        kind, ask = _problem(line, speaker, signals, turn, messages, to_user)
         if not kind and opening and "question" not in tried and line.endswith("?") and len(_split(line)) == 1:
             kind, ask = "question", "Open with what you think about it and why, in one or two sentences. Not a question."
         if not kind:
@@ -711,6 +728,77 @@ def _is_filler(line: str) -> bool:
 def _plain(text: str) -> str:
     text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower().replace("’", "'")
     return " ".join(re.findall(r"[a-z0-9']+", text))
+
+
+# "You're the one who always said lava was a metaphor": putting words or deeds on her sister.
+_CLAIMS = re.compile(
+    r"\byou(?:['\u2019]re the one (?:who|that)(?:['\u2019]?s)?|['\u2019]ve| once| always| never| even| just| still| literally| already| actually| both)*\s+"
+    r"(said|told|promised|swore|admitted|claimed|called|bet|paid|bought|stole|ate|broke|lost|won|cried|screamed|hid|"
+    r"forgot|spent|tried|made|threw|fell|ran|used to|\w{2,}ed)\b"
+    r"|\bwhen (?:you|we|they|i) (?:\w+ly )?(said|told|got|went|had|were|was|tried|lost|won|broke|ate|made|ran|fell|\w{2,}ed)\b", re.I)
+_NOT_CLAIMS = re.compile(r"\b(?:if|unless|until|pretend|imagine|suppose|what if|bet|like|once|as soon as|maybe|probably)\s+(?:you|we)\b"
+                         r"|\b(?:would|could|should|might|may|will|can|did|do|does|don['\u2019]t|didn['\u2019]t|need|supposed|tired|scared|bored|excited|"
+                         r"obsessed|worried|interested|convinced|allowed|doomed|cursed)\b", re.I)
+
+
+def claims_about_her(line: str, signals, speaker: str) -> bool:
+    """Something her sister is supposed to have said or done that nobody in this talk, or in her own memories, ever said."""
+    said = [t for _, t in director.SCENE.recent]
+    said += [str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]]
+    known = {_stem(w) for t in said for w in director.content_words(t)}
+    for x in _split(line):
+        if x.rstrip().endswith("?") or not _CLAIMS.search(x) or _NOT_CLAIMS.search(x):
+            continue
+        mine = {_stem(w) for w in director.content_words(x)}
+        if mine and len(mine & known) < max(1, round(len(mine) * CLAIM_KNOWN)):
+            return True
+    return False
+
+
+CLAIM_KNOWN = 0.5                 # this much of what she claims has to have come up before
+
+
+def _stem(word: str) -> str:
+    return re.sub(r"(?:ing|ed|es|s|e)$", "", word) if len(word) > 4 else word
+
+
+# ---- the same point in other words ----
+SAME_POINT = 0.79                 # cosine, nomic-embed-text: from here on two lines say the same thing (unrelated ones: about 0.62)
+_vectors: Dict[str, Any] = {}
+_vectors_down = {"until": 0.0}
+
+
+def _vectors_of(texts: list) -> list:
+    """Their vectors (about 35 ms a line on the CPU, less on the card), kept for the talk. [] when there are none to be had."""
+    if os.environ.get("LUMI_DUO_MEANING", "1") == "0" or time.time() < _vectors_down["until"]:
+        return []
+    new = [t for t in dict.fromkeys(texts) if t not in _vectors]
+    try:
+        if new:
+            from modules.researcher import embed
+            if len(_vectors) > 600:
+                _vectors.clear()
+                new = list(dict.fromkeys(texts))
+            for t, v in zip(new, embed(new, timeout=3.0)):
+                size = sum(x * x for x in v) ** 0.5 or 1.0
+                _vectors[t] = [x / size for x in v]
+        return [_vectors[t] for t in texts]
+    except Exception as e:                       # no embedding model: the word checks still stand
+        _vectors_down["until"] = time.time() + 300
+        print(f"\033[90m[Duo] can't compare meanings for now: {type(e).__name__}\033[0m")
+        return []
+
+
+def same_point(line: str, speaker: str) -> bool:
+    """She made this point before in this talk, or her sister did a while ago (what her sister just said is what she's answering)."""
+    past = [(sp, t) for sp, t in director.SCENE.recent if sp != "user"]
+    past = [t for i, (sp, t) in enumerate(past) if sp == speaker or i < len(past) - 2]
+    past = [_plain(t) for t in past if len(_plain(t).split()) >= 6]
+    mine = _plain(line)
+    if len(mine.split()) < 6 or not past:
+        return False
+    vecs = _vectors_of([mine] + past)
+    return any(sum(a * b for a, b in zip(vecs[0], v)) >= SAME_POINT for v in vecs[1:])
 
 
 _COMMON = set("""a an the and or but so to of in on at for with is are was were be been it it's its i i'm
@@ -1072,7 +1160,9 @@ def _converse(signals, model, turns, ticket, epoch, users, chat_fn=None, banter:
 READING_S_PER_WORD = 0.28         # nothing is spoken (muted, text only): time to read a line instead
 QUIET_S = (1.5, 4.0)              # a moment of silence nobody feels like filling
 CUT_IN_WAIT_S = 12.0
-DRY_LIMIT = 9                     # lines in a row that came to nothing: the talk ends
+DRY_LIMIT = 9                     # lines in a row that came to nothing: a break, then another subject
+DRY_BREAK_S = 20.0
+DRY_BREAKS = 4                    # breaks in a row without a line: the model is gone, so the talk ends
 
 
 def _as_move(t) -> director.Move:
@@ -1117,7 +1207,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
     alive = lambda: _alive(signals, ticket, epoch, users) and not room.user_active()   # noqa: E731
     stream = stream_on()
     ahead = [_as_move(t) for t in turns]
-    said = misses = dry = 0
+    said = misses = dry = breaks = 0
     holder = ""
     try:
         while alive() and not (limit and said >= limit):
@@ -1177,9 +1267,19 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
             if not line:
                 misses += 1
                 dry += 1
-                if dry >= DRY_LIMIT:                           # the model is gone or has nothing: don't spin
-                    scene.end()
-                    break
+                if move.event_id:                              # nothing to say about it: let it go, or she tries it forever
+                    perception.FIELD.reacted(move.event_id, _reg.persona_of(speaker))
+                if dry >= DRY_LIMIT:                           # don't spin
+                    breaks += 1
+                    print(f"\033[90m[Duo] nothing came for {dry} tries in a row\033[0m")
+                    if not session or breaks >= DRY_BREAKS:
+                        scene.end()
+                        break
+                    dry = misses = 0
+                    scene.topic_lines = scene.topic_len
+                    if not _pause(DRY_BREAK_S, alive):
+                        break
+                    continue
                 if misses >= 2 or not (session or banter):
                     if not session:
                         break
@@ -1187,7 +1287,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
                     if not _pause(1.0, alive):
                         break
                 continue
-            misses = dry = 0
+            misses = dry = breaks = 0
             if move.event_id:
                 perception.FIELD.reacted(move.event_id, _reg.persona_of(speaker))
             room.note_line(speaker, line, turn, target=target)

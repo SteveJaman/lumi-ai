@@ -201,7 +201,9 @@ class MicInput(Module):
         if getattr(constants, "SMART_TURN_ENABLED", False) and self.recorder is not None:
             self.recorder.post_speech_silence_duration = duplex.end_of_turn_silence(text)
         barge = getattr(self, "barge", None)
-        if barge is not None and barge.on_partial(text):
+        recent = self._recent_spoken() if barge is not None and barge.pending else []
+        if barge is not None and barge.on_partial(duplex.without_her(text, recent) if recent else text,
+                                                  bool(recent) and duplex.only_her(text, recent)):
             turn_log.log("barge_confirm", self.signals, by="partial", voiced_ms=barge.voiced_ms, text=text)
             self._fire_barge_in(f"heard: {text[:40]}")
 
@@ -388,6 +390,23 @@ class MicInput(Module):
             else:
                 tts.interrupt(source="mic, during generation")
                 print("\033[93m[Mic Input] barge-in during generation: cancelled\033[0m")
+
+    def _recent_spoken(self):
+        return list(getattr(getattr(self.signals, 'tts_instance', None), "recent_spoken", []) or [])
+
+    def _your_words(self, text):
+        """You talked over her and the mic heard both (speakers, no headphones): only your part. The
+        transcript stays as it is when it doesn't start with her words or what's left is too little to be you."""
+        barge = getattr(self, "barge", None)
+        if barge is None or not barge.pending:
+            return text
+        rest = duplex.without_her(text, self._recent_spoken())
+        n = len(rest.split())
+        yours = (n >= 2 or duplex.has_interrupt_word(rest)) if barge.confirmed else (n >= 3 and barge.voiced_ms >= 300)
+        if rest == text or not yours:
+            return text
+        turn_log.log("her_part_removed", self.signals, text=rest)
+        return rest
 
     def _screen_transcript(self, text):
         """Before a transcript becomes a message: her own echo is dropped,
@@ -627,7 +646,7 @@ class MicInput(Module):
                         continue
 
                     if spoken_text and spoken_text.strip():
-                        cleaned_text = spoken_text.strip()
+                        cleaned_text = self._your_words(spoken_text.strip())
                         if self._screen_transcript(cleaned_text):
                             continue
                         if self._hand_to_capture(cleaned_text):
