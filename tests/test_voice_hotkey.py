@@ -398,3 +398,39 @@ def test_letting_go_of_a_function_key_ends_the_hold(monkeypatch):
     assert sig.ptt_held is True
     last["it"].on_release(Key.f9)
     assert sig.ptt_held is False
+
+
+def _esc_listener(monkeypatch, automation=True):
+    """The shipped on_press with pynput's own key mapping, where Esc arrives as a raw code and once never matched."""
+    from pynput import keyboard
+    last = _fake_listener(monkeypatch)
+    sig = SimpleNamespace(automation_active=automation)
+    assert vh.CtrlAltHotkeys(sig).start()
+    monkeypatch.setattr(automation_stop, "_her_esc_at", float("-inf"))
+    automation_stop.clear()
+    return lambda: last["it"].on_press(keyboard.Key.esc)
+
+
+def test_escape_twice_stops_her(monkeypatch):
+    esc = _esc_listener(monkeypatch)
+    before = automation_stop.halts()
+    esc()
+    assert automation_stop.halts() == before
+    esc()
+    assert automation_stop.halts() == before + 1
+
+
+def test_escape_twice_means_nothing_when_she_is_not_working(monkeypatch):
+    esc = _esc_listener(monkeypatch, automation=False)
+    before = automation_stop.halts()
+    esc(), esc()
+    assert automation_stop.halts() == before
+
+
+def test_her_own_escapes_do_not_stop_her(monkeypatch):
+    esc = _esc_listener(monkeypatch)
+    before = automation_stop.halts()
+    for _ in range(2):
+        automation_stop.note_her_esc()
+        esc()
+    assert automation_stop.halts() == before

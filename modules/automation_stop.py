@@ -103,6 +103,20 @@ def automation_active(signals=None) -> bool:
     return bool(getattr(signals, "automation_active", False))
 
 
+HER_ESC_S = 0.15          # an Esc the listener hears this soon after she pressed one is hers
+_her_esc_at = float("-inf")
+
+
+def note_her_esc() -> None:
+    """PC control is about to press Esc in an app itself; two of those must not stop her."""
+    global _her_esc_at
+    _her_esc_at = time.monotonic()
+
+
+def her_esc() -> bool:
+    return time.monotonic() - _her_esc_at <= HER_ESC_S
+
+
 class EscWatch:
     """Counts Esc presses; press() returns True on the second one within DOUBLE_ESC_S."""
 

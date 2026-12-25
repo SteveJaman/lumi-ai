@@ -1011,6 +1011,8 @@ class Desktop:
     def press(self, keys: str) -> None:
         parts = keys.split("+")
         vks = [_VK.get(p) or ord(p.upper()) for p in parts]
+        if "esc" in parts:
+            automation_stop.note_her_esc()                        # two of hers aren't your "Esc twice"
         self._send(*[self._key(v, False) for v in vks], *[self._key(v, True) for v in reversed(vks)])
         self.mark()
         if keys in ("ctrl+c", "ctrl+x"):

@@ -270,8 +270,9 @@ class CtrlAltHotkeys:
                 for hk in self._hotkeys:
                     hk.press(ck)
                 # double Esc halts automation while it runs (docs/voice-hotkey-mode.md)
-                from pynput.keyboard import Key
-                if ck == Key.esc and esc.press() and automation_stop.automation_active(self.signals):
+                # `key`, not `ck`: canonical() turns Esc into a raw key code, which never equals Key.esc
+                if key == keyboard.Key.esc and not automation_stop.her_esc() and esc.press() \
+                        and automation_stop.automation_active(self.signals):
                     automation_stop.halt("double Esc", self.signals)
 
             def on_release(key):
