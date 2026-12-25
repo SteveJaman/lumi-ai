@@ -181,7 +181,7 @@ export async function renderSteamPage(main, { api, setTeardown }) {
   }
   needCss();
   const page = el('div', 'page'), header = el('div', 'page-header'), titles = el('div'), tools = el('div', 'stm-row');
-  titles.append(el('div', 'page-title', 'Steam'), el('div', 'page-sub', 'Your games, the store and your screenshots.'));
+  titles.append(el('h1', 'page-title', 'Steam'), el('div', 'page-sub', 'Your games, the store and your screenshots.'));
   header.append(titles, tools);
   const scroll = el('div', 'page-scroll'), top = el('div', 'stm-top'), tabs = el('div', 'hx-tabs'), msg = el('p', 'stm-msg'), root = el('div', 'stm');
   tabs.setAttribute('role', 'tablist');

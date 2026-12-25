@@ -772,7 +772,8 @@ function bootOffline(err) {
   bootEl().dataset.phase = 'offline';
   chase.then((c) => c?.pause());             // nothing is happening, so nobody runs
   setBootTitle("Can't reach Lumi");
-  setBootNote(`/api/status failed: ${err?.message || 'no response'}. Is Lumi still running?`, 'error');
+  console.warn('Lumi did not answer:', err?.message || err);
+  setBootNote("She isn't answering. Check that Lumi is running on the PC, then try again.", 'error');
   bootEl('retry').hidden = false;
   showBootSkip();
   bootEl('retry').focus({ preventScroll: true });
@@ -1728,6 +1729,10 @@ function mountChatExtras(main) {
   const wrap = main.querySelector('.chat-wrap');
   if (!page || !wrap) return;
   page.classList.add('chat-page');
+  const title = document.createElement('h1');      // the page's name for a screen reader; the header shows the chat's own
+  title.className = 'sr-only';
+  title.textContent = 'Chat';
+  page.prepend(title);
   const hero = chatRail.mountHero(wrap, { hostName: state.host?.name || '' });
   const rail = chatRail.mountRail(page, {
     icons: ICONS, navigate,
@@ -3022,7 +3027,7 @@ async function renderDashboard(main) {
     <div class="page dashboard-page">
       <div class="page-header">
         <div>
-          <div class="page-title" id="dash-greeting">Home</div>
+          <h1 class="page-title" id="dash-greeting">Home</h1>
           <div class="page-sub">Lumi is here.</div>
         </div>
         <div class="dashboard-actions">
@@ -3180,7 +3185,7 @@ function renderGames(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Activities</div>
+          <h1 class="page-title">Activities</h1>
           <div class="page-sub">Play and sing with them. Game agents keep playing in the background.</div>
         </div>
       </div>
@@ -3960,7 +3965,7 @@ async function renderMemory(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Memory</div>
+          <h1 class="page-title">Memory</h1>
           <div class="page-sub" id="memory-count">Loading…</div>
         </div>
         <div class="row">
@@ -3971,13 +3976,13 @@ async function renderMemory(main) {
       </div>
       <div class="page-scroll">
         <div class="memory-toolbar">
-          <input class="input" id="memory-search"
-                 placeholder="Semantic search — leave blank to list all">
+          <input class="input" id="memory-search" type="search" aria-label="Search memories"
+                 placeholder="Search memories">
           <select class="select" id="memory-filter" aria-label="Which memories to show">
             <option value="">All memories</option>
             <option value="diary">Diary (both sisters)</option>
           </select>
-          <select class="select" id="memory-sort">
+          <select class="select" id="memory-sort" aria-label="Sort memories">
             <option value="recent">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="importance">By importance</option>
@@ -5372,7 +5377,7 @@ async function renderModels(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Models</div>
+          <h1 class="page-title">Models</h1>
           <div class="page-sub" id="models-sub">Manage Ollama models and cloud providers.</div>
         </div>
         <button class="btn btn-sm" id="models-refresh">Refresh</button>
@@ -5519,6 +5524,7 @@ function renderInstalledSection() {
   const filter = document.createElement('input');
   filter.className = 'input';
   filter.placeholder = 'Filter models…';
+  filter.setAttribute('aria-label', 'Filter models');
   filter.value = _modelsState.filter || '';
   filter.addEventListener('input', () => {
     _modelsState.filter = filter.value;
@@ -5636,6 +5642,7 @@ function renderPullSection() {
   const input = document.createElement('input');
   input.className = 'input';
   input.id = 'pull-input';
+  input.setAttribute('aria-label', 'Model to download');
   input.placeholder = 'e.g. qwen3:8b, llama3.2:3b, moondream';
   input.disabled = !!(_modelsState.pull && _modelsState.pull.active);
   input.addEventListener('keydown', (e) => {
@@ -5981,6 +5988,12 @@ function renderRoutingSection() {
                                r.FAST_MODEL_KEEP_ALIVE,
                                '5m, 30s, 2h, -1'));
 
+  // Each setting is named by the label in front of it.
+  let name = '';
+  for (const cell of grid.children) {
+    if (cell.classList.contains('routing-label')) name = cell.textContent;
+    else if (cell.classList.contains('routing-input')) cell.setAttribute('aria-label', name);
+  }
   host.appendChild(grid);
 
   const markDirty = () => {
@@ -6269,7 +6282,7 @@ async function renderIntegrations(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Connections</div>
+          <h1 class="page-title">Connections</h1>
           <div class="page-sub">Everything Lumi connects to: your accounts, the apps she works with, and tool servers.</div>
         </div>
         <button class="btn btn-sm" id="integrations-refresh">Refresh</button>
@@ -6898,7 +6911,7 @@ function renderPipeline(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Office</div>
+          <h1 class="page-title">Office</h1>
           <div class="page-sub">Lumi's agents at work, with a room for every agent team. Approve requests right on the agent that's asking.</div>
         </div>
       </div>
@@ -6993,7 +7006,7 @@ async function renderStream(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Stream</div>
+          <h1 class="page-title">Stream</h1>
           <div class="page-sub">Control OBS and watch the avatar from anywhere.</div>
         </div>
         <button class="btn btn-sm" id="stream-refresh">Refresh</button>
@@ -7306,7 +7319,7 @@ async function renderSettings(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Settings</div>
+          <h1 class="page-title">Settings</h1>
           <div class="page-sub" id="settings-sub">Configure Lumi.</div>
         </div>
       </div>

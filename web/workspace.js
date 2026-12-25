@@ -119,7 +119,7 @@ export async function renderWorkspace(main) {
     <div class="page">
       <div class="page-header">
         <div>
-          <div class="page-title">Workspace</div>
+          <h1 class="page-title">Workspace</h1>
           <div class="page-sub">Your calendar and inbox. Cached, so it opens instantly.</div>
         </div>
         <button class="btn btn-sm" id="ws-refresh">Refresh</button>

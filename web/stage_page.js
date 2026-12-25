@@ -79,7 +79,7 @@ export async function renderStagePage(main, { api, setTeardown, csrf }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('div', 'page-title', 'Studio'),
+  titles.append(el('h1', 'page-title', 'Studio'),
     el('div', 'page-sub', 'Characters, voices, the stage and stream chat. Karaoke songs live here too.'));
   header.append(titles);
   const body = el('div', 'page-scroll');

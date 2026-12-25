@@ -558,7 +558,7 @@ export function createChats(deps) {
     const names = el('div');
     const body = el('div', 'page-scroll cx-page-body');
     if (!p) {
-      names.append(el('div', 'page-title', 'Projects'), el('div', 'page-subtitle', 'Chats that belong together, with their own instructions and agent team.'));
+      names.append(el('h1', 'page-title', 'Projects'), el('div', 'page-subtitle', 'Chats that belong together, with their own instructions and agent team.'));
       h.append(names, button('btn btn-primary', 'New project', newProject));
       if (!data.projects.length) body.append(el('p', 'cx-text', 'No projects yet. Make one for anything you come back to: a class, a trip, a game you’re building.'));
       const grid = el('div', 'cx-grid');
@@ -576,7 +576,7 @@ export function createChats(deps) {
     }
     const back = iconBtn('cx-more', 'back', 'All projects');
     back.addEventListener('click', () => showProject(''));
-    names.append(el('div', 'page-title', p.name));
+    names.append(el('h1', 'page-title', p.name));
     const left = el('div', 'cx-page-name');
     left.append(back, names);
     const acts = el('div', 'cx-page-acts');

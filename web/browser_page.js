@@ -55,7 +55,7 @@ export async function renderBrowserPage(main, { api, setTeardown }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('div', 'page-title', 'Browser'),
+  titles.append(el('h1', 'page-title', 'Browser'),
     el('div', 'page-sub', "Lumi's own browser, live. Her searches and the pages she reads show up here. Click, type or scroll in it yourself, e.g. to pass a bot check."));
   header.append(titles);
   const body = el('div', 'page-scroll');
@@ -64,8 +64,9 @@ export async function renderBrowserPage(main, { api, setTeardown }) {
   const bar = el('div', 'bw-bar');
   const back = el('button', 'btn btn-sm', '‹ Back');
   const reload = el('button', 'btn btn-sm', '↻');
-  reload.title = 'Reload';
+  reload.title = 'Reload'; reload.setAttribute('aria-label', 'Reload');
   const addr = el('input');
+  addr.setAttribute('aria-label', 'Address');
   addr.placeholder = 'Address — Lumi\'s page shows here; type one and press Go to open it yourself';
   const go = el('button', 'btn btn-primary btn-sm', 'Go');
   bar.append(back, reload, addr, go);
@@ -88,6 +89,7 @@ export async function renderBrowserPage(main, { api, setTeardown }) {
   screen.append(img, empty);
   const typeRow = el('div', 'bw-type');
   const typeIn = el('input');
+  typeIn.setAttribute('aria-label', 'Type into the page');
   typeIn.placeholder = 'Type into the page (click a box in the picture first)';
   const typeBtn = el('button', 'btn btn-sm', 'Type');
   const enterBtn = el('button', 'btn btn-sm', 'Type + Enter');

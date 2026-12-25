@@ -74,7 +74,7 @@ export async function renderPcPage(main, { api, setTeardown }) {
     document.head.append(s);
   }
   const page = el('div', 'page'), header = el('div', 'page-header'), titles = el('div');
-  titles.append(el('div', 'page-title', 'PC control'),
+  titles.append(el('h1', 'page-title', 'PC control'),
     el('div', 'page-sub', 'Ask her in the chat or out loud, or start a task here. She clicks and types while you watch.'));
   header.append(titles);
   const scroll = el('div', 'page-scroll'), root = el('div', 'pcx');

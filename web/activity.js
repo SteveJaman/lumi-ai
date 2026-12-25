@@ -123,8 +123,8 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
     b.onclick = () => startTimer(m, '');
     tForm.appendChild(b);
   }
-  const tMin = el('input'); tMin.type = 'number'; tMin.min = '0.1'; tMin.step = '0.5'; tMin.placeholder = 'min'; tMin.style.width = '70px';
-  const tLabel = el('input'); tLabel.placeholder = 'label (optional)'; tLabel.maxLength = 60;
+  const tMin = el('input'); tMin.type = 'number'; tMin.min = '0.1'; tMin.step = '0.5'; tMin.placeholder = 'min'; tMin.setAttribute('aria-label', 'Minutes'); tMin.style.width = '70px';
+  const tLabel = el('input'); tLabel.placeholder = 'label (optional)'; tLabel.setAttribute('aria-label', 'Timer label'); tLabel.maxLength = 60;
   const tGo = el('button', 'btn btn-sm btn-primary', 'Start');
   tGo.onclick = () => { if (tMin.value) startTimer(Number(tMin.value), tLabel.value); };
   tForm.append(tMin, tLabel, tGo);
@@ -159,7 +159,7 @@ export function mountActivity(root, { api, socket, csrf, kind = 'dashboard', onS
   const feedList = el('ul', 'act-list');
   cCard.appendChild(feedList);
   const cForm = el('div', 'act-form');
-  const cUrl = el('input'); cUrl.placeholder = 'Calendar link (D2L, Canvas, Google iCal: https:// or webcal://)';
+  const cUrl = el('input'); cUrl.setAttribute('aria-label', 'Calendar link'); cUrl.placeholder = 'Calendar link (D2L, Canvas, Google iCal: https:// or webcal://)';
   cUrl.style.flex = '1'; cUrl.type = 'password'; cUrl.autocomplete = 'off';
   const cAdd = el('button', 'btn btn-sm', 'Add link');
   cAdd.onclick = async () => {

@@ -511,7 +511,7 @@ a.nav-item { text-decoration: none; }
   justify-content: space-between;
   background: var(--bg-elev);
 }
-.page-title { font-size: var(--fs-2xl); font-weight: 600; color: var(--text); }
+.page-title { margin: 0; font-size: var(--fs-2xl); font-weight: 600; color: var(--text); }
 .page-sub   { font-size: var(--fs-sm); color: var(--text-dim); margin-top: 2px; }
 
 /* ============================================================
@@ -3259,6 +3259,7 @@ body.lumi-booting #app-shell { visibility: hidden; }
   .chat-attachment-chip { max-width: 100%; }
 
   .memory-toolbar { flex-wrap: wrap; }
+  .memory-toolbar .input { flex: 1 0 100%; }
   .memory-toolbar .select { width: auto; flex: 1; }
   /* Fact gets the full first line; age, valence and actions share
      the second. */
@@ -3316,7 +3317,7 @@ body.lumi-booting #app-shell { visibility: hidden; }
 .diag-pill.s-warn { color: #e8b43a; }
 .diag-pill.s-error { color: #ff5a6a; }
 .diag-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.diag-sub { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-muted, #8a93a6); margin-bottom: 8px; }
+.diag-sub { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
 .diag-count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
 .diag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 520px; overflow: auto; }
 .diag-row { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px 10px; border-radius: 8px;
@@ -3329,21 +3330,21 @@ body.lumi-booting #app-shell { visibility: hidden; }
 .s-error .diag-ico { background: #ff5a6a; }
 .s-info .diag-ico { background: #7aa7ff; }
 .diag-body { min-width: 0; }
-.diag-detail, .diag-meta { color: var(--fg-muted, #8a93a6); }
+.diag-detail, .diag-meta { color: var(--text-dim); }
 .diag-meta { font-size: 11px; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; }
 .diag-msg { overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .diag-fix { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(92, 242, 210, 0.08); font-size: 12px; line-height: 1.45; }
 .diag-fix span { font-weight: 600; }
-.diag-nofix { background: transparent; color: var(--fg-muted, #8a93a6); padding-left: 0; }
+.diag-nofix { background: transparent; color: var(--text-dim); padding-left: 0; }
 .diag-more { margin-top: 6px; background: none; border: 0; padding: 0; color: var(--accent, #5cf2d2); cursor: pointer; font-size: 12px; }
 .diag-pre { margin: 6px 0 0; max-height: 220px; overflow: auto; font-size: 11px; white-space: pre-wrap; background: rgba(0,0,0,0.25);
             padding: 8px; border-radius: 6px; }
-.diag-empty { color: var(--fg-muted, #8a93a6); font-size: 13px; margin: 0; }
+.diag-empty { color: var(--text-dim); font-size: 13px; margin: 0; }
 
 /* Pipeline: pixel office (web/pipeline.js) */
 .pl-web { max-width: 1100px; margin-bottom: var(--s-5, 20px); }
 .pl-web-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-.pl-web-head .label { font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; color: var(--fg-muted, #8a93a6); }
+.pl-web-head .label { font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; color: var(--text-dim); }
 .pl-note { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #e8b43a; }
 .pipe-stage { position: relative; border-radius: var(--r-lg, 10px); overflow: hidden; border: 1px solid var(--border);
               background: #0b0d14; box-shadow: var(--sh-1); }
@@ -3366,8 +3367,8 @@ body.lumi-booting #app-shell { visibility: hidden; }
 .pipe-tasks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .pipe-tasks .pt { display: grid; grid-template-columns: 100px 90px 1fr; gap: 8px; font-size: 13px; align-items: baseline; }
 .pt-name { font-weight: 600; }
-.pt-status { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--fg-muted, #8a93a6); }
-.pt-task { color: var(--fg-muted, #8a93a6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-status { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text-dim); }
+.pt-task { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt.s-waiting_approval .pt-status { color: #e8b43a; }
 .pt.s-error .pt-status { color: #ff5a6a; }
 
@@ -4991,3 +4992,15 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .opt-app__text { display: grid; gap: 2px; min-width: 0; }
 .opt-app__name { font-weight: 600; }
 .opt-app__about { font-size: 13px; color: var(--text-dim); }
+
+/* Fingers: small buttons and chips are at least 40 px tall on a phone, 24 px with a mouse (WCAG 2.5.8). */
+.chat-status .mode-chip { min-height: 24px; }
+@media (max-width: 760px) {
+  html[data-surface="web"] #app-shell :is(.btn, .btn-sm, .ws-tab, .jb-chip, .pcx-link, .integration-link, .provider-link, .lumi-pl-style, .of-open) { min-height: 40px; }
+  html[data-surface="web"] #app-shell :is(.integration-link, .pcx-link) { display: inline-flex; align-items: center; }
+  html[data-surface="web"] #app-shell :is(.cx-more, .back-home) { min-width: 40px; min-height: 40px; }
+  html[data-surface="web"] #app-shell :is(.cx-head-title, .cx-crumb) { min-height: 40px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.integration-link, .provider-link, .pcx-link, .home-open, input[type="file"]) { min-height: 24px; }
+:is(.integration-link, .provider-link) { display: inline-flex; align-items: center; }

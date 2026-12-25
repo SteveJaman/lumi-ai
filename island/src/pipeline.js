@@ -1577,7 +1577,7 @@
         }
         const note = document.createElement('div');
         note.className = 'lumi-pl-error';
-        note.textContent = `Pipeline art didn't load (${e.message}). Is web/pixel-office/ complete?`;
+        note.textContent = `The office pictures didn't load (${e.message}). Reload to try again.`;
         overlay.appendChild(note);
         console.error('[pipeline]', e);
         return null;

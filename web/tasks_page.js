@@ -22,10 +22,10 @@ const CSS = `
 .dt-item .g { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dt-pill { font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:2px 6px; border-radius:99px;
   background:var(--bg); border:1px solid var(--border); color:var(--text-dim); }
-.dt-pill.running { color:#3ddc84; border-color:#3ddc84; }
-.dt-pill.done { color:#5aa9e6; border-color:#5aa9e6; }
-.dt-pill.failed, .dt-pill.cancelled { color:#e5534b; border-color:#e5534b; }
-.dt-pill.paused { color:#e5a50a; border-color:#e5a50a; }
+.dt-pill.running { color:color-mix(in srgb, #3ddc84 45%, var(--text)); border-color:#3ddc84; }
+.dt-pill.done { color:color-mix(in srgb, #5aa9e6 45%, var(--text)); border-color:#5aa9e6; }
+.dt-pill.failed, .dt-pill.cancelled { color:color-mix(in srgb, #e5534b 45%, var(--text)); border-color:#e5534b; }
+.dt-pill.paused { color:color-mix(in srgb, #e5a50a 45%, var(--text)); border-color:#e5a50a; }
 .dt-head { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
 .dt-goal { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
 .dt-sub { font-size:12px; color:var(--text-dim); margin-top:3px; }
@@ -90,7 +90,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('div', 'page-title', 'Tasks'),
+  titles.append(el('h1', 'page-title', 'Tasks'),
     el('div', 'page-sub', "Background tasks Lumi works on while you do something else. She only reads (search, pages, memory); anything that writes or sends asks you first."));
   header.append(titles);
   const body = el('div', 'page-scroll');
@@ -105,6 +105,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   // ── left: new task + list ──
   const newCard = el('div', 'dt-card dt-new');
   const goal = el('textarea');
+  goal.setAttribute('aria-label', 'New task');
   goal.placeholder = 'e.g. Find three cheap flights from Atlanta to Tokyo in March and compare them';
   const addRow = el('div', 'row');
   const addBtn = el('button', 'btn btn-primary btn-sm', 'Give Lumi this task');
@@ -131,6 +132,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
   head.append(headText, ctl);
   const steer = el('div', 'dt-steer');
   const steerIn = el('input');
+  steerIn.setAttribute('aria-label', 'A note for her next step');
   steerIn.placeholder = 'Steer her: a note she gets with her next step (e.g. "only nonstop flights")';
   const steerBtn = el('button', 'btn btn-sm', 'Steer');
   steer.append(steerIn, steerBtn);
@@ -309,6 +311,7 @@ export async function renderTasksPage(main, { api, setTeardown }) {
       const tr = el('tr');
       const readOnly = snap.read_only.includes(tool);
       const sel = el('select');
+      sel.setAttribute('aria-label', `Rule for ${tool}`);
       const def = readOnly ? 'allow' : 'ask';
       for (const [v, label] of [['', `Default (${def})`], ['allow', 'Allow'], ['ask', 'Ask first'], ['deny', 'Deny']]) {
         const o = el('option', '', label);

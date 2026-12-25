@@ -54,7 +54,7 @@ export function renderCodingPage(main, { api, openChat, setTeardown }) {
   const header = el('div', 'page-header');
   const titles = el('div');
   const sub = el('div', 'page-sub');
-  titles.append(el('div', 'page-title', 'Code'), sub);
+  titles.append(el('h1', 'page-title', 'Code'), sub);
   header.append(titles);
   const body = el('div', 'page-scroll');
   const tabs = el('div', 'code-tabs');

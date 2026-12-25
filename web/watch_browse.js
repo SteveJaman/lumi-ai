@@ -110,7 +110,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   const name = SITE[site].name, m = memory[site], t = clock();
   let gone = false, failed = '', drawn = '', said = '', turn = 0, onView = [];      // onView: what Surprise me picks from
   const page = el('div', 'page wb'), head = el('div', 'page-header wb-top'), titles = el('div');
-  titles.append(el('div', 'page-title', name), el('div', 'page-sub', ABOUT[site]));
+  titles.append(el('h1', 'page-title', name), el('div', 'page-sub', ABOUT[site]));
   const holoSite = site === 'holodex', videos = appOn('videos'), sites = tabBar('Site', [...(videos ? ['youtube', 'twitch'] : []), ...(appOn('holodex') ? ['holodex'] : [])].map((s) => [s, SITE[s].name]), (id) => navigate(id));
   sites.mark(site);
 
@@ -370,12 +370,12 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const a = slotOf(JSON.stringify(mine)), b = slotOf(JSON.stringify(all));
     return [tools,
       ...asked(a, mine, (d) => [
-        ...d.groups.flatMap((g) => {
+        ...(d.groups || []).flatMap((g) => {
           const rows = g.streams.map(twRow).filter(heard);
           const why = g.yours ? `${g.yours} channel${g.yours === 1 ? '' : 's'} you follow stream${g.yours === 1 ? 's' : ''} this` : 'Pinned by you';
           return rows.length ? [part(g.name, el('p', 'hs-sub', why), btn('See all', 'btn btn-sm', () => push({ view: 'category', id: g.id, name: g.name, img: g.img }))), grid(rows.slice(0, rowsOf(3)).map((r) => card(r)))] : [];
         }),
-        ...(d.clips.length ? [part('Clips of the day', grid(d.clips.map((c) => recorded('clip', c)).filter(heard).slice(0, rowsOf(5)).map((r) => card(r))))] : []),
+        ...(d.clips?.length ? [part('Clips of the day', grid(d.clips.map((c) => recorded('clip', c)).filter(heard).slice(0, rowsOf(5)).map((r) => card(r))))] : []),
       ], true),
       part('Popular right now', el('span')),
       ...asked(b, all, (d) => [grid(d.streams.map(twRow).filter(heard).map((r) => card(r))), ...moreButton(b, all, 'streams')], true)];

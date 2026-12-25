@@ -271,6 +271,7 @@ function buildFields(p) {
       const chips = el('div', 'pf-chips');
       chips.setAttribute('aria-labelledby', `${id}-label`);
       const custom = Object.assign(el('input', 'settings-input pf-custom'), { id, maxLength: 40, placeholder: 'Add your own and press Enter' });
+      custom.setAttribute('aria-label', `Add to ${f.label}`);
       const has = (t) => tags.some((y) => y.toLowerCase() === t.toLowerCase());
       const draw = () => {
         chips.replaceChildren();

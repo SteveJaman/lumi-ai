@@ -21,7 +21,7 @@ export function renderCharactersPage(main, tabs) {
   const titles = el('div');
   const sub = el('div', 'page-sub');
   sub.id = 'persona-sub';
-  titles.append(el('div', 'page-title', 'Characters'), sub);
+  titles.append(el('h1', 'page-title', 'Characters'), sub);
   header.append(titles);
   const body = el('div', 'page-scroll');
   const bar = el('div', 'code-tabs');

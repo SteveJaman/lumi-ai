@@ -66,7 +66,15 @@ function takeShot() {
   shot.getContext('2d').drawImage(canvas, 0, 0);
 }
 
-function finish(played) { const f = onDone; onDone = null; if (f) f(played); }
+function finish(played) { const f = onDone; onDone = null; if (f) { f(played); setTimeout(release, 1000); } }
+
+/** The app is open: nothing here draws again, so the pictures (tens of MB once decoded) are let go. */
+function release() {
+  failed = true;
+  cancelAnimationFrame(frame);
+  for (const name of Object.keys(images)) { images[name].close?.(); delete images[name]; }
+  shot = null;
+}
 
 /** Match the canvas to the screen; returns its pixels per CSS pixel. */
 function size() {

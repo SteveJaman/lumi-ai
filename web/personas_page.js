@@ -18,7 +18,7 @@ const CSS = `
   font-weight:800; font-size:20px; color:#fff; background:var(--c); border:2px solid var(--c); }
 .ps-name { font-weight:700; display:flex; align-items:center; gap:6px; }
 .ps-tag { color:var(--text-dim); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ps-live { font-size:10px; font-weight:800; color:var(--c); border:1px solid var(--c); border-radius:999px; padding:0 6px; }
+.ps-live { font-size:10px; font-weight:800; color:color-mix(in srgb, var(--c) 45%, var(--text)); border:1px solid var(--c); border-radius:999px; padding:0 6px; }
 .ps-new { border-style:dashed; justify-content:center; grid-template-columns:1fr; text-align:center; color:var(--text-dim); }
 .ps-detail { border:1px solid var(--border); border-radius:16px; background:var(--bg-elev); overflow:hidden; }
 .ps-hero { --c: var(--accent); display:grid; grid-template-columns:88px minmax(0,1fr); gap:6px 16px; align-items:center;

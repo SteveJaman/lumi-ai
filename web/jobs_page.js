@@ -61,7 +61,7 @@ const CSS = `
 .jb-sites { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin-top:6px; font-size:12px; }
 .jb-sites a { color:var(--accent); text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .jb-sites a:hover { text-decoration:underline; }
-@media (max-width: 980px) { .jb { grid-template-columns:1fr; } .jb-add { grid-template-columns:1fr 1fr; } }
+@media (max-width: 980px) { .jb { grid-template-columns:1fr; } .jb-add { grid-template-columns:repeat(2, minmax(0, 1fr)); } .jb-add > * { min-width:0; } }
 `;
 
 function injectStyle() {
@@ -100,7 +100,7 @@ export async function renderJobsPage(main, { api, state }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('div', 'page-title', 'Jobs'),
+  titles.append(el('h1', 'page-title', 'Jobs'),
     el('div', 'page-sub', 'Openings that match your resume, and a tracker that follows each application through your mail.'));
   const tools = el('div');
   tools.style.cssText = 'display:flex;gap:8px;margin-left:auto';
@@ -299,10 +299,10 @@ export async function renderJobsPage(main, { api, state }) {
   function trackerView() {
     const wrap = el('div');
     const add = el('form', 'jb-add');
-    const co = el('input'); co.placeholder = 'Company'; co.required = true;
-    const ti = el('input'); ti.placeholder = 'Job title';
-    const url = el('input'); url.placeholder = 'Link (optional)';
-    const st = el('select');
+    const co = el('input'); co.placeholder = 'Company'; co.required = true; co.setAttribute('aria-label', 'Company');
+    const ti = el('input'); ti.placeholder = 'Job title'; ti.setAttribute('aria-label', 'Job title');
+    const url = el('input'); url.placeholder = 'Link (optional)'; url.setAttribute('aria-label', 'Link to the job');
+    const st = el('select'); st.setAttribute('aria-label', 'Status');
     for (const s of ['applied', 'saved', 'interviewing']) { const o = el('option', '', data.labels[s]); o.value = s; st.appendChild(o); }
     const go = el('button', 'btn btn-sm', 'Track');
     go.type = 'submit';
@@ -472,7 +472,7 @@ export async function renderJobsPage(main, { api, state }) {
     rc.appendChild(el('div', 'jb-muted', data.resume && data.resume.name
       ? `${data.resume.name} · read ${ago(data.resume.at)}` : 'No resume yet. Upload a .pdf, .docx or .txt; it stays on this PC.'));
     const file = el('input');
-    file.type = 'file';
+    file.type = 'file'; file.setAttribute('aria-label', 'Resume file');
     file.accept = '.pdf,.docx,.txt,.md';
     file.style.marginTop = '8px';
     file.onchange = async () => {
