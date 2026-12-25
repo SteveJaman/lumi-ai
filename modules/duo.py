@@ -875,8 +875,9 @@ def expand_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = 
         chat_fn = lambda m: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
                                       options={"temperature": 0.9, "num_predict": 260})
     messages = _messages("lumi", signals, "Answer the user's last message.", room_manager.MONOLOGUE, "User")
+    epoch = getattr(signals, "speech_epoch", 0)
     more = _expand(messages, reply, "lumi", chat_fn)
-    if not more:
+    if not more or getattr(signals, "speech_epoch", 0) != epoch:       # you stopped her meanwhile
         return ""
     for m in reversed(list(signals.history)):
         if m.get("role") == "assistant" and m.get("speaker") != "shadow":
@@ -1360,6 +1361,8 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
     room = room_manager.ROOM
     asked = _last_user_text(signals)
     host = _host()
+    epoch = getattr(signals, "speech_epoch", 0)
+    going = lambda: getattr(signals, "speech_epoch", 0) == epoch       # noqa: E731  (you haven't stopped her)
     if _LONG_ASK.search(asked):
         turn = room_manager.MONOLOGUE
     elif asked.strip().endswith("?"):
@@ -1374,7 +1377,7 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
         if lore:
             instruction = f"{lore}\n\n{instruction}"
     if turn == room_manager.MONOLOGUE:
-        line = _monologue(signals, "shadow", model, instruction, chat_fn, "User", lambda: True)
+        line = _monologue(signals, "shadow", model, instruction, chat_fn, "User", going)
         if line:
             room.note_line("shadow", line, turn)
             room.note_extra()
@@ -1382,6 +1385,8 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
         return ""
     line = say("shadow", signals, model, instruction, chat_fn,
                turn=turn, target="User")           # no reply delay: Lux answers at once
+    if not going():
+        return ""
     if line:
         post(signals, "shadow", line, to="User")
         room.note_line("shadow", line, turn)

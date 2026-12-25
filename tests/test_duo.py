@@ -183,3 +183,57 @@ def test_flipping_the_talk_switch_fast_leaves_nothing_running(sig, monkeypatch, 
     time.sleep(0.8)
     assert len(sig.history) == left and not duo.status()["session"]
     assert duo_settings.talking() is False and not duo._conv.locked()
+
+
+def _turn(sig, monkeypatch, text, reply=None):
+    """One chat turn through run_conversational; `reply` is Lumi's model call."""
+    import asyncio
+    from modules.prompter import Prompter
+
+    async def look(t):
+        return None, None
+
+    async def run(req, t, tier):
+        return reply()
+    sig.history.append({"role": "user", "content": text})
+    me = types.SimpleNamespace(
+        signals=sig, _route_and_look_up=look, _note_route=lambda req: None, _code_heavy_reason=lambda t: None,
+        conversational_request=lambda t, tier=None: {"tier": None, "model": "m", "max_sentences": None},
+        _reply_posted=False, _run_chat_request=run, _turn_epoch=getattr(sig, "speech_epoch", 0))
+    return asyncio.run(Prompter.run_conversational(me, text)), me
+
+
+def test_stopping_her_while_she_thinks_ends_the_turn(sig, monkeypatch):
+    """Live, v1.10.1: Ctrl+Alt+M while she was thinking, and ten seconds later she said the whole answer: the cut
+    reply ("...") looked like a short story, so Duo asked for the rest."""
+    called = []
+    monkeypatch.setattr(duo, "expand_reply", lambda *a, **k: called.append("more") or "A lighthouse is a lamp.")
+    monkeypatch.setattr(duo, "after_reply", lambda *a, **k: called.append("chime"))
+
+    def stopped():
+        sig.speech_epoch = getattr(sig, "speech_epoch", 0) + 1
+        return "..."
+    out, _ = _turn(sig, monkeypatch, "Explain how a lighthouse works.", stopped)
+    assert out == "..." and called == []
+    out, _ = _turn(sig, monkeypatch, "Explain how a lighthouse works.", lambda: "It's a lamp. It turns. Ships look.")
+    assert called == ["more", "chime"]                                  # not stopped: as before
+
+
+def test_stopping_the_rest_of_a_short_story_drops_it(sig):
+    sig.history += [{"role": "user", "content": "Tell me a story."}, {"role": "assistant", "content": "No."}]
+
+    def chat(_m):
+        sig.speech_epoch = getattr(sig, "speech_epoch", 0) + 1
+        return types.SimpleNamespace(content="Fine. There was a dragon. It left. The end came later.")
+    assert duo.expand_reply(sig, "m", "No.", chat_fn=chat) == "" and sig.history[-1]["content"] == "No."
+    assert sig.tts_queue.empty()
+
+
+def test_stopping_lux_before_her_first_word_keeps_her_quiet_and_lumi_doesnt_step_in(sig, monkeypatch):
+    def say(*a, **k):
+        sig.speech_epoch = getattr(sig, "speech_epoch", 0) + 1
+        return "you rang?"
+    monkeypatch.setattr(duo, "say", say)
+    out, me = _turn(sig, monkeypatch, "lux, you there?", lambda: "Lumi's here instead.")
+    assert out == "..." and not me._reply_posted
+    assert not [m for m in sig.history if m["role"] == "assistant"]

@@ -205,7 +205,7 @@ def summarize_focus(seen) -> str:
     return _first_sentence(seen[-1][1])
 
 
-def chat_send(target: str, text: str) -> dict:
+def cli_chat(target: str, text: str) -> dict:
     """The Island's Claude tab: one message to Claude (Claude Code or chat) or to Codex, both on the user's own plan.
     Returns the reply dict (ok, text, sessions, ...). Blocking; run it in an executor.
 
@@ -493,7 +493,7 @@ def install(signals, server=None, info=None) -> None:
         base = {"type": "claude_chat_reply", "id": data.get("id")}
         target = str(data.get("target") or "claude")
         res = await asyncio.get_running_loop().run_in_executor(
-            None, chat_send, target, str(data.get("text") or ""))
+            None, cli_chat, target, str(data.get("text") or ""))
         await send(ws, {**base, **res})
 
     reg("get_activity", get_activity)

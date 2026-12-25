@@ -2,6 +2,7 @@
 // bottom, their hands slap onto the screen's edge, they pull themselves up and squeeze against your screen
 // together, three big heaves and three more with their faces on the glass. It cracks with every push, breaks,
 // and they pop out in front of the app and tumble off the bottom.
+// Lux's tablet comes too: Lumi throws it up to grab the edge, both hold on to it, and it falls with them.
 // Nothing here is random: the same x always draws the same picture.
 import { face, mood } from './face.js';
 
@@ -30,7 +31,7 @@ export const PUSHES = [SLAM_S + .06, SLAM_S + .32, SLAM_S + .56];        // when
 /** One sister at x: how far up she is (units of her picture showing), moved aside, tilted, squashed, and how near to you. */
 function pose(x, who) {
   const late = who > 0 ? 0 : .1;
-  let up = 865 * spring((x - .9 - late) / .5) + 300 * ease((x - 1.32 - late) / .34) + 40 * ease((x - 2.3) / .5);
+  let up = 865 * spring((x - .86 - late) / .95) + 300 * ease((x - 1.32 - late) / .34) + 40 * ease((x - 2.3) / .5);
   let aside = 0, tilt = who * .03 * sin(x * 9 + who) * (1 - ease((x - 1.6) / .2)), squash = .05 * bump(x, 1.5 + late, .16, .2), near = 1;
   HEAVES.forEach((at, i) => {
     // breathe in and sink a little, then push up and forward against each other and the screen; each time a bit closer
@@ -53,14 +54,42 @@ export function shake(x) {
 
 function art(ctx, images, name, x, y, w, h) { const a = ART[name]; ctx.drawImage(images.climb, a[0], a[1], a[2], a[3], x, y, w, h); }
 
+/** Lux's tablet, back to you like in Lumi's arms on lumi.webp (no picture shows it without hands on it), (0, 0) its middle, 250 x 320. */
+export function tablet(ctx) {
+  const box = (i, r) => { const w = 125 - i, h = 160 - i; ctx.beginPath(); ctx.moveTo(r - w, -h); for (const [ax, ay, bx, by] of [[w, -h, w, h], [w, h, -w, h], [-w, h, -w, -h], [-w, -h, w, -h]]) ctx.arcTo(ax, ay, bx, by, r); ctx.closePath(); };
+  const paint = (list, fill) => { ctx.beginPath(); list.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+  const dot = (r, fill, x = -78, y = -112) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.fillStyle = fill; ctx.fill(); };
+  const red = ctx.createLinearGradient(-125, -160, 125, 160); red.addColorStop(0, '#e9635f'); red.addColorStop(.35, '#cf3b43'); red.addColorStop(1, '#a3262f');
+  const back = ctx.createLinearGradient(-90, -160, 90, 160); back.addColorStop(0, '#3b3b40'); back.addColorStop(1, '#212125');
+  box(0, 34); ctx.fillStyle = '#1b0e15'; ctx.fill();
+  box(6, 29); ctx.fillStyle = red; ctx.fill();
+  box(19, 19); ctx.fillStyle = '#1b0e15'; ctx.fill();
+  box(22, 17); ctx.fillStyle = back; ctx.fill();
+  dot(15, '#0c0c10'); dot(9, '#2a2a33'); dot(4, '#c9c9d6', -82, -116);
+  const top = [16, -62], left = [-30, -8], right = [30, 10], low = [-16, 66], mid = [2, 2];      // the gem's facets
+  paint([top, left, low, right], '#f07a86');
+  paint([top, left, mid], '#f7b3b8'); paint([top, mid, right], '#c92b3f'); paint([left, mid, low], '#dc3f50'); paint([mid, right, low], '#8f1527');
+}
+
+/** Where the tablet is while they climb: thrown up from where Lumi fell, it lands on the edge between them and gets shoved. */
+export function tossed(x) {
+  const p = (x - .8) / .5;
+  if (p <= 0) return null;
+  if (p < 1) return { x: 250 * (1 - p), y: 260 - 385 * p - 900 * p * (1 - p) * 1.35, tilt: -.5 - 5.72 * (1 - p) + .44 * p, squash: 0 };
+  let tilt = -.06 + .16 * exp(-(x - 1.3) * 9) * cos((x - 1.3) * 26), lift = 0;
+  HEAVES.forEach((at, i) => { const push = bump(x, at + .06, .13, .24); tilt += (i % 2 ? -1 : 1) * .1 * push; lift += 26 * push; });
+  return { x: 0, y: -125 - lift, tilt: tilt + .012 * sin(x * 67) * ease((x - 1.7) / .2), squash: .09 * exp(-(x - 1.3) * 16) };
+}
+
 /** One sister pressed against the glass, (0, 0) at the bottom middle of her picture, in its units: the same bust that climbed,
-    both palms flat on the screen. `look` is her face, or nothing for her own painted wide eyes (impact.webp). */
-export function pressed(ctx, images, who, look, x) {
+    then (`palms`) both hands flat on the screen. `look` is her face, or nothing for her own painted wide eyes (impact.webp). */
+export function pressed(ctx, images, who, look, x, palms = false) {
   const lux = who < 0, [px, w, h] = lux ? [0, 269, 341] : [350, 275, 350];
+  if (!palms) {
   art(ctx, images, lux ? 'haloLux' : 'haloLumi', -267, 60 - 1168 - (look ? 0 : 14), 540, 140);
   if (look) { art(ctx, images, lux ? 'lux' : 'lumi', -627, 130 - 1168, 1254, 1038); ctx.save(); ctx.translate(lux ? 7 : 10, 668 - 1168); face(ctx, who, ...look); ctx.restore(); }
   else ctx.drawImage(images.impact, lux ? 0 : 950, 0, 900, 745, -627, 130 - 1168, 1254, 1038);
-  for (const side of [-1, 1]) {
+  } else for (const side of [-1, 1]) {
     ctx.save(); ctx.translate(side * 372, -28); ctx.rotate(side * (.1 + .012 * sin(x * 67 + side))); ctx.scale(lux ? side : -side, 1);      // Lux's is painted as her right-hand one, Lumi's as her left
     ctx.drawImage(images.impact, px, 750, w, h, -w * .72, -h * 1.44, w * 1.44, h * 1.44); ctx.restore();
   }
@@ -127,7 +156,7 @@ export function hands(x) {
 
 /** Everything from the hands on the edge to the last heave. */
 export function climb(ctx, images, x, W, H) {
-  if (x < .4 || x > SLAM_S + .1) return;
+  if (x < .4 || x > SLAM_S) return;              // from there on they are on the glass (scene.js)
   const k = min(W / (W < H ? 1290 : 1800), H / 1230), apart = W < H ? 330 : 440;
   const poses = { '-1': pose(x, -1), 1: pose(x, 1) };
   if (W < H) for (const p of Object.values(poses)) { p.aside *= .1; p.near = 1 + (p.near - 1) * .35; }      // no room to lean in: they are side by side already
@@ -159,6 +188,8 @@ export function climb(ctx, images, x, W, H) {
   }
   rim(ctx, x, half);
   for (const at of HEAVES) for (const who of [-1, 1]) sweat(ctx, place(who, 627 + who * 330, 330), who, x - at);
+  const it = tossed(x);
+  if (it) { ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.tilt); ctx.scale(1 + it.squash, 1 - it.squash); tablet(ctx); ctx.restore(); }
   // hands over the edge of your screen
   for (const h of held) {
     const [hx, hy] = spot(h), dip = 1 + .14 * (x > h.at ? exp(-(x - h.at) * 14) : 0), pull = 1 + .04 * poses[h.who].strain * sin(x * 70 + h.side);

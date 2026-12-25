@@ -2,7 +2,7 @@
 // From design/chase-render/clean/scene.mjs. A 16:9 canvas with no `room` draws exactly that scene;
 // fit() moves the camera for every other shape. `seconds` loops every 60 without a seam, `exit` is
 // seconds since the ending began (0 = still running), `room` the canvas pixels kept free at the bottom.
-import { PUSHES, SHATTER_S, SLAM_S, climb, cracks, drop, pressed, shake, shards } from './ending.js';
+import { PUSHES, SHATTER_S, SLAM_S, climb, cracks, drop, pressed, shake, shards, tablet } from './ending.js';
 
 const CAST_W = 1160;                 // both runners at their widest gap, in stage units
 
@@ -31,17 +31,18 @@ function press(ctx, images, view, exit, look) {
   const shiver = 5*Math.sin(exit*83)*smooth((SHATTER_S - exit)/.02);
   ctx.save();
   ctx.translate(shiver, 0);
-  const one = (who, x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(who * -.03); pressed(ctx, images, who, look, exit); ctx.restore(); };
+  const one = (who, x, y, s) => (palms) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(who * -.03); pressed(ctx, images, who, look, exit, palms); ctx.restore(); };
+  // their hands go over Lux's tablet, squeezed against the glass between them
+  const both = (a, b, x, y, s) => { a(false); b(false); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-.06 + .03*Math.sin(exit*61)); tablet(ctx); ctx.restore(); a(true); b(true); };
   if (stacked) {
     // A tall screen: Lumi above, Lux below, each as wide as the screen.
     const s = width*.00082, tall = 900*to.ky, high = 1168*s;
     const step = Math.min(high*.86, tall - high*.78);      // a shorter screen: halos past the top, sleeves past the bottom
     const y0 = 900 - tall + (tall - high - step)*.4;
-    one(1, 800, y0 + high, s);
-    one(-1, 800, y0 + step + high + 60*s, s);
+    both(one(1, 800, y0 + high, s), one(-1, 800, y0 + step + high + 60*s, s), 800, y0 + high - 120*s, s);
   } else {
-    one(-1, 800 - width*.236, 900 + width*.045, width*.00044);
-    one(1, 800 + width*.236, 900 + width*.045, width*.00044);
+    const s = width*.00044;
+    both(one(-1, 800 - width*.236, 900 + width*.045, s), one(1, 800 + width*.236, 900 + width*.045, s), 800, 900 + width*.045 - 560*s, s);
   }
   ctx.restore();
 }
@@ -179,7 +180,7 @@ function paint(ctx, images, seconds, exit=0, room=0, bare=false) {
     ctx.save()
     place(to)
     const hit=smooth((since+.05)/.13)
-    ctx.globalAlpha=smooth(since/.06)
+    // no fade: the flash covers the frame where they go from the edge to the glass
     if(!bare)press(ctx,images,view,exit,['squeeze',1+.3*sin(exit*52)])
     const mid=900-450*to.ky                 // the middle of the screen: `hit` stands on its bottom edge
     for(let j=0;j<36;j++){
@@ -194,7 +195,7 @@ function paint(ctx, images, seconds, exit=0, room=0, bare=false) {
     }
     ctx.restore()
     ctx.save()
-    ctx.globalAlpha=.75*(1-smooth(since/.16))
+    ctx.globalAlpha=.94*(1-smooth(since/.2))
     ctx.fillStyle='#ffffff'
     ctx.fillRect(0,0,W,H)
     ctx.restore()

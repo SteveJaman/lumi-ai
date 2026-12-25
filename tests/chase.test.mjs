@@ -6,7 +6,7 @@ const read = (name) => readFileSync(new URL(`../web/chase/${name}`, import.meta.
 const faces = inline(read('face.js'));
 const ending = inline(read('ending.js').replace("'./face.js'", `'${faces}'`));
 const { mood } = await import(faces);
-const { END_S, SHATTER_S, SLAM_S, drop, hands, shake, shards } = await import(ending);
+const { END_S, SHATTER_S, SLAM_S, drop, hands, shake, shards, tossed } = await import(ending);
 const { fit, paint, through } = await import(inline(read('scene.js').replace("'./ending.js'", `'${ending}'`).replace("'./face.js'", `'${faces}'`)));
 
 // A canvas that writes down every call and value it is given.
@@ -96,3 +96,17 @@ for (const [W, H] of [[1600, 900], [390, 844]]) {
 }
 
 console.log('chase ok');
+// Lux's tablet: thrown up out of Lumi's fall, on the edge between them, on the glass, and down with them; never two, never gone
+const gem = 'fillStyle=#8f1527';
+for (const [W, H] of [[1600, 900], [390, 844]]) {
+  const tablets = (x) => record(W, H, 5, x).filter((c) => c === gem).length;
+  assert.equal(tablets(.7), 0, 'still falling with Lumi');
+  for (let x = .82; x < SHATTER_S; x += 1 / 60) assert.equal(tablets(x), 1, `one tablet at ${x.toFixed(2)} on ${W}x${H}`);
+  for (const x of [SHATTER_S, SHATTER_S + .2, SHATTER_S + .5]) {
+    const [p, log] = canvas(W, H), I = { lumi: img('lumi'), lux: img('lux'), bay: img('bay'), impact: img('impact'), climb: img('climb') };
+    through(p, I, img('shot', W, H), x);
+    assert.equal(log.filter((c) => c === gem).length, 1, 'it falls with them');
+  }
+}
+assert.equal(tossed(.8), null);
+for (let x = .82, last = tossed(.81); x < SLAM_S; x += 1 / 60) { const now = tossed(x); assert.ok(Math.hypot(now.x - last.x, now.y - last.y) < 90, `no jump at ${x.toFixed(2)}`); last = now; }

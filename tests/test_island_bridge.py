@@ -440,3 +440,16 @@ def test_pet_get_answers_the_spot(monkeypatch):
             msg = await recv(ws, "pet_place")
             assert msg["id"] == 7 and msg["spot"] == "corner" and msg["enabled"] is True
     run(t())
+
+
+def test_the_claude_tab_answers_over_the_socket(monkeypatch):
+    """Through the real handler: a chat handler of the same name once shadowed the function it calls."""
+    from modules import claude_chat
+    monkeypatch.setattr(claude_chat, "send", lambda text: {"text": "echo " + text})
+    async def t():
+        async with Env() as e:
+            ws = await e.connect()
+            await ws.send_json({"type": "claude_chat", "id": 7, "target": "claude", "text": "/history"})
+            r = await recv(ws, "claude_chat_reply")
+            assert (r["id"], r["ok"], r["text"], r["target"]) == (7, True, "echo /history", "claude")
+    run(t())

@@ -887,6 +887,12 @@ def _with_final_text(req, final_text):
     return dict(req, messages=messages)
 
 
+def _cut_off(prompter):
+    """You stopped her or talked over her since this turn began."""
+    turn = getattr(prompter, "_turn_epoch", None)
+    return turn is not None and getattr(prompter.signals, "speech_epoch", 0) != turn
+
+
 def _settle_reply(history, stream, final):
     """The finished reply in the history. One that streamed keeps its own entry (the chats update that
     bubble and the archive its one row); otherwise it's added. Returns the entry."""
@@ -2520,6 +2526,8 @@ class Prompter:
             if line and "lumi" not in order:
                 self._reply_posted = True
                 return line
+        if _cut_off(self):                      # stopped before she said anything: nobody answers this one
+            return "..."
         self._duo_order = order                  # read by the Duo prompt lines in _run_chat_request
         if duo_room:
             # VAD skip: right after a monologue Lumi takes a beat before answering (LUMI.md
@@ -2528,6 +2536,8 @@ class Prompter:
             if pause:
                 await asyncio.sleep(pause)
         reply = await self._run_chat_request(req, latest_user_text, tier)
+        if _cut_off(self):                      # nothing is added to it, and nobody follows up
+            return reply
         from modules import seasonal
         seasonal.delivered(reply)
         if duo_room and isinstance(reply, str):
@@ -3392,8 +3402,7 @@ class Prompter:
 
     def _push_to_tts(self, text_chunk):
         # Nothing from a turn the user has since interrupted.
-        turn = getattr(self, "_turn_epoch", None)
-        if turn is not None and getattr(self.signals, "speech_epoch", 0) != turn:
+        if _cut_off(self):
             return
         clean_chunk = self.clean_for_voice(text_chunk)
         if clean_chunk:
