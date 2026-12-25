@@ -36,6 +36,6 @@ The holiday update: a snowy theme, a new wake-up screen, and a Home page that ke
 
 - YouTube sign-in uses your own Google client, and Twitch needs a free Client ID. [Set it up](../home-channels.md).
 - With reduced motion on, the wake-up screen is one still picture and the snow holds still.
-- The desktop Island gets the new theme when you rebuild it.
+- The desktop Island gets the new theme too: Lumi rebuilds it herself the next time she starts, if you built it on this PC.
 
 Full list: [CHANGELOG.md](../../CHANGELOG.md). The story behind it: [dev log](https://stevejaman.github.io/lumi-ai/devlog/).
