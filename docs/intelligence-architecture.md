@@ -28,7 +28,7 @@ Neither the model alone nor the prompt alone fixed it: both were needed.
 | Each sister's own view | Her card, her memories, her mood about the other, and the talk as real turns: her lines are hers, everyone else's arrive with a name | `modules/conversation.py` |
 | One voice model | `gemma4:12b-it-qat` answers for either sister, one line at a time, from that sister's view only | LUMI.md `## Model Roster` |
 | What's going on | Game, screen, music and other events with source, time and expiry | `modules/perception.py` |
-| Memory question check | Looks up in code whether anything she knows is about what you ask, before she answers | `conversation.recall_note`, `reply_check.blank`, `modules/provenance.py` |
+| Memory look-up | Checks what your message needs her to know against what she does know, before she answers | `conversation.look_up`; without a call: `conversation.recall_note`, `modules/provenance.py` |
 | Last check | Word-for-word repeats, copies, claims nobody made, subjects you dropped, cut-off lines | `duo._checked`, `modules/reply_check.py` |
 
 **One model, two separate minds.** Both sisters use the same weights, because two models don't fit on an 11 GB card beside
@@ -42,7 +42,8 @@ models that can talk.
 ## One line, start to finish
 
 1. The floor picks a speaker, or silence.
-2. Her view is built: card, what she knows, then the last 40 lines as turns.
+2. Her view is built: card, what she knows, then the last 40 lines as turns. If you just spoke, what your message needs is looked up,
+   and a hard question is worked out.
 3. At most a few short notes go on the end, only with a reason: something just happened, it's time for another subject, you
    asked what she remembers, lines are getting long.
 4. The model writes one line.
@@ -52,8 +53,21 @@ models that can talk.
 
 ## Memory
 
-A question about the past is recognised in code (`reply_check.RECALL`). Code then compares its content words with her
-memories, her notes and what *you* said:
+When your message could depend on what she knows (`conversation.wants_look`), a short call nobody hears checks it first. It gets her
+memories, the chat and your message, and answers three lines: what the message needs, which facts say something about that, and
+one word: known, partly, missing, not so, a story, or nothing to check. Code reads that (`conversation.looked`), throws out your own
+newest message as proof, and gives her one note:
+
+| Result | She's told |
+|---|---|
+| Known | these facts, and to add nothing |
+| Partly | what she knows, and that she doesn't remember the rest |
+| Missing | that she doesn't know, that nothing she or her sister said about it counts, and not to go along with it |
+| Not so | which fact says otherwise, and to say that first |
+| Story, or nothing to check | nothing: she just answers |
+
+It takes about a second. It's skipped beside a game, where it would take seven, and if it fails. Then these patterns, which also
+decide what gets looked up, do the job in code:
 
 - **Nothing matches:** she's told she doesn't know, not what happened and not whether it happened.
 - **A memory matches:** she's given those lines and told that is all she knows about it.
@@ -73,10 +87,18 @@ The check on her answer had a fault of its own: it held back *right* answers. If
 to learn the cello, her correct answer counted as made up, and the second try denied it. It now looks only at what her
 answer adds.
 
+## Hard questions
+
+`router.to_work_out` recognises a question with one right answer that has to be worked out. The model first solves it in short
+notes, in a call of its own that is never shown or spoken (`conversation.work_out`), then answers in her voice with those notes
+in front of her. It takes about 4 seconds more. Weekdays of dates come from the calendar. This replaced a second, larger model
+(`qwen3:14b`) that took 20 to 90 seconds and pushed everything else off the graphics card. Pressing Stop ends it at once.
+
 ## Hard moments and whose life it is
 
 - After something painful ("I failed my exam", a death, a breakup) there is a quiet period of two minutes: no new subject, no
-  game news, at most four lines before they leave room for you, and a note that this isn't a moment for jokes or digs. The
+  game news, at most four lines before they leave room for you, and a note that this isn't a moment for jokes or digs. The same
+  goes when you tell one of them something in earnest ("Lux, that really hurt"): she's asked to own up. The
   words that count as painful are a fixed list (`director.PAINFUL`), so unusual wording can miss.
 - What happens in your game happened to you. For the few lines after a reaction, each sister is reminded of that.
 
@@ -102,3 +124,6 @@ one for every model. Changing the model on the Models page or in LUMI.md works a
 | A private plan ("what's on your mind") for each sister | Lines became about the plan |
 | Several drafts, keep the best | Already lost its blind comparison in 1.10.1; not repeated |
 | Asking for a longer reply when one is short | Produced the purple endings |
+| `gemma4:26b-a4b-it-qat` | Talks no better than the 12B, and fills the card on its own |
+| Deciding what to look up by word patterns alone | Went along with 5 of 60 false claims in the first sealed test |
+| Gemma's own thinking mode for hard questions | Minutes on some sums, still wrong |

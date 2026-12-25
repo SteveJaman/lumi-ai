@@ -529,18 +529,22 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
     recall = conversation.recall_note(asked, known, history, host) if after < 2 else ""
     if recall and after == 1 and lines[-1]["by"] != me:          # told the same twice, they take turns saying "I don't know"
         recall = conversation.AFTER_HER.format(host=host, other=other)
+    elif after == 1 and lines[-1]["by"] != me:
+        recall = conversation.ALREADY.format(host=host, other=other)
+    theirs = conversation.THEIRS.format(host=host, other=other, me=me) \
+        if lines and lines[-1]["by"] == other and "?" in lines[-1]["text"] and 1 <= after <= 5 else ""
     short = "" if turn == room_manager.MONOLOGUE or target == "User" or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
                                                               "\n\n".join(x for x in extra if x))},
-            *conversation.turns(lines, me, [x for x in (note, recall, _around(host, other, move), short) if x])]
+            *conversation.turns(lines, me, [x for x in (note, recall, theirs, _around(host, other, move), short) if x])]
 
 
 def _around(host: str, other: str, move) -> str:
     """What this moment is about, when she could take it wrong: you're having a hard time, or the last lines were
     about something that happened to you."""
     if director.SCENE.gentle():
-        return conversation.GENTLE.format(host=host)
+        return conversation.GENTLE.format(host=host, other=other)
     if move is not None and move.kind in ("react", "topic"):
         return ""
     text, at = director.SCENE.moment
@@ -597,11 +601,32 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
             "to_user": target == "User" or (move is not None and move.kind in ("callback", "soften"))}
     _thinking(signals, speaker)
     try:
-        if plain and chat_fn is None and target == "User":
+        if plain and chat_fn is None and signals.history and signals.history[-1].get("role") == "user":
+            messages = _looked_up(speaker, signals, model, messages, host)
             messages = _worked_out(signals, model, messages, host)
         return _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent)
     finally:
         _thinking(signals, "")
+
+
+def _looked_up(speaker: str, signals, model: str, messages: list, host: str) -> list:
+    """You just said something that may depend on what she knows: that's looked up first, as in chat."""
+    asked = _last_user_text(signals)
+    history = list(reply_check.readable(list(signals.history)))
+    known = _known(speaker, signals, history)
+    note = conversation.recall_note(asked, known, history, host)
+    if not conversation.wants_look(asked, history, note):
+        return messages
+    from modules.llm_providers import chat_sync
+    epoch, me = getattr(signals, "speech_epoch", 0), NAMES[speaker]
+    before = [{"role": "assistant" if a["by"] == speaker else "user", "content": a["text"] if a["by"] == speaker else f"{_name(a['by'], host)}: {a['text']}"}
+              for a in attributed(history)[:-1]]
+    new = conversation.look_up(model, {"note": note, "asked": asked, "known": known, "history": before, "host": host, "me": me, "other": NAMES[_other(speaker)]},
+                               chat_sync, "5m", conversation.options(), lambda: getattr(signals, "speech_epoch", 0) == epoch)
+    last = messages[-1]
+    text = str(last.get("content") or "")
+    text = text.replace(f"({note})", f"({new})" if new else "").strip() if note and f"({note})" in text else f"{text}\n({new})" if new else text
+    return [*messages[:-1], {**last, "content": text}]
 
 
 def _worked_out(signals, model: str, messages: list, host: str) -> list:

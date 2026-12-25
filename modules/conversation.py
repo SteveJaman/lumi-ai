@@ -52,8 +52,13 @@ EVENT = ("Just now, on {host}'s side: {event}. That's {host}, not you or {other}
          "Say something to {host} about it, and use their name, so {other} doesn't think you mean her.")
 WHOSE = ("The last lines are about something on {host}'s side: {event}. It happened to {host}, not to you and not to {other}. If you say more about it, "
          "say it as somebody who only watched.")
-GENTLE = ("{host} is having a hard time and that's what this is about now. Be on their side, each in your own way. No jokes about it, no bragging, no digs "
-          "at {host}, and don't make it about yourself or about you two. One or two plain sentences.")
+GENTLE = ("{host} is having a hard time, or is telling you two something in earnest, and that's what this is about now. Be on their side, each in your own way. "
+          "If it's about something you did, own up in plain words and leave it there. No jokes, no bragging, no digs at {host} or at {other}, no new subject, and "
+          "don't make it about yourself. One or two plain sentences.")
+ALREADY = ("{other} has just answered {host}. Don't say her point or her advice again in other words. Add something she left out, disagree with her, ask {host} "
+           "something, or say just a few words.")
+THEIRS = ("{other} just asked something. If it's about {host}'s life or how {host} feels, it's for {host} to answer, and none of it happened to you: never answer as if you "
+          "were {host}. You're {me}. Say what you think yourself, or tell {host} you'd like to know that too.")
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
 SHORT = "Keep this one short: a few words, or one plain sentence."
 LONG_LATELY = 24                    # words a line, on average, before she's asked for a short one
@@ -140,7 +145,7 @@ def turns(lines: List[Dict[str, str]], me: str, notes: Optional[List[str]] = Non
     return out
 
 
-FRIEND = "the way you'd say it to a friend (\"I don't remember that\", not \"I have no record\")"
+FRIEND = "in your own style, the way you'd say it to a friend (\"I don't remember that\", \"no idea\", \"that's news to me\"; never \"I have no record\")"
 BLANK = ("{host} is asking whether you remember something, and nothing you know mentions it. So you don't know what happened, or "
          "whether it happened at all; if your sister said it, that's only her word. Say so once, " + FRIEND + ". Don't describe any of it, "
          "not even a feeling about it, and don't guess.")
@@ -230,6 +235,134 @@ def recall_note(asked: str, known: str, history: List[Dict[str, Any]], host: str
     return FOUND.format(host=host, lines="\n".join(lines)) if lines else LOOK.format(host=host)
 
 
+# Whether she can know the answer is looked up first, in a short call nobody hears: word patterns missed "what color was the
+# helicopter?" when only her sister had ever mentioned one.
+_LOOK = re.compile(r"\b(?:was|were|did|had|said|says|told|remember|forgot|forget|happened|again|still|already|my|mine|promised|really|actually|true|"
+                   r"since|we|he|she|they|his|her|their)\b|\b(?:where|who|when|what|how (?:many|old|long|much|often))\b[^.?!]{0,30}\bi\b", re.I)
+_LOOK_PAST = re.compile(r"\b(?:you|i) (?:said|told|promised|swore|mentioned|made|gave|helped|recommended|suggested|sang|called|agreed|forgot)\b|"
+                        r"\bit was you\b|\b(?:wasn'?t|isn'?t|didn'?t|don'?t|haven'?t|weren'?t) (?:it|i|you|we)\b|\bremember\b|\bremind me\b|\bwe (?:went|had|did|watched|played|made|talked|agreed)\b|\bthanks? (?:you )?(?:so much )?for\b", re.I)
+LOOK_UP = """You check the facts before {me} answers {host}. Don't answer {host}. {me} and {other} are sisters, two AIs on {host}'s computer.
+
+What {me} knows, oldest first:
+{known}
+
+The chat so far:
+{chat}
+
+{host}'s newest message, to {me}: "{asked}"
+
+- True are only: that list, and what {host} said earlier. What {me} or {other} said about {host} or about the past proves nothing: they make things up.
+- Something may be there in other words ("borrowed your bike" also says who has it). Work out who "he", "she" or "it" is, then read the whole list for them.
+- When two facts disagree, only the later one is true.
+- {host} telling something new about themselves is news, also when it's about people or things {me} never heard of: nothing to check, unless the list says otherwise ("my aunt gave me a lamp, where should I put it?" needs nothing). The same for asking an opinion, advice, or about {me} now.
+- What {host} asked to forget is gone.
+- STORY is only for pretending on purpose: a role, a game, a tale or a what-if {host} asked for or joined, also when the message just carries on with it. Something told as real, however silly, is checked, and so is anything about {host}'s own life.
+
+Answer in exactly three short lines:
+NEEDS: what {me} would have to know or remember for this, including anything {host} takes for granted about their life, about what {me} did or said, or about the past; "nothing" if nothing
+FOUND: the facts from the list or {host}'s earlier words about that, copied, or the fact that says otherwise; never the newest message itself; "nothing" if there are none
+RESULT: one word: KNOWN (it's all there), PART (only some of it is there), MISSING (it isn't there), WRONG (what {host} takes for granted isn't so by what's there), STORY, or NONE (nothing to check)"""
+LOOKED = {
+    "KNOWN": "{host} needs this: {needs}. You know it: {found}\nSo tell them, plainly and in your own words, and add nothing to it.",
+    "PART": ("{host}'s message needs this: {needs}. All you know of it: {found}\nTell them what you know, and that you don't remember the rest, " + FRIEND +
+             ". Don't describe or guess any of the rest, and don't agree to it."),
+    "MISSING": ("{host}'s message needs this: {needs}. You don't know it: {host} never told you, and you don't remember it. If you or {other} said it in this chat, "
+                "all of that was made up, not only this detail: say so. Say once that you don't know, " + FRIEND + ". Don't describe any of it, don't guess a name or a detail, and don't "
+                "go along with it. (Only if it belongs to a role or a game you're playing with them right now, make it up instead.)"),
+    "WRONG": ("{host}'s message takes something for granted that isn't so. What you know: {found}\nSay that first, lightly and in your own words, and don't go along "
+              "with the rest."),
+}
+
+
+def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> bool:
+    """Could the answer depend on what she knows about you or the past? When in doubt, yes: it costs about a second.
+    Not beside a game, where it would cost seven (docs/performance.md): there the patterns above have to do."""
+    from modules import reply_check, resource_governor
+    if resource_governor.in_game():
+        return False
+    asked = " ".join(str(asked or "").replace("\u2019", "'").split())
+    if not asked or len(asked) > 600:
+        return False
+    if note:
+        return not (reply_check.sisters_past(asked) and re.search(r"past you two share|between you and your sister", note))
+    if _LOOK_PAST.search(asked):
+        return True
+    asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
+    if not asks or reply_check.sisters_past(asked):
+        return False
+    return bool(_LOOK.search(asked) or re.search(r"\b(?:i|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b|\bif you were (?:me|i)\b", asked, re.I))
+
+
+def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str) -> List[Dict[str, Any]]:
+    """history: this chat before the message, as messages; her sister's lines come in as "Lux: ..."."""
+    chat = []
+    for m in history[-12:]:
+        text = " ".join(_TAG.sub(" ", str(m.get("content") or "")).split())[:400]
+        if text and m.get("role") in ("user", "assistant"):
+            who = me if m["role"] == "assistant" else "" if re.match(rf"(?:{re.escape(host)}|{re.escape(other)}): ", text) else host
+            chat.append(f"{who}: {text}" if who else text)
+    told = _BOILER.sub("", _told(known)).strip()
+    told = "\n".join(sorted((x for x in told.splitlines() if x.strip()), key=_age, reverse=True))[-5000:]
+    return [{"role": "user", "content": LOOK_UP.format(me=me, other=other, host=host, known=told or "(nothing)", chat="\n".join(chat) or "(nothing)",
+                                                       asked=asked.replace('"', "'"))}]
+
+
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9']+", str(text or "").lower().replace("\u2019", "'")))
+
+
+def looked(answer: str, host: str, other: str, fallback: str = "", asked: str = "") -> str:
+    """The look-up's three lines as a note for her reply; the older note when it can't be read."""
+    got = {k.upper(): v.strip().strip('"') for k, v in re.findall(r"(?mi)^\W*(needs|found|result)\W*:\s*(.*(?:\n(?!\W*(?:needs|found|result)\W*:).+)*)", answer or "")}
+    m = re.match(r"\W*(KNOWN|PART|MISSING|WRONG|STORY|NONE)\b", got.get("RESULT", ""), re.I)
+    if not m:
+        return fallback
+    result, found = m[1].upper(), " ".join(got.get("FOUND", "").split())
+    if result in ("STORY", "NONE"):
+        return ""
+    # What you say in this very message proves nothing: "you remember I said I'd win on June 5th?" came back as known.
+    parts = [x for x in re.split(r'(?<=[.!?"])[;,]?\s+|;\s*', found) if x.strip()]
+    real = [x for x in parts if not (asked and _words(x) and _words(x) in _words(asked))]
+    if len(real) < len(parts):
+        if not real and result in ("KNOWN", "PART"):
+            return fallback
+        found, result = " ".join(real), "PART" if result == "KNOWN" else result
+    if result == "WRONG" and (not found or re.match(r"\W*(?:nothing|none)\W*$", found, re.I)):
+        found = "it's in your memories above; one of them doesn't fit with this."
+    if result != "MISSING" and (not found or re.match(r"\W*(?:nothing|none)\W*$", found, re.I)):
+        result = "MISSING"
+    return LOOKED[result].format(host=host, other=other, needs=" ".join(got.get("NEEDS", "").split()).rstrip(".") or "something you don't have", found=found)
+
+
+def look_up(model: str, look: Dict[str, Any], chat, keep_alive, opts: Dict[str, Any], go_on=lambda: True) -> str:
+    """The note for this turn from a look-up of its own; the note there was, if it fails."""
+    try:
+        resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"]), think=False,
+                    keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on())
+        return looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
+    except Exception as e:
+        print(f"[Looking it up failed: {type(e).__name__}: {e}]")
+        return look["note"]
+
+
+def first_look(req: Dict[str, Any], chat, go_on=lambda: True) -> None:
+    """Chat: looks up what your message needs and swaps it in for the note she'd have had."""
+    look = req.pop("look", None)
+    if not look:
+        return
+    note = look_up(req["model"], look, chat, req["keep_alive"], req["options"], go_on)
+    out = list(req["messages"])
+    at = next((i for i in range(len(out) - 1, 0, -1) if out[i].get("role") == "system"), None)
+    if at is None:
+        if note:
+            out.insert(max(1, len(out) - 1), {"role": "system", "content": note})
+    else:
+        text = out[at]["content"]
+        text = text.replace(look["note"], note) if look["note"] else f"{text}\n\n{note}".strip()
+        out[at] = {**out[at], "content": text}
+    req["messages"] = out
+
+
 def wordy(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
     """Their last lines are getting long: left alone, each answers a long line with a longer one."""
     last = [len(x["text"].split()) for x in lines if x["by"] in names][-n:]
@@ -261,9 +394,9 @@ def event_note(event: str, host: str, other: str, second: bool = False) -> str:
 # ── one of them answering you (modules/prompter.py, chat mode) ──
 CHAT = """How you talk: like a person who knows {host}. Short, plain and specific: one or two sentences, more only when they ask for a story, an explanation or your past. Say what you mean in ordinary words instead of dressing it up in comparisons. Swear if you feel like it. You don't have to be clever, sum things up or end on a question.
 
-Listen to what {host} actually said and answer that. When it's serious or they're having a hard time, be kind and plain, and leave the teasing. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
+Listen to what {host} actually said and answer that. When it's serious or they're having a hard time, be kind and plain, and leave the teasing. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
 
-What you know about {host} and what you two have done: only what's in this conversation and in the notes before their newest message. If something isn't there, you don't know it: say so in your own way. Don't guess, and don't play along as if you remembered. If they say you did or said something that isn't there, say you don't remember it that way. If two things you know disagree, the newer one counts.
+What you know about {host} and what you two have done: only what's in this conversation and in the notes before their newest message. If something isn't there, you don't know it: say so in your own way. Don't guess, and don't play along as if you remembered. If they say you did or said something that isn't there, say you don't remember it that way. If two things you know disagree, the newer one counts. A story, a game or a role is different: when {host} starts one, play along and make it up.
 You're a program and {host} is a human you can't see; don't assume he or she. Here you can only talk: never act as if you were eating, playing, watching or looking something up, and never claim you did.
 
 Write only what you say out loud: no lists, no markdown, no actions, no emoji, no name in front."""

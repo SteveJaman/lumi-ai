@@ -117,6 +117,10 @@ class SpeculativeRun:
             if self.cancel.is_set():
                 return
             from modules import conversation
+            if req.get("look"):
+                conversation.first_look(req, chat, lambda: not self.cancel.is_set())
+                if self.cancel.is_set():
+                    return
             if req["think"] and conversation.plain(req["model"]):
                 from constants import HOST
                 conversation.work_out(req, chat, getattr(HOST, "name", "the user"), lambda: not self.cancel.is_set())

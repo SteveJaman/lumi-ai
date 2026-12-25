@@ -46,6 +46,21 @@ Resident memory counts pages shared between processes once per process, so the t
 
 ## In a game
 
+**v1.10.2, `gemma4:12b-it-qat`** (Master Duel being played, uncapped at 200 to 250 fps, 25 December 2026, three rounds each). Lumi
+keeps 70% of the model's layers on the card during a game, as before:
+
+| | Game alone | While she reads 1,500 tokens | While she writes | First word | Writing speed |
+|---|---|---|---|---|---|
+| `gemma4:12b-it-qat`, 34 of 49 layers | 246 fps, slowest 1% 71 | 156, 42 | 134, 31 | 3.0 s | 8.3 tokens/s |
+| `gemma4:12b-it-qat`, 20 layers | 208, 92 | 152, 52 | 129, 44 | 3.6 s | 5.4 tokens/s |
+| `qwen2.5:7b-instruct` (1.10.1), 20 of 29 layers | 225, 72 | 145, 41 | 146, 34 | 1.7 s | 14.7 tokens/s |
+
+The game loses about as much as with the old model. She is slower: a 30-token reply takes about 4 s to write instead of 2 s, and
+the first word comes later when the whole conversation has to be read. That's why the memory look-up (about 60 tokens) is skipped
+beside a game. A game that fills the card wasn't tested.
+
+### Earlier measurements
+
 Yu-Gi-Oh! Master Duel, full screen at 144 Hz, while it was being played, in recordings of about 18 seconds (22 with a
 reply), taken with Lumi open, then closed, then open again. Frame times come from Windows' own graphics trace.
 

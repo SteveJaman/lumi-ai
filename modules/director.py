@@ -171,7 +171,11 @@ PAINFUL = re.compile(
     r"\b(?:died|dead|passed away|funeral|cancer|hospital|diagnos\w+|miscarr\w+|suicid\w+|cr(?:y|ied|ying)|dumped|br(?:oke|eaking|oken) up|divorc\w+|"
     r"(?:got|was|been|getting) fired|laid off|lost my|yelled at me|panic(?:king)?|anxi\w+|depress\w+|hopeless|worthless|lonely|so alone|"
     r"(?:rough|awful|terrible|horrible|worst|bad|shit\w*|hard) (?:day|week|night|news|time)|hate myself|scared|can't (?:cope|do this|take (?:it|this))|overwhelmed|"
-    r"stressed|feel(?:ing)? (?:\w+ )?(?:stupid|sad|empty|awful|terrible|down|like (?:crap|shit|a failure))|failed my|heartbroken|miss (?:him|her|them) so)\b", re.I)
+    r"stressed|feel(?:ing)? (?:\w+ )?(?:stupid|sad|empty|awful|terrible|down|like (?:crap|shit|a failure))|failed my|heartbroken|miss (?:him|her|them) so|"
+    r"(?:gonna|going to|really|already|will|i'll) (?:\w+ )?miss (?:him|her|them)|"
+    # ...or you mean it, and it's about them
+    r"i'm (?:being )?serious|i mean it|not (?:kidding|joking)|(?:wasn't|isn't|not|stop being) funny|that (?:really )?hurt|you embarrassed|hurt my feelings|"
+    r"please (?:don't|stop))\b", re.I)
 GENTLE_S, GENTLE_LINES = 120.0, 4
 
 

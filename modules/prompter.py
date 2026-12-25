@@ -2467,6 +2467,7 @@ class Prompter:
         # cuts off is dropped.
         long_ok = bool(_LONG_ASK.search(latest_user_text or "")) or getattr(self, "_backstory_now", False)
         from modules import shadow as _shadow
+        look = None
         if plain:
             more = ""
             if _shadow.duo_on():
@@ -2480,6 +2481,11 @@ class Prompter:
                     more += "\n" + room_manager.HUSH_TEXT.format(host=_host_name())
             recall = conversation.recall_note(latest_user_text, notes, [m for m in messages if m["role"] != "system"], _host_name(),
                                               _about_you(latest_user_text))
+            earlier = [m for m in messages if m["role"] != "system"][:-1]
+            if not think_flag and conversation.wants_look(latest_user_text, earlier, recall):
+                me = "Lux" if _shadow.active() else "Lumi"
+                look = {"note": recall, "asked": latest_user_text, "known": notes, "history": earlier, "host": _host_name(),
+                        "me": me, "other": "Lumi" if me == "Lux" else "Lux"}
             more = "\n".join(x for x in (more, recall) if x)
             now = _get_local_now()
             notes = conversation.chat_notes(notes, now.strftime("It's %A, %B %d, %Y, %I:%M %p."), more)
@@ -2527,7 +2533,7 @@ class Prompter:
         if plain:
             options = {**conversation.OPTIONS, "num_predict": reply_cap, "num_ctx": options["num_ctx"]}
         return {"model": model, "label": label, "think": think_flag, "keep_alive": keep_alive,
-                "messages": messages, "options": options, "reply_cap": reply_cap,
+                "messages": messages, "options": options, "reply_cap": reply_cap, **({"look": look} if look else {}),
                 "max_sentences": None if long_ok else CASUAL_SENTENCES, "tier": tier}
 
     def _casual_model(self):
@@ -2759,6 +2765,10 @@ class Prompter:
         asked for once more (not on that second call). An old answer word for word may be
         asked for again twice (req["tries"])."""
         loop = asyncio.get_running_loop()
+        if req.get("look"):
+            await loop.run_in_executor(None, conversation.first_look, req, chat_sync, lambda: not _cut_off(self))
+            if _cut_off(self):
+                return "..."
         if req["think"] and conversation.plain(req["model"]):
             print(f"{GRAY}Working it out...{RESET}")
             await loop.run_in_executor(None, conversation.work_out, req, chat_sync, _host_name(), lambda: not _cut_off(self))

@@ -39,6 +39,17 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.10.2
+
+Not released yet.
+
+- **A real conversation.** Lumi and Lux answer each other in plain words, stay on the subject, and sound like two different people.
+- **Honest about the past.** Ask about something you never told them, and they say they don't know, even when you or a sister insists.
+- **Hard questions get thought about.** Sums, dates, riddles and code are worked out for a few seconds before she answers.
+- **Kinder at the right moment.** After bad news they drop the jokes and the game chatter.
+- It needs a new model: `ollama pull gemma4:12b-it-qat` (about 7 GB, for cards with 10 GB or more).
+  [Release notes](docs/releases/RELEASE_NOTES_v1.10.2.md) · [What was tested](docs/quality-review-1.10.2.md)
+
 ### New in 1.10.1
 
 On `main` now; installed copies get it with the next release.

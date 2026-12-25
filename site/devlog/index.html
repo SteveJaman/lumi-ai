@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dev log: Project Lumi</title>
-<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.1, better listeners.">
+<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.2, a real conversation.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/devlog/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi dev log">
@@ -43,6 +43,27 @@
     <div class="wrap log">
       <h1 id="d-title">Dev log</h1>
       <p class="lead">What changed in each release, and why.</p>
+
+      <article class="entry" id="v1.10.2">
+        <h2>1.10.2: A real conversation <time datetime="2026-12-25">December 25, 2026</time></h2>
+        <p class="sum">Same sisters, new brain. Lumi and Lux now follow what the other one says, and what you say.</p>
+
+        <h3>They kept missing each other</h3>
+        <p>In 1.10.1 about a quarter of what the sisters said to each other was a bit off. We had stacked rule on rule to catch bad lines, and the rules had become most of what the model read. So we threw that prompt away. Now each sister gets a short description of who she is, what she knows, and the conversation itself.</p>
+
+        <h3>One stronger model</h3>
+        <p>We tried seven models. Google's Gemma 4 12B, in a small version that fits on an 11 GB card, was the first that could hold a conversation, but only with the shorter prompt. It does the chat, the sisters' talk and the hard questions, so nothing has to be swapped in and out.</p>
+
+        <h3>"I don't remember that"</h3>
+        <p>Tell the old Lumi she'd promised to remind you about the dentist and she'd often play along. Now she looks first. If she never heard it, she says so, even when you insist or her sister swears it's true.</p>
+
+        <h3>Thinking before talking</h3>
+        <p>Ask for a sum, a date or a riddle and she takes a few seconds to work it out before she answers. She used to blurt out a guess.</p>
+
+        <h3>Reading the room</h3>
+        <p>Tell them something painful and the jokes and the game talk stop for a while.</p>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.10.2.md" rel="noopener">Release notes</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/quality-review-1.10.2.md" rel="noopener">what was tested</a>.</p>
+      </article>
 
       <article class="entry" id="v1.10.1">
         <h2>1.10.1: Better listeners <time datetime="2026-12-25">December 25, 2026</time></h2>

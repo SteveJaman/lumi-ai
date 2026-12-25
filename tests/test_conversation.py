@@ -286,7 +286,7 @@ def test_she_knows_whose_game_it_is_and_when_to_be_kind(sig, monkeypatch):
     assert duo._around("Sam", "Lumi", None) == ""
     director.SCENE.note("user", "I failed my chemistry exam today.")
     sig.history = [said("Sam", "I failed my chemistry exam today.")]
-    assert C.GENTLE.format(host="Sam") in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+    assert C.GENTLE.format(host="Sam", other="Lumi") in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
 
 
 @pytest.mark.parametrize("ask", ["Lumi, what happens to the dragon next?", "And how does it end?", "What's my next move in chess after e4?",
@@ -346,3 +346,78 @@ def test_weekdays_come_from_the_calendar():
     assert quick_math.weekdays("31 February 2020, or may be 5 in 2020") == ""
     asks = C.work_request([{"role": "system", "content": "CARD"}, {"role": "user", "content": "Which weekday was 1 January 2000?"}], "Sam")
     assert "From the calendar: 1 January 2000 is a Saturday." in asks[0]["content"]
+
+
+@pytest.mark.parametrize("asked, look", [
+    ("what color was the helicopter lol", True), ("since my roommate hates noise, what time should I stop?", True),
+    ("I told you I'm nearly fluent already, right?", True), ("he says he still has something of mine. what is it?", True),
+    ("seriously, did that happen or did you make it up?", True), ("can i have the salmon?", True), ("tell me what I said I want to do", True),
+    ("I got the job!", False), ("bored. entertain me", False), ("What do you think of jazz?", False), ("ok goodnight", False)])
+def test_what_gets_looked_up(asked, look):
+    assert C.wants_look(asked, []) is look
+
+
+def test_the_look_up_decides_what_she_is_told():
+    was = "OLD NOTE"
+    note = C.looked("NEEDS: the colour of the helicopter that rescued Sam\nFOUND: nothing\nRESULT: MISSING", "Sam", "Lux", was)
+    assert "helicopter" in note and "made up" in note and "You don't know it" in note
+    assert "a tent" in C.looked("NEEDS: what John has\nFOUND: John borrowed a tent\nRESULT: KNOWN", "Sam", "Lux", was)
+    assert "isn't so" in C.looked("**NEEDS:** a roommate\n**FOUND:** Sam lives alone\n**RESULT:** WRONG", "Sam", "Lux", was)
+    assert C.looked("NEEDS: x\nFOUND: nothing\nRESULT: KNOWN", "Sam", "Lux", was) == C.looked("NEEDS: x\nFOUND: none\nRESULT: MISSING", "Sam", "Lux", was)
+    assert C.looked("NEEDS: nothing\nFOUND: nothing\nRESULT: NONE", "Sam", "Lux", was) == ""
+    assert C.looked("I think so", "Sam", "Lux", was) == was
+    asked = "you remember I said I'd win the race on June 5th?"         # your own question came back as proof of itself
+    note = C.looked(f'NEEDS: the race\nFOUND: "Sam is training for a race."; "{asked}"\nRESULT: KNOWN', "Sam", "Lux", was, asked)
+    assert "All you know of it" in note and "June" not in note and "training for a race" in note
+    assert C.looked(f'NEEDS: the race\nFOUND: "{asked}"\nRESULT: KNOWN', "Sam", "Lux", was, asked) == was
+
+
+def test_the_look_up_replaces_the_note_and_survives_a_failure():
+    look = {"note": "OLD NOTE", "asked": "Who was it for?", "known": "", "history": [{"role": "user", "content": "hi"}], "host": "Sam", "me": "Lumi", "other": "Lux"}
+    base = {"model": PLAIN, "keep_alive": "5m", "options": {}, "messages": [{"role": "system", "content": "CARD"}, {"role": "system", "content": "NOTES\n\nOLD NOTE"},
+                                                                          {"role": "user", "content": "Who was it for?"}]}
+    seen = []
+
+    def chat(model, messages, **kw):
+        seen.append(messages[0]["content"])
+        return types.SimpleNamespace(content="NEEDS: who it was for\nFOUND: nothing\nRESULT: MISSING")
+    req = {**base, "look": dict(look)}
+    C.first_look(req, chat)
+    assert "OLD NOTE" not in req["messages"][1]["content"] and "who it was for" in req["messages"][1]["content"] and "Sam: hi" in seen[0]
+    assert base["messages"][1]["content"] == "NOTES\n\nOLD NOTE" and "look" not in req
+
+    def broken(*a, **k):
+        raise OSError("no")
+    req = {**base, "look": dict(look)}
+    C.first_look(req, broken)
+    assert "OLD NOTE" in req["messages"][1]["content"]
+
+
+def test_the_second_sister_doesnt_repeat_the_first(sig):
+    sig.history = [said("Sam", "My plant is dying."), said("Lumi", "Give it less water.")]
+    assert "Lumi has just answered Sam" in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+
+
+@pytest.mark.parametrize("text", ["I'm really gonna miss him", "Lux, that really hurt", "I'm serious, stop interrupting me", "that wasn't funny"])
+def test_serious_moments_are_noticed(text):
+    from modules import director
+    assert director.PAINFUL.search(text)
+
+
+def test_no_extra_call_beside_a_game(monkeypatch):
+    import constants
+    monkeypatch.setattr(constants, "GAMING_MODE", True)
+    assert C.wants_look("Who was the party for?", [], "NOTE") is False
+
+
+def test_a_contradiction_without_a_quote_is_still_one():
+    note = C.looked("NEEDS: a roommate\nFOUND: nothing\nRESULT: WRONG", "Sam", "Lux", "OLD")
+    assert "isn't so" in note and "memories above" in note
+
+
+def test_a_question_for_you_isnt_answered_by_her_sister(sig):
+    """In a practice talk Lux asked Sam why they were stressed and Lumi said "I just don't want to let them down"."""
+    sig.history = [said("Sam", "I'm nervous about dinner."), said("Lux", "What's actually making you so stressed about it?")]
+    assert "never answer as if you were Sam" in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+    sig.history = [said("Lumi", "Rain is nice."), said("Lux", "Why do you like rain?")]                 # nothing of yours in it
+    assert "never answer" not in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]

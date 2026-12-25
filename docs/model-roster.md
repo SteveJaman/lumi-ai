@@ -67,7 +67,7 @@ each) are kept on disk only while the vision model reads them (`data/tasks/disco
 |---|---|---|
 | low | no thinking pass; REASONING stays on the Mouth | read at 1024 px, short report |
 | medium (default) | the usual routing above | read at 1600 px |
-| high | REASONING and photo turns go to the Professor with thinking on | read at 2048 px, longest report |
+| high | REASONING and photo turns go to the Professor, who works them out first | read at 2048 px, longest report |
 
 Small talk is the same at every level. Change it with the 🧠 chip in the web chat (also from
 the phone; `GET`/`POST /api/thinking`), `!think low|medium|high` in the chat, or `!think` /

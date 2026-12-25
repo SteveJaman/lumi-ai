@@ -9,6 +9,8 @@ Lumi and Lux talk like two people in a room now, not two chatbots taking turns.
 It needs one new model, about 7 GB: `ollama pull gemma4:12b-it-qat`. Until it's there, Lumi keeps the models and the prompt
 she had in 1.10.1, so nothing breaks, but nothing improves either.
 
+Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../model-roster.md#vram-11-gb) bring that under 3 GB.
+
 ## Lumi and Lux
 
 - **They stay on the subject.** They answer what was just said, in plain words, and disagree without turning it into riddles.
@@ -18,11 +20,14 @@ she had in 1.10.1, so nothing breaks, but nothing improves either.
   they leave you room to answer.
 - **They know whose life it is.** What happens in your game happened to you, not to one of them.
 - **Quieter when there's nothing to say.** Fewer lines are written and thrown away.
+- **Hard questions get thought about.** Sums, dates, riddles and "what does this code print" are worked out quietly for a few
+  seconds before she answers. Most of them used to get a quick guess.
 
 ## Memory
 
 - Ask about something you never told them, and they say they don't know. This also works when you take it for granted
   ("thanks for helping me pick that jacket"), when the name is only similar, or when one sister claims it.
+- She finds things you told her even when you ask in other words.
 - When two memories disagree, the newer one counts.
 - A right answer about something you had said a minute ago is no longer thrown away and denied.
 - Saving to shared memory still asks you first.
@@ -35,6 +40,8 @@ she had in 1.10.1, so nothing breaks, but nothing improves either.
 ## Known limitations
 
 - They still make mistakes, just fewer. The measured numbers are in the [evaluation](../intelligence-evaluation-1.10.2.md).
+- Questions about you take about a second longer, because she looks first. Beside a game she skips that and is easier to fool.
+- Beside a game she writes about half as fast as before.
 - Painful news is recognised by a list of words, so unusual wording can be missed.
 - Both sisters use the same model, one line at a time. Two models don't fit on an 11 GB card.
 - A Raspberry Pi can't run this model at talking speed. It keeps the small model of Lite Mode.
