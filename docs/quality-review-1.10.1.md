@@ -85,7 +85,8 @@ messages. Stopping a reply now ends the whole reply and any follow-on line in Du
   "you didn't buy anything" instead of "I don't know". An answer with only a word or two of detail can slip through
 - PC control, live: asked in the Island's chat, she opened Notepad, but the text came out garbled ("Beach eeeeeeeee"), and she
   gave up. Cause: letters were sent faster than an app that just opened can read them. In a freshly opened Notepad the old
-  code garbled 3 of 3 runs; the fixed typing was right in 8 of 8. The whole request wasn't run again after the fix
+  code garbled 3 of 3 runs; the fixed typing was right in 8 of 8. Asked again after the fix, she wrote the
+  whole five-item list correctly and asked before saving over the file; the test was stopped there
 - Agent controls, live in the Island: a background lookup was started, paused (it stayed paused), resumed and finished with an
   answer from a page it opened; a second was cancelled mid-search. Take over and approval cards weren't tried
 - Final full test suite: 4,454 passed, 4 skipped, 0 failed. (Fewer than 4,478 because the job tracker and its tests were removed.)
@@ -139,7 +140,7 @@ Lumi not answering for six seconds, phone and landscape.
 | Seasonal looks | Christmas finished, eleven others planned | Unchanged | Partial: only Christmas shows; no seasonal wake-up screen |
 | Pages, phone, light themes | No headings, unnamed fields, small buttons, two weak status colours | Fixed | Good (measured in one browser engine) |
 | Watch, Steam, Holodex, alerts | Each broadcast announced once; quiet after a restart | Steam, YouTube and Twitch read live | Good for those reads. Their signed-in web pages weren't opened; Holodex and alerts rest on tests and code review |
-| Claude and Codex, PC control, agents | Tests and approval rules | Codex sync and Claude following run live | Codex sync good (live). Claude writing not tested. PC control typing fixed; the full request not repeated. Agent start, pause, resume and cancel good (live) |
+| Claude and Codex, PC control, agents | Tests and approval rules | Codex sync and Claude following run live | Codex sync good (live). Claude writing not tested. PC control wrote the list correctly after a typing fix (live). Agent start, pause, resume and cancel good (live) |
 | Island | An outdated tab name; an error on the Claude tab | Renamed Office; error fixed; rebuilt | Good (seen working live) |
 | Security and privacy | Host-only routes, approvals, no secrets in the repository | Unchanged | Good (route list and secret scan read again). No outside review |
 
@@ -151,7 +152,7 @@ Lumi not answering for six seconds, phone and landscape.
 - A listening test by a person with real speakers and a microphone.
 - The signed-in web pages, and Claude writing from Lumi's own conversation.
 - Checks on a real iPhone (safe areas, on-screen keyboard) and with a real screen reader.
-- A whole PC control request after the typing fix, taking over an agent's browser, and answering an approval card.
+- PC control in apps other than Notepad, taking over an agent's browser, and answering an approval card.
 - `web/art/launch-minecraft.webp`, `launch-office.webp` and `tile-minecraft.webp` aren't used by any page. They're kept
   because no other copy was found.
 - The Island keeps its own version number (1.3.0).

@@ -314,3 +314,5 @@ Everything else here is architectural.
 * **Needs socket.io from its CDN** (or `npm install` in `web\vendor`), like the web app.
 * **Real OBS not tested here.** The screenshots come from headless Chromium; check the three
   sources once in OBS (see [obs-overlay.md](obs-overlay.md)).
+- Stopping PC control while an approval card is open leaves the card on screen until it times out. Pressing Approve then does
+  nothing.
