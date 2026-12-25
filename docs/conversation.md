@@ -80,8 +80,9 @@ when you've just spoken or when she wants to bring something up, so they don't c
 | Control | Where |
 |---|---|
 | How often they start by themselves: off, low, normal, high | the **Duo** menu above the chat, `!duo initiative low` |
-| How long "Let them talk" runs: 1 to 180 minutes | the same menu, `!duo 30m <topic>` |
-| Stop | the same menu, `!duo stop`, or just talk |
+| How long "Pick a topic" runs: 1 to 180 minutes | the same menu, `!duo 30m <topic>` |
+| Whether they talk to each other at all | the **Talk to each other** switch in the chat, `!duo off` / `!duo on` |
+| Stop this talk (they may start again later) | the same menu, `!duo stop`, or just talk |
 | No unprompted talk at all | `LUMI_DUO_STREAM=0` |
 
 Settings are in `data/tasks/duo_settings.json`. `scripts/duo_eval.py --minutes 5` runs a test talk with a stand-in voice

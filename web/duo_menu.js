@@ -1,4 +1,5 @@
-// The chat's "Let them talk" menu: Lumi and Lux on their own (modules/duo.py, POST /api/stage/duo).
+// The chat's "Pick a topic" menu: Lumi and Lux on their own (modules/duo.py, POST /api/stage/duo).
+// The "Talk to each other" switch: off ends their talk now and they only answer you, until it's on again.
 // Start them on a topic for a while, stop them, and choose how often they speak up by themselves.
 
 const LEVELS = [
@@ -9,7 +10,7 @@ const LEVELS = [
 ];
 const MINUTES = [5, 10, 20, 30, 60, 120];
 
-export function mountDuoMenu({ button, input, api, note }) {
+export function mountDuoMenu({ button, toggle, input, api, note }) {
   const bar = button.parentElement;
   let state = null;
   let endsAt = 0;
@@ -39,16 +40,25 @@ export function mountDuoMenu({ button, input, api, note }) {
     menu.topic.focus();
   };
 
+  function drawToggle() {
+    const on = !state || state.talk !== false;
+    toggle.setAttribute('aria-checked', String(on));
+    toggle.title = on ? 'On: they talk to each other. Click to stop them.' : 'Off: they only answer you. Click to let them talk.';
+    button.classList.toggle('is-off', !on);        // nothing to start while it's off
+    if (!on) close();
+  }
+
   function label() {
     if (!button.isConnected) { clearInterval(timer); timer = 0; return; }
     const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-    button.textContent = live() ? `Stop them (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})` : 'Let them talk';
+    button.textContent = live() ? `Stop them (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})` : 'Pick a topic';
     if (!live() && timer) { clearInterval(timer); timer = 0; }
   }
 
   function update(duo) {
     if (!duo) return;
     state = duo;
+    drawToggle();
     endsAt = duo.session ? Date.now() + duo.left_s * 1000 : 0;
     if (document.activeElement !== menu.initiative) menu.initiative.value = duo.initiative;
     if (menu.hidden) {
@@ -72,6 +82,13 @@ export function mountDuoMenu({ button, input, api, note }) {
     }
   }
 
+  toggle.addEventListener('click', async () => {
+    const on = toggle.getAttribute('aria-checked') !== 'true';
+    toggle.setAttribute('aria-checked', String(on));      // at once; put back if it didn't work
+    toggle.disabled = true;
+    if (!await send({ talk: on })) drawToggle();
+    toggle.disabled = false;
+  });
   button.addEventListener('click', () => {
     if (live()) send({ stop: true });
     else if (menu.hidden) open(); else close();
@@ -90,5 +107,12 @@ export function mountDuoMenu({ button, input, api, note }) {
     if (!bar.isConnected) { document.removeEventListener('pointerdown', away); return; }
     if (!menu.hidden && !bar.contains(e.target)) close();
   });
-  return { update, close };
+  // Changed somewhere else (`!duo off`, another tab): the status tick says so.
+  const follow = (talk) => {
+    if (!state || typeof talk !== 'boolean' || talk === state.talk || toggle.disabled) return;
+    state.talk = talk;
+    if (!talk) { endsAt = 0; label(); }
+    drawToggle();
+  };
+  return { update, close, follow };
 }

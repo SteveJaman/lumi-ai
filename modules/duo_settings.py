@@ -1,7 +1,8 @@
 """How much Lumi and Lux talk on their own, and for how long (the chat's Duo menu, `!duo ...`).
 
+`talk`         the chat's "Talk to each other" switch. Off: they only answer you, whatever `initiative` says.
 `initiative`   off: only when you talk to them; low; normal; high: they start more and carry on longer.
-`minutes`      how long "Let them talk" runs (1-180). You can join or stop them at any point.
+`minutes`      how long "Pick a topic" runs (1-180). You can join or stop them at any point.
 
 Kept in data/tasks/duo_settings.json. LUMI_DUO_STREAM=0 forces initiative off.
 """
@@ -16,7 +17,7 @@ from typing import Any, Dict, NamedTuple
 from constants import DATA_ROOT
 
 PATH = os.path.join(DATA_ROOT, "tasks", "duo_settings.json")
-DEFAULTS = {"initiative": "normal", "minutes": 10}
+DEFAULTS = {"initiative": "normal", "minutes": 10, "talk": True}
 MAX_MINUTES = 180
 
 
@@ -42,13 +43,15 @@ def load() -> Dict[str, Any]:
     if isinstance(raw, dict):
         if raw.get("initiative") in LEVELS:
             out["initiative"] = raw["initiative"]
+        if isinstance(raw.get("talk"), bool):
+            out["talk"] = raw["talk"]
         if isinstance(raw.get("minutes"), int) and not isinstance(raw["minutes"], bool):
             out["minutes"] = max(1, min(MAX_MINUTES, raw["minutes"]))
     return out
 
 
 def save(**change: Any) -> Dict[str, Any]:
-    """Change one or both; ValueError on anything else."""
+    """Change any of them; ValueError on anything else."""
     with _lock:
         cur = load()
         for k, v in change.items():
@@ -56,6 +59,10 @@ def save(**change: Any) -> Dict[str, Any]:
                 cur[k] = v
             elif k == "minutes" and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_MINUTES:
                 cur[k] = v
+            elif k == "talk" and isinstance(v, bool):
+                cur[k] = v
+            elif k == "talk":
+                raise ValueError("talk must be true or false.")
             elif k == "initiative":
                 raise ValueError("initiative must be off, low, normal or high.")
             elif k == "minutes":
@@ -68,6 +75,11 @@ def save(**change: Any) -> Dict[str, Any]:
             json.dump(cur, f)
         os.replace(tmp, PATH)
         return cur
+
+
+def talking() -> bool:
+    """May they talk to each other at all?"""
+    return load()["talk"]
 
 
 def level() -> Level:

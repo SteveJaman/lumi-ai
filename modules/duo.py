@@ -8,11 +8,12 @@ groan over the line. Text goes straight from one to the other; nothing is transc
 
 - An exchange: you say something, Lumi answers, Lux joins in if she has something, and they carry on
   for a few lines before it's yours again. After some quiet one of them may start (DuoStream).
-- A session: `!duo <minutes>m <topic>` or "Let them talk" in the chat. They talk on their own until
+- A session: `!duo <minutes>m <topic>` or "Pick a topic" in the chat. They talk on their own until
   the time is up, moving between subjects. Say something whenever you like: they answer and go on.
 - A message naming one of them is hers alone; naming both, they judge who answers (`judge`).
 - Barge-in, typing, `!duo stop`, "stop", Do Not Disturb, Gaming Mode or leaving Duo stops them. The
   chat keeps only what was said out loud (modules/heard.py).
+- "Talk to each other" in the chat (`!duo off` / `!duo on`) is remembered: off, they only answer you.
 - How much they start by themselves is yours to set: `!duo initiative off|low|normal|high`
   (modules/duo_settings.py). LUMI_DUO_STREAM=0 turns everything they start off.
 
@@ -948,6 +949,25 @@ def stop(end_session: bool = False) -> None:
     _start()
 
 
+def set_talking(signals, on: bool) -> str:
+    """The chat's "Talk to each other" switch (`!duo on` / `!duo off`), remembered. Off ends their talk
+    now, mid-line too, and they only answer you until it's on again."""
+    from modules import duo_settings
+    duo_settings.save(talk=on)
+    if on:
+        return "Finally. We're talking again."
+    stop(end_session=True)
+    line, voice = _delivery["last"], getattr(signals, "tts_instance", None)
+    if line is not None and not line.done() and voice is not None:   # a line of theirs, not an answer to you
+        voice.interrupt(source="duo off")
+    return "Okay, we'll stop. We're here when you talk to us."
+
+
+def _may_talk() -> bool:
+    from modules import duo_settings
+    return duo_settings.talking()
+
+
 def _alive(signals, ticket: int, epoch: int, users: int) -> bool:
     return (ticket == _run["n"] and shadow.duo_on() and getattr(signals, "speech_epoch", 0) == epoch
             and _users(signals) <= users and not getattr(signals, "terminate", False))   # shutting down: stop
@@ -1285,6 +1305,8 @@ def after_reply(signals, model: str, reply: str, chat_fn: Optional[Callable] = N
         scene.end()
         if stream_on():
             return False
+    if not _may_talk():
+        return False                               # the switch is off: your answer, and nothing after it
     turns: list = []
     if scene.active():
         scene.note("user", _last_user_text(signals))
@@ -1355,7 +1377,7 @@ def shadow_turn(signals, model: str, chat_fn: Optional[Callable] = None, block: 
         post(signals, "shadow", line, to="User")
         room.note_line("shadow", line, turn)
         room.note_extra()
-        if solo:
+        if solo or not _may_talk():
             return line
         about = re.search(r"\blumi\b", _last_user_text(signals), re.I) is not None
         if stream_on():
@@ -1379,12 +1401,14 @@ _FOR = re.compile(r"^\s*(?:for\s+)?(\d{1,3})\s*(m|min|mins|minutes?|h|hours?)\b[
 
 def banter(signals, model: str, topic: str = "", lines: int = 0,
            chat_fn: Optional[Callable] = None, block: bool = False, minutes: Optional[float] = None) -> str:
-    """!duo [<minutes>m] <topic> / !duo stop / !duo initiative <level>: a session of their own.
+    """!duo [<minutes>m] <topic> / !duo stop / !duo on|off / !duo initiative <level>: a session of their own.
     lines: stop after this many (0: when the time is up)."""
     from modules import duo_settings
     topic = (topic or "").strip()
     low = topic.lower()
-    if low in ("stop", "off"):
+    if low in ("on", "off"):
+        return set_talking(signals, low == "on")
+    if low == "stop":
         stop(end_session=True)
         return "Alright, break it up."
     if low.startswith("initiative"):
@@ -1414,6 +1438,8 @@ def talk(signals, topic: str = "", minutes: Optional[float] = None, model: str =
         return "Lux is switched off on this PC."
     if not shadow.duo_on():
         shadow.set_mode("duo")
+    if not duo_settings.talking():                 # you asked for a talk: that's the switch on again
+        duo_settings.save(talk=True)
     busy = running()              # mid-argument: this one waits for that to stop, then starts
     minutes = max(1, min(duo_settings.MAX_MINUTES, minutes or duo_settings.load()["minutes"]))
     ticket = _start()
@@ -1443,7 +1469,7 @@ def status() -> Dict[str, Any]:
 def _room_free(signals) -> bool:
     """Nobody is speaking, typing or writing, and nothing says to keep quiet."""
     from modules import gaming_mode
-    return (shadow.duo_on() and os.environ.get("LUMI_SHADOW", "1") != "0"
+    return (shadow.duo_on() and os.environ.get("LUMI_SHADOW", "1") != "0" and _may_talk()
             and not running() and not _busy(signals)
             and not getattr(signals, "AI_thinking", False) and not getattr(signals, "human_speaking", False)
             and not getattr(signals, "do_not_disturb", False) and not gaming_mode.is_enabled()

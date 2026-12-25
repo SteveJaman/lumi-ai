@@ -118,11 +118,11 @@ def test_notes_keep_jokes_and_skip_quotes():
 
 
 def test_settings_are_checked_and_scale_the_room(room):
-    assert duo_settings.load() == {"initiative": "normal", "minutes": 10}
+    assert duo_settings.load() == {"initiative": "normal", "minutes": 10, "talk": True}
     duo_settings.save(initiative="high", minutes=45)
-    assert duo_settings.load() == {"initiative": "high", "minutes": 45}
+    assert duo_settings.load() == {"initiative": "high", "minutes": 45, "talk": True}
     assert duo_settings.level().lines > duo_settings.LEVELS["normal"].lines
-    for bad in ({"initiative": "max"}, {"minutes": 0}, {"minutes": True}, {"x": 1}):
+    for bad in ({"initiative": "max"}, {"minutes": 0}, {"minutes": True}, {"talk": 1}, {"x": 1}):
         with pytest.raises(ValueError):
             duo_settings.save(**bad)
 
@@ -208,6 +208,48 @@ def test_initiative_from_the_chat(sig):
     duo.banter(sig, "m", "initiative low")
     assert duo_settings.load()["initiative"] == "low"
     assert "must be" in duo.banter(sig, "m", "initiative loud")
+
+
+def test_the_switch_stops_them_and_they_only_answer_you(sig, monkeypatch):
+    from modules import stage
+    monkeypatch.setitem(stage._refs, "signals", sig)
+    cut = []
+    sig.tts_instance = types.SimpleNamespace(enabled=False, interrupt=lambda source: cut.append(source))
+    monkeypatch.setitem(duo._delivery, "last", types.SimpleNamespace(done=lambda: False))
+    duo_settings.save(initiative="high")
+    director.SCENE.begin(10, "clouds")
+    ticket = duo._run["n"]
+    stage.set_duo({"talk": False})
+    assert cut == ["duo off"] and duo._run["n"] > ticket            # the line on air and the talk behind it
+    assert not duo.status()["session"] and duo.status()["talk"] is False
+    monkeypatch.setitem(duo._delivery, "last", None)
+
+    say = lambda m, on_text=None: types.SimpleNamespace(content="A line.")   # noqa: E731
+    sig.history.append({"role": "user", "content": "hi you two"})
+    before = len(sig.history)
+    assert duo.after_reply(sig, "m", "Hello yourself.", chat_fn=say, roll=0.0, block=True) is False
+    assert not duo.ready_for_dead_air(sig) and not duo.resume_due(sig) and len(sig.history) == before
+    sig.history.append({"role": "user", "content": "Lux, is Lumi right?"})
+    assert duo.shadow_turn(sig, "m", chat_fn=say, block=True)        # she still answers you
+    assert len(sig.history) == before + 2                            # and Lumi doesn't answer her
+
+    stage.set_duo({"talk": True})
+    assert duo_settings.load() == {"initiative": "high", "minutes": 10, "talk": True}
+    with pytest.raises(ValueError):
+        stage.set_duo({"talk": "no"})
+
+
+def test_the_switch_by_command_and_asking_for_a_talk_turns_it_on(sig):
+    duo.banter(sig, "m", "off")
+    assert not duo_settings.talking()
+    duo.banter(sig, "m", "stop")
+    assert not duo_settings.talking()
+    duo.banter(sig, "m", "clouds", lines=1, block=True,
+               chat_fn=lambda m, on_text=None: types.SimpleNamespace(content="Clouds are shy lakes."))
+    assert duo_settings.talking()
+    duo.banter(sig, "m", "off")
+    duo.banter(sig, "m", "on")
+    assert duo_settings.talking()
 
 
 def test_a_made_up_past_is_sent_back(sig):

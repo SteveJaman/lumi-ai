@@ -2,7 +2,7 @@
 Streamer Mode, Karaoke, and the VS Code / game-event connections.
 
 Web: `GET /api/stage`, `POST /api/stage/shadow` {active?, voice?}, `POST /api/stage/duo`
-{start, topic?, minutes?} | {stop} | {initiative?, minutes?}, `POST /api/stage/stream`
+{start, topic?, minutes?} | {stop} | {talk} | {initiative?, minutes?}, `POST /api/stage/stream`
 {on, twitch?, youtube?}, `POST /api/stage/karaoke` {song} or {stop: true}, and multipart
 `POST /api/stage/voice` / `song` (a voice sample; a song to re-sing in it). Host only (not in
 socketIO's remote allowlist), logged in, same-origin and CSRF for every POST.
@@ -71,19 +71,24 @@ def set_shadow(active: Optional[bool] = None, voice: Optional[str] = None,
 
 
 def set_duo(body: Dict[str, Any]) -> str:
-    """The chat's Duo menu: {start: true, topic?, minutes?}, {stop: true}, {initiative} and/or {minutes}."""
+    """The chat's Duo menu: {start: true, topic?, minutes?}, {stop: true}, {talk: bool},
+    {initiative} and/or {minutes}."""
     from modules import duo, duo_settings
     signals = _refs["signals"]
     change = {k: body[k] for k in ("initiative", "minutes") if k in body}
     if change:
         duo_settings.save(**change)
+    if "talk" in body:
+        if not isinstance(body["talk"], bool):
+            raise ValueError("talk must be true or false.")
+        return duo.set_talking(signals, body["talk"])
     if body.get("stop") is True:
         return duo.banter(signals, "", "stop")
     if body.get("start") is True:
         topic = " ".join(str(body.get("topic") or "").split())[:200]
         return duo.talk(signals, topic) or "They're on it."
     if not change:
-        raise ValueError("Say start, stop, initiative or minutes.")
+        raise ValueError("Say start, stop, talk, initiative or minutes.")
     return "Saved."
 
 

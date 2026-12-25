@@ -6,7 +6,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- **Talk to each other**, a switch in the chat when Lumi and Lux are both there (or `!duo off` / `!duo on`). Off stops them at
+  once and they only answer you until you switch it back on; it's remembered.
+
 ### Changed
+- "Let them talk" is now called **Pick a topic**.
 - The chat's sticker picker has two groups, **Lumi** and **Lux**, with every picture once.
 
 ### Removed

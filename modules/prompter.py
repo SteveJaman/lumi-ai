@@ -182,7 +182,7 @@ COMMANDS = {
     "Lux": {
         "!lux_on": "Swap to Lux: Lumi's bratty little sister, same model (LUX.md)",
         "!lux_off": "Back to Lumi",
-        "!duo <topic>": "Lumi and Lux talk it over between themselves (!duo 30m <topic>, !duo stop, !duo initiative low)",
+        "!duo <topic>": "Lumi and Lux talk it over between themselves (!duo 30m <topic>, !duo stop, !duo off / on, !duo initiative low)",
         "!lux": "Status; !lux voice <name|id|off> gives Lux her own Fish Audio voice",
     },
     "Minecraft": {

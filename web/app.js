@@ -983,6 +983,7 @@ async function startStatusPolling() {
       // Sidebar pills react to boot state on every poll
       if (s.boot) updateStatusPills(s.boot);
       if (_chatRail) _chatRail.update(s);
+      if (_duoMenu) _duoMenu.follow(s.duo_talk);
       if (_home) { _home.update(s); greetWho(s); }
 
       const uiSlice = {
@@ -1656,7 +1657,7 @@ function drawDuoBar(shadow, personaMode) {
   bar.dataset.mode = shadow.mode;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!custom && b.dataset.mode === shadow.mode)));
   $('#duo-note').textContent = '';
-  $('#duo-talk').hidden = shadow.mode !== 'duo';
+  $('#duo-talk').hidden = $('#duo-switch').hidden = shadow.mode !== 'duo';
   if (shadow.mode !== 'duo' && _duoMenu) _duoMenu.close();
   fitComposer();
 }
@@ -1697,12 +1698,12 @@ async function setDuo(body) {
   }
 }
 
-let _duoMenu = null;              // "Let them talk" (web/duo_menu.js)
+let _duoMenu = null;              // "Pick a topic" (web/duo_menu.js)
 async function setupDuoBar() {
   const bar = $('#duo-bar');
   if (!bar) return;
   bar.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setDuo({ mode: b.dataset.mode })));
-  _duoMenu = mountDuoMenu({ button: $('#duo-talk'), input: $('#chat-input'), api, note: $('#duo-note') });
+  _duoMenu = mountDuoMenu({ button: $('#duo-talk'), toggle: $('#duo-switch'), input: $('#chat-input'), api, note: $('#duo-note') });
   await loadDuo();
   // Your personas' names and colours arrive after the first draw: redraw their lines.
   if (state.history.some((m) => m.speaker && m.speaker !== 'shadow')) renderChat();
@@ -1774,7 +1775,8 @@ async function renderChatView(main) {
             <button type="button" data-mode="shadow">Lux</button>
           </div>
           <span class="duo-note" id="duo-note" role="status"></span>
-          <button type="button" class="duo-talk" id="duo-talk">Let them talk</button>
+          <button type="button" class="duo-switch" id="duo-switch" role="switch" aria-checked="true" hidden><i aria-hidden="true"></i>Talk to each other</button>
+          <button type="button" class="duo-talk" id="duo-talk">Pick a topic</button>
         </div>
           <div class="activity" id="activity" role="status" aria-live="polite" hidden></div>
           <button class="mode-chip" id="tts-toggle"

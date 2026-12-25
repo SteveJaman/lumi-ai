@@ -238,3 +238,10 @@ def _own_instant_control(tmp_path, monkeypatch):
     instant_control.end_session()
     yield
     instant_control.end_session()
+
+
+@pytest.fixture(autouse=True)
+def _own_duo_settings(tmp_path, monkeypatch):
+    """Whether Lumi and Lux may talk to each other is your setting: tests keep their own."""
+    from modules import duo_settings
+    monkeypatch.setattr(duo_settings, "PATH", str(tmp_path / "own_duo_settings.json"))

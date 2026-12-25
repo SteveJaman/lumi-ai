@@ -181,6 +181,15 @@ def _chat_mode() -> str:
         return "lumi"
 
 
+def _duo_talk() -> bool:
+    """The chat's "Talk to each other" switch (modules/duo_settings.py)."""
+    try:
+        from modules import duo_settings
+        return duo_settings.talking()
+    except Exception:
+        return True
+
+
 def _wake_status(signals) -> dict:
     """v1.3 wake word state for /api/status (modules/wake_word.py): enabled, engine, state, persona, error."""
     from modules import wake_word
@@ -1232,6 +1241,7 @@ class SocketIOServer:
                                  or getattr(signals, "duo_thinking", "")),
             "thinking_speaker": _thinking_speaker(signals),
             "chat_mode":    _chat_mode(),
+            "duo_talk":     _duo_talk(),
             "vts_lux":      {"state": getattr(signals, "vts_lux_state", None),
                              "detail": getattr(signals, "vts_lux_detail", "") or "",
                              "connected": bool(getattr(signals, "vts_lux_ready", False))},

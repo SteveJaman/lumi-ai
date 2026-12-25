@@ -25,8 +25,10 @@ is there. In **Duo**:
   gave you?" is answered by Lux, not by Lumi's draft. Duo then picks who answers as above.
 - Speech recognition is told their names (`modules/stt_names.py`), so "Lumi and Lux" isn't
   heard as "okay, let me".
-- **Let them talk** (or `!duo <topic>`, `!duo 30m <topic>`) starts a longer talk between them, 10 minutes unless you
+- **Pick a topic** (or `!duo <topic>`, `!duo 30m <topic>`) starts a longer talk between them, 10 minutes unless you
   change it. Speak or type and you're in it; they pick it up again afterwards. `!duo stop` ends it.
+- **Talk to each other** is a switch beside it (or `!duo off` / `!duo on`). Off stops them at once, mid-line too, and they
+  only answer you until you switch it on again. It's remembered, and starting a talk with `!duo <topic>` switches it on.
 
 While either of them is writing a line, the web chat's typing bubble shows her name, avatar and
 colours (Lux's on her turns, including her interjections), not always Lumi's.
