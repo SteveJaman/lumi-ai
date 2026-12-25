@@ -2482,7 +2482,8 @@ class Prompter:
             recall = conversation.recall_note(latest_user_text, notes, [m for m in messages if m["role"] != "system"], _host_name(),
                                               _about_you(latest_user_text))
             earlier = [m for m in messages if m["role"] != "system"][:-1]
-            if not think_flag and conversation.wants_look(latest_user_text, earlier, recall):
+            # Not with a file, a picture or web results in front of her: those aren't in her memories, and are the answer.
+            if not (think_flag or lookup or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.wants_look(latest_user_text, earlier, recall):
                 me = "Lux" if _shadow.active() else "Lumi"
                 look = {"note": recall, "asked": latest_user_text, "known": notes, "history": earlier, "host": _host_name(),
                         "me": me, "other": "Lumi" if me == "Lux" else "Lux"}

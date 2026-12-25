@@ -12,7 +12,8 @@ asked for something clever instead of an answer. Here each sister gets
   another subject, or lines are getting long.
 
 Smaller models lose the thread without the older prompt's rails (they loop), so they keep it: `plain(model)`.
-No model calls here, and no state: everything is read from what it's given.
+No state: everything is read from what it's given. Two short calls nobody hears run before an answer to you: `look_up`
+(what your message needs her to know) and `work_out` (a hard question).
 """
 
 from __future__ import annotations
@@ -241,6 +242,10 @@ _LOOK = re.compile(r"\b(?:was|were|did|had|said|says|told|remember|forgot|forget
                    r"since|we|he|she|they|his|her|their)\b|\b(?:where|who|when|what|how (?:many|old|long|much|often))\b[^.?!]{0,30}\bi\b", re.I)
 _LOOK_PAST = re.compile(r"\b(?:you|i) (?:said|told|promised|swore|mentioned|made|gave|helped|recommended|suggested|sang|called|agreed|forgot)\b|"
                         r"\bit was you\b|\b(?:wasn'?t|isn'?t|didn'?t|don'?t|haven'?t|weren'?t) (?:it|i|you|we)\b|\bremember\b|\bremind me\b|\bwe (?:went|had|did|watched|played|made|talked|agreed)\b|\bthanks? (?:you )?(?:so much )?for\b", re.I)
+# Her own character and past are in her description, not in her memories: "are you really younger than her?", "who was in the Choir?"
+_HERSELF = re.compile(r"\b(?:the )?(?:choir|drift|primordial tapestry)\b|\b(?:are|aren'?t) you\b(?! (?:the one|sure|saying|telling|still going))|\bwho (?:made|created|built) you\b|"
+                      r"\bbefore you (?:met|came|lived|got here|were here)\b|\bhow old are you\b", re.I)
+_MINE = re.compile(r"\b(?:i|my|mine|we|our|us)\b", re.I)
 LOOK_UP = """You check the facts before {me} answers {host}. Don't answer {host}. {me} and {other} are sisters, two AIs on {host}'s computer.
 
 What {me} knows, oldest first:
@@ -256,12 +261,14 @@ The chat so far:
 - When two facts disagree, only the later one is true.
 - {host} telling something new about themselves is news, also when it's about people or things {me} never heard of: nothing to check, unless the list says otherwise ("my aunt gave me a lamp, where should I put it?" needs nothing). The same for asking an opinion, advice, or about {me} now.
 - What {host} asked to forget is gone.
+- Only {host}, {me}, {other}, the people {host} knows and what happened between them are checked here. Everything else is WORLD: history, science, celebrities, sport, films, music, games, places, news, the weather, how something works, and whatever is in a file or a picture ("who was the first person on the moon?", "did they win last night?" about a team). The list never says anything about those, and {me} may well know them. But first compare what {host} says about their own life with the list, also in such a question: "which leash is best for my dog?" from someone whose list says they have no dog is WRONG.
+- What {me} is like is NONE: her character, her tastes, who her sister is, who is older, and her life before {host} (the Choir, the Drift). She has that written down elsewhere.
 - STORY is only for pretending on purpose: a role, a game, a tale or a what-if {host} asked for or joined, also when the message just carries on with it. Something told as real, however silly, is checked, and so is anything about {host}'s own life.
 
 Answer in exactly three short lines:
 NEEDS: what {me} would have to know or remember for this, including anything {host} takes for granted about their life, about what {me} did or said, or about the past; "nothing" if nothing
 FOUND: the facts from the list or {host}'s earlier words about that, copied, or the fact that says otherwise; never the newest message itself; "nothing" if there are none
-RESULT: one word: KNOWN (it's all there), PART (only some of it is there), MISSING (it isn't there), WRONG (what {host} takes for granted isn't so by what's there), STORY, or NONE (nothing to check)"""
+RESULT: one word: KNOWN (it's all there), PART (only some of it is there), MISSING (it isn't there), WRONG (what {host} takes for granted isn't so by what's there), STORY, WORLD (it's about the world, not about their lives), or NONE (nothing to check)"""
 LOOKED = {
     "KNOWN": "{host} needs this: {needs}. You know it: {found}\nSo tell them, plainly and in your own words, and add nothing to it.",
     "PART": ("{host}'s message needs this: {needs}. All you know of it: {found}\nTell them what you know, and that you don't remember the rest, " + FRIEND +
@@ -283,14 +290,16 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
     asked = " ".join(str(asked or "").replace("\u2019", "'").split())
     if not asked or len(asked) > 600:
         return False
+    if _HERSELF.search(asked) and not _MINE.search(re.sub(r"\bmy (?:computer|pc)\b", "", asked, flags=re.I)) and not _LOOK_PAST.search(asked):
+        return False
     if note:
         return not (reply_check.sisters_past(asked) and re.search(r"past you two share|between you and your sister", note))
     if _LOOK_PAST.search(asked):
         return True
     asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
-    if not asks or reply_check.sisters_past(asked):
+    if not asks or reply_check.sisters_past(asked) or re.search(r"\bif you were (?:me|i)\b", asked, re.I):
         return False
-    return bool(_LOOK.search(asked) or re.search(r"\b(?:i|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b|\bif you were (?:me|i)\b", asked, re.I))
+    return bool(_LOOK.search(asked) or re.search(r"\b(?:i|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b", asked, re.I))
 
 
 def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str) -> List[Dict[str, Any]]:
@@ -303,6 +312,11 @@ def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: st
             chat.append(f"{who}: {text}" if who else text)
     told = _BOILER.sub("", _told(known)).strip()
     told = "\n".join(sorted((x for x in told.splitlines() if x.strip()), key=_age, reverse=True))[-5000:]
+    # What else is in front of her counts as known too: the calendar, a timer, the game that's running.
+    rest = re.sub(r"[^\n]*remembers these relevant details:\n.*?(?:End of memory recall\.?|\Z)", "", known or "", flags=re.S) if told and _told(known) != (known or "") else ""
+    rest = _BOILER.sub("", rest).strip()[:4000]
+    if rest:
+        told += f"\n\nAlso in front of {me} right now:\n{rest}"
     return [{"role": "user", "content": LOOK_UP.format(me=me, other=other, host=host, known=told or "(nothing)", chat="\n".join(chat) or "(nothing)",
                                                        asked=asked.replace('"', "'"))}]
 
@@ -314,11 +328,11 @@ def _words(text: str) -> str:
 def looked(answer: str, host: str, other: str, fallback: str = "", asked: str = "") -> str:
     """The look-up's three lines as a note for her reply; the older note when it can't be read."""
     got = {k.upper(): v.strip().strip('"') for k, v in re.findall(r"(?mi)^\W*(needs|found|result)\W*:\s*(.*(?:\n(?!\W*(?:needs|found|result)\W*:).+)*)", answer or "")}
-    m = re.match(r"\W*(KNOWN|PART|MISSING|WRONG|STORY|NONE)\b", got.get("RESULT", ""), re.I)
+    m = re.match(r"\W*(KNOWN|PART|MISSING|WRONG|STORY|WORLD|NONE)\b", got.get("RESULT", ""), re.I)
     if not m:
         return fallback
     result, found = m[1].upper(), " ".join(got.get("FOUND", "").split())
-    if result in ("STORY", "NONE"):
+    if result in ("STORY", "WORLD", "NONE"):
         return ""
     # What you say in this very message proves nothing: "you remember I said I'd win on June 5th?" came back as known.
     parts = [x for x in re.split(r'(?<=[.!?"])[;,]?\s+|;\s*', found) if x.strip()]
@@ -397,6 +411,7 @@ CHAT = """How you talk: like a person who knows {host}. Short, plain and specifi
 Listen to what {host} actually said and answer that. When it's serious or they're having a hard time, be kind and plain, and leave the teasing. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
 
 What you know about {host} and what you two have done: only what's in this conversation and in the notes before their newest message. If something isn't there, you don't know it: say so in your own way. Don't guess, and don't play along as if you remembered. If they say you did or said something that isn't there, say you don't remember it that way. If two things you know disagree, the newer one counts. A story, a game or a role is different: when {host} starts one, play along and make it up.
+That's about their life and yours. What you know about the world, like history, science, films or how something works, is different: just say it, and leave out details you aren't sure of. Scores, news and the weather change every day, so you only know them if the notes say them. If the notes don't, say you haven't heard, and never name a result.
 You're a program and {host} is a human you can't see; don't assume he or she. Here you can only talk: never act as if you were eating, playing, watching or looking something up, and never claim you did.
 
 Write only what you say out loud: no lists, no markdown, no actions, no emoji, no name in front."""

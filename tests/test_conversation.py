@@ -421,3 +421,24 @@ def test_a_question_for_you_isnt_answered_by_her_sister(sig):
     assert "never answer as if you were Sam" in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
     sig.history = [said("Lumi", "Rain is nice."), said("Lux", "Why do you like rain?")]                 # nothing of yours in it
     assert "never answer" not in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+
+
+def test_a_question_about_the_world_isnt_a_memory():
+    """The look-up once sent "who was the first person on the moon?" back as something Sam had never told her."""
+    assert C.looked("NEEDS: who was first on the moon\nFOUND: nothing\nRESULT: WORLD", "Sam", "Lux", "OLD") == ""
+    assert "WORLD" in C.look_request("who was the first person on the moon?", "", [], "Sam", "Lumi", "Lux")[0]["content"]
+
+
+def test_her_own_story_isnt_looked_up():
+    """"Who was in the Choir?" got "I don't know, you never told me": it's in her description, not in her memories of Sam."""
+    for q in ("who was in the Choir?", "are you really younger than her?", "who made you?", "what did you do before you lived on my computer?"):
+        assert C.wants_look(q, []) is False, q
+    assert C.wants_look("are you the one who told me to quit?", []) is True
+    assert C.wants_look("how many moves did it take you?", []) is True
+
+
+def test_the_look_up_sees_the_calendar_too():
+    """"What do I have tomorrow?" is in the notes, not in her memories."""
+    known = "[CALENDAR] Tomorrow: 10:00 dentist.\nLumi remembers these relevant details:\n- Sam lives in Porto.\nEnd of memory recall.\n[TIMERS] pasta"
+    text = C.look_request("what do I have tomorrow?", known, [], "Sam", "Lumi", "Lux")[0]["content"]
+    assert "10:00 dentist" in text and "pasta" in text and text.count("lives in Porto") == 1

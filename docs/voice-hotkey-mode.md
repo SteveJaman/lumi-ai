@@ -19,7 +19,7 @@ Status: plan, built in stages on branch `feature/voice-hotkey`.
 |---|---|---|
 | Call mode: mic stays open, barge-in, timer, hang up | `modules/call_mode.py` `CallSession.start/end` | the voice conversation itself |
 | Global key listening with pynput | `modules/screen_lasso.py` (`pynput.keyboard`) | the chord |
-| Fast casual model (`qwen2.5:7b-instruct`, kept 10 min) | `modules/router.py` roster, CASUAL | voice conversation answers |
+| The chat model (`gemma4:12b-it-qat` since v1.10.2, before it `qwen2.5:7b-instruct`; kept 10 min) | `modules/router.py` roster, CASUAL | voice conversation answers |
 | Agent harness, one turn | `Prompter.run_agent_turn` / `_run_harness_turn` | agent work |
 | Force agent for one turn | `force_agent` in the prompter turn loop | handoff |
 
