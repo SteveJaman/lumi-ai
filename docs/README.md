@@ -46,6 +46,7 @@ in this folder. Pick the doc that matches your question.
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
 | [home-channels.md](home-channels.md) | YouTube, Twitch and Holodex: signing in, who is live, alerts, browsing and watching |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
+| [quality-review-1.10.1.md](quality-review-1.10.1.md) | What was measured for 1.10.1, by area, and what is still open |
 | [conversation-evaluation.md](conversation-evaluation.md) | Measured talks, an hour long included, and what still goes wrong |
 | [neuro-research.md](neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |
 | [v1.9.md](v1.9.md) | What 1.9 removed, joined, kept and made optional |

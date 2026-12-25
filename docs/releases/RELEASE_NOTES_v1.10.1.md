@@ -1,0 +1,43 @@
+# Lumi v1.10.1
+
+A quality update. Lumi and Lux listen better, and the app is easier to use on a phone, with a screen reader and in light themes.
+
+## Lumi and Lux
+
+- **No more stuck answers.** Lumi could give one answer, word for word, to several different questions. She's now stopped
+  before a repeat is shown or spoken, and answers again.
+- **"Forget about it" works.** A subject you ask them to drop stays dropped, for both, until you mention it again or the chat has long moved on.
+- **Talk to each other** is a switch in the chat. Off stops them at once and they only answer you. It's remembered, and
+  `!duo off` and `!duo on` do the same. "Can you two be quiet" is understood too.
+- **Fewer idle remarks.** She doesn't say the same one twice, and stops after two you didn't answer.
+- When a subject runs out they pick a different one, not the one they just finished.
+
+## The app
+
+- Every page has a heading, and every field and icon button has a name for screen readers.
+- Buttons are bigger on phones. The memory search and the job form fit the screen.
+- Status colours are readable in light themes.
+- The wake-up screen says in plain words when Lumi doesn't answer, and frees its pictures (about 34 MB) once the app is open.
+- The Island's agent tab is called **Office**, like the page.
+- The chat's sticker picker has two groups, **Lumi** and **Lux**.
+
+## Fixed
+
+- Streamed replies were saved to the chat archive twice, once half-written. Old half copies are hidden, not deleted.
+- The sisters could start a new line while Lumi was shutting down.
+
+## Removed
+
+- Lux's five stickers in her old design, and one stylesheet nothing used.
+
+## Known limitations
+
+- She can still repeat herself in other words, and a small local model still makes up small details about her day.
+- Christmas is the only finished seasonal look. The others are planned dates without art, so they don't show. The wake-up
+  screen has no seasonal version.
+- During the wake-up ending, Lumi's tablet isn't in view once they fall.
+- More: [known limitations](../known-limitations.md).
+
+## How it was checked
+
+Results, method and what wasn't tested: [quality review](../quality-review-1.10.1.md).

@@ -52,6 +52,16 @@ Each problem is sent back once with what to change. Her rejected draft isn't sho
 one. If that fails, the good part is kept or she says nothing. Words used too often lately are listed as worn out. Nine
 empty tries in a row end the talk.
 
+Two more checks came from a real evening's chat (v1.10.1, `modules/reply_check.py`), and hold for Lumi's and Lux's own
+answers to you as well as for the lines between them:
+
+- **The same answer again.** If the first sentence of a reply is word for word something she already said, and you asked
+  something else, nothing of it is shown or spoken; she is asked once more. Asking the same question again, or "say that
+  again", is allowed.
+- **A subject you closed.** "Forget about the cake", "stop talking about work", "enough about that game": it stays closed
+  for both until you bring it up yourself. The model simply stops being shown their old lines about it. Telling it "don't
+  mention the cake" made it mention the cake more.
+
 ## The three layers
 
 | Layer | What it does | Runs on |

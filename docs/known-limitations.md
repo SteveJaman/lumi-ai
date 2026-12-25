@@ -238,6 +238,10 @@ Everything else here is architectural.
 
 ## Model Behavior
 
+* **What the v1.10.1 checks don't catch:** a reply that says the same thing in other words, and a dropped subject
+  under another name ("dessert" for "cake"). She is asked again once, so a second bad answer in a row is said.
+  Small local models also invent small facts about their day.
+
 * **Model pickiness on tool call format.** Small models occasionally
   emit tool calls as prose, as bracketed pseudo-calls, or as malformed
   JSON. The prompter has a multi-format recovery chain (see

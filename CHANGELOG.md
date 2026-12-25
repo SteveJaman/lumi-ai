@@ -6,6 +6,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-24
+
 ### Added
 - **Talk to each other**, a switch in the chat when Lumi and Lux are both there (or `!duo off` / `!duo on`). Off stops them at
   once and they only answer you until you switch it back on; it's remembered.
@@ -17,6 +19,25 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Removed
 - Lux's five stickers in her old design (cold, frustrated, lost, scarf, shocked). Old messages that used one show the closest
   current picture.
+- `web/design-tokens.css`, which nothing used.
+
+### Fixed
+- Lumi and Lux giving the same answer word for word to a different question. A repeat is caught before it is shown or spoken
+  and asked for once more, and the model no longer reads her own repeats back (`modules/reply_check.py`).
+- A subject you asked them to drop ("forget about the cake") coming back. It stays closed, for both, until you mention it.
+- Idle remarks: the same line could come every 15 minutes while you were away. She doesn't say one twice, and stops after two
+  without an answer.
+- Every streamed reply was saved to the chat archive twice, once half-written. New replies are saved once; old half copies are
+  hidden when you load older messages (nothing is deleted).
+- The sisters starting a new line while Lumi shuts down.
+- Changing the subject to the one they had just finished, and a stray ":" at the start of a line.
+- "Stop talking to each other", "can you two be quiet" and similar now count as asking for quiet.
+- The wake-up screen lets go of its pictures once the app is open, and says in plain words when Lumi doesn't answer.
+- Accessibility: every page has a heading, every field and icon button a name; status colours are readable in light themes;
+  small buttons are at least 40 px tall on phones and links 24 px with a mouse; the memory search and the job form fit a phone.
+- The Island's agent tab is called **Office**, like the page.
+
+Notes: [RELEASE_NOTES_v1.10.1.md](docs/releases/RELEASE_NOTES_v1.10.1.md)
 
 ## [1.10.0] - 2026-12-24
 

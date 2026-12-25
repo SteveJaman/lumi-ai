@@ -39,6 +39,13 @@ and gets real work done, all on your own PC, with your own models.
 
 ## What's new
 
+### New in 1.10.1
+
+- **Better listeners.** Lumi and Lux no longer give the same answer twice in a row, and a subject you ask them to drop stays dropped.
+- **Talk to each other**, a switch in the chat: off, they only answer you.
+- **Easier to use** with a screen reader, on a phone and in light themes.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.10.1.md)
+
 ### New in 1.10.0
 
 - **Snowy Christmas.** Snow falls over a pine forest and rests on every card: a winter morning in light mode, Christmas Eve in dark.
