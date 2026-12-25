@@ -31,7 +31,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from modules import persona_registry as _reg
-from modules import director, perception, room_manager, shadow
+from modules import director, perception, reply_check, room_manager, shadow
 
 # Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
 NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
@@ -349,6 +349,7 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = re.sub(r"\s*(?<![\s\d])\s*[—–]\s*(?=[^\s\d.!?,…\"])", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
     t = _drop_actions(_brackets(" ".join(t.split()))).strip('"“” ').lstrip(":;, ")
+    t = re.sub(r"^((?:\[[^\]]{1,40}\]\s*)+)[:;,]+\s*", r"\1 ", t).replace("]  ", "] ")      # "[calm]: It was" -> "[calm] It was"
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
     kept, words = [], 0
@@ -454,7 +455,7 @@ def _recall(speaker: str, signals, history: list, wanted: bool) -> str:
 def _messages(speaker: str, signals, instruction: str, turn: str, target: str, move=None, heard_only=None) -> list:
     """heard_only: she's cutting in, so she knows just these sentences of the last line."""
     host = _host()
-    history = list(signals.history)
+    history = list(reply_check.readable(list(signals.history)))
     if heard_only and history:
         history[-1] = {**history[-1], "content": " ".join(heard_only) + " (you cut her off here)"}
     block = _recall(speaker, signals, history, bool(move is not None and move.recall))
@@ -624,6 +625,9 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = ()) -
     if echoes_last(line, signals, speaker):          # told to be brief, a small model parrots the last line
         return "echo", ("Don't hand her words back as a question. Give your own take in one or two finished "
                         "sentences: answer it, tease her, or add something new.")
+    left = reply_check.mentions(line, reply_check.dropped(getattr(signals, "history", []) or []))
+    if left:
+        return "dropped", "That subject is closed. Say something that has nothing to do with it."
     if trails_off(line):
         return "trails", "You trailed off. Say it as one finished sentence."
     if copies_recent(line, signals):
@@ -642,7 +646,7 @@ def _salvage(kind: str, line: str, speaker: str, signals) -> str:
                         and not director.SCENE.repeats(x, speaker)).strip()
     if kind == "invented":
         return " ".join(x for x in _split(line) if not _PAST.search(x) and not _host_did(x)).strip()
-    return "" if kind in ("trails", "copy") else line
+    return "" if kind in ("trails", "copy", "dropped") else line
 
 
 def prune(line: str) -> str:
@@ -970,7 +974,12 @@ def _may_talk() -> bool:
 
 def _alive(signals, ticket: int, epoch: int, users: int) -> bool:
     return (ticket == _run["n"] and shadow.duo_on() and getattr(signals, "speech_epoch", 0) == epoch
-            and _users(signals) <= users and not getattr(signals, "terminate", False))   # shutting down: stop
+            and _users(signals) <= users and not _closing(signals))
+
+
+def _closing(signals) -> bool:
+    """She's shutting down (main.handle_exit sets `closing` first, while the session is still being saved)."""
+    return bool(getattr(signals, "terminate", False) or getattr(signals, "closing", False))
 
 
 def _busy(signals) -> bool:
@@ -1470,7 +1479,7 @@ def _room_free(signals) -> bool:
     """Nobody is speaking, typing or writing, and nothing says to keep quiet."""
     from modules import gaming_mode
     return (shadow.duo_on() and os.environ.get("LUMI_SHADOW", "1") != "0" and _may_talk()
-            and not running() and not _busy(signals)
+            and not running() and not _busy(signals) and not _closing(signals)
             and not getattr(signals, "AI_thinking", False) and not getattr(signals, "human_speaking", False)
             and not getattr(signals, "do_not_disturb", False) and not gaming_mode.is_enabled()
             and not room_manager.ROOM.user_active())

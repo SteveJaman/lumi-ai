@@ -157,6 +157,14 @@ def sync(history: Iterable[Dict]) -> None:
         print(f"\033[90mCHAT ARCHIVE: sync skipped ({e})\033[0m")
 
 
+# Before 1.10.1 a streamed reply was archived twice: as it began, and again when it was finished. The
+# unfinished copy is left out when reading (nothing is deleted).
+_NOT_HALF = """NOT (body LIKE '%"streaming": true%' AND EXISTS (SELECT 1 FROM messages n
+    WHERE n.channel = messages.channel AND n.id > messages.id AND n.id <= messages.id + 3 AND n.role = 'assistant'
+    AND n.speaker IS messages.speaker AND n.body NOT LIKE '%"streaming": true%'
+    AND (substr(n.content, 1, 12) = substr(messages.content, 1, 12) OR n.content LIKE '%[Interrupted by user]')))"""
+
+
 def older(before_id: int, limit: int = 50, channel: Optional[str] = None) -> Dict:
     """{"history": [messages, oldest first], "has_more": bool}: the newest `limit` visible
     messages of `channel` (the open one by default) whose id is below `before_id`."""
@@ -166,7 +174,7 @@ def older(before_id: int, limit: int = 50, channel: Optional[str] = None) -> Dic
     with _lock:
         conn = _db()
         rows = conn.execute(
-            "SELECT id, body FROM messages WHERE channel = ? AND hidden = 0 AND id < ? "
+            f"SELECT id, body FROM messages WHERE channel = ? AND hidden = 0 AND id < ? AND {_NOT_HALF} "
             "ORDER BY id DESC LIMIT ?",
             (channel or _channel(), int(before_id), limit + 1)).fetchall()
     has_more = len(rows) > limit
@@ -201,7 +209,7 @@ def since(ts: float, limit: int = 400) -> List[Dict]:
     with _lock:
         conn = _db()
         rows = conn.execute(
-            "SELECT id, ts, body FROM messages WHERE hidden = 0 AND ts >= ? ORDER BY id DESC LIMIT ?",
+            f"SELECT id, ts, body FROM messages WHERE hidden = 0 AND ts >= ? AND {_NOT_HALF} ORDER BY id DESC LIMIT ?",
             (float(ts), limit)).fetchall()
     out: List[Dict] = []
     for rid, t, body in reversed(rows):

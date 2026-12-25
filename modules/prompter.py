@@ -754,6 +754,19 @@ class _SpokenStream:
         from modules import personas
         self.check_slip = not personas.reply_speaker()   # Lux (or yours) talks about Lumi by name
         self.role_slip = False
+        self.check_stale = True      # an old answer again, or a subject you dropped (modules/reply_check.py)
+        self.stale = ""
+
+    def _unfit(self, start):
+        """The first words of the reply, before anything is said or shown: is this one to ask again?"""
+        if self.done or self.entry is not None:
+            return False
+        if self.check_slip and _speaks_as_user(start):
+            self.role_slip = True
+        elif self.check_stale:
+            from modules import personas, reply_check
+            self.stale = reply_check.stale(start, self.prompter.signals.history, personas.reply_speaker())
+        return bool(self.role_slip or self.stale)
 
     @property
     def spoken(self):
@@ -784,8 +797,8 @@ class _SpokenStream:
             complete = pending if ended else pending[:len(pending) - len(parts[-1])]
         # Her first sentence talks to her by name ("Hey Lumi, ..."): the model is writing
         # the user's side. Say nothing; the turn asks again (_run_chat_request).
-        if self.check_slip and not self.done and _speaks_as_user(complete):
-            self.role_slip = self.stopped = True
+        if self._unfit(complete):
+            self.stopped = True
             return False
         if self.max_sentences:
             complete = self._within_limit(complete)
@@ -816,6 +829,9 @@ class _SpokenStream:
         self._thoughts(end.thoughts)
         self.text += end.spoken
         rest = self.text[self.done:]
+        if rest.strip() and self._unfit(rest):          # a one-sentence reply is only complete here
+            self.stopped = True
+            return
         self.done = len(self.text)
         if rest.strip() and not truncated:
             self._say(rest)
@@ -862,6 +878,28 @@ def _reply_entry(content, hers):
     if hers:
         entry["speaker"] = hers if isinstance(hers, str) else "shadow"
     return entry
+
+
+def _with_final_text(req, final_text):
+    """A speculative turn's request with the final transcript as the user's message."""
+    messages = [dict(m) for m in req["messages"]]
+    messages[-1] = {"role": "user", "content": final_text}
+    return dict(req, messages=messages)
+
+
+def _settle_reply(history, stream, final):
+    """The finished reply in the history. One that streamed keeps its own entry (the chats update that
+    bubble and the archive its one row); otherwise it's added. Returns the entry."""
+    live = stream.entry if stream is not None else None
+    if live is None or not any(m is live for m in history):
+        history.append(final)
+        return final
+    live.pop("streaming", None)
+    live.update(final)
+    touched = getattr(history, "touched", None)
+    if touched:
+        touched(live)
+    return live
 
 
 def _group_view():
@@ -2276,7 +2314,8 @@ class Prompter:
 
         group = _group_view()
         window = signals_mod.chat_window if split else signals_mod.recent_window
-        for msg in window(self.signals.history):
+        from modules import reply_check                  # her repeats and dropped subjects aren't shown to the model
+        for msg in reply_check.readable(window(self.signals.history), reply_check.dropped(self.signals.history)):
             if msg.get("source") == "command":
                 continue
             expanded = self._expand_message(msg)
@@ -2574,7 +2613,8 @@ class Prompter:
 
         print(f"{GRAY}Thinking (conversational, {label})...{RESET}")
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
-        stream.check_slip = slip_retry
+        stream.check_slip = stream.check_slip and slip_retry
+        stream.check_stale = slip_retry
 
         def _call():
             kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
@@ -2637,26 +2677,33 @@ class Prompter:
             return await self._run_chat_request(dict(req, messages=follow), latest_user_text,
                                                 tier, recover=False, tools_ok=False)
 
-        if stream.role_slip:
-            # Nothing was said or shown; ask once more, as herself.
-            host = _host_name()
-            print(f"{GRAY}[Chat] Reply was written as {host}; asking again.{RESET}")
-            note = {"role": "system", "content": (
-                f"Your draft talked to {AI_NAME} by name, as if you were {host}. You ARE {AI_NAME}. "
-                f"Write only your own reply to {host}, in first person, with no name label.")}
-            return await self._run_chat_request(dict(req, messages=list(messages) + [note]),
-                                                latest_user_text, tier, recover=False,
-                                                tools_ok=tools_ok, slip_retry=False)
-
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
                      or (not think_flag and (raw.get("eval_count") or 0) >= reply_cap))
         stream.finish(truncated)
+        if stream.role_slip or stream.stale:
+            return await self._ask_again(req, stream, latest_user_text, tier, tools_ok)
         self._live_stream = stream
         if stream.stopped:
             # The reply is what she said, up to the sentence limit.
             return _finish_reply(stream.spoken) or "..."
         return _finish_reply(resp.content, truncated) or "..."
+
+    async def _ask_again(self, req, stream, latest_user_text, tier, tools_ok=False):
+        """The draft was written as the user, repeated an old answer or went back to a dropped
+        subject. Nothing of it was said or shown; ask once more, with a note saying what was wrong."""
+        host, messages = _host_name(), list(req["messages"])
+        if stream.role_slip:
+            print(f"{GRAY}[Chat] Reply was written as {host}; asking again.{RESET}")
+            messages.append({"role": "system", "content": (
+                f"Your draft talked to {AI_NAME} by name, as if you were {host}. You ARE {AI_NAME}. "
+                f"Write only your own reply to {host}, in first person, with no name label.")})
+        else:
+            from modules import reply_check
+            print(f"{GRAY}[Chat] Draft held back ({stream.stale}); asking again.{RESET}")
+            messages = reply_check.ask_again(messages, stream.stale, stream.text, host)
+        return await self._run_chat_request(dict(req, messages=messages), latest_user_text, tier,
+                                            recover=False, tools_ok=tools_ok, slip_retry=False)
 
     async def _offer_claude_code(self, text, reason, tier, lead=None):
         """A hard task the Claude API can't take (modules/claude_handoff.py): ask
@@ -2734,10 +2781,11 @@ class Prompter:
             stream.feed(prefix)
         if run.finished or stream.stopped:
             stream.finish(run.truncated)
+            if stream.role_slip or stream.stale:
+                return await self._ask_again(_with_final_text(req, final_text), stream, final_text, req["tier"])
             self._live_stream = stream
             return _finish_reply(stream.spoken if stream.stopped else prefix, run.truncated) or "..."
-        messages = [dict(m) for m in req["messages"]]
-        messages[-1] = {"role": "user", "content": final_text}
+        messages = _with_final_text(req, final_text)["messages"]
         if prefix:
             messages.append({"role": "assistant", "content": prefix})
         try:
@@ -2755,6 +2803,8 @@ class Prompter:
         truncated = (raw.get("done_reason") == "length"
                      or (not req["think"] and (raw.get("eval_count") or 0) >= req["reply_cap"]))
         stream.finish(truncated)
+        if stream.role_slip or stream.stale:
+            return await self._ask_again(_with_final_text(req, final_text), stream, final_text, req["tier"])
         self._live_stream = stream
         if stream.stopped:
             return _finish_reply(stream.spoken) or "..."
@@ -5806,10 +5856,6 @@ class Prompter:
                         sentences = SENTENCE_SPLIT_PATTERN.split(spoken_override or raw_reply)
                         for sentence in sentences:
                             self._push_to_tts(sentence)
-                    elif stream.entry is not None:
-                        # The live entry is replaced by the final one below.
-                        self.signals.history[:] = [m for m in self.signals.history
-                                                   if m is not stream.entry]
 
                     if raw_reply:
                         sdk = getattr(self.signals, "sdk", None)
@@ -5852,16 +5898,21 @@ class Prompter:
                             from modules.tts import INTERRUPT_NOTE, insert_before_new_user
                             kept = heard.LOG.cut(raw_reply)     # only the sentences you heard
                             print(f"\033[90m[barge-in] kept what you heard: {kept[:160]}\033[0m")
+                            said = {**_reply_entry(kept, hers), "interrupted": True}
+                            live = stream.entry if stream is not None else None
+                            if live is not None:                # the same message in the archive, not a second one
+                                self.signals.history[:] = [m for m in self.signals.history if m is not live]
+                                if live.get("archive_id"):
+                                    said["archive_id"] = live["archive_id"]
                             insert_before_new_user(self.signals.history, [
-                                {**_reply_entry(kept, hers), "interrupted": True},
+                                *([said] if live is not None or re.search(r"\w", raw_reply) else []),
                                 {"role": "system", "content": INTERRUPT_NOTE,
                                  "hidden": True, "source": "interrupt"}], keep=self._turn_entry)
                             self.signals.interrupt_pending = False
                             if self.signals.history and self.signals.history[-1].get("role") == "user":
                                 self.signals.new_message = True
                         else:
-                            entry = _reply_entry(raw_reply, hers)
-                            self.signals.history.append(entry)
+                            entry = _settle_reply(self.signals.history, stream, _reply_entry(raw_reply, hers))
                             from modules import heard
                             heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 

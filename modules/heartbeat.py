@@ -45,6 +45,7 @@ LATE_NIGHT_IDLE_SECONDS = 1800     # During late night, require longer idle (30 
 # How many of our own recent unprompted messages to show the model so
 # it can avoid repeating itself.
 RECENT_UTTERANCE_MEMORY = 3
+UNANSWERED_LIMIT = 2          # after this many without an answer she waits until you're back
 
 
 DECISION_PROMPT = """You are {ai_name}, deciding whether to break silence with {host_name}.
@@ -89,7 +90,6 @@ EMOTION TAGS:
 - Start your message with ONE emotion tag in square brackets.
 - Approved tags: [sarcastic] [sighing] [chuckling] [laughing] [curious] [bored]
   [confident] [soft tone] [whispering] [worried] [happy] [indifferent]
-- Example: "[sarcastic] Still on that bug, or did you finally give up?"
 
 RESPONSE FORMAT:
 - If you decide to speak: respond with your message only, starting with an emotion tag.
@@ -275,6 +275,26 @@ class Heartbeat(Module):
         # Show them oldest-first so the model sees the progression
         return " | ".join(f'"{u}"' for u in self._recent_utterances)
 
+    def _unanswered(self):
+        """Unprompted lines of hers in a row since you last said anything."""
+        n = 0
+        for msg in reversed(getattr(self.signals, "history", []) or []):
+            if msg.get("role") == "user":
+                break
+            n += msg.get("source") == "heartbeat"
+        return n
+
+    def _said_before(self, text):
+        """Nearly the same words as one of her recent lines, whatever tag it starts with."""
+        from modules.reply_check import words
+        new = set(words(text))
+        recent = [m.get("content") for m in list(getattr(self.signals, "history", []) or [])[-20:]
+                  if m.get("role") == "assistant"]
+        for old in (set(words(x)) for x in list(self._recent_utterances) + recent):
+            if new and old and len(new & old) / min(len(new), len(old)) >= 0.7 and min(len(new), len(old)) >= 4:
+                return True
+        return False
+
     def _remember_utterance(self, text):
         """Add an unprompted message to the recent ring buffer."""
         self._recent_utterances.append(text)
@@ -312,6 +332,9 @@ class Heartbeat(Module):
         user_age = self._seconds_since_user_message()
         if self._is_user_active():
             return False, f"user active ({self._fmt_age(user_age)} ago)"
+
+        if self._unanswered() >= UNANSWERED_LIMIT:
+            return False, "no answer to the last ones: you're away"
 
         our_age = self._seconds_since_our_last_utterance()
         if self._is_in_cooldown():
@@ -391,7 +414,7 @@ class Heartbeat(Module):
                 pass
 
         # Add to history as an assistant message so it appears in the log
-        self.signals.history.append({"role": "assistant", "content": text})
+        self.signals.history.append({"role": "assistant", "content": text, "source": "heartbeat"})
 
         # Trim history like the prompter does
         import signals as _signals_mod
@@ -467,6 +490,16 @@ class Heartbeat(Module):
             from modules.context_watcher import leaks_title
             if leaks_title(response, self._get_active_window_title()):
                 hub_emit(self.signals, "heartbeat", "dropped: it read the window title out")
+                self._last_utterance_time = self._now()
+                continue
+
+            # You spoke, or she started on something, while the model was deciding: the moment is gone.
+            still, why = self._should_consider_acting()
+            if not still:
+                hub_emit(self.signals, "heartbeat", f"dropped: {why}")
+                continue
+            if self._said_before(response):
+                hub_emit(self.signals, "heartbeat", "dropped: she already said that")
                 self._last_utterance_time = self._now()
                 continue
 

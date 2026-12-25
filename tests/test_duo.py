@@ -77,6 +77,7 @@ def test_off_outside_duo_and_stops_when_you_speak(sig):
 
 
 def test_banter_switches_to_duo_and_both_speak_their_mind(sig):
+    duo.director.random.seed(1)                    # one draw in 60 rejects the fourth line (the same before 1.10.1)
     shadow.set_mode("lumi")
     chat, _ = fake_chat(["Cats own the house.", "Dogs earn their keep.", "Fish judge everybody quietly.",
                          "Parrots would sell your secrets."])
@@ -143,3 +144,42 @@ def test_addressed_reply_is_posted_once(sig, monkeypatch):
     out = asyncio.run(Prompter.run_conversational(me, "lux, you there?"))
     assert out == "you rang?" and me._reply_posted
     assert [m["content"] for m in sig.history if m.get("speaker") == "shadow"] == ["you rang?"]
+
+
+def test_no_stray_colon_after_a_voice_tag():
+    assert duo.clean("Lumi: [calm]: It was the lava.", "lumi", "Sam") == "[calm] It was the lava."
+    assert duo.clean("[calm] Well: no.", "lumi", "Sam") == "[calm] Well: no."
+
+
+def test_a_loose_end_is_not_the_subject_they_just_left():
+    scene = duo.director.Scene()
+    for i in range(4):
+        scene.note("lumi" if i % 2 else "shadow", f"Lava round {i}, and you still fell in.")
+    scene.open = ["Who was right about the lava?", "Whether trains beat planes"]
+    assert scene.loose_end() == "Whether trains beat planes" and scene.loose_end() == ""
+    assert scene.open == ["Who was right about the lava?"]             # kept for later
+
+
+def test_flipping_the_talk_switch_fast_leaves_nothing_running(sig, monkeypatch, tmp_path):
+    """v1.10.1: on and off twenty times while they talk; after the last off no new line may be written, and it stays
+    off after a restart (a fresh read of the file)."""
+    import threading
+    import time
+    from modules import duo_settings
+    monkeypatch.setattr(duo_settings, "PATH", str(tmp_path / "duo.json"))
+    monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
+    n = iter(range(10_000))
+
+    def slow(messages):
+        time.sleep(0.02)                                   # a model that is mid-line whenever the switch moves
+        i = next(n)
+        return types.SimpleNamespace(content=f"Thought {i}: the {i * 7}th star is louder than number {i * 3}.")
+    for _ in range(20):
+        duo.set_talking(sig, True)
+        threading.Thread(target=duo.banter, args=(sig, "m", "stars"), kwargs={"minutes": 1, "chat_fn": slow}, daemon=True).start()
+        time.sleep(0.03)
+        duo.set_talking(sig, False)
+    left = len(sig.history)
+    time.sleep(0.8)
+    assert len(sig.history) == left and not duo.status()["session"]
+    assert duo_settings.talking() is False and not duo._conv.locked()

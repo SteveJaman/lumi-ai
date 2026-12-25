@@ -146,6 +146,10 @@ def handle_exit(sig, frame):
 
     print("\n\033[93m[System] Interrupt received, shutting down cleanly...\033[0m")
 
+    if _global_signals:
+        _global_signals.closing = True          # nothing new is said while the session is being saved
+        _global_signals.speech_epoch = getattr(_global_signals, "speech_epoch", 0) + 1
+
     if _global_prompter:
         try:
             if not getattr(_global_prompter, "_session_saved_this_run", False):

@@ -83,17 +83,18 @@ HUSH_S = 300.0          # "stop" / "enough" / "be quiet": no dead air for this l
 HUSH_TEXT = ("{host} just asked you both to stop. Acknowledge it in a few words and drop the "
              "argument; don't keep it going.")
 _QUIET = re.compile(
-    r"^\W*(?:(?:ok(?:ay)?|alright|guys|hey|lumi|lux|both of you|you two|please|ugh|seriously|just)[\s,!.]*)*"
+    r"^\W*(?:(?:ok(?:ay)?|alright|guys|hey|lumi|lux|both of you|you two|please|ugh|seriously|just|"
+    r"(?:can|could|would|will) you(?: (?:two|both|guys|all))?)[\s,!.]*)*"
     r"(?:stop|enough|that'?s enough|quiet|be quiet|shut up|sh+|hush|chill|calm down|knock it off|"
     r"cut it out|give it a rest|cool it)"
     r"(?:[\s,!.]*(?:it|now|please|already|talking|arguing|fighting|bickering|both of you|you two|guys|"
-    r"lol|seriously|out))*\W*$", re.I)
+    r"lol|seriously|out|(?:to|with) each other|for (?:now|a (?:bit|while|sec|second|minute))|a (?:bit|sec|second|minute)))*\W*$", re.I)
 
 
 def wants_quiet(text: str) -> bool:
     """A short "stop" / "enough" / "be quiet" aimed at them (not "stop the music")."""
     text = (text or "").strip()
-    return bool(text) and len(text.split()) <= 8 and bool(_QUIET.match(text))
+    return bool(text) and len(text.split()) <= 10 and bool(_QUIET.match(text))
 # The hidden counter (never shown to the model or the chat): no rapid fire.
 MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
 LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts

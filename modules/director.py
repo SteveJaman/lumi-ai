@@ -224,6 +224,16 @@ class Scene:
             pool = self.jokes + self.open + self.past[:-1]
             return pool[int(random.random() * len(pool)) % len(pool)] if pool else ""
 
+    def loose_end(self) -> str:
+        """Something unfinished to go back to, or "". Not the subject they've only just been on: that isn't a change."""
+        with self.lock:
+            lately = collections.Counter(w for _, t in list(self.recent)[-8:] for w in set(content_words(t)))
+            for x in self.open:
+                if not any(lately[w] >= 2 for w in content_words(x)):
+                    self.open.remove(x)
+                    return x
+        return ""
+
     def worn(self, n: int = 6) -> List[str]:
         """Words the two of them have leaned on lately, most used first (never the subject itself). One
         left over from an earlier subject wears out sooner: that's how an old joke follows them around."""
@@ -484,8 +494,8 @@ def new_topic(speaker: str, scene: Scene, host: str, other: str) -> Move:
             _remember_used(h[:80])
             return Move(speaker, "topic", f"You saw a headline today: \"{h[:200]}\". You only know the headline. "
                                           f"Say what you make of it, to {other}.", target=other, turn=rm.REPLY, topic=h[:100])
-    if r < 0.45 and scene.open:
-        loose = scene.open.pop(0)
+    loose = scene.loose_end() if r < 0.45 else ""
+    if loose:
         return Move(speaker, "topic", f"Go back to something you two never finished: {loose}. Say where you stand on it now.",
                     target=other, turn=rm.REPLY, topic=loose)
     pool = list(SUBJECTS["both"]) + list(SUBJECTS[speaker]) * 2
