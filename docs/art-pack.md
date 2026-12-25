@@ -24,8 +24,8 @@ checks that).
 
 ## Where each surface uses it
 
-- **Web chat.** The sticker picker has a section for each sister's Emotes, her Stickers and, last,
-  "More moods". Lumi and Lux each have every core id, so a reply in Lux's voice never falls back to a
+- **Web chat.** The sticker picker has two groups, Lumi and Lux, 18 pictures each and every picture once
+  (`PICKER` in `web/app.js`). Lumi and Lux each have every core id, so a reply in Lux's voice never falls back to a
   Lumi picture. Mood tags pick the picture: angry, sad, surprised, confused, calm and the soft
   feelings (moved, sympathetic) each have their own, and the older tags still map as before.
 - **Island.** The pet's face and chat stickers use the same files (`island/src/stickers/`).
@@ -41,10 +41,11 @@ checks that).
 
 ## Keeping old things working
 
-Nothing was renamed. Ids and Discord names that already existed keep working: the ones the pack
+Ids and Discord names that already existed keep working: the ones the pack
 covers (`wave`, `brb`, `lux-brb`, `lumi_hi`, `lumi_brb`) now show the closest new picture; moods the
-pack doesn't cover (smug, annoyed, sleepy, flustered, gaming and the rest of the
-old Lux set) keep their earlier art. `assets/branding/discord/manifest.json` lists the pack, the
+pack doesn't cover (smug, annoyed, sleepy, flustered, gaming) keep their earlier art. Five Lux pictures
+that existed only in her old design (cold, frustrated, lost, scarf, shocked) are removed; a message that used one shows the
+closest current picture (`RETIRED` in `modules/stickers.py`). `assets/branding/discord/manifest.json` lists the pack, the
 aliases and the old names that are kept.
 
 ## The Project Lumi icon

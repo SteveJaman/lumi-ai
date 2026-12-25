@@ -2044,7 +2044,7 @@ function buildChatMessage(msg, { animate = true } = {}) {
 
   // Your sticker comes after your words (the line that names it is for Lumi, not
   // shown); one from Lumi follows hers.
-  const sticker = role === 'user' ? (STICKER_NAMES.has(msg.sticker) ? msg.sticker : null)
+  const sticker = role === 'user' ? (STICKER_NAMES.has(currentSticker(msg.sticker)) ? currentSticker(msg.sticker) : null)
                                   : lumiStickerFor(msg, tags);
   const shown = role === 'user' && sticker ? stripStickerLine(cleaned, sticker) : cleaned;
   if (shown) {
@@ -2107,23 +2107,31 @@ const STICKERS = {
   confused: 'confused', greeting: 'greeting', working: 'working', resting: 'resting',
   'lux-happy': 'happy', 'lux-laughing': 'laughing', 'lux-smug': 'smug', 'lux-curious': 'curious',
   'lux-thinking': 'thinking', 'lux-annoyed': 'annoyed', 'lux-sleepy': 'sleepy', 'lux-flustered': 'flustered',
-  'lux-lost': 'confused', 'lux-angry': 'angry', 'lux-frustrated': 'frustrated', 'lux-surprised': 'surprised',
-  'lux-shocked': 'shocked', 'lux-gaming': 'gaming', 'lux-cold': 'cold', 'lux-brb': 'be-right-back',
-  'lux-scarf': 'bundled-up',
+  'lux-angry': 'angry', 'lux-surprised': 'surprised', 'lux-gaming': 'gaming', 'lux-brb': 'be-right-back',
   'lux-neutral': 'neutral', 'lux-love': 'loving', 'lux-sad': 'sad', 'lux-confused': 'confused',
   'lux-greeting': 'greeting', 'lux-yes-or-no': 'yes-or-no', 'lux-working': 'working', 'lux-resting': 'resting',
 };
-// The Alt Rig pack (modules/stickers.py CORE_*): emotes are headshots, stickers are full body.
-const CORE_EMOTES = ['neutral', 'happy', 'laughing', 'love', 'sad', 'angry', 'surprised', 'confused'];
-const CORE_STICKERS = ['greeting', 'yes-or-no', 'working', 'resting'];
-const EXTRA_EMOTES = ['curious', 'thinking', 'lux-curious', 'lux-thinking'];   // two more for each sister (ten in all)
+const STICKER_NAMES = new Set(Object.keys(STICKERS));
+// Pictures that existed only in Lux's old design are gone: a message that used one shows the closest
+// current one (modules/stickers.py RETIRED).
+const RETIRED_STICKERS = {
+  'lux-cold': 'lux-neutral', 'lux-scarf': 'lux-neutral', 'lux-frustrated': 'lux-annoyed',
+  'lux-lost': 'lux-confused', 'lux-shocked': 'lux-surprised',
+};
+const currentSticker = (name) => RETIRED_STICKERS[name] || name;
+// The picker: one group for each of them, every picture once.
+const PICKER_MOODS = ['happy', 'laughing', 'love', 'smug', 'neutral', 'curious', 'thinking', 'confused', 'surprised',
+  'flustered', 'sad', 'angry', 'sleepy', 'greeting', 'yes-or-no', 'working', 'resting'];
+const PICKER = [
+  ['Lumi', [...PICKER_MOODS, 'lost']],
+  ['Lux', [...PICKER_MOODS, 'gaming'].map((n) => `lux-${n}`)],
+];
 // The same mood in whoever's set is speaking: "happy" <-> "lux-happy".
 function stickerOf(name, lux) {
   const plain = name.replace(/^lux-/, '');
-  if (lux) return STICKER_NAMES.has(`lux-${plain}`) ? `lux-${plain}` : name;
+  if (lux) { const hers = currentSticker(`lux-${plain}`); return STICKER_NAMES.has(hers) ? hers : name; }
   return STICKER_NAMES.has(plain) ? plain : name;
 }
-const STICKER_NAMES = new Set(Object.keys(STICKERS));
 
 // The sticker waiting in the composer until Send (one per message, like Discord).
 let _chatSticker = null;
@@ -2136,7 +2144,8 @@ function messageWithSticker(text, name) {
 }
 function stripStickerLine(text, name) {
   const line = stickerLine(name);
-  return text.endsWith(line) ? text.slice(0, -line.length).trim() : text;
+  if (text.endsWith(line)) return text.slice(0, -line.length).trim();
+  return text.replace(/\s*\*sends an? [a-z -]+ (?:Lumi|Lux) sticker\*\s*$/i, '');   // a retired sticker's line
 }
 // Mirror of _is_chat_command in modules/socketIO.py: commands go without a sticker.
 function isChatCommand(text) {
@@ -2181,8 +2190,8 @@ function lumiStickerFor(msg, tags) {
   for (const t of tags) if (MOOD_STICKERS[t]) pick = MOOD_STICKERS[t];
   const i = state.history.indexOf(msg);
   const prev = i > 0 ? state.history[i - 1] : null;
-  const answersSticker = !!(prev && prev.role === 'user' && STICKER_NAMES.has(prev.sticker));
-  if (answersSticker) return stickerOf(pick || prev.sticker, lux);
+  const theirs = prev && prev.role === 'user' ? currentSticker(prev.sticker) : null;
+  if (STICKER_NAMES.has(theirs)) return stickerOf(pick || theirs, lux);
   if (!pick) return null;
   return _stickerHash(String(msg.content || '')) % 3 === 0 ? stickerOf(pick, lux) : null;
 }
@@ -2205,18 +2214,9 @@ function setupStickerPicker() {
   };
   const addHeading = (text) => box.appendChild(Object.assign(document.createElement('div'),
     { className: 'sticker-set', textContent: text }));
-  // Each sister: her emotes (headshots), her stickers (full body), then the older moods.
-  for (const [who, pre] of [['Lumi', ''], ['Lux', 'lux-']]) {
-    const emotes = [...CORE_EMOTES.map((n) => pre + n), ...EXTRA_EMOTES.filter((n) => stickerWho(n) === who)];
-    const stickers = CORE_STICKERS.map((n) => pre + n);
-    const core = new Set([...emotes, ...stickers]);
-    const more = Object.keys(STICKERS).filter((n) => stickerWho(n) === who && !core.has(n));
-    for (const [title, names] of [['Emotes', emotes], ['Stickers', stickers], ['More moods', more]]) {
-      const present = names.filter((n) => STICKER_NAMES.has(n));
-      if (!present.length) continue;
-      addHeading(`${who} · ${title}`);
-      present.forEach((n) => addOption(n, who));
-    }
+  for (const [who, names] of PICKER) {
+    addHeading(who);
+    names.forEach((n) => addOption(n, who));
   }
   const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => {

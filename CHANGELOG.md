@@ -6,6 +6,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Changed
+- The chat's sticker picker has two groups, **Lumi** and **Lux**, with every picture once.
+
+### Removed
+- Lux's five stickers in her old design (cold, frustrated, lost, scarf, shocked). Old messages that used one show the closest
+  current picture.
+
 ## [1.10.0] - 2026-12-24
 
 ### Added

@@ -971,12 +971,12 @@
     'flustered', 'wave', 'lost', 'brb', 'yes-or-no',
     'neutral', 'love', 'sad', 'angry', 'surprised', 'confused', 'greeting', 'working', 'resting',
     'lux-happy', 'lux-laughing', 'lux-smug', 'lux-curious', 'lux-thinking', 'lux-annoyed',
-    'lux-sleepy', 'lux-flustered', 'lux-lost', 'lux-angry', 'lux-frustrated', 'lux-surprised',
-    'lux-shocked', 'lux-gaming', 'lux-cold', 'lux-brb', 'lux-scarf',
+    'lux-sleepy', 'lux-flustered', 'lux-angry', 'lux-surprised', 'lux-gaming', 'lux-brb',
     'lux-neutral', 'lux-love', 'lux-sad', 'lux-confused', 'lux-greeting', 'lux-yes-or-no',
     'lux-working', 'lux-resting']);
   function stickerOf(name, lux) {                        // the same mood in the speaker's set
     const plain = name.replace(/^lux-/, '');
+    if (lux && plain === 'lost') return 'lux-confused';   // she has no "lost" picture
     if (lux) return STICKER_NAMES.has(`lux-${plain}`) ? `lux-${plain}` : name;
     return STICKER_NAMES.has(plain) ? plain : name;
   }

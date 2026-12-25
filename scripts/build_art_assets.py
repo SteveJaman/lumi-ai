@@ -88,15 +88,10 @@ LUX_CHIBIS = {
     "annoyed": "11_Angry_Pout",
     "sleepy": "15_Sleepy_Plush",
     "flustered": "12_Flustered_Hearts",
-    "lost": "08_Question",
     "angry": "01_Angry",
-    "frustrated": "05_Frustrated",
     "surprised": "06_Surprised",
-    "shocked": "14_Shocked",
     "gaming": "07_Gaming",
-    "cold": "10_Scarf_Cold",
     "brb": "02_Sleepy_Plush",
-    "scarf": "17_Scarf_Standing",
 }
 LUX_SITE_ART = {
     "full body sprites/Lux_FullBody_Arms_Crossed.png": "lux-standing",

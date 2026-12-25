@@ -41,15 +41,10 @@ STICKERS: dict[str, str] = {
     "lux-annoyed": "annoyed",
     "lux-sleepy": "sleepy",
     "lux-flustered": "flustered",
-    "lux-lost": "confused",
     "lux-angry": "angry",
-    "lux-frustrated": "frustrated",
     "lux-surprised": "surprised",
-    "lux-shocked": "shocked",
     "lux-gaming": "gaming",
-    "lux-cold": "cold",
     "lux-brb": "be-right-back",
-    "lux-scarf": "bundled-up",
     "lux-neutral": "neutral",
     "lux-love": "loving",
     "lux-sad": "sad",
@@ -61,13 +56,24 @@ STICKERS: dict[str, str] = {
 }
 
 # The Alt Rig pack (docs/art-pack.md): eight headshot emotes and four full-body stickers for each
-# of them, shown in separate sections of the picker. Every other name above is an older mood kept
-# so old messages, integrations and the Island keep working; it is listed under "More".
+# of them. The picker lists them with the other moods in two groups, Lumi and Lux (PICKER in
+# web/app.js). A name above that shows the same picture as another (wave, brb, annoyed) stays for
+# replies and old messages but isn't in the picker.
 CORE_EMOTES = ("neutral", "happy", "laughing", "love", "sad", "angry", "surprised", "confused")
 CORE_STICKERS = ("greeting", "yes-or-no", "working", "resting")
 # Two more emotes per sister beside the core pack (docs/art-pack.md): curious and thinking,
 # separate from the pack's confused. They keep the older ids, so old messages still show them.
 EXTRA_EMOTES = ("curious", "thinking", "lux-curious", "lux-thinking")
+
+# Lux's pictures that existed only in her old design are gone; a message that used one shows the
+# closest current picture. Keep in step with web/app.js and island/src/island.js.
+RETIRED = {
+    "lux-cold": "lux-neutral",
+    "lux-scarf": "lux-neutral",
+    "lux-frustrated": "lux-annoyed",
+    "lux-lost": "lux-confused",
+    "lux-shocked": "lux-surprised",
+}
 
 
 def core_names(who: str) -> dict[str, list[str]]:
@@ -77,10 +83,11 @@ def core_names(who: str) -> dict[str, list[str]]:
 
 
 def clean_sticker(value) -> str | None:
-    """The sticker name if ``value`` is one of the set, else None."""
+    """The sticker name if ``value`` is one of the set (a retired one becomes its replacement), else None."""
     if not isinstance(value, str):
         return None
     name = value.strip().lower()
+    name = RETIRED.get(name, name)
     return name if name in STICKERS else None
 
 

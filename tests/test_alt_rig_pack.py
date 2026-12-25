@@ -55,7 +55,7 @@ def test_sister_art_is_not_swapped():
 
 
 def test_old_ids_and_discord_names_still_work():
-    for old in ("wave", "brb", "lost", "smug", "lux-brb", "lux-scarf", "lux-gaming"):
+    for old in ("wave", "brb", "lost", "smug", "lux-brb", "lux-gaming"):
         assert old in stickers.STICKERS
         assert os.path.isfile(os.path.join(ROOT, "web", "stickers", f"{old}.webp"))
     for name in ("lumi_hi", "lumi_brb", "lumi_texting", "lumi_huh", "lux_brb", "lux_laughing"):
@@ -80,7 +80,31 @@ def test_web_and_island_lists_match_the_server():
     island = open(os.path.join(ROOT, "island", "src", "island.js"), encoding="utf-8").read()
     for name in py:
         assert f"'{name}'" in island, name
-    assert "CORE_EMOTES" in app and "CORE_STICKERS" in app
+
+
+def test_picker_has_one_group_each_and_every_picture_once():
+    app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    moods = re.findall(r"'([a-z-]+)'", re.search(r"const PICKER_MOODS = \[(.*?)\];", app, re.S).group(1))
+    groups = {"Lumi": [*moods, "lost"], "Lux": [f"lux-{n}" for n in (*moods, "gaming")]}
+    assert "['Lumi', [...PICKER_MOODS, 'lost']]" in app
+    assert "['Lux', [...PICKER_MOODS, 'gaming'].map((n) => `lux-${n}`)]" in app
+    assert "More moods" not in app
+    for who, names in groups.items():
+        assert set(names) <= set(stickers.STICKERS)
+        art = [open(os.path.join(ROOT, "web", "stickers", f"{n}.webp"), "rb").read() for n in names]
+        assert len(set(art)) == len(art), who
+        pack = stickers.core_names(who.lower())
+        assert set(pack["emotes"] + pack["stickers"]) <= set(names)      # the whole pack is there
+
+
+def test_old_design_is_gone_and_old_messages_show_the_new_one():
+    app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    block = re.search(r"const RETIRED_STICKERS = \{(.*?)\};", app, re.S).group(1)
+    assert dict(re.findall(r"'([\w-]+)':\s*'([\w-]+)'", block)) == stickers.RETIRED
+    for old, new in stickers.RETIRED.items():
+        assert old not in stickers.STICKERS and stickers.clean_sticker(old) == new and new in stickers.STICKERS
+        for d in (("web", "stickers"), ("island", "src", "stickers")):
+            assert not os.path.exists(os.path.join(ROOT, *d, f"{old}.webp")), old
 
 
 def _page(*rel):

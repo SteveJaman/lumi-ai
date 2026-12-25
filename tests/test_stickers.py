@@ -109,13 +109,11 @@ def test_lux_has_her_own_set():
     assert dx.lux_art("sarcastic") == "lux_smug" and dx.lux_art("nothing") is None
     sent = [dx.lux_sticker_file("happy", f"line {i}") for i in range(30)]
     assert any(sent) and not all(sent)              # now and then, not every reply
-    old_design = {"lux-cold", "lux-frustrated", "lux-lost", "lux-scarf", "lux-shocked"}
     for name in STICKERS:
         if name.startswith("lux-"):
             stem = name.replace("-", "_")
             for kind in ("stickers", "emoji"):
                 path = os.path.join(ROOT, "assets", "branding", "discord", kind, f"{stem}.png")
-                # drawn only in the old design: the chat still knows them, Discord has new art only
-                assert os.path.isfile(path) == (name not in old_design), stem
+                assert os.path.isfile(path), stem
     island = open(os.path.join(ROOT, "island", "src", "island.js"), encoding="utf-8").read()
     assert all(f"'{name}'" in island for name in STICKERS if name.startswith("lux-"))

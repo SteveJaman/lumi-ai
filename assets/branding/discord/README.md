@@ -15,7 +15,7 @@ Discord's round crop. It comes from `../Project_Lumi_Logo_Icon.png`.
 
 `lux_<name>.png` in both folders is the same set for Lux, from
 `../Lux_Separated_Art_Assets/`: happy, laughing, smug, curious, thinking, annoyed, sleepy,
-flustered, lost, angry, frustrated, surprised, shocked, gaming, cold, brb and scarf. Upload the
+flustered, angry, surprised, gaming and brb. Upload the
 emoji with their file names: when Lux answers in Discord she reacts with `lux_<mood>` if the
 server has it. Her stickers don't need uploading for her to send them (she attaches the picture).
 

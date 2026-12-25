@@ -121,7 +121,7 @@ design with the "ALLIUM" jacket; that text is part of her prompt, so it is left 
 rewritten on purpose.
 
 - **Chat (web and Island):** her messages use her face, and a tagged reply sometimes carries her
-  sticker. The web picker has a Lumi set and a Lux set, each split into Emotes, Stickers and More moods.
+  sticker. The web picker has two groups, Lumi and Lux.
 - **Discord:** her replies sometimes attach her sticker. If the server has emoji named
   `lux_<mood>` (upload them from `assets/branding/discord/emoji/`), she reacts with those.
 
