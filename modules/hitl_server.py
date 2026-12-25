@@ -57,7 +57,7 @@ NEVER_ALWAYS_ALLOW = frozenset({
     "add_to_wishlist", "click_button", "ask_claude_code", "restart_crashed_game",
     "pc_control",         # risky steps while she controls an app (modules/pc_control.py): every one asks
     "vision_click",       # a click on a screen the model read (modules/vision_click.py): every one asks
-    "find_local_deals", "capture_screen_context", "fill_job_application",
+    "find_local_deals", "capture_screen_context",
     "share_memory",       # shared-memory approval (modules/shared_memory_gate.py): every one asks
     "browser_domain", "browser_submit",   # live browser view (modules/live_browser.py): every one asks
     "browser_firefox_click", "browser_firefox_type", "browser_firefox_like",   # your own Firefox (modules/firefox_control.py): every one asks

@@ -33,7 +33,6 @@ _RULES = (
     ("task", "Updating her tasks", r"^(task_\w+|workflow_run|spawn_subagent)$"),
     ("game", "Playing a game", r"^(sdk__\w+|dispatch_game_command|look_at_minecraft|restart_crashed_game|\w*minecraft\w*)$"),
     ("avatar", "Changing her look", r"^(vtube_\w+|vts_\w+)$"),
-    ("jobs", "Working on job hunting", r"^(find_jobs|job_applications|\w*job_application\w*|make_application_kit)$"),
     ("sports", "Checking scores", r"^sports_\w+$"),
 )
 _COMPILED = tuple((kind, label, re.compile(pat)) for kind, label, pat in _RULES)

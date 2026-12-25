@@ -283,7 +283,6 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 - [x] Calendar, Gmail, Spotify, timers, class links
 - [x] YouTube, Twitch, Holodex and Steam on Home (she can only read them)
 - [x] Clicks and types in your apps when you ask, on Windows
-- [x] Job tracker that follows your applications (never submits)
 - [x] Minecraft bot, external SDK for your own plugins
 - [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
 - [x] Background tasks while you're away, and a daily brief

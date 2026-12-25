@@ -21,10 +21,10 @@ def fake(monkeypatch, **set_up):
 def test_until_you_choose_it_follows_what_is_set_up(monkeypatch):
     fake(monkeypatch, steam=lambda: True, holodex=lambda: 1 / 0)
     on = O.on_all()
-    assert on["steam"] and not on["jobs"]
+    assert on["steam"] and not on["karaoke"]
     assert on["holodex"]                                            # couldn't tell, so it isn't hidden
-    assert O.set_on("jobs", True)["jobs"] and not O.set_on("steam", False)["steam"]
-    assert O.is_on("jobs") and not O.is_on("steam") and O.is_on("something new")
+    assert O.set_on("karaoke", True)["karaoke"] and not O.set_on("steam", False)["steam"]
+    assert O.is_on("karaoke") and not O.is_on("steam") and O.is_on("something new")
 
 
 def test_a_broken_file_or_a_wrong_name_changes_nothing(monkeypatch, env):
@@ -44,7 +44,7 @@ def test_off_takes_its_tools_away_and_only_its_own(monkeypatch):
     names = lambda: {s["function"]["name"] for s in agent_tools.everyday_tool_schemas({})}      # noqa: E731
     assert "steam_play" not in names() and "timer_start" in names()
     O.set_on("steam", True)
-    assert "steam_play" in names() and "find_jobs" not in names()
+    assert "steam_play" in names() and "music_compose" not in names()
     listed = {m.__name__.rsplit(".", 1)[-1] for m in agent_tools.EVERYDAY_MODULES}
     assert {t for a in O.APPS for t in a.tool_modules} <= listed
 

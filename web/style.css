@@ -4996,7 +4996,7 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 /* Fingers: small buttons and chips are at least 40 px tall on a phone, 24 px with a mouse (WCAG 2.5.8). */
 .chat-status .mode-chip { min-height: 24px; }
 @media (max-width: 760px) {
-  html[data-surface="web"] #app-shell :is(.btn, .btn-sm, .ws-tab, .jb-chip, .pcx-link, .integration-link, .provider-link, .lumi-pl-style, .of-open) { min-height: 40px; }
+  html[data-surface="web"] #app-shell :is(.btn, .btn-sm, .ws-tab, .pcx-link, .integration-link, .provider-link, .lumi-pl-style, .of-open) { min-height: 40px; }
   html[data-surface="web"] #app-shell :is(.integration-link, .pcx-link) { display: inline-flex; align-items: center; }
   html[data-surface="web"] #app-shell :is(.cx-more, .back-home) { min-width: 40px; min-height: 40px; }
   html[data-surface="web"] #app-shell :is(.cx-head-title, .cx-crumb) { min-height: 40px; }

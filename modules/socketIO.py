@@ -846,8 +846,6 @@ class SocketIOServer:
         spotify.register(r, self)               # /api/spotify/* (Integrations -> Accounts, sidebar player)
         from modules import home_info
         home_info.register(r, self)             # /api/settings/display (host-only)
-        from modules import job_tracker
-        job_tracker.register(r, self)           # /api/jobs* (host-only job tracker)
         from modules import lumi_browser
         lumi_browser.register(r, self)          # /api/browser* (host-only live view of Lumi's browser)
         from modules import live_browser

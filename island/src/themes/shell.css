@@ -185,12 +185,12 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-ite
 }
 
 /* ── Cards ─────────────────────────────────────────────────────── */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .jb-card, .cp-card, .integration-card, .models-section, .shell-more-card) {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-more-card) {
   background: var(--card-bg) !important; border: var(--line) solid var(--card-edge) !important;
   border-radius: var(--shape-card) !important; box-shadow: var(--card-shadow) !important;
   backdrop-filter: var(--card-blur) !important; -webkit-backdrop-filter: var(--card-blur) !important;
 }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.diag, .stat-card, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div, .jb-row, .pl-stage) {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.diag, .stat-card, .event-stream, .pl-web, .mp-tier, .mp-node, .mp__stats > div, .pl-stage) {
   background: var(--bg-elev) !important; border: var(--line) solid var(--inner-edge) !important;
   border-radius: var(--shape-card) !important; box-shadow: var(--lumi-card-lift) !important;
 }
@@ -205,14 +205,13 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch.is-s
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-go:hover { background: var(--lumi-tone-hi); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go:hover { background: var(--accent); filter: brightness(.94); }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card, .jb-card, .cp-card) { padding: 22px 24px !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .jb-row + .jb-row { margin-top: 8px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card, .cp-card) { padding: 22px 24px !important; }
 /* the scenes on tiles and cards take the header art's treatment; portraits keep their colours */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.shell-launch:not(.is-studio) .shell-launch-card img, .shell-more-card img, .chat-hero-art, .rail-tile img) { filter: var(--art-filter, none); }
 /* cut corners, for the themes that have them */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile, .rail-card, .cast-card, .shell-more-card, .shell-launch-card, .settings-sidebar) { clip-path: var(--ds-clip-card); }
 /* cards inside cards drop to an inset tone instead of stacking outlines */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .jb-card, .cp-card, .settings-group__card) :is(.card, .act-card, .stat-card, .act-drop) {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .cp-card, .settings-group__card) :is(.card, .act-card, .stat-card, .act-drop) {
   background: var(--bg-inset) !important; box-shadow: none !important;
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .act-drop { border: 1px dashed var(--border-hi); }
@@ -265,11 +264,11 @@ html[data-lumi-theme][data-ds][data-surface="web"] :is(.modal, .notices, .qc-pan
 html[data-lumi-theme][data-ds][data-surface="web"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
 
 /* ── Badges, chips, tabs, tables ───────────────────────────────── */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router, .jb-pill) {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.tag, .badge, .act-badge, .mode-chip, .mp__live, .mp__router) {
   border: 0 !important; background: var(--lumi-tone) !important; color: var(--text-dim) !important; font-weight: 500 !important;
 }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .jb-tabs, .hx-tabs, .settings-tabs) { background: var(--lumi-tone); border-radius: var(--shape-tab); padding: 4px; gap: 2px; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .jb-tabs, .hx-tabs, .settings-tabs) > :is(button, a) { border-radius: calc(var(--shape-tab) * .75); border-color: transparent; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .hx-tabs, .settings-tabs) { background: var(--lumi-tone); border-radius: var(--shape-tab); padding: 4px; gap: 2px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.ws-tabs, .hx-tabs, .settings-tabs) > :is(button, a) { border-radius: calc(var(--shape-tab) * .75); border-color: transparent; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .hx-tab.on { background: var(--bg-elev); border-color: transparent; box-shadow: var(--lumi-card-lift); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.memory-table) th { background: var(--bg-elev) !important; color: var(--text-mute) !important; font-weight: 500 !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.memory-table) tbody tr:hover td { background: var(--lumi-tone); }

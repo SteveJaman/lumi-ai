@@ -1,6 +1,6 @@
 /* Places: everything you can open from the sidebar, and which of them you pinned there.
  *
- * Pages (Chat, Jobs...) come from web/app.js; desk tools (Screenshots, Files...) from
+ * Pages (Chat, Tasks...) come from web/app.js; desk tools (Screenshots, Files...) from
  * web/activity.js. Every one is in the Apps panel (web/sidebar.js); the pin next to it keeps it in
  * the sidebar too, where a press and hold drags it into another order (web/pin_lists.js). The pins
  * are an ordered list of ids, saved per user in localStorage as lumi-nav-pins:<user>.

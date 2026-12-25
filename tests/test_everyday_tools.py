@@ -55,8 +55,6 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
                      "music_set_tempo", "music_create_pattern", "music_add_chord", "music_add_melody",
                      "sing_song", "music_compose", "music_analyze", "music_generate",
                      "calendar_next_event",
-                     "find_jobs", "job_applications", "track_job_application", "update_job_application",
-                     "make_application_kit", "fill_job_application",
                      "timer_start", "timer_list", "timer_cancel",
                      "sports_scores", "sports_pin", "github_ci_status",
                      "browser_firefox_search", "browser_firefox_open", "browser_firefox_read",
@@ -73,7 +71,7 @@ def test_registry_wires_every_tool_with_its_card_and_gate():
         "sports_scores", "sports_pin", "github_ci_status"}
     assert all(a in agent_tracker.AGENTS for a in agents.values())
     gated = {"auto_draft_reply", "reschedule_event", "add_to_wishlist", "click_button", "restart_crashed_game",
-             "find_local_deals", "capture_screen_context", "fill_job_application",
+             "find_local_deals", "capture_screen_context",
              "browser_firefox_click", "browser_firefox_type", "browser_firefox_like", "vision_click",
              "steam_play"}
     assert agent_tools.EVERYDAY_CONFIRM_TOOLS == gated

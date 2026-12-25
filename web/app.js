@@ -22,7 +22,6 @@ import * as quickAccess from './quick_access.js';
 import { initShell } from './ds_shell.js';
 import { chooseCodingTab, renderCodingPage } from './coding_page.js';
 import { openConversationAt } from './sync_page.js';
-import { renderJobsPage } from './jobs_page.js';
 import { mountVoices } from './voices_page.js';
 import { mountCast, personaAvatar, renderLuxProfile } from './personas_page.js';
 import { chooseCharactersTab, renderCharactersPage } from './characters_page.js';
@@ -206,7 +205,6 @@ const ICONS = {
   pipeline:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>',
   chat:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   chart:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
-  briefcase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
   codex:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4"/></svg>',
   code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.4 5l-2.8 14"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
@@ -289,7 +287,6 @@ const NAV = [
   { id: 'browser',      label: 'Live browser', icon: 'globe',     hostOnly: true },
   { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
-  { id: 'jobs',         label: 'Jobs',         icon: 'briefcase', hostOnly: true, app: 'jobs' },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
@@ -318,7 +315,7 @@ const NAV = [
 const PRIMARY_OWNS = {
   dashboard: ['dashboard', 'steam', 'youtube', 'twitch', 'holodex'],
   chat:      ['chat', 'projects'],
-  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'jobs', 'code'],
+  workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'code'],
   games:     ['games'],
   stage:     ['stage', 'personas', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
@@ -1228,7 +1225,6 @@ function render() {
     case 'chat':         return renderChatView(main);
     case 'dashboard':    return renderDashboard(main);
     case 'code':         return renderCodingPage(main, { api, openChat: async (id) => { await chats.open(id); navigate('chat'); }, setTeardown: fn => { _pageTeardown = fn; } });
-    case 'jobs':         return renderJobsPage(main, { api, state });
     case 'workspace':    return workspace.renderWorkspace(main);
     case 'pipeline':     return renderPipeline(main);
     case 'games':        return renderGames(main);
@@ -1254,7 +1250,7 @@ function render() {
       box.className = 'page';
       const msg = document.createElement('div');
       msg.className = 'integration-empty';
-      msg.textContent = `This page isn't available yet (${String(state.view)}).`;
+      msg.textContent = 'Lumi has no page here. Pick one from Apps, or go Home from the logo.';
       box.appendChild(msg);
       main.appendChild(box);
     }

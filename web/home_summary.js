@@ -91,7 +91,7 @@ function card(title, cls) {
 const SOURCES = [
   [/^live-(tw-|Twitch$)/, 'twitch', 'Twitch', true], [/^live-(yt-|YouTube$)/, 'youtube', 'YouTube', true], [/^holo-/, 'holodex', 'Holodex', true],
   [/^claude-/, 'claude', 'Claude Code'], [/^codex-/, 'codex', 'Codex'], [/^duet\d/, 'tasks', 'Tasks'], [/^timer-/, 'timer', 'Timer'],
-  [/^screenshot$/, 'screenshots', 'Screenshots'], [/^brief$/, 'brief', 'Daily brief'], [/^job/, 'jobs', 'Jobs'],
+  [/^screenshot$/, 'screenshots', 'Screenshots'], [/^brief$/, 'brief', 'Daily brief'],
 ];
 export function notifications(snap, feeds) {
   const out = [];
@@ -356,7 +356,6 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     if (n.feed) return () => feedTo(n.src);
     if (n.src === 'tasks' && canSee('tasks')) return () => openTask(Number(n.id.slice(4)));
     if ((n.src === 'claude' || n.src === 'codex') && canSee('code')) return () => navigate(n.src);
-    if (n.src === 'jobs' && canSee('jobs')) return () => navigate('jobs');
     if (n.src === 'brief') return () => openMore(brief.box);
     return null;                                                // Windows tells Lumi nothing to open
   }

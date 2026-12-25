@@ -1,5 +1,5 @@
 """The parts of Lumi not everyone uses: Steam, YouTube and Twitch on Home, Minecraft, karaoke,
-stream chat, Holodex, music making and Jobs. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
+stream chat, Holodex and music making. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
 the agent; nothing is deleted, and turning it back on brings everything back.
 
 Until you choose, one that isn't set up on this PC is off. Your choices: data/tasks/optional_apps.json.
@@ -56,11 +56,6 @@ def _music():
     return song_generator.available(None) or any(s.get("id") == fl_studio_tools.SERVER_ID for s in mcp_client.load_config()[0])
 
 
-def _jobs():
-    from modules import job_tracker
-    return os.path.isfile(job_tracker._path("profile.json"))
-
-
 APPS: Tuple[App, ...] = (
     App("steam", "Steam", "Your games, hours, news and prices. She knows what you're playing.", _steam, ("steam",)),
     App("videos", "YouTube and Twitch", "Who is live and what's new, on Home and on pages of their own.", lambda: True),
@@ -71,7 +66,6 @@ APPS: Tuple[App, ...] = (
         lambda: bool(os.getenv("HOLODEX_API_KEY"))),
     App("music", "Music making", "FL Studio, singing voices, and songs she writes or listens to.", _music,
         ("fl_studio_tools", "vocaloid_tools", "song_composer", "song_analyzer", "song_generator")),
-    App("jobs", "Job tracker", "Matches, applications, résumés and cover letters.", _jobs, ("job_tracker",)),
 )
 _BY_TOOL = {m: a.id for a in APPS for m in a.tool_modules}
 

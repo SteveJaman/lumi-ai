@@ -27,7 +27,7 @@ ISLAND = os.path.join(ROOT, "island")
     ("run_command", "terminal"), ("calendar_next_event", "calendar"), ("reschedule_event", "calendar"),
     ("triage_inbox", "mail"), ("auto_draft_reply", "mail"), ("calculate", "math"),
     ("capture_screen_context", "screen"), ("timer_start", "timer"), ("task_add", "task"),
-    ("sdk__mine_block", "game"), ("vtube_set_expression", "avatar"), ("find_jobs", "jobs"),
+    ("sdk__mine_block", "game"), ("vtube_set_expression", "avatar"),
     ("sports_scores", "sports"), ("something_new", "tool"), ("", "tool"),
 ])
 def test_tool_kinds(name, kind):

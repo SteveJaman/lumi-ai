@@ -173,7 +173,7 @@ def test_the_character_pages_are_one_and_old_links_still_open_their_tab():
 
 def test_no_nav_entry_was_removed():
     nav = _nav_ids(read("web", "app.js"))
-    for want in ("chat", "dashboard", "code", "workspace", "browser", "tasks", "jobs",
+    for want in ("chat", "dashboard", "code", "workspace", "browser", "tasks",
                  "games", "stream", "stage", "personas", "hotkeys",
                  "instant", "memory", "models", "integrations", "pipeline", "settings"):
         assert want in nav, want

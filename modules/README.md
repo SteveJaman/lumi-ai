@@ -174,10 +174,6 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `island_bridge.py` | Lumi Island bridge: the island's mini-apps (Home, Chat, Calendar) over the same authenticated socket as tool approvals (modules/hitl_server.py). |
 | `island_manager.py` | Island manager: starts and stops Lumi Island (island/, a Tauri app) for the Settings switch, so it never needs its own terminal. |
 | `island_remote.py` | Remote Lumi Island: let an island on another device (your Surface, over Tailscale) connect to this PC. |
-| `job_apply.py` | The application form filler: Lumi opens a job's application page in a browser window you can see, fills in what it knows (your contact details, links, education, resume… |
-| `job_kits.py` | Application kits: Claude (through the Claude Code CLI, no API key) writes a tailored resume and cover letter for one tracked application, from your real resume and the… |
-| `job_search.py` | Job search for the job tracker (modules/job_tracker.py): read a resume, pull openings from public job boards, and score each one against the resume. |
-| `job_tracker.py` | Job tracker: your resume -> matching openings -> a tracker that follows each application by itself. |
 | `karaoke.py` | Karaoke: `!karaoke <song>` plays a rendered song from Documents\Lumi Songs and shows its lyrics in sync on Lumi Island. |
 | `knowledge.py` | Drag-and-drop knowledge base: drop a file on the web app or an island and Lumi learns it. |
 | `live_knowledge.py` | Live knowledge for chat mode: Lumi looks things up on her own and knows today's news. |

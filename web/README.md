@@ -45,7 +45,6 @@ or in `style.css`.
 | `tasks_page.js` | Tasks page: background tasks and watching her browser |
 | `characters_page.js` | Characters page: who's in the chat (`personas_page.js`), Lumi's and Lux's profiles, voices (`voices_page.js`), each a tab. `#/persona` and `#/voice` still open theirs |
 | `browser_page.js` | Browser page: her headless browser, live |
-| `jobs_page.js` | Jobs page |
 | `claude_page.js` | Claude page |
 | `claude_ui.js` | Shared Claude panel pieces |
 | `activity.js` | Agent activity feed and Quick Claude panel |
