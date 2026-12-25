@@ -63,6 +63,7 @@ def test_shadow_answers_lumi_and_lumi_may_come_back(sig):
     assert first.speaker == "shadow" and second.speaker == "lumi"
 
 
+@pytest.mark.usefixtures("either_style")
 def test_off_outside_duo_and_stops_when_you_speak(sig):
     chat, _ = fake_chat(["one", "two", "three"])
     shadow.set_mode("lumi")
@@ -160,6 +161,7 @@ def test_a_loose_end_is_not_the_subject_they_just_left():
     assert scene.open == ["Who was right about the lava?"]             # kept for later
 
 
+@pytest.mark.usefixtures("either_style")
 def test_flipping_the_talk_switch_fast_leaves_nothing_running(sig, monkeypatch, tmp_path):
     """v1.10.1: on and off twenty times while they talk; after the last off no new line may be written, and it stays
     off after a restart (a fresh read of the file)."""
@@ -203,6 +205,7 @@ def _turn(sig, monkeypatch, text, reply=None):
     return asyncio.run(Prompter.run_conversational(me, text)), me
 
 
+@pytest.mark.usefixtures("either_style")
 def test_stopping_her_while_she_thinks_ends_the_turn(sig, monkeypatch):
     """Live, v1.10.1: Ctrl+Alt+M while she was thinking, and ten seconds later she said the whole answer: the cut
     reply ("...") looked like a short story, so Duo asked for the rest."""
@@ -219,6 +222,7 @@ def test_stopping_her_while_she_thinks_ends_the_turn(sig, monkeypatch):
     assert called == ["more", "chime"]                                  # not stopped: as before
 
 
+@pytest.mark.usefixtures("either_style")
 def test_stopping_the_rest_of_a_short_story_drops_it(sig):
     sig.history += [{"role": "user", "content": "Tell me a story."}, {"role": "assistant", "content": "No."}]
 
@@ -229,6 +233,7 @@ def test_stopping_the_rest_of_a_short_story_drops_it(sig):
     assert sig.tts_queue.empty()
 
 
+@pytest.mark.usefixtures("either_style")
 def test_stopping_lux_before_her_first_word_keeps_her_quiet_and_lumi_doesnt_step_in(sig, monkeypatch):
     def say(*a, **k):
         sig.speech_epoch = getattr(sig, "speech_epoch", 0) + 1
@@ -314,6 +319,7 @@ def test_a_stressed_word_stays_and_a_stage_direction_goes(raw, said):
     assert duo.clean(raw, "shadow", "Sam", room_manager.REPLY).replace(" .", ".") == said
 
 
+@pytest.mark.usefixtures("either_style")
 def test_stop_while_her_story_is_stretched_means_nobody_follows(sig, monkeypatch):
     import asyncio
     from modules.prompter import Prompter
@@ -335,6 +341,7 @@ def test_stop_while_her_story_is_stretched_means_nobody_follows(sig, monkeypatch
     assert calls == []
 
 
+@pytest.mark.usefixtures("either_style")
 def test_a_stopped_monologue_keeps_only_what_was_said(sig):
     sig.history[:] = [{"role": "user", "content": "lux, tell me your backstory"}]
     heard = []

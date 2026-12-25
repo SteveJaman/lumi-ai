@@ -324,7 +324,8 @@ The full index is [docs/README.md](docs/README.md).
 1. Install Lumi: the one-line command at the top of this page, or `LumiSetup.exe` from the
    [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 2. Install [Ollama](https://ollama.com) if the installer didn't, and pull a model that fits your
-   GPU (`ollama pull qwen3:8b` for 8 to 11 GB; see [models.md](docs/models.md)).
+   GPU (`ollama pull qwen3:8b` for 8 GB, and `ollama pull gemma4:12b-it-qat` too for 11 GB or more: Lumi and Lux talk
+   much better with it; see [model-roster.md](docs/model-roster.md)).
 3. Start Lumi. She opens `http://127.0.0.1:5000/`, where the setup wizard creates your account
    and asks for optional keys (Fish Audio voice, Spotify, Discord).
 4. Talk to her in the chat, or turn on voice and the mic from the chips above the message box.

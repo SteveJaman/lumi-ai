@@ -1,0 +1,46 @@
+# Lumi v1.10.2
+
+Lumi and Lux talk like two people in a room now, not two chatbots taking turns.
+
+**Not released yet.** This is a candidate waiting for review.
+
+## Before you update
+
+It needs one new model, about 7 GB: `ollama pull gemma4:12b-it-qat`. Until it's there, Lumi keeps the models and the prompt
+she had in 1.10.1, so nothing breaks, but nothing improves either.
+
+## Lumi and Lux
+
+- **They stay on the subject.** They answer what was just said, in plain words, and disagree without turning it into riddles.
+- **They sound like themselves.** You can tell who is talking without the names.
+- **You come first.** Say something, and they drop what they were on about.
+- **They notice when it's serious.** After bad news there are no jokes, no new subjects and no game chatter for a while, and
+  they leave you room to answer.
+- **They know whose life it is.** What happens in your game happened to you, not to one of them.
+- **Quieter when there's nothing to say.** Fewer lines are written and thrown away.
+
+## Memory
+
+- Ask about something you never told them, and they say they don't know. This also works when you take it for granted
+  ("thanks for helping me pick that jacket"), when the name is only similar, or when one sister claims it.
+- When two memories disagree, the newer one counts.
+- A right answer about something you had said a minute ago is no longer thrown away and denied.
+- Saving to shared memory still asks you first.
+
+## Fixed
+
+- When Lux had the chat, part of Lumi's own description was in her instructions too.
+- One sister's words could count as something you had said.
+
+## Known limitations
+
+- They still make mistakes, just fewer. The measured numbers are in the [evaluation](../intelligence-evaluation-1.10.2.md).
+- Painful news is recognised by a list of words, so unusual wording can be missed.
+- Both sisters use the same model, one line at a time. Two models don't fit on an 11 GB card.
+- A Raspberry Pi can't run this model at talking speed. It keeps the small model of Lite Mode.
+- More: [known limitations](../known-limitations.md).
+
+## How it was checked
+
+[Quality review](../quality-review-1.10.2.md) · [Evaluation](../intelligence-evaluation-1.10.2.md) ·
+[How it works](../intelligence-architecture.md) · [Research](../intelligence-research-1.10.2.md)

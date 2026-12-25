@@ -6,6 +6,9 @@ and plug into the same interface.
 
 ## Large Language Model
 
+> Chat, Duo and research run on `gemma4:12b-it-qat` when it's installed (v1.10.2): see
+> [model-roster.md](model-roster.md). `MODEL_NAME` and `FAST_MODEL_NAME` below are what answers when the roster is off.
+
 **Model:** `qwen3:8b` via Ollama. Both `MODEL_NAME` and `FAST_MODEL_NAME`
 in `constants.py` point at the same weights, so Ollama keeps exactly one
 copy in VRAM.

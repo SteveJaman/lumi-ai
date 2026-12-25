@@ -1,0 +1,104 @@
+# How Lumi and Lux think and talk (v1.10.2)
+
+What changed, why, and where it is in the code. Results are in
+[intelligence-evaluation-1.10.2.md](intelligence-evaluation-1.10.2.md), sources in
+[intelligence-research-1.10.2.md](intelligence-research-1.10.2.md).
+
+## What was wrong in 1.10.1
+
+Four causes, found by changing one thing at a time on the same talks:
+
+1. **The model.** `qwen3:8b` can't hold a two-sister conversation for more than a few lines. With the old prompt it copies and
+   drifts into nonsense; with a short prompt it loops.
+2. **The prompt.** It had grown a rule for every past mistake, gave an order for each line ("tease her", "a tangent", "add one
+   new thing") and packed the whole talk into one message. A better model with that prompt still wrote purple metaphors and
+   invented pasts, because the orders asked for something clever instead of an answer.
+3. **Repair instead of prevention.** Most drafts were sent back by a check and rewritten. A rewrite of a bad line is usually
+   another bad line, and the time went into it.
+4. **Memory answered by the model's nerve.** "Do you remember our movie night?" was left to the model to answer honestly.
+   Nothing told it that there was nothing to remember.
+
+Neither the model alone nor the prompt alone fixed it: both were needed.
+
+## The parts
+
+| Part | Job | Where |
+|---|---|---|
+| Floor and timing | Who speaks next, silence, changing the subject, giving way to you. Rules only, no model call. It never writes or suggests her words | `modules/director.py`, `modules/duo.py` |
+| Each sister's own view | Her card, her memories, her mood about the other, and the talk as real turns: her lines are hers, everyone else's arrive with a name | `modules/conversation.py` |
+| One voice model | `gemma4:12b-it-qat` answers for either sister, one line at a time, from that sister's view only | LUMI.md `## Model Roster` |
+| What's going on | Game, screen, music and other events with source, time and expiry | `modules/perception.py` |
+| Memory question check | Looks up in code whether anything she knows is about what you ask, before she answers | `conversation.recall_note`, `reply_check.blank`, `modules/provenance.py` |
+| Last check | Word-for-word repeats, copies, claims nobody made, subjects you dropped, cut-off lines | `duo._checked`, `modules/reply_check.py` |
+
+**One model, two separate minds.** Both sisters use the same weights, because two models don't fit on an 11 GB card beside
+everything else. Their context is separate: Lux's memories, feelings and card are never in Lumi's prompt, and the other way
+around. Neither can read the other's reasons, only what was said out loud. Your messages are heard by both.
+
+**The coordinator doesn't write.** It decides that it's time for another subject, picks one that hasn't been used, and says
+so in one note. What she says about it is hers. In the old version it also chose an intention for each line; that is gone for
+models that can talk.
+
+## One line, start to finish
+
+1. The floor picks a speaker, or silence.
+2. Her view is built: card, what she knows, then the last 40 lines as turns.
+3. At most a few short notes go on the end, only with a reason: something just happened, it's time for another subject, you
+   asked what she remembers, lines are getting long.
+4. The model writes one line.
+5. The check runs. A bad line gets one more try with the same request; if that fails too, only its good sentences are kept, or
+   nothing is said.
+6. Anything prepared is thrown away if you spoke, pressed Stop or turned the talk switch off meanwhile.
+
+## Memory
+
+A question about the past is recognised in code (`reply_check.RECALL`). Code then compares its content words with her
+memories, her notes and what *you* said:
+
+- **Nothing matches:** she's told she doesn't know, not what happened and not whether it happened.
+- **A memory matches:** she's given those lines and told that is all she knows about it.
+- **You said it in this chat:** she answers from the conversation.
+
+- **You take something for granted** ("thanks for helping me pick that jacket", "you promised"): looked up the same way. If
+  it isn't there, she's told that she has no memory of it, so she says so instead of playing along.
+- **A name she doesn't know** ("Marc" when she knows Mark): she's told those are two different names.
+- **Two notes disagree:** they arrive with their age, oldest first, and the newer one counts.
+- **You ask what the two of them did:** she's told not to invent an incident. A made-up story you ask for is fine, and stays
+  a story when you ask about it later.
+
+Your question is never evidence for itself. Neither is anything the sisters say, so a slip can't become a fact later. Whole
+words are compared, never parts of words. Saving to shared memory still asks you first, as before.
+
+The check on her answer had a fault of its own: it held back *right* answers. If you had said in this chat that you wanted
+to learn the cello, her correct answer counted as made up, and the second try denied it. It now looks only at what her
+answer adds.
+
+## Hard moments and whose life it is
+
+- After something painful ("I failed my exam", a death, a breakup) there is a quiet period of two minutes: no new subject, no
+  game news, at most four lines before they leave room for you, and a note that this isn't a moment for jokes or digs. The
+  words that count as painful are a fixed list (`director.PAINFUL`), so unusual wording can miss.
+- What happens in your game happened to you. For the few lines after a reaction, each sister is reminded of that.
+
+## Two real bugs found on the way
+
+- When Lux had the chat, a block written for Lumi ("You are Lumi … older sister") went into her prompt as well.
+- Lines from one sister counted as things you had said when the other looked for evidence.
+
+## When the new model isn't there
+
+`router.STAND_IN` falls back to the 1.10.1 models (`qwen2.5:7b-instruct` for chat, `qwen3:8b` for Duo), and those keep the
+older prompt with its checks: `conversation.plain(model)` decides by model name. `LUMI_TALK_STYLE=classic` or `plain` forces
+one for every model. Changing the model on the Models page or in LUMI.md works as before.
+
+## Tried and rejected
+
+| Idea | Why not |
+|---|---|
+| Mistral Nemo 12B | Greets again and again, loops |
+| `qwen3.5:9b` for talking | Rambles |
+| `qwen3:14b` for talking | Loops, invents memories, 2.25 s a line |
+| Thinking before every line | Seconds of waiting per line, no better lines |
+| A private plan ("what's on your mind") for each sister | Lines became about the plan |
+| Several drafts, keep the best | Already lost its blind comparison in 1.10.1; not repeated |
+| Asking for a longer reply when one is short | Produced the purple endings |

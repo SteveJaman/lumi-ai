@@ -58,6 +58,7 @@ from modules import speculative
 from modules import stage_directions as _stage_directions
 from modules import hitl_server
 from modules import chat_vision
+from modules import conversation
 from modules import gaming_mode
 from modules import workspace_hub
 from modules import island_bridge
@@ -661,7 +662,7 @@ def _finish_reply(text, truncated=False, first_paragraph=False):
 # Turns about her past get her backstory and lore in the prompt, for this
 # turn and the next two ("go on", "and then?").
 _PAST_QUERY = re.compile(
-    r"\b(back ?story|your (past|history|story|origin|life|childhood)|where (are|do) you "
+    r"(?<!in )\b(back ?story|your (past|history|story|origin|life|childhood)|where (are|do) you "
     r"(come )?from|who are you|about yourself|introduc\w* yourself|tell me about you|"
     r"the choir|the drift|lore|your (big |little |older |younger )?sister|how (did )?you (get|end up|got|came)|before (you|anthony)|"
     r"were you (born|made|created))\b", re.I)
@@ -1019,6 +1020,16 @@ def _small_talk(req):
     return req.get("label") != "cloud" and bool(req.get("max_sentences"))
 
 
+def _talk_card():
+    """Who is answering in chat, in a few sentences: Lumi, Lux, or the persona of yours that has the chat."""
+    from modules import personas, shadow
+    host = _host_name()
+    if shadow.active():
+        return shadow.persona_prompt(host, plain=True)
+    mine = personas.active_custom()
+    return personas.custom_prompt(mine, host) if mine else conversation.lumi_card(host)
+
+
 def _split_context(injections):
     """(the part that is the same every turn, the part that isn't) of gather_injections' chat text."""
     head, mark, tail = (injections or "").partition(_CLOCK_MARK)
@@ -1035,10 +1046,20 @@ def _label_group_message(expanded, msg, me, names):
     return expanded["role"]
 
 
-def _label_duo_message(expanded, msg):
+def _label_duo_message(expanded, msg, plain=False):
     """Her sister's lines reach the model as something said to it, not as its own words
-    (otherwise Lumi starts talking like Lux, or the other way round). Returns the role."""
+    (otherwise Lumi starts talking like Lux, or the other way round). Returns the role.
+    plain: just the name in front (modules/conversation.py)."""
     from modules import shadow
+    if plain and isinstance(expanded.get("content"), str):
+        me = "shadow" if shadow.active() else ""
+        who = msg.get("speaker") or ""
+        if msg.get("role") == "user" and shadow.duo_on():
+            expanded["content"] = f"{_host_name()}: {expanded['content']}"
+        elif msg.get("role") == "assistant" and who != me and who in ("", "shadow"):
+            expanded["role"] = "user"
+            expanded["content"] = f"{'Lux' if who else AI_NAME}: {expanded['content']}"
+        return expanded.get("role")
     if msg.get("role") != "assistant":
         if msg.get("role") == "user" and shadow.duo_on() and isinstance(expanded.get("content"), str):
             # Duo: three people talk here, so your lines say they're yours (duo.said_to).
@@ -2287,7 +2308,8 @@ class Prompter:
                 pass
         return reply
 
-    def conversational_request(self, latest_user_text, pending_user=None, tier=None, force_local=False, quiet=False):
+    def conversational_request(self, latest_user_text, pending_user=None, tier=None, force_local=False, quiet=False,
+                               use_model=None):
         """The model, messages and options for a conversational turn. No side
         effects (no tracker update, no _route_tier), so a speculative turn can
         build one too.
@@ -2353,6 +2375,8 @@ class Prompter:
             escalated = model if force_local else hybrid_mode.model_for(tier, model)
             if escalated != model:
                 model, label, think_flag = escalated, "cloud", None
+            if use_model and label != "cloud":       # the model is known already (prefix_request)
+                model = use_model
             if not quiet:
                 _show_route(tier, model, "chat")
         tier = "sonnet" if has_attachment else tier
@@ -2405,9 +2429,14 @@ class Prompter:
         steady, notes = _split_context(context_injections) if split else (context_injections, "")
         if split and extra and not notes:                # no clock in it: only the extras change
             steady, notes = context_injections[:-len(extra)].rstrip("\n"), extra
-        messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{steady}"}]
-
         group = _group_view()
+        # A model that can hold a conversation gets the short prompt (modules/conversation.py).
+        plain = split and not group and conversation.plain(model)
+        if plain:
+            messages = [{"role": "system", "content": conversation.chat_system(_talk_card(), _host_name())}]
+        else:
+            messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{steady}"}]
+
         window = signals_mod.chat_window if split else signals_mod.recent_window
         from modules import reply_check                  # her repeats and dropped subjects aren't shown to the model
         for msg in reply_check.readable(window(self.signals.history), reply_check.dropped(self.signals.history)):
@@ -2419,7 +2448,7 @@ class Prompter:
                 role = "user"
             expanded["role"] = role
             _label_bridge_message(expanded, msg)
-            role = _label_group_message(expanded, msg, *group) if group else _label_duo_message(expanded, msg)
+            role = _label_group_message(expanded, msg, *group) if group else _label_duo_message(expanded, msg, plain)
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
                 # An earlier reply written as the user ("Hey Lumi, ...") would teach the
@@ -2438,7 +2467,23 @@ class Prompter:
         # cuts off is dropped.
         long_ok = bool(_LONG_ASK.search(latest_user_text or "")) or getattr(self, "_backstory_now", False)
         from modules import shadow as _shadow
-        if _shadow.duo_on() and messages and messages[0].get("role") == "system":
+        if plain:
+            more = ""
+            if _shadow.duo_on():
+                from modules import duo, room_manager
+                order = getattr(self, "_duo_order", []) or []
+                more = (f"{_host_name()}, you and your little sister Lux are all talking. "
+                        + (f"{_host_name()} is talking to you, not to Lux." if order == ["lumi"] else
+                           f"{_host_name()} asked you both and Lux has answered. Now your own answer."
+                           if len(order) > 1 and order[-1] == "lumi" else f"Answer {_host_name()}."))
+                if room_manager.ROOM.quiet_asked:
+                    more += "\n" + room_manager.HUSH_TEXT.format(host=_host_name())
+            recall = conversation.recall_note(latest_user_text, notes, [m for m in messages if m["role"] != "system"], _host_name(),
+                                              _about_you(latest_user_text))
+            more = "\n".join(x for x in (more, recall) if x)
+            now = _get_local_now()
+            notes = conversation.chat_notes(notes, now.strftime("It's %A, %B %d, %Y, %I:%M %p."), more)
+        elif _shadow.duo_on() and messages and messages[0].get("role") == "system":
             # Duo: who this reply is aimed at (modules/room_manager.py). You just spoke, so you.
             from modules import duo, room_manager
             extra = room_manager.target_line("User")
@@ -2459,7 +2504,7 @@ class Prompter:
                 notes = f"{notes}\n\n{extra}" if notes else extra
             else:
                 messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
-        if notes and _about_you(latest_user_text):
+        if notes and not plain and _about_you(latest_user_text):
             notes = f"{notes}\n{_TOLD_OR_NOT}"
         if notes:
             at = len(messages) - 1 if messages[-1]["role"] == "user" else len(messages)
@@ -2479,15 +2524,23 @@ class Prompter:
             options["num_ctx"] = FAST_MODEL_NUM_CTX
         else:
             options["num_ctx"] = MAIN_NUM_CTX
+        if plain:
+            options = {**conversation.OPTIONS, "num_predict": reply_cap, "num_ctx": options["num_ctx"]}
         return {"model": model, "label": label, "think": think_flag, "keep_alive": keep_alive,
                 "messages": messages, "options": options, "reply_cap": reply_cap,
                 "max_sentences": None if long_ok else CASUAL_SENTENCES, "tier": tier}
 
+    def _casual_model(self):
+        """The roster entry a casual message is answered with right now (Duo's in Duo), or None."""
+        from modules import shadow
+        return (roster_router.duo_model() if shadow.duo_on() else None) or roster_router.mouth()
+
     def prefix_request(self):
         """The next chat turn's request as far as it is known before you've said anything (modules/get_ready.py):
         her prompt and the conversation, on the model casual talk uses. None when a local model won't answer it."""
-        mouth = roster_router.roster().get("CASUAL") if roster_router.enabled() else None
-        req = self.conversational_request("", pending_user="", tier="sonnet", force_local=True, quiet=True)
+        mouth = self._casual_model() if roster_router.enabled() else None
+        req = self.conversational_request("", pending_user="", tier="sonnet", force_local=True, quiet=True,
+                                          use_model=mouth.model if mouth is not None else None)
         if req["label"] == "cloud":
             return None
         if mouth is not None:
@@ -2705,12 +2758,17 @@ class Prompter:
         slip_retry: a reply written as the user ("Hey Lumi, ...") is held back and
         asked for once more (not on that second call). An old answer word for word may be
         asked for again twice (req["tries"])."""
+        loop = asyncio.get_running_loop()
+        if req["think"] and conversation.plain(req["model"]):
+            print(f"{GRAY}Working it out...{RESET}")
+            await loop.run_in_executor(None, conversation.work_out, req, chat_sync, _host_name(), lambda: not _cut_off(self))
+            if _cut_off(self):                  # stopped while she was working it out
+                return "..."
         model, label, think_flag = req["model"], req["label"], req["think"]
         keep_alive, messages, options = req["keep_alive"], req["messages"], req["options"]
         reply_cap = req["reply_cap"]
         runtime_state.stage("inference", label or "", model=model, route="chat")
 
-        loop = asyncio.get_running_loop()
         tools = self._chat_vision_tools(req, latest_user_text) if tools_ok else None
 
         print(f"{GRAY}Thinking (conversational, {label})...{RESET}")
@@ -3330,7 +3388,9 @@ class Prompter:
                 injections.append(about)
         except Exception:
             pass
-        injections.append(self.mood_manager.get_injection())
+        from modules import shadow as _who
+        if not _who.active():                    # "You are Lumi, ...": not for Lux
+            injections.append(self.mood_manager.get_injection())
 
         if hasattr(self.signals, "emotional_state"):
             try:

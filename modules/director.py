@@ -50,6 +50,7 @@ class Move:
     target: str = ""             # "User", "Lumi", "Lux" or "" (the room decides)
     turn: str = ""               # a room_manager turn type or ""
     topic: str = ""              # the new subject, for kind "topic"
+    subject: str = ""            # ...and the plain thing it's about ("elevators"), when there's one
     event_id: str = ""           # the moment on screen she reacts to
     want: float = 0.5            # her bid: how much she wants to say it
     cut_in: bool = False         # she doesn't wait for the other to finish
@@ -93,13 +94,42 @@ SUBJECTS: Dict[str, Tuple[str, ...]] = {
              "roommates", "chain letters", "robots in films", "time travel", "dentists", "cats", "plants",
              "convenience stores", "awkward silences", "lost socks", "secret recipes", "airports",
              "first impressions", "nicknames", "superstitions", "umbrellas", "reality shows", "escape rooms",
-             "handwriting", "public transport", "camping", "snow days", "collecting things"),
+             "handwriting", "public transport", "camping", "snow days", "collecting things",
+        "toast", "moving house", "hotel rooms", "school lunches", "thunderstorms", "bad movies", "ferris wheels",
+        "hiccups", "alarm clocks", "shopping lists", "daylight saving time", "the last slice of pizza",
+        "small talk", "waiting rooms", "magic tricks", "fortune cookies", "snow globes", "crosswords", "doorbells",
+        "picnics", "wedding speeches", "voicemail", "lighthouses", "treehouses", "train stations", "tattoos",
+        "hide and seek", "the moon", "deep sea fish", "bees", "penguins", "octopuses", "dinosaurs", "crows",
+        "dogs in sweaters", "cloud shapes", "tongue twisters", "jigsaw puzzles", "garage sales",
+        "lost and found boxes", "flags", "street names", "statues", "theme parks", "water slides", "mini golf",
+        "paper planes", "kites", "sandcastles", "pancakes", "soup", "spicy food", "pineapple on pizza", "cereal",
+        "ice cream flavours", "midnight snacks", "cooking shows", "sandwiches", "lying to be nice", "saying sorry",
+        "keeping secrets", "holding grudges", "giving gifts", "being early", "borrowing things",
+        "changing your mind", "giving advice", "white lies", "what makes something art", "whether luck is real",
+        "growing up", "being famous", "being bored", "homesickness", "nostalgia", "courage", "fairness", "silence",
+        "jealousy", "trust", "living forever", "reading minds", "being invisible", "desert islands",
+        "alternate universes", "dreams", "sleepwalking", "déjà vu", "aliens", "monsters under the bed", "vampires",
+        "fairy tales", "detective stories", "sequels", "plot twists", "opening credits", "musicals", "cover songs",
+        "one-hit wonders", "lyrics people get wrong", "ringtones", "emoji", "spelling mistakes", "long emails",
+        "read receipts", "usernames", "software updates", "printers", "captchas", "tabs left open", "keyboards",
+        "loading screens", "tutorial levels", "save points", "side quests", "final bosses",
+        "character creation screens", "co-op games", "crafting", "pixel art", "speed limits", "traffic lights",
+        "new year's resolutions", "costumes", "pumpkins", "gingerbread houses", "summer holidays", "Mondays",
+        "Sunday evenings", "the smell of old books", "bookmarks", "stationery", "hoodies", "sunglasses indoors",
+        "matching outfits", "hats", "mirrors", "photo booths", "posing for pictures", "lucky charms",
+        "coin tosses", "dares", "rock paper scissors",),
     "lumi": ("deckbuilder games", "city pop", "tea", "night trains", "good endings", "autumn", "old maps of the sky",
              "slow films", "bug reports", "rewatching a show", "quiet people", "loops in songs", "libraries at night",
-             "instant ramen upgrades", "how long a century feels"),
+             "instant ramen upgrades", "how long a century feels",
+        "stargazing", "chess openings", "handwritten letters", "slow trains", "jazz at low volume",
+        "the word 'almost'", "people-watching", "unfinished novels", "rain on windows", "empty streets at night",
+        "well-made tools", "puzzles without answers", "footnotes", "being underestimated", "tidy desks",),
     "shadow": ("rhythm games", "speedruns", "energy drinks", "hyperpop", "stolen snacks", "leaderboards", "villains",
                "loud shoes", "winning on a technicality", "pranks", "fireworks", "arcades", "being the youngest",
-               "claw machines", "boss fights"),
+               "claw machines", "boss fights",
+        "glitter", "dodgeball", "drum solos", "being told no", "cheat codes", "trophies", "scary rides",
+        "prank calls", "neon signs", "arguing with referees", "races", "sour sweets", "wrestling", "dance battles",
+        "breaking a record",),
 }
 ANGLES = ("the most overrated thing about {s}", "the one rule everyone should follow about {s}",
           "what people get wrong about {s}", "the worst possible version of {s}",
@@ -136,6 +166,15 @@ def content_words(text: str) -> List[str]:
     return [w for w in words(text) if w not in _STOP and len(w) > 2]
 
 
+# Something that hurts, in your own words. For GENTLE_S after it they stay with you: GENTLE_LINES lines, then quiet.
+PAINFUL = re.compile(
+    r"\b(?:died|dead|passed away|funeral|cancer|hospital|diagnos\w+|miscarr\w+|suicid\w+|cr(?:y|ied|ying)|dumped|br(?:oke|eaking|oken) up|divorc\w+|"
+    r"(?:got|was|been|getting) fired|laid off|lost my|yelled at me|panic(?:king)?|anxi\w+|depress\w+|hopeless|worthless|lonely|so alone|"
+    r"(?:rough|awful|terrible|horrible|worst|bad|shit\w*|hard) (?:day|week|night|news|time)|hate myself|scared|can't (?:cope|do this|take (?:it|this))|overwhelmed|"
+    r"stressed|feel(?:ing)? (?:\w+ )?(?:stupid|sad|empty|awful|terrible|down|like (?:crap|shit|a failure))|failed my|heartbroken|miss (?:him|her|them) so)\b", re.I)
+GENTLE_S, GENTLE_LINES = 120.0, 4
+
+
 class Scene:
     """What the two of them share during a stretch of talk."""
 
@@ -158,7 +197,12 @@ class Scene:
             self.open: List[str] = []
             self.stance: Dict[str, str] = {}
             self.yours = 0                  # lines still about what you just said
+            self.gentle_until = 0.0         # you told them something painful: no new subject and no game news until then
+            self.gentle_lines = 0
+            self.moment = ("", 0)           # the last thing on your side they reacted to, and how many lines there were then
             self.past: List[str] = []       # one line on each finished subject
+            self.done: List[str] = []       # what the finished subjects were
+            self.sentences: set = set()     # every whole sentence either of them said, for as long as they talk
             self.noted_at = 0               # lines when the notes were last written
             self.lines = 0
             self.pauses = 0                 # quiet moments in a row
@@ -171,6 +215,9 @@ class Scene:
             self.started = self.clock()
             self.deadline = self.started + max(1.0, float(minutes)) * 60
             self.topic = (topic or "").strip()[:200]
+
+    def gentle(self) -> bool:
+        return self.clock() < self.gentle_until
 
     def active(self) -> bool:
         return self.deadline > 0 and self.clock() < self.deadline
@@ -193,14 +240,20 @@ class Scene:
             self.pauses = 0
             if speaker == "user":
                 self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else self.yours
+                self.gentle_until, self.gentle_lines = (self.clock() + GENTLE_S, 0) if PAINFUL.search(text) else (0.0, 0)
             if speaker in self.said:
+                self.sentences.update(x for x in _whole(text))
                 self.yours = max(0, self.yours - 1)
+                self.gentle_lines += 1
                 self.said[speaker] += 1
                 self.kinds.append((speaker, kind or "line"))
 
     def change_topic(self, topic: str) -> None:
         with self.lock:
+            if self.topic and self.topic != topic:
+                self.done = (self.done + [self.topic])[-12:]
             self.topic, self.topic_lines, self.moved = topic, 0, True
+            self.moment = ("", 0)
             self.topic_len = random.randint(*TOPIC_LINES)
             self.stance = {}
 
@@ -279,9 +332,14 @@ class Scene:
         """How many of the last lines belong to this subject. Shown more, a small model drags the old one along."""
         return max(1, min(most, self.topic_lines)) if self.moved else most
 
-    def repeats(self, line: str, speaker: str) -> str:
-        """A run of five words (three that matter) either of them already used in this scene, or an
-        opening of hers used twice lately. "" if it's fresh."""
+    def word_for_word(self, line: str) -> bool:
+        """A whole sentence of it was said before, however long ago."""
+        with self.lock:
+            return any(x in self.sentences for x in _whole(line))
+
+    def repeats(self, line: str, speaker: str, openings: bool = True) -> str:
+        """A run of five words (three that matter) either of them already used in this scene, or (with
+        openings) an opening of hers used twice lately. "" if it's fresh."""
         mine = words(line)
         with self.lock:
             past = [x for x in self.recent if x[0] != "user"]
@@ -295,7 +353,7 @@ class Scene:
                     if g in have:
                         return " ".join(g)
         head = tuple(mine[:2])
-        if len(mine) > 4 and len(head) == 2:
+        if openings and len(mine) > 4 and len(head) == 2:
             same = sum(tuple(words(t)[:2]) == head for _, t in past[-10:])
             if same >= 2:
                 return " ".join(head)
@@ -303,6 +361,12 @@ class Scene:
             if starts >= 3 and mine[0] not in ("i", "you", "i'm", "you're"):
                 return mine[0]
         return ""
+
+
+def _whole(text: str) -> List[str]:
+    """Its sentences of four words or more, without tags, case or punctuation."""
+    parts = re.split(r"(?<=[.!?…])\s+", re.sub(r"\[[^\]]*\]", " ", text or ""))
+    return [" ".join(w) for w in (re.findall(r"[a-z0-9']+", x.lower().replace("’", "'")) for x in parts) if len(w) >= 4]
 
 
 def _as_list(v: Any) -> List[Any]:
@@ -322,7 +386,7 @@ SCENE = Scene()
 
 # ── the bids ──
 def _news(speaker: str) -> Optional[tuple]:
-    return perception.FIELD.news_for(_reg.persona_of(speaker))
+    return None if SCENE.gentle() else perception.FIELD.news_for(_reg.persona_of(speaker))
 
 
 def bid(speaker: str, scene: Scene, room, roll: Optional[float] = None) -> float:
@@ -371,6 +435,8 @@ def bid(speaker: str, scene: Scene, room, roll: Optional[float] = None) -> float
 def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
     """How right a moment of quiet would be: after a long run or a line that closed something."""
     r = random.random() if roll is None else roll
+    if scene.gentle() and scene.gentle_lines >= GENTLE_LINES:
+        return 1.1                                        # said enough: wait for you
     q = 0.30 + (r - 0.5) * 0.16
     text = (room.last_text or "").strip()
     if text.endswith("?"):
@@ -415,7 +481,7 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
     if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
-    if not scene.yours and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
+    if not scene.yours and not scene.gentle() and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
         return new_topic(speaker, scene, host, other)
     if last == speaker:
         return Move(speaker, "continue", CONTINUE, target=other)
@@ -517,11 +583,13 @@ def new_topic(speaker: str, scene: Scene, host: str, other: str) -> Move:
                     target=other, turn=rm.REPLY, topic=loose)
     pool = list(SUBJECTS["both"]) + list(SUBJECTS[speaker]) * 2
     pool += [w for w in room_interests(speaker) if w not in ("lumi", "lux")]
-    fresh = [s for s in pool if s not in used[-60:]] or pool
+    lately = set(used[-250:])
+    fresh = [s for s in pool if s not in lately] or [s for s in pool if s not in used[-60:]] or pool
     subject = fresh[int(random.random() * len(fresh)) % len(fresh)]
     angle = ANGLES[int(random.random() * len(ANGLES)) % len(ANGLES)].format(s=subject, host=host)
     _remember_used(subject)
-    return Move(speaker, "topic", TOPIC.format(topic=angle), target=other, turn=rm.REPLY, topic=angle)
+    return Move(speaker, "topic", TOPIC.format(topic=angle), target=other, turn=rm.REPLY, topic=angle,
+                subject=subject)
 
 
 def room_interests(speaker: str) -> Tuple[str, ...]:

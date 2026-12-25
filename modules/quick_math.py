@@ -231,3 +231,26 @@ def solve(text: str) -> Optional[MathAnswer]:
     except MathError:
         return None
     return MathAnswer(_display(expr), value)
+
+
+_MONTHS = "january february march april may june july august september october november december".split()
+_MON = r"(?P<m>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_DATES = (re.compile(rf"\b(?P<d>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {_MON},? (?P<y>\d{{4}})\b", re.I),
+          re.compile(rf"\b{_MON} (?P<d>\d{{1,2}})(?:st|nd|rd|th)?,? (?P<y>\d{{4}})\b", re.I),
+          re.compile(r"\b(?P<y>\d{4})-(?P<n>\d{2})-(?P<d>\d{2})\b"))
+
+
+def weekdays(text: str) -> str:
+    """"20 July 1969 is a Sunday." for each full date in the text: a small model gets these wrong, the calendar doesn't."""
+    import datetime
+    out = []
+    for rx in _DATES:
+        for m in rx.finditer(str(text or "")):
+            g = m.groupdict()
+            month = int(g["n"]) if g.get("n") else next(i for i, x in enumerate(_MONTHS, 1) if x.startswith(g["m"].lower()))
+            try:
+                day = datetime.date(int(g["y"]), month, int(g["d"]))
+            except ValueError:
+                continue
+            out.append(f"{day.day} {_MONTHS[month - 1].capitalize()} {day.year} is a {day.strftime('%A')}.")
+    return " ".join(dict.fromkeys(out))

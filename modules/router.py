@@ -85,17 +85,23 @@ class Route(NamedTuple):
     source: str            # "pattern", "classifier" or "default"
 
 
-# Used when LUMI.md has no ## Model Roster. The Professor is qwen3:14b (9.3 GB, spills a
-# little to RAM on 11 GB; keep_alive 5m so follow-ups skip its slow reload): qwen3.5 has no 14b size.
+# Used when LUMI.md has no ## Model Roster. One model answers everything but code: hard questions are worked out quietly
+# first (conversation.work_out) instead of loading a bigger one.
 DEFAULT_ROSTER: Dict[str, RosterEntry] = {
+    "CASUAL": RosterEntry("gemma4:12b-it-qat", "10m"),
+    "RESEARCH": RosterEntry("gemma4:12b-it-qat", "10m"),
+    "REASONING": RosterEntry("gemma4:12b-it-qat", "10m"),
+    "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
+    "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
+    # Lumi and Lux talking to each other: the same model as casual replies, so going from your answer to
+    # their talk loads nothing (docs/intelligence-evaluation-1.10.2.md).
+    "DUO": RosterEntry("gemma4:12b-it-qat", "10m"),
+}
+# Until that model is downloaded (`ollama pull gemma4:12b-it-qat`), what answered before v1.10.2.
+STAND_IN: Dict[str, RosterEntry] = {
     "CASUAL": RosterEntry("qwen2.5:7b-instruct", "10m"),
     "RESEARCH": RosterEntry("qwen2.5:7b-instruct", "5m"),
     "REASONING": RosterEntry("qwen3:14b", "5m"),
-    "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
-    "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
-    # Lumi and Lux talking to each other: of the installed models that fit beside the classifier, the one
-    # that keeps hold of an argument (docs/conversation-evaluation.md). Casual replies use it too in Duo,
-    # so going from your answer to their banter loads nothing.
     "DUO": RosterEntry("qwen3:8b", "10m"),
 }
 _ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
@@ -175,6 +181,38 @@ _REASONING = re.compile(
     r"step[- ]by[- ]step|reason through|think (it )?through|riemann|hypothesis)\b", re.I)
 
 
+# Questions with one right answer that has to be worked out. The 1.5B classifier calls most of them RESEARCH, where nobody
+# works anything out (22 of 30 in docs/intelligence-evaluation-1.10.2.md), so they're recognised here.
+_NUMBER = re.compile(r"\d[\d,.:/]*|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|"
+                     r"thousand|million|dozen|twice|half|double[sd]?|triple[sd]?|quarter|third)\b", re.I)
+_AMOUNT = re.compile(
+    r"\bhow (?:many|much|long|old|far|fast|tall|big|wide|heavy)\b|\bat what (?:time|speed|age)\b|\bwhat time (?:does|do|did|will|would|is it)\b|"
+    r"\bwhat(?:'s| is| was| are| would be| will be)? (?:the |my |its |their |his |her )?(?:new |final |total |average |combined |remaining )*"
+    r"(?:sum|product|remainder|angle|average|mean|median|total|area|volume|perimeter|price|cost|pace|speed|percentage|percent|difference|ratio|"
+    r"distance|balance|age|number|interest|discount|radius|diameter|side(?: length)?)\b|\bwhat are they\b|"
+    r"\bwhat(?:'s| is) (?:-?\d[\d,.]*) (?:times|plus|minus|divided by|multiplied by|to the power)\b|\b(?:on )?(?:which|what) day (?:does|do|did|will|is|was)\b|\bwhen (?:was|is|will|did|do|does)\b", re.I)
+_WORK = re.compile(
+    r"\b(?:probability|(?:odds|chances?) (?:of|that)|remainder|factorial|square root|divisible|prime numbers?|least common|greatest common)\b|"
+    r"\b0[bxo][0-9a-f]+\b|\b(?:binary|hexadecimal|hex|octal|roman numerals?)\b.{0,60}\b(?:in|to|into|as) (?:decimal|binary|hex\w*|octal|base|a number)\b|\bconvert\b.{0,40}\bbinary\b|"
+    r"\b(?:which|what) (?:weekday|day of the week)\b|\bwhat day (?:is|was|will) (?:it|that)\b.{0,60}\b\d+ (?:days|weeks|months)\b|\b\d+ (?:days|weeks) (?:from|after|before)\b.{0,60}\bwhat day\b|"
+    r"\b(?:prints? what|what (?:does|will|would|do) .{0,200}\b(?:print|return|output|evaluate to)|what(?:'s| is) the output)\b|"
+    r"\b(?:only|exactly|just) one of (?:them|the)\b|\b(?:tells?|telling) the truth\b|\bevery label\b|\ball but \w+\b.{0,60}\b(?:left|remain)|\bhow many ways\b|\bhow (?:many|much|long)\b.{1,60}\bif \d|\bangle between\b", re.I | re.S)
+_WHO = re.compile(r"\b(?:who|which (?:one|of them|person|box|door|jar|switch))\b", re.I)
+
+
+def to_work_out(prompt: str) -> bool:
+    """A sum, a date, a riddle, what a line of code prints: she works it out before she answers (conversation.work_out)."""
+    p = " ".join(str(prompt or "").replace("\u2019", "'").split())
+    if "?" not in p and not re.match(r"(?:convert|calculate|work out|figure out|solve)\b", p, re.I):
+        return False
+    if _WORK.search(p):
+        return True
+    if _AMOUNT.search(p) and len(_NUMBER.findall(p)) >= 2:
+        return True
+    names = set(re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][a-z]{2,}\b", p)) | set(re.findall(r"\b([A-Z][a-z]{2,}) (?:is|was|says?|said|sits|has|finished|likes)\b", p))
+    return bool(_WHO.search(p) and len(names) >= 3 and len(p.split()) >= 18)
+
+
 def by_pattern(prompt: str) -> Optional[str]:
     p = " ".join(str(prompt or "").split())
     if not p or _CASUAL.search(p):
@@ -187,18 +225,19 @@ def by_pattern(prompt: str) -> Optional[str]:
         pass
     if _CODE_HEAVY.search(p):
         return "CODE_HEAVY"
-    if _CODE.search(p) or _CODE_ASK.search(p):
+    work = to_work_out(p)
+    if not work and (_CODE.search(p) or _CODE_ASK.search(p)):
         return "CODE_LIGHT"
     if _REASONING.search(p):
         return "REASONING"
     try:                                    # the live-lookup detector already knows "needs the web"
         from modules import live_knowledge
         need = live_knowledge.needs_lookup(p)
-        if need and need.fresh:
+        if need and need.fresh and not _WORK.search(p):
             return "RESEARCH"
     except Exception:
         pass
-    return None
+    return "REASONING" if work else None
 
 
 # ── The classifier model ────────────────────────────────────────────────────
@@ -304,7 +343,12 @@ def _right_now(category: str, entry: Optional[RosterEntry]) -> Optional[RosterEn
     full-screen app is in front, LUMI.md's "Professor in a game" answers instead, if there is one."""
     from modules import resource_governor
     light = roster().get("REASONING_IN_GAME") if category == "REASONING" and resource_governor.mode() == "game" else None
-    return light if light and installed(light.model) else entry
+    if light and installed(light.model):
+        return light
+    other = STAND_IN.get(category)
+    if entry and other and entry.model == DEFAULT_ROSTER[category].model and not installed(entry.model) and installed(other.model):
+        return other
+    return entry
 
 
 def local_model_for(route_: Route) -> Optional[RosterEntry]:

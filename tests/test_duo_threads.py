@@ -3,6 +3,8 @@ import threading
 import time
 import types
 
+import pytest
+
 from modules import duo, prompter, room_manager as rm
 
 
@@ -68,6 +70,7 @@ def test_longer_banter_and_a_legacy_agent_that_can_run_past_six_steps():
     assert prompter.MAX_AGENT_STEPS >= 50
 
 
+@pytest.mark.usefixtures("either_style")
 def test_a_conversation_stops_when_lumi_shuts_down(monkeypatch):
     monkeypatch.setattr(duo.shadow, "duo_on", lambda: True)
     sig = _sig()

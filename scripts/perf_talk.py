@@ -64,8 +64,9 @@ def _chat_prompter(persona, memories):
     return p, P
 
 
-def talk(host, model, runs=2, think=False):
-    """Every conversation, turn by turn, with the options chat mode uses. Her own answers stay in the conversation."""
+def talk(host, model, runs=2, think=False, keep=None):
+    """Every conversation, turn by turn, with the options chat mode uses. Her own answers stay in the conversation.
+    keep: a list that gets every conversation as it went."""
     from scripts.perf_bench import ask, unload_all
     import signals as S
     unload_all(host)
@@ -77,11 +78,11 @@ def talk(host, model, runs=2, think=False):
             p.signals.history = [dict(m) for m in c.get("before", [])]
             for turn in c["turns"]:
                 p.signals.history.append({"role": "user", "content": turn["say"]})
-                req = p.conversational_request(turn["say"], tier="sonnet")
+                req = p.conversational_request(turn["say"], tier="sonnet", use_model=model)
                 from modules.llm_providers import OllamaClient
                 sent = OllamaClient(host).notes_in_place(model, [{k: m[k] for k in ("role", "content")} for m in req["messages"]])
                 text, _calls, tm = ask(host, model, sent,
-                                       think if "qwen3" in model else None, {**req["options"], "num_ctx": 8192, "seed": seed + 1})
+                                       think if re.search("qwen3|gemma4", model) else None, {**req["options"], "num_ctx": 8192, "seed": seed + 1})
                 text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
                 if req["max_sentences"]:                  # as the chat does: a casual reply stops after a few sentences
                     text = " ".join(re.split(r"(?<=[.!?])\s+", text.strip())[:req["max_sentences"]])
@@ -93,6 +94,8 @@ def talk(host, model, runs=2, think=False):
                     wrong.append({"talk": c["name"], "say": turn["say"][:70], "wrong": bad, "got": text[:240]})
                 first.append(tm["ttft_s"])
                 total.append(tm["total_s"])
+            if keep is not None:
+                keep.append({"talk": c["name"], "seed": seed + 1, "lines": [(m["role"], m["content"]) for m in p.signals.history[len(c.get("before", [])):]]})
     n = sum(map(len, by.values()))
     return {"score": sum(map(sum, by.values())), "of": n, "areas": {a: f"{sum(v)}/{len(v)}" for a, v in by.items()},
             "first_word_s": round(statistics.median(first), 2), "whole_reply_s": round(statistics.median(total), 2), "wrong": wrong}
@@ -131,7 +134,7 @@ def jobs(host, model, think=False, ctx=16384):
         msgs = [{"role": "system", "content": d["job_system"]}, {"role": "user", "content": job["ask"]}]
         calls, answer, t = [], "", time.perf_counter()
         for _ in range(10):
-            text, got, _tm = ask(host, model, msgs, think if "qwen3" in model else None, {"num_ctx": ctx, "num_predict": 1500 if think else 700}, d["tools"])
+            text, got, _tm = ask(host, model, msgs, think if re.search("qwen3|gemma4", model) else None, {"num_ctx": ctx, "num_predict": 1500 if think else 700}, d["tools"])
             if not got:                       # as the harness does: a tool call written as text
                 got = [c for c in _recover_text_tool_calls(text) if c["function"]["name"] in names]
             if not got:
@@ -223,7 +226,7 @@ def look(host, model):
     ok, wrong, times = [], [], []
     for q in _data()["pictures"]:
         text, _c, tm = ask(host, model, [{"role": "user", "content": q["ask"], "images": [pics[q["picture"]]]}],
-                           False if "qwen3" in model else None, {"num_predict": 300})
+                           False if re.search("qwen3|gemma4", model) else None, {"num_predict": 300})
         bad = grade_line({"has": q["has"], "hasnt": q.get("hasnt", []), "max_words": 400}, re.sub(r"[*`]|^\s*(?:[-•]|\d+[.)])\s", " ", text, flags=re.M))
         ok.append(not bad)
         times.append(tm["total_s"])

@@ -760,6 +760,8 @@ class OllamaClient(LLMClient):
             think = None                        # e.g. dolphin3: thinking isn't supported, so don't ask
         if tools:
             payload["tools"] = tools
+        if think is None and model.lower().startswith("gemma4"):
+            think = False                       # unasked, Gemma 4 thinks before every answer: seconds, for a "good morning"
         if think is not None:
             payload["think"] = think
         if keep_alive is not None:

@@ -154,13 +154,16 @@ def bind(signals=None, modules=None, push: Optional[Callable] = None) -> None:
 
 
 # ---- the persona ----
-def persona_prompt(host_name: str) -> str:
+def persona_prompt(host_name: str, plain: bool = False) -> str:
+    """Her character (LUX.md without the settings). plain: nothing added, for modules/conversation.py."""
     try:
         with open(PERSONA_PATH, encoding="utf-8") as f:
             text = f.read()
     except OSError:
         text = "You are Lux, Lumi's bratty little sister. Keep it playful."
     text = re.sub(r"(?ms)^##\s+(?:Duo Pacing|Prosody)\s*$.*?(?=^##\s|\Z)", "", text)   # settings, not persona
+    if plain:
+        return re.sub(r"(?m)\A# .*\n+", "", text.replace("{host}", host_name or "the user").strip())
     return (text.replace("{host}", host_name or "the user").strip()
             + f"\n\nYou are talking with {host_name}. Messages from them are labelled as theirs; "
               "reply only as Lux, in first person.")

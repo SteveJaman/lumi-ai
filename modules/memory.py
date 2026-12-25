@@ -231,6 +231,14 @@ def _parse_temporal_hint(text):
     return None
 
 
+def _age_of(meta) -> str:
+    """" (2 days ago)" for a memory's line, or "" when it has no date: of two that disagree, she has to see which is newer."""
+    try:
+        return " " + _format_age_hint(datetime.datetime.fromisoformat((meta or {}).get("timestamp") or ""), datetime.datetime.now())
+    except (TypeError, ValueError):
+        return ""
+
+
 def _format_age_hint(ts, now):
     if ts is None:
         return ""
@@ -975,7 +983,7 @@ class Memory(Module):
         lines = []
         if hits:
             lines = [f"{name} remembers these relevant details:"]
-            lines += [f"- {h['text']}" for h in hits]
+            lines += [f"- {h['text']}{_age_of(h['meta'])}" for h in hits]
         if rel:
             lines.append(rel)
         lines.append("End of memory recall.")

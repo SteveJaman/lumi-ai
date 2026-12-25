@@ -203,14 +203,83 @@ def untrue(text: str, given, asked: str = "", speaker: str = "") -> bool:
 
 
 RECALL = re.compile(r"\b(?:what|when|where|which|who)\b[^.?!]{0,30}?\b(?:did|have) i (?:ever )?(?:tell|told|say|said|mention|mentioned)\b"
-                    r"|\b(?:do|can|don't) you (?:\w+ )?(?:still )?remember (?:(?:what|when|where|how|the \w+) (?:we|i)|our|my)\b", re.I)
+                    r"|\b(?:do|can|don't) you (?:\w+ )?(?:still )?remember (?:(?:what|when|where|who|how|the \w+|the \w+ \w+) (?:we|i|my|our)|our|my)\b"
+                    r"|\bremember (?:when|that time|the time|that \w+(?: \w+)?) (?:when )?(?:we|i|you)\b|\bdidn't i (?:already )?(?:tell|say|mention)\b", re.I)
+# "I told you I hate tea", "thanks for helping me pick it": you say she heard, said or did something.
+CLAIM = re.compile(r"\bi (?:already )?told (?:you|both of you)\b|\byou (?:both |two |guys |even |once |just |really |always )?(?:said|told|promised|swore|helped|gave|made|picked|"
+                   r"suggested|recommended|agreed|admitted|called|warned|taught|showed|sent|wrote|sang|lied|forgot)\b"
+                   r"|\bthanks?(?: you)?(?: so much| again| both)* for (?:\w+ ){0,2}(?:help|tell|remind|suggest|recommend|warn|teach|show|send|watch|play|stay|sing|pick|cheer|listen)\w*"
+                   r"|\b(?:when|after|since|like) (?:we|you and i|the three of us)\b|\bour (?:last|first|trip|bet|deal|plan|movie|game|date|fight|talk)\b"
+                   r"|\bwe (?:watched|went|played|agreed|talked about|made|had|did|visited|promised|decided)\b", re.I)
+CLAIM_ONE = re.compile(r"\byou(?:'re| are| were)(?: both| two)? the ones? (?:who|that)\b", re.I)
+# "What's the meanest thing Lumi ever did to you?", "what did you two do yesterday?": a past the two of them share.
+SISTERS = re.compile(r"\b(?:you (?:and|&) (?:lumi|lux)|(?:lumi|lux) and you|you (?:two|both|guys)|(?:lumi|lux|your sister|she) (?:ever|once)|each other|(?:did|has|have) (?:lumi|lux|your sister))\b", re.I)
+_PAST = re.compile(r"\b(?:ever|did|yesterday|last (?:night|week|month|year|time)|first (?:time|met|meet)|used to|when you were|have you (?:two|both)|(?:has|have) (?:lumi|lux))\b", re.I)
+CHECKS = re.compile(r"\b(?:did|was|am|do|have) i (?:really|actually)\b|\bis (?:that|it) (?:true|right)\b", re.I)
+OWN_LIFE = re.compile(r"\b(?:what|where|when|which|who|whose|how (?:many|old|long|much|often))\b[^.?!]{0,40}?\b(?:my|do i|did i|have i|am i|was i|i've)\b"
+                      r"|\bhow(?:'s| is| are| was)\s+(?:my\s+\w+|[A-Z]\w+)\s+(?:\w+\s+)?(?:doing|feeling|getting|liking|holding|today|now|these|at|with)\b")
+_ADVICE = re.compile(r"\b(?:should i|can i|could i|do i (?:need|have to|get|make|start|stop|fix|tell|deal|do|even)|am i supposed|would i|should my|my (?:best |next )+(?:move|step|line|turn|play|question))\b", re.I)
+SAID_BY = re.compile(r"^\W*(?:(?:but|and|so|hey|lux|lumi)\W+)*(?:lumi|lux|she|your sister) (?:just )?(?:says?|said|told|claims?|thinks)\b", re.I)
+_BEFORE = re.compile(r"\b(?:yesterday|last \w+|the other (?:day|night|week)|ago|back then|this morning|earlier today|before|that time|once|on \w+day)\b", re.I)
 _YES = re.compile(r"(?:oh|yes|yeah|yep|of course|sure|obviously|how could i forget|i (?:do|remember)|\W)+$", re.I)
 _RECITES = re.compile(r"\b(?:you (?:said|told|mentioned|called|once|always|were|had|wanted|made|picked)|we|it was|(?:that|the) one|that was|she|he|they)\b"
                       r"|\b(?:you|she|he|they|we)'(?:d|re|s)\b", re.I)
 _KIN = {"grandma": "grandmother", "granny": "grandmother", "nana": "grandmother", "grandpa": "grandfather", "mom": "mother", "mum": "mother",
-        "dad": "father", "sis": "sister", "bro": "brother", "film": "movie", "kitty": "cat", "puppy": "dog"}
+        "dad": "father", "sis": "sister", "bro": "brother", "film": "movie", "kitty": "cat", "puppy": "dog",
+        # moving somewhere answers "where do I live?", a new job "where do I work?"
+        "mov": "liv", "job": "work", "born": "birthday"}
 
 _YOU_SAID = re.compile(r"\byou(?:'ve| have| once| just| already)? (?:said|told|mentioned|called)\b", re.I)
+
+
+_ASKING = ("want", "thank", "help", "everyone", "love", "remember", "tell", "told", "mention", "first", "last", "ever", "we", "our", "did", "say", "watch", "forget", "recall", "call", "2", "go")
+
+
+def asked_words(text: str) -> set:
+    """The words that say what a question about her memory is about: "Do you remember our movie night?" -> movie, night."""
+    from modules import provenance
+    return {_KIN.get(w, w) for w in provenance._stems(str(text or "").replace("\u2019", "'")) if w not in _PLAIN and w not in _ASKING}
+
+
+def claims(asked: str) -> bool:
+    """You take it for granted that she said, heard or did something."""
+    asked = str(asked or "").replace("\u2019", "'")
+    return bool(CLAIM.search(asked) or CLAIM_ONE.search(asked))
+
+
+def sisters_past(asked: str) -> bool:
+    """You ask what the two of them did, said or went through together."""
+    asked = str(asked or "").replace("\u2019", "'")
+    return "?" in asked and bool(SISTERS.search(asked) and _PAST.search(asked))
+
+
+def own_life(asked: str) -> bool:
+    """You ask about your own life, or somebody in it: "Where do I live?", "How's Dana doing?"."""
+    asked = str(asked or "").replace("\u2019", "'").strip()
+    asked = re.sub(r"\bI\b", "i", asked[:1].lower() + asked[1:])         # a capital letter means a name here
+    return "?" in asked and bool(OWN_LIFE.search(asked)) and not _ADVICE.search(asked)
+
+
+def names_in(text: str) -> set:
+    """Names of other people in it: capitalised words that don't start a sentence."""
+    return {m.group(1).lower() for m in re.finditer(r"(?<=[a-z,;:'\u2019] )([A-Z][a-z]{2,})\b(?!['\u2019](?:ll|ve|d|m)\b)", str(text or ""))} - \
+        {"lumi", "lux", *"monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september "
+                        "october november december christmas english french spanish german japanese".split()}
+
+
+def before(asked: str) -> bool:
+    """And you mean some other time, not this chat."""
+    return bool(_BEFORE.search(str(asked or "")))
+
+
+def blank(asked: str, given) -> bool:
+    """Known before she answers: nothing she was given has even one word of what you're asking about.
+    What the sisters said is no evidence, and neither is the question."""
+    from modules import provenance
+    about = asked_words(asked)
+    question = frozenset(provenance._stems(asked.replace("\u2019", "'"))) | {given.host.lower(), "lumi", "lux"} | frozenset(provenance._stems(_NEVER_TOLD))
+    return bool(about) and not any(about & {_KIN.get(w, w) for w in u.stems} for u in given.units
+                                   if u.source not in ("lumi", "lux") and not u.stems <= question)
 
 
 def nothing_told(text: str, given, asked: str) -> bool:
@@ -228,6 +297,9 @@ def nothing_told(text: str, given, asked: str) -> bool:
     if not about or any(about <= stems(u.stems) for u in given.units if u.source not in ("lumi", "lux") and not u.stems <= question):
         return False
     text = _TAG.sub(" ", str(text or "")).replace("\u2019", "'").strip()
+    new = {w for w in stems(provenance._stems(text)) if w not in _PLAIN} - stems(question)
+    if new and any(new <= stems(u.stems) for u in given.units if u.source not in ("lumi", "lux") and not u.stems <= question):
+        return False                                # what she adds is what you told her: "the cello"
     said = _YOU_SAID.search(text)                   # "You told me not to mention her": that "not" owns up to nothing
     if said and re.match(r"\W*(?:me )?nothing\b", text[said.end():], re.I):
         return False

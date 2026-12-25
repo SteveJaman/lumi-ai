@@ -186,6 +186,7 @@ def writer():
     return chat
 
 
+@pytest.mark.usefixtures("either_style")
 def test_a_session_runs_stops_at_its_limit_and_can_be_picked_up_again(sig):
     assert duo.banter(sig, "m", "3m old lighthouses", lines=12, chat_fn=writer(), block=True) == ""
     who = [duo.speaker_of(m) for m in sig.history]
@@ -234,6 +235,7 @@ def test_initiative_from_the_chat(sig):
     assert "must be" in duo.banter(sig, "m", "initiative loud")
 
 
+@pytest.mark.usefixtures("either_style")
 def test_the_switch_stops_them_and_they_only_answer_you(sig, monkeypatch):
     from modules import stage
     monkeypatch.setitem(stage._refs, "signals", sig)
@@ -263,6 +265,7 @@ def test_the_switch_stops_them_and_they_only_answer_you(sig, monkeypatch):
         stage.set_duo({"talk": "no"})
 
 
+@pytest.mark.usefixtures("either_style")
 def test_the_switch_by_command_and_asking_for_a_talk_turns_it_on(sig):
     duo.banter(sig, "m", "off")
     assert not duo_settings.talking()
@@ -418,7 +421,7 @@ def test_what_you_said_holds_the_floor(monkeypatch, room):
     for sp in ("lumi", "shadow", "lumi"):
         s.note(sp, "Highlighters are a way of not reading.")
     s.points = ["The library closes when you finally understand something."]
-    s.note("user", "I failed my chemistry exam today. I feel pretty stupid.")
+    s.note("user", "I repainted the whole kitchen today. It took nine hours.")
     monkeypatch.setattr(director.random, "random", lambda: 0.1)
     for i in range(director.YOURS_LINES):
         who, other = ("lumi", "Lux") if i % 2 == 0 else ("shadow", "Lumi")

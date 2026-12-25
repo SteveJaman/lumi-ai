@@ -38,7 +38,7 @@ def ollama(monkeypatch):
 
 
 def test_the_three_examples_reach_their_models(ollama):
-    assert R.route("Hello").model == "qwen2.5:7b-instruct"
+    assert R.route("Hello").model == "gemma4:12b-it-qat"
     assert R.route("Write a Python script").model == "qwen2.5-coder:7b"
     assert R.route("Prove the Riemann hypothesis").model == R.DEFAULT_ROSTER["REASONING"].model
     calls, _ = ollama
@@ -49,7 +49,7 @@ def test_the_classifier_decides_the_unclear_ones(ollama):
     calls, state = ollama
     state["answer"] = "RESEARCH"
     r = R.route("compare the economies of two countries for my essay")
-    assert (r.category, r.model, r.source) == ("RESEARCH", "qwen2.5:7b-instruct", "classifier")
+    assert (r.category, r.model, r.source) == ("RESEARCH", "gemma4:12b-it-qat", "classifier")
     body = calls[0]["body"]
     assert body["model"] == R.CLASSIFIER_MODEL and body["keep_alive"] == -1
     assert body["prompt"].startswith(R.SYSTEM_PROMPT) and body["think"] is False
@@ -125,9 +125,9 @@ def _prompter(monkeypatch, text):
 
 
 @pytest.mark.parametrize("category,model,keep_alive,think", [
-    ("CASUAL", "qwen2.5:7b-instruct", "10m", False),
-    ("RESEARCH", "qwen2.5:7b-instruct", "5m", False),
-    ("REASONING", "qwen3:14b", "5m", True),
+    ("CASUAL", "gemma4:12b-it-qat", "10m", False),
+    ("RESEARCH", "gemma4:12b-it-qat", "10m", False),
+    ("REASONING", "gemma4:12b-it-qat", "10m", True),
     ("CODE_LIGHT", "qwen2.5-coder:7b", "5m", False),
     ("CODE_HEAVY", "qwen2.5-coder:7b", "5m", False),        # local answer when Claude Code isn't used
 ])
@@ -204,7 +204,7 @@ def test_the_heartbeat_speaks_with_the_mouth_so_the_old_chat_model_never_loads(m
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
-    assert h._model_for_decision() == ("qwen2.5:7b-instruct", "10m")
+    assert h._model_for_decision() == ("gemma4:12b-it-qat", "10m")
 
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")                  # roster off: as before
     assert h._model_for_decision()[0] == h.decision_model
@@ -251,7 +251,7 @@ def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
     assert lumi["REASONING_IN_GAME"].model == "qwen3:8b"                 # the line in LUMI.md
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setattr(R, "enabled", lambda: True)
-    hard = R.Route("REASONING", lumi["REASONING"].model, "5m", "pattern")
+    hard = R.Route("REASONING", lumi["REASONING"].model, "10m", "pattern")
     chat = R.Route("CASUAL", lumi["CASUAL"].model, "10m", "pattern")
     assert R.local_model_for(hard) == lumi["REASONING"] == R.roster_model("REASONING")
     monkeypatch.setattr(resource_governor, "mode", lambda: "game")
@@ -259,3 +259,15 @@ def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
     assert R.local_model_for(chat).model == lumi["CASUAL"].model
     monkeypatch.setattr(R, "installed", lambda model: model != "qwen3:8b")
     assert R.local_model_for(hard) == lumi["REASONING"]                  # not downloaded: as before
+
+
+# Written after the rule, so they show what it does with questions it wasn't made for.
+@pytest.mark.parametrize("ask", [
+    'My rent went from $950 to $1,102. What percent increase is that?', 'I sleep at 11:40 pm and wake at 6:15. How long did I sleep?', 'If a recipe for 4 needs 350 g flour, how much for 7 people?', 'Which day of the week was July 20, 1969?', 'Tom, Ana, Raj and Lee race. Ana beats Tom, Raj finishes right after Lee, and Tom beats Lee. Who comes last?', 'If I save $35 a week, how many weeks until I have $900?', "What does `print(len(set('banana')))` print?", 'A bus leaves every 18 minutes starting 7:05. When is the first bus after 9:00?', "I flip a coin three times. What's the chance of exactly two heads?", 'A box has 5 rows of 8 cookies and I ate 13. How many are left?', 'If you fold a paper in half 6 times, how many layers is it?', 'The sum of two numbers is 50 and their difference is 14. What are they?', 'How many handshakes if 9 people all shake hands once?', 'My phone is at 18% and drops 3% every 10 minutes. How long until it dies?', 'One twin always lies and one always tells the truth. What single question finds the safe door?', 'How old will I be in 2050 if I was born in 1998?', 'What day will it be 45 days after a Sunday?'])
+def test_a_sum_or_a_riddle_is_worked_out(ask):
+    assert R.by_pattern(ask) == "REASONING"
+
+
+@pytest.mark.parametrize("say", ['How are you doing on this fine Tuesday?', "I got two cats and three dogs, aren't they cute?", 'How many times do I have to tell you to stop?', 'What time is it?', 'I ate two burgers today, how bad is that?', "Who's your favourite of the three: Mario, Link or Kirby?", 'How long have you been awake?', "I've been playing for six hours lol", 'How much do you love me?', 'What are you two up to?', 'Do you remember when I told you about my trip?', 'When is Christmas?', "I only slept four hours, I'm so tired. What should I do?", "Which one's better, Zelda or Pokemon?", 'How old are you?', "What's the best game of 2024?", 'Lux, who would win in a fight, you or Lumi?', 'My sister turned twenty today! What should I get her?', 'How many episodes does Frieren have?', 'Can you two talk about one of your favourite songs?', 'I have three exams next week, how do I survive?', "What's the weather for the next 5 days?", 'Tell me a story about two dragons.', 'How far is the moon?', 'Did you see that? 3 kills in 10 seconds!'])
+def test_small_talk_with_a_number_in_it_is_not_worked_out(say):
+    assert R.by_pattern(say) != "REASONING"

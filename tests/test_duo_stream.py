@@ -226,6 +226,7 @@ def test_a_message_that_starts_with_filler_still_reaches_lux():
     assert duo.said_to({"role": "user", "content": "Lux is right"}) == "shadow"
 
 
+@pytest.mark.usefixtures("either_style")
 def test_typing_stops_their_next_line(sig):
     rm.ROOM.start_fill()
     asked = []

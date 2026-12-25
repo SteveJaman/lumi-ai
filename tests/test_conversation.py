@@ -1,0 +1,348 @@
+"""The short prompt Lumi and Lux talk from (modules/conversation.py), in Duo and in chat."""
+import types
+
+import pytest
+
+from modules import conversation as C
+from modules import director, duo, room_manager as rm, router as R, shadow
+
+PLAIN = "gemma4:12b-it-qat"
+
+
+@pytest.fixture
+def sig(monkeypatch):
+    monkeypatch.delenv("LUMI_TALK_STYLE", raising=False)
+    monkeypatch.setattr(duo, "_host", lambda: "Sam")
+    director.SCENE.reset()
+    duo._facts.clear()
+    s = types.SimpleNamespace(history=[], memory=None)
+    yield s
+    director.SCENE.reset()
+    duo._facts.clear()
+
+
+def said(who, text, **k):
+    return {"role": "user", "content": text} if who == "Sam" else \
+        {"role": "assistant", "content": text, "source": "duo", **({"speaker": "shadow"} if who == "Lux" else {}), **k}
+
+
+def test_which_models_get_it(monkeypatch):
+    monkeypatch.delenv("LUMI_TALK_STYLE", raising=False)
+    assert C.plain(PLAIN) and C.plain("gemma4:26b-a4b-it-qat")
+    assert not any(C.plain(m) for m in ("gemma4:e2b", "qwen3:8b", "qwen2.5:7b-instruct", "", None))
+    monkeypatch.setenv("LUMI_TALK_STYLE", "classic")
+    assert not C.plain(PLAIN)
+    monkeypatch.setenv("LUMI_TALK_STYLE", "plain")
+    assert C.plain("qwen3:8b")
+
+
+def test_each_sister_hears_the_talk_from_her_own_side(sig):
+    sig.history = [said("Sam", "what are you two up to?"), said("Lumi", "Nothing much."), said("Lux", "She's sulking.")]
+    lumi = duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)
+    lux = duo._messages("shadow", sig, "", rm.REPLY, "Lumi", model=PLAIN)
+    assert [m["role"] for m in lumi] == ["system", "user", "assistant", "user"]
+    assert lumi[2]["content"] == "Nothing much." and lumi[3]["content"].startswith("Lux: She's sulking.")
+    assert [m["role"] for m in lux] == ["system", "user", "assistant", "user"]
+    assert "Lumi: Nothing much." in lux[1]["content"] and lux[2]["content"] == "She's sulking."
+    assert "You are Lumi" in lumi[0]["content"] and "You are Lux" in lux[0]["content"]
+
+
+def test_a_small_model_keeps_the_older_prompt(sig):
+    sig.history = [said("Sam", "hi")]
+    assert "The conversation so far:" in duo._messages("lumi", sig, "x", rm.REPLY, "User", model="qwen3:8b")[1]["content"]
+    assert "The conversation so far:" in duo._messages("lumi", sig, "x", rm.REPLY, "User")[1]["content"]
+
+
+def test_what_she_knows_is_there_on_every_line_and_looked_up_once(sig):
+    asked = []
+    sig.memory = types.SimpleNamespace(recall_block=lambda who, q: asked.append(who) or
+                                       "Lumi remembers these relevant details:\n- Sam's plant is called Gerald.\nEnd of memory recall.")
+    sig.history = [said("Sam", "hi")] + [said("Lux", f"line {i}") for i in range(6)]
+    for _ in range(3):
+        text = duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[0]["content"]
+    assert "- Sam's plant is called Gerald." in text and "End of memory recall" not in text and asked == ["lumi"]
+    sig.history.append(said("Sam", "what's my plant called?"))
+    duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)
+    assert asked == ["lumi", "lumi"]                                       # you spoke: looked up again
+
+
+def test_nothing_known_is_said_plainly(sig):
+    text = duo._messages("shadow", sig, "", rm.REPLY, "Lumi", model=PLAIN)[0]["content"]
+    assert "Nothing about Sam's life outside this chat." in text
+
+
+def test_no_order_for_an_ordinary_line_and_one_for_a_new_subject(sig, monkeypatch):
+    sig.history = [said("Lumi", "Elevators are fine.")]
+    monkeypatch.setattr(C, "length_note", lambda *a, **k: "")
+    tease = director.Move("shadow", "tease", "Tease Lumi about the exact thing she just said.")
+    last = duo._messages("shadow", sig, tease.instruction, rm.SNIPE, "Lumi", tease, model=PLAIN)[-1]["content"]
+    assert "Tease" not in last and last.endswith("Lumi: Elevators are fine.")
+    new = director.Move("shadow", "topic", "Change the subject.", topic="the worst version of rain", subject="rain")
+    last = duo._messages("shadow", sig, new.instruction, rm.REPLY, "Lumi", new, model=PLAIN)[-1]["content"]
+    assert "Bring up something else: rain." in last
+
+
+def test_a_line_is_tried_again_once_without_being_told_why(sig):
+    sig.history = [said("Lux", "Rain is just the sky giving up on being useful.")]
+    director.SCENE.note("shadow", "Rain is just the sky giving up on being useful.")
+    seen, answers = [], iter(["Rain is just the sky giving up on being useful.", "I like the sound of it."])
+
+    def chat(messages, **k):
+        seen.append(messages)
+        return types.SimpleNamespace(content=next(answers))
+    assert duo.say("lumi", sig, PLAIN, "", chat, turn=rm.REPLY, target="Lux") == "I like the sound of it."
+    assert seen[0] == seen[1]
+
+
+def test_the_same_slip_twice_is_silence(sig):
+    director.SCENE.note("shadow", "Rain is just the sky giving up on being useful.")
+    chat = lambda m, **k: types.SimpleNamespace(content="Rain is just the sky giving up on being useful.")   # noqa: E731
+    assert duo.say("lumi", sig, PLAIN, "", chat, turn=rm.REPLY, target="Lux") == ""
+
+
+def test_a_short_answer_may_stay_short(sig):
+    chat = lambda m, **k: types.SimpleNamespace(content="Sure.")   # noqa: E731
+    assert duo.say("lumi", sig, PLAIN, "", chat, turn=rm.REPLY, target="Lux") == "Sure."
+
+
+def test_length_notes_follow_how_long_they_have_been(sig):
+    long = [{"by": "Lumi", "text": "word " * 40}, {"by": "Lux", "text": "word " * 40}]
+    assert C.length_note(long, ("Lumi", "Lux"), roll=0.5) == C.SHORT
+    assert C.length_note([{"by": "Lumi", "text": "yes"}] * 3, ("Lumi", "Lux"), roll=0.5) == ""
+
+
+def test_the_older_model_stands_in_until_the_new_one_is_there(monkeypatch):
+    monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
+    monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
+    monkeypatch.setattr(R, "installed", lambda m: m in ("qwen3:8b", "qwen2.5:7b-instruct"))
+    assert R.duo_model().model == "qwen3:8b" and R.mouth().model == "qwen2.5:7b-instruct"
+    monkeypatch.setattr(R, "installed", lambda m: True)
+    assert R.duo_model().model == R.mouth().model == PLAIN
+    monkeypatch.setattr(R, "roster", lambda path=None: {**R.DEFAULT_ROSTER, "DUO": R.RosterEntry("my-own:7b", "5m")})
+    monkeypatch.setattr(R, "installed", lambda m: m != "my-own:7b")
+    assert R.duo_model() is None                                           # your own choice isn't swapped behind your back
+
+
+def test_notes_lose_what_was_written_for_a_smaller_model():
+    text = ("=== SYSTEM CLOCK — AUTHORITATIVE ===\nThe current local time is: x\n=== END SYSTEM CLOCK ===\nLumi remembers these "
+            "relevant details:\n- Sam likes tea.\n=== IDENTITY ANCHOR ===\nYou are Lumi. in your own voice, in first person, as Lumi.\n\nMore")
+    got = C.chat_notes(text, "It's Friday.", "")
+    assert "It's Friday." in got and "Sam likes tea" in got and "More" in got and "CLOCK" not in got and "ANCHOR" not in got
+
+
+def test_lux_card_has_no_settings_and_no_heading():
+    text = shadow.persona_prompt("Sam", plain=True)
+    assert text.startswith("You are Lux") and "pause_ms" not in text and "{host}" not in text
+
+
+NOTES = "Lumi remembers these relevant details:\n- Sam's dog Biscuit ate sand at the beach.\n- Sam's birthday is October 9.\nEnd of memory recall."
+
+
+@pytest.mark.parametrize("asked, kind", [
+    ("Do you remember our first movie night?", "blank"), ("What did I tell you about my grandmother?", "blank"),
+    ("Do you remember what my dog did at the beach?", "- Sam's dog Biscuit ate sand at the beach."),
+    ("When did I say my birthday was?", "- Sam's birthday is October 9."),
+    ("How are you?", "")])
+def test_whether_there_is_anything_to_remember_is_looked_up(asked, kind):
+    want = C.BLANK.format(host="Sam") if kind == "blank" else C.LOOK.format(host="Sam") if kind == "look" else C.FOUND.format(host="Sam", lines=kind) if kind else ""
+    assert C.recall_note(asked, NOTES, [said("Sam", asked)], "Sam") == want
+
+
+def test_your_question_and_their_words_are_no_evidence():
+    history = [said("Sam", "Do you remember our first movie night?"), said("Lux", "The movie night was great, we saw a shark movie."),
+               said("Sam", "What did I tell you about that movie?")]
+    assert C.recall_note("What did I tell you about that movie?", NOTES, history, "Sam") == C.BLANK.format(host="Sam")
+    history.insert(0, said("Sam", "I watched a shark movie yesterday."))
+    assert "In this chat Sam said: I watched a shark movie yesterday." in C.recall_note("What did I tell you about that movie?", NOTES, history, "Sam")
+
+
+def test_the_first_one_is_told_and_the_other_doesnt_repeat_it(sig):
+    sig.history = [said("Sam", "Do you two remember our first movie night?")]
+    assert C.BLANK.format(host="Sam") in duo._messages("lumi", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+    sig.history.append(said("Lumi", "I don't, no."))
+    assert C.AFTER_HER.format(host="Sam", other="Lumi") in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+    sig.history.append(said("Lux", "Me neither."))
+    assert "already answered that" not in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+    assert C.BLANK.format(host="Sam") not in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+
+
+def test_something_on_your_screen_is_yours(sig):
+    note = C.event_note("Minecraft: the player fell into lava.", "Sam", "Lux")
+    assert "Minecraft: Sam fell into lava. That's Sam, not you or Lux" in note
+    assert "Lux already reacted" in C.event_note("x", "Sam", "Lux", second=True)
+
+
+def test_mood_tags_and_whole_sentences():
+    assert C.turns([{"by": "Lux", "text": "[proud] I win. [laughing] Again."}], "Lumi")[0]["content"] == "Lux: I win. Again."
+    s = director.Scene()
+    s.note("shadow", "[proud] The vending machine at the station is a liar. Ha!")
+    assert s.word_for_word("Fine. The vending machine at the station is a liar!") and not s.word_for_word("Ha! Vending machines lie a lot.")
+    for i in range(400):
+        s.note("lumi", f"line number {i} is here")
+    assert s.word_for_word("The vending machine at the station is a liar.")          # an hour later too
+
+
+def test_her_own_past_is_there_when_you_ask_for_it(sig, monkeypatch):
+    from modules import persona_registry
+    sig.history = [said("Sam", "Lux, tell me your backstory.")]
+    real = persona_registry.persona_transform
+    monkeypatch.setattr(duo._reg, "persona_transform", lambda who, stage, p: {**real(who, stage, p), "lore_block": "Born in a glitch."}
+                        if p.get("want_lore") else real(who, stage, p))
+    assert "Born in a glitch." in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[0]["content"]
+
+
+
+@pytest.mark.parametrize("said_, known, history, want", [
+    ("Thanks for helping me pick that jacket yesterday!", "", [], "CLAIMED"),
+    ("You were the one who recommended that place.", "", [], "CLAIMED"),
+    ("What's the meanest thing Lumi ever did to you?", "", [], "SISTERS_NOW"), ("What did you two do yesterday?", "", [], "SISTERS_NOW"),
+    ("How did you and Lux meet?", "", [], "SISTERS"), ("What did you two do yesterday?", "- Lux beat Lumi at chess.", [], "SISTERS"),
+    ("Do you two like jazz?", "", [], ""),
+    ("You said trains are boring.", "", [said("Lumi", "Nobody needs that much railway.")], "CLAIM_LOOK"),
+    ("Remember to buy milk.", "", [], ""), ("I'm thinking about dinner.", "", [], ""), ("Thanks, you two.", "", [], ""),
+])
+def test_what_you_take_for_granted_is_looked_up_too(said_, known, history, want):
+    assert C.recall_note(said_, known, history, "Sam") == (getattr(C, want).format(host="Sam") if want else "")
+
+
+def test_a_memory_says_how_old_it_is():
+    from modules import memory
+    import datetime
+    old = (datetime.datetime.now() - datetime.timedelta(days=400)).isoformat()
+    assert memory._age_of({"timestamp": old}).startswith(" (") and memory._age_of({}) == "" and memory._age_of(None) == ""
+
+
+def test_what_you_said_here_is_handed_to_her_and_strangers_are_strangers():
+    chat = [said("Sam", "I want to learn the cello one day."), said("Lumi", "Pick something with fewer strings.")]
+    assert "In this chat Sam said: I want to learn the cello one day." in C.recall_note("What did I say I wanted to learn?", "", chat, "Sam")
+    mark = "- Sam's coworker Mark studies law at night."
+    assert C.recall_note("What does my cousin Marc study?", mark, [], "Sam", True) == C.NEAR.format(host="Sam", name="Marc")
+    assert mark in C.recall_note("What does my coworker Mark study?", mark, [], "Sam", True)
+    assert "- Sam likes tea." in C.recall_note("I told you I hate tea, didn't I?", "- Sam likes tea.", [], "Sam")
+    lied = [said("Lumi", "Sam failed that driving test."), said("Sam", "Lumi says I failed my driving test. Is that true?")]
+    assert C.recall_note(lied[1]["content"], "", lied, "Sam") == C.UNSURE.format(host="Sam")
+
+
+def test_of_two_memories_that_disagree_the_newer_comes_last():
+    note = C.recall_note("Where do I live these days?", "- Sam lives in Leeds. (1w ago)\n- Sam lives in York. (5mo ago)", [], "Sam")
+    assert note.index("York") < note.index("Leeds") and "the last one is how it is now" in note
+
+
+@pytest.mark.parametrize("asked, own", [("Where do I live?", True), ("What does my cousin Marc study?", True), ("How's Dana doing at her new job?", True),
+                                        ("How many cats have I got?", True), ("What do you think of Radiohead?", False), ("What should I wear to my interview?", False),
+                                        ("How do I fix my bike?", False), ("What's 23 times 4?", False), ("How are you doing?", False)])
+def test_which_questions_are_about_your_life(asked, own):
+    from modules import reply_check
+    assert reply_check.own_life(asked) is own
+
+
+def test_a_right_answer_about_what_you_said_stands():
+    """Live, v1.10.1: "You said you wanted to learn the cello" was held back as made up, and the second try denied it all."""
+    from modules import reply_check
+    given = reply_check.told([said("Sam", "I want to learn the cello one day."), said("Sam", "What did I say I wanted to learn?")], "Sam")
+    assert not reply_check.nothing_told("You said you wanted to learn the cello one day.", given, "What did I say I wanted to learn?")
+    assert reply_check.nothing_told("You said you wanted to learn the tuba.", given, "What did I say I wanted to learn?")
+
+
+def test_after_something_painful_they_stay_with_you_then_go_quiet(sig, monkeypatch):
+    now = [1000.0]
+    scene = director.Scene(clock=lambda: now[0])
+    monkeypatch.setattr(director, "SCENE", scene)
+    monkeypatch.setattr(director.perception.FIELD, "news_for", lambda pid: ("event", 0.9))
+    scene.begin(30, "hoodies")
+    assert director._news("lumi")
+    scene.note("user", "I had a rough day, my boss yelled at me in front of everyone.")
+    assert scene.gentle() and director._news("lumi") is None
+    for i in range(director.GENTLE_LINES):
+        scene.note("lumi" if i % 2 else "shadow", f"That sounds rotten, number {i}.")
+    scene.topic_lines = 99
+    assert director.quiet_bid(scene, rm.ROOM) > 1
+    now[0] += director.GENTLE_S + 1
+    assert not scene.gentle() and director.quiet_bid(scene, rm.ROOM) < 1
+    scene.note("user", "Anyway, what's for dinner?")
+    assert not scene.gentle()
+
+
+def test_lux_isnt_told_shes_lumi():
+    from modules import prompter
+    notes = "Behavioral Override Matrix \u2014 Current Persona: [Onee-san (Classic Older Sister)]\nDirective: You are Lumi.\nThe rest."
+    assert C.chat_notes(notes).endswith("The rest.") and "You are Lumi" not in C.chat_notes(notes)
+    assert "Bratty" in C.chat_notes(prompter.MoodManager("bratty").get_injection())          # a mood you picked stays
+    assert not prompter._PAST_QUERY.search("In your story, what was the dragon's name?") and prompter._PAST_QUERY.search("What's your story?")
+
+
+def test_a_sound_isnt_a_habit():
+    assert C.once("[sighing] Fine.", ["[Sighing] No.", "Yes."]) == "Fine."
+    assert C.once("[laughing] Fine.", ["[sighing] No."]) == "[laughing] Fine." and C.once("Fine.", []) == "Fine."
+
+
+def test_she_knows_whose_game_it_is_and_when_to_be_kind(sig, monkeypatch):
+    director.SCENE.moment = ("Minecraft: the player fell into lava", 0)
+    assert duo._around("Sam", "Lumi", None) == ""                        # that line itself has the event's own note
+    director.SCENE.note("lumi", "That was a warm welcome, Sam.")
+    assert "Sam fell into lava. It happened to Sam, not to you and not to Lumi" in duo._around("Sam", "Lumi", None)
+    for i in range(4):
+        director.SCENE.note("lumi", f"Anyway, number {i}.")
+    assert duo._around("Sam", "Lumi", None) == ""
+    director.SCENE.note("user", "I failed my chemistry exam today.")
+    sig.history = [said("Sam", "I failed my chemistry exam today.")]
+    assert C.GENTLE.format(host="Sam") in duo._messages("shadow", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+
+
+@pytest.mark.parametrize("ask", ["Lumi, what happens to the dragon next?", "And how does it end?", "What's my next move in chess after e4?",
+                                 "What should my first question be?"])
+def test_what_comes_next_is_not_a_memory(ask):
+    assert C.recall_note(ask, "", [], "Sam") == ""
+    assert C.recall_note("What's my next dentist appointment?", "", [], "Sam")
+
+
+def test_a_hard_question_is_worked_out_quietly_first():
+    asked = []
+
+    def chat(model, messages, **kw):
+        asked.append((messages, kw))
+        kw["on_text"]("x")
+        return types.SimpleNamespace(content="8 times 7 is 56.\nAnswer: 56")
+    req = {"model": PLAIN, "think": True, "keep_alive": "10m", "options": {"temperature": 1.0, "num_ctx": 8192, "num_predict": 200},
+           "messages": [{"role": "system", "content": "CARD"}, {"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hey."},
+                        {"role": "system", "content": "It's Friday."}, {"role": "user", "content": "What's 8 times 7?"}]}
+    C.work_out(req, chat, "Sam")
+    (work, kw), = asked
+    assert "CARD" not in work[0]["content"] and "It's Friday." in work[0]["content"] and work[-1]["content"] == "What's 8 times 7?"
+    assert kw["think"] is False and kw["options"]["num_ctx"] == 8192 and kw["options"]["num_predict"] == C.WORK_TOKENS
+    assert req["think"] is False and req["messages"][-1]["content"] == "What's 8 times 7?"
+    assert "Answer: 56" in req["messages"][-2]["content"] and C.UNFINISHED not in req["messages"][-2]["content"]
+
+
+def test_working_it_out_can_fail_or_run_out_of_room():
+    base = {"model": PLAIN, "think": True, "keep_alive": None, "options": {}, "messages": [{"role": "system", "content": "C"}, {"role": "user", "content": "q"}]}
+    req = dict(base)
+
+    def broken(*a, **k):
+        raise RuntimeError("no server")
+    C.work_out(req, broken, "Sam")
+    assert req["messages"] == base["messages"] and req["think"] is False
+    req = dict(base)
+    C.work_out(req, lambda *a, **k: types.SimpleNamespace(content="Step one is"), "Sam")
+    assert "aren't sure" in req["messages"][-2]["content"] and req["messages"][-1]["content"] == "q"
+
+
+def test_lux_works_out_a_sum_you_ask_her(sig, monkeypatch):
+    from modules import llm_providers
+    asked = []
+    monkeypatch.setattr(llm_providers, "chat_sync", lambda model, messages, **kw: asked.append(messages) or types.SimpleNamespace(content="Answer: 27"))
+    base = [{"role": "system", "content": "CARD"}, {"role": "user", "content": "Sam: Lux, a box has 5 rows of 8 cookies and I ate 13. How many are left?"}]
+    sig.history = [said("Sam", "Lux, a box has 5 rows of 8 cookies and I ate 13. How many are left?")]
+    out = duo._worked_out(sig, PLAIN, base, "Sam")
+    assert len(asked) == 1 and "Answer: 27" in out[-2]["content"] and out[-1] == base[-1]
+    sig.history = [said("Sam", "Lux, do you like cookies?")]
+    assert duo._worked_out(sig, PLAIN, base, "Sam") == base and len(asked) == 1
+
+
+def test_weekdays_come_from_the_calendar():
+    from modules import quick_math
+    assert quick_math.weekdays("Which day was July 20, 1969?") == "20 July 1969 is a Sunday."
+    assert quick_math.weekdays("the 1st of January 2000, and 2026-12-25") == "1 January 2000 is a Saturday. 25 December 2026 is a Friday."
+    assert quick_math.weekdays("31 February 2020, or may be 5 in 2020") == ""
+    asks = C.work_request([{"role": "system", "content": "CARD"}, {"role": "user", "content": "Which weekday was 1 January 2000?"}], "Sam")
+    assert "From the calendar: 1 January 2000 is a Saturday." in asks[0]["content"]

@@ -317,7 +317,7 @@ def game(host, process, model, settings, rounds=3, read_tokens=1500, write_token
                 g["idle"].append((t, time.time()))
                 for k in range(2):
                     t, first = time.time(), None
-                    with _post(host, "/api/chat", {"model": model, "stream": True, "keep_alive": "30s", "think": False if "qwen3" in model else None,
+                    with _post(host, "/api/chat", {"model": model, "stream": True, "keep_alive": "30s", "think": False if re.search("qwen3|gemma4", model) else None,
                                                    "options": opts, "messages": [{"role": "user", "content": f"{t} {text} Tell me about it."}]}, stream=True) as r:
                         for line in r.iter_lines():
                             m = json.loads(line)

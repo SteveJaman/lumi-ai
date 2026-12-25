@@ -95,7 +95,7 @@ In short chat on the local model, answers to you are checked for two more things
 |---|---|---|
 | Reflex | stop on "wait" or "stop", drop stale speech, who was named, pacing, repeats | plain code |
 | Reactive | is that speech (Silero VAD), are you done (`duplex.trails_off`), is that her own echo, is it for Lumi or Lux (`qwen2.5:1.5b`), did the screen change (image hash) | CPU or a small resident model |
-| Cognitive | what to say, looking closely at a picture | `qwen3:8b` for Duo (the `Duo` role in `LUMI.md`), the vision model |
+| Cognitive | what to say, looking closely at a picture | `gemma4:12b-it-qat` for Duo (the `Duo` role in `LUMI.md`), the vision model |
 
 Bigger models only run when the layer below says it's worth it: a screen change below the threshold never reaches the
 vision model.

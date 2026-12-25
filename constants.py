@@ -20,16 +20,12 @@ LLM_ENDPOINT = "http://127.0.0.1:11434"  # not "localhost": on Windows that trie
 # lumi-qwen3 is the custom Modelfile built from qwen3:8b — it carries the
 # persona system prompt and has reliable structured tool-call output.
 #
-# FAST_MODEL_NAME handles short casual turns. It never sees tools. Llama
-# 3.1 8B tracks persona facts better than Gemma and has broader world
-# knowledge than Qwen3 at the same size. If you swap this, keep it in the
-# 7B-8B range and verify it reads the QUICK REFERENCE block correctly.
+# FAST_MODEL_NAME handles short casual turns. It never sees tools.
 #
-# Both are the roster's Mouth (LUMI.md ## Model Roster, modules/router.py), so
-# the fallbacks (roster off, or a roster model missing) use a model that is
-# installed and already sounds like her. dolphin3:8b was removed from Ollama.
-MODEL_NAME = "gurubot/TopicalStorm-uncensored"
-FAST_MODEL_NAME = "gurubot/TopicalStorm-uncensored"
+# Both are only the last resort: chat runs on the roster (LUMI.md ## Model Roster,
+# modules/router.py), and these answer when the roster is off or its models are missing.
+MODEL_NAME = "qwen3:8b"
+FAST_MODEL_NAME = "qwen3:8b"
 # AGENT_MODEL_NAME runs agent-mode turns. It MUST support tool calling (and
 # ideally thinking): chat-only models like dolphin3 support neither, so Ollama answers 400 Bad
 # Request if it is asked to run tools. Check with:
@@ -93,7 +89,7 @@ TIMEZONE = "America/New_York"
 # =======================================================
 # Lumi Version
 # =======================================================
-LUMI_VERSION = "1.10.1"
+LUMI_VERSION = "1.10.2"
 
 # =======================================================
 # MODEL CONFIGURATION (Phase 5 — multi-model orchestration)

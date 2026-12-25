@@ -10,6 +10,29 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - The job tracker: its page, job search, mail tracking, resume and cover letter kits, the application form filler, and their
   tools and Island popups. Your saved resume and applications stay in `data/tasks/jobs/` until you delete them.
 
+## [1.10.2] - not released
+
+### Added
+- Hard questions (sums, dates, riddles, what a line of code prints) are recognised in code and worked out quietly before she
+  answers (`conversation.work_out`, `router.to_work_out`). Most of them used to be answered off the cuff.
+- A look-up before every answer about the past: what you ask, what you take for granted, similar names, one sister's claims
+  about you, and what the two of them did (`conversation.recall_note`).
+- `scripts/chat_compare.py`, the same questions asked of two versions.
+
+### Changed
+- Lumi and Lux talk with `gemma4:12b-it-qat`, in chat, research, Duo and hard questions. Until it's downloaded, the 1.10.1
+  models answer with the 1.10.1 prompt.
+- A much shorter prompt with the conversation as real turns, for models that can hold a conversation
+  (`modules/conversation.py`). `LUMI_TALK_STYLE=classic` brings the old one back.
+- After something painful there are no new subjects, jokes or game news for a while.
+- When two memories disagree, she gets both with their age, and the newer one counts.
+- The model used when nothing else is set is `qwen3:8b`.
+
+### Fixed
+- Lux's prompt had part of Lumi's description in it when she had the chat.
+- A right answer that repeated what you had just said was taken for made up, and then denied.
+- One sister's words could count as something you had said.
+
 ## [1.10.1] - 2026-12-24
 
 ### Added

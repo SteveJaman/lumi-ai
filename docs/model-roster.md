@@ -7,20 +7,25 @@ its `## Model` tiers.
 
 | Category | Role | Model | keep_alive |
 |---|---|---|---|
-| CASUAL | Mouth | `qwen2.5:7b-instruct` (the same model as the Researcher, so one copy in VRAM; it keeps to the facts better than the old role-play model, `gurubot/TopicalStorm-uncensored`, which made up an office life) | 10m |
-| (Duo) | Duo | `qwen3:8b`, thinking off: Lumi and Lux talking to each other, and casual replies while Duo is on. It kept to the subject better than `qwen2.5:7b` and `qwen3.5:9b` in our test talks | 10m |
-| RESEARCH | Researcher | `qwen2.5:7b-instruct` | 5m |
-| REASONING | Professor | `qwen3:14b` (thinking on; 9.3 GB, spills a little to RAM) | 5m |
+| CASUAL | Mouth | `gemma4:12b-it-qat`, thinking off (7.7 GB in VRAM). Until it's downloaded, `qwen2.5:7b-instruct` | 10m |
+| (Duo) | Duo | the same model, so going from your answer to their talk loads nothing. Until it's downloaded, `qwen3:8b` | 10m |
+| RESEARCH | Researcher | the same model. Until it's downloaded, `qwen2.5:7b-instruct` | 10m |
+| REASONING | Professor | the same model, which works the question out quietly first. Until it's downloaded, `qwen3:14b` with thinking on | 10m |
 | REASONING in a full-screen game | Professor in a game | `qwen3:8b` (fits beside a game; [performance.md](performance.md)) | 30s |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
 | CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
 | (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |
 
+`ollama pull gemma4:12b-it-qat` (7.2 GB download) switches the first four over; nothing else has to be set. It needs a card
+with about 10 GB or more: on a smaller one leave it out, and the older models answer. With it, chat and Duo use a much
+shorter prompt ([intelligence-architecture.md](intelligence-architecture.md)).
+
 ## Sorting a message
 
 1. **Patterns, no model call.** Greetings and small talk are CASUAL. "Write a Python
    script", "bash alias" and "in python" are CODE_LIGHT. "Prove…" and "step by step" are
-   REASONING. "Refactor the whole app" is CODE_HEAVY. Anything `live_knowledge` sees as
+   REASONING, and so are questions with one right answer to work out: sums, dates, odds, riddles, what a line of code prints
+   (`router.to_work_out`). "Refactor the whole app" is CODE_HEAVY. Anything `live_knowledge` sees as
    recent ("who won last night", "latest on…") is RESEARCH.
 2. **The classifier** sorts the rest within 200 ms (usually about 60 ms). It's loaded at
    startup with one practice sort, so the long sorting prompt is already cached. On 24
@@ -87,11 +92,17 @@ only.
 
 ## VRAM (11 GB)
 
-The classifier (1 GB) stays loaded. The Mouth (4.9 GB) and the Researcher or Coder
-(4.7 GB) fit next to it. The Professor (9.3 GB) pushes the others out and stays loaded for
-5 minutes, so follow-up questions skip its reload (the Mouth then reloads, a few seconds).
-A message whose model isn't loaded waits a few seconds for it to load; the Professor takes
-longer (its first load, straight after the download, took about 2 minutes).
+The classifier (1 GB), the embedding model (0.3 GB) and `gemma4:12b-it-qat` (7.7 GB) stay loaded together: 10.4 of 11.3 GB in
+use with the desktop. Nothing is swapped between chat, research, Duo and hard questions. The Coder (4.7 GB) and the vision
+model push it out, and it takes a few seconds to come back.
+
+**Cap Ollama's snapshots.** For this model Ollama keeps up to 32 snapshots of each conversation, about 320 MB each, in
+ordinary memory: 7 GB after an hour of testing. Set two Windows user environment variables and restart Ollama; the speed
+stayed the same and it used 2.7 GB:
+
+```powershell
+[Environment]::SetEnvironmentVariable('LLAMA_ARG_CTX_CHECKPOINTS', '4', 'User'); [Environment]::SetEnvironmentVariable('LLAMA_ARG_CACHE_RAM', '2048', 'User')
+```
 
 `OLLAMA_MAX_LOADED_MODELS` is an Ollama server setting, not a Lumi one. To use it, set it
 as a Windows user environment variable and restart Ollama:

@@ -33,6 +33,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "duo_scenarios.json")
 OLLAMA = "http://127.0.0.1:11434"
 JUDGE = "qwen3.5:9b"
 SAME_POINT = 0.79                    # cosine, nomic-embed-text: as modules/duo.py
+CHARS_PER_S = 15.0                   # how fast a line is spoken, in a long talk
 SCENARIO_LIMIT_S = 200.0             # real seconds
 RUBRIC = 4                           # raise it when RULES change: older verdicts aren't reused
 
@@ -98,17 +99,30 @@ def copy_code(code: str, to: str) -> dict:
                                             "LUX.md", "LUMI.md", "config").splitlines()]}
 
 
+def clean_env(models: str = "", style: str = "") -> dict:
+    """The environment a compared version runs in: none of your keys or settings, and everything that looks outside switched off."""
+    env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k) and not k.startswith("LUMI_")}
+    env.update(LUMI_SHADOW="1", LUMI_DUO_STREAM="1", LUMI_TOM="1", LUMI_NEWS_BRIEFING="0", LUMI_LIVE_LOOKUP="0", LUMI_LITE="0",
+               LUMI_GOVERNOR="0", LUMI_CHAT_ARCHIVE="0", LUMI_CHAT_CARDS="0", LUMI_SHADOW_INTERJECT="0", LUMI_STEAM="0",
+               LUMI_SEASONAL="0", LUMI_TEMPORAL="0", LUMI_DATA_LOCK="0", LUMI_LATENCY="0", LUMI_RAG_VECTORS="0",
+               LUMI_CHAT_VISION="0", LUMI_COOP="0", LUMI_GET_READY="0", LUMI_TEST_MODEL_SERVER=models, LUMI_TALK_STYLE=style,
+               MC_API_TOKEN="compare", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    return env
+
+
 def run(a) -> None:
     data = fixture(a.scenarios)
     todo = [s for s in data["scenarios"] if not a.only or s["name"] in a.only.split(",")]
     tmp = tempfile.mkdtemp(prefix="duo_compare_")
     base = os.path.join(tmp, "code")
     out = {**copy_code(os.path.abspath(a.code), base), "seed": a.seed, "talks": []}
-    env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k) and not k.startswith("LUMI_")}
-    env.update(LUMI_SHADOW="1", LUMI_DUO_STREAM="1", LUMI_TOM="1", LUMI_NEWS_BRIEFING="0", LUMI_LIVE_LOOKUP="0", LUMI_LITE="0",
-               LUMI_GOVERNOR="0", LUMI_CHAT_ARCHIVE="0", LUMI_CHAT_CARDS="0", LUMI_SHADOW_INTERJECT="0", LUMI_STEAM="0",
-               LUMI_SEASONAL="0", LUMI_TEMPORAL="0", LUMI_DATA_LOCK="0", LUMI_LATENCY="0", LUMI_RAG_VECTORS="0",
-               LUMI_CHAT_VISION="0", LUMI_COOP="0", LUMI_GET_READY="0", MC_API_TOKEN="compare", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    if a.talker:
+        with open(os.path.join(base, "LUMI.md"), encoding="utf-8") as f:
+            rules = f.read()
+        with open(os.path.join(base, "LUMI.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(re.sub(r"(?m)^- (Duo|Mouth|Researcher): \S+", rf"- \1: {a.talker}", rules))
+        out["talker"] = a.talker
+    env = clean_env(a.models, a.style)
     waiting, going = list(todo), []
     try:
         while waiting or going:
@@ -133,7 +147,8 @@ def run(a) -> None:
                 talk = json.load(f)
             with open(log.name, encoding="utf-8", errors="replace") as f:
                 text = re.sub(r"\033\[\d*m", "", f.read())
-                talk["rewrites"] = dict(collections.Counter(re.findall(r"rewrites \((\w+)\)", text)))
+                talk["rewrites"] = dict(collections.Counter(re.findall(r"(?:rewrites|tries again) \((\w+)\)", text)))
+                talk["held_back"] = dict(collections.Counter(re.findall(r"Draft held back \((\w+)\)", text)))
                 talk["engine_errors"] = re.findall(r".*(?:conversation failed|Traceback|failed -).*", text)[:5]
             out["talks"].append(talk)
             n = sum(x["who"] != "host" for x in talk["lines"])
@@ -167,6 +182,27 @@ class Clock:
             self.sleep_real(s)
 
 
+def second_server(where: str) -> None:
+    """Models being tried live on an Ollama of their own (another port and folder), so the one you use stays as it is.
+    A call for a model that one has goes there; everything else goes where it always did."""
+    import requests
+    real = requests.Session.request
+    have = {m["name"] for m in real(requests.Session(), "GET", f"{where}/api/tags", timeout=20).json()["models"]}
+
+    def request(self, method, url, *x, **k):
+        if url.startswith(OLLAMA):
+            if (k.get("json") or {}).get("model") in have:
+                url = where + url[len(OLLAMA):]
+            elif url.endswith("/api/tags"):
+                got = real(self, method, url, *x, **k)
+                body = got.json()
+                body["models"] = body["models"] + real(self, method, where + "/api/tags", *x, **k).json()["models"]
+                got._content = json.dumps(body).encode()
+                return got
+        return real(self, method, url, *x, **k)
+    requests.Session.request = request
+
+
 def _talk(a) -> None:
     code = os.path.abspath(a.code)
     with open(a.scenarios, encoding="utf-8") as f:
@@ -176,6 +212,8 @@ def _talk(a) -> None:
     os.chdir(code)
     clock = Clock()
     time.time, time.sleep = clock.time, clock.sleep       # before Lumi's modules keep a reference
+    if os.environ.get("LUMI_TEST_MODEL_SERVER"):
+        second_server(os.environ["LUMI_TEST_MODEL_SERVER"])
     import asyncio
     import types
     import constants
@@ -230,18 +268,28 @@ def _talk(a) -> None:
 
     seen, events, pauses = {}, [], [0]                    # when each chat line first appeared
 
+    long, t0 = float(sc.get("minutes") or 0), clock.time()          # a long talk: things happen by the minute
+    minute = lambda: (clock.time() - t0) / 60     # noqa: E731
+    said_at, everything, limit_s = {}, [], float(sc.get("limit_s") or SCENARIO_LIMIT_S)
+
     def on_history(kind, start, msgs):
         for m in msgs if kind != "reset" else ():
+            if id(m) not in seen:
+                everything.append(m)                      # the chat itself keeps only its newest messages
+                said_at[id(m)] = round(minute(), 2)
+                if long and m.get("role") == "assistant":
+                    with clock.lock:                      # as long as it takes to say
+                        clock.ahead += len(str(m.get("content") or "")) / CHARS_PER_S
             seen.setdefault(id(m), (time.perf_counter(), len(calls)))
     sig.add_history_listener(on_history)
     lines = lambda: sum(m.get("role") == "assistant" for m in list(sig.history))     # noqa: E731
 
-    host_lines, moments, most = list(sc.get("host", [])), list(sc.get("events", [])), sc["lines"]
+    host_lines, moments, most = list(sc.get("host", [])), list(sc.get("events", [])), long or sc["lines"]
     real_note, real_move, real_converse, real_spawn = director.Scene.note, director.next_move, duo._converse, duo._spawn
 
     def gate() -> bool:
         """Is it time for the host's next line, or the end?"""
-        n = lines()
+        n = lines() if not long else minute()
         while moments and n >= moments[0]["at"]:
             e = moments.pop(0)
             perception.note(e["source"], e["kind"], e["text"], salience=e["salience"])
@@ -276,7 +324,7 @@ def _talk(a) -> None:
     duo._spawn = spawn
 
     def settle() -> None:
-        while pending[0] > 0 and time.perf_counter() - begun < SCENARIO_LIMIT_S:
+        while pending[0] > 0 and time.perf_counter() - begun < limit_s:
             clock.sleep_real(0.02)
 
     def host_says(text: str) -> None:
@@ -295,21 +343,25 @@ def _talk(a) -> None:
     with card(a.lock):
         model = duo.talk_model()                          # loaded before anything is timed
         llm_providers.chat_sync(model, [{"role": "user", "content": "Say hi."}], think=False, keep_alive="5m",
-                                options={"temperature": 0, "num_predict": 4})
+                                options={"temperature": 0, "num_predict": 4, **({"num_ctx": constants.MAIN_NUM_CTX} if os.environ.get("LUMI_TEST_MODEL_SERVER") else {})})
         with contextlib.suppress(Exception):
             duo._vectors_of(["warming up the embedding model"])
             router.route("hello there")
         calls.clear()
         random.seed(f"{seed}:{sc['name']}")
         begun = time.perf_counter()
-        duo.banter(sig, model, sc["topic"], minutes=60)
+        if long:
+            duo._busy = lambda signals: False             # nobody plays the voice here: speaking time is on the clock already
+            from modules import duo_settings
+            duo_settings.MAX_MINUTES = max(duo_settings.MAX_MINUTES, int(long) + 10)
+        duo.banter(sig, model, sc["topic"], minutes=max(60, long + 5))
         stuck = 0
-        while time.perf_counter() - begun < SCENARIO_LIMIT_S:
+        while time.perf_counter() - begun < limit_s:
             settle()
-            n = lines()
-            if n >= most or stuck >= 3:
+            n = lines() if not long else minute()
+            if n >= most or stuck >= (3 if not long else 50):
                 break
-            if host_lines and (n >= host_lines[0]["at"] or not director.SCENE.active() or stuck):
+            if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck))):
                 host_says(host_lines.pop(0)["say"])
                 stuck = 0
                 continue
@@ -317,26 +369,28 @@ def _talk(a) -> None:
                 break                                     # they ended it themselves
             with clock.lock:
                 clock.ahead += 5                          # as DuoStream: they go on after a little quiet
+            before = lines()
             duo.resume(sig, model)
             settle()
-            stuck = stuck + 1 if lines() == n else 0
+            stuck = stuck + 1 if lines() == before else 0
         real_s = round(time.perf_counter() - begun, 1)
         duo.stop(end_session=True)
         settle()
 
     out, last, count = [], begun, 0
-    for m in list(sig.history):
+    for m in everything if long else list(sig.history):
         text = str(m.get("content") or "").strip()
         if m.get("role") not in ("user", "assistant") or not text or text == "...":
             continue
         at, ncalls = seen.get(id(m), (last, count))
         if m["role"] == "user":
             out.append({"who": "host", "text": text})
-        elif sum(x["who"] != "host" for x in out) < most:
+        elif long or sum(x["who"] != "host" for x in out) < most:
             mine = calls[count:ncalls]
             out.append({"who": "Lux" if m.get("speaker") == "shadow" else "Lumi", "text": text,
                         "path": "duo" if m.get("source") == "duo" else "chat", "to_line_s": round(at - last, 2),
                         "model_s": round(sum(c["s"] or at - c["at"] for c in mine), 2), "calls": len(mine)})
+        out[-1]["minute"] = said_at.get(id(m), 0)
         last, count = at, ncalls
     used = collections.Counter(c["model"] for c in calls)
     with open(spec["out"], "w", encoding="utf-8") as f:
@@ -691,6 +745,9 @@ def main() -> None:
         s.add_argument("--only", default="", help="scenario names, comma separated")
         s.add_argument("--out", default="talks.json")
         s.add_argument("--lock", default="")
+        s.add_argument("--models", default="", help="a second Ollama (http://127.0.0.1:11500) for models only it has")
+        s.add_argument("--talker", default="", help="another model for the talking roles, this run only")
+        s.add_argument("--style", default="", help="classic or plain: LUMI_TALK_STYLE for this run")
     for name in ("judge", "check"):
         s = sub.add_parser(name)
         if name == "judge":

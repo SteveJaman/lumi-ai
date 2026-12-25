@@ -116,6 +116,12 @@ class SpeculativeRun:
             req = self.request = self._build()
             if self.cancel.is_set():
                 return
+            from modules import conversation
+            if req["think"] and conversation.plain(req["model"]):
+                from constants import HOST
+                conversation.work_out(req, chat, getattr(HOST, "name", "the user"), lambda: not self.cancel.is_set())
+                if self.cancel.is_set():
+                    return
             resp = chat(req["model"], req["messages"], think=req["think"], keep_alive=req["keep_alive"],
                         options=req["options"], on_text=self._collect)
             if not self.cancel.is_set():
