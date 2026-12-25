@@ -35,6 +35,7 @@ A quality update. Lumi and Lux listen better, and the app is easier to use on a 
 - PC control typed garbled text into an app it had just opened, such as Notepad. She waits until the app is ready
   and reads the text back.
 - Stopping PC control takes its approval card away at once, and nothing more is typed.
+- Pressing Escape twice stops PC control. It never had, although she told you to use it.
 - The wake-up ending keeps Lumi's tablet in view the whole way.
 - A stressed word written between asterisks could be cut from a line.
 - Streamed replies were saved to the chat archive twice, once half-written. Old half copies are hidden, not deleted.

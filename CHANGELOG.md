@@ -48,6 +48,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   stories, jokes and unsupported claims are told apart (`modules/provenance.py`).
 - An answer of hers could come back word for word when it opened with a short sentence, or on the second try.
 - "Wait" and "stop" get through loud speakers: her playback is subtracted from the mic first (`LUMI_ECHO_CANCEL=0` off).
+- Pressing Escape twice never stopped PC control: the key listener didn't recognise Escape.
 - An approval card stayed up after PC control was stopped. A stop now withdraws it everywhere, beats a yes, and is checked
   before every letter. Typing waits until an app is ready and is read back.
 - On speakers, words you said over her were dropped as her own voice, and her echo could stop her.
