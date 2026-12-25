@@ -21,7 +21,7 @@ compile or restart for frontend changes.
 ```text
 web/
 ├── index.html      SPA shell only (sidebar, #main-content); auth lives on /login
-├── app.js          SPA router, shared helpers, and all seven pages (~4900 lines)
+├── app.js          SPA router, shared helpers, and the core pages
 ├── style.css       Design system: tokens, components, responsive and motion rules
 ├── cyber.css       The cyberpunk skin, loaded after style.css: Lumi's palette, neon glows, HUD panels
 ├── theme-init.js   Blocking <head> script that applies the theme before first paint
@@ -53,11 +53,14 @@ or in `style.css`.
 | `spotify.js` | Spotify |
 | `sp-player.js` | Mini Spotify player |
 | `pipeline.js`, `office_rooms.js`, `office/`, `pixel-office/` | Office page: a room per agent team, illustrated or pixel (shared with the Island; [how it's built](../docs/architecture.md#the-illustrated-office)) |
+| `home_summary.js`, `home_shelves.js`, `home.css` | Home: approvals, agent progress, chats and today; the Steam, YouTube, Twitch and Holodex shelves ([docs](../docs/home-channels.md)) |
+| `watch_browse.js`, `media_player.js` | YouTube, Twitch and Holodex pages, and the one player that follows you around |
+| `sync_page.js`, `sync_page.css` | Live Claude and Codex conversations on the Code page ([docs](../docs/desktop-sync.md)) |
 | `quick_access.js` | Quick access drawer |
 | `notices.js` | Notices panel |
 | `profile.js` | Your profile |
 | `display.js` | Clock, units and weather city |
-| `chase/` | The wake-up screen's picture: Lux chases Lumi for her tablet. `scene.js` paints it, `ending.js` the climb, the fight and the breaking glass, `chase.js` runs them, five WebPs (`climb.webp` is built by `scripts/build_climb_art.py`). No dependencies |
+| `chase/` | The wake-up screen's picture: Lux chases Lumi for her tablet. `scene.js` paints it, `ending.js` the climb and the breaking glass, `face.js` their squeezed-up faces, `chase.js` runs them, plus WebPs (`climb.webp` is built by `scripts/build_climb_art.py`). No dependencies |
 | `seasonal.js`, `seasonal_manager.js`, `seasonal_settings.js`, `seasonal.css`, `art/seasonal/` | Holiday looks on top of the theme ([docs](../docs/seasonal-experiences.md)) |
 | `places.js` | What the sidebar and quick dock can open |
 | `pin_lists.js` | Arranging pinned pages and tools |

@@ -6,6 +6,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-24
+
 ### Added
 - **Snowy Christmas**, a theme for the web app and Island: snow falls over a pine forest and rests on every card. Light mode is
   a winter morning, dark mode is Christmas Eve; the light/dark button switches. Settings, Appearance has **Falling snow** to
@@ -34,8 +36,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   Appearance has the dates, your own pick, a preview and the off switch. It works offline and is kept per browser. Lumi or
   Lux may mention the holiday once (`docs/seasonal-experiences.md`).
 - **A new wake-up screen.** Lux chases Lumi for her tablet along the bay while Lumi starts. When everything is up, or
-  you press Skip, they drop off the bottom, grab the edge of your screen, heave themselves up together with their eyes squeezed shut and mouths squished, press against the glass until it breaks, and pop out in front of the app;
-  the pieces fall away and the app is there. A second press goes straight in. There is no
+  you press Skip, they drop off the bottom, grab the edge of your screen, heave themselves up
+  together, press against the glass until it breaks, and pop out in front of the app; the pieces fall away. A second press goes straight in. There is no
   Enter button any more, and anything that failed to start is said in a notice. With reduced motion it is one still picture.
 - PC control starts when you ask: say or type "open Notepad and write a packing list" to Lumi on this PC and she does it,
   then tells you how it went. Turn it off with **Start when I ask** on the PC control page. She still asks before anything
@@ -60,6 +62,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Removed
 - Robinhood: its page, stock research ("Help me choose"), the trading scanner and their tools. Your saved sign-in and logs
   stay in `data/` until you delete them.
+
+### Fixed
+- YouTube go-live alerts: the check failed every time.
+
+Notes: [RELEASE_NOTES_v1.10.0.md](docs/releases/RELEASE_NOTES_v1.10.0.md)
 
 ## [1.9.1] - 2026-12-23
 

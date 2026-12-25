@@ -35,6 +35,8 @@ Standalone utilities for Lumi. `main.py` does not import or run any of them. Run
 | `lumi_codex_notify.py` | Codex -> Lumi. |
 | `lumi_events.py` | Send a notice or a progress update to Lumi's local Event API (127.0.0.1:5057). |
 | `lumi_mcp.py` | Lumi as a tool for Claude Desktop (and Claude Code): a small MCP server over stdio. |
+| `build_climb_art.py` | Builds the wake-up screen's climbing pictures (`web/chase/`) from the official stickers. |
+| `build_holiday_art.py` | Builds the holiday pictures for Home. |
 | `lumi_open.py` | Open Lumi: start her watchdog if she isn't running, wait for the web app, open it in the browser. |
 | `lumi_pixel_art.py` | Lumi as chibi pixel art, placed by hand pixel by pixel (the grids below), after her character sheet (assets/branding/lumi_png_samples/Lumi_Character_Sheet.png): split… |
 | `lumi_run.py` | Run a command with a live timer in Lumi's activity feed, then a done / error notice. |

@@ -10,6 +10,7 @@ and gets real work done, all on your own PC, with your own models.
 
 [Try her in your browser](https://stevejaman.github.io/lumi-ai/try/) ·
 [Website](https://stevejaman.github.io/lumi-ai/) ·
+[Dev log](https://stevejaman.github.io/lumi-ai/devlog/) ·
 [Download](https://github.com/SteveJaman/lumi-ai/releases/latest) ·
 [Documentation](docs/README.md) ·
 [Discord](https://discord.gg/by3EZ8uAdx) ·
@@ -37,6 +38,26 @@ and gets real work done, all on your own PC, with your own models.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
 ## What's new
+
+### New in 1.10.0
+
+- **Snowy Christmas.** Snow falls over a pine forest and rests on every card: a winter morning in light mode, Christmas Eve in dark.
+- **A new wake-up screen.** Lux chases Lumi for her tablet while everything starts, then they squeeze out through your screen.
+- **A personal Home.** What needs your answer, agent progress, chats, today, and who's live on YouTube, Twitch and Holodex.
+- **Watch inside Lumi.** Browse and discover on YouTube and Twitch, and look through Steam's store.
+- **Live Claude and Codex conversations** from their desktop apps, beside your own.
+  [Release notes](docs/releases/RELEASE_NOTES_v1.10.0.md) · [Dev log](https://stevejaman.github.io/lumi-ai/devlog/).
+
+<table>
+<tr>
+<td width="50%"><img src="site/art/app/home-snow-1200.webp" alt="Home in the Snowy Christmas theme, dark mode: Lumi and Lux above cards with snow on their edges"><br><sub>Home in Snowy Christmas, dark (sample data)</sub></td>
+<td width="50%"><img src="site/art/app/home-snow-day-1200.webp" alt="The same Home page in light mode, over pale snowy pines"><br><sub>The same page in light mode</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="site/art/app/chase-1200.webp" alt="The wake-up screen: chibi Lux chases a laughing Lumi, who hugs her tablet, along a bay at night"><br><sub>Waking up: Lux wants her tablet back</sub></td>
+<td width="50%"><img src="site/art/app/wake-1200.webp" alt="Lumi and Lux pull themselves up over the edge of the screen, eyes squeezed shut"><br><sub>And then they climb out</sub></td>
+</tr>
+</table>
 
 ### New in 1.9.1
 
@@ -81,12 +102,12 @@ and gets real work done, all on your own PC, with your own models.
 - **Chats, groups and projects.** Separate chats, groups of characters, and projects with their own agent team.
 - **Instant control.** "Pause" or "scroll down" runs in your Firefox at once, with no AI model.
 - **Your own hotkeys.** Click a shortcut in Settings, press the new keys, done.
-- **A new web app and Island** with eleven themes, a mic button, a sound mixer and a voice per character.
+- **A new web app and Island** with ten themes, a mic button, a sound mixer and a voice per character.
   [Release notes](docs/releases/RELEASE_NOTES_v1.5.0.md).
 
 <table>
 <tr>
-<td width="50%"><img src="site/art/app/themes-1200.webp" alt="One page of the web app in four themes"><br><sub>Ten themes on one layout</sub></td>
+<td width="50%"><img src="site/art/app/themes-1200.webp" alt="One page of the web app in five themes"><br><sub>Themes on one layout, eleven of them now</sub></td>
 <td width="50%"><img src="site/art/app/hotkeys-1200.webp" alt="The Hotkeys settings with a keyboard that marks Lumi's keys"><br><sub>Hotkeys: click a shortcut and press the new keys</sub></td>
 </tr>
 </table>
@@ -186,7 +207,7 @@ button to press: simple commands run instantly, questions get answered, and bigg
 <tr>
 <td align="center"><img src="site/art/scene-games.webp" alt="Lumi playing a block game"><br><b>Plays with you</b><br><sub>Her own Minecraft bot, mini games, a pixel office</sub></td>
 <td align="center"><img src="site/art/chibi-phone.webp" alt="Chibi Lumi texting"><br><b>On your phone</b><br><sub>Web app over Tailscale, Lumi Island on the desktop</sub></td>
-<td align="center"><img src="site/art/chibi-approve.webp" alt="Chibi Lumi holding a check and a cross"><br><b>Asks first</b><br><sub>Writes, commands, mail and money wait for your yes</sub></td>
+<td align="center"><img src="site/art/chibi-approve.webp" alt="Chibi Lumi holding a check and a cross"><br><b>Asks first</b><br><sub>Writes, commands, mail and calendar changes wait for your yes</sub></td>
 </tr>
 </table>
 
@@ -237,6 +258,7 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 - [x] VTube Studio, Live2D and VRM avatars, with a second one for Lux
 - [x] Moods, blinks, accessory toggles and an attitude layer
 - [x] Lumi Island, an always-on-top desktop companion
+- [x] Eleven themes, and holiday looks on top of them
 - [ ] Full-body VRM motion
 
 **Stage**
@@ -252,6 +274,8 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 **Hands**
 - [x] Her own headless browser, files and allowlisted commands
 - [x] Calendar, Gmail, Spotify, timers, class links
+- [x] YouTube, Twitch, Holodex and Steam on Home (she can only read them)
+- [x] Clicks and types in your apps when you ask, on Windows
 - [x] Job tracker that follows your applications (never submits)
 - [x] Minecraft bot, external SDK for your own plugins
 - [x] "Ask Lumi to fix" in VS Code, and circle-to-ask on your screen
@@ -272,6 +296,7 @@ The Alt Rig pack: eight emotes (headshots) and four stickers (full body) for eac
 | Fix something | [troubleshooting.md](docs/troubleshooting.md), [known-limitations.md](docs/known-limitations.md) |
 | Run a duo chat, karaoke or a stream | [lux.md](docs/lux.md), [karaoke.md](docs/karaoke.md), [streamer-mode.md](docs/streamer-mode.md) |
 | Fix code from VS Code, or give her background tasks | [vscode-bridge.md](docs/vscode-bridge.md), [duet.md](docs/duet.md) |
+| Follow YouTube and Twitch, or see Claude and Codex live | [home-channels.md](docs/home-channels.md), [desktop-sync.md](docs/desktop-sync.md) |
 | Build a plugin | [sdk/README.md](sdk/README.md) |
 
 The full index is [docs/README.md](docs/README.md).

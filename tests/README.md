@@ -29,6 +29,9 @@ bypass services that are not running; `test_comprehensive.py` and
 | `test_healthz.py` | `/healthz` answers without auth on both ports |
 | `test_tunnel_port_origin.py` | A browser opened directly at the tunnel port (`Origin: http://127.0.0.1:5080`) can sign in and connect socket.io, and still gets the remote tier; other loopback ports stay refused |
 | `test_tunnel_manager.py` | `modules/tunnel.py` with `cloudflared` faked: URL from log output and from the `/quicktunnel` metrics endpoint, missing binary, early exit, timeout cleanup, terminate→kill, port-5000 refusal, `.env` origin bookkeeping |
+| `test_desk_sync.py` | Claude and Codex conversations: one writer each, watch-only projects, nothing private kept |
+| `test_home_channels.py`, `test_follows.py`, `test_watch.py`, `test_firefox_links.py` | YouTube and Twitch: read-only sign-ins, tokens never reach the page, limits, fixed addresses only |
+| `test_seasonal.py`, `test_web_chase.py` | Holiday looks and the wake-up screen; also run `node tests/seasonal.test.mjs` and `node tests/chase.test.mjs` |
 | `test_main_banner.py` | `main.start_tunnel()` / `print_banner()`: public URL shown, "not started" on failure, off by default, no tunnel without Lumi's remote-tier listener |
 
 `conftest.py` provides `live_lumi`, which runs the real

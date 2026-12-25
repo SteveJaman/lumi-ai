@@ -44,6 +44,7 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 | `sakura` | Sakura | light | petal-cut panels and buttons, Mincho titles, art fading into blush paper |
 | `cafe` | Lo-fi Café | light | ruled menu cards, folder tabs, a bookmark for the current page, sepia art |
 | `pixel` | Pixel | dark | stepped corners, hard shadows, buttons that sink, art behind an LCD grid |
+| `fog` | Fog | light | a quiet, misty morning in soft grey-blue |
 
 ## Shell
 

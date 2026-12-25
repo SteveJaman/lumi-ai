@@ -172,6 +172,24 @@ details p { padding: 0 4px 22px; color: var(--muted); }
 .foot a { color: var(--text); }
 .foot-mark { display: inline-block; width: 32px; height: 32px; margin-right: 12px; border-radius: 8px; vertical-align: middle; }
 
+/* Dev log */
+.log { max-width: 820px; }
+.log > h1 { text-align: center; }
+.entry { padding-block: 44px; border-top: 1px solid var(--line); }
+.entry:first-of-type { border-top: 0; padding-top: 12px; }
+.entry h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
+.entry time { font-size: 1rem; font-weight: 500; color: var(--muted); }
+.entry h3 { margin: 34px 0 8px; font-size: 1.25rem; }
+.entry p, .entry li { color: var(--muted); }
+.entry p.sum { color: var(--text); font-size: 1.125rem; }
+.entry p + p { margin-top: 10px; }
+.entry .pair + p { margin-top: 16px; }
+.entry ul { margin: 12px 0 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.entry .notes { margin-top: 16px; }
+.entry img { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 16px; border: 1px solid var(--line); }
+.entry .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 700px) { .entry .pair { grid-template-columns: 1fr; gap: 0; } }
+
 /* Models page */
 .page-top { padding-top: clamp(36px, 5vw, 64px); }
 .page-top > .wrap > h1 { font-size: clamp(2rem, 1.5rem + 2.4vw, 3.25rem); }

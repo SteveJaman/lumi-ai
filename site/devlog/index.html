@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev log: Project Lumi</title>
+<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.0, the holiday update.">
+<link rel="canonical" href="https://stevejaman.github.io/lumi-ai/devlog/">
+<meta name="theme-color" content="#12151c">
+<meta property="og:title" content="Project Lumi dev log">
+<meta property="og:description" content="What changed in each release of Lumi, and why.">
+<meta property="og:image" content="https://stevejaman.github.io/lumi-ai/art/og.jpg">
+<link rel="icon" type="image/png" sizes="16x16" href="../icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="../icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../icon-brand-96.png" alt="" width="36" height="36"><span>Project Lumi</span></a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav class="nav-links" id="nav-links" aria-label="Main">
+      <a href="../#lumi">Meet the sisters</a>
+      <a href="../#features">Features</a>
+      <a href="../models/">Models</a>
+      <a href="../devlog/">Dev log</a>
+      <a href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener">Docs</a>
+      <a class="btn sm" href="../#install">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section page-top" aria-labelledby="d-title">
+    <div class="wrap log">
+      <h1 id="d-title">Dev log</h1>
+      <p class="lead">What changed in each release, and why.</p>
+
+      <article class="entry" id="v1.10.0">
+        <h2>1.10.0: The holiday update <time datetime="2026-12-24">December 24, 2026</time></h2>
+        <p class="sum">Snow, a new way to wake up, and a Home page that finally feels like one.</p>
+
+        <h3>Snowy Christmas</h3>
+        <p>The eleventh theme. Light mode is a winter morning, dark mode is Christmas Eve, and snow settles on the edge of every card. It holds still if your system asks for less motion, and there's a switch if you'd rather have the forest without the weather.</p>
+        <div class="pair"><img src="../art/app/home-snow-1200.webp" srcset="../art/app/home-snow-720.webp 720w, ../art/app/home-snow-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in Snowy Christmas, dark mode"><img src="../art/app/home-snow-day-1200.webp" srcset="../art/app/home-snow-day-720.webp 720w, ../art/app/home-snow-day-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in Snowy Christmas, light mode"></div>
+        <p>Holiday looks also sit on top of any other theme. From December 15 to 26 both sisters get winter art.</p>
+
+        <h3>Waking up</h3>
+        <p>The old loading screen was a drifting flower. Now Lumi has stolen Lux's tablet and is laughing about it, and Lux is not. The chase loops until everything is ready. Then they drop off the bottom, grab the edge of your screen, and squeeze through the glass together.</p>
+        <div class="pair"><img src="../art/app/chase-1200.webp" srcset="../art/app/chase-720.webp 720w, ../art/app/chase-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Chibi Lux chases a laughing Lumi, who hugs her tablet"><img src="../art/app/wake-1200.webp" srcset="../art/app/wake-720.webp 720w, ../art/app/wake-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Lumi and Lux pull themselves up over the edge of the screen, eyes squeezed shut"></div>
+        <p>The climb took the most tries. Early versions had them shoving each other, with elbows that bent the wrong way. It got better once they were on the same side, with their own faces instead of redrawn ones. It's drawn live in your browser rather than played as a video, and Skip still skips.</p>
+
+        <h3>A Home for your day</h3>
+        <p>Home used to be a dashboard. Now what needs your answer comes first, then how her work is going, your chats and your schedule. A percentage only shows when a task can really give one.</p>
+
+        <h3>Watching without leaving</h3>
+        <p>YouTube, Twitch and Holodex share one row of who's live. You can browse, search and watch in Lumi, and the player tucks into the corner while you do something else. The sites don't share their own recommendations, so Discover builds its suggestions from the channels you follow. Lumi can only read your accounts.</p>
+        <img src="../art/app/watch-1200.webp" srcset="../art/app/watch-720.webp 720w, ../art/app/watch-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The Watch part of Home, with two live streams and three suggested videos">
+
+        <h3>Also in this release</h3>
+        <ul>
+          <li>Steam's store, with deals, categories and filters. Buying stays in Steam.</li>
+          <li>Live Claude and Codex conversations from their desktop apps.</li>
+          <li>Tell Lumi to do something on your PC, and she starts right away.</li>
+          <li>One Characters page instead of three.</li>
+          <li>Robinhood is gone, along with stock research and the trading scanner.</li>
+          <li>YouTube go-live alerts work. The check had failed every time.</li>
+        </ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.10.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.9.1">
+        <h2>1.9.1: Two people, not two turns <time datetime="2026-12-23">December 23, 2026</time></h2>
+        <p>Lumi and Lux stopped taking turns. Each one decides when she has something to say, listens while the other talks, and can cut in. 1.9.0 went out the same day and stopped on start, because it had lost a module; 1.9.1 brought it back and added a test that looks for that kind of mistake.</p><ul><li>One Code page for Claude, Codex and Lumi's own agents</li><li>A switch for each optional app, so what you don't use stays hidden</li><li>An illustrated office with a room for each agent team</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.9.1.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.8.0">
+        <h2>1.8.0: She can code <time datetime="2026-12-23">December 23, 2026</time></h2>
+        <p>Lumi edits files and runs commands in her own folder, and shows you each change first. Her file tools can't open your keys, sign-ins or memories.</p><ul><li>An agent team with a Coder and a Checker</li><li>You can read what they're thinking</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.8.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.7.0">
+        <h2>1.7.0: Faster and lighter <time datetime="2026-12-22">December 22, 2026</time></h2>
+        <p>Her first word in a long chat took 0.6 seconds instead of 2.8 on our test PC, and she uses about 1 GB at rest instead of 2.5.</p><ul><li>More of the graphics card is left to a full-screen game</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.7.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.6.0">
+        <h2>1.6.0: Hands on your PC <time datetime="2026-12-22">December 22, 2026</time></h2>
+        <p>Tell her what you need and she clicks and types in your apps while you watch.</p><ul><li>Your Steam library, the store and a price watch</li><li>Live English subtitles for Japanese streams</li><li>A sidebar built around your chats</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.6.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.5.0">
+        <h2>1.5.0: Chats, groups and projects <time datetime="2026-12-21">December 21, 2026</time></h2>
+        <p>Separate chats, groups of characters, and projects with their own agent team, in a new web app and Island.</p><ul><li>Instant control of Firefox, with no AI model</li><li>Your own hotkeys</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.5.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.4.0">
+        <h2>1.4.0: Codex and a new website <time datetime="2026-12-18">December 18, 2026</time></h2>
+        <p>Chat with Codex on your ChatGPT plan, and this site got its first real look.</p>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.4.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.3.0">
+        <h2>1.3.0: Presence <time datetime="2026-12-17">December 17, 2026</time></h2>
+        <p>She writes a diary at night, wakes to her name, takes calls, and lets you watch her browse.</p><ul><li>OBS overlays for streams</li></ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.3.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.2.0">
+        <h2>1.2.0: Cards in the chat <time datetime="2026-12-17">December 17, 2026</time></h2>
+        <p>Approvals, tasks and timers became cards you can answer, and Lumi got a Minecraft goal of her own.</p>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.2.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.1.0">
+        <h2>1.1.0: A body for Lux <time datetime="2026-12-15">December 15, 2026</time></h2>
+        <p>Lux got her own avatar and memory, and the sisters started remembering each other.</p>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.1.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <article class="entry" id="v1.0.0">
+        <h2>1.0.0: The first release <time datetime="2026-12-14">December 14, 2026</time></h2>
+        <p>Lumi became something other people could install.</p>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.0.md" rel="noopener">Release notes</a></p>
+      </article>
+
+      <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/CHANGELOG.md" rel="noopener">Every change, in the changelog</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><img class="foot-mark" src="../icon-brand-96.png" alt="" width="32" height="32" loading="lazy">Project Lumi, made by <a href="https://stevejaman.github.io" rel="author noopener">Anthony Nguyen</a>. The code is open source under the MIT license.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/by3EZ8uAdx" rel="noopener">Discord</a>
+      <a href="https://github.com/SteveJaman/lumi-ai/blob/main/SECURITY.md" rel="noopener">Security</a>
+    </nav>
+  </div>
+</footer>
+
+<script type="module" src="../nav.js"></script>
+</body>
+</html>

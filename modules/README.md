@@ -164,6 +164,10 @@ Newer files, each with the first line of its docstring. Read the docstring befor
 | `github_ci.py` | GitHub Actions and Claude's cloud sessions (after Cove's GitHubActions, CIActions and CloudSessions). |
 | `hitl_server.py` | Human-in-the-loop approval server. |
 | `holodex.py` | Holodex on the dashboard: who you follow is live or about to go live (replaces the Sports card). |
+| `home_channels.py`, `follows.py`, `watch.py` | YouTube and Twitch: channels added by hand, read-only sign-ins and go-live alerts, and the browsing pages with your own lists. |
+| `firefox_links.py` | Opens YouTube and Twitch pages and their sign-ins in your own Firefox. |
+| `desk_sync.py`, `desk_providers.py` | Live Claude and Codex conversations, one writer each ([docs](../docs/desktop-sync.md)). |
+| `seasonal.py` | The one holiday greeting per person; the looks themselves are in `web/`. |
 | `home_info.py` | Home info: display preferences and the weather, for Lumi Island's Home tab (and anything else that wants them). |
 | `hybrid_mode.py` | Hybrid AI routing: 100% local, or local with cloud escalation for hard prompts. |
 | `ide_bridge.py` | VS Code bridge: the Lumi extension (extension/vscode-lumi/) sends one diagnostic with the lines around it; Lumi asks her coder model for a minimal fix and hands it back. |

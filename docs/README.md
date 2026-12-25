@@ -44,7 +44,7 @@ in this folder. Pick the doc that matches your question.
 | [performance.md](performance.md) | What Lumi costs to run, before and after, which model answers what and why, measuring it again, undoing each change |
 | [vision-click.md](vision-click.md) | Clicking by sight: which model looks, and installing the small one |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
-| [home-channels.md](home-channels.md) | YouTube and Twitch on Home: signing in, who is live, alerts |
+| [home-channels.md](home-channels.md) | YouTube, Twitch and Holodex: signing in, who is live, alerts, browsing and watching |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
 | [conversation-evaluation.md](conversation-evaluation.md) | Measured talks, an hour long included, and what still goes wrong |
 | [neuro-research.md](neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |
@@ -56,7 +56,7 @@ in this folder. Pick the doc that matches your question.
 
 ## Where to look if you want to...
 
-- **Change the persona.** See [configuration.md](configuration.md) for the file structure, or open the Persona page in the web client for a live form editor.
+- **Change the persona.** See [configuration.md](configuration.md) for the file structure, or open the Characters page in the web client for a live form editor.
 - **Add a new model provider.** [models.md](models.md) for how the provider layer works, then [development.md](development.md) for the walkthrough.
 - **Understand what happens on a turn.** [architecture.md](architecture.md) has the full flow, prompt stack, and tool dispatch.
 - **Contribute code.** [development.md](development.md) covers environment setup, the module contract, tests, lint, and adding new tools, providers, or pages.
