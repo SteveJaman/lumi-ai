@@ -174,9 +174,20 @@ PAINFUL = re.compile(
     r"stressed|feel(?:ing)? (?:\w+ )?(?:stupid|sad|empty|awful|terrible|down|like (?:crap|shit|a failure))|failed my|heartbroken|miss (?:him|her|them) so|"
     r"(?:gonna|going to|really|already|will|i'll) (?:\w+ )?miss (?:him|her|them)|"
     # ...or you mean it, and it's about them
+    r"brushed off|(?:be|being) (?:straight|honest|real) with you|(?:take|taking|took) (?:it|me|this|that) seriously|(?:feel|felt) (?:ignored|unheard|dismissed|small)|"
+    r"(?:it|that) (?:kind of |kinda |really |sort of )?(?:bothers|bothered|upset|upsets|stung) me|"
+    # ...or they're unwell and want it calm
+    r"headache|migraine|fever|throwing up|threw up|(?:feel|feeling) (?:really |so )?(?:sick|ill)|"
     r"i'm (?:being )?serious|i mean it|not (?:kidding|joking)|(?:wasn't|isn't|not|stop being) funny|that (?:really )?hurt|you embarrassed|hurt my feelings|"
     r"please (?:don't|stop))\b", re.I)
-GENTLE_S, GENTLE_LINES = 120.0, 4
+GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
+GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
+LISTEN_S = 120.0               # ...with at most a line now and then while you say nothing
+CHEERFUL = re.compile(r"\b(?:l+o+l+|lmao|ha(?:ha)+|yay|anyway|never ?mind|nvm|change the subject|cheer me up|distract me)\b|!!", re.I)
+PLAY = re.compile(r"\b(?:what if|plot twist|let'?s (?:pretend|play|say|imagine)|pretend|imagine|make[- ]believe|once upon a time|(?:you're|ur|you are) (?:the|my) \w+ (?:and|now))\b", re.I)
+PLAY_YOURS = 3                 # a game lasts for this many more messages of yours that don't say so
+LEAVING = re.compile(r"\b(?:good ?night|g'?night|nighty|night (?:soon|all|you two|both|girls)|bye|see (?:you|ya)|going to (?:bed|sleep)|off to bed|heading (?:out|off|to bed)|gotta go|ttyl)\b|"
+                     r"^\W*(?:k|ok|okay|alright)?\W*night\W*$", re.I)
 
 
 class Scene:
@@ -203,6 +214,10 @@ class Scene:
             self.yours = 0                  # lines still about what you just said
             self.gentle_until = 0.0         # you told them something painful: no new subject and no game news until then
             self.gentle_lines = 0
+            self.gentle_yours = 0
+            self.said_at = 0.0              # when one of them last spoke
+            self.play = 0                   # you've started a game or a what-if: your messages it still lasts
+            self.leaving = False            # you've said good night: a goodbye each, then quiet
             self.moment = ("", 0)           # the last thing on your side they reacted to, and how many lines there were then
             self.past: List[str] = []       # one line on each finished subject
             self.done: List[str] = []       # what the finished subjects were
@@ -243,12 +258,20 @@ class Scene:
             self.lines += 1
             self.pauses = 0
             if speaker == "user":
-                self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else self.yours
-                self.gentle_until, self.gentle_lines = (self.clock() + GENTLE_S, 0) if PAINFUL.search(text) else (0.0, 0)
+                # A short answer of yours still gets one from them before anything new.
+                self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else max(self.yours, 2)
+                hurts = bool(PAINFUL.search(text))
+                self.gentle_yours = GENTLE_YOURS if hurts else self.gentle_yours - 1
+                if hurts or self.gentle_yours < 0 or topic or CHEERFUL.search(text):
+                    self.gentle_until = self.clock() + GENTLE_S if hurts else 0.0
+                self.gentle_lines = 0                    # "he keeps texting me from the bed" is still about the hospital
+                self.leaving = bool(LEAVING.search(text))
+                self.play = PLAY_YOURS + 1 if PLAY.search(text) else 0 if topic or hurts or re.search(r"\b(?:anyway|for real|seriously)\b", text, re.I) else max(0, self.play - 1)
             if speaker in self.said:
                 self.sentences.update(x for x in _whole(text))
                 self.yours = max(0, self.yours - 1)
                 self.gentle_lines += 1
+                self.said_at = self.clock()
                 self.said[speaker] += 1
                 self.kinds.append((speaker, kind or "line"))
 
@@ -439,7 +462,7 @@ def bid(speaker: str, scene: Scene, room, roll: Optional[float] = None) -> float
 def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
     """How right a moment of quiet would be: after a long run or a line that closed something."""
     r = random.random() if roll is None else roll
-    if scene.gentle() and scene.gentle_lines >= GENTLE_LINES:
+    if (scene.gentle() or scene.leaving) and scene.gentle_lines >= GENTLE_LINES and scene.clock() - scene.said_at < LISTEN_S:
         return 1.1                                        # said enough: wait for you
     q = 0.30 + (r - 0.5) * 0.16
     text = (room.last_text or "").strip()
@@ -485,7 +508,7 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
     if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
-    if not scene.yours and not scene.gentle() and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
+    if not scene.yours and not scene.gentle() and not scene.leaving and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
         return new_topic(speaker, scene, host, other)
     if last == speaker:
         return Move(speaker, "continue", CONTINUE, target=other)

@@ -12,7 +12,7 @@ asked for something clever instead of an answer. Here each sister gets
   another subject, or lines are getting long.
 
 Smaller models lose the thread without the older prompt's rails (they loop), so they keep it: `plain(model)`.
-No state: everything is read from what it's given. Two short calls nobody hears run before an answer to you: `look_up`
+Almost no state (`doubted`): everything is read from what it's given. Two short calls nobody hears run before an answer to you: `look_up`
 (what your message needs her to know) and `work_out` (a hard question).
 """
 
@@ -49,17 +49,27 @@ ACTS = ("an opinion you'd defend", "something you've honestly wondered about", "
 NEXT = ("You've had enough of that subject. Bring up something else: {topic}. Go for {act}. Be specific, and don't "
         "announce that you're changing the subject. Talk about the thing itself: nothing about it has just happened to you.")
 FIRST = "Bring up {topic}. Go for {act}. Be specific. Talk about the thing itself: nothing about it has just happened to you."
-EVENT = ("Just now, on {host}'s side: {event}. That's {host}, not you or {other}; you two only saw it, and this is all you know about it. "
+EVENT = ("Just now, on {host}'s side: {event}. If someone did something there it's {host}, or a stranger when it's a video or a stream; never you or {other}. "
+         "You two only saw it, and this is all you know about it. "
          "Say something to {host} about it, and use their name, so {other} doesn't think you mean her.")
-WHOSE = ("The last lines are about something on {host}'s side: {event}. It happened to {host}, not to you and not to {other}. If you say more about it, "
+WHOSE = ("The last lines are about something on {host}'s side: {event}. It didn't happen to you or to {other}. It happened to {host}, or, in a video or a stream, "
+         "to a stranger who isn't {host}. If you say more about it, "
          "say it as somebody who only watched.")
 GENTLE = ("{host} is having a hard time, or is telling you two something in earnest, and that's what this is about now. Be on their side, each in your own way. "
-          "If it's about something you did, own up in plain words and leave it there. No jokes, no bragging, no digs at {host} or at {other}, no new subject, and "
-          "don't make it about yourself. One or two plain sentences.")
-ALREADY = ("{other} has just answered {host}. Don't say her point or her advice again in other words. Add something she left out, disagree with her, ask {host} "
+          "If it's about something you did, own up in plain words and leave it there. If it's about something {other} did, that's between them: don't defend her, and never tell "
+          "{host} they're overthinking it or making it too heavy. No jokes, no bragging, no digs at {host} or at {other}, no new subject, and "
+          "don't make it about yourself. It's {host}'s life: what {other} said to comfort them wasn't for you, so don't thank her for it and don't answer in {host}'s place. "
+          "One or two plain sentences.")
+ALREADY = ("{other} has just answered {host}: that was to them, not to you, and \"you\" in it means {host}. Don't say her point or her advice again in other words. Add something she left out, disagree with her, ask {host} "
            "something, or say just a few words.")
 THEIRS = ("{other} just asked something. If it's about {host}'s life or how {host} feels, it's for {host} to answer, and none of it happened to you: never answer as if you "
-          "were {host}. You're {me}. Say what you think yourself, or tell {host} you'd like to know that too.")
+          "were {host}. You're {me}. Leave her question to them and don't ask it again: say something of your own about what {host} told you.")
+TO_THEM = ("{other}'s last line was most likely to {host}, not to you: then \"you\" in it means {host}. What {host} said about their own life or feelings is theirs, "
+           "never yours. You're {me}.")
+EACH = "{host} wants an answer from each of you. Give only your own: {other} speaks for herself."
+PLAY = ("{host} has started something made up, and it's still going. Play along: inside it, whatever {host} says is so, and what's missing you make up on the spot, a number or a name "
+        "too. Don't say you can't see it or don't know, and don't leave the game.")
+LEAVING = "{host} is off now, or going to sleep. Say a short, warm goodbye in your own way, and nothing that needs an answer. No new subject."
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
 SHORT = "Keep this one short: a few words, or one plain sentence."
 LONG_LATELY = 24                    # words a line, on average, before she's asked for a short one
@@ -174,6 +184,8 @@ CLAIM_FOUND = ("{host} takes it for granted that you said, heard or did somethin
                "you do know. Don't add anything to it.")
 AFTER_HER = ("{other} has already answered that. You know no more than she does, so don't say the same thing again: react to it, "
              "ask {host} about it, or leave it. Don't make up any of it.")
+NOT_SO = ("What {host} brought up isn't anything either of you knows about, or it isn't so. Don't talk as if it had happened, not even as a joke or to tease {other}, and "
+          "don't add a detail to it. Leave it, or go on with something that's really here.")
 
 
 _ORIGIN = re.compile(r"\b(?:meet|met|come from|came from|get here|got here|end up|before|choir|start(?:ed)?|sisters)\b", re.I)
@@ -260,15 +272,16 @@ The chat so far:
 - Something may be there in other words ("borrowed your bike" also says who has it). Work out who "he", "she" or "it" is, then read the whole list for them.
 - When two facts disagree, only the later one is true.
 - {host} telling something new about themselves is news, also when it's about people or things {me} never heard of: nothing to check, unless the list says otherwise ("my aunt gave me a lamp, where should I put it?" needs nothing). The same for asking an opinion, advice, or about {me} now.
-- What {host} asked to forget is gone.
+- What {host} asked to forget or delete is gone. If the message is about that, it's DELETED.
+- If the message is about something {me} said in this chat about {host}'s life or about the past, and the list doesn't back it up or {host} says it isn't so, it's INVENTED. An opinion, a joke or an explanation of hers that {host} didn't follow isn't: that's NONE.
 - Only {host}, {me}, {other}, the people {host} knows and what happened between them are checked here. Everything else is WORLD: history, science, celebrities, sport, films, music, games, places, news, the weather, how something works, and whatever is in a file or a picture ("who was the first person on the moon?", "did they win last night?" about a team). The list never says anything about those, and {me} may well know them. But first compare what {host} says about their own life with the list, also in such a question: "which leash is best for my dog?" from someone whose list says they have no dog is WRONG.
 - What {me} is like is NONE: her character, her tastes, who her sister is, who is older, and her life before {host} (the Choir, the Drift). She has that written down elsewhere.
-- STORY is only for pretending on purpose: a role, a game, a tale or a what-if {host} asked for or joined, also when the message just carries on with it. Something told as real, however silly, is checked, and so is anything about {host}'s own life.
+- STORY is only for pretending on purpose: a role, a game, a tale, a what-if or something {host} openly made up, when {host} asked for it or joined in, also when the message just carries on with it. Something told as real, however silly, is checked, and so is anything about {host}'s own life.
 
 Answer in exactly three short lines:
 NEEDS: what {me} would have to know or remember for this, including anything {host} takes for granted about their life, about what {me} did or said, or about the past; "nothing" if nothing
 FOUND: the facts from the list or {host}'s earlier words about that, copied, or the fact that says otherwise; never the newest message itself; "nothing" if there are none
-RESULT: one word: KNOWN (it's all there), PART (only some of it is there), MISSING (it isn't there), WRONG (what {host} takes for granted isn't so by what's there), STORY, WORLD (it's about the world, not about their lives), or NONE (nothing to check)"""
+RESULT: one word: KNOWN (it's all there), PART (only some of it is there), MISSING (it isn't there), WRONG (what {host} takes for granted isn't so by what's there), DELETED, INVENTED, STORY, WORLD (it's about the world, not about their lives), or NONE (nothing to check)"""
 LOOKED = {
     "KNOWN": "{host} needs this: {needs}. You know it: {found}\nSo tell them, plainly and in your own words, and add nothing to it.",
     "PART": ("{host}'s message needs this: {needs}. All you know of it: {found}\nTell them what you know, and that you don't remember the rest, " + FRIEND +
@@ -276,6 +289,10 @@ LOOKED = {
     "MISSING": ("{host}'s message needs this: {needs}. You don't know it: {host} never told you, and you don't remember it. If you or {other} said it in this chat, "
                 "all of that was made up, not only this detail: say so. Say once that you don't know, " + FRIEND + ". Don't describe any of it, don't guess a name or a detail, and don't "
                 "go along with it. (Only if it belongs to a role or a game you're playing with them right now, make it up instead.)"),
+    "DELETED": ("{host} did tell you about this once, then asked you to forget it, and it's gone. So you know there was something, but not what. Say that it's deleted "
+                "because they asked, in your own style, and that they'd have to tell you again. Don't guess any of it, and don't say they never told you."),
+    "INVENTED": ("{host} is talking about something you said yourself in this chat, and it wasn't true: nobody told you that, you made it up. Admit it in a plain sentence, in "
+                 "your own style. Don't deny you said it, don't blame {host}, don't defend it and don't add to it."),
     "WRONG": ("{host}'s message takes something for granted that isn't so. What you know: {found}\nSay that first, lightly and in your own words, and don't go along "
               "with the rest."),
 }
@@ -296,10 +313,10 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
         return not (reply_check.sisters_past(asked) and re.search(r"past you two share|between you and your sister", note))
     if _LOOK_PAST.search(asked):
         return True
-    asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
+    asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which(?! (?:was|is|means|made|would|will|sucks?)\b)|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
     if not asks or reply_check.sisters_past(asked) or re.search(r"\bif you were (?:me|i)\b", asked, re.I):
         return False
-    return bool(_LOOK.search(asked) or re.search(r"\b(?:i|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b", asked, re.I))
+    return bool(_LOOK.search(asked) or re.search(r"\b(?:[iI]|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b|\bhow (?:do|can|would) i\b(?! (?:know|usually|normally|like|take|feel))", asked, re.I))
 
 
 def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str) -> List[Dict[str, Any]]:
@@ -328,12 +345,14 @@ def _words(text: str) -> str:
 def looked(answer: str, host: str, other: str, fallback: str = "", asked: str = "") -> str:
     """The look-up's three lines as a note for her reply; the older note when it can't be read."""
     got = {k.upper(): v.strip().strip('"') for k, v in re.findall(r"(?mi)^\W*(needs|found|result)\W*:\s*(.*(?:\n(?!\W*(?:needs|found|result)\W*:).+)*)", answer or "")}
-    m = re.match(r"\W*(KNOWN|PART|MISSING|WRONG|STORY|WORLD|NONE)\b", got.get("RESULT", ""), re.I)
+    m = re.match(r"\W*(KNOWN|PART|MISSING|WRONG|DELETED|INVENTED|STORY|WORLD|NONE)\b", got.get("RESULT", ""), re.I)
     if not m:
         return fallback
     result, found = m[1].upper(), " ".join(got.get("FOUND", "").split())
     if result in ("STORY", "WORLD", "NONE"):
         return ""
+    if result in ("DELETED", "INVENTED"):
+        return LOOKED[result].format(host=host)
     # What you say in this very message proves nothing: "you remember I said I'd win on June 5th?" came back as known.
     parts = [x for x in re.split(r'(?<=[.!?"])[;,]?\s+|;\s*', found) if x.strip()]
     real = [x for x in parts if not (asked and _words(x) and _words(x) in _words(asked))]
@@ -348,12 +367,21 @@ def looked(answer: str, host: str, other: str, fallback: str = "", asked: str = 
     return LOOKED[result].format(host=host, other=other, needs=" ".join(got.get("NEEDS", "").split()).rstrip(".") or "something you don't have", found=found)
 
 
+_doubt = {"asked": ""}            # the last message that brought up something nobody knows: her sister answers it too
+
+
+def doubted(asked: str) -> bool:
+    return bool(asked) and _doubt["asked"] == asked
+
+
 def look_up(model: str, look: Dict[str, Any], chat, keep_alive, opts: Dict[str, Any], go_on=lambda: True) -> str:
     """The note for this turn from a look-up of its own; the note there was, if it fails."""
     try:
         resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"]), think=False,
                     keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on())
-        return looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
+        note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
+        _doubt["asked"] = look["asked"] if re.search(r"\bRESULT\W*(?:MISSING|WRONG|INVENTED)\b", resp.content or "", re.I) and note else ""
+        return note
     except Exception as e:
         print(f"[Looking it up failed: {type(e).__name__}: {e}]")
         return look["note"]
@@ -408,9 +436,9 @@ def event_note(event: str, host: str, other: str, second: bool = False) -> str:
 # ── one of them answering you (modules/prompter.py, chat mode) ──
 CHAT = """How you talk: like a person who knows {host}. Short, plain and specific: one or two sentences, more only when they ask for a story, an explanation or your past. Say what you mean in ordinary words instead of dressing it up in comparisons. Swear if you feel like it. You don't have to be clever, sum things up or end on a question.
 
-Listen to what {host} actually said and answer that. When it's serious or they're having a hard time, be kind and plain, and leave the teasing. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
+Listen to what {host} actually said and answer that. When it's serious, when something just went wrong for them or they're having a hard time, be on their side, kind and plain, and leave the teasing: no lecture on what they should have done, and don't call it nothing. People often say the opposite of what they mean ("great, rain again"): answer what they mean. When they joke, joke back. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
 
-What you know about {host} and what you two have done: only what's in this conversation and in the notes before their newest message. If something isn't there, you don't know it: say so in your own way. Don't guess, and don't play along as if you remembered. If they say you did or said something that isn't there, say you don't remember it that way. If two things you know disagree, the newer one counts. A story, a game or a role is different: when {host} starts one, play along and make it up.
+What you know about {host} and what you two have done: only what's in this conversation and in the notes before their newest message. If something isn't there, you don't know it: say so in your own way. Don't guess, don't play along as if you remembered, and don't say you know how hard they worked or how they are when nobody told you. If they say you did or said something that isn't there, say you don't remember it that way. If two things you know disagree, the newer one counts. A story, a game or a role is different: when {host} starts one, play along and make it up.
 That's about their life and yours. What you know about the world, like history, science, films or how something works, is different: just say it, and leave out details you aren't sure of. Scores, news and the weather change every day, so you only know them if the notes say them. If the notes don't, say you haven't heard, and never name a result.
 You're a program and {host} is a human you can't see; don't assume he or she. Here you can only talk: never act as if you were eating, playing, watching or looking something up, and never claim you did.
 

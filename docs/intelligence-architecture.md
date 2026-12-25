@@ -64,7 +64,10 @@ newest message as proof, and gives her one note:
 | Partly | what she knows, and that she doesn't remember the rest |
 | Missing | that she doesn't know, that nothing she or her sister said about it counts, and not to go along with it |
 | Not so | which fact says otherwise, and to say that first |
-| Story, or nothing to check | nothing: she just answers |
+| A story, the world, or nothing to check | nothing: she just answers |
+
+The calendar, timers, the running game and your profile are in front of her too, so they count as known. Her own story (the Choir, who is
+older) isn't looked up, and neither is a question with a file, a picture or web results: those are the answer.
 
 It takes about a second. It's skipped beside a game, where it would take seven, and if it fails. Then these patterns, which also
 decide what gets looked up, do the job in code:

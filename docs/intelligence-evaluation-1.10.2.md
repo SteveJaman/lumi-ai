@@ -136,3 +136,9 @@ here on, and set B is the final test.
 - Two facts she had were missed because they were worded differently. The same call finds them.
 - The second sister repeated the first one's advice. She's now told that it has been answered.
 - "I'm really gonna miss him" and a serious reproach weren't taken as serious. Both are now.
+
+**What the sets didn't cover.** Set B was started, then stopped before anyone had read a line of it, because a reading of the code
+turned up something no set asks about: the new look-up treated the whole world as memories. "Who was the first person on the
+moon?" would have got "I don't remember that". 47 questions about the world, the news, her own past, the calendar and a running
+game were written for it. World questions now get their own result, today's scores and news are only told if they were looked up,
+and her own story is left alone. Set B was then run from the start on the corrected version.

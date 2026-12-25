@@ -347,6 +347,8 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     t = _reg.persona_transform(speaker, "post_response", {"text": t, "labels": True})["text"]   # "Lumi:", "[Lumi]:"
     t = re.sub(r"^\s*\(you are (?:writing|generating) this line\)\s*", "", t, flags=re.I)
     others = [re.escape(host), _reg.other(speaker).label_re]
+    # "Cereal first.\n\nLux thinks milk first." : her sister's answer isn't hers to give.
+    t = re.split(rf"\n\s*(?:\[[a-z ]+\]\s*)?(?:{others[1]})(?:['\u2019]s\b|\s+(?:thinks|says|said|would|wants|likes|prefers|believes|argues|goes|is|has)\b)", t, flags=re.I)[0]
     who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = re.sub(r"\s*(?<![\s\d])\s*[—–]\s*(?=[^\s\d.!?,…\"])", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
@@ -526,13 +528,19 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
     note = _move_note(speaker, instruction, move, host)
     known = _known(speaker, signals, history)
     after = next((i for i, x in enumerate(reversed(lines)) if x["by"] == host), 99)      # her lines since you spoke
-    recall = conversation.recall_note(asked, known, history, host) if after < 2 else ""
+    recall = conversation.recall_note(asked, known, history, host) if after < 2 and not director.SCENE.play else ""
     if recall and after == 1 and lines[-1]["by"] != me:          # told the same twice, they take turns saying "I don't know"
         recall = conversation.AFTER_HER.format(host=host, other=other)
     elif after == 1 and lines[-1]["by"] != me:
         recall = conversation.ALREADY.format(host=host, other=other)
+    if 1 <= after <= 5 and conversation.doubted(asked) and not director.SCENE.play:
+        recall = f"{recall} {conversation.NOT_SO.format(host=host, other=other)}".strip()
     theirs = conversation.THEIRS.format(host=host, other=other, me=me) \
         if lines and lines[-1]["by"] == other and "?" in lines[-1]["text"] and 1 <= after <= 5 else ""
+    if not theirs and after == 2 and lines[-1]["by"] == other and (director.SCENE.gentle() or host in lines[-1]["text"]) and re.search(r"\byou(?:'re|r|'ll|'d)?\b", lines[-1]["text"], re.I) and not re.search(rf"\b{me}\b", lines[-1]["text"]):
+        theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
+    if after < 2 and _EACH.search(asked):
+        theirs = "\n".join(x for x in (theirs, conversation.EACH.format(host=host, other=other)) if x)
     short = "" if turn == room_manager.MONOLOGUE or target == "User" or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
@@ -540,11 +548,18 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
             *conversation.turns(lines, me, [x for x in (note, recall, theirs, _around(host, other, move), short) if x])]
 
 
+_EACH = re.compile(r"\b(?:each of you|both of you|one \w+ each|\w+ (?:argument|answer|word|guess|pick|reason) each|from (?:each|both))\b|\byou (?:two|both)\b[^.!]*\?", re.I)
+
+
 def _around(host: str, other: str, move) -> str:
     """What this moment is about, when she could take it wrong: you're having a hard time, or the last lines were
     about something that happened to you."""
+    if director.SCENE.leaving:
+        return conversation.LEAVING.format(host=host)
     if director.SCENE.gentle():
         return conversation.GENTLE.format(host=host, other=other)
+    if director.SCENE.play and (move is None or move.kind != "react"):
+        return conversation.PLAY.format(host=host)
     if move is not None and move.kind in ("react", "topic"):
         return ""
     text, at = director.SCENE.moment

@@ -187,7 +187,7 @@ def llm(host, models, ctx):
         unload_all(host)
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": "Tell me about the ocean in about 120 words."}]
         o = {"num_ctx": ctx, "num_predict": 160}
-        think = False if any(k in model for k in ("qwen3",)) else None
+        think = False if any(k in model for k in ("qwen3", "gemma4")) else None
         cold = ask(host, model, msgs, think, o)[2]
         ps = next((m for m in requests.get(host + "/api/ps", timeout=5).json()["models"] if m["name"].startswith(model)), {})
         warm = [ask(host, model, msgs[:1] + [{"role": "user", "content": q}], think, o)[2]
@@ -241,7 +241,7 @@ def iq(host, models):
     out = {}
     for spec in models:
         model, _, mode = spec.partition("+")
-        think = True if mode == "think" else (False if any(k in model for k in ("qwen3",)) else None)
+        think = True if mode == "think" else (False if any(k in model for k in ("qwen3", "gemma4")) else None)
         unload_all(host)
         by, wrong, times = {}, [], []
         ask(host, model, [{"role": "user", "content": "hi"}], think, {"num_predict": 1})

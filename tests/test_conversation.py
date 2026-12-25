@@ -168,7 +168,7 @@ def test_the_first_one_is_told_and_the_other_doesnt_repeat_it(sig):
 
 def test_something_on_your_screen_is_yours(sig):
     note = C.event_note("Minecraft: the player fell into lava.", "Sam", "Lux")
-    assert "Minecraft: Sam fell into lava. That's Sam, not you or Lux" in note
+    assert "Minecraft: Sam fell into lava." in note and "never you or Lux" in note and "a stranger when it's a video" in note
     assert "Lux already reacted" in C.event_note("x", "Sam", "Lux", second=True)
 
 
@@ -280,7 +280,7 @@ def test_she_knows_whose_game_it_is_and_when_to_be_kind(sig, monkeypatch):
     director.SCENE.moment = ("Minecraft: the player fell into lava", 0)
     assert duo._around("Sam", "Lumi", None) == ""                        # that line itself has the event's own note
     director.SCENE.note("lumi", "That was a warm welcome, Sam.")
-    assert "Sam fell into lava. It happened to Sam, not to you and not to Lumi" in duo._around("Sam", "Lumi", None)
+    assert "Sam fell into lava. It didn't happen to you or to Lumi. It happened to Sam" in duo._around("Sam", "Lumi", None)
     for i in range(4):
         director.SCENE.note("lumi", f"Anyway, number {i}.")
     assert duo._around("Sam", "Lumi", None) == ""
@@ -442,3 +442,88 @@ def test_the_look_up_sees_the_calendar_too():
     known = "[CALENDAR] Tomorrow: 10:00 dentist.\nLumi remembers these relevant details:\n- Sam lives in Porto.\nEnd of memory recall.\n[TIMERS] pasta"
     text = C.look_request("what do I have tomorrow?", known, [], "Sam", "Lumi", "Lux")[0]["content"]
     assert "10:00 dentist" in text and "pasta" in text and text.count("lives in Porto") == 1
+
+
+def test_a_complaint_or_bad_news_stays_serious_for_your_next_line():
+    s = director.Scene()
+    s.note("user", "Can I be honest with you? Yesterday I felt ignored.")
+    assert s.gentle()
+    s.note("lumi", "I'm sorry.")
+    s.note("user", "it was about the lease, that's all")
+    assert s.gentle()                                        # still the same thing
+    s.note("user", "anyway, what are you two up to")
+    assert not s.gentle()
+
+
+def test_good_night_gets_a_goodbye_and_then_quiet(sig):
+    s = director.SCENE
+    s.begin(10)
+    s.note("user", "ok good night you two")
+    assert s.leaving and duo._around("Sam", "Lumi", None) == C.LEAVING.format(host="Sam")
+    s.note("lumi", "Night.")
+    s.note("shadow", "Night, Sam.")
+    assert director.quiet_bid(s, rm.ROOM) > 1
+    s.note("user", "wait, one more thing")
+    assert not s.leaving
+    assert not director.LEAVING.search("last night was fun") and director.LEAVING.search("k night")
+
+
+def test_she_doesnt_answer_for_her_sister():
+    both = "Cereal first, it stays crunchy.\n\nLux thinks the milk goes first because she likes boats."
+    assert duo.clean(both, "lumi", "Sam") == "Cereal first, it stays crunchy."
+    assert "Lux, come on" in duo.clean("No way.\nLux, come on.", "lumi", "Sam")
+
+
+def test_a_line_meant_for_you_isnt_hers(sig):
+    director.SCENE.note("user", "I have a headache, took something for it")
+    sig.history = [said("Sam", "I have a headache, took something for it"), said("Lumi", "Good. Rest."), said("Lux", "You'd better not fall asleep on me.")]
+    last = duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+    assert C.TO_THEM.format(host="Sam", other="Lux", me="Lumi") in last
+    assert duo._EACH.search("one answer from each of you") and duo._EACH.search("last argument each") and not duo._EACH.search("you two are funny")
+
+
+def test_deleted_and_made_up_have_their_own_notes():
+    gone = C.looked("NEEDS: the address\nFOUND: nothing\nRESULT: DELETED", "Sam", "Lux")
+    assert "asked you to forget it" in gone and "never told" in gone
+    own = C.looked("NEEDS: the medal\nFOUND: nothing\nRESULT: INVENTED", "Sam", "Lumi")
+    assert "you made it up" in own
+
+
+def test_a_made_up_game_stays_a_game(sig):
+    s = director.SCENE
+    s.note("user", "what if the lamp was our boss and we were late")
+    s.note("user", "lumi how many excuses do we have left")
+    assert s.play and C.PLAY.format(host="Sam") == duo._around("Sam", "Lux", None)
+    s.note("user", "anyway, for real now")
+    assert not s.play
+    assert duo.clean("Cereal first.\n\n[laughing] Lux thinks you should pour the milk.", "lumi", "Sam") == "Cereal first."
+
+
+def test_they_listen_after_bad_news_and_it_fades():
+    now = [1000.0]
+    s = director.Scene(clock=lambda: now[0])
+    s.begin(60)
+    s.note("user", "my dad is in the hospital")
+    s.note("lumi", "I'm sorry.")
+    assert director.quiet_bid(s, rm.ROOM) <= 1
+    s.note("shadow", "That's awful.")
+    assert director.quiet_bid(s, rm.ROOM) > 1                # one each, then they listen
+    now[0] += director.LISTEN_S + 1
+    assert director.quiet_bid(s, rm.ROOM) <= 1 and s.gentle()        # a line now and then, still kind
+    for i in range(director.GENTLE_YOURS):
+        s.note("user", f"the parking there is number {i}")
+        assert s.gentle()
+    s.note("user", "so which game should I play tonight")
+    assert not s.gentle()
+
+
+def test_what_never_happened_stays_that_way_for_both(sig):
+    ask = "remember our boat trip when lux sank the boat"
+    look = {"asked": ask, "known": "", "history": [], "host": "Sam", "me": "Lux", "other": "Lumi", "note": ""}
+    reply = lambda *a, **k: types.SimpleNamespace(content="NEEDS: a boat trip\nFOUND: nothing\nRESULT: MISSING")     # noqa: E731
+    C.look_up(PLAIN, look, reply, "5m", {})
+    assert C.doubted(ask)
+    sig.history = [said("Sam", ask), said("Lux", "No idea what you mean.")]
+    assert C.NOT_SO.format(host="Sam", other="Lux") in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
+    sig.history += [said("Sam", "ok, what should we have for dinner?")]
+    assert "either of you knows about" not in duo._messages("lumi", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
