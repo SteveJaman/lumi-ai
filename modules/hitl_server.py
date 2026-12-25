@@ -523,103 +523,87 @@ class HITLServer:
         if not self._any_approver():
             return await self._terminal_confirm(tool_name, preview_text)
 
-        loop = asyncio.get_running_loop()
-        req_id = str(uuid.uuid4())
         payload = {
             "type": "approval_request",
-            "id": req_id,
+            "id": str(uuid.uuid4()),
             "tool": tool_name,
             "preview": preview_text,
             "agent": agent,
             "can_always": can_always_allow(tool_name),
         }
-        fut = loop.create_future()
+        print(f"{GRAY}[HITL] waiting for approval of '{tool_name}' "
+              f"({int(timeout)}s)...{RESET}")
+        result = await self._show_card(payload, timeout)
+        if result is _NO_CLIENT:
+            return await self._terminal_confirm(tool_name, preview_text)
+        if result is None:
+            print(f"{YELLOW}[HITL] '{tool_name}' timed out; "
+                  f"auto-declined.{RESET}")
+            return False
+        print(f"{GRAY}[HITL] '{tool_name}' "
+              f"{'approved' if result else 'declined'}.{RESET}")
+        return result
+
+    async def _show_card(self, payload: dict, timeout: float, stop=None):
+        """Show one approval card everywhere and wait. True / False, None (timed out or withdrawn), or _NO_CLIENT.
+        However it ends, cancelled halfway through sending too, every UI is told, and from then on an answer
+        to it does nothing. `stop()` true means withdrawn, even when the answer came at the same moment."""
+        req_id, stopped = payload["id"], (lambda: stop is not None and stop())
+        if stopped():
+            return None
+        fut = asyncio.get_running_loop().create_future()
         fut.hitl_payload = payload
         self._pending[req_id] = fut
-
+        result = None
         try:
             # Broadcast; the first answer from any client wins.
-            sent = [await self._safe_send(ws, payload) for ws in list(self._clients)]
-            sent.append(self._push_approvers(payload) > 0)
+            pushed = self._push_approvers(payload) > 0
             self._notify_observers(payload)
-            if not any(sent):
-                return await self._terminal_confirm(tool_name, preview_text)
-
-            print(f"{GRAY}[HITL] waiting for approval of '{tool_name}' "
-                  f"({int(timeout)}s)...{RESET}")
-            try:
-                # wait_for arms a single timer handle — no polling.
-                result = await asyncio.wait_for(asyncio.shield(fut), timeout)
-            except asyncio.TimeoutError:
-                print(f"{YELLOW}[HITL] '{tool_name}' timed out; "
-                      f"auto-declined.{RESET}")
-                await self._broadcast({"type": "approval_expired", "id": req_id})
-                return False
-
-            if result is _NO_CLIENT:
-                await self._broadcast({"type": "approval_expired", "id": req_id})
-                return await self._terminal_confirm(tool_name, preview_text)
-            # Every other UI drops its copy of the card.
-            await self._broadcast({"type": "approval_resolved", "id": req_id, "tool": tool_name,
-                                   "decision": "approve" if result else "decline"})
-            print(f"{GRAY}[HITL] '{tool_name}' "
-                  f"{'approved' if result else 'declined'}.{RESET}")
-            return bool(result)
+            sent = [await self._safe_send(ws, payload) for ws in list(self._clients)]
+            if not (pushed or any(sent)):
+                result = _NO_CLIENT
+            elif not stopped():
+                # asyncio.wait, not wait_for: that one drops a cancellation that comes together with an answer.
+                await asyncio.wait({fut}, timeout=timeout)
+                if fut.done() and not stopped():
+                    result = fut.result()
+            return result
+        except asyncio.CancelledError:                     # whoever asked no longer needs an answer
+            result = None
+            raise
         finally:
+            # Closed first, so a UI that connects now isn't shown a card nobody waits for.
             self._pending.pop(req_id, None)
-            if not fut.done():
-                fut.cancel()
+            fut.cancel()
+            if result is True or result is False:          # every other UI drops its copy of the card
+                await self._broadcast({"type": "approval_resolved", "id": req_id, "tool": payload["tool"],
+                                       "decision": "approve" if result else "decline"})
+            else:
+                await self._broadcast({"type": "approval_expired", "id": req_id})
 
     async def ask_or_defer(self, tool_name: str, preview_text: str, timeout: float,
-                           office: Optional[dict] = None) -> Optional[str]:
-        """"approve" / "decline" from an open approval UI, or None: no UI open, timed out, or the
-        last UI left. Never falls back to the terminal (for an outside program's prompt, e.g.
+                           office: Optional[dict] = None, stop=None) -> Optional[str]:
+        """"approve" / "decline" from an open approval UI, or None: no UI open, timed out, `stop()` true, or
+        the last UI left. Never falls back to the terminal (for an outside program's prompt, e.g.
         Claude Code, which then asks in its own window). `office` = {"room", "member"}: which agent of
         which team asks (modules/office_rooms.py)."""
         if not self._any_approver():
             return None
-        loop = asyncio.get_running_loop()
-        req_id = str(uuid.uuid4())
-        payload = {"type": "approval_request", "id": req_id, "tool": tool_name, "preview": preview_text,
+        payload = {"type": "approval_request", "id": str(uuid.uuid4()), "tool": tool_name, "preview": preview_text,
                    "agent": "build", "can_always": False}
         if office:
             payload["office"] = office
-        fut = loop.create_future()
-        fut.hitl_payload = payload
-        self._pending[req_id] = fut
-        try:
-            sent = [await self._safe_send(ws, payload) for ws in list(self._clients)]
-            sent.append(self._push_approvers(payload) > 0)
-            self._notify_observers(payload)
-            if not any(sent):
-                return None
-            try:
-                result = await asyncio.wait_for(asyncio.shield(fut), timeout)
-            except asyncio.TimeoutError:
-                await self._broadcast({"type": "approval_expired", "id": req_id})
-                return None
-            except asyncio.CancelledError:                 # whoever asked no longer needs an answer
-                await self._broadcast({"type": "approval_expired", "id": req_id})
-                raise
-            if result is _NO_CLIENT:
-                await self._broadcast({"type": "approval_expired", "id": req_id})
-                return None
-            decision = "approve" if result else "decline"
-            await self._broadcast({"type": "approval_resolved", "id": req_id, "tool": tool_name,
-                                   "decision": decision})
-            return decision
-        finally:
-            self._pending.pop(req_id, None)
-            if not fut.done():
-                fut.cancel()
+        result = await self._show_card(payload, timeout, stop)
+        if result is True or result is False:
+            return "approve" if result else "decline"
+        return None
 
     async def _broadcast(self, payload: dict) -> None:
         if payload.get("type") in ("approval_expired", "approval_resolved"):
             self._notify_observers(payload)
-        for ws in list(self._clients):
-            await self._safe_send(ws, payload)
-        if payload.get("type") in ("approval_expired", "approval_resolved"):
             self._push_approvers(payload)
+        # Side by side: one slow client doesn't keep a dead card on the others.
+        await asyncio.gather(*(self._safe_send(ws, payload) for ws in list(self._clients)))
 
     async def _terminal_confirm(self, tool_name: str, preview_text: str) -> bool:
         # Serialize so two concurrent requests don't fight over stdin.
@@ -668,7 +652,7 @@ def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float,
     if loop is None or not _server.running:
         return None
     try:
-        fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout, office), loop)
+        fut = asyncio.run_coroutine_threadsafe(_server.ask_or_defer(tool_name, preview_text, timeout, office, stop), loop)
     except RuntimeError:
         return None
     end = time.monotonic() + timeout + 10
@@ -677,8 +661,9 @@ def ask_or_defer_threadsafe(tool_name: str, preview_text: str, timeout: float,
             if stop():
                 fut.cancel()
                 return None
-            concurrent.futures.wait([fut], 0.3)
-        return fut.result(max(0.0, end - time.monotonic()))
+            concurrent.futures.wait([fut], 0.05)
+        answer = fut.result(max(0.0, end - time.monotonic()))
+        return None if stop is not None and stop() else answer      # a stop beats an answer
     except (concurrent.futures.TimeoutError, concurrent.futures.CancelledError):
         fut.cancel()
         return None

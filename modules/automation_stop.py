@@ -4,6 +4,8 @@ Kill switch and yield gate (Phase 1).
 halt()        stops her speech, cancels the running agent task between steps, and raises a flag every
               automation step checks. Ctrl+Alt+M calls it, and so does double Esc while automation runs.
 halted()      True from a halt until clear() (the next request clears it).
+halts()       How many halts so far: a run that remembers it can't miss one that was cleared meanwhile.
+on_halt(fn)   Calls fn() at every halt, before anything slower.
 EscWatch      two Esc presses within 0.5 s count as one double-Esc.
 should_yield()  True while a game is fullscreen or gaming mode is on: heavy background work waits,
                 and focus-stealing UI actions are blocked.
@@ -20,13 +22,20 @@ DOUBLE_ESC_S = 0.5
 _lock = threading.Lock()
 _halted = False
 _reason = ""
+_halts = 0
+_listeners: list = []
 
 
 def halt(reason: str = "stop", signals=None) -> bool:
     """Stop everything automated now. Returns True if a run or speech was stopped."""
-    global _halted, _reason
+    global _halted, _reason, _halts
     with _lock:
-        _halted, _reason = True, str(reason)
+        _halted, _reason, _halts = True, str(reason), _halts + 1
+    for fn in list(_listeners):
+        try:
+            fn()
+        except Exception as e:
+            print(f"[Stop] {type(e).__name__}: {e}")
     stopped = False
     try:
         from modules import voice_handoff
@@ -50,6 +59,15 @@ def halt(reason: str = "stop", signals=None) -> bool:
 
 def halted() -> bool:
     return _halted
+
+
+def halts() -> int:
+    return _halts
+
+
+def on_halt(fn) -> None:
+    if fn not in _listeners:
+        _listeners.append(fn)
 
 
 def halt_reason() -> str:

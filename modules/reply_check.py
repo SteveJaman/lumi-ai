@@ -2,7 +2,8 @@
 
 - It says an earlier answer again, word for word, to a different question.
 - It keeps bringing up a subject you asked it to drop ("forget about the cake").
-- Asked about your own life ("what did I have for lunch?"), it makes an answer up (`made_up`).
+- Asked about your own life ("what did I have for lunch?"), it makes an answer up (`made_up`, with the
+  word and number matching of modules/provenance.py).
 
 `stale(text, history)` reads the start of a reply before anything is shown or spoken and says why
 it can't stand ("repeat" or "dropped"); the prompter then asks once more (`_SpokenStream`,
@@ -114,8 +115,20 @@ def stale(text: str, history: List[Dict[str, Any]], speaker: str = "") -> str:
     return ""
 
 
+def maybe_repeat(text: str, history: List[Dict[str, Any]], speaker: str = "") -> bool:
+    """A short opening ("Yeah, that's your thing.") that an earlier answer of hers also began with, and went on from:
+    too short to call a repeat, so the next sentence decides."""
+    now, before = _last_user(history)
+    mine = words(text)
+    if not 2 < len(mine) < MIN_WORDS or _REPEAT_OK.search(now) or words(now) in [words(b) for b in before]:
+        return False
+    return any(len(said) > len(mine) and said[:len(mine)] == mine for said in
+               (words(m.get("content")) for m in list(history or [])[-LOOK_BACK:]
+                if m.get("role") == "assistant" and (m.get("speaker") or "") == (speaker or "")))
+
+
 _CLAIMS = re.compile(r"\b(?:you(?:'d| had| ate| got| went| were| wore| left| put| took| bought| made| parked| watched| played| drank| grabbed| "
-                     r"skipped| slept| woke| met| saw| finished| ordered)|your\b[^.?!]{0,30}?\b(?:is|was|are|were))\b", re.I)
+                     r"named| called| drove| cooked| skipped| slept| woke| met| saw| finished| ordered)|your\b[^.?!]{0,30}?\b(?:is|was|are|were))\b", re.I)
 _OWNS_UP = re.compile(r"n't\b|\b(?:not|never|no idea|no clue|nobody|dunno|tell me|unless|guess|guessing|beats me|how would|ask|probably|maybe|might|wherever|whatever)\b|\?", re.I)
 # only facts she can't have worked out: not "what is my function returning?", "what are my chances?", "what did I do wrong?"
 _A_FACT = re.compile(r"\b(?:did i|have i|was i)\b(?! (?:just |even )?(?:do(?:ing)? (?:wrong|to deserve)|say|ask|miss|mess|forget|deserve))|"
@@ -126,21 +139,111 @@ _PLAIN = set("with from that this your yours you're have just some then than the
              "tonight said you'd you've probably maybe like good well really still also into about there here been very same thing name time".split())
 
 
+_HEDGED = re.compile(r"\b(?:probably|maybe|might|guess|guessing)\b", re.I)
+_TAGGED = re.compile(r",?\s*(?:isn't it|right|remember|didn't you|wasn't it|aren't you)\s*[?.!]*\s*$", re.I)
+_ASKS_NAME = re.compile(r"\bmy (?:[a-z']+ ){0,2}(?:name|birthday|size|address|number|blood type|hometown|favou?rite|dog|cat|sister|brother|mom|dad)\b", re.I)
+_ASKS_WHAT = re.compile(r"\bwhat (?:did i (?:have|eat|drink|watch|buy|wear|play|cook|order|read)|(?:is|was|'s) my|'s my)\b|\bwhat's my\b", re.I)
+_LEAD_IN = re.compile(r"^\W*(?:(?:oh|easy|well|hm+|ha|obviously|please|come on|sure|yes|yeah)\b\W*)+", re.I)
+
+
+def _told(text: str) -> set:
+    from modules import provenance
+    text = provenance.digits(text)
+    out = set(provenance._stems(text)) | set(re.findall(r"\d+", text))
+    return out | {w[:3] for w in out if w in provenance._DAYS}       # "Jan 5" for "January 5"
+
+
 def made_up(text: str, question: str, known: str) -> bool:
     """She states something about your own life and hardly a word of it is in what she was given (known:
     everything this turn's model call holds)."""
-    text, known = (_NTH.sub(r"\1", str(t or "").replace("\u2019", "'")) for t in (_TAG.sub(" ", str(text or "")), known))
-    if not _CLAIMS.search(text) or _OWNS_UP.search(text) or not _A_FACT.search(question):
+    text, known, question = (_NTH.sub(r"\1", str(t or "").replace("\u2019", "'")) for t in (_TAG.sub(" ", str(text or "")), known, question))
+    if not _A_FACT.search(question):
         return False
-    asked, told = {_stem(w) for w in words(question)}, {_stem(w) for w in words(known)}
-    said = [w for w in (_stem(x) for x in words(re.split(r"[,;.!]\s", text.strip())[0])) if (len(w) > 3 or w.isdigit()) and w not in _PLAIN and w not in asked]
+    from modules import provenance
+    text = _TAGGED.sub(".", _LEAD_IN.sub("", text))
+    claim = _CLAIMS.search(text)
+    if not claim:                                   # "Ramen, with a soft egg." and "It's Alexander." answer it just as flatly
+        if not (_ASKS_WHAT.search(question) and re.match(r"(?:it's|it was|that's|that was) [\w' ]+[.!,]|[A-Z][\w' -]{2,30}(?:, [^.!?]{2,30})?[.!]", text)):
+            return False
+        if re.match(r"(?:it's|it was|that's|that was) (?:a |an |the |so |too |very |really |not |up |in |on |at )", text, re.I) or len(words(text)) > 12:
+            return False
+    start = claim.start() if claim else 0
+    hedge = _HEDGED.search(text)
+    if re.search(r"\byour guess\b|\bnothing you\b", text, re.I) or _OWNS_UP.search(_HEDGED.sub(" ", text)) or hedge and (hedge.start() < start or re.search(r"i guess", text, re.I)):
+        return False
+    said = next((x for x in re.split(r"(?<!\d)[,;.!]\s|[;!]\s", text[start:].strip()) if len(words(x)) > (1 if claim else 0)), "")
+    asked, told = _told(question), _told(known)
+    names = {"call", "name"} if _ASKS_NAME.search(question) else set()
+    said = [w for w in provenance._stems(provenance.digits(said)) if w not in _PLAIN and w not in asked and w not in names and not w.endswith("ly")]
     starts = {w[:4] for w in told if len(w) > 4}                             # "visit" for "visiting"
     return bool(said) and 3 * sum(w in told or len(w) > 4 and w[:4] in starts for w in said) < len(said)
 
 
+_DENIES = re.compile(r"\byou (?:didn't|did not|never|haven't|hadn't)\s+([^,.;:!?]{6,80})", re.I)
+
+
+def told(messages: List[Dict[str, Any]], host: str, speaker: str = ""):
+    """What an answer may rest on: everything this turn's model call holds (for `untrue`)."""
+    from modules import provenance
+    who = {"user": "host", "assistant": speaker or "lumi"}
+    return provenance.evidence([(who.get(m.get("role"), "notes"), m["content"]) for m in messages
+                                if isinstance(m.get("content"), str)], host=host)
+
+
+def untrue(text: str, given, asked: str = "", speaker: str = "") -> bool:
+    """She tells you something you did, or a past you two share, that nothing she was given says ("last time you
+    sneaked in a candy bar"). Jokes, guesses, what-ifs and stories you asked for pass (modules/provenance.py)."""
+    from modules import provenance
+    for m in _DENIES.finditer(str(text or "").replace("\u2019", "'")):          # "You didn't study for two weeks": you just said you did
+        denied = {w for w in provenance._stems(m.group(1)) if w not in _PLAIN}
+        if len(denied) >= 2 and any(u.source == "host" and denied <= u.stems and any("host" in x.who and x.verb in denied and not x.no for x in u.acts) for u in given.units):
+            return True
+    v = provenance.judge(_TAG.sub(" ", str(text or "")), given, speaker=speaker or "lumi", context={"asked": asked, "to": "host"})
+    return not v.ok and v.about in ("host", "both")
+
+
+RECALL = re.compile(r"\b(?:what|when|where|which|who)\b[^.?!]{0,30}?\b(?:did|have) i (?:ever )?(?:tell|told|say|said|mention|mentioned)\b"
+                    r"|\b(?:do|can|don't) you (?:\w+ )?(?:still )?remember (?:(?:what|when|where|how|the \w+) (?:we|i)|our|my)\b", re.I)
+_YES = re.compile(r"(?:oh|yes|yeah|yep|of course|sure|obviously|how could i forget|i (?:do|remember)|\W)+$", re.I)
+_RECITES = re.compile(r"\b(?:you (?:said|told|mentioned|called|once|always|were|had|wanted|made|picked)|we|it was|(?:that|the) one|that was|she|he|they)\b"
+                      r"|\b(?:you|she|he|they|we)'(?:d|re|s)\b", re.I)
+_KIN = {"grandma": "grandmother", "granny": "grandmother", "nana": "grandmother", "grandpa": "grandfather", "mom": "mother", "mum": "mother",
+        "dad": "father", "sis": "sister", "bro": "brother", "film": "movie", "kitty": "cat", "puppy": "dog"}
+
+_YOU_SAID = re.compile(r"\byou(?:'ve| have| once| just| already)? (?:said|told|mentioned|called)\b", re.I)
+
+
+def nothing_told(text: str, given, asked: str) -> bool:
+    """You ask what you told her, or whether she remembers something of yours, nothing she was given is about it, and
+    she answers as if she knew ("You said she'd rather die than admit she's lonely"). Owning up, asking and guessing pass."""
+    from modules import provenance
+    asked = str(asked or "").replace("\u2019", "'")
+    if not RECALL.search(asked):
+        return False
+    def stems(found):
+        return {_KIN.get(w, w) for w in found}
+    mine = frozenset(provenance._stems(asked))
+    about = stems(w for w in mine if w not in _PLAIN and w not in ("remember", "tell", "told", "mention", "first", "last", "ever", "we", "our", "did", "say", "watch"))
+    question = mine | {given.host.lower(), "lumi", "lux"} | frozenset(provenance._stems(_NEVER_TOLD))          # it's in the messages too: "(Sam, to you:) Lumi, what did I ..."
+    if not about or any(about <= stems(u.stems) for u in given.units if u.source not in ("lumi", "lux") and not u.stems <= question):
+        return False
+    text = _TAG.sub(" ", str(text or "")).replace("\u2019", "'").strip()
+    said = _YOU_SAID.search(text)                   # "You told me not to mention her": that "not" owns up to nothing
+    if said and re.match(r"\W*(?:me )?nothing\b", text[said.end():], re.I):
+        return False
+    if said and not _OWNS_UP.search(text[:said.end()]) and "?" not in text:
+        return True
+    return bool(text) and not _OWNS_UP.search(text) and bool(_YES.match(text) or _RECITES.search(text))
+
+
+_NEVER_TOLD = "(I never told you this, so you can't know. No guesses.)"
+DONT_KNOW = {"lumi": "I don't remember that. I don't think you ever told me.", "lux": "No idea, you never told me that. So tell me now!"}
+
 ASK = {
     "made_up": ("{host} never told you that: it's nowhere in your memories or this conversation. Say in your own way that you "
                 "don't know, and name nothing you'd only be guessing at."),
+    "untrue": ("{host} never told you that, and nothing you were given says it happened. Answer what {host} said just now. Take "
+               "{host}'s word for what they did, and don't bring up a past the two of you didn't have."),
     "repeat": ("You already gave that exact answer to an earlier message. Answer what {host} said just now, "
                "in new words."),
     "dropped": "That subject is closed. Answer what {host} said just now with something else entirely.",
@@ -156,5 +259,5 @@ def ask_again(messages: List[Dict[str, Any]], why: str, draft: str, host: str) -
     if why == "made_up":                  # said in the question itself: as a note alone she made up another answer
         at = next((i for i in range(len(kept) - 1, -1, -1) if kept[i].get("role") == "user"), None)
         if at is not None and isinstance(kept[at].get("content"), str):
-            kept[at] = {**kept[at], "content": f"{kept[at]['content']} (I never told you this, so you can't know. No guesses.)"}
+            kept[at] = {**kept[at], "content": f"{kept[at]['content']} {_NEVER_TOLD}"}
     return kept + [{"role": "system", "content": ASK[why].format(host=host)}]

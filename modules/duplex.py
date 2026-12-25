@@ -31,6 +31,13 @@ tells it how loud she is right now.
    of SHORT_WORDS words or fewer (often a noise Whisper turned into words),
    is dropped: she carries on and it isn't sent as a message.
    BARGE_IN_CONFIRM_MS = 0 is the old instant barge-in.
+
+4. "Wait" over loud speakers (EchoCanceller): her voice can bury a short word, so the
+   recogniser never hears it. While she plays, her own playback is fitted to the last
+   seconds of the mic (delay, then a least-squares room filter) and taken away. If a voice
+   is left, mic_input transcribes just that and stops her on a stop word (STOP_NOW). It
+   only listens for those words: messages still come from the untouched mic.
+   LUMI_ECHO_CANCEL=0 turns it off.
 """
 
 from __future__ import annotations
@@ -162,6 +169,7 @@ class EchoGuard:
         self.heard = 0                 # chunks measured while she played
         self._lock = threading.Lock()
         self._mic: Deque[Tuple[float, float]] = deque(maxlen=128)
+        self._ratios: Deque[float] = deque(maxlen=150)      # about 5 s of her playing
 
     def note_mic(self, mic_rms: float, now: Optional[float] = None) -> None:
         """Every mic chunk's loudness, for the playback-reference check."""
@@ -194,6 +202,7 @@ class EchoGuard:
         ratio = mic_rms / play_rms
         with self._lock:
             self.heard += 1
+            self._ratios.append(ratio)
             if self.gain == 0.0:
                 self.gain = ratio
             elif ratio < self.gain:
@@ -202,8 +211,11 @@ class EchoGuard:
                 self.gain = 0.97 * self.gain + 0.03 * ratio     # louder: rise slowly, ignore spikes
 
     def silent(self) -> bool:
-        """Headphones: the mic doesn't hear her, so everything in a transcript is yours."""
-        return self.heard >= 5 and self.gain < 0.02
+        """Headphones: the mic doesn't hear her, so everything in a transcript is yours. Her louder
+        moments decide: `gain` falls to nothing in the pauses between her words, speakers or not."""
+        with self._lock:
+            ratios = sorted(self._ratios)
+        return self.heard >= 5 and ratios[int(len(ratios) * 0.8)] < 0.02
 
     def threshold(self, play_rms: float) -> float:
         if not _cfg("ECHO_GUARD_ENABLED", True) or play_rms <= 0:
@@ -327,6 +339,8 @@ def only_her(partial: str, recent: Iterable[Tuple[float, str]], now: Optional[fl
         return False
     if f" {' '.join(heard)} " in f" {hers} ":
         return True
+    if len(heard) >= 3 and f" {' '.join(heard[:-1])} " in f" {hers} ":     # "Every winter the Lumi" for "...the lake"
+        return True
     rest = without_her(partial, recent, now)
     return len(_words(rest)) <= 1 if rest != partial else is_echo(partial, recent, now)
 
@@ -378,6 +392,11 @@ class BargeIn:
             return True
         return (self.voiced_ms >= commit
                 and bool(self.partial) and not is_backchannel(self.partial))
+
+    def confirm(self) -> None:
+        """She was stopped by something heard outside the partials."""
+        with self._lock:
+            self.confirmed = self.confirmed or self.pending
 
     def _confirm_if_ready(self) -> bool:
         if self.pending and not self.confirmed and self._should_confirm():
@@ -502,16 +521,153 @@ class TurnHold:
             return None
 
 
+# ── 4. a stop word under her voice ─────────────────────────────
+MIC_RATE = 16000
+AEC_WINDOW_S = 2.0            # the room is fitted on this much sound
+AEC_MIN_S = 0.8               # less than this can't be fitted
+AEC_TAPS = 2048               # 128 ms of room
+AEC_LEAD = 256                # the filter starts this many samples before the loudest path
+AEC_LAG_S = (-0.15, 0.45)     # where her sound can turn up after it was handed to the speakers
+AEC_LISTEN_S = 1.6            # what is transcribed
+AEC_FRAME = 512
+AEC_LEFT = 0.35               # a frame is you when this much of her echo's loudness is left over
+AEC_FRAMES = 4                # and this many frames of the last AEC_LISTEN_S are
+
+_STOP_NOW = re.compile(r"\b(?:wait|stop|hold on|hang on|shut up)\b", re.I)
+
+
+def echo_cancel_on() -> bool:
+    return os.environ.get("LUMI_ECHO_CANCEL", "1") != "0" and bool(_cfg("ECHO_GUARD_ENABLED", True))
+
+
+def from_stop_word(text: str) -> str:
+    """What you said from the stop word on ("Please. Wait, what was that?" -> "Wait, what was that?")."""
+    found = _STOP_NOW.search(text or "")
+    return text[found.start():].strip() if found else ""
+
+
+def says_stop(text: str, recent: Iterable[Tuple[float, str]] = (), now: Optional[float] = None) -> bool:
+    """A stop word that isn't just a piece of her own line ("I kept trying to stop the kettle")."""
+    if not _STOP_NOW.search(text or ""):
+        return False
+    return not _words(_STOP_NOW.sub(" ", text)) or not only_her(text, recent, now)
+
+
+class EchoCanceller:
+    """The mic without her, for finding a stop word (numpy and scipy, both there with the voice extra)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._mic: Deque[Tuple[float, bytes]] = deque()
+        self._lag = 0                  # samples; the last delay found with confidence
+
+    def note_mic(self, data: bytes, now: Optional[float] = None) -> None:
+        now = time.time() if now is None else now
+        with self._lock:
+            if self._mic and now - self._mic[-1][0] > 0.5:         # the mic was off: not one piece of sound
+                self._mic.clear()
+            self._mic.append((now, bytes(data)))
+            while len(self._mic) > AEC_WINDOW_S * MIC_RATE / AEC_FRAME + 1:
+                self._mic.popleft()
+
+    def clear(self) -> None:
+        with self._lock:
+            self._mic.clear()
+
+    def your_voice(self, playback: "PlaybackLevel"):
+        """The last moments of the mic with her taken out (float32, 16-bit scale), or None when nobody
+        else is talking."""
+        import numpy as np
+        with self._lock:
+            chunks = list(self._mic)
+        if not chunks:
+            return None
+        mic = np.frombuffer(b"".join(c for _, c in chunks), np.int16).astype(np.float32)
+        ends = np.cumsum([len(c) // 2 for _, c in chunks]) / MIC_RATE
+        start = min(t - e for (t, _), e in zip(chunks, ends))      # chunks are only ever late
+        segments = playback.audio(start - 1.0)
+        if not segments:
+            return None
+        skip = max(0, int((segments[0][0] - start) * MIC_RATE))    # before she started, it's all you
+        mic, start = mic[skip:], start + skip / MIC_RATE
+        if len(mic) < AEC_MIN_S * MIC_RATE:
+            return None
+        her = np.zeros(len(mic), np.float32)
+        for at, sound in segments:
+            self._place(np, her, mic, int(round((at - start) * MIC_RATE)), sound)
+        left = mic - self._echo(np, mic, her)
+        n = min(len(mic), int(AEC_LISTEN_S * MIC_RATE)) // AEC_FRAME * AEC_FRAME
+        loud = lambda a: np.sqrt((a[-n:].reshape(-1, AEC_FRAME) ** 2).mean(1))
+        yours = loud(left) > np.maximum(SPEECH_RMS, AEC_LEFT * loud(mic - left))
+        return left[-n:] if yours.sum() >= AEC_FRAMES else None
+
+    def _place(self, np, her, mic, at, sound):
+        """Add one piece of her playback to `her` where the mic heard it."""
+        lo, hi = (int(s * MIC_RATE) for s in AEC_LAG_S)
+        size = 1 << int(np.ceil(np.log2(len(mic) + len(sound) + hi - lo)))
+        cross = np.fft.rfft(mic, size) * np.conj(np.fft.rfft(sound, size))
+        cross /= np.abs(cross) ** 0.7 + 1e-6                       # sharpens the peak: speech is periodic
+        found = np.abs(np.fft.irfft(cross, size)[np.arange(at + lo, at + hi) % size])
+        best = int(found.argmax())
+        if found[best] > 6 * found.mean():
+            self._lag = best + lo
+        a = at + self._lag - AEC_LEAD
+        s, e = max(0, a), min(len(her), a + len(sound))
+        if e > s:
+            her[s:e] += sound[s - a:e - a]
+
+    @staticmethod
+    def _echo(np, mic, her):
+        """Her voice as the mic heard it: the room filter that explains the mic best."""
+        from scipy.linalg import solve_toeplitz
+        size = 1 << int(np.ceil(np.log2(len(mic) + AEC_TAPS)))
+        spectrum = np.fft.rfft(her, size)
+        own = np.fft.irfft(np.abs(spectrum) ** 2, size)[:AEC_TAPS]
+        if own[0] < 1.0:
+            return np.zeros_like(mic)
+        own[0] = own[0] * 1.0005 + 1.0                             # keeps silence and pure tones solvable
+        room = solve_toeplitz(own, np.fft.irfft(np.fft.rfft(mic, size) * np.conj(spectrum), size)[:AEC_TAPS])
+        return np.fft.irfft(spectrum * np.fft.rfft(room, size), size)[:len(mic)].astype(np.float32)
+
+
 class PlaybackLevel:
     """Her output loudness over the last moments (tts.py writes, the echo guard reads)."""
 
     def __init__(self):
         self._levels: Deque[Tuple[float, float]] = deque(maxlen=64)
+        self._audio: Deque[Tuple[float, int, bytes]] = deque(maxlen=512)      # (start, rate, 16-bit mono)
         self._lock = threading.Lock()
 
     def note(self, rms: float, now: Optional[float] = None) -> None:
         with self._lock:
             self._levels.append((time.time() if now is None else now, float(rms)))
+
+    def note_audio(self, chunk: bytes, rate: int, now: Optional[float] = None) -> None:
+        """What she's playing, for the echo canceller. A chunk follows the one before it unless there was a gap."""
+        now = time.time() if now is None else now
+        with self._lock:
+            if self._audio:
+                at, r, last = self._audio[-1]
+                end = at + len(last) / 2 / r
+                if r == rate and now - end < 0.15:
+                    now = end
+                while self._audio and self._audio[0][0] < now - AEC_WINDOW_S - 1.5:
+                    self._audio.popleft()
+            self._audio.append((now, rate, bytes(chunk)))
+
+    def audio(self, since: float):
+        """[(start time, samples at MIC_RATE)] of her playback since then, one entry per unbroken stretch."""
+        import numpy as np
+        with self._lock:
+            chunks = [c for c in self._audio if c[0] + len(c[2]) / 2 / c[1] >= since]
+        out, end, last = [], None, 0
+        for at, rate, chunk in chunks:
+            if end is None or rate != last or abs(at - end) > 0.001:
+                out.append((at, rate, []))
+            out[-1][2].append(chunk)
+            end, last = at + len(chunk) / 2 / rate, rate
+        return [(at, _to_mic_rate(np, np.frombuffer(b"".join(c), np.int16).astype(np.float32), rate))
+                for at, rate, c in out]
 
     def samples(self):
         """(time, rms) of her recent playback chunks: the echo guard's reference."""
@@ -523,3 +679,12 @@ class PlaybackLevel:
         with self._lock:
             recent = [r for t, r in self._levels if now - t <= LEVEL_WINDOW_S]
         return max(recent) if recent else 0.0
+
+
+def _to_mic_rate(np, sound, rate):
+    if rate == MIC_RATE:
+        return sound
+    from math import gcd
+    from scipy.signal import resample_poly
+    g = gcd(MIC_RATE, rate)
+    return resample_poly(sound, MIC_RATE // g, rate // g).astype(np.float32)

@@ -30,6 +30,7 @@ class Desk:
         self.ctl = controls or [("button", "Brush"), ("button", "Delete layer"), ("text box", "Name"),
                                 ("button", "Sign in"), ("text box", "Secret")]
         self.did, self.idle, self.over, self.moved, self.copied, self.pw_focus = [], idle, False, False, False, False
+        self.wrong = 0
 
     def enter(self): pass
     def info(self, h): return pc.Win(**vars(self.win)) if h == 7 else None
@@ -58,7 +59,9 @@ class Desk:
     def wheel(self, x, y, up, n): self.did.append(("wheel", up, n))
     def press(self, k): self.did.append(("key", k))
 
-    def type(self, text, go_on):
+    def typed_wrong(self, text, check=None): return self.wrong
+
+    def type(self, text, go_on, stopped=None):
         if not go_on():
             return 0
         self.did.append(("type", text))
@@ -66,7 +69,7 @@ class Desk:
 
     def find_app(self, name): return ("Calculator", "calc!App") if name.lower() == "calculator" else None
 
-    def start_app(self, app):
+    def start_app(self, app, check=None):
         self.did.append(("start", app[0]))
         return pc.Win(8, "Calculator", 100, "calc.exe")
 
@@ -562,6 +565,7 @@ def test_letters_are_typed_as_real_keys_not_all_at_once(monkeypatch):
     d, sent, gaps = pc.Desktop(), [], []
     monkeypatch.setattr(d, "_send", lambda *inputs: sent.append([(i.ki.wVk, i.ki.dwFlags & 6) for i in inputs]))
     monkeypatch.setattr(d, "mark", lambda: None)
+    monkeypatch.setattr(d, "_focused_field", lambda: None)
     monkeypatch.setattr(d, "_real_key", lambda ch: {"a": (0x41, False), "A": (0x41, True)}.get(ch, (0, False)))
     monkeypatch.setattr(pc.time, "sleep", gaps.append)
     assert d.type("aA\u2744", lambda: True) == 3
@@ -569,3 +573,254 @@ def test_letters_are_typed_as_real_keys_not_all_at_once(monkeypatch):
     assert sent[1] == [(0x10, 0), (0x41, 0), (0x41, 2), (0x10, 2)]
     assert [f for _, f in sent[2]] == [4, 6]                      # no key for a snowflake: a packet
     assert gaps == [pc.FIRST_GAP_S, pc.FIRST_GAP_S, pc.PACKET_GAP_S]
+
+
+# ── stopping ──
+@pytest.fixture
+def hitl(monkeypatch):
+    """The real approval server on its own loop, with a pretend page that shows its cards."""
+    import asyncio
+    import threading
+    s, loop = hitl_server.HITLServer(), asyncio.new_event_loop()
+    t = threading.Thread(target=loop.run_forever, daemon=True)
+    t.start()
+    s._loop, s._runner, s.web = loop, object(), []
+    s.add_approver(s.web.append, lambda: 1)
+    s.add_observer(pc._on_card)
+    monkeypatch.setattr(hitl_server, "_server", s)
+    yield s
+    loop.call_soon_threadsafe(loop.stop)
+    t.join(3)
+    loop.close()
+
+
+def _until(what, s=3.0):
+    import time
+    end = time.monotonic() + s
+    while not what() and time.monotonic() < end:
+        time.sleep(0.002)
+    assert what()
+
+
+SAVE = '{"do":"key","keys":"ctrl+s"}'
+
+
+def _asking(hitl, desk=None, **kw):
+    """A task whose first step needs a yes, with its card up."""
+    desk = desk or Desk()
+    s = pc.start("save it", "local", [7], desktop=desk, ask=kw.pop("ask", lambda *a: SAVE), settle_s=0, **kw)
+    _until(lambda: hitl.web)
+    return s, desk
+
+
+@pytest.mark.parametrize("how", ["page", "esc", "esc then a new message", "gaming", "time"])
+def test_every_stop_takes_the_card_away(how, hitl, monkeypatch):
+    import time
+    s, d = _asking(hitl)
+    _until(lambda: pc._card)
+    t = time.monotonic()
+    if how == "page":
+        pc.act({"do": "stop"})
+    elif how == "gaming":
+        monkeypatch.setattr(automation_stop, "should_yield", lambda signals=None: True)
+    elif how == "time":
+        s.started -= pc.MAX_MINUTES * 60 + 1
+    else:
+        automation_stop.halt("double Esc")
+        if "message" in how:
+            automation_stop.reset_flag()                     # your next message clears the flag before she looked
+    _until(lambda: [p["type"] for p in hitl.web] == ["approval_request", "approval_expired"])
+    assert time.monotonic() - t < 0.5
+    _until(lambda: not s.live)
+    assert s.state == "stopped" and d.did == [] and pc._card is None and pc.snapshot()["session"]["card"] is None
+    hitl.resolve_threadsafe(hitl.web[0]["id"], "approve")
+    time.sleep(0.03)
+    assert d.did == [] and len(hitl.web) == 2
+
+
+def test_yes_and_stop_at_the_same_moment_does_nothing_after_the_stop(hitl):
+    import threading
+    import time
+    acted = 0
+    for i in range(100):
+        hitl.web.clear()
+        desk, at, gate = Desk(), [], threading.Barrier(2)
+        desk.press = lambda k: at.append(time.perf_counter())
+        s, _ = _asking(hitl, desk, max_steps=1)
+        req = hitl.web[0]["id"]
+        yes = threading.Thread(target=lambda: (gate.wait(), hitl.resolve_threadsafe(req, "approve")))
+        yes.start()
+        gate.wait()
+        for _ in range(i * 60):                                # from together to a few hundred microseconds later
+            pass
+        s.stop()
+        stopped = time.perf_counter()
+        _until(lambda: not s.live)
+        yes.join()
+        assert all(t <= stopped + 0.002 for t in at) and s.state == "stopped"
+        acted += len(at)
+    assert acted < 100                                         # the stop did come first in some
+
+
+@pytest.mark.parametrize("where", ["front", "label_at", "info", "show"])
+def test_a_stop_after_the_yes_but_before_the_key(where):
+    """The checks right before the hand moves take up to half a second."""
+    desk, box = Desk(controls=[("button", "Delete layer")]), {}
+
+    def stopping(real):
+        def f(*a):
+            if box.get("yes"):
+                box["s"].stop()
+            return real(*a)
+        return f
+    if where != "show":
+        setattr(desk, where, stopping(getattr(desk, where)))
+
+    def approve(p):
+        box["yes"] = True
+        return True
+    s = box["s"] = pc.Session("x", "local", [7], desktop=desk, ask=lambda *a: '{"do":"click","n":1}', approve=approve,
+                              settle_s=0, show=stopping(lambda x, y: None) if where == "show" else None)
+    s.run()
+    assert s.state == "stopped" and desk.did == []
+
+
+def test_a_stop_drops_the_rest_of_the_steps():
+    desk = Desk()
+    desk.click = lambda *a, **k: (desk.did.append("click"), automation_stop.halt("double Esc"), automation_stop.reset_flag())
+    s, *_ = go([{"steps": [{"do": "click", "n": 1}, {"do": "type", "text": "Bob"}, {"do": "key", "keys": "tab"}]}], desk)
+    assert s.state == "stopped" and desk.did == ["click"]
+
+
+def test_no_new_question_after_a_stop():
+    desk = Desk()
+    desk.pw_focus = None                                     # Windows can't say which field has the cursor
+    desk.focus_is_password = lambda: (s.stop(), None)[1]
+    asked = []
+    s = pc.Session("x", "local", [7], desktop=desk, ask=lambda *a: '{"do":"type","text":"hi"}',
+                   approve=lambda p: asked.append(p) or True, settle_s=0)
+    s.run()
+    assert s.state == "stopped" and asked == [] and desk.did == []
+
+
+def test_a_stop_ends_her_question_to_you():
+    import threading
+    s = pc.Session("x", "local", [7], desktop=Desk(), ask=lambda *a: '{"do":"ask","text":"Which one?"}', settle_s=0)
+    t = threading.Thread(target=s.run, daemon=True)
+    t.start()
+    _until(lambda: s.question)
+    s.stop()
+    t.join(2)
+    assert s.state == "stopped" and s.question == ""
+
+
+def test_double_esc_ends_the_ai_that_is_deciding(monkeypatch):
+    import threading
+    killed = threading.Event()
+    monkeypatch.setattr(pc, "_kill", lambda proc: killed.set())
+
+    def ai(prompt, jpeg):
+        pc._session._hold("the CLI")
+        assert killed.wait(3)
+        raise pc.PCError("Codex stopped")
+    s = pc.start("x", "codex", [7], desktop=Desk(), ask=ai, settle_s=0)
+    _until(lambda: s._proc)
+    automation_stop.halt("double Esc")
+    _until(lambda: not s.live)
+    assert s.state == "stopped" and "keyboard" in s.result
+
+
+# ── typing into real fields ──
+def _typist(monkeypatch, field=None):
+    """A real Desktop whose keys go into `keys`, not Windows; field(keys) is what the text field shows."""
+    d, keys = pc.Desktop(), []
+    d.u = type("U", (), {"GetForegroundWindow": staticmethod(lambda: d.fg)})()
+    d.fg, d.gaps = 1, []
+    monkeypatch.setattr(d, "_send", lambda *i: keys.append(i[0]))
+    monkeypatch.setattr(d, "_key", lambda vk, up: vk)
+    monkeypatch.setattr(d, "_real_key", lambda ch: (ch, False))
+    monkeypatch.setattr(d, "mark", lambda: None)
+    monkeypatch.setattr(d, "_focused_field", lambda: object() if field else None)
+    monkeypatch.setattr(d, "_field_text", lambda f: field(keys))
+    monkeypatch.setattr(pc.time, "sleep", lambda s, real=pc.time.sleep: (d.gaps.append(s), real(min(s, 0.001))))
+    return d, keys
+
+
+@pytest.mark.skipif(pc.sys.platform != "win32", reason="Windows only")
+def test_typing_stops_at_the_letter(monkeypatch):
+    d, keys = _typist(monkeypatch)
+    assert d.type("a" * 40, lambda: True, lambda: len(keys) >= 5) == 5 and len(keys) == 5
+    d, keys = _typist(monkeypatch)
+    send = d._send
+    d._send = lambda *i: (send(*i), setattr(d, "fg", 2 if len(keys) >= 7 else 1))       # another window takes the keyboard
+    assert d.type("a" * 40, lambda: d.fg == 1) == 7 and len(keys) == 7
+
+
+@pytest.mark.skipif(pc.sys.platform != "win32", reason="Windows only")
+def test_the_rest_waits_until_the_first_letter_shows(monkeypatch):
+    looks, sent_at_look = [], []
+
+    def field(keys):
+        looks.append(1)
+        sent_at_look.append(len(keys))
+        return "old " + "".join(keys) if len(looks) > 6 else "old "
+    d, keys = _typist(monkeypatch, field)
+    assert d.type("abcdef", lambda: True) == 6
+    assert sent_at_look[:7] == [0] + [1] * 6 and pc.FIRST_GAP_S not in d.gaps[d.gaps.index(0.02):]
+    assert d.typed_wrong("abcdef") == 0
+
+
+@pytest.mark.skipif(pc.sys.platform != "win32", reason="Windows only")
+def test_a_password_field_is_never_read():
+    class Field:
+        CurrentIsPassword = True
+        def GetCurrentPattern(self, n): raise AssertionError("read a password")
+    assert pc.Desktop()._field_text(Field()) is None
+
+
+@pytest.mark.parametrize("typed,shown,fine", [
+    ("Beach list", "Beach eeee", False), ("hello there friend", "", False), ("hello there friend", "helo thre frnd", False),
+    ("it's \"ok\"\nyes", "It\u2019s \u201cok\u201d\r\nYes", True), ("1234*2", "1,234*2", True), ("teh cat", "the cat", True),
+    ("12252026", "12/25/2026", True), ("notes", "my notes.txt", True), ("a - b...", "a \u2013 b\u2026", True)])
+def test_what_counts_as_wrongly_typed(typed, shown, fine):
+    assert (pc.wrong_letters(typed, shown) == 0) is fine
+
+
+def test_she_is_told_when_the_text_did_not_arrive():
+    d = Desk()
+    d.wrong = 9
+    s, *_ = go([{"steps": [{"do": "type", "text": "Beach list"}, {"do": "key", "keys": "enter"}]}], d)
+    assert "about 9 characters are wrong" in s.steps[0]["text"] and not s.steps[0]["ok"]
+    assert d.did == [("type", "Beach list")]                 # and Enter isn't pressed on it
+
+
+def _opening(monkeypatch, hidden=0, busy=0, moving=0, unfocused=0):
+    """A Desktop with one new window that needs that many looks before each part is ready."""
+    d, n = pc.Desktop(), {"t": 0}
+    d.u = type("U", (), {"IsWindow": staticmethod(lambda h: True)})()
+    now = [0.0]
+    monkeypatch.setattr(pc.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(pc.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    look = lambda after: now[0] >= after
+    monkeypatch.setattr(d, "_shown", lambda h: look(hidden))
+    monkeypatch.setattr(d, "answers", lambda h: look(busy))
+    monkeypatch.setattr(d, "_rect", lambda h: (0, 0, 9, 9 if look(moving) else now[0]))
+    monkeypatch.setattr(d, "focus_inside", lambda w: look(unfocused))
+    monkeypatch.setattr(d, "front", lambda w: True)
+    return d, now
+
+
+@pytest.mark.skipif(pc.sys.platform != "win32", reason="Windows only")
+@pytest.mark.parametrize("what", ["hidden", "busy", "moving", "unfocused"])
+def test_a_new_app_is_used_when_it_is_ready(what, monkeypatch):
+    w = pc.Win(7, "Notes", 1, "notes.exe")
+    d, now = _opening(monkeypatch)
+    assert d.wait_ready(w, lambda: None) and now[0] < 0.4
+    d, now = _opening(monkeypatch, **{what: 2.0})
+    assert d.wait_ready(w, lambda: None) and 2.0 <= now[0] < 2.5
+    d, now = _opening(monkeypatch, **{what: 99})
+    assert not d.wait_ready(w, lambda: None) and now[0] < pc.READY_S + 0.2
+
+    def stop(): raise pc.Stopped("x")
+    with pytest.raises(pc.Stopped):
+        d.wait_ready(w, stop)

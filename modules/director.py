@@ -37,6 +37,8 @@ TOPIC_LINES = (7, 13)          # a subject lasts about this many lines before so
 WORN_AT = 4                    # a word said this often lately is worn out
 WORN_WINDOW = 40               # ...in this many lines
 MEMORY_LINES = 160             # lines a new one is checked against for repeats
+CALLBACK_LINES = 3             # an old joke has to touch one of the last few lines
+YOURS_LINES = 4                # what you say holds the floor this long: no new subject in between
 
 
 @dataclass
@@ -155,6 +157,7 @@ class Scene:
             self.jokes: List[str] = []
             self.open: List[str] = []
             self.stance: Dict[str, str] = {}
+            self.yours = 0                  # lines still about what you just said
             self.past: List[str] = []       # one line on each finished subject
             self.noted_at = 0               # lines when the notes were last written
             self.lines = 0
@@ -188,7 +191,10 @@ class Scene:
             self.topic_lines += 1
             self.lines += 1
             self.pauses = 0
+            if speaker == "user":
+                self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else self.yours
             if speaker in self.said:
+                self.yours = max(0, self.yours - 1)
                 self.said[speaker] += 1
                 self.kinds.append((speaker, kind or "line"))
 
@@ -220,9 +226,18 @@ class Scene:
         return any(tuple(w[i:i + 4]) in runs for _, t in self.recent for w in (words(t),) for i in range(max(0, len(w) - 3)))
 
     def callback(self) -> str:
+        """Something from earlier that belongs to what they're on now, or "": a joke with no link to the last few
+        lines only sounds like she lost the thread. Used once (`take_back`)."""
         with self.lock:
-            pool = self.jokes + self.open + self.past[:-1]
+            now = {w for _, t in list(self.recent)[-CALLBACK_LINES:] for w in content_words(t)} | set(content_words(self.topic))
+            pool = [x for x in self.jokes + self.open if now & set(content_words(x))]
             return pool[int(random.random() * len(pool)) % len(pool)] if pool else ""
+
+    def take_back(self, what: str) -> None:
+        """She has brought it up again: that was the once."""
+        with self.lock:
+            self.jokes = [x for x in self.jokes if x != what]
+            self.open = [x for x in self.open if x != what]
 
     def loose_end(self) -> str:
         """Something unfinished to go back to, or "". Not the subject they've only just been on: that isn't a change."""
@@ -400,7 +415,7 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
     if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
-    if scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1):
+    if not scene.yours and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
         return new_topic(speaker, scene, host, other)
     if last == speaker:
         return Move(speaker, "continue", CONTINUE, target=other)
@@ -426,6 +441,8 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
         pick -= w
         if pick <= 0:
             break
+    if kind == "callback":
+        scene.take_back(fill["callback"])
     turn = rm.MONOLOGUE if kind in ("own", "tangent") and random.random() < 0.12 else ""
     return Move(speaker, kind, KINDS[kind][2].format(**fill), target="User" if kind == "host" else other if scene.active() else "",
                 turn=turn, recall=kind in ("own", "callback"))

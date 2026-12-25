@@ -7,16 +7,41 @@ voice features added in v1.3. Push to talk in the web app is unchanged by all of
 ## Talking over her
 
 Headphones work best. On speakers the mic hears her too, and one recording can hold the end of her line and then your
-words. Her words are cut from the front (`duplex.without_her`) and yours are sent. Her line alone doesn't stop her, and
-neither does a "Yeah". Stopping a reply ends the whole reply and any Duo line that would have followed.
+words. Her words are cut from the front (`duplex.without_her`) and yours are sent. Her line alone shouldn't stop her
+(it still does now and then, see below), and neither does a "Yeah". Stopping a reply ends the whole reply and any Duo line that would have followed.
 
 Tested with synthetic voices through the real mic path, recogniser and echo guard. Nothing was played aloud and nobody
 listened. With no echo and with moderate echo, all six situations tried came out right. "Wait, stop" cut her off after
 0.74 s without echo and 2.1 s with it. A whole sentence cut her off after about 1.5 to 1.75 s.
 
+### A short "wait" under loud speakers
+
+Her voice can bury a short word, so the recogniser never hears it. While she plays, her own playback is fitted to the
+last 2 s of the mic (delay and room) and subtracted, four times a second (`duplex.EchoCanceller`). Only if a voice is left
+over does the small Whisper model that is already loaded listen to it, and only "wait", "stop", "hold on", "hang on" and
+"shut up" stop her. Your message then starts at that word. Headphones, a muted mic and an unarmed wake word skip all of
+this, and other speech goes the usual way. `LUMI_ECHO_CANCEL=0` turns it off.
+
+Tested in a simulated room (delay, reverb, slight speaker distortion) with computer voices; no real speaker, microphone or
+person. Twenty tries a level: "wait", "stop", "wait, stop" and "hold on" from five voices. "Before" counts only the tries
+where her own echo hadn't already stopped her.
+
+| Her echo, against your voice | Heard before | Heard now | Typical time to stop now (longest) |
+|---|---|---|---|
+| 12% | 9 of 17 | 17 of 20 | 1.2 s (2.1 s) |
+| 25% | 7 of 14 | 18 of 20 | 1.1 s (2.4 s) |
+| 40% | 4 of 12 | 20 of 20 | 1.2 s (2.2 s) |
+| 60% | 7 of 14 | 20 of 20 | 1.1 s (2.6 s) |
+
+With nobody talking over her, her own echo stopped her 5 times in 9.4 minutes, down from 17 in 8.7. None of the 5 came
+from the new check.
+
 Limits:
 
-* With very loud speakers a short "wait, stop" can still be missed.
+* Her own echo can still stop her now and then on speakers. Headphones avoid it.
+* While the check listens to a leftover voice, live transcription is about a quarter of a second slower.
+* The check needs about a second of her talking before it can start.
+* "Hold on" is the weakest: 15 of 20, because the small recogniser mishears it ("Cool done").
 * A thought spoken in two halves can still arrive as two messages.
 * Her words are removed by matching text, so a badly misheard recording may keep some of hers or lose some of yours.
 

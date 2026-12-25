@@ -26,6 +26,7 @@ from modules import wake_word
 # A partial transcript is "stable" (speculative turn) once it has
 # SPECULATIVE_MIN_WORDS words and the last re-decode changed at most this many.
 STABLE_MAX_WORD_DELTA = 1
+STOP_CHECK_CHUNKS = 8           # mic chunks (32 ms) between looks for a stop word under her voice
 
 
 def duplex_rms(data):
@@ -75,6 +76,8 @@ class MicInput(Module):
         # --- Full-duplex turn taking (modules/duplex.py) ---
         self.barge = duplex.BargeIn()
         self.echo = duplex.EchoGuard()
+        self.canceller = duplex.EchoCanceller()     # finds "wait" under her voice
+        self._stop_check = threading.Event()
         # Split speech: finals that belong to one turn (duplex.TurnHold).
         self.turns = duplex.TurnHold()
         self._final_kind = ""          # "continue": the last final finished your previous thought
@@ -176,6 +179,7 @@ class MicInput(Module):
                 echo.note_mic(rms)
                 # Learn how loud her echo is while nobody talks over her.
                 echo.observe(rms, play, user_active=barge.pending)
+                self._look_for_stop(data)
                 tts = getattr(self.signals, 'tts_instance', None)
                 ref = getattr(tts, "playback_level", None)          # her playback reference
                 if self._recording and barge.on_chunk(echo.is_user_voice(rms, play, ref),
@@ -190,6 +194,69 @@ class MicInput(Module):
             self.backchannel.on_chunk(data)
         except Exception:
             pass
+
+    def _look_for_stop(self, data):
+        """While she plays through speakers: have the last moments checked for a "wait" she drowned out."""
+        after = self.__dict__.get("_stop_sound")
+        if after and self._recording and len(after) < 1000:         # stopped: keep the rest of what you say
+            import numpy as np
+            after.append(np.frombuffer(data, np.int16).astype(np.float32))
+        canceller = self.__dict__.get("canceller")
+        if (canceller is None or not duplex.echo_cancel_on() or getattr(constants, "BARGE_IN_CONFIRM_MS", 0) <= 0):
+            return
+        canceller.note_mic(data)
+        self._since_check = getattr(self, "_since_check", 0) + 1
+        if self._since_check < STOP_CHECK_CHUNKS or not self._her_level() or self.echo.silent():
+            return
+        self._since_check = 0
+        if self.__dict__.get("_stop_thread") is None:
+            self._stop_thread = threading.Thread(target=self._stop_listener, daemon=True, name="MicInputStopWord")
+            self._stop_thread.start()
+        self._stop_check.set()
+
+    def _stop_listener(self):
+        while not getattr(self.signals, 'terminate', False):
+            if not self._stop_check.wait(1.0):
+                continue
+            self._stop_check.clear()
+            try:
+                self._check_for_stop()
+            except Exception as e:
+                hub_emit(self.signals, "mic", f"stop word check failed: {e}", level="warn")
+
+    def _check_for_stop(self):
+        """Stop her if a stop word is left in the mic once her own voice is taken out. True if it was."""
+        level = getattr(getattr(self.signals, 'tts_instance', None), "playback_level", None)
+        if level is None or not getattr(self.signals, 'AI_speaking', False):
+            return False
+        yours = self.canceller.your_voice(level)
+        text = self._quick_words(yours) if yours is not None else ""
+        if (not duplex.says_stop(text, self._recent_spoken()) or not getattr(self.signals, 'AI_speaking', False)
+                or not self._hearing() or self._wake_blocks()):
+            return False
+        turn_log.log("barge_confirm", self.signals, by="stop_word", text=text)
+        self.barge.confirm()
+        if self._recording:
+            self._stop_sound = [yours]      # your turn starts here: the recording itself is mostly her
+        self._fire_barge_in(f"heard under her voice: {text[:40]}")
+        return True
+
+    def _words_from_stop(self):
+        """After a stop word under her voice: what you said from that word on, without her. "" otherwise."""
+        sound, self._stop_sound = self.__dict__.get("_stop_sound"), None
+        if not sound:
+            return ""
+        import numpy as np
+        return duplex.from_stop_word(self._quick_words(np.concatenate(sound)))
+
+    def _quick_words(self, sound):
+        """The recorder's own small model on a second of sound."""
+        model = getattr(self.recorder, "realtime_model_type", None)
+        if not hasattr(model, "transcribe"):
+            return ""
+        segments, _ = model.transcribe(sound / 32768.0, language="en", beam_size=1, temperature=0.0,
+                                       condition_on_previous_text=False, without_timestamps=True)
+        return " ".join(s.text.strip() for s in segments)
 
     def _on_partial_update(self, text):
         """Every realtime transcript update: the end-of-turn silence for what
@@ -332,6 +399,7 @@ class MicInput(Module):
         runtime_state.begin("voice")
         runtime_state.stage("listening")
         self._last_partial = self._stable_sent = ""
+        self._stop_sound = None
         continuing = self._turnhold().start(self._clock())
         turn_log.log("utterance_start", self.signals, continuing=continuing,
                      speaking=bool(getattr(self.signals, 'AI_speaking', False)),
@@ -381,6 +449,8 @@ class MicInput(Module):
             turn_log.log("barge_fire", self.signals, why=why, suppressed="cooldown")
             return
         self._last_interrupt_time = now
+        if self.__dict__.get("canceller") is not None:
+            self.canceller.clear()          # the same "wait" mustn't stop her next line too
         turn_log.log("barge_fire", self.signals, why=why)
         speaking = getattr(self.signals, 'AI_speaking', False)
         tts = getattr(self.signals, 'tts_instance', None)
@@ -398,6 +468,12 @@ class MicInput(Module):
     def _your_words(self, text):
         """You talked over her and the mic heard both (speakers, no headphones): only your part. The
         transcript stays as it is when it doesn't start with her words or what's left is too little to be you."""
+        try:
+            said = self._words_from_stop()
+        except Exception:
+            said = ""
+        if said:
+            return said
         barge = getattr(self, "barge", None)
         echo = getattr(self, "echo", None)
         if barge is None or not barge.pending or (echo is not None and echo.silent()):

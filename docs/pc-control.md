@@ -41,12 +41,14 @@ No API key is used. Codex and Claude run with their own tools off: they only pic
 She takes a picture of the allowed app (only that app, even if something lies over it) and a list of its
 buttons and boxes, asks the AI for the next action, checks it, does it, and looks again. Codex and Claude may
 send up to five plain clicks and keystrokes at once; each is still checked, and she looks again as soon as
-something new appears. At most 40 steps or
+something new appears. A new app gets up to six seconds to be ready before she uses it, and where Windows lets her read
+a text field (never a password) she checks that what she typed arrived. At most 40 steps or
 15 minutes. Pictures are never saved; the action journal keeps what was clicked, never what was typed.
 
 ## Staying in charge
 
-- **Stop**: Ctrl+Alt+C again, the Stop button, Esc twice, or Ctrl+Alt+M.
+- **Stop**: Ctrl+Alt+C again, the Stop button, Esc twice, or Ctrl+Alt+M. A question waiting for your OK goes away with it,
+  the steps she still had planned are dropped, and typing ends at the current letter.
 - **Take over**: the controls are yours until you press Hand back.
 - She waits while you use the mouse or keyboard, and looks again before going on.
 - She asks before anything that sends, saves, deletes, confirms, or installs, every time, and

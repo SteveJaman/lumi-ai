@@ -250,3 +250,18 @@ def test_after_stop_a_second_try_writes_nothing(monkeypatch):
                messages=[{"role": "system", "content": "persona"}, {"role": "user", "content": "what did I have for lunch?"}])
     asyncio.run(p._run_chat_request(req, "what did I have for lunch?", None))
     assert len(calls) == 1 and len(sig.history) == 1
+
+
+@pytest.mark.parametrize("line,bad", [
+    ("You didn’t study for two weeks, you just sat there and stared at the same notes.", True),
+    ("I haven't forgotten what happened last time you tried to sneak a candy bar into the library.", True),
+    ("Two weeks is a lot of work, so the exam doesn't get to call you stupid.", False),
+    ("You studied for two weeks, that counts for something.", False),
+    ("Make some tea and show me the question that got you.", False),
+    ("You'll do better next time.", False),
+])
+def test_your_own_past_is_yours_to_tell(line, bad):
+    given = reply_check.told([{"role": "system", "content": "Sam likes ramen."},
+                              {"role": "user", "content": "I failed my chemistry exam today."},
+                              {"role": "user", "content": "I studied for two weeks though."}], "Sam")
+    assert reply_check.untrue(line, given, "I studied for two weeks though.") is bad

@@ -42,7 +42,8 @@ carries the speech epoch it was made in (`signals.speech_epoch`), so an old one 
 ## You can join any time
 
 Your message goes to whoever you name, or to both. The scene (subject, stances, jokes, loose ends) outlives your
-message, so they pick up again afterwards instead of starting over.
+message, so they pick up again afterwards instead of starting over. What you say holds the floor: for their next four lines
+they don't start another subject.
 
 ## What stops them repeating themselves
 
@@ -51,16 +52,20 @@ lines), a question tossed straight back, a made-up memory, a sentence that trail
 Each problem is sent back once with what to change. Her rejected draft isn't shown to her again, since she'd write the same
 one. If that fails, the good part is kept or she says nothing. Words used too often lately are listed as worn out.
 
+An old joke is brought back only when it touches what was just said, and once.
+
 **The same point in other words** (`duo.same_point`). The line's meaning is compared (`nomic-embed-text`, cosine 0.79 or
 more) with her own earlier lines in this talk and her sister's, except the last two lines, which she is answering. Lines
 under six words are skipped, and so are lines aimed at you or going back to something on purpose. She is asked to move on
 from the point; if the new line makes it again, she says nothing. Without the embedding model the check is skipped (and
 tried again after 5 minutes). `LUMI_DUO_MEANING=0` turns it off.
 
-**Claims about her sister** (`duo.claims_about_her`). A statement such as "you've lost that bet twice" or "when you tried
-to..." needs at least about half of its words to have come up already in the talk or the last 30 chat messages. Memories
-are not searched for this. Questions, what-ifs and guesses pass. Otherwise she is asked to say it without inventing the
-past, and a sentence that still does is cut.
+**What really happened** (`modules/provenance.py`, no model). Each sentence is sorted: a memory (it's in what she was given:
+her memories, her character file, the talk so far), something seen now (an event on screen), fiction or play (you asked
+for a story, a what-if, an obvious exaggeration, a tall tale about herself), an opinion, or an unsupported claim about
+you, her sister or the two of them together. Only the last kind is stopped: she's asked to say it without inventing the
+past, and a sentence that still does is cut. The same check guards her answers about your own life
+(`reply_check.made_up`). It compares words, so a vague claim can pass and a figure of speech is sometimes sent back.
 
 **When a talk runs dry.** In a talk you asked for (`!duo <topic>` or Pick a topic), two empty tries in a row change the
 subject. After nine, they take a 20 s break and start another one; four such breaks with no line in between end the talk.
@@ -75,6 +80,14 @@ answers to you as well as for the lines between them:
 - **A subject you closed.** "Forget about the cake", "stop talking about work", "enough about that game": it stays closed
   for both until you bring it up yourself. The model simply stops being shown their old lines about it. Telling it "don't
   mention the cake" made it mention the cake more.
+
+In short chat on the local model, answers to you are checked for two more things:
+
+- **A past you never had** (`untrue`): "last time you sneaked in a candy bar". A made-up opening is asked once more; a later
+  sentence like that is left out of the voice and the chat.
+- **Remembering what you never told her** (`nothing_told`): you ask "what did I tell you about my grandmother?", nothing she
+  was given mentions her, and she answers as if she knew. She is asked once more; if that is invented too, code answers
+  "I don't remember that" for her.
 
 ## The three layers
 

@@ -440,10 +440,12 @@ class TTS:
         if recent is not None:
             recent.append((time.time(), message))
 
-    def _note_level(self, chunk):
-        """Her output loudness for the echo guard (modules/duplex.py)."""
+    def _note_level(self, chunk, rate=0):
+        """Her output for the echo guard and the echo canceller (modules/duplex.py)."""
         try:
             self.playback_level.note(_pcm_rms(chunk))
+            if rate:
+                self.playback_level.note_audio(chunk, rate)
         except Exception:
             pass
         try:
@@ -680,7 +682,7 @@ class TTS:
                                 chunk = audio_mixer.scale(all_data[i:i + bytes_per_chunk], channel, width)
                                 st.write(chunk)
                                 if notes_level:
-                                    self._note_level(chunk)
+                                    self._note_level(chunk, rate_val)
 
                                 if is_mouth_driver and mouth_tick < len(envelope):
                                     try:
@@ -823,7 +825,7 @@ class TTS:
                         heard_chunk = audio_mixer.scale(chunk, channel, stream.width)
                         st.write(heard_chunk)
                         if driver:
-                            self._note_level(heard_chunk)
+                            self._note_level(heard_chunk, stream.rate if frame == 2 else 0)
                             if vts is not None:
                                 peak = self._stream_mouth(vts, chunk, stream.rate, peak)
                     st.stop_stream()

@@ -41,6 +41,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
@@ -59,6 +60,9 @@ IDLE_S = 2.5                         # she goes on this long after you stop usin
 KEY_GAP_S = 0.015                     # between typed letters: slower apps lose or repeat letters sent all at once
 FIRST_GAP_S = 0.08                    # after the first letters: an app that just opened stalls on them
 PACKET_GAP_S = 0.03                   # after a letter that has no key of its own (emoji, accents)
+READY_S = 6.0                         # how long an app that just opened gets to be ready for keys
+TAKE_S = 2.0                          # how long a field gets to show the first letter
+READ_MAX = 20000                      # a field with more text than this isn't read back
 APPROVE_S = 120.0
 AI_TIMEOUT_S = 180
 WATCH_S = 6.0                        # the page counts as open this long after its last request
@@ -505,6 +509,11 @@ class _INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
 
+class _GUITHREAD(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD)] + [
+        (n, wintypes.HWND) for n in ("active", "focus", "capture", "menu", "move", "caret")] + [("rc", wintypes.RECT)]
+
+
 class _LASTINPUT(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
@@ -562,6 +571,8 @@ class Desktop:
                 ("GetKeyboardLayout", P, [wintypes.DWORD]), ("GetKeyState", ctypes.c_short, [ctypes.c_int]),
                 ("VkKeyScanExW", ctypes.c_short, [wintypes.WCHAR, P]),
                 ("MapVirtualKeyExW", wintypes.UINT, [wintypes.UINT, wintypes.UINT, P]),
+                ("GetGUIThreadInfo", wintypes.BOOL, [wintypes.DWORD, P]),
+                ("SendMessageTimeoutW", P, [H, wintypes.UINT, P, P, wintypes.UINT, wintypes.UINT, P]),
                 ("GetLastInputInfo", wintypes.BOOL, [P])):
             f = getattr(u, name)
             f.restype, f.argtypes = res, args
@@ -573,6 +584,8 @@ class Desktop:
         self._mine = 0                   # tick of the last input she made herself
         self._copied = 0                 # clipboard number after her own copy: only that may be pasted
         self._uia = None
+        self._was = ""                   # what that field showed before
+        self._field = None               # the field she last typed into, when Windows lets her read it
 
     def enter(self) -> None:
         try:
@@ -853,6 +866,85 @@ class Desktop:
         except Exception:
             return None
 
+    # ── is it ready? ──
+    def answers(self, hwnd: int, ms: int = 200) -> bool:
+        """The app is handling messages now (IsHungAppWindow only says so after five seconds)."""
+        out = ctypes.c_size_t()
+        return bool(self.u.SendMessageTimeoutW(hwnd, 0, None, None, 2, ms, ctypes.byref(out)))    # WM_NULL, abort if hung
+
+    def focus_inside(self, w: Win) -> bool:
+        """The keyboard goes to this app."""
+        if not self.is_front(w):
+            return False
+        g = _GUITHREAD(cbSize=ctypes.sizeof(_GUITHREAD))
+        return bool(self.u.GetGUIThreadInfo(0, ctypes.byref(g)) and g.focus)      # 0: the thread in front
+
+    def wait_ready(self, w: Win, check: Callable[[], None]) -> bool:
+        """Waits until a new window is shown, answers, has stopped moving and has the keyboard. False after READY_S."""
+        end, rect, since, asked, hwnd = time.monotonic() + READY_S, None, 0.0, False, w.hwnd
+        while time.monotonic() < end and self.u.IsWindow(hwnd):
+            check()
+            now, r = time.monotonic(), self._rect(hwnd)
+            if r != rect or not self._shown(hwnd) or not self.answers(hwnd):
+                rect, since = r, time.monotonic()
+            elif now - since >= 0.25:
+                if self.focus_inside(w):
+                    return True
+                if not asked and w.mode != "no":
+                    asked = True
+                    self.front(w)
+            time.sleep(0.05)
+        return False
+
+    def _field_text(self, field) -> Optional[str]:
+        """What a text field shows, or None: a password, too much, or no way to read it."""
+        try:
+            if field.CurrentIsPassword:
+                return None
+            dll = self._auto().UIA_dll
+            for pattern, kind in ((10014, dll.IUIAutomationTextPattern), (10002, dll.IUIAutomationValuePattern)):
+                p = field.GetCurrentPattern(pattern)
+                if p:
+                    p = p.QueryInterface(kind)
+                    text = p.DocumentRange.GetText(READ_MAX + 1) if pattern == 10014 else p.CurrentValue
+                    return str(text or "") if len(text or "") <= READ_MAX else None
+        except Exception:
+            pass
+        return None
+
+    def _wait_field(self, there: Callable[[str], bool], stopped: Callable[[], bool], s: float) -> Optional[str]:
+        """The field's text once `there(text)`, or None."""
+        end = time.monotonic() + s
+        while time.monotonic() < end and not stopped():
+            now = self._field_text(self._field)
+            if now is None:
+                return None
+            if there(now):
+                return now
+            time.sleep(0.02)
+        return None
+
+    def typed_wrong(self, text: str, check: Callable[[], None] = lambda: None) -> int:
+        """About how many characters of what she just typed aren't in the field, 0 when it's fine or can't be read."""
+        if self._field is None or "\t" in text:
+            return 0
+        want, now, last, since, end = _plain(text), "", None, time.monotonic(), time.monotonic() + 10
+        while time.monotonic() < end:
+            check()
+            now = self._field_text(self._field)
+            if now is None or ("\n" in text and not now.strip()):     # gone, or Enter sent it
+                return 0
+            if now != last:
+                last, since = now, time.monotonic()
+                if want in _plain(now):
+                    return 0
+            elif time.monotonic() - since > 1.0:                      # a slow app was still catching up until here
+                break
+            time.sleep(0.05)
+        was, i = self._was, len(os.path.commonprefix([self._was, now]))      # only what changed: a long page takes long to compare
+        j = len(os.path.commonprefix([was[i:][::-1], now[i:][::-1]]))
+        return wrong_letters(text, now[i:len(now) - j])
+
     # ── hands ──
     def _tick(self) -> int:
         li = _LASTINPUT(ctypes.sizeof(_LASTINPUT), 0)
@@ -942,14 +1034,40 @@ class Desktop:
             mods ^= 1
         return vk, bool(mods)
 
-    def type(self, text: str, go_on: Callable[[], bool]) -> int:
-        """Types, asking go_on() every few letters. Returns how many characters went in."""
+    def _focused_field(self):
+        try:
+            return self._auto().iuia.GetFocusedElement()
+        except Exception:
+            return None
+
+    def type(self, text: str, go_on: Callable[[], bool], stopped: Callable[[], bool] = lambda: False) -> int:
+        """Types, asking go_on() every few letters and stopped() before each. Returns how many characters went in."""
         text = text.replace("\r\n", "\n").replace("\r", "\n")
-        done = 0
+        done, awake, start, self._field = 0, False, 0, None
+        if not go_on():
+            return 0
+        self._field = self._focused_field()
+        was = self._field_text(self._field) if self._field is not None else None
+        if was is None:
+            self._field = None
+        self._was = was or ""
         for i in range(0, len(text), 12):
             if not go_on():
                 break
+            front = self.u.GetForegroundWindow()
             for ch in text[i:i + 12]:
+                if done == 1 and self._field is not None:              # an app that just opened stalls on the first letter
+                    first = self._wait_field(lambda now: now != was, stopped, TAKE_S)
+                    awake, start = first is not None, len(first or "") - 1
+                if stopped():
+                    self.mark()
+                    return done
+                if self.u.GetForegroundWindow() != front:              # another window came up: still the app's own?
+                    self.mark()
+                    if not go_on():
+                        return done
+                    front = self.u.GetForegroundWindow()
+                done += 1
                 if ch in "\n\t":
                     vk = _VK["enter" if ch == "\n" else "tab"]
                     self._send(self._key(vk, False), self._key(vk, True))
@@ -959,7 +1077,7 @@ class Desktop:
                 if vk:
                     keys = [self._key(vk, False), self._key(vk, True)]
                     self._send(*([self._key(0x10, False), *keys, self._key(0x10, True)] if shift else keys))
-                    time.sleep(KEY_GAP_S if i else FIRST_GAP_S)
+                    time.sleep(KEY_GAP_S if i or awake else FIRST_GAP_S)
                     continue
                 raw = ch.encode("utf-16-le")
                 for j in range(0, len(raw), 2):
@@ -971,25 +1089,54 @@ class Desktop:
                         pair.append(k)
                     self._send(*pair)
                 time.sleep(PACKET_GAP_S)
-            done = min(len(text), i + 12)
             self.mark()
+            # A slow app must not be left with a queue of letters: they would still come after Stop.
+            if awake and self._wait_field(lambda now: len(now) >= start + done - 6, stopped, TAKE_S) is None:
+                awake = False                                          # it changes what is typed: go by time again
         return done
 
     # ── starting an app ──
     def find_app(self, name: str) -> Optional[Tuple[str, str]]:
         return find_app(name)
 
-    def start_app(self, app: Tuple[str, str]) -> Optional[Win]:
+    def start_app(self, app: Tuple[str, str], check: Callable[[], None] = lambda: None) -> Optional[Win]:
         before = {w.hwnd for w in self.windows()}
         subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + app[1]])
         for _ in range(40):
             time.sleep(0.25)
+            check()
             now = self.windows()
             new = [w for w in now if w.hwnd not in before and w.title]
             if new:
-                time.sleep(0.8)
-                return self.info(new[0].hwnd)
+                self.wait_ready(new[0], check)
+                w = self.info(new[0].hwnd)
+                if w:                                        # else it was only the start-up picture
+                    return w
         return next((w for w in self.windows() if app[0].lower() in w.title.lower()), None)
+
+
+def _plain(text: str) -> str:
+    """Text without what apps change by themselves: capitals, line ends and spaces, curly quotes, 1,234 for 1234."""
+    text = unicodedata.normalize("NFKC", text).translate(_CURLY).lower()
+    return re.sub(r"(?<=\d),(?=\d)", "", re.sub(r"[\s\u200b-\u200d\ufeff\ufffc]+", "", text)).replace("...", "\u2026")
+
+
+_CURLY = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2212": "-"})
+
+
+def wrong_letters(typed: str, shown: str) -> int:
+    """About how many letters of `typed` are missing, wrong or doubled in `shown`; a few (autocorrect) count as none."""
+    a, b = _plain(typed), _plain(shown)
+    if not a or a in b:
+        return 0
+    from difflib import SequenceMatcher
+    ops = SequenceMatcher(None, b, a, autojunk=False).get_opcodes()
+    while ops and ops[0][0] == "delete":                       # what was in the field before and after hers
+        ops.pop(0)
+    while ops and ops[-1][0] == "delete":
+        ops.pop()
+    wrong = min(len(a), sum(max(j2 - j1, sum(c.isalnum() for c in b[i1:i2])) for tag, i1, i2, j1, j2 in ops if tag != "equal"))
+    return wrong if wrong > 2 + len(a) // 500 else 0
 
 
 def tagged(img, rect: Tuple[int, int, int, int], controls: List[Control]) -> bytes:
@@ -1047,6 +1194,7 @@ class Session:
         self.ended = 0.0
         self.taken = False                     # you have the controls
         self._stop = ""
+        self._halts = automation_stop.halts()  # a halt after this ends the task, even if the flag was cleared since
         self._wake = threading.Event()
         self._proc = None
         self._unnamed_ok: set = set()          # apps where clicks on unnamed spots were allowed
@@ -1064,10 +1212,10 @@ class Session:
             if self.live and not self._stop:
                 self._stop = why
                 self.note = "Stopping"
-        proc = self._proc
-        if proc is not None:
-            _kill(proc)
         self._wake.set()
+        proc = self._proc
+        if proc is not None:                   # on its own thread: whoever pressed Stop doesn't wait for it
+            threading.Thread(target=_kill, args=(proc,), daemon=True).start()
 
     def take(self) -> None:
         self.taken = True
@@ -1095,15 +1243,24 @@ class Session:
             _kill(proc)
 
     # ── waiting ──
+    def _halted(self) -> bool:
+        """You stopped it. Cheap enough to ask before every letter."""
+        if not self._stop and automation_stop.halts() != self._halts:
+            self._stop = "You stopped it with the keyboard."
+        return bool(self._stop)
+
+    def _stopping(self) -> str:
+        """Why the task must end now, or "". Once there is a reason it stays."""
+        if not self._halted():
+            if automation_stop.should_yield(self.signals):
+                self._stop = self._stop or "Gaming Mode is on or a fullscreen app is in front."
+            elif time.time() - self.started > MAX_MINUTES * 60:
+                self._stop = self._stop or f"It reached the {MAX_MINUTES} minute limit."
+        return self._stop
+
     def _check(self) -> None:
-        if self._stop:
+        if self._stopping():
             raise Stopped(self._stop)
-        if automation_stop.halted():
-            raise Stopped("You stopped it with the keyboard.")
-        if automation_stop.should_yield(self.signals):
-            raise Stopped("Gaming Mode is on or a fullscreen app is in front.")
-        if time.time() - self.started > MAX_MINUTES * 60:
-            raise Stopped(f"It reached the {MAX_MINUTES} minute limit.")
 
     def _sleep(self, s: float) -> None:
         end = time.monotonic() + s
@@ -1140,9 +1297,11 @@ class Session:
     # ── approval ──
     def _card(self, preview: Dict[str, Any]) -> bool:
         from modules import hitl_server
-        return hitl_server.ask_or_defer_threadsafe(TOOL, json.dumps(preview, ensure_ascii=False), APPROVE_S) == "approve"
+        return hitl_server.ask_or_defer_threadsafe(TOOL, json.dumps(preview, ensure_ascii=False), APPROVE_S,
+                                                   stop=lambda: bool(self._stopping())) == "approve"
 
     def _ok(self, what: str, why: str) -> bool:
+        self._check()
         self.state, self.note = "asking", what
         try:
             return bool(self._approve({"action": what, "why": why, "task": self.goal[:200]}))
@@ -1228,7 +1387,6 @@ class Session:
     def run(self) -> None:
         if self.signals is not None:
             self.signals.automation_active = True            # double Esc stops her
-        automation_stop.reset_flag()
         try:
             self.d.enter()
             for h in self.wanted:
@@ -1253,6 +1411,8 @@ class Session:
 
     def _finish(self, state: str, text: str) -> None:
         with self.lock:
+            if self._stop and state == "failed":              # what broke because you stopped it isn't a failure
+                state, text = "stopped", self._stop
             self.state, self.result, self.note, self.question = state, text, text, ""
             self.ended = time.time()
         self._log("end", text, state == "done")
@@ -1277,6 +1437,7 @@ class Session:
                     raise PCError(f"Windows wouldn't bring {_name(now)} to the front.")
                 view = self.d.look(now)
                 self._saw(view)
+                self._check()
             self.note = "Deciding what to do"
             looked, told = time.monotonic(), len(self.notes)
             try:
@@ -1451,12 +1612,17 @@ class Session:
         if point and self._show:
             self._show(*point)
             time.sleep(0.15)
+        # The checks above take time: ask once more right before the hand moves.
+        self._check()
+        if self.taken:
+            return False, "You have the controls, so nothing was done"
         if do == "scroll":
             self.d.wheel(point[0], point[1], act["dir"] == "up", act["amount"])
         elif do == "drag":
             end = view.point(act, "x2", "y2")
             if not self.d.owns_point(app, *end):
                 return False, "The end of the drag is outside the app"
+            self._check()
             self.d.drag(*point, *end)
         elif do in ("click", "double_click", "right_click"):
             self.d.click(*point, right=do == "right_click", double=do == "double_click")
@@ -1475,18 +1641,22 @@ class Session:
                 return True, "The owner filled in the password field"
             if hidden is None and not self._ok(what, "I can't tell which field has the cursor"):
                 return False, f"The owner said no to: {what}"
-            done = self.d.type(act["text"], lambda: self._typing_ok(app))
+            done = self.d.type(act["text"], lambda: self._typing_ok(app), self._halted)
             self._typed = act["text"][:done]
             self._journal(act, label, tier)
             if done < len(act["text"].replace("\r\n", "\n")):
                 self._check()
                 return False, f"Stopped typing after {done} characters: the app lost focus or you used the PC"
+            wrong = self.d.typed_wrong(act["text"], self._check)
+            if wrong:
+                return False, (f"{what}, but the field doesn't show that text: about {wrong} characters are wrong or "
+                               "missing. Look at it and correct it")
             return True, what
         self._journal(act, label, tier)
         return True, what
 
     def _typing_ok(self, app: Win) -> bool:
-        return not (self._stop or self.taken or automation_stop.halted() or self.d.person_idle_s() < IDLE_S) \
+        return not (self._stopping() or self.taken or self.d.person_idle_s() < IDLE_S) \
             and self.d.is_front(app)
 
     def _match(self, name: str) -> Optional[Win]:
@@ -1517,7 +1687,7 @@ class Session:
         if not free and not self._ok(f"Use {shown}" if running else f"Open {shown}", "it isn't one of the apps you allowed for this task"):
             return False, f"The owner said no to opening {shown}"
         self._my_turn()
-        w = running or self.d.start_app(app)
+        w = running or self.d.start_app(app, self._check)
         if w is None:
             return False, f"{shown} didn't open a window"
         if w.mode == "no":
@@ -1580,8 +1750,17 @@ def start(goal: str, engine: str, hwnds: List[int], signals=None, **kw) -> Sessi
             raise PCError("She's already working on something. Stop that first.")
         _session = Session(goal, engine, [int(h) for h in hwnds][:8], signals=signals, **kw)
         _draft = ""
+        automation_stop.reset_flag()             # a new request; this session goes by halts(), not by the flag
+        automation_stop.on_halt(_on_halt)
         threading.Thread(target=_session.run, name="lumi-pc-control", daemon=True).start()
         return _session
+
+
+def _on_halt() -> None:
+    """Double Esc or Ctrl+Alt+M: at once, also while the AI is deciding or a card is up."""
+    s = _session
+    if s is not None:
+        s.stop("You stopped it with the keyboard.")
 
 
 def _pool() -> ThreadPoolExecutor:
@@ -1631,7 +1810,7 @@ def snapshot(full: bool = False) -> Dict[str, Any]:
             "result": s.result, "question": s.question, "taken": s.taken, "started": s.started,
             "ended": s.ended or None, "steps": s.steps[-60:], "count": s.count(), "max_steps": s.max_steps,
             "app": _name(s.cur) if s.cur else "", "apps": [_name(a) for a in s.apps],
-            "card": _card if s.live else None}
+            "card": _card if s.live and not s._stop else None}
     if full:
         from modules import pc_bar
         out["listen"] = pc_bar.listening()

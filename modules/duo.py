@@ -22,6 +22,7 @@ A line's length, targets and pacing are in modules/room_manager.py.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import random
@@ -31,7 +32,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from modules import persona_registry as _reg
-from modules import director, perception, reply_check, room_manager, shadow
+from modules import director, perception, provenance, reply_check, room_manager, shadow
 
 # Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
 NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
@@ -524,7 +525,7 @@ def _thinking(signals, speaker: str) -> None:
 def _worth_saying(sentence: str, speaker: str, signals, messages: list) -> bool:
     """A sentence of a longer speech, checked on its own: it's spoken as it's written, so it can't be sent back."""
     return not (borrowed(sentence, signals, speaker) or director.SCENE.repeats(sentence, speaker)
-                or invented(sentence, signals, messages))
+                or invented(sentence, signals, speaker, messages))
 
 
 def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host, messages, sent) -> str:
@@ -591,16 +592,6 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
 
 
 MAX_REWRITES = 3
-# "Remember last Thanksgiving?": a shared past a small model makes up when it runs out of things to say.
-_PAST = re.compile(r"\b(?:remember (?:when|that|last|the time|how)|last (?:night|week|weekend|month|year|summer|winter|"
-                   r"thanksgiving|christmas|halloween|time (?:we|you))|(?:that|the) time (?:you|we|i)|"
-                   r"the other (?:day|night)|yesterday|back when we|did i ever tell you)\b", re.I)
-
-
-def _host_did(sentence: str) -> bool:
-    """A flat claim about something you did or how you are."""
-    h = re.escape(_host())
-    return bool(re.search(rf"\b{h}(?:'s| is| was| has| had| did| always| never| often| probably| just| \w+ed)\b", sentence, re.I))
 
 
 def _notes(messages: list) -> str:
@@ -610,21 +601,38 @@ def _notes(messages: list) -> str:
     return system[at:] if at >= 0 else ""
 
 
-def invented(line: str, signals, messages: list = ()) -> bool:
-    """The line claims a past event, or something about you, that nothing she was given mentions."""
-    notes = _notes(messages)
-    said = " ".join(str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]
-                    if m.get("role") == "user")
-    seen = perception.FIELD.prompt_block() if hasattr(perception, "FIELD") else ""
-    known = set(director.content_words(f"{notes} {said} {seen}"))
-    for x in _split(line):
-        if x.rstrip().endswith("?") and not _PAST.search(x):
-            continue
-        if _PAST.search(x) or _host_did(x):
-            mine = {w for w in director.content_words(x) if w != _host().lower()}
-            if len(mine & known) < min(2, max(1, len(mine))):
-                return True
-    return False
+def _given(signals, speaker: str, messages: list = (), about: str = ""):
+    """Everything a claim of hers may rest on: her notes, both sisters' own files, what's on screen, what was said."""
+    host = _host()
+    items = [("persona:" + _reg.persona_of(sp), _own_file(sp, host)) for sp in ("lumi", "shadow")]
+    items += [("notes", _notes(messages)), ("event", about), ("event", perception.FIELD.prompt_block())]
+    items += [("host" if m.get("role") == "user" else _reg.persona_of(speaker_of(m) or "lumi"), str(m.get("content") or ""))
+              for m in list(getattr(signals, "history", []) or [])[-30:] if m.get("role") in ("user", "assistant")]
+    items += [("host" if sp == "user" else _reg.persona_of(sp), t) for sp, t in list(director.SCENE.recent)]
+    return provenance.evidence(items, host=host)
+
+
+@functools.lru_cache(maxsize=4)
+def _own_file(speaker: str, host: str) -> str:
+    text = _reg.persona_transform(speaker, "pre_prompt", {"host": host})["system"]
+    return f"{text}\n{shadow.lore_block(host)}" if speaker == "shadow" else text
+
+
+def invented(line: str, signals, speaker: str = "lumi", messages: list = (), to_user: bool = False, given=None) -> str:
+    """How to put it right when the line tells a past, a habit or a fact that nothing she was given backs; "" when it's fine.
+    Jokes, moods, what-ifs and a story you asked for are hers to make up (modules/provenance.py)."""
+    last = next((m for m in reversed(list(getattr(signals, "history", []) or [])[-3:]) if m.get("role") == "user"), None)
+    host = _host()                                 # "they slept in a cave for three days": who, with your name in the line before?
+    near = next((str(m.get("content") or "") for m in reversed(list(getattr(signals, "history", []) or [])[-1:])), "")
+    if re.search(rf"\b{re.escape(host)}\b", f"{near} {line}", re.I) and not to_user:
+        line = re.sub(r"\b(?:they|he|she)(?=(?:['\u2019](?:ve|d|s))?\s+(?:\w+ly |just |once |even )?(?:did|had|have|has|was|were|went|got|slept|said|told|made|\w{2,}ed)\b)", host, line, flags=re.I)
+    found = provenance.judge(line, given if given is not None else _given(signals, speaker, messages),
+                             speaker=_reg.persona_of(speaker),
+                             context={"asked": str((last or {}).get("content") or ""), "to": "host" if to_user else "sister"})
+    if found.ok or found.about == _reg.persona_of(speaker) and not re.search(
+            rf"\b(?:you|your|yours|we|us|our|{NAMES[_other(speaker)]}|{re.escape(_host())})\b", found.span, re.I):
+        return ""                                  # a tall tale about herself alone is who she is ("I once got stuck in a vending machine")
+    return found.soften_hint
 
 
 def _problem(line: str, speaker: str, signals, turn: str, messages: list = (), to_user: bool = False) -> tuple:
@@ -637,10 +645,9 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = (), t
     again = "" if phrase else repeats_self(line, signals, speaker) or director.SCENE.repeats(line, speaker)
     if again:
         return "repeat", f"You already said \"{again}\". Say something new, in different words, starting differently."
-    if invented(line, signals, messages) or claims_about_her(line, signals, speaker, messages):
-        return "invented", ("That didn't happen: it's nowhere in your notes or this conversation. Say it again without "
-                            "making anything up about the past or about what anyone did. An opinion, a guess you call "
-                            "a guess, or a what-if is fine.")
+    untrue = invented(line, signals, speaker, messages, to_user)
+    if untrue:
+        return "invented", untrue
     if echoes_last(line, signals, speaker):          # told to be brief, a small model parrots the last line
         return "echo", ("Don't hand her words back as a question. Give your own take in one or two finished "
                         "sentences: answer it, tease her, or add something new.")
@@ -667,8 +674,7 @@ def _salvage(kind: str, line: str, speaker: str, signals, messages: list = ()) -
         return " ".join(x for x in _split(line) if not repeats_self(x, signals, speaker)
                         and not director.SCENE.repeats(x, speaker)).strip()
     if kind == "invented":
-        return " ".join(x for x in _split(line) if not _PAST.search(x) and not _host_did(x)
-                        and not claims_about_her(x, signals, speaker, messages)).strip()
+        return " ".join(x for x in _split(line) if not invented(x, signals, speaker, messages)).strip()
     return "" if kind in ("trails", "copy", "dropped", "same") else line
 
 
@@ -721,7 +727,7 @@ def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable,
             break
     if line and len(director.SCENE.repeats(line, speaker).split()) > 2:      # what was kept can itself be an old line
         line = _salvage("repeat", line, speaker, signals, messages)
-    return vary_opener(line, signals, host, speaker) if line else ""
+    return vary_opener(line, signals, host, speaker).lstrip(" :;,") if line else ""       # her label went, its colon stayed
 
 
 _FILLER = re.compile(r"^(?:\W*(?:sure|whatever|ok(?:ay)?|fine|mhm|m+hm|yeah|uh-?huh|right|e+h+|huh|hmph|oh|what|lux|lumi|big sis)\W*)+$", re.I)
@@ -734,36 +740,6 @@ def _is_filler(line: str) -> bool:
 def _plain(text: str) -> str:
     text = re.sub(r"\[[^\]]*\]|<[^>]*>", " ", str(text or "")).lower().replace("’", "'")
     return " ".join(re.findall(r"[a-z0-9']+", text))
-
-
-# "You're the one who always said lava was a metaphor": putting words or deeds on her sister.
-_CLAIMS = re.compile(
-    r"\byou(?:['\u2019]re the one (?:who|that)(?:['\u2019]?s)?|['\u2019]ve| once| always| never| even| just| still| literally| already| actually| both)*\s+"
-    r"(said|told|promised|swore|admitted|claimed|called|bet|paid|bought|stole|ate|broke|lost|won|cried|screamed|hid|"
-    r"forgot|spent|tried|made|threw|fell|ran|used to|wrote|sang|drank|took|wore|kept|built|drew|(?:were|was|have been|had been) \w+ing|\w{2,}ed)\b"
-    r"|\bwe (?:\w+ly )?(spent|went|had|ate|made|tried|\w{2,}ed)\b|\bi saw you\b"
-    r"|\bwhen (?:you|we|they|i) (?:\w+ly )?(said|told|got|went|had|were|was|tried|lost|won|broke|ate|made|ran|fell|\w{2,}ed)\b", re.I)
-_NOT_CLAIMS = re.compile(r"\byou(?:['\u2019]ve)?\s+(?:\w+ly\s+)?(?:lost (?:it|me)|made (?:that|it) \w+|called it|tried|broke the mood|ran out)\b|\byou bet\b"
-                         r"|\b(?:if|unless|until|pretend|imagine|suppose|what if|bet|like|once|as soon as|maybe|probably)\s+(?:you|we)\b"
-                         r"|\b(?:would|could|should|might|may|will|can|did|do|does|don['\u2019]t|didn['\u2019]t|need|supposed|tired|scared|bored|excited|"
-                         r"obsessed|worried|interested|convinced|allowed|doomed|cursed)\b", re.I)
-
-
-def claims_about_her(line: str, signals, speaker: str, messages: list = ()) -> bool:
-    """Something her sister is supposed to have said or done that nobody in this talk, or in the memories she was given, ever said."""
-    said = [t for _, t in director.SCENE.recent]
-    said += [str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]] + [_notes(messages)]
-    known = {_stem(w) for t in said for w in director.content_words(t)}
-    for x in _split(line):
-        if x.rstrip().endswith("?") or not _CLAIMS.search(x) or _NOT_CLAIMS.search(x):
-            continue
-        mine = {_stem(w) for w in director.content_words(x)}
-        if mine and len(mine & known) < max(1, round(len(mine) * CLAIM_KNOWN)):
-            return True
-    return False
-
-
-CLAIM_KNOWN = 0.5                 # this much of what she claims has to have come up before
 
 
 def _stem(word: str) -> str:

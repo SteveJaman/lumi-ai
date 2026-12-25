@@ -36,11 +36,12 @@ Everything else here is architectural.
 
 * **Not true full duplex:** She can't speak and listen to new words at the
   same time inside one model; the pipeline is still listen, think, speak,
-  with the overlaps handled by rules (modules/duplex.py). The echo guard is
-  suppression, not acoustic echo cancellation. Since v1.0.1 it also checks
-  the mic against her playback, which helps with loud speakers. What you say
-  over her is kept without her words, but with very loud speakers a short
-  "wait, stop" can still be missed: the recogniser only hears her. Headphones avoid it. Barge-in
+  with the overlaps handled by rules (modules/duplex.py). What you say over her is kept without
+  her words. For a short "wait" or "stop" under loud speakers her own playback
+  is subtracted from the mic first (v1.10.1); in a simulated room that heard 75
+  of 80, "hold on" least often. Anything else you say still comes from the
+  untouched mic, and her own echo can now and then still stop her. Not tested
+  with a real speaker and microphone. Headphones avoid all of it. Barge-in
   needs 1.2 s of sustained speech (or "wait" / "stop"), so a one-word
   "what?" over her no longer stops her.
 
@@ -230,7 +231,8 @@ Everything else here is architectural.
 - Transcribed lyrics have mistakes. An `.lrc` beside the source song is used instead.
 - The result only sounds as good as the voice sample; a sung, clean sample works best.
 - Seed-VC is no longer maintained.
-- Duo talk runs on an 8B local model. It can still circle a joke, misread a metaphor or answer beside the point; see
+- Duo talk runs on an 8B local model. It can still circle a joke, misread a metaphor, answer beside the point,
+  or drift back to its own joke after you say something sad; see
   [conversation-evaluation.md](conversation-evaluation.md). With VTube Studio using most of the GPU a line takes about 3 seconds
   to write, so quick back-and-forth depends on lines being prepared while the last one is spoken.
 - **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two
@@ -240,10 +242,12 @@ Everything else here is architectural.
 ## Model Behavior
 
 * **What the v1.10.1 checks don't catch:** a reply that says the same thing in other words, and a dropped subject
-  under another name ("dessert" for "cake"). She is asked again once, so a second bad answer in a row is said.
+  under another name ("dessert" for "cake"). She is asked again once, so a second bad answer in a row is said (except
+  remembering something you never told her: then she says she doesn't remember).
   A made-up answer to a question about your own life ("what did I have for lunch?") is asked again when hardly a word of it
-  is in what she was given; one that borrows a few real words passes. Small local models also invent small facts about
-  their own day, and in Duo an earlier point in new words is caught by closeness in meaning, which misses some.
+  is in what she was given; one that borrows a few real words passes. The checks compare words, so a vague
+  invention passes, a figure of speech is sometimes sent back, and an invented line already in the chat can be taken as
+  true later. Small local models also invent small facts about their own day, and in Duo an earlier point in new words is caught by closeness in meaning, which misses some.
 
 * **Model pickiness on tool call format.** Small models occasionally
   emit tool calls as prose, as bracketed pseudo-calls, or as malformed
@@ -314,5 +318,3 @@ Everything else here is architectural.
 * **Needs socket.io from its CDN** (or `npm install` in `web\vendor`), like the web app.
 * **Real OBS not tested here.** The screenshots come from headless Chromium; check the three
   sources once in OBS (see [obs-overlay.md](obs-overlay.md)).
-- Stopping PC control while an approval card is open leaves the card on screen until it times out. Pressing Approve then does
-  nothing.

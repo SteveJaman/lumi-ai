@@ -493,3 +493,141 @@ def test_your_own_opening_words_are_kept(hers, heard, yours, headphones):
     mic.barge.arm("speaking")
     mic.barge.confirmed, mic.barge.voiced_ms = True, 1300
     assert mic._your_words(heard).strip(". ") == yours.strip(". ")
+
+
+# ── a stop word buried under her own voice (loud speakers) ────
+def room_scene(you_at=None, echo=1.0, rate=24000, delay=0.045, start=100.0):
+    """3 s of her playing through a small room, as tts.py and the mic hand it over. Made-up voices."""
+    np = pytest.importorskip("numpy")
+    signal = pytest.importorskip("scipy.signal")
+    rng = np.random.default_rng(3)
+
+    def voice(seconds, r):
+        n = int(seconds * r)
+        syllables = np.repeat(rng.uniform(0.05, 1.0, n // (r // 8) + 1), r // 8)[:n]
+        return signal.lfilter(*signal.butter(2, [200 / (r / 2), 3000 / (r / 2)], "band"), rng.normal(0, 1, n)) * syllables * 7000
+
+    hers = voice(3, rate)
+    room = rng.normal(0, 0.3, 1600) * np.exp(-np.arange(1600) / 300)
+    room[0] = 1.0
+    heard = signal.resample_poly(hers, 2, 3) if rate == 24000 else hers
+    mic = np.zeros(48000)
+    late = int(delay * 16000)
+    mic[late:] = np.convolve(heard, room)[:48000 - late] * echo
+    mic += rng.normal(0, 12, 48000)
+    if you_at is not None:
+        said = voice(0.4, 16000)
+        mic[int(you_at * 16000):][:len(said)] += said
+    level, canceller = duplex.PlaybackLevel(), duplex.EchoCanceller()
+    pcm16 = np.clip(hers, -32767, 32767).astype(np.int16)
+    for i in range(0, len(pcm16), 1024):
+        level.note_audio(pcm16[i:i + 1024].tobytes(), rate, start + i / rate + (i % 3) * 0.01)
+    pcm16 = np.clip(mic, -32767, 32767).astype(np.int16)
+    for i in range(0, len(pcm16) - 511, 512):
+        canceller.note_mic(pcm16[i:i + 512].tobytes(), start + (i + 512) / 16000 + (i % 5) * 0.004)
+    return level, canceller
+
+
+@pytest.mark.parametrize("echo", [0.12, 0.4, 1.0])
+def test_your_voice_is_found_under_hers(echo):
+    level, canceller = room_scene(None, echo)
+    assert canceller.your_voice(level) is None                  # only her: nothing is left
+    level, canceller = room_scene(2.3, echo)
+    left = canceller.your_voice(level)
+    assert left is not None
+    assert abs(left[-3000:]).mean() < 0.25 * abs(left[-10000:-6000]).mean()      # you, and not her after you
+
+
+def test_what_you_said_before_she_started_is_not_checked():
+    level, canceller = room_scene(None, 0.0, start=100.0)
+    late = duplex.PlaybackLevel()
+    late.note_audio(pcm(3000), 16000, 102.6)                    # she has only just started
+    assert canceller.your_voice(late) is None
+
+
+def loud_room(mic, monkeypatch, words):
+    mic.signals.AI_speaking = True
+    mic.signals.tts_instance.playback_level, mic.canceller = room_scene(2.3, 1.0)
+    heard = []
+    model = SimpleNamespace(transcribe=lambda sound, **k: (heard.append(len(sound)) or [SimpleNamespace(text=words)], None))
+    mic.recorder.realtime_model_type = model
+    return heard
+
+
+def test_a_stop_word_she_drowned_out_stops_her(mic, monkeypatch):
+    heard = loud_room(mic, monkeypatch, " Wait.")
+    mic._on_vad_start()
+    mic._on_partial_update("somebody had to climb always")      # what the recogniser makes of both voices
+    assert mic.calls == []
+    assert mic._check_for_stop() is True and mic.calls == ["mic"] and mic.barge.confirmed
+    assert heard and mic.canceller.your_voice(mic.signals.tts_instance.playback_level) is None     # heard once, used once
+
+
+def test_other_words_under_her_voice_wait_for_the_transcript(mic, monkeypatch):
+    loud_room(mic, monkeypatch, "I think so")
+    assert mic._check_for_stop() is False and mic.calls == []
+
+
+def test_the_stop_word_check_respects_mute_and_wake_word(mic, monkeypatch):
+    loud_room(mic, monkeypatch, "Stop.")
+    mic.is_listening = False
+    assert mic._check_for_stop() is False
+    mic.is_listening = True
+    monkeypatch.setattr(mic, "_wake_blocks", lambda: True)
+    assert mic._check_for_stop() is False and mic.calls == []
+
+
+def test_headphones_and_the_off_switch_skip_the_check(mic, monkeypatch):
+    tts = mic.signals.tts_instance
+    mic.signals.AI_speaking = True
+    tts.playback_level.note(3000)
+    for _ in range(30):                                         # the mic hears nothing of her
+        mic._on_chunk(pcm(4))
+        tts.playback_level.note(3000)
+    mic._stop_check.clear()
+    for _ in range(20):
+        mic._on_chunk(pcm(4))
+    assert mic.echo.silent() and not mic._stop_check.is_set()
+    monkeypatch.setenv("LUMI_ECHO_CANCEL", "0")
+    mic.echo = duplex.EchoGuard()
+    for _ in range(30):
+        mic._on_chunk(pcm(900))
+    assert not mic._stop_check.is_set()
+
+
+def test_after_a_buried_stop_word_your_turn_is_your_words_not_hers(mic, monkeypatch):
+    loud_room(mic, monkeypatch, "Please. Wait, what was that?")
+    mic._on_vad_start()
+    assert mic._check_for_stop() is True
+    mic._on_chunk(pcm(2000))                                    # the rest of your sentence, once she's quiet
+    assert len(mic._stop_sound) == 2
+    assert mic._your_words("somebody had to climb what was that") == "Wait, what was that?"
+    assert mic._your_words("the next thing you say") == "the next thing you say"
+
+
+@pytest.mark.parametrize("heard, stops", [
+    ("I kept trying to stop the kettle", False), ("Stop me if you have heard me.", False),
+    ("Wait.", True), ("Stop.", True), ("the kettle. Wait, what?", True), ("lovely weather", False),
+])
+def test_her_own_stop_words_are_hers(heard, stops):
+    said = [(time.time(), "You know, I kept trying to stop the kettle from whistling."),
+            (time.time(), "Stop me if you have heard this one.")]
+    assert duplex.says_stop(heard, said) is stops
+
+
+def test_a_misheard_last_word_in_her_echo_isnt_your_interruption():
+    said = [(time.time(), "Every winter the lake freezes over.")]
+    assert duplex.only_her("Every winter the Lumi.", said)
+    assert not duplex.only_her("Every winter the stop", said)
+    assert not duplex.only_her("Lumi, wait", said)
+
+
+def test_pauses_in_her_voice_are_not_headphones():
+    e = duplex.EchoGuard()
+    for i in range(60):                                         # a word, then a gap: the room is quiet for a moment
+        e.observe(900 if i % 4 < 2 else 12, 3000, user_active=False)
+    assert e.silent() is False
+    h = duplex.EchoGuard()
+    for i in range(60):                                         # headphones: only your cough is loud
+        h.observe(3000 if 30 < i < 35 else 12, 3000, user_active=False)
+    assert h.silent() is True

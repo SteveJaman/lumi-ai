@@ -42,7 +42,14 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   about. It now takes a short break and picks another subject.
 - Fewer earlier points made again in new words, and fewer claims that her sister said or did something nobody said
   (`modules/duo.py`).
-- Made-up answers to questions about your own life are often caught and asked for once more (`modules/reply_check.py`).
+- Made-up answers to questions about your own life are often caught and asked for once more (`modules/reply_check.py`). Asked
+  about something you never told her, she says so; a made-up shared past is left out of answers to you.
+- What you say holds the floor for the sisters' next four lines, and an old joke comes back only where it fits. Real memories,
+  stories, jokes and unsupported claims are told apart (`modules/provenance.py`).
+- An answer of hers could come back word for word when it opened with a short sentence, or on the second try.
+- "Wait" and "stop" get through loud speakers: her playback is subtracted from the mic first (`LUMI_ECHO_CANCEL=0` off).
+- An approval card stayed up after PC control was stopped. A stop now withdraws it everywhere, beats a yes, and is checked
+  before every letter. Typing waits until an app is ready and is read back.
 - On speakers, words you said over her were dropped as her own voice, and her echo could stop her.
 - Stopping a reply now ends all of it, including any follow-up Duo line.
 - A stressed word between asterisks is no longer cut from a Duo line.

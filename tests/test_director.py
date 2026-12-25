@@ -200,6 +200,8 @@ def test_a_session_runs_stops_at_its_limit_and_can_be_picked_up_again(sig):
 
 def test_a_dry_spell_is_a_break_not_the_end(sig, monkeypatch):
     monkeypatch.setattr(duo, "DRY_BREAK_S", 0.0)
+    monkeypatch.setattr(rm.RoomState, "decide_turn_type", lambda self, speaker, **k: rm.SNIPE)
+    monkeypatch.setattr(director.random, "random", lambda: 0.5)         # no speech: it would swallow the scripted line
     monkeypatch.setattr(duo, "_pause", lambda s, alive: alive())
     tries, lines = [], iter(["Clouds are only lakes that got too shy to stay.", "Rain is just gravity showing off for everybody tonight."])
 
@@ -396,3 +398,31 @@ def test_a_worn_phrase_is_named():
     for x in ("hides the snacks", "started this", "lost the bet"):
         s.note("shadow", f"You're the one who {x}")
     assert s.worn_phrases() == ["you're the one who"]
+
+
+def test_an_old_joke_comes_back_only_where_it_belongs_and_once():
+    s = director.Scene()
+    s.jokes, s.open = ["the glue on the fingers"], ["whether trains beat planes"]
+    s.note("lumi", "Deep sea fish have no bedtime.")
+    assert s.callback() == ""
+    s.note("shadow", "At least a fish never waits for trains.")
+    assert s.callback() == "whether trains beat planes"
+    s.take_back("whether trains beat planes")
+    assert s.callback() == "" and s.jokes
+
+
+def test_what_you_said_holds_the_floor(monkeypatch, room):
+    s = director.Scene()
+    s.begin(5, "studying at night")
+    s.topic_len = 2
+    for sp in ("lumi", "shadow", "lumi"):
+        s.note(sp, "Highlighters are a way of not reading.")
+    s.points = ["The library closes when you finally understand something."]
+    s.note("user", "I failed my chemistry exam today. I feel pretty stupid.")
+    monkeypatch.setattr(director.random, "random", lambda: 0.1)
+    for i in range(director.YOURS_LINES):
+        who, other = ("lumi", "Lux") if i % 2 == 0 else ("shadow", "Lumi")
+        assert director.choose(who, s, rm.ROOM, "Sam").kind not in ("topic", "point")
+        s.note(who, "One exam is one bad morning, not a verdict.")
+        rm.ROOM.note_line(who, "One exam is one bad morning, not a verdict.", rm.REPLY, target=other)
+    assert director.choose("lumi", s, rm.ROOM, "Sam").kind == "topic"

@@ -300,7 +300,7 @@ def test_no_embedding_model_means_no_meaning_check_and_no_waiting(monkeypatch):
 ])
 def test_words_and_deeds_put_on_her_sister_need_a_source(line, made_up):
     sig = _scene(("lumi", "Maps are boring when every street has a name."), ("shadow", "Boring? I collect them."))
-    assert duo.claims_about_her(line, sig, "shadow") is made_up
+    assert bool(duo.invented(line, sig, "shadow")) is made_up
 
 
 @pytest.mark.parametrize("raw,said", [
@@ -358,7 +358,36 @@ def test_a_stressed_word_stays_and_a_stage_direction_goes():
 def test_her_own_memories_count_as_known_and_idioms_are_no_claims(sig):
     notes = [{"role": "system", "content": "Lumi remembers these relevant details:\n- Lux dropped the toaster in the bath."}]
     line = "You dropped the toaster in the bath."
-    assert duo.claims_about_her(line, sig, "lumi") and not duo.claims_about_her(line, sig, "lumi", notes)
+    assert duo.invented(line, sig, "lumi") and not duo.invented(line, sig, "lumi", notes)
     for x in ("You've lost it.", "You bet I'm judging that pizza.", "You broke the mood."):
-        assert not duo.claims_about_her(x, sig, "lumi"), x
-    assert duo.claims_about_her("You wrote a love letter to the microwave.", sig, "lumi")
+        assert not duo.invented(x, sig, "lumi"), x
+    assert duo.invented("You wrote a love letter to the microwave.", sig, "lumi")
+
+
+@pytest.mark.parametrize("line,made_up", [
+    ("I once got stuck in a vending machine for an hour.", False),                       # her own tall tale: character
+    ("I have kept the same umbrella for years out of spite.", False),
+    ("I stole your ribbon last week and you cried for an hour.", True),                  # her sister was there: a shared past
+    ("Remember when we slept on the roof of the train station?", True),
+    ("Sam's already on a dairy-free diet, so they'd side-eye me.", True),
+    ("Imagine if we slept on the roof of the train station.", False),
+])
+def test_tall_tales_about_herself_are_hers_and_a_shared_past_is_not(line, made_up, monkeypatch):
+    monkeypatch.setattr(duo, "_host", lambda: "Sam")
+    assert bool(duo.invented(line, _scene(("lumi", "Umbrellas are a promise nobody keeps.")), "shadow")) is made_up
+
+
+def test_a_story_about_they_is_a_story_about_you(monkeypatch):
+    monkeypatch.setattr(duo, "_host", lambda: "Sam")
+    sig = _scene(("lumi", "You sure Sam didn't just fall into the lava?"))
+    sig.history = [{"role": "assistant", "content": "You sure Sam didn't just fall into the lava?"}]
+    assert duo.invented("No, but they did sleep in a mob spawn area for three days straight.", sig, "shadow")
+    sig.history = [{"role": "assistant", "content": "Robots in films are always broken."}]
+    assert not duo.invented("They always looked like they had a spine made of glass.", sig, "shadow")
+
+
+def test_no_stray_colon_is_left_in_front():
+    duo.director.SCENE.reset()
+    sig = types.SimpleNamespace(history=[], save_history=lambda: None)
+    line = duo._revise(": I'm not surprised, ninja cats eat a lot.", "shadow", sig, [], lambda m: None, "", "Sam")
+    assert line == "I'm not surprised, ninja cats eat a lot."

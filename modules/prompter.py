@@ -757,8 +757,12 @@ class _SpokenStream:
         self.check_slip = not personas.reply_speaker()   # Lux (or yours) talks about Lumi by name
         self.role_slip = False
         self.check_stale = True      # an old answer again, or a subject you dropped (modules/reply_check.py)
+        self.check_repeat = True     # still on for the second try: it could be that old answer too
         self.stale = ""
         self.known = None            # what this call was given, when you asked about your own life (see _given)
+        self.held = None             # (this call's messages, your message) in small talk: she mustn't tell you a past that never was
+        self.told = None
+        self.trimmed = False         # a sentence was left out, so the reply is self.text, not what the model returned
 
     def _unfit(self, start):
         """The first words of the reply, before anything is said or shown: is this one to ask again?"""
@@ -771,7 +775,61 @@ class _SpokenStream:
             self.stale = reply_check.stale(start, self.prompter.signals.history, personas.reply_speaker())
             if not self.stale and self.known and reply_check.made_up(start, *self.known):
                 self.stale = "made_up"
+            self.stale = self.stale or self._untrue(start)
+        elif self.check_repeat:
+            from modules import personas, reply_check
+            if reply_check.stale(start, self.prompter.signals.history, personas.reply_speaker()) == "repeat":
+                self.stale = "repeat"
         return bool(self.role_slip or self.stale)
+
+    def _wait_for_more(self, start):
+        """Her opening is short and could be an old answer again: hold it until the next sentence is there."""
+        if self.done or self.entry is not None or not self.check_repeat:
+            return False
+        from modules import personas, reply_check
+        return reply_check.maybe_repeat(start, self.prompter.signals.history, personas.reply_speaker())
+
+    def _untrue(self, text):
+        """Why a sentence can't stand: "untrue" (what you did, or what you two did, and nothing she was given says so),
+        "made_up" (she remembers what you never told her), or ""."""
+        if not self.held:
+            return ""
+        from modules import personas, reply_check
+        who = {"shadow": "lux", "": "lumi"}.get(personas.reply_speaker() or "")
+        if who is None:                              # a persona of yours has a past of its own
+            return ""
+        try:
+            messages, asked = self.held
+            if self.told is None:
+                self.told = reply_check.told(messages, _host_name(), who)
+            if reply_check.nothing_told(text, self.told, asked):
+                return "made_up"
+            return "untrue" if reply_check.untrue(text, self.told, asked, who) else ""
+        except Exception as e:
+            print(f"{GRAY}[Chat] claim check skipped: {type(e).__name__}{RESET}")
+            return ""
+
+    def _made_up_again(self, start):
+        """The second try remembers what you never told her too: she says so instead, and that's the reply."""
+        if self.done or self.check_stale or self._untrue(start) != "made_up":
+            return False
+        from modules import personas, reply_check
+        self.text = reply_check.DONT_KNOW["lux" if personas.reply_speaker() == "shadow" else "lumi"]
+        self.done, self.trimmed, self.stopped = len(self.text), True, True
+        self._say(self.text)
+        return True
+
+    def _without_untrue(self, chunk):
+        """Later sentences can't be asked again; one that makes up your past is left out."""
+        if not self.held or not self.done or not re.search(r"[.!?\u2026][\"'\u201d\u2019)*]*\s*$", self.text[:self.done]):
+            return chunk
+        ends = [m.end() for m in SENTENCE_SPLIT_PATTERN.finditer(chunk)]
+        parts = [chunk[a:b] for a, b in zip([0] + ends, ends + [len(chunk)])]
+        kept = "".join(p for p in parts if not p.strip() or not self._untrue(p))
+        if kept != chunk:
+            self.trimmed = True
+            self.text = self.text[:self.done] + kept + self.text[self.done + len(chunk):]
+        return kept
 
     @property
     def spoken(self):
@@ -800,11 +858,16 @@ class _SpokenStream:
             complete = pending[:cut]                 # a clause now, the rest of the sentence later
         else:
             complete = pending if ended else pending[:len(pending) - len(parts[-1])]
+        if not ended and self._wait_for_more(complete):
+            return True
         # Her first sentence talks to her by name ("Hey Lumi, ..."): the model is writing
         # the user's side. Say nothing; the turn asks again (_run_chat_request).
         if self._unfit(complete):
             self.stopped = True
             return False
+        if self._made_up_again(complete):
+            return False
+        complete = self._without_untrue(complete)
         if self.max_sentences:
             complete = self._within_limit(complete)
         self.done += len(complete)
@@ -837,6 +900,9 @@ class _SpokenStream:
         if rest.strip() and self._unfit(rest):          # a one-sentence reply is only complete here
             self.stopped = True
             return
+        if self._made_up_again(rest):
+            return
+        rest = self._without_untrue(rest)
         self.done = len(self.text)
         if rest.strip() and not truncated:
             self._say(rest)
@@ -935,12 +1001,22 @@ _TOLD_OR_NOT = ("[This question is about their own life. Answer only from your m
                 "isn't there, say you don't know; never guess or make it up.]")
 
 
+def _about_you(question):
+    from modules import reply_check
+    return bool(_ASKS_ABOUT_SELF.search(question or "") or reply_check.RECALL.search(question or ""))
+
+
 def _given(question, messages):
     """(question, all the text this call holds) when the question is about your own life, else None."""
-    if not _ASKS_ABOUT_SELF.search(question or ""):
+    if not _about_you(question):
         return None
     held = [m["content"].replace(_TOLD_OR_NOT, "") for m in messages if isinstance(m.get("content"), str)]
     return question, "\n".join(held)
+
+
+def _small_talk(req):
+    """An ordinary short chat turn on the local model, not a long explanation or code."""
+    return req.get("label") != "cloud" and bool(req.get("max_sentences"))
 
 
 def _split_context(injections):
@@ -2383,7 +2459,7 @@ class Prompter:
                 notes = f"{notes}\n\n{extra}" if notes else extra
             else:
                 messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
-        if notes and _ASKS_ABOUT_SELF.search(latest_user_text or ""):
+        if notes and _about_you(latest_user_text):
             notes = f"{notes}\n{_TOLD_OR_NOT}"
         if notes:
             at = len(messages) - 1 if messages[-1]["role"] == "user" else len(messages)
@@ -2627,7 +2703,8 @@ class Prompter:
         key), offer Claude Code or answer locally instead of failing the turn.
         tools_ok: the screen-look tool may be offered (not on the follow-up call).
         slip_retry: a reply written as the user ("Hey Lumi, ...") is held back and
-        asked for once more (not on that second call)."""
+        asked for once more (not on that second call). An old answer word for word may be
+        asked for again twice (req["tries"])."""
         model, label, think_flag = req["model"], req["label"], req["think"]
         keep_alive, messages, options = req["keep_alive"], req["messages"], req["options"]
         reply_cap = req["reply_cap"]
@@ -2640,7 +2717,9 @@ class Prompter:
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
         stream.check_slip = stream.check_slip and slip_retry
         stream.check_stale = slip_retry
+        stream.check_repeat = req.get("tries", 0) < 2
         stream.known = _given(latest_user_text, messages)
+        stream.held = (messages, latest_user_text) if _small_talk(req) else None
 
         def _call():
             kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
@@ -2713,7 +2792,7 @@ class Prompter:
         if stream.stopped:
             # The reply is what she said, up to the sentence limit.
             return _finish_reply(stream.spoken) or "..."
-        return _finish_reply(resp.content, truncated) or "..."
+        return _finish_reply(stream.text if stream.trimmed else resp.content, truncated) or "..."
 
     async def _ask_again(self, req, stream, latest_user_text, tier, tools_ok=False):
         """The draft was written as the user, repeated an old answer or went back to a dropped
@@ -2730,7 +2809,7 @@ class Prompter:
             from modules import reply_check
             print(f"{GRAY}[Chat] Draft held back ({stream.stale}); asking again.{RESET}")
             messages = reply_check.ask_again(messages, stream.stale, stream.text, host)
-        return await self._run_chat_request(dict(req, messages=messages), latest_user_text, tier,
+        return await self._run_chat_request(dict(req, messages=messages, tries=req.get("tries", 0) + 1), latest_user_text, tier,
                                             recover=False, tools_ok=tools_ok, slip_retry=False)
 
     async def _offer_claude_code(self, text, reason, tier, lead=None):
@@ -2806,6 +2885,8 @@ class Prompter:
               f"{'finished' if run.finished else f'{len(prefix)} chars in'})...{RESET}")
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
         stream.known = _given(final_text, _with_final_text(req, final_text)["messages"])
+        stream.held = ((_with_final_text(req, final_text)["messages"], final_text)
+                       if _small_talk(req) else None)
         if prefix:
             stream.feed(prefix)
         if run.finished or stream.stopped:
@@ -2813,7 +2894,7 @@ class Prompter:
             if stream.role_slip or stream.stale:
                 return await self._ask_again(_with_final_text(req, final_text), stream, final_text, req["tier"])
             self._live_stream = stream
-            return _finish_reply(stream.spoken if stream.stopped else prefix, run.truncated) or "..."
+            return _finish_reply(stream.spoken if stream.stopped else stream.text if stream.trimmed else prefix, run.truncated) or "..."
         messages = _with_final_text(req, final_text)["messages"]
         if prefix:
             messages.append({"role": "assistant", "content": prefix})
@@ -2837,7 +2918,7 @@ class Prompter:
         self._live_stream = stream
         if stream.stopped:
             return _finish_reply(stream.spoken) or "..."
-        return _finish_reply(prefix + (resp.content or ""), truncated) or "..."
+        return _finish_reply(stream.text if stream.trimmed else prefix + (resp.content or ""), truncated) or "..."
 
     async def _dispatch_game_command(self, order, game="minecraft"):
         """The dispatch_game_command tool: hand the order to the game agent
