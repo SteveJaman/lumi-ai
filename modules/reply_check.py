@@ -1,7 +1,8 @@
-"""Two things a small local model gets wrong in a long chat, checked in code (v1.10.1).
+"""Three things a small local model gets wrong in a long chat, checked in code (v1.10.1).
 
 - It says an earlier answer again, word for word, to a different question.
 - It keeps bringing up a subject you asked it to drop ("forget about the cake").
+- Asked about your own life ("what did I have for lunch?"), it makes an answer up (`made_up`).
 
 `stale(text, history)` reads the start of a reply before anything is shown or spoken and says why
 it can't stand ("repeat" or "dropped"); the prompter then asks once more (`_SpokenStream`,
@@ -113,7 +114,33 @@ def stale(text: str, history: List[Dict[str, Any]], speaker: str = "") -> str:
     return ""
 
 
+_CLAIMS = re.compile(r"\b(?:you(?:'d| had| ate| got| went| were| wore| left| put| took| bought| made| parked| watched| played| drank| grabbed| "
+                     r"skipped| slept| woke| met| saw| finished| ordered)|your\b[^.?!]{0,30}?\b(?:is|was|are|were))\b", re.I)
+_OWNS_UP = re.compile(r"n't\b|\b(?:not|never|no idea|no clue|nobody|dunno|tell me|unless|guess|guessing|beats me|how would|ask|probably|maybe|might|wherever|whatever)\b|\?", re.I)
+# only facts she can't have worked out: not "what is my function returning?", "what are my chances?", "what did I do wrong?"
+_A_FACT = re.compile(r"\b(?:did i|have i|was i)\b(?! (?:just |even )?(?:do(?:ing)? (?:wrong|to deserve)|say|ask|miss|mess|forget|deserve))|"
+                     r"\bmy (?:[a-z']+ ){0,2}(?:name|blood type|birthday|favou?rite|mom|dad|mother|father|sister|brother|dog|cat|address|number|"
+                     r"size|password|appointment|flight|grade|rent|car|job|hometown|keys|wallet|phone|allerg(?:y|ies)|exam|meeting|shift)\b", re.I)
+_NTH = re.compile(r"\b(\d+)(?:st|nd|rd|th)\b", re.I)
+_PLAIN = set("with from that this your yours you're have just some then than they them were what when where which today yesterday "
+             "tonight said you'd you've probably maybe like good well really still also into about there here been very same thing name time".split())
+
+
+def made_up(text: str, question: str, known: str) -> bool:
+    """She states something about your own life and hardly a word of it is in what she was given (known:
+    everything this turn's model call holds)."""
+    text, known = (_NTH.sub(r"\1", str(t or "").replace("\u2019", "'")) for t in (_TAG.sub(" ", str(text or "")), known))
+    if not _CLAIMS.search(text) or _OWNS_UP.search(text) or not _A_FACT.search(question):
+        return False
+    asked, told = {_stem(w) for w in words(question)}, {_stem(w) for w in words(known)}
+    said = [w for w in (_stem(x) for x in words(re.split(r"[,;.!]\s", text.strip())[0])) if (len(w) > 3 or w.isdigit()) and w not in _PLAIN and w not in asked]
+    starts = {w[:4] for w in told if len(w) > 4}                             # "visit" for "visiting"
+    return bool(said) and 3 * sum(w in told or len(w) > 4 and w[:4] in starts for w in said) < len(said)
+
+
 ASK = {
+    "made_up": ("{host} never told you that: it's nowhere in your memories or this conversation. Say in your own way that you "
+                "don't know, and name nothing you'd only be guessing at."),
     "repeat": ("You already gave that exact answer to an earlier message. Answer what {host} said just now, "
                "in new words."),
     "dropped": "That subject is closed. Answer what {host} said just now with something else entirely.",
@@ -126,4 +153,8 @@ def ask_again(messages: List[Dict[str, Any]], why: str, draft: str, host: str) -
     start = words(draft)[:MIN_WORDS]
     kept = [m for m in messages if not (m.get("role") == "assistant" and len(start) >= MIN_WORDS
                                         and words(m.get("content"))[:len(start)] == start)]
+    if why == "made_up":                  # said in the question itself: as a note alone she made up another answer
+        at = next((i for i in range(len(kept) - 1, -1, -1) if kept[i].get("role") == "user"), None)
+        if at is not None and isinstance(kept[at].get("content"), str):
+            kept[at] = {**kept[at], "content": f"{kept[at]['content']} (I never told you this, so you can't know. No guesses.)"}
     return kept + [{"role": "system", "content": ASK[why].format(host=host)}]

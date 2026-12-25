@@ -472,3 +472,24 @@ def test_no_speculative_drafts_in_gaming_mode(monkeypatch):
     assert speculative.enabled()
     monkeypatch.setattr(constants, "GAMING_MODE", True, raising=False)
     assert not speculative.enabled()
+
+
+@pytest.mark.parametrize("hers, heard, yours, headphones", [
+    ("I think the rain sounds nice tonight.", "I think the new game is better", "I think the new game is better", False),
+    ("Do you want to hear a song?", "Do you want to play Minecraft", "Do you want to play Minecraft", True),
+    ("I like walking in the rain", "I like walking in the rain No. I really hate it", "No. I really hate it", False),
+    ("I like walking in the rain.", "I like walking in the rain. Why?", "Why?", False),
+    ("The rain would not stop all night.", "The rain would not stop all night. Stop.", "Stop.", False),
+])
+def test_your_own_opening_words_are_kept(hers, heard, yours, headphones):
+    from types import SimpleNamespace
+    from modules.mic_input import MicInput
+    mic = MicInput.__new__(MicInput)
+    mic.signals = SimpleNamespace(tts_instance=SimpleNamespace(recent_spoken=[(time.time(), hers)]))
+    mic.barge, mic.echo = duplex.BargeIn(), duplex.EchoGuard()
+    for _ in range(6):
+        mic.echo.observe(4 if headphones else 400, 3000, user_active=False)
+    assert mic.echo.silent() is headphones
+    mic.barge.arm("speaking")
+    mic.barge.confirmed, mic.barge.voiced_ms = True, 1300
+    assert mic._your_words(heard).strip(". ") == yours.strip(". ")

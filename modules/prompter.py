@@ -745,7 +745,9 @@ class _SpokenStream:
         self.sentences = 0
         self.stopped = False
         # A barge-in (TTS.interrupt bumps speech_epoch) stops the reply too.
-        self.epoch = getattr(prompter.signals, "speech_epoch", 0)
+        # Counted from the turn, not from here: a second try after your Stop must not start afresh.
+        turn = getattr(prompter, "_turn_epoch", None)
+        self.epoch = getattr(prompter.signals, "speech_epoch", 0) if turn is None else turn
         self.interrupted = False
         # <thought>...</thought> blocks are taken out before anything is spoken (stage_directions.py).
         # Emotion tags are left to _extract_and_apply_emotions, which reads the whole reply.
@@ -756,6 +758,7 @@ class _SpokenStream:
         self.role_slip = False
         self.check_stale = True      # an old answer again, or a subject you dropped (modules/reply_check.py)
         self.stale = ""
+        self.known = None            # what this call was given, when you asked about your own life (see _given)
 
     def _unfit(self, start):
         """The first words of the reply, before anything is said or shown: is this one to ask again?"""
@@ -766,6 +769,8 @@ class _SpokenStream:
         elif self.check_stale:
             from modules import personas, reply_check
             self.stale = reply_check.stale(start, self.prompter.signals.history, personas.reply_speaker())
+            if not self.stale and self.known and reply_check.made_up(start, *self.known):
+                self.stale = "made_up"
         return bool(self.role_slip or self.stale)
 
     @property
@@ -928,6 +933,14 @@ _ASKS_ABOUT_SELF = re.compile(r"\b(?:what|where|when|which)\b[^.?!]{0,30}?\b(?:d
                               r"|\b(?:what|where|when)(?:[\u2019']?s| is| are)(?: the [^.?!]{1,30}?)? my\b", re.I)
 _TOLD_OR_NOT = ("[This question is about their own life. Answer only from your memories above or this conversation. If it "
                 "isn't there, say you don't know; never guess or make it up.]")
+
+
+def _given(question, messages):
+    """(question, all the text this call holds) when the question is about your own life, else None."""
+    if not _ASKS_ABOUT_SELF.search(question or ""):
+        return None
+    held = [m["content"].replace(_TOLD_OR_NOT, "") for m in messages if isinstance(m.get("content"), str)]
+    return question, "\n".join(held)
 
 
 def _split_context(injections):
@@ -2546,6 +2559,8 @@ class Prompter:
                 # An assigned monologue under three sentences: ask once more for the rest.
                 more = await asyncio.get_running_loop().run_in_executor(
                     None, duo.expand_reply, self.signals, req["model"], reply)
+                if _cut_off(self):                  # stopped while the rest was being written
+                    return reply
                 reply = f"{reply} {more}".strip() if more else reply
             room_manager.ROOM.note_main_reply(reply, long_ask)
         if order:
@@ -2625,6 +2640,7 @@ class Prompter:
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
         stream.check_slip = stream.check_slip and slip_retry
         stream.check_stale = slip_retry
+        stream.known = _given(latest_user_text, messages)
 
         def _call():
             kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
@@ -2702,6 +2718,8 @@ class Prompter:
     async def _ask_again(self, req, stream, latest_user_text, tier, tools_ok=False):
         """The draft was written as the user, repeated an old answer or went back to a dropped
         subject. Nothing of it was said or shown; ask once more, with a note saying what was wrong."""
+        if _cut_off(self):
+            return "..."
         host, messages = _host_name(), list(req["messages"])
         if stream.role_slip:
             print(f"{GRAY}[Chat] Reply was written as {host}; asking again.{RESET}")
@@ -2787,6 +2805,7 @@ class Prompter:
         print(f"{GRAY}Thinking (conversational, {req['label']}, speculative "
               f"{'finished' if run.finished else f'{len(prefix)} chars in'})...{RESET}")
         stream = _SpokenStream(self, max_sentences=req["max_sentences"])
+        stream.known = _given(final_text, _with_final_text(req, final_text)["messages"])
         if prefix:
             stream.feed(prefix)
         if run.finished or stream.stopped:

@@ -58,6 +58,11 @@ is 2.1.302), with throwaway conversations on 2026-12-24.
 | Ordinary chats (not Codex or Claude Code) | Not on this PC, not supported | Not on this PC, not supported |
 | Approvals asked in the desktop app | Answer them there | Answer them there |
 
+Run again on 2026-12-25 for 1.10.1: Codex stream, Stop, send next, Steer, picking the conversation up again and the same
+message ID twice all worked, and a second writer was refused. An open Claude session was followed live (a change showed
+0.08 s after it was written) and Lumi couldn't write into it. A Claude conversation of Lumi's own still isn't tested: the
+`claude` command is signed out on this PC, and Lumi says so.
+
 Sleep and wake of the PC were not tested; the page reconnects when it hears nothing for 35 seconds.
 
 ## Phone

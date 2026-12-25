@@ -11,6 +11,11 @@ A quality update. Lumi and Lux listen better, and the app is easier to use on a 
   `!duo off` and `!duo on` do the same. "Can you two be quiet" is understood too.
 - **Fewer idle remarks.** She doesn't say the same one twice, and stops after two you didn't answer.
 - When a subject runs out they pick a different one, not the one they just finished.
+- **A talk no longer goes silent for minutes** or ends early when she has nothing to add. They move on to something else.
+- Fewer earlier points made again in new words, and fewer claims that the other one said or did something nobody said.
+- Asked about your own day, a made-up answer is often caught and asked for again.
+- **Talking over her on speakers works better.** What you say is kept without her words.
+- Stopping a reply ends all of it, including a follow-up from the other sister.
 
 ## The app
 
@@ -23,6 +28,9 @@ A quality update. Lumi and Lux listen better, and the app is easier to use on a 
 
 ## Fixed
 
+- The Island's Claude tab showed an error instead of an answer.
+- The wake-up ending keeps Lumi's tablet in view the whole way.
+- A stressed word written between asterisks could be cut from a line.
 - Streamed replies were saved to the chat archive twice, once half-written. Old half copies are hidden, not deleted.
 - The sisters could start a new line while Lumi was shutting down.
 
@@ -32,10 +40,12 @@ A quality update. Lumi and Lux listen better, and the app is easier to use on a 
 
 ## Known limitations
 
-- She can still repeat herself in other words, and a small local model still makes up small details about her day.
+- Repeats and invented details are fewer, not gone. A small local model can still say a point again in other words or make
+  up small details.
+- With very loud speakers a short "wait, stop" can still be missed. A thought said in two halves can still arrive as two
+  messages. Headphones help with the first.
 - Christmas is the only finished seasonal look. The others are planned dates without art, so they don't show. The wake-up
   screen has no seasonal version.
-- During the wake-up ending, Lumi's tablet isn't in view once they fall.
 - More: [known limitations](../known-limitations.md).
 
 ## How it was checked

@@ -49,8 +49,22 @@ message, so they pick up again afterwards instead of starting over.
 Before a line is spoken, code checks it: a phrase borrowed from her sister, her own words again (against the last 160
 lines), a question tossed straight back, a made-up memory, a sentence that trails off, "You're right" for the third time.
 Each problem is sent back once with what to change. Her rejected draft isn't shown to her again, since she'd write the same
-one. If that fails, the good part is kept or she says nothing. Words used too often lately are listed as worn out. Nine
-empty tries in a row end the talk.
+one. If that fails, the good part is kept or she says nothing. Words used too often lately are listed as worn out.
+
+**The same point in other words** (`duo.same_point`). The line's meaning is compared (`nomic-embed-text`, cosine 0.79 or
+more) with her own earlier lines in this talk and her sister's, except the last two lines, which she is answering. Lines
+under six words are skipped, and so are lines aimed at you or going back to something on purpose. She is asked to move on
+from the point; if the new line makes it again, she says nothing. Without the embedding model the check is skipped (and
+tried again after 5 minutes). `LUMI_DUO_MEANING=0` turns it off.
+
+**Claims about her sister** (`duo.claims_about_her`). A statement such as "you've lost that bet twice" or "when you tried
+to..." needs at least about half of its words to have come up already in the talk or the last 30 chat messages. Memories
+are not searched for this. Questions, what-ifs and guesses pass. Otherwise she is asked to say it without inventing the
+past, and a sentence that still does is cut.
+
+**When a talk runs dry.** In a talk you asked for (`!duo <topic>` or Pick a topic), two empty tries in a row change the
+subject. After nine, they take a 20 s break and start another one; four such breaks with no line in between end the talk.
+A talk they started themselves just ends after an empty try or two. An event nobody had a line for is let go.
 
 Two more checks came from a real evening's chat (v1.10.1, `modules/reply_check.py`), and hold for Lumi's and Lux's own
 answers to you as well as for the lines between them:

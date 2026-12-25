@@ -76,7 +76,7 @@ export function tossed(x) {
   const p = (x - .8) / .5;
   if (p <= 0) return null;
   if (p < 1) return { x: 250 * (1 - p), y: 260 - 385 * p - 900 * p * (1 - p) * 1.35, tilt: -.5 - 5.72 * (1 - p) + .44 * p, squash: 0 };
-  let tilt = -.06 + .16 * exp(-(x - 1.3) * 9) * cos((x - 1.3) * 26), lift = 0;
+  let tilt = -.06 + .16 * exp(-(x - 1.3) * 9) * sin((x - 1.3) * 26), lift = 0;
   HEAVES.forEach((at, i) => { const push = bump(x, at + .06, .13, .24); tilt += (i % 2 ? -1 : 1) * .1 * push; lift += 26 * push; });
   return { x: 0, y: -125 - lift, tilt: tilt + .012 * sin(x * 67) * ease((x - 1.7) / .2), squash: .09 * exp(-(x - 1.3) * 16) };
 }

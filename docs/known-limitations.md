@@ -38,8 +38,9 @@ Everything else here is architectural.
   same time inside one model; the pipeline is still listen, think, speak,
   with the overlaps handled by rules (modules/duplex.py). The echo guard is
   suppression, not acoustic echo cancellation. Since v1.0.1 it also checks
-  the mic against her playback, which helps with loud speakers, but talking
-  quietly over her may still not register. Headphones avoid it. Barge-in
+  the mic against her playback, which helps with loud speakers. What you say
+  over her is kept without her words, but with very loud speakers a short
+  "wait, stop" can still be missed: the recogniser only hears her. Headphones avoid it. Barge-in
   needs 1.2 s of sustained speech (or "wait" / "stop"), so a one-word
   "what?" over her no longer stops her.
 
@@ -240,7 +241,9 @@ Everything else here is architectural.
 
 * **What the v1.10.1 checks don't catch:** a reply that says the same thing in other words, and a dropped subject
   under another name ("dessert" for "cake"). She is asked again once, so a second bad answer in a row is said.
-  Small local models also invent small facts about their day.
+  A made-up answer to a question about your own life ("what did I have for lunch?") is asked again when hardly a word of it
+  is in what she was given; one that borrows a few real words passes. Small local models also invent small facts about
+  their own day, and in Duo an earlier point in new words is caught by closeness in meaning, which misses some.
 
 * **Model pickiness on tool call format.** Small models occasionally
   emit tool calls as prose, as bracketed pseudo-calls, or as malformed

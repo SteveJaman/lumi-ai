@@ -200,3 +200,53 @@ def test_two_unanswered_lines_and_she_waits():
 def test_more_ways_to_ask_for_quiet(said, quiet):
     from modules.room_manager import wants_quiet
     assert wants_quiet(said) is quiet
+
+
+NOTES = "Lumi remembers these relevant details:\n- Sam ate leftover pizza at noon.\n- Sam's sister is called Ann."
+
+
+@pytest.mark.parametrize("line, question, bad", [
+    ("[indifferent] You had a rice bowl with spicy bulgogi and some roasted veggies.", "what did I have for lunch today?", True),
+    ("Your blood type is O negative, obviously.", "what's my blood type?", True),
+    ("You had that leftover pizza, cold.", "what did I have for lunch today?", False),          # she was told
+    ("Your sister is Ann.", "what's my sister's name?", False),
+    ("You had something, I guess. No idea what.", "what did I have for lunch today?", False),   # owns up
+    ("You didn't tell me, so how would I know?", "what did I have for lunch today?", False),
+    ("Your guess is as good as mine.", "what did I have for lunch today?", False),
+    ("Your favorite is pizza, you've said it often enough.", "what is my favorite food?", False),   # only the claim counts
+    ("Your chances are slim.", "what are my chances?", False),                                  # her opinion
+    ("Your best move is knight to f3.", "what is my best move here?", False),
+    ("Beats me, I was asleep on the keyboard.", "what did I have for lunch today?", False),
+])
+def test_a_made_up_answer_about_your_life_is_asked_again(line, question, bad):
+    assert reply_check.made_up(line, question, NOTES) is bad
+
+
+def test_only_questions_about_your_own_life_are_checked():
+    from modules import prompter
+    msgs = [{"role": "system", "content": NOTES}, {"role": "user", "content": "what did I have for lunch today?"}]
+    q, held = prompter._given("what did I have for lunch today?", msgs)
+    assert "pizza" in held and prompter._given("what should we have for lunch?", msgs) is None
+    again = reply_check.ask_again(msgs, "made_up", "You had soup.", "Sam")
+    assert "nowhere in your memories" in again[-1]["content"] and "never told you this" in again[-2]["content"]
+    assert msgs[-1]["content"] == "what did I have for lunch today?"            # the chat itself is untouched
+
+
+def test_after_stop_a_second_try_writes_nothing(monkeypatch):
+    from modules import prompter as P
+    sig = SimpleNamespace(speech_epoch=0, history=[{"role": "user", "content": "what did I have for lunch?"}])
+    p = object.__new__(P.Prompter)
+    p.signals, p._turn_epoch, p.modules = sig, 0, []
+    p._push_to_tts = lambda s: None
+    calls = []
+
+    def chat(model, messages, **kw):
+        calls.append(1)
+        kw["on_text"]("You had a tuna sandwich.")
+        sig.speech_epoch += 1                                       # Stop, just as it finishes
+        return SimpleNamespace(content="You had a tuna sandwich.", tool_calls=[], raw={}, provider="x", model="x", latency_ms=1)
+    monkeypatch.setattr(P, "chat_sync", chat)
+    req = dict(model="m", label="local", think=False, keep_alive="1", options={}, reply_cap=100, max_sentences=None, tier=None,
+               messages=[{"role": "system", "content": "persona"}, {"role": "user", "content": "what did I have for lunch?"}])
+    asyncio.run(p._run_chat_request(req, "what did I have for lunch?", None))
+    assert len(calls) == 1 and len(sig.history) == 1

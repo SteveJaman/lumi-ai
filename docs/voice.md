@@ -4,6 +4,22 @@ Lumi listens through the local mic (RealtimeSTT with Whisper tiny on the CPU), s
 Fish Audio, and lets you talk over her (barge-in, see `modules/duplex.py`). This page covers the
 voice features added in v1.3. Push to talk in the web app is unchanged by all of them.
 
+## Talking over her
+
+Headphones work best. On speakers the mic hears her too, and one recording can hold the end of her line and then your
+words. Her words are cut from the front (`duplex.without_her`) and yours are sent. Her line alone doesn't stop her, and
+neither does a "Yeah". Stopping a reply ends the whole reply and any Duo line that would have followed.
+
+Tested with synthetic voices through the real mic path, recogniser and echo guard. Nothing was played aloud and nobody
+listened. With no echo and with moderate echo, all six situations tried came out right. "Wait, stop" cut her off after
+0.74 s without echo and 2.1 s with it. A whole sentence cut her off after about 1.5 to 1.75 s.
+
+Limits:
+
+* With very loud speakers a short "wait, stop" can still be missed.
+* A thought spoken in two halves can still arrive as two messages.
+* Her words are removed by matching text, so a badly misheard recording may keep some of hers or lose some of yours.
+
 ## Wake word
 
 Off by default. Set `LUMI_WAKE_WORD=1` and the mic only passes speech to Lumi while she is

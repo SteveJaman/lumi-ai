@@ -201,7 +201,8 @@ class MicInput(Module):
         if getattr(constants, "SMART_TURN_ENABLED", False) and self.recorder is not None:
             self.recorder.post_speech_silence_duration = duplex.end_of_turn_silence(text)
         barge = getattr(self, "barge", None)
-        recent = self._recent_spoken() if barge is not None and barge.pending else []
+        echo = getattr(self, "echo", None)
+        recent = self._recent_spoken() if barge is not None and barge.pending and not (echo and echo.silent()) else []
         if barge is not None and barge.on_partial(duplex.without_her(text, recent) if recent else text,
                                                   bool(recent) and duplex.only_her(text, recent)):
             turn_log.log("barge_confirm", self.signals, by="partial", voiced_ms=barge.voiced_ms, text=text)
@@ -398,11 +399,16 @@ class MicInput(Module):
         """You talked over her and the mic heard both (speakers, no headphones): only your part. The
         transcript stays as it is when it doesn't start with her words or what's left is too little to be you."""
         barge = getattr(self, "barge", None)
-        if barge is None or not barge.pending:
+        echo = getattr(self, "echo", None)
+        if barge is None or not barge.pending or (echo is not None and echo.silent()):
             return text
-        rest = duplex.without_her(text, self._recent_spoken())
+        recent = self._recent_spoken()
+        rest = duplex.without_her(text, recent)
         n = len(rest.split())
-        yours = (n >= 2 or duplex.has_interrupt_word(rest)) if barge.confirmed else (n >= 3 and barge.voiced_ms >= 300)
+        yours = (n >= 2 or duplex.has_interrupt_word(rest)) if barge.confirmed else (
+            n >= 3 and barge.voiced_ms >= 300 or n <= 2 and duplex.has_strong_interrupt(rest))
+        if barge.confirmed and n == 1 and duplex.new_word(rest, recent) and text[:-len(rest)].rstrip()[-1:] in tuple(".!?…"):             # "...in the rain. Why?"
+            yours = True
         if rest == text or not yours:
             return text
         turn_log.log("her_part_removed", self.signals, text=rest)

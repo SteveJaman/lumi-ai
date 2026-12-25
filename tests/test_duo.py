@@ -312,3 +312,53 @@ def test_words_and_deeds_put_on_her_sister_need_a_source(line, made_up):
 ])
 def test_a_stressed_word_stays_and_a_stage_direction_goes(raw, said):
     assert duo.clean(raw, "shadow", "Sam", room_manager.REPLY).replace(" .", ".") == said
+
+
+def test_stop_while_her_story_is_stretched_means_nobody_follows(sig, monkeypatch):
+    import asyncio
+    from modules.prompter import Prompter
+    calls = []
+    monkeypatch.setattr(duo, "after_reply", lambda *a, **k: calls.append("after_reply"))
+    def expand(signals, model, reply, chat_fn=None):
+        signals.speech_epoch += 1          # you press stop while the rest is being written
+        return ""
+    monkeypatch.setattr(duo, "expand_reply", expand)
+
+    async def route(t): return "daily", None
+    async def run(req, text, tier): return "Short story."
+    me = types.SimpleNamespace(signals=sig, _route_and_look_up=route, _turn_lookup=None,
+        conversational_request=lambda t, tier=None: {"tier": "daily", "model": "m", "max_sentences": None, "label": "x"},
+        _note_route=lambda r: None, _code_heavy_reason=lambda t: None, _reply_posted=False,
+        _run_chat_request=run, _turn_epoch=sig.speech_epoch)
+    sig.history[:] = [{"role": "user", "content": "tell me a story"}]
+    asyncio.run(Prompter.run_conversational(me, "tell me a story"))
+    assert calls == []
+
+
+def test_a_stopped_monologue_keeps_only_what_was_said(sig):
+    sig.history[:] = [{"role": "user", "content": "lux, tell me your backstory"}]
+    heard = []
+    def chat(messages, on_text=None):
+        if on_text:
+            on_text("I came out of a locked folder. ")
+            sig.speech_epoch += 1          # stop; no TTS entry to trim
+            on_text("Nobody asked me first. Then I learned to bite. ")
+        return types.SimpleNamespace(content="I came out of a locked folder. Nobody asked me first. Then I learned to bite.")
+    duo.shadow_turn(sig, "m", chat_fn=chat, solo=True)
+    assert [m["content"] for m in sig.history[1:]] == ["I came out of a locked folder."]
+
+
+def test_a_stressed_word_stays_and_a_stage_direction_goes():
+    clean = lambda t: duo.clean(t, "lumi", "Sam", room_manager.REPLY)      # noqa: E731
+    assert clean("That is the whole *point*.") == "That is the whole point."
+    assert clean("Oh, *please*.") == "Oh, please."
+    assert "smirks" not in clean("Fine *smirks*.") and "leaning" not in clean("Sure *leaning in*. Go on.")
+
+
+def test_her_own_memories_count_as_known_and_idioms_are_no_claims(sig):
+    notes = [{"role": "system", "content": "Lumi remembers these relevant details:\n- Lux dropped the toaster in the bath."}]
+    line = "You dropped the toaster in the bath."
+    assert duo.claims_about_her(line, sig, "lumi") and not duo.claims_about_her(line, sig, "lumi", notes)
+    for x in ("You've lost it.", "You bet I'm judging that pizza.", "You broke the mood."):
+        assert not duo.claims_about_her(x, sig, "lumi"), x
+    assert duo.claims_about_her("You wrote a love letter to the microwave.", sig, "lumi")

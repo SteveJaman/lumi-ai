@@ -36,6 +36,16 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - The sisters starting a new line while Lumi shuts down.
 - Changing the subject to the one they had just finished, and a stray ":" at the start of a line.
 - "Stop talking to each other", "can you two be quiet" and similar now count as asking for quiet.
+- A talk going silent for minutes, or ending early, after many rejected lines in a row or an event she had nothing to say
+  about. It now takes a short break and picks another subject.
+- Fewer earlier points made again in new words, and fewer claims that her sister said or did something nobody said
+  (`modules/duo.py`).
+- Made-up answers to questions about your own life are often caught and asked for once more (`modules/reply_check.py`).
+- On speakers, words you said over her were dropped as her own voice, and her echo could stop her.
+- Stopping a reply now ends all of it, including any follow-up Duo line.
+- A stressed word between asterisks is no longer cut from a Duo line.
+- The Island's Claude tab showed an error instead of an answer.
+- The wake-up ending keeps Lumi's tablet in view the whole way.
 - The wake-up screen lets go of its pictures once the app is open, and says in plain words when Lumi doesn't answer.
 - Accessibility: every page has a heading, every field and icon button a name; status colours are readable in light themes;
   small buttons are at least 40 px tall on phones and links 24 px with a mouse; the memory search and the job form fit a phone.

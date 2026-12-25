@@ -159,6 +159,7 @@ class EchoGuard:
 
     def __init__(self):
         self.gain = 0.0
+        self.heard = 0                 # chunks measured while she played
         self._lock = threading.Lock()
         self._mic: Deque[Tuple[float, float]] = deque(maxlen=128)
 
@@ -192,12 +193,17 @@ class EchoGuard:
             return
         ratio = mic_rms / play_rms
         with self._lock:
+            self.heard += 1
             if self.gain == 0.0:
                 self.gain = ratio
             elif ratio < self.gain:
                 self.gain = 0.7 * self.gain + 0.3 * ratio       # quiet room: drop fast
             elif ratio < self.gain * 3:
                 self.gain = 0.97 * self.gain + 0.03 * ratio     # louder: rise slowly, ignore spikes
+
+    def silent(self) -> bool:
+        """Headphones: the mic doesn't hear her, so everything in a transcript is yours."""
+        return self.heard >= 5 and self.gain < 0.02
 
     def threshold(self, play_rms: float) -> float:
         if not _cfg("ECHO_GUARD_ENABLED", True) or play_rms <= 0:
@@ -277,21 +283,34 @@ def without_her(transcript: str, recent: Iterable[Tuple[float, str]], now: Optio
             continue
         end = i + n
     cut = owner[end - 1][1].end() if end else 0
-    if end < 3 and not (end == 2 and transcript[cut - 1] in ".!?…"):
+    if end < 4 and not (end >= 2 and transcript[cut - 1] in ".!?…"):       # "I think the..." may open your sentence too
         return transcript
     rest = transcript[cut:].lstrip(" ,.;:!?-…")
     if len(_words(rest)) < 2:
         rest = _your_stop(transcript[:cut], hers) or rest       # "...every single night. Stop. In the rain."
     stub = re.match(r"((?:[\w']+ ){0,1}[\w']+)[.!?…]+\s+(?=\S+ \S+ \S)", rest)     # "...every day. I think we" -> her last word, misheard
-    if transcript[cut - 1] not in ".!?…" and stub and not has_interrupt_word(stub.group(1)):
+    if transcript[cut - 1] not in ".!?…" and stub and not has_interrupt_word(stub.group(1)) and not _YES_NO.search(stub.group(1)):
         rest = rest[stub.end():]
     return rest
 
 
 def _your_stop(transcript: str, hers: Iterable[str]) -> str:
-    """A "stop" or "wait" in the middle of her line that she never said: you, talking over her."""
-    m = next((m for m in _STRONG.finditer(transcript or "") if f" {_plain(m.group(0))} " not in f" {' '.join(hers)} "), None)
-    return m.group(0) if m else ""
+    """A "stop" or "wait" heard more often than she said it: you, talking over her."""
+    said, heard = f" {'  '.join(hers)} ", f" {_plain(transcript).replace(' ', '  ')} "
+    for m in _STRONG.finditer(transcript or ""):
+        word = f" {_plain(m.group(0)).replace(' ', '  ')} "
+        if heard.count(word) > said.count(word):
+            return m.group(0)
+    return ""
+
+
+def new_word(word: str, recent: Iterable[Tuple[float, str]], now: Optional[float] = None) -> bool:
+    """One word after her line that isn't one of hers."""
+    hers = _her_words(recent, time.time() if now is None else now)
+    return bool(hers) and len(word) > 1 and all(_same(w) not in hers for w in _words(word))
+
+
+_YES_NO = re.compile(r"\b(?:no|nope|nah|not|never|yes|yeah|yep|sure|okay|ok)\b", re.I)
 
 
 def _plain(text: str) -> str:

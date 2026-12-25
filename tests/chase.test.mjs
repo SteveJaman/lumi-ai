@@ -110,3 +110,4 @@ for (const [W, H] of [[1600, 900], [390, 844]]) {
 }
 assert.equal(tossed(.8), null);
 for (let x = .82, last = tossed(.81); x < SLAM_S; x += 1 / 60) { const now = tossed(x); assert.ok(Math.hypot(now.x - last.x, now.y - last.y) < 90, `no jump at ${x.toFixed(2)}`); last = now; }
+for (let x = .82, last = tossed(.819); x < SLAM_S; x += .001) { const now = tossed(x); assert.ok(Math.abs(now.tilt - last.tilt) < .04, `no snap of its tilt at ${x.toFixed(3)}`); last = now; }

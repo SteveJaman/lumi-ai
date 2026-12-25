@@ -386,14 +386,14 @@ def _brackets(t: str) -> str:
     return re.sub(r"\[([^\]]*)\]", one, t)
 
 
-_STAGE = re.compile(r"^(?:\w+ly\s+)?(?:smirk|grin|laugh|sigh|pout|wink|roll|shrug|giggl|snort|cross|lean|look|glare|huff|paus|whisper|"
-                    r"mutter|smil|chuckl|gasp|groan|gestur|point|wave|tilt|raise|stare|blink|yawn|nod|flick|stick|throw|clap)", re.I)
+_STAGE = re.compile(r"^(?:\w+ly\s+)?(?:(?:smirk|grin|laugh|sigh|pout|wink|shrug|giggl|snort|huff|whisper|mutter|smil|chuckl|gasp|groan|gestur|yawn|nod)|"
+                    r"(?:roll|cross|lean|look|glar|paus|point|wav|tilt|rais|star|blink|flick|stick|throw|clap)(?:s|es|ed|ing)\b)", re.I)   # "the whole *point*" isn't one
 
 
 def _no_action(m) -> str:
     """"I'm *thriving*, and" stresses a word, so it stays; "Fine *smirks*." is a stage direction."""
     before, after = m.string[:m.start()].rstrip()[-1:], m.string[m.end():m.end() + 1]
-    stressed = m.group(1).isspace() and before.isalnum() and after and after in ",.!?…" and not _STAGE.match(m.group(2))
+    stressed = (m.group(1).isspace() and before.isalnum() or m.group(1).strip() == ",") and after and after in ",.!?…" and not _STAGE.match(m.group(2))
     return m.group(1) + (m.group(2) if stressed else "")
 
 
@@ -603,10 +603,16 @@ def _host_did(sentence: str) -> bool:
     return bool(re.search(rf"\b{h}(?:'s| is| was| has| had| did| always| never| often| probably| just| \w+ed)\b", sentence, re.I))
 
 
+def _notes(messages: list) -> str:
+    """The memories in this line's prompt."""
+    system = str(messages[0].get("content") or "") if messages else ""
+    at = system.find("remembers these relevant details")
+    return system[at:] if at >= 0 else ""
+
+
 def invented(line: str, signals, messages: list = ()) -> bool:
     """The line claims a past event, or something about you, that nothing she was given mentions."""
-    system = str(messages[0].get("content") or "") if messages else ""
-    notes = system[system.find("remembers these relevant details"):] if "remembers these relevant details" in system else ""
+    notes = _notes(messages)
     said = " ".join(str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]
                     if m.get("role") == "user")
     seen = perception.FIELD.prompt_block() if hasattr(perception, "FIELD") else ""
@@ -631,7 +637,7 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = (), t
     again = "" if phrase else repeats_self(line, signals, speaker) or director.SCENE.repeats(line, speaker)
     if again:
         return "repeat", f"You already said \"{again}\". Say something new, in different words, starting differently."
-    if invented(line, signals, messages) or claims_about_her(line, signals, speaker):
+    if invented(line, signals, messages) or claims_about_her(line, signals, speaker, messages):
         return "invented", ("That didn't happen: it's nowhere in your notes or this conversation. Say it again without "
                             "making anything up about the past or about what anyone did. An opinion, a guess you call "
                             "a guess, or a what-if is fine.")
@@ -653,7 +659,7 @@ def _problem(line: str, speaker: str, signals, turn: str, messages: list = (), t
     return "", ""
 
 
-def _salvage(kind: str, line: str, speaker: str, signals) -> str:
+def _salvage(kind: str, line: str, speaker: str, signals, messages: list = ()) -> str:
     """The same problem twice: keep the part that's fine, or say nothing."""
     if kind == "borrowed":
         return drop_borrowed(line, signals, speaker)
@@ -662,7 +668,7 @@ def _salvage(kind: str, line: str, speaker: str, signals) -> str:
                         and not director.SCENE.repeats(x, speaker)).strip()
     if kind == "invented":
         return " ".join(x for x in _split(line) if not _PAST.search(x) and not _host_did(x)
-                        and not claims_about_her(x, signals, speaker)).strip()
+                        and not claims_about_her(x, signals, speaker, messages)).strip()
     return "" if kind in ("trails", "copy", "dropped", "same") else line
 
 
@@ -697,7 +703,7 @@ def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable,
         if not kind:
             break
         if kind in tried or len(tried) >= MAX_REWRITES:
-            line = _salvage(kind, line, speaker, signals)
+            line = _salvage(kind, line, speaker, signals, messages)
             break
         tried.add(kind)
         print(f"\033[90m[Duo] {NAMES[speaker]} rewrites ({kind}): {line[:90]}\033[0m")
@@ -711,10 +717,10 @@ def _revise(line: str, speaker: str, signals, messages: list, chat_fn: Callable,
         if better and not _is_filler(better):
             line = better
         else:
-            line = _salvage(kind, line, speaker, signals)
+            line = _salvage(kind, line, speaker, signals, messages)
             break
     if line and len(director.SCENE.repeats(line, speaker).split()) > 2:      # what was kept can itself be an old line
-        line = _salvage("repeat", line, speaker, signals)
+        line = _salvage("repeat", line, speaker, signals, messages)
     return vary_opener(line, signals, host, speaker) if line else ""
 
 
@@ -734,17 +740,19 @@ def _plain(text: str) -> str:
 _CLAIMS = re.compile(
     r"\byou(?:['\u2019]re the one (?:who|that)(?:['\u2019]?s)?|['\u2019]ve| once| always| never| even| just| still| literally| already| actually| both)*\s+"
     r"(said|told|promised|swore|admitted|claimed|called|bet|paid|bought|stole|ate|broke|lost|won|cried|screamed|hid|"
-    r"forgot|spent|tried|made|threw|fell|ran|used to|\w{2,}ed)\b"
+    r"forgot|spent|tried|made|threw|fell|ran|used to|wrote|sang|drank|took|wore|kept|built|drew|(?:were|was|have been|had been) \w+ing|\w{2,}ed)\b"
+    r"|\bwe (?:\w+ly )?(spent|went|had|ate|made|tried|\w{2,}ed)\b|\bi saw you\b"
     r"|\bwhen (?:you|we|they|i) (?:\w+ly )?(said|told|got|went|had|were|was|tried|lost|won|broke|ate|made|ran|fell|\w{2,}ed)\b", re.I)
-_NOT_CLAIMS = re.compile(r"\b(?:if|unless|until|pretend|imagine|suppose|what if|bet|like|once|as soon as|maybe|probably)\s+(?:you|we)\b"
+_NOT_CLAIMS = re.compile(r"\byou(?:['\u2019]ve)?\s+(?:\w+ly\s+)?(?:lost (?:it|me)|made (?:that|it) \w+|called it|tried|broke the mood|ran out)\b|\byou bet\b"
+                         r"|\b(?:if|unless|until|pretend|imagine|suppose|what if|bet|like|once|as soon as|maybe|probably)\s+(?:you|we)\b"
                          r"|\b(?:would|could|should|might|may|will|can|did|do|does|don['\u2019]t|didn['\u2019]t|need|supposed|tired|scared|bored|excited|"
                          r"obsessed|worried|interested|convinced|allowed|doomed|cursed)\b", re.I)
 
 
-def claims_about_her(line: str, signals, speaker: str) -> bool:
-    """Something her sister is supposed to have said or done that nobody in this talk, or in her own memories, ever said."""
+def claims_about_her(line: str, signals, speaker: str, messages: list = ()) -> bool:
+    """Something her sister is supposed to have said or done that nobody in this talk, or in the memories she was given, ever said."""
     said = [t for _, t in director.SCENE.recent]
-    said += [str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]]
+    said += [str(m.get("content") or "") for m in list(getattr(signals, "history", []) or [])[-30:]] + [_notes(messages)]
     known = {_stem(w) for t in said for w in director.content_words(t)}
     for x in _split(line):
         if x.rstrip().endswith("?") or not _CLAIMS.search(x) or _NOT_CLAIMS.search(x):
@@ -1120,7 +1128,7 @@ def _monologue(signals, speaker, model, instruction, chat_fn, target, alive, mov
     kw = {"move": move} if move is not None else {}
     line = say(speaker, signals, model, instruction, chat_fn, turn=room_manager.MONOLOGUE,
                target=target, on_sentence=on_sentence, **kw)
-    if state["entry"] is not None and line and not state["entry"].get("interrupted"):
+    if state["entry"] is not None and line and alive() and not state["entry"].get("interrupted"):
         state["entry"]["content"] = line          # the cleaned whole, for the chat and history
     return line if state["entry"] is not None else ""
 
