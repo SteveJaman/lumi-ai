@@ -164,7 +164,7 @@ Do not disturb.
 
 ## The test suite
 
-The whole suite on v1.10.3, in a clean copy: 5,573 passed, 4 skipped (optional installs), 0 failed. v1.10.2 before it: 4,783 passed, 4 skipped.
+The whole suite on v1.10.3, in a clean copy: 5,574 passed, 4 skipped (optional installs), 0 failed. v1.10.2 before it: 4,783 passed, 4 skipped.
 
 ## Not tested, and known limits
 
