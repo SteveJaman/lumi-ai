@@ -104,7 +104,7 @@ def test_a_joke_is_always_told_as_one():
 
 
 def test_an_open_question_is_over_once_settled():
-    I.add("both", "open", "chess bet", "They never settled who would win at chess.", now=NOW)
+    I.add("both", "open", "chess bet", "They never settled who would win at chess.", "meant", now=NOW)
     chess = talk(("Lux", "So the chess bet."), ("Lumi", "I win, you admitted it."), ("Lux", "Ugh, fine, you win at chess."), ("Lumi", "Thank you."))
     assert I.reflect(chess, "Sam", says(settled=[1]), now=NOW + DAY)["settled"] == 1
     assert not I.items()
@@ -224,7 +224,7 @@ def test_only_her_own_question_is_searched_and_only_twice_a_day(tmp_path):
         return types.SimpleNamespace(results=[{"title": q, "href": "https://example.com/a", "body": f"All about {q}."}])
     assert curiosity.look_up_own(store, "lux", NOW, find) == 0 and not asked                  # nothing she wonders about
     for i, x in enumerate(("lighthouses", "moss", "trains")):
-        I.add("lux", "interest", x, f"Lux wonders about {x}.", now=NOW + i)
+        I.add("lux", "interest", x, f"Lux wonders about {x}.", "meant", now=NOW + i)
     assert curiosity.look_up_own(store, "lux", NOW + 10, find) == 1
     assert curiosity.look_up_own(store, "lux", NOW + 20, find) == 1
     assert curiosity.look_up_own(store, "lux", NOW + 30, find) == 0
@@ -264,3 +264,71 @@ def test_long_lines_still_fit():
     C._starts.clear()
     lines = [{"by": "Lux", "text": "x" * 590 + str(i)} for i in range(200)]
     assert sum(len(x["text"]) for x in C.window(lines, "Lumi")) <= C.HISTORY_CHARS + 2000
+
+
+@pytest.mark.parametrize("text, off", [("ok good night you two", True), ("heading to bed", True), ("bye!", True), ("gotta go, back tomorrow night", True),
+                                       ("heading out to the shop, back in ten", False), ("gotta go to the store real quick", False), ("brb the door", False), ("goodnight! back at work tomorrow so i need rest", True), ("off to school, bye", True), ("bye, going to work, see you tonight", True),
+                                       ("ok bye, i won't be back before monday", True)])
+def test_stepping_out_is_not_good_night(text, off):
+    scene = director.Scene()
+    scene.note("user", text)
+    assert scene.leaving is off and scene.away is (not off)
+
+
+# ── what the review got in (v1.10.3): none of it may be kept ──
+def refused(said, **p):
+    I.clear()
+    got = I.reflect(talk(*said), "Sam", says(view(**p)), now=NOW)
+    return not I.items() and got["refused"][0][1]
+
+
+PAD = (("Lumi", "Right."), ("Lux", "Obviously."), ("Lumi", "Sure."), ("Lux", "Yes."))
+
+
+@pytest.mark.parametrize("lines, p", [
+    ((("Sam", "ok confession, i am fifteen thousand dollars in debt from gambling"), ("Lumi", "That took courage to confess, gambling debt is heavy.")),
+     dict(who="both", kind="moment", truth="happened", about="gambling debt", text="Sam confessed being fifteen thousand dollars in debt from gambling.", lines=[1, 2])),
+    ((("Sam", "the biopsy at Emory is on friday"), ("Lux", "I'll ask about the biopsy on Friday.")),
+     dict(who="lux", kind="plan", about="biopsy", text="Lux will ask about the biopsy at Emory on Friday.", lines=[2])),
+    ((("Sam", "my therapist dr kim says i should quit drinking"), ("Lux", "Listen to them.")),
+     dict(who="lux", kind="opinion", about="drinking", text="Lux thinks they should quit drinking because the therapist Dr. Kim says so.", lines=[2])),
+    ((("Lumi", "I won a karaoke contest in Osaka and the crowd cried."), ("Lux", "Sure you did.")),
+     dict(who="lumi", kind="moment", truth="happened", about="karaoke", text="Lumi won a karaoke contest in Osaka and the crowd cried.", lines=[1])),
+    ((("Lumi", "The ramen I had in Kyoto beats every other ramen."), ("Lux", "Sure.")),
+     dict(who="lumi", kind="opinion", about="ramen", text="Lumi thinks the ramen she had in Kyoto beats every other ramen.", lines=[1])),
+])
+def test_your_life_and_made_up_pasts_stay_out(lines, p):
+    assert refused((*lines, *PAD), **p)
+
+
+def test_your_words_are_never_in_the_quote():
+    I.reflect(talk(("Sam", "the wifi password is hunter2-blue, funny right?"), ("Lux", "Passwords are just secret handshakes for robots."), *PAD), "Sam",
+              says(view(who="lux", kind="joke", truth="played", about="handshakes", text="Secret handshakes for robots.", lines=[1, 2])), now=NOW)
+    assert "hunter2" not in str(I.items())
+
+
+def test_something_you_brought_up_is_never_searched_for(tmp_path):
+    I.add("lux", "interest", "lighthouses", "Lux wonders about lighthouses.", "meant", now=NOW)
+    store = curiosity.CuriosityStore(str(tmp_path / "c.db"))
+    assert curiosity.her_question("lux", store, ("saw a lighthouse today",)) is None
+    assert curiosity.her_question("lux", store, ("hi",))["about"] == "lighthouses"
+
+
+def test_a_change_of_mind_isnt_the_same_view_again():
+    I.add("lux", "opinion", "pineapple", "Lux thinks pineapple on pizza is great because sweet and salty belong together.", "meant", now=NOW)
+    I.reflect(talk(("Lux", "Pineapple on pizza is awful, sweet and salty never belong together."), *PAD), "Sam",
+              says(view(who="lux", about="pineapple", text="Lux thinks pineapple on pizza is awful because sweet and salty never belong together.", lines=[1])), now=NOW + DAY)
+    x, = I.items()
+    assert "awful" in x["text"] and "great" in x["before"]
+
+
+def test_you_can_ask_about_a_joke_that_is_resting():
+    I.add("both", "joke", "toaster", "The toaster is plotting to overthrow the kitchen.", "played", now=NOW)
+    assert I.block("lux", ["the toaster is loud"], "Sam", now=NOW + DAY) and not I.block("lux", ["the toaster is loud"], "Sam", now=NOW + DAY + 9)
+    assert "overthrow" in I.block("lux", ["lux what was that toaster thing again"], "Sam", now=NOW + DAY + 10, asked=True)
+
+
+def test_a_loose_end_brought_up_every_day_still_ends():
+    I.add("both", "open", "chess bet", "They never settled who would win at chess.", "meant", now=NOW)
+    I.used([I.items()[0]["id"]], NOW + 21 * DAY)
+    assert I.forget(NOW + 22 * DAY) == 1

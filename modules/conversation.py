@@ -72,6 +72,9 @@ EACH = "{host} wants an answer from each of you. Give only your own: {other} spe
 PLAY = ("{host} has started something made up, and it's still going. Play along: inside it, whatever {host} says is so, and what's missing you make up on the spot, a number or a name "
         "too. Don't say you can't see it or don't know, and don't leave the game.")
 LEAVING = "{host} is off now, or going to sleep. Say a short, warm goodbye in your own way, and nothing that needs an answer. No new subject."
+SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, worried or let down, that comes first: be on their side, and don't blame them, brag, compete or push. "
+        "If they're only grumbling or joking, joke along.")
+AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
 SHORT = "Keep this one short: a few words, or one plain sentence."
 LONG_LATELY = 24                    # words a line, on average, before she's asked for a short one
@@ -137,7 +140,7 @@ def window(lines: List[Dict[str, str]], me: str) -> List[Dict[str, str]]:
     """The end of the talk, from a start that stays put while there's room: the model keeps what it has read up to the
     first change, so dropping the oldest line every time meant reading all of it again (3.6 s a line, now 0.6)."""
     def fits(i: int, n: int, chars: int) -> bool:
-        return len(lines) - i <= n and sum(len(x["text"]) for x in lines[i:]) <= chars
+        return len(lines) - i <= n and sum(len(x.get("text") or "") for x in lines[i:]) <= chars
     key = _starts.get(me)
     at = next((i for i in range(len(lines) - 1) if (lines[i]["by"], lines[i]["text"], lines[i + 1]["text"]) == key), None) if key else None
     if at is not None and fits(at, HISTORY_LINES + HISTORY_SLACK, HISTORY_CHARS + 2000):

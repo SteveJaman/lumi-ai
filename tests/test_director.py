@@ -12,12 +12,10 @@ class Clock:
 
     def __call__(self):
         return self.now
-
-
-@pytest.fixture
 OWN = {"reach_out": True, "own_memory": True, "curiosity": False, "glance": False}     # what they may do on their own (v1.10.3)
 
 
+@pytest.fixture
 def room(tmp_path, monkeypatch):
     monkeypatch.setattr(duo_settings, "PATH", str(tmp_path / "duo.json"))
     monkeypatch.setattr(director, "USED_PATH", str(tmp_path / "topics.json"))

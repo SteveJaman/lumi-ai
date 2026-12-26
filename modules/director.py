@@ -190,6 +190,19 @@ PLAY_YOURS = 3                 # a game lasts for this many more messages of you
 LEAVING = re.compile(r"\b(?:good ?night|g'?night|nighty|night (?:soon|all|you two|both|girls)|bye|see (?:you|ya)|going to (?:bed|sleep)|off to bed|heading (?:out|off|to bed)|gotta go|ttyl)\b|"
                      r"^\W*(?:k|ok|okay|alright)?\W*night\W*$", re.I)
 
+# "heading out to the shop, back in ten" isn't good night: they wished each other sweet dreams for ten lines over it.
+SOON_BACK = re.compile(r"\b(?:brb|be right back|right back|back (?:in|soon|later|before|by|at)|(?:won'?t|not) be long|in a (?:sec|minute|bit)|one (?:sec|minute)|hold on|"
+                       r"to (?:the|a) (?:shop|store|gym|kitchen|bathroom|door|post office|supermarket)|to (?:work|class|school|lunch))\b", re.I)
+
+
+FOR_GOOD = re.compile(r"\b(?:good ?|g'?)?night\b|\bto (?:bed|sleep)\b|\bbye\b|\bwon'?t be back\b", re.I)
+
+
+def leaving(text: str) -> bool:
+    """You're off for the night, or for good; not out for a moment."""
+    text = text or ""
+    return bool(LEAVING.search(text)) and (not SOON_BACK.search(text) or bool(FOR_GOOD.search(text)))
+
 
 class Scene:
     """What the two of them share during a stretch of talk."""
@@ -218,6 +231,7 @@ class Scene:
             self.gentle_yours = 0
             self.said_at = 0.0              # when one of them last spoke
             self.play = 0                   # you've started a game or a what-if: your messages it still lasts
+            self.away = False               # you've stepped away for a moment
             self.leaving = False            # you've said good night: a goodbye each, then quiet
             self.moment = ("", 0)           # the last thing on your side they reacted to, and how many lines there were then
             self.past: List[str] = []       # one line on each finished subject
@@ -267,7 +281,8 @@ class Scene:
                 if hurts or self.gentle_yours < 0 or topic or CHEERFUL.search(text):
                     self.gentle_until = self.clock() + GENTLE_S if hurts else 0.0
                 self.gentle_lines = 0                    # "he keeps texting me from the bed" is still about the hospital
-                self.leaving = bool(LEAVING.search(text))
+                self.leaving = leaving(text)
+                self.away = not self.leaving and bool(re.search(r"\bbrb\b|\bright back\b|\bheading (?:out|off)\b", text, re.I) or (LEAVING.search(text) and SOON_BACK.search(text)))
                 self.play = PLAY_YOURS + 1 if PLAY.search(text) else 0 if topic or hurts or re.search(r"\b(?:anyway|for real|seriously)\b", text, re.I) else max(0, self.play - 1)
             if speaker in self.said:
                 self.sentences.update(x for x in _whole(text))

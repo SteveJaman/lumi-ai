@@ -1231,7 +1231,8 @@ class Memory(Module):
                 if own:
                     try:
                         await asyncio.get_running_loop().run_in_executor(
-                            None, inner_life.look_back, copy.deepcopy(history[self.processed_count:]), HOST.name)
+                            None, inner_life.look_back, copy.deepcopy(history[self.processed_count:]), HOST.name,
+                            tuple(str(m.get("content") or "") for m in history if m.get("role") == "user"))
                     except Exception as e:
                         print(f"MEMORY: they kept nothing of their own this time: {type(e).__name__}: {e}")
 

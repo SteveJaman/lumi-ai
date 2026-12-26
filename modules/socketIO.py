@@ -3631,8 +3631,8 @@ class SocketIOServer:
             await self.sio.sleep(0.05)
 
     async def _curiosity_loop(self):
-        """While you're away and the switch is on: a read-only web look at one of your interests,
-        kept for later. Nothing is spoken and no page is posted to; only the count is pushed to the UI."""
+        """While you're away and the switch is on (Characters, Their own): a read-only web look at something she got curious
+        about herself, kept for later. (IDLE_CURIOSITY in constants.py is the older one, at your interests.) Nothing is spoken and no page is posted to; only the count is pushed to the UI."""
         from modules import curiosity, gaming_mode
         from modules import web_search
         from constants import HOST, load_profile
@@ -3642,7 +3642,7 @@ class SocketIOServer:
             try:
                 import constants as _c
                 from modules import automation_stop, duo_settings, resource_governor
-                own = duo_settings.load()["curiosity"]                 # the Duo menu's switch
+                own = duo_settings.load()["curiosity"]                 # the "Their own" tab's switch
                 if not own and not getattr(_c, "IDLE_CURIOSITY", False):
                     continue
                 if automation_stop.fullscreen_foreground() or resource_governor.in_game():
@@ -3654,9 +3654,12 @@ class SocketIOServer:
                 if store is None:
                     store = curiosity.CuriosityStore()
                 if own:
-                    kept = 0
+                    from modules import chat_archive
+                    kept, said = 0, [m for m in list(self.signals.history) + await asyncio.get_running_loop().run_in_executor(
+                        None, chat_archive.since, time.time() - 30 * 86400, 2000) if m.get("role") == "user"]
+                    said = tuple(str(m.get("content") or "") for m in said)            # nothing you brought up is searched for
                     for who in ("lumi", "lux"):
-                        kept += await asyncio.get_running_loop().run_in_executor(None, curiosity.look_up_own, store, who)
+                        kept += await asyncio.get_running_loop().run_in_executor(None, lambda w=who: curiosity.look_up_own(store, w, yours=said))
                     if kept:
                         self._broadcast_event("curiosity_note", {"count": kept})
                     continue

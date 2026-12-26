@@ -14,13 +14,13 @@ Each row keeps the line it came from and what kind of truth it is (`basis`):
     meant     she said it and meant it (an opinion is hers to have; it proves nothing about the world)
     played    said in a joke, a game or a story: only ever kept as a joke, and always told as one
     happened  it took place in the talk itself, and the lines show it
-    yours     you wrote or changed it on the Memory page
+    yours     you wrote or changed it (Characters, Their own); the model never changes or drops it
 
 `reflect` makes one background model call over a stretch of talk. The model only proposes; `accept` decides, without a
 model: the lines have to be hers and say it, tales about a past are refused, nothing about your life is taken, and
-nothing is kept from a stretch where you were having a hard time. A view that contradicts an older one replaces it and
+nothing is kept from the lines around a hard time of yours. A view that contradicts an older one replaces it and
 keeps the old one as what she used to think. Nothing here is random and nothing asks for a card: you can read, change
-and delete all of it on the Memory page. LUMI_INNER_LIFE=0 switches it off.
+and delete all of it (Characters, Their own). The switch there stops both keeping and using it; LUMI_INNER_LIFE=0 does too.
 """
 
 from __future__ import annotations
@@ -59,7 +59,10 @@ _COLS = ("id", "who", "kind", "about", "text", "basis", "quote", "before", "time
 
 
 def enabled() -> bool:
-    return os.environ.get("LUMI_INNER_LIFE", "1") != "0"
+    if os.environ.get("LUMI_INNER_LIFE", "1") == "0":
+        return False
+    from modules import duo_settings
+    return bool(duo_settings.load().get("own_memory", True))
 
 
 def _conn() -> sqlite3.Connection:
@@ -149,6 +152,11 @@ def clear() -> int:
         return n
 
 
+def evidence(who: str) -> List[str]:
+    """What she may say happened or was said between them, for the check on made-up pasts (modules/duo.py `_given`)."""
+    return [f"{ago(x['changed'])}: {x['text']}" for x in items(who) if x["kind"] != "joke"] if enabled() else []
+
+
 def used(ids, now: Optional[float] = None) -> None:
     """They came up: a joke or an open question rests before it can again."""
     with _lock:
@@ -157,11 +165,12 @@ def used(ids, now: Optional[float] = None) -> None:
         _conn().commit()
 
 
-def settle(item_id: int, now: Optional[float] = None) -> None:
+def settle(item_id: int, now: Optional[float] = None) -> bool:
     """An open question that was answered, or a plan that was carried out, is over."""
     with _lock:
-        _conn().execute("DELETE FROM inner_life WHERE id = ? AND kind IN ('open', 'plan', 'interest')", (int(item_id),))
+        n = _conn().execute("DELETE FROM inner_life WHERE id = ? AND kind IN ('open', 'plan', 'interest') AND basis != 'yours'", (int(item_id),)).rowcount
         _conn().commit()
+        return n > 0
 
 
 def forget(now: Optional[float] = None) -> int:
@@ -170,10 +179,10 @@ def forget(now: Optional[float] = None) -> int:
     gone = []
     for x in items():
         days = KEEP_DAYS[x["kind"]]
-        if x["basis"] != "yours" and days and now - max(x["changed"], x["used"]) > days * DAY:
+        if x["basis"] != "yours" and days and now - (x["changed"] if x["kind"] in ("open", "plan", "interest") else max(x["changed"], x["used"])) > days * DAY:
             gone.append(x["id"])
-    for who in SISTERS:
-        mine = [x for x in items(who) if x["who"] == who and x["id"] not in gone and x["basis"] != "yours"]
+    for who in (*SISTERS, "both"):
+        mine = [x for x in items() if x["who"] == who and x["id"] not in gone and x["basis"] != "yours"]
         mine.sort(key=lambda x: (x["times"], max(x["changed"], x["used"])))
         gone += [x["id"] for x in mine[:max(0, len(mine) - CAP)]]
     for i in gone:
@@ -198,9 +207,35 @@ def _words(text: str) -> set:
     return out
 
 
-def _vectors(texts: List[str]) -> list:
+_vecs: Dict[str, Any] = {}                             # a note's vector, by its text
+_filling = threading.Lock()
+
+
+def _key(x: Dict[str, Any]) -> str:
+    return f"{x['about']}: {x['text']}"
+
+
+def _fill(texts: List[str]) -> None:
+    """Vectors for notes that have none yet, a few at a time."""
+    if os.environ.get("LUMI_DUO_MEANING", "1") == "0" or not _filling.acquire(blocking=False):
+        return
+    try:
+        from modules.researcher import embed
+        new = [t for t in dict.fromkeys(texts) if t not in _vecs]
+        for i in range(0, len(new), 16):
+            for t, v in zip(new[i:i + 16], embed(new[i:i + 16], timeout=20.0)):
+                size = sum(a * a for a in v) ** 0.5 or 1.0
+                _vecs[t] = [a / size for a in v]
+    except Exception as e:                             # no embedding model: the words still find most of it
+        print(f"\033[90m[Inner life] can't compare meanings for now: {type(e).__name__}\033[0m")
+    finally:
+        _filling.release()
+
+
+def _vector_of(text: str) -> list:
     from modules import duo
-    return duo._vectors_of(texts)
+    got = duo._vectors_of([text])
+    return got[0] if got else []
 
 
 def _dot(a, b) -> float:
@@ -211,27 +246,38 @@ def _rested(x: Dict[str, Any], now: float) -> bool:
     return now - x["used"] >= REST_S.get(x["kind"], 0)
 
 
-def recall(who: str, lines: List[str], k: int = 2, now: Optional[float] = None, fresh: bool = True) -> List[Dict[str, Any]]:
+def recall(who: str, lines: List[str], k: int = 2, now: Optional[float] = None, fresh: bool = True, asked: bool = False) -> List[Dict[str, Any]]:
     """What she has on the subject of these lines (the last few that were said), best first; mostly nothing. A joke or a
     loose end that came up lately is left out. fresh=False: also what they said within the hour (it's still in the talk in front of
-    her) and a view she was reminded of a moment ago."""
+    her) and a view she was reminded of a moment ago. asked: you're asking about it, so what you name comes back, rested or not.
+    Only vectors that are ready are used: an answer never waits for the store."""
     now = time.time() if now is None else now
-    pool = [x for x in items(who) if _rested(x, now) and (fresh or x["basis"] == "yours" or
-                                                          (now - x["changed"] > STILL_HERE_S and now - x["used"] > VIEW_REST_S))]
+    ready = lambda x: _rested(x, now) and (fresh or x["basis"] == "yours" or          # noqa: E731
+                                           (now - x["changed"] > STILL_HERE_S and now - x["used"] > VIEW_REST_S))
+    pool = [x for x in items(who) if asked or ready(x)]
     said = " ".join(lines)
     now_words = _words(said)
     if not pool or not now_words:
         return []
-    vecs = _vectors([" ".join(said.split())[-600:]] + [f"{x['about']}: {x['text']}" for x in pool])
+    if any(_key(x) not in _vecs for x in pool):
+        threading.Thread(target=_fill, args=([_key(x) for x in pool],), daemon=True, name="inner-life-vectors").start()
+    mine = _vector_of(" ".join(said.split())[-600:]) if any(_key(x) in _vecs for x in pool) else []
     out = []
-    for i, x in enumerate(pool):
+    for x in pool:
         about, shared = _words(x["about"]), now_words & _words(f"{x['about']} {x['text']}")
-        near = _dot(vecs[0], vecs[i + 1]) if vecs else 0.0
+        near = _dot(mine, _vecs[_key(x)]) if mine and _key(x) in _vecs else 0.0
         named = bool(about) and len(about & now_words) >= max(1, math.ceil(len(about) * 0.6))
+        if not (named and asked) and not ready(x):
+            continue
         if named or (near >= NEAR and shared) or near >= NEAR + 0.08:
             out.append((near + 0.15 * named + 0.02 * min(3, x["times"]), x))
     out.sort(key=lambda p: -p[0])
     return [x for _, x in out[:k]]
+
+
+OPEN_FLOOR = re.compile(r"\b(?:what(?:'s| is| do you) (?:on your mind|want to talk about|wanna talk about|new with you)|what should we talk about|(?:anything|something) (?:else )?(?:you )?"
+                        r"(?:wanted|want|wanna|would like|you'd like) (?:to )?(?:talk about|say|tell|ask|bring up|discuss)|pick (?:a|the) (?:topic|subject)|talk about whatever|tell me something|"
+                        r"i'?m (?:so )?bored|entertain me|what have you been (?:thinking|up to))\b", re.I)
 
 
 def ago(t: float, now: Optional[float] = None) -> str:
@@ -254,12 +300,14 @@ NOTE = ("From your earlier talks, and it fits what's being said now:\n{lines}\nI
         "Don't recite it, and don't bring it up if it doesn't help. It's what you two said, not proof of anything about {host}.")
 
 
-def block(who: str, lines: List[str], host: str, k: int = 2, now: Optional[float] = None, mark: bool = True, fresh: bool = True) -> str:
+def block(who: str, lines: List[str], host: str, k: int = 2, now: Optional[float] = None, mark: bool = True, fresh: bool = True, asked: bool = False) -> str:
     """For her notes on this line, or ""."""
     if not enabled():
         return ""
     try:
-        got = recall(who, lines, k, now, fresh)
+        got = recall(who, lines, k, now, fresh, asked)
+        if not got and fresh and lines and OPEN_FLOOR.search(lines[-1].replace("\u2019", "'")):
+            got = wants(who, 1, now)                   # you left it to her: here's something she has
         if not got:
             return ""
         if mark:
@@ -303,12 +351,12 @@ kind is one of:
 - taste: something she likes or can't stand.
 - interest: something she got curious about and wants to know more about.
 - plan: something she said she'll bring up or do in a later talk.
-- open: a question, bet or dare between them, or with {host}, that was left undecided.
+- open: a question, bet or dare between the two of them that was left undecided.
 - joke: a bit they both picked up, or one good enough to come back to.
-- moment: something that really took place in these lines: who gave in, an apology, a confession.
+- moment: something that really took place in these lines: who gave in, an apology, a promise, an argument won or lost.
 
 Rules:
-- Only what these lines say. Nothing they claim about the past, and nothing about {host}'s life, feelings or habits: that is kept elsewhere.
+- Only what these lines say. Nothing they claim about the past, and nothing about {host} at all, not by name and not as "you" or "he": that is kept elsewhere.
 - truth: "meant" if she meant it; "played" if it was a joke, a game, a role, a story, a boast or a wild exaggeration; "happened" for a moment.
 - text: one plain sentence of at most 25 words, in the third person ("Lux thinks ... because ...").
 - about: the subject in one to three words.
@@ -325,12 +373,19 @@ Answer with JSON only: {{"keep": [{{"who": "lumi" or "lux" or "both", "kind": ".
 
 _PAST_TALE = re.compile(r"\b(?:once (?!she|they|you|it|he|the)|used to|back (?:then|when|in|home)|years ago|(?:last|the other) (?:week|month|year|night|summer|winter|day)|yesterday|"
                         r"when (?:she|they) (?:was|were)|in the choir|has (?:always )?(?:eaten|been to|visited|met|played|watched|won|beaten))\b", re.I)
+_SHE_DID = re.compile(r"\b(?:she|they|lumi|lux)(?:'d)? (?:once |really |just |also )?(?:had|ate|saw|went|got|met|won|found|tried|visited|watched|played|heard|stole|built|fought|was|were|made|drove|flew|lived|"
+                      r"grew|learned|sang|slept|drank|bought)\b", re.I)
+# The only things that can happen in a talk. Anything else "that took place" is a tale.
+_IN_TALK = re.compile(r"\b(?:admit(?:s|ted)?|g(?:a|i)ves? in|apologi[sz](?:es|ed)|sa(?:ys|id) (?:she's |she was )?sorry|agree[sd]?|conced(?:es|ed)|promise[sd]?|confess(?:es|ed)|forgives?|forgave|t(?:akes?|ook) (?:it |that )?back|"
+                      r"ma(?:kes?|de) up|(?:lost|loses|won|wins) the (?:argument|bet|debate|point)|thank(?:s|ed)|call(?:s|ed) a truce|settle[sd]?)\b", re.I)
+_SECRET = re.compile(r"\d{4,}|\S+@\S+|https?:|www\.|\b(?:password|passcode|pin code|wifi|api key|token|address|phone number)\b", re.I)
 _BODY = re.compile(r"\b(?:ate|cooked|drank|slept|went (?:to|out)|travell?ed|visited|bought)\b", re.I)
 
 
-def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set = frozenset(), hurt: set = frozenset()) -> str:
+def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set = frozenset(), hurt: set = frozenset(), yours: tuple = ()) -> str:
     """Why a proposal isn't kept, or "". No model: this is where an invention would become a memory.
-    lines: [{"by": "Lumi"|"Lux"|host, "text"}]; play, hurt: the numbers (from 0) said in a game, and while you were having a hard time."""
+    lines: [{"by": "Lumi"|"Lux"|host, "text"}]; play, hurt: the numbers (from 0) said in a game, and while you were having a hard time.
+    yours: what else you've said, for things that may be searched for later."""
     who, kind, truth, text = p.get("who"), p.get("kind"), p.get("truth"), str(p.get("text") or "")
     if who not in (*SISTERS, "both") or kind not in KINDS or not _words(text):
         return "not a whole note"
@@ -355,14 +410,41 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
         return "a tale about a past"
     if kind == "moment" and _PAST_TALE.search(text):
         return "a tale about a past"
-    if kind in (*VIEWS, "interest") and re.search(rf"\b{re.escape(host)}(?:'s)?\b|\bthe user\b", text, re.I):
+    about = str(p.get("about") or "")
+    if re.search(rf"\b{re.escape(host)}(?:'s)?\b|\bthe (?:user|host)\b|\b(?:he|him|his)\b|\byou(?:r\b|'re\b|'ve\b| (?:should|need|said|told|have|had|are|were|did|feel)\b)", f"{text} {about}", re.I):
         return "it's about you"
+    if _SECRET.search(f"{text} {about}"):
+        return "that's nobody's to keep"
+    if kind != "joke" and kind != "moment" and _SHE_DID.search(text):
+        return "a tale about a past"
+    if kind == "moment" and not _IN_TALK.search(text):
+        return "nothing that happens in a talk"
+    if kind in ("interest", "plan"):               # may be looked up on the web, or raised out of nowhere: so never something you brought up
+        if from_you(about, [*(x["text"] for x in lines if x["by"] == host), *yours]):
+            return "it came from you"
     claim = _words(re.sub(rf"\b(?:lumi|lux|{re.escape(host)})\b", " ", text, flags=re.I))
     near = {j for i in at for j in (i - 1, i, i + 1) if 0 <= j < len(lines)}
-    there = _words(" ".join(lines[j]["text"] for j in near))
-    if len(claim & there) < max(1, math.ceil(0.4 * len(claim))):
+    mine = _words(" ".join(lines[j]["text"] for j in near if lines[j]["by"] != host))
+    host_said = _words(" ".join(x["text"] for x in lines if x["by"] == host)) - mine
+    if len(claim & mine) < max(1, math.ceil(0.4 * len(claim))):
         return "the lines don't say that"
+    if len(claim & host_said) > max(1, 0.25 * len(claim)):
+        return "it came from you"
+    if kind != "joke":                             # an opinion can be hers; a past she makes up can't
+        from modules import provenance
+        for i in at:
+            if lines[i]["by"] != host and names.get(who, lines[i]["by"]) == lines[i]["by"]:
+                found = provenance.judge(lines[i]["text"], provenance.evidence([("host" if x["by"] == host else x["by"].lower(), x["text"]) for x in lines[:i]], host=host),
+                                         speaker=lines[i]["by"].lower(), host=host, context={"asked": "", "to": "sister"})
+                if not found.ok:
+                    return "a tale about a past"
     return ""
+
+
+def from_you(about: str, said: List[str]) -> bool:
+    """Did you bring this up? One message of yours with all of its words is enough. (Also asked right before a web search.)"""
+    words = _words(about)
+    return not words or any(words <= _words(x) for x in said)
 
 
 def _parse(raw: str) -> Dict[str, Any]:
@@ -403,7 +485,7 @@ def _marks(lines: List[Dict[str, str]], host: str) -> tuple:
     return play, hurt
 
 
-def reflect(lines: List[Dict[str, str]], host: str, chat_fn: Callable, now: Optional[float] = None) -> Dict[str, Any]:
+def reflect(lines: List[Dict[str, str]], host: str, chat_fn: Callable, now: Optional[float] = None, yours: tuple = ()) -> Dict[str, Any]:
     """One look back. chat_fn(messages) -> text. Returns {"kept": [...], "refused": [(text, why)], "settled": n}."""
     out: Dict[str, Any] = {"kept": [], "refused": [], "settled": 0}
     lines = [{"by": x["by"], "text": " ".join(str(x["text"]).split())} for x in lines if str(x.get("text") or "").strip()][-STRETCH:]
@@ -424,19 +506,19 @@ def reflect(lines: List[Dict[str, str]], host: str, chat_fn: Callable, now: Opti
     play, hurt = _marks(lines, host)
     for n in got.get("settled") or []:
         if isinstance(n, int) and 1 <= n <= len(numbered) and numbered[n - 1]["kind"] in ("open", "plan", "interest"):
-            settle(numbered[n - 1]["id"], now)
-            out["settled"] += 1
+            out["settled"] += settle(numbered[n - 1]["id"], now)
     for p in (got.get("keep") or [])[:MOST + 2]:
         if not isinstance(p, dict):
             continue
         p = {**p, "who": str(p.get("who") or "").lower(), "kind": str(p.get("kind") or "").lower(), "truth": str(p.get("truth") or "").lower()}
-        why = accept(p, lines, host, play, hurt)
+        why = accept(p, lines, host, play, hurt, yours)
         if not why and len(out["kept"]) >= MOST:
             why = "enough for one stretch"
         if why:
             out["refused"].append((str(p.get("text"))[:200], why))
             continue
-        quote = " / ".join(f"{lines[n - 1]['by']}: {lines[n - 1]['text']}" for n in p["lines"][:3] if isinstance(n, int) and 1 <= n <= len(lines))
+        quote = " / ".join(f"{lines[n - 1]['by']}: {lines[n - 1]['text']}" for n in p["lines"][:3]
+                           if isinstance(n, int) and 1 <= n <= len(lines) and lines[n - 1]["by"] != host)       # never your words
         old = p.get("old")
         old = numbered[old - 1] if isinstance(old, int) and not isinstance(old, bool) and 1 <= old <= len(numbered) else None
         out["kept"].append(_keep(p, quote, old, now))
@@ -457,7 +539,7 @@ def _keep(p: Dict[str, Any], quote: str, old: Optional[Dict[str, Any]], now: flo
     basis = "played" if p["kind"] == "joke" else "happened" if p["kind"] == "moment" else "meant"
     if old is None or old["who"] != p["who"] or old["kind"] not in (VIEWS if p["kind"] in VIEWS else (p["kind"],)):
         old = _twin(p["who"], p["kind"], about, text)
-        same = old is not None
+        same = old is not None and _against(old["text"]) == _against(text)
     else:
         same = p.get("same") is not False
     if old is not None:
@@ -475,6 +557,14 @@ def _keep(p: Dict[str, Any], quote: str, old: Optional[Dict[str, Any]], now: flo
     return {"id": new, "who": p["who"], "kind": p["kind"], "about": about, "text": text, "basis": basis, "how": "new"}
 
 
+_AGAINST = re.compile(r"\b(?:not|never|no|nobody|can't|cannot|\w+n't|hates?|dislikes?|awful|terrible|worst|worse|bad|boring|overrated|pointless|useless|wrong)\b", re.I)
+
+
+def _against(text: str) -> bool:
+    """Is this view against the thing? "Doesn't like horror films" isn't "likes horror films" said again."""
+    return bool(_AGAINST.search(text.replace("\u2019", "'")))
+
+
 def _twin(who: str, kind: str, about: str, text: str) -> Optional[Dict[str, Any]]:
     """The same note already there in other words."""
     mine = _words(text)
@@ -484,8 +574,9 @@ def _twin(who: str, kind: str, about: str, text: str) -> Optional[Dict[str, Any]
         if w and len(w & mine) / len(w | mine) >= 0.6:
             return x
     if pool and about:
-        vecs = _vectors([f"{about}: {text}"] + [f"{x['about']}: {x['text']}" for x in pool])
-        best = max(((_dot(vecs[0], v), i) for i, v in enumerate(vecs[1:])), default=(0.0, 0)) if vecs else (0.0, 0)
+        _fill([f"{about}: {text}", *(_key(x) for x in pool)])
+        new = _vecs.get(f"{about}: {text}")
+        best = max(((_dot(new, _vecs[_key(x)]), i) for i, x in enumerate(pool) if _key(x) in _vecs), default=(0.0, 0)) if new else (0.0, 0)
         if best[0] >= SAME:
             return pool[best[1]]
     return None
@@ -503,7 +594,7 @@ def lines_of(messages: List[Dict[str, Any]], host: str) -> List[Dict[str, str]]:
     return out
 
 
-def look_back(messages: List[Dict[str, Any]], host: str) -> Dict[str, Any]:
+def look_back(messages: List[Dict[str, Any]], host: str, yours: tuple = ()) -> Dict[str, Any]:
     """The reflection's call in the app: the talking model, in the background, never while a turn waits (modules/memory.py)."""
     from modules import conversation, resource_governor
     from modules import duo
@@ -514,7 +605,7 @@ def look_back(messages: List[Dict[str, Any]], host: str) -> Dict[str, Any]:
         return resource_governor.in_background(chat_sync)(
             model, msgs, think=False, keep_alive="5m",
             options={**(conversation.options() if conversation.plain(model) else {"num_ctx": 8192}), "temperature": 0.2, "num_predict": 700}).content
-    got = reflect(lines_of(messages, host), host, chat)
+    got = reflect(lines_of(messages, host), host, chat, yours=yours)
     if got["kept"]:
         print(f"\033[90m[Inner life] kept {len(got['kept'])}, refused {len(got['refused'])}\033[0m")
     return got
@@ -563,6 +654,8 @@ def register(router, server) -> None:
                 return _json_error(403, why)
             try:
                 await run(fn, body)
+            except OverflowError:
+                return _json_error(400, "That one is gone already.")
             except (ValueError, TypeError) as e:
                 return _json_error(400, str(e))
             return web.json_response(await run(state))

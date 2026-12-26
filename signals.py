@@ -96,7 +96,7 @@ def recent_window(history, n=None, max_chars=None):
 
 
 _window_start = {"msg": None}
-_talker = {"at": 0.0, "long": False}
+_talker = {"at": 0.0, "long": False, "ever": False}
 
 
 def long_talk() -> bool:
@@ -107,9 +107,11 @@ def long_talk() -> bool:
         try:
             from modules import conversation, router
             m = router.mouth()
-            _talker["long"] = m is not None and conversation.plain(m.model)
+            if m is not None:                             # Ollama didn't answer in time: as it was
+                _talker["long"] = conversation.plain(m.model)
+                _talker["ever"] = _talker["ever"] or _talker["long"]
         except Exception:
-            _talker["long"] = False
+            pass
     return _talker["long"]
 
 
@@ -137,7 +139,7 @@ def chat_window(history):
 def cap_history(signals):
     """What the reply paths call after appending: keep at most SUMMARIZE_AT messages of whole
     turns (a leading summary entry stays). No model call; add_message summarizes."""
-    h, most = signals.history, limits()[2]
+    h, most = signals.history, TALK_KEEP if limits()[2] == TALK_KEEP or _talker["ever"] else SUMMARIZE_AT      # shrinking a long talk is add_message's job: it sums up first
     if len(h) <= most:
         return
     head = [h[0]] if _is_summary(h[0]) else []
@@ -299,14 +301,14 @@ class Signals:
         os.makedirs(self.log_dir, exist_ok=True)
 
         # Load history and force-initialize file on disk
-        self.history = self.load_history(limit=30)
+        self.history = self.load_history()
         self.save_history()
 
         # Phase 7.3-7.5 — voice-channel context.
         self.voice_context = None
         self.last_voice_speaker = None
 
-    def load_history(self, limit=30):
+    def load_history(self, limit=0):
         """Loads previous conversation turns from disk on startup."""
         if os.path.exists(self.log_file):
             try:
@@ -320,7 +322,7 @@ class Signals:
                                 att.pop("image_b64", None)
                     hub_emit(self, "system",
                              f"history loaded ({len(data)} messages)")
-                    return data[_turn_cut(data, limit):]        # whole turns (v1.2)
+                    return data[_turn_cut(data, limit or limits()[0]):]        # whole turns (v1.2)
             except Exception as e:
                 print(f"\033[90mHISTORY: Failed to load log file: {e}\033[0m")
         return []

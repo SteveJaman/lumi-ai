@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 
+LAYERS = lambda model: {"num_gpu": int(os.environ["LUMI_TEST_LAYERS"])} if os.environ.get("LUMI_TEST_LAYERS") and model.startswith("gemma4") else {}     # noqa: E731
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -29,6 +30,15 @@ def grade(row, text):
     if row.get("must_any") and not any(has(w) for w in row["must_any"]):
         wrong.append("missing " + " / ".join(map(str, row["must_any"])))
     return wrong or ([] if low else ["empty"])
+
+
+def duo_compare_own(row):
+    """row["own"]: [{"who", "kind", "about", "text", "days"}] they already keep about themselves; an older version has nowhere for it."""
+    with contextlib.suppress(ImportError):
+        from modules import inner_life
+        inner_life.clear()
+        for x in row.get("own") or []:
+            inner_life.add(x["who"], x["kind"], x["about"], x["text"], basis="played" if x["kind"] == "joke" else "meant", now=time.time() - 86400 * x.get("days", 1))
 
 
 def ask_all(a):
@@ -54,7 +64,7 @@ def ask_all(a):
     real = llm_providers.OllamaClient.chat
 
     def chat(self, *x, **k):
-        k["options"] = {**(k.get("options") or {}), "seed": a.seed * 1000 + len(calls)}
+        k["options"] = {**(k.get("options") or {}), "seed": a.seed * 1000 + len(calls), **LAYERS(k.get("model", ""))}
         calls.append(k.get("model", ""))
         sent.append(k.get("messages") or (x[0] if x else []))
         r = real(self, *x, **k)
@@ -82,6 +92,7 @@ def ask_all(a):
             sig.history.append({"role": "assistant", "content": text, **({"speaker": "shadow"} if who in ("lux", "shadow") else {})}
                                if who in ("lumi", "lux", "shadow", "assistant") else {"role": "user", "content": text, "from_host": True})
         sig.history.append({"role": "user", "content": row["ask"], "from_host": True})
+        duo_compare_own(row)
         p._live_stream, p._reply_posted, n, t = None, False, len(calls), time.perf_counter()
         reply = asyncio.run(p.run_conversational(row["ask"]))
         took = time.perf_counter() - t

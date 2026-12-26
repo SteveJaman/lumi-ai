@@ -106,6 +106,7 @@ def clean_env(models: str = "", style: str = "") -> dict:
                LUMI_GOVERNOR="0", LUMI_CHAT_ARCHIVE="0", LUMI_CHAT_CARDS="0", LUMI_SHADOW_INTERJECT="0", LUMI_STEAM="0",
                LUMI_SEASONAL="0", LUMI_TEMPORAL="0", LUMI_DATA_LOCK="0", LUMI_LATENCY="0", LUMI_RAG_VECTORS="0",
                LUMI_CHAT_VISION="0", LUMI_COOP="0", LUMI_GET_READY="0", LUMI_TEST_MODEL_SERVER=models, LUMI_TALK_STYLE=style,
+               LUMI_TEST_LAYERS=os.environ.get("LUMI_TEST_LAYERS", ""), LUMI_TEST_LINES=os.environ.get("LUMI_TEST_LINES", ""),
                MC_API_TOKEN="compare", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
     return env
 
@@ -234,6 +235,10 @@ def _talk(a) -> None:
     memory = types.SimpleNamespace(enabled=True, recall_block=lambda persona, query="", *x, **k: block("Lux" if persona == "lux" else "Lumi"),
                                    recall_memory=lambda query="", *x, **k: [{"text": f} for f in facts],
                                    get_prompt_injection=lambda: types.SimpleNamespace(text=block("Lumi")))
+    with contextlib.suppress(ImportError):               # what they already keep about themselves
+        from modules import inner_life
+        for x in sc.get("own", []):
+            inner_life.add(x["who"], x["kind"], x["about"], x["text"], basis="played" if x["kind"] == "joke" else "meant", now=time.time() - 86400 * x.get("days", 1))
     sig = sig_mod.Signals()
     sig.memory = memory
     p = prompter.Prompter(sig, [memory])
@@ -247,6 +252,8 @@ def _talk(a) -> None:
 
     def chat(self, *x, **k):
         k["options"] = {**(k.get("options") or {}), "seed": seed * 1000 + len(calls)}
+        if os.environ.get("LUMI_TEST_LAYERS") and str(k.get("model", "")).startswith("gemma4"):
+            k["options"]["num_gpu"] = int(os.environ["LUMI_TEST_LAYERS"])        # the card is shared with a game
         t = time.perf_counter()
         call = {"at": t, "model": k.get("model", ""), "s": 0.0}
         calls.append(call)
@@ -359,9 +366,9 @@ def _talk(a) -> None:
         while time.perf_counter() - begun < limit_s:
             settle()
             n = lines() if not long else minute()
-            if n >= most or stuck >= (3 if not long else 50):
+            if n >= most or stuck >= (6 if not long else 50):
                 break
-            if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck))):
+            if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck >= 3))):
                 host_says(host_lines.pop(0)["say"])
                 stuck = 0
                 continue

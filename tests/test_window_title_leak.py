@@ -45,7 +45,9 @@ def test_heartbeat_prompt_gets_the_phrase_not_the_title():
     assert "word for word" in heartbeat.DECISION_PROMPT
 
 
-def test_ambient_context_line_uses_the_phrase():
+def test_ambient_context_line_uses_the_phrase(monkeypatch):
+    from modules import duo_settings
+    monkeypatch.setattr(duo_settings, "load", lambda: {"glance": True})
     from modules.ambient_perception import AmbientPerception
     import threading, time
     amb = AmbientPerception.__new__(AmbientPerception)

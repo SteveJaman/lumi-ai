@@ -242,7 +242,8 @@ Everything else here is architectural.
 
 ## Model Behavior
 
-* **Things you said a while ago.** The sisters see about the last 30 messages. In a long talk they forget what came before that
+* **Things you said a while ago.** The sisters see about the last 80 messages with the newer talking models (30 with the older ones), fewer when
+  messages are long. In a long talk they forget what came before that
   unless it was saved to memory: "what should I wear to it?" fails if the interview came up 14 minutes earlier.
 * **Memory questions in 1.10.2.** Before she answers, a short call checks what your message needs against what she knows. It can
   misread an odd question, and it is skipped beside a game, where she is easier to fool. Serious moments, good night and

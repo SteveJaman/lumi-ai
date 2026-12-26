@@ -27,6 +27,7 @@ in this folder. Pick the doc that matches your question.
 | [model-roster.md](model-roster.md) | A model per chat message: the router, the researcher, thinking levels |
 | [live-knowledge.md](live-knowledge.md) | Lookups and news in chat mode |
 | [rag-upgrade.md](rag-upgrade.md) | Hybrid vector and keyword retrieval for memories and the library |
+| [living-personalities.md](living-personalities.md) | What Lumi and Lux keep about themselves, who may start talking, curiosity and screen awareness |
 | [duet.md](duet.md) | Background tasks, standing permission rules, the daily brief and chat channels |
 | [lux.md](lux.md) | Lux, her profile, interjections, the Lumi / Duo / Lux chat switch and who answers when you name them |
 | [streamer-mode.md](streamer-mode.md) | Reading Twitch and YouTube chat, what she answers, what viewers can't do |

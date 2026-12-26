@@ -175,6 +175,9 @@ Lumi and Lux each keep private memories. Two stores are read by both of them: th
 facts (`shared_facts`) and the relational memories between the sisters (`relational_memories`).
 Since 1.2, nothing is written to either without your approval (`modules/shared_memory_gate.py`).
 
+- **Outside the gate.** Each sister's own opinions, plans and jokes (`data/tasks/inner_life.db`,
+  [living-personalities.md](living-personalities.md)) are written without a card, including ones both share. While that
+  is on, the reflection writes no relational memories.
 - **What asks.** Every relational memory the reflection extracts (`Memory.save_relation`) and every
   shared core fact (`Memory.add_shared_fact`). The one exception is your own name, copied from your
   profile at start-up (`_seed_shared`), because no character wrote it.

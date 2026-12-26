@@ -531,12 +531,12 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
     note = _move_note(speaker, instruction, move, host)
     known = _known(speaker, signals, history)
     after = next((i for i, x in enumerate(reversed(lines)) if x["by"] == host), 99)      # her lines since you spoke
-    recall = conversation.recall_note(asked, known, history, host) if after < 2 and not director.SCENE.play else ""
+    mine = _own_side(speaker, lines, move, host, after == 0)
+    recall = conversation.recall_note(asked, f"{known}\n{mine}", history, host) if after < 2 and not director.SCENE.play else ""
     if recall and after == 1 and lines[-1]["by"] != me:          # told the same twice, they take turns saying "I don't know"
         recall = conversation.AFTER_HER.format(host=host, other=other)
     elif after == 1 and lines[-1]["by"] != me:
         recall = conversation.ALREADY.format(host=host, other=other)
-    mine = _own_side(speaker, lines, move, host)
     if 1 <= after <= 5 and conversation.doubted(asked) and not director.SCENE.play:
         recall = f"{recall} {conversation.NOT_SO.format(host=host, other=other)}".strip()
     theirs = conversation.THEIRS.format(host=host, other=other, me=me) \
@@ -552,7 +552,7 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
             *conversation.turns(lines, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
 
 
-def _own_side(speaker: str, lines: list, move, host: str) -> str:
+def _own_side(speaker: str, lines: list, move, host: str, asked: bool = False) -> str:
     """What she already thinks about this, or has open on it, from earlier talks (modules/inner_life.py). Not while you're
     having a hard time or in a game, and not on top of something that has just happened."""
     scene = director.SCENE
@@ -562,10 +562,13 @@ def _own_side(speaker: str, lines: list, move, host: str) -> str:
     if move is not None and move.own:
         return ""                                  # the note on this line already has it
     said = ([move.subject or move.topic] if move is not None and move.kind == "topic" else []) + [x["text"] for x in lines[-3:]]
-    return inner_life.block(_reg.persona_of(speaker), said, host, fresh=False)
+    return inner_life.block(_reg.persona_of(speaker), said[-1:] if asked else said, host, fresh=asked, asked=asked)
 
 
 _EACH = re.compile(r"\b(?:each of you|both of you|one \w+ each|\w+ (?:argument|answer|word|guess|pick|reason) each|from (?:each|both))\b|\byou (?:two|both)\b[^.!]*\?", re.I)
+
+
+_OWN_NEWS = re.compile(r"\b(?:i|i'm|im|i've|my|me|we|our)\b", re.I)        # you're telling them something about yourself
 
 
 def _around(host: str, other: str, move) -> str:
@@ -573,12 +576,17 @@ def _around(host: str, other: str, move) -> str:
     about something that happened to you."""
     if director.SCENE.leaving:
         return conversation.LEAVING.format(host=host)
+    if director.SCENE.away and not director.SCENE.gentle() and director.SCENE.gentle_lines < 2:
+        return conversation.AWAY.format(host=host)
     if director.SCENE.gentle():
         return conversation.GENTLE.format(host=host, other=other)
     if director.SCENE.play and (move is None or move.kind != "react"):
         return conversation.PLAY.format(host=host)
     if move is not None and move.kind in ("react", "topic"):
         return ""
+    last = next(((i, t) for i, (sp, t) in enumerate(reversed(list(director.SCENE.recent))) if sp == "user"), None)
+    if last and last[0] < 4 and _OWN_NEWS.search(last[1]):
+        return conversation.SOFT.format(host=host)
     text, at = director.SCENE.moment
     if not text or not 0 < director.SCENE.lines - at <= 4:
         return ""
@@ -645,7 +653,8 @@ def _looked_up(speaker: str, signals, model: str, messages: list, host: str) -> 
     """You just said something that may depend on what she knows: that's looked up first, as in chat."""
     asked = _last_user_text(signals)
     history = list(reply_check.readable(list(signals.history)))
-    known = _known(speaker, signals, history)
+    from modules import inner_life
+    known = _known(speaker, signals, history) + "\n" + inner_life.block(_reg.persona_of(speaker), [asked], host, mark=False, asked=True)
     note = conversation.recall_note(asked, known, history, host)
     if not conversation.wants_look(asked, history, note):
         return messages
@@ -771,6 +780,8 @@ def _given(signals, speaker: str, messages: list = (), about: str = ""):
     host = _host()
     items = [("persona:" + _reg.persona_of(sp), _own_file(sp, host)) for sp in ("lumi", "shadow")]
     items += [("notes", _notes(messages)), ("event", about), ("event", perception.FIELD.prompt_block())]
+    from modules import inner_life
+    items += [("notes", "\n".join(f"- {t}" for t in inner_life.evidence(_reg.persona_of(speaker))))]
     items += [("host" if m.get("role") == "user" else _reg.persona_of(speaker_of(m) or "lumi"), str(m.get("content") or ""))
               for m in list(getattr(signals, "history", []) or [])[-30:] if m.get("role") in ("user", "assistant")]
     items += [("host" if sp == "user" else _reg.persona_of(sp), t) for sp, t in list(director.SCENE.recent)]
