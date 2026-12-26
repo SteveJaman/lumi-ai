@@ -16,7 +16,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Hard questions (sums, dates, riddles, what a line of code prints) are recognised in code and worked out quietly before she
   answers (`conversation.work_out`, `router.to_work_out`). Most of them used to be answered off the cuff.
 - A look-up before every answer about the past: what you ask, what you take for granted, similar names, one sister's claims
-  about you, and what the two of them did (`conversation.recall_note`).
+  about you, and what the two of them did (`conversation.look_up`, or `conversation.recall_note` without a call beside a game).
+- Good night gets a goodbye and nothing new, a made-up game stays a game, and a sister no longer answers a line meant for you
+  (`director.LEAVING`, `director.PLAY`, `conversation.TO_THEM`).
 - `scripts/chat_compare.py`, the same questions asked of two versions.
 
 ### Changed
@@ -24,7 +26,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   models answer with the 1.10.1 prompt.
 - A much shorter prompt with the conversation as real turns, for models that can hold a conversation
   (`modules/conversation.py`). `LUMI_TALK_STYLE=classic` brings the old one back.
-- After something painful there are no new subjects, jokes or game news for a while.
+- After something painful or an honest complaint there are no new subjects or game news until you move on; each sister says one
+  thing, then listens.
 - When two memories disagree, she gets both with their age, and the newer one counts.
 - The model used when nothing else is set is `qwen3:8b`.
 

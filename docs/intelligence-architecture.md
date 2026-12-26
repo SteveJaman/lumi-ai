@@ -55,7 +55,7 @@ models that can talk.
 
 When your message could depend on what she knows (`conversation.wants_look`), a short call nobody hears checks it first. It gets her
 memories, the chat and your message, and answers three lines: what the message needs, which facts say something about that, and
-one word: known, partly, missing, not so, a story, or nothing to check. Code reads that (`conversation.looked`), throws out your own
+one word: known, partly, missing, not so, deleted, invented, a story, the world, or nothing to check. Code reads that (`conversation.looked`), throws out your own
 newest message as proof, and gives her one note:
 
 | Result | She's told |
@@ -64,10 +64,14 @@ newest message as proof, and gives her one note:
 | Partly | what she knows, and that she doesn't remember the rest |
 | Missing | that she doesn't know, that nothing she or her sister said about it counts, and not to go along with it |
 | Not so | which fact says otherwise, and to say that first |
+| Deleted | that you told her once and had it removed, so she neither guesses it nor says you never told her |
+| Invented | that she said it herself and it wasn't true, so she admits it |
 | A story, the world, or nothing to check | nothing: she just answers |
 
 The calendar, timers, the running game and your profile are in front of her too, so they count as known. Her own story (the Choir, who is
 older) isn't looked up, and neither is a question with a file, a picture or web results: those are the answer.
+
+What came back as missing, not so or invented counts for her sister too, until your next message: she doesn't bring it back as a joke.
 
 It takes about a second. It's skipped beside a game, where it would take seven, and if it fails. Then these patterns, which also
 decide what gets looked up, do the job in code:
@@ -99,10 +103,15 @@ in front of her. It takes about 4 seconds more. Weekdays of dates come from the 
 
 ## Hard moments and whose life it is
 
-- After something painful ("I failed my exam", a death, a breakup) there is a quiet period of two minutes: no new subject, no
-  game news, at most four lines before they leave room for you, and a note that this isn't a moment for jokes or digs. The same
-  goes when you tell one of them something in earnest ("Lux, that really hurt"): she's asked to own up. The
-  words that count as painful are a fixed list (`director.PAINFUL`), so unusual wording can miss.
+- After something painful ("I failed my exam", a death, a breakup, a migraine) no new subject and no game news comes up, and each
+  of them says one thing and then listens: at most a line every two minutes until you speak. It lasts until you change the
+  subject or joke, or for three more messages that don't mention it. The same goes when you tell one of them something in earnest
+  ("Lux, that really hurt"): she's asked to own up, and her sister not to defend her. The words that count are a fixed list
+  (`director.PAINFUL`), so unusual wording can miss.
+- Good night gets a goodbye from each and nothing new (`director.LEAVING`).
+- A line one sister says to you isn't for the other: she's told so, and that your life isn't hers.
+- "What if the moon was our landlord" stays a game for your next few messages: they make things up instead of saying they don't
+  know (`director.PLAY`).
 - What happens in your game happened to you. For the few lines after a reaction, each sister is reminded of that.
 
 ## Two real bugs found on the way

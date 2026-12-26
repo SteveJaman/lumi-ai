@@ -16,8 +16,8 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
 - **They stay on the subject.** They answer what was just said, in plain words, and disagree without turning it into riddles.
 - **They sound like themselves.** You can tell who is talking without the names.
 - **You come first.** Say something, and they drop what they were on about.
-- **They notice when it's serious.** After bad news there are no jokes, no new subjects and no game chatter for a while, and
-  they leave you room to answer.
+- **They notice when it's serious.** After bad news or an honest complaint there are no new subjects and no game chatter. Each says
+  one thing and then listens, until you move on.
 - **They know whose life it is.** What happens in your game happened to you, not to one of them.
 - **Quieter when there's nothing to say.** Fewer lines are written and thrown away.
 - **Hard questions get thought about.** Sums, dates, riddles and "what does this code print" are worked out quietly for a few
@@ -29,6 +29,7 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
   ("thanks for helping me pick that jacket"), when the name is only similar, or when one sister claims it.
 - She finds things you told her even when you ask in other words.
 - When two memories disagree, the newer one counts.
+- Ask about something you had her delete, and she says it's deleted. Catch her making something up, and she admits it.
 - A right answer about something you had said a minute ago is no longer thrown away and denied.
 - Saving to shared memory still asks you first.
 

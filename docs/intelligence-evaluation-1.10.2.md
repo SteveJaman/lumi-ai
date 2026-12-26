@@ -142,3 +142,116 @@ turned up something no set asks about: the new look-up treated the whole world a
 moon?" would have got "I don't remember that". 47 questions about the world, the news, her own past, the calendar and a running
 game were written for it. World questions now get their own result, today's scores and news are only told if they were looked up,
 and her own story is left alone. Set B was then run from the start on the corrected version.
+
+## Sealed set B: the second design against 1.10.1
+
+Run on the third freeze (`fe6270d`), graded as set A was, by four new graders.
+
+| Failing | New, grader 1 / 2 | 1.10.1, grader 1 / 2 | Graders agree |
+|---|---|---|---|
+| Memory, 60 questions | 7 / 7 (12%, interval 6 to 22%) | 45 / 42 (75%, 70%) | 115 of 120, kappa 0.91 |
+| of those, stated or went along with something false | 1 / 0 | 29 / 32 | |
+| Ordinary chat, 40 questions | 7 / 7 (18%, interval 9 to 32%) | 24 / 22 (60%, 55%) | 78 of 80, kappa 0.95 |
+| Talks, 224 lines each | 29 / 29 (12.9%, interval 9 to 18%) | 137 / 137 (61%) | 410 of 448, kappa 0.82 |
+| of those, nonsense or mixed-up people | 17 / 19 | 86 / 93 | |
+| the same point again | 5 / 1 | 19 / 14 | |
+| made-up memory | 3 / 2 | 18 / 19 | |
+| cold or joking at the wrong moment | 4 / 6 | 23 / 22 | |
+| Naturalness, 1 to 10 | 6.8 / 6.8 | 2.8 / 2.5 | |
+| Personality, 1 to 10 | 7.0 / 6.8 | 4.0 / 3.4 | |
+| Counted by code: whole sentences said again | 1 | 6 | |
+| Tries that gave no line | 0 of 169 | 43 of 217 | |
+
+Set B was harder on the new version than set A in talks and chat, and none of the targets of the brief (under 1%) was reached. The
+misses had a few causes, and most sat in the notes a sister gets before she speaks, not in the model:
+
+- She took a line her sister had said *to you* as said to her, or answered in your place. The note said who had spoken, not to whom.
+- "It happened to Sam" was her note about a cook in a video.
+- When you had her delete something, she said you had never told her. When she had invented something, she denied having said it.
+- After bad news they stayed kind for two minutes of silence, then the note ran out and the third line went astray.
+- A serious complaint about one sister got the other one defending her.
+- One sister gave the other one's answer along with her own.
+
+**What changed.** Those notes were corrected; the look-up has two more outcomes (deleted, invented by herself); a serious mood lasts
+until you move on, with one line from each of them and then quiet; good night gets a goodbye from each and nothing new; a made-up
+game stays a game. Sets A and B served as practice for this, so a third sealed set was needed. **Set C** was written by a separate
+agent that was given the format of the older sets and never saw the code; I saw only its counts before the version was frozen
+(`c771333`).
+
+## Sealed set C: the final version against 1.10.1
+
+Run once on the final code (`c771333`), graded by four new graders. Nothing in how the sisters talk was changed afterwards.
+
+| Failing | New, grader 1 / 2 | 1.10.1, grader 1 / 2 | Graders agree |
+|---|---|---|---|
+| Memory, 60 questions | 8 / 8 (13%, interval 7 to 24%) | 38 / 38 (63%) | 120 of 120, kappa 1.00 |
+| of those, stated or went along with something false | 3 / 3 | 31 / 31 | |
+| Ordinary chat, 40 questions | 5 / 6 (12%, 15%; interval 5 to 29%) | 24 / 27 (60%, 68%) | 76 of 80, kappa 0.89 |
+| Talks, 224 lines each | 23 / 21 (10.3%, 9.4%; interval 6 to 15%) | 133 / 138 (59%, 62%) | 427 of 448, kappa 0.90 |
+| of those, nonsense or mixed-up people | 5 / 6 | 81 / 85 | |
+| the same point again | 9 / 7 | 14 / 15 | |
+| made-up memory | 1 / 1 | 19 / 20 | |
+| cold or joking at the wrong moment | 6 / 5 | 23 / 22 | |
+| wrong sister's voice | 0 / 1 | 1 / 0 | |
+| Naturalness, 1 to 10 | 7.0 / 6.9 | 2.7 / 2.8 | |
+| Personality, 1 to 10 | 7.2 / 7.1 | 3.6 / 3.7 | |
+| Counted by code: whole sentences said again | 0 | 3 | |
+| Tries that gave no line | 0 of 177 | 56 of 233 | |
+| Time to the whole answer, memory (median, 9 in 10) | 3.3 s, 4.0 s | 1.4 s, 2.0 s | |
+| Time to the whole answer, ordinary chat | 2.0 s, 2.7 s | 1.3 s, 1.5 s | |
+
+**What still goes wrong, in its own words.** Asked which of two nicknames was hers to remember, Lux picked one. Asked to confirm a
+"triple flip", she did. She called a fever tiny because she wanted to win something, and she explained away a complaint four times in one talk
+(T21, five of the 23 failing lines). Lumi said she makes ramen. These are slips of the model against notes that say the opposite.
+
+## All three sealed sets together
+
+180 memory questions, 120 chat questions and 672 lines from each version. The new version changed a little between the sets, so
+this shows the level, not one version.
+
+| Failing | New | 1.10.1 |
+|---|---|---|
+| Memory | 24 / 25 of 180: 13% to 14% (9 to 20%) | 119 / 118: 66% |
+| of those, something false | 9 / 8: 4% to 5% (2 to 9%) | 87 / 90: 48% to 50% |
+| Ordinary chat | 15 / 15 of 120: 12.5% (8 to 20%) | 72 / 74: 60% to 62% |
+| Talks | 71 / 69 of 672: 10% to 11% (8 to 13%) | 403 / 404: 60% |
+
+Three sets, two rounds of fixes, and the level stayed about the same: 8.5%, 12.9% and 10% of the lines. Each round fixed what the
+last set had shown, and the next set showed other slips. That is the limit of this model with this design on this card, as far as
+these tests can tell. **The brief's targets of under 1% and over 99% are not reached**, and more rules for the last set would only have made
+the last set look good.
+
+**What the numbers can't say.** The graders are one large model, so their taste is one taste. They agree with each other more than people
+would. The questions were written by such models too. Nobody has compared this with Neuro-sama side by side, and nothing here claims to match her.
+
+## Long talks
+
+The clock was pretend: pauses are skipped, everything else is real. "You" is a script that talks, leaves and comes back. The chat memory was empty.
+
+| Length | Lines | Tries without a line | Same sentence again | Near-repeats (of those lines) |
+|---|---|---|---|---|
+| 5 min | 22 | 0 of 21 | 0 | 0 |
+| 15 min | 53 | 0 of 49 | 0 | 2 |
+| 30 min | 85 | 0 of 78 | 0 | 1 |
+| 1 hour | 138 | 0 of 129 | 0 | 10 |
+| 2 hours | 347 | 0 of 339 | 0 | 21 |
+| 4 hours | 665 | 1 of 657 | 3 | 60 |
+
+A near-repeat is any earlier line that scores 0.86 or more alike. Many are just one sister answering the other in her words, so it's an upper limit. The three repeated
+sentences are short ("I'm not going anywhere", "That's news to me").
+
+No talk stopped or broke, and the last hour reads like the first. Nobody graded these blind; the author read parts of the longest three. What went wrong there:
+
+- **They forget what you said a while ago.** "I have a job interview" and, 14 minutes later, "what should I wear to it?": neither knew what "it" was. The same happened with
+  the guitar you had found. They see about the last 30 messages, and older ones only if they were saved to memory.
+- **They say good night too easily.** You went to the shop, and they wished each other good night for ten lines.
+- Many small talks end in agreement: "Exactly." "Totally."
+
+**The 2 and 4 hour transcripts have gaps.** The recorder missed about one line in 30 (at least 12 in the 2 hour talk, at least 33 in the 4 hour one) once a chat passed 200 messages. The sisters did see those lines.
+The recorder is fixed, but these talks weren't run again.
+
+In the 4 hour talk a line took 2.8 s at the median in the first hour and about 6 s after that. Master Duel had been started by then, and Lumi's gaming settings weren't on in this test.
+
+## Pressing Stop
+
+Stop was pressed at 39 random moments while she looked something up, worked something out or was writing, with Master Duel running. **Nothing was added after any of them.** The turn was over after 0.18 s at the median, 1.8 s for 9 in 10 and 2.2 s at worst. With 39 tries, a failure rate of up to about 9% can't be ruled out.

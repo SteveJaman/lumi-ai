@@ -231,9 +231,10 @@ Everything else here is architectural.
 - Transcribed lyrics have mistakes. An `.lrc` beside the source song is used instead.
 - The result only sounds as good as the voice sample; a sung, clean sample works best.
 - Seed-VC is no longer maintained.
-- Duo talk runs on an 8B local model. It can still circle a joke, misread a metaphor, answer beside the point,
-  or drift back to its own joke after you say something sad; see
-  [conversation-evaluation.md](conversation-evaluation.md). With VTube Studio using most of the GPU a line takes about 3 seconds
+- Duo talk runs on one local model for both sisters. They can still take a line for theirs that was meant for you, make the same
+  point twice, answer beside the point or tease at the wrong moment; how often is in the
+  [evaluation](intelligence-evaluation-1.10.2.md). Without `gemma4:12b-it-qat` they talk as in 1.10.1, which is clearly worse
+  ([conversation-evaluation.md](conversation-evaluation.md)). With VTube Studio using most of the GPU a line takes about 3 seconds
   to write, so quick back-and-forth depends on lines being prepared while the last one is spoken.
 - **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two
   voices talking over each other at once is out of scope for v1.2. Each avatar's mouth still
@@ -241,7 +242,12 @@ Everything else here is architectural.
 
 ## Model Behavior
 
-* **What the v1.10.1 checks don't catch:** a reply that says the same thing in other words, and a dropped subject
+* **Things you said a while ago.** The sisters see about the last 30 messages. In a long talk they forget what came before that
+  unless it was saved to memory: "what should I wear to it?" fails if the interview came up 14 minutes earlier.
+* **Memory questions in 1.10.2.** Before she answers, a short call checks what your message needs against what she knows. It can
+  misread an odd question, and it is skipped beside a game, where she is easier to fool. Serious moments, good night and
+  made-up games are recognised by words, so unusual wording can be missed.
+* **What the word checks don't catch** (from 1.10.1; the only ones used by the older models)**:** a reply that says the same thing in other words, and a dropped subject
   under another name ("dessert" for "cake"). She is asked again once, so a second bad answer in a row is said (except
   remembering something you never told her: then she says she doesn't remember).
   A made-up answer to a question about your own life ("what did I have for lunch?") is asked again when hardly a word of it

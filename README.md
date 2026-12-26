@@ -44,7 +44,7 @@ and gets real work done, all on your own PC, with your own models.
 Not released yet.
 
 - **A real conversation.** Lumi and Lux answer each other in plain words, stay on the subject, and sound like two different people.
-- **Honest about the past.** Ask about something you never told them, and they say they don't know, even when you or a sister insists.
+- **Honest about the past.** Ask about something you never told them, and they nearly always say they don't know instead of playing along.
 - **Hard questions get thought about.** Sums, dates, riddles and code are worked out for a few seconds before she answers.
 - **Kinder at the right moment.** After bad news they drop the jokes and the game chatter.
 - It needs a new model: `ollama pull gemma4:12b-it-qat` (about 7 GB, for cards with 10 GB or more).

@@ -273,7 +273,7 @@ def _talk(a) -> None:
     said_at, everything, limit_s = {}, [], float(sc.get("limit_s") or SCENARIO_LIMIT_S)
 
     def on_history(kind, start, msgs):
-        for m in msgs if kind != "reset" else ():
+        for m in msgs if kind != "reset" else list(sig.history)[-1:]:     # full: the oldest go, and the new line comes as a reset
             if id(m) not in seen:
                 everything.append(m)                      # the chat itself keeps only its newest messages
                 said_at[id(m)] = round(minute(), 2)
