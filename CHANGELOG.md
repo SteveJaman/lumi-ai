@@ -4,6 +4,23 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
+## [1.10.4] - 2026-12-26
+
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.4.md)
+
+### Added
+- A game brain in ten games (`Game.pro`, `Game.glance`, the Game Room's `skill` setting): a program plays from her seat's view while she
+  talks, always shown and counted apart ([game-room.md](docs/game-room.md)). Chess uses Stockfish when it's there.
+- 151 more practised drawings for Wonky Lines (`_drawing_more.py`) and a compiled search for Ultimate Tic-Tac-Toe (`_ultimate_fast.py`).
+
+### Changed
+- A match fills the window as one panel; Activities shows the games first and Minecraft has its own screen.
+- A sister's remark no longer holds up the next move.
+
+### Fixed
+- Wonky Lines and screen awareness sent pictures in a shape the Ollama client drops, so the model never saw them.
+- The resource governor makes room when the graphics card is overfull, and a stuck model load is given up.
+
 ## [1.10.3] - 2026-12-26
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.3.md)

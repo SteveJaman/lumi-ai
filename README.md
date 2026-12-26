@@ -37,10 +37,19 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.10.4
+
+- **They play to win.** In ten games a game brain picks their moves while they do the talking, and their seat says so. You can still let
+  them think for themselves.
+- **They can see your drawings.** In Wonky Lines they used to guess blind. They also know 264 things to draw.
+- **A calmer Game Room** that fills the window, and no more long waits when the graphics card is full.
+
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.4.md)
+
 ## New in 1.10.3
 
 - **The Game Room.** Twelve games to play with Lumi and Lux, against them, or to watch: chess, trivia, liar's dice, a mystery to
-  solve, a drawing game and more. They choose their own moves, and they do lose.
+  solve, a drawing game and more.
 - **A mind of their own.** They remember what they think, plan and joke about, and pick it up the next day. You can read, change and delete all of it.
 - **They talk more like people.** Shorter lines, quick reactions, half sentences.
 - **Longer memory in a chat.** They still know what you said an hour ago.
