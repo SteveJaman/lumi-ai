@@ -4,9 +4,9 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
-## [Unreleased]
+## [1.10.3] - 2026-12-26
 
-An addition to 1.10.2, not published yet.
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.3.md)
 
 ### Added
 
@@ -14,6 +14,16 @@ An addition to 1.10.2, not published yet.
   the Activities page. Lumi and Lux choose their own moves from what their seat can see; an engine's advice is a choice you make
   per match and is always shown. Game Night, records, achievements, spoken commands, saved matches. What they start by themselves
   is off until you allow it ([game-room.md](docs/game-room.md)).
+- **Their own memory** (`modules/inner_life.py`, `web/own_page.js`): opinions, plans, running jokes and interests of Lumi and Lux, kept
+  apart from facts about you, on the Characters page ([living-personalities.md](docs/living-personalities.md)).
+- Curiosity and screen awareness, both off by default. `LUMI_STT_MODEL` picks the speech recognition model.
+- Separate switches for talking to each other and for starting to talk to you.
+
+### Changed
+- They read up to 120 lines of a conversation (40 before), from a start that stays put, so an answer isn't slower.
+- Lines are shorter and looser (`conversation.QUICK`, `ONE`), with fewer voice tags.
+- How serious something is gets a rating from the model with your previous message beside it (`conversation.CARE`).
+- The README is a third as long. Its troubleshooting table and command list moved to `docs/`.
 
 ## [1.10.2] - 2026-12-25
 

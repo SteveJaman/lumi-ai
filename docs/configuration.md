@@ -537,3 +537,19 @@ Set in the environment or `.env`. Read at call time. See [voice.md](voice.md#cal
 | `LUMI_OVERLAY_THOUGHTS` | `0` | `1` lets the captions overlay show her inner-thought bubble. Off by default: thoughts are never spoken. |
 
 Setup steps are in [obs-overlay.md](obs-overlay.md).
+
+## Useful chat commands
+
+| Command | Effect |
+|---|---|
+| `!agent_on` / `!agent_off` | Advanced: keep the agent loop on for every message (normally she decides per request) |
+| `!agent <task>` | One agent turn, then back to chat |
+| `!recall <query>` | Search her long-term memory |
+| `!state` | Her mood, traits and current frame |
+| `!voice [name]` | Switch her voice |
+| `!lux_on` / `!lux_off` | Swap to Lux and back |
+| `!duo <topic>` / `!duo 30m <topic>` / `!duo stop` | Lumi and Lux talk between themselves; join in any time |
+| `!karaoke [song]` / `!karaoke stop` | List songs, sing one, stop |
+| `!karaoke voice <file>` / `!karaoke add <file>` | Give a voice sample, then a song to re-sing in it |
+| `!stream_on twitch:<channel>` / `!stream_off` | Streamer Mode |
+| `!list` | Every command |

@@ -12,6 +12,19 @@ This guide covers common failure modes and diagnostic steps for Lumi's
 core systems, particularly focusing on Discord voice integration, memory
 locking, file uploads, and local dependencies.
 
+## The usual ones
+
+| You see | Try |
+|---|---|
+| "Ollama isn't reachable" or no replies | Start Ollama and check `http://127.0.0.1:11434` opens. Lumi uses `127.0.0.1`, not `localhost`. |
+| Out of VRAM, very slow replies, a game stutters | Use a smaller model ([models.md](models.md)), close other GPU apps, or turn on Gaming Mode, which unloads her models while you play. |
+| A reply ends with "the connection to the model dropped" | Ollama restarted or ran out of memory mid-reply. Send the message again; if it keeps happening, use a smaller model. |
+| "… timed out after 60 s" in agent mode | A tool (often a slow web page) didn't answer. She moves on by herself; raise the limits with `LUMI_WEB_TOOL_TIMEOUT_S` / `LUMI_TOOL_TIMEOUT_S` if you need to. |
+| No voice on the phone | Tap **Voice** once (it shows "tap to hear" when the browser blocked sound), and check the phone isn't on silent. |
+| Lux's lines move Lumi's avatar | Lux's VTube Studio isn't running or hasn't allowed "Lux VTS Plugin" on port 8002. See [lux.md](lux.md). |
+| Spotify stopped working | Reconnect it under Integrations → Accounts; Lumi refreshes the token herself, but a revoked one needs a new sign-in. |
+| The avatar check says VTube Studio is closed | Open VTube Studio and allow the Lumi plugin; she carries on without the avatar until then. |
+
 ## Security and refusals
 
 Phase 9 added guards that stop Lumi from doing things on purpose. When one

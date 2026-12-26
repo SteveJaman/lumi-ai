@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dev log: Project Lumi</title>
-<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.2, a real conversation.">
+<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.3, game night.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/devlog/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi dev log">
@@ -43,6 +43,39 @@
     <div class="wrap log">
       <h1 id="d-title">Dev log</h1>
       <p class="lead">What changed in each release, and why.</p>
+
+      <article class="entry" id="v1.10.3">
+        <h2>1.10.3: Game night <time datetime="2026-12-26">December 26, 2026</time></h2>
+        <p class="sum">Twelve games to play with them, and two sisters who still know tomorrow what they thought today.</p>
+
+        <h3>The Game Room</h3>
+        <p>Minecraft was the only game they really played. Now there are twelve more: chess, a word race, liar's dice, a card game, drawing, a box to defuse together, secret agents, battleships, big tic-tac-toe, trivia, a mystery and a ferry with somebody on board who puts out the lanterns.</p>
+        <img src="../art/app/gameroom-1200.webp" srcset="../art/app/gameroom-720.webp 720w, ../art/app/gameroom-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The Game Room with Lumi and Lux above a grid of games">
+        <p>You can play with them, against them, or let them play each other. Say "Lux, play chess with me" and the board is there. Friends can join with a link that opens one table and nothing else.</p>
+
+        <h3>They choose their own moves</h3>
+        <p>It would have been easy to let a chess engine play and have Lux take the credit. We didn't. Each sister sees only what her seat sees, thinks, and moves. If you let her ask an engine, the table says so. Lumi was ahead in one such match, ignored the advice three times in a row, and lost.</p>
+        <div class="pair"><img src="../art/app/trivia-1200.webp" srcset="../art/app/trivia-720.webp 720w, ../art/app/trivia-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Lumi wins a trivia match with 2740 points to 2680 for Lux"><img src="../art/app/chess-1200.webp" srcset="../art/app/chess-720.webp 720w, ../art/app/chess-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="A finished chess match with the turning points listed beside the board"></div>
+        <p>So they aren't strong. The easy computer beats Lux at chess, and together they lost every box they tried to defuse. They're good at trivia, and they solved every mystery we gave them.</p>
+        <div class="pair"><img src="../art/app/mystery-1200.webp" srcset="../art/app/mystery-720.webp 720w, ../art/app/mystery-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="A solved mystery with the clues that led there"><img src="../art/app/ferry-1200.webp" srcset="../art/app/ferry-720.webp 720w, ../art/app/ferry-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of a Night Ferry match with everybody’s role shown"></div>
+
+        <h3>A mind of their own</h3>
+        <p>Lumi thinks toast should be pale. Before, she'd have forgotten by the next day. Now each sister keeps her opinions, plans and running jokes, and can change her mind. In our test they picked up what they'd thought the day before in 19 of 40 answers; the last version managed one or two. It's all on the Characters page, and you can edit or delete any of it.</p>
+        <img src="../art/app/own-1200.webp" srcset="../art/app/own-720.webp 720w, ../art/app/own-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="Opinions, plans and jokes Lumi and Lux keep about themselves, with Edit and Delete buttons">
+
+        <h3>We asked a person</h3>
+        <p>Two AI graders liked the new conversations clearly better. Then the person Lumi lives with read 19 pairs without knowing which was which, and picked the new one 10 times and the old one 9. A tie. The comment that came with it: more fluid, but still not how people casually talk.</p>
+        <p>Fair. Nearly every line was two tidy sentences. So we changed that last: quick reactions, half sentences, and fewer "[sighing]".</p>
+<!-- CASUAL -->
+        <h3>Also in this release</h3>
+        <ul>
+          <li>They still know what you said an hour ago in a long chat.</li>
+          <li>Bad news is judged by what happened, not by single words. Our first try had them comforting somebody over a cactus.</li>
+          <li>Separate switches for talking to each other and for starting to talk to you.</li>
+          <li>Off by default: looking things up while you're away, and noticing the game or video in front of you.</li>
+        </ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.10.3.md" rel="noopener">Release notes</a>, <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/game-room-evaluation.md" rel="noopener">how well they play</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/living-personalities.md#results" rel="noopener">what was tested</a>.</p>
+      </article>
 
       <article class="entry" id="v1.10.2">
         <h2>1.10.2: A real conversation <time datetime="2026-12-25">December 25, 2026</time></h2>
