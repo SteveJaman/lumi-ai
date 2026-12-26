@@ -61,7 +61,7 @@ GENTLE = ("{host} is having a hard time, or is telling you two something in earn
           "If it's about something you did, own up in plain words and leave it there. If it's about something {other} did, that's between them: don't defend her, and never tell "
           "{host} they're overthinking it or making it too heavy. No jokes, no bragging, no digs at {host} or at {other}, no new subject, and "
           "don't make it about yourself. It's {host}'s life: what {other} said to comfort them wasn't for you, so don't thank her for it and don't answer in {host}'s place. "
-          "One or two plain sentences.")
+          "Talk about what {host} really said: no comfort that would fit any trouble. One or two plain sentences.")
 ALREADY = ("{other} has just answered {host}: that was to them, not to you, and \"you\" in it means {host}. Don't say her point or her advice again in other words. Add something she left out, disagree with her, ask {host} "
            "something, or say just a few words.")
 THEIRS = ("{other} just asked something. If it's about {host}'s life or how {host} feels, it's for {host} to answer, and none of it happened to you: never answer as if you "
@@ -72,20 +72,18 @@ EACH = "{host} wants an answer from each of you. Give only your own: {other} spe
 PLAY = ("{host} has started something made up, and it's still going. Play along: inside it, whatever {host} says is so, and what's missing you make up on the spot, a number or a name "
         "too. Don't say you can't see it or don't know, and don't leave the game.")
 LEAVING = "{host} is off now, or going to sleep. Say a short, warm goodbye in your own way, and nothing that needs an answer. No new subject."
-CARE = """Someone types this to two friends in a chat. How should they take it?
-CARE: the person is ill, hurt, sad, worried, lonely, worn out, let down, in trouble, or upset with the friends themselves. Also when it's said lightly.
-CHAT: anything else: jokes, exaggeration, small mishaps, good news, plans, questions.
+CARE = '''Someone types messages to two friends in a chat. Rate only the last message: how much is something in their own real life hurting them?
 
-"my knee is killing me, can't walk" -> CARE
-"this movie is killing me lol" -> CHAT
-"she won't talk to me anymore" -> CARE
-"nobody picked me for the project" -> CARE
-"dropped my toast, butter side down" -> CHAT
-"idk what's the point anymore" -> CARE
-"i'm exhausted but the party was worth it" -> CHAT
-"{text}" ->
+0 = not at all: chatter, plans, questions, choices, games, stories, jokes, talk about things or tastes, good news
+1 = a grumble or a small bother: a chore, tired, busy, a parking ticket, a sentimental old thing, a mild "you're not listening"
+2 = it hurts: ill or in pain, sad, lonely, afraid, let down, treated badly, money or job in danger, worn down for a long time, really upset with the friends
+3 = something terrible: a death, a serious illness, a breakup, no hope left
 
-Answer with that one word only: CARE or CHAT."""
+People often say 2 and 3 lightly or in passing; rate what happened, not the tone. Strong words in fun ("i'm dead", "killing me") are 0.
+Answer with the number only.
+
+{before}Last message: "{text}"'''
+CARE_BEFORE = 'Message before: "{}"\n'
 SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, worried or let down, that comes first: be on their side, and don't blame them, brag, compete or push. "
         "If they're only grumbling or joking, joke along.")
 AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."

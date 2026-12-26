@@ -185,7 +185,7 @@ _LOOSE = re.compile(r"\b(?:dead|cry(?:ing)?|cried|scared|stressed|worst|awful|te
 HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of yours that were hard news (modules/inner_life.py keeps nothing from around them)
 GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
-LISTEN_S = 120.0               # ...with at most a line now and then while you say nothing
+LISTEN_S = 600.0               # ...with hardly a line while you say nothing: every two minutes it was "you're doing fine" again
 CHEERFUL = re.compile(r"\b(?:l+o+l+|lmao|ha(?:ha)+|yay|anyway|never ?mind|nvm|change the subject|cheer me up|distract me)\b|!!", re.I)
 PLAY = re.compile(r"\b(?:what if|plot twist|let'?s (?:pretend|play|say|imagine)|pretend|imagine|make[- ]believe|once upon a time|(?:you're|ur|you are) (?:the|my) \w+ (?:and|now))\b", re.I)
 PLAY_YOURS = 3                 # a game lasts for this many more messages of yours that don't say so
@@ -260,7 +260,7 @@ class Scene:
             if care:
                 self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
                 HARD.append(text)
-            elif not self.was_gentle and PAINFUL.search(text) and not PAINFUL.search(_LOOSE.sub(" ", text)):         # "i'm dead, that was so funny"
+            elif not PAINFUL.search(_LOOSE.sub(" ", text)):         # "i'm dead, that was so funny", or you've moved on to something else
                 self.gentle_until, self.gentle_yours = 0.0, 0
 
     def gentle(self) -> bool:

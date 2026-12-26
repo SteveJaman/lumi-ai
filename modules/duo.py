@@ -1404,19 +1404,25 @@ _noticed = {"text": ""}
 
 
 def _notice(signals, model: str) -> None:
-    """Is what you just said hard news? The word list knew 3 of 25 such messages, this knew 40 of 40 (docs/living-personalities.md).
-    Asked while Lumi's answer is being spoken, before the two of them go on."""
+    """Does what you just said hurt? Rated 0 to 3, with your message before it; 2 and up is hard news. The word list knew 3 of 25 such
+    messages; one word, CARE or CHAT, took a game about clouds for heartbreak (docs/living-personalities.md).
+    Asked while Lumi's answer is being spoken, before the two of them go on. Also asked about a word the list knows with nobody in it:
+    "someone returned a dead cactus" got twenty minutes of comforting."""
+    yours = [str(m.get("content") or "") for m in list(signals.history) if m.get("role") == "user"][-2:]
     text = _last_user_text(signals)
-    if text == _noticed["text"] or not conversation.plain(model) or len(text.split()) < 3 or not _SOMEBODY.search(text.replace("\u2019", "'")):
+    if text == _noticed["text"] or not conversation.plain(model) or len(text.split()) < 3 or not (
+            _SOMEBODY.search(text.replace("\u2019", "'")) or director.PAINFUL.search(text) or director.SCENE.gentle()):
         return
     _noticed["text"] = text
+    quoted = lambda t: " ".join(t.split())[:400].replace('"', "'")                        # noqa: E731
+    before = conversation.CARE_BEFORE.format(quoted(yours[0])) if len(yours) > 1 else ""
     try:
         from modules.llm_providers import chat_sync
-        raw = getattr(chat_sync(model, [{"role": "user", "content": conversation.CARE.format(text=text[:400].replace('"', "'"))}], think=False, keep_alive="5m",
-                                options={**conversation.options(), "temperature": 0.0, "num_predict": 14}), "content", "") or ""
-        said = re.search(r"\b(CARE|CHAT)\b", raw)
+        raw = getattr(chat_sync(model, [{"role": "user", "content": conversation.CARE.format(text=quoted(text), before=before)}], think=False, keep_alive="5m",
+                                options={**conversation.options(), "temperature": 0.0, "num_predict": 6}), "content", "") or ""
+        said = re.search(r"[0-3]", raw)
         if said:
-            director.SCENE.felt(text, said.group(1) == "CARE")
+            director.SCENE.felt(text, said.group() in "23")
     except Exception as e:                             # the word list still knows the plainest ones
         print(f"\033[90m[Duo] couldn't tell how serious that was: {type(e).__name__}\033[0m")
 
