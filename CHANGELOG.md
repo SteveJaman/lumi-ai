@@ -6,11 +6,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
-### Removed
-- The job tracker: its page, job search, mail tracking, resume and cover letter kits, the application form filler, and their
-  tools and Island popups. Your saved resume and applications stay in `data/tasks/jobs/` until you delete them.
-
-## [1.10.2] - not released
+## [1.10.2] - 2026-12-25
 
 ### Added
 - Hard questions (sums, dates, riddles, what a line of code prints) are recognised in code and worked out quietly before she
@@ -30,6 +26,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   thing, then listens.
 - When two memories disagree, she gets both with their age, and the newer one counts.
 - The model used when nothing else is set is `qwen3:8b`.
+
+### Removed
+- The job tracker: its page, job search, mail tracking, resume and cover letter kits, the application form filler, and their
+  tools and Island popups. Your saved resume and applications stay in `data/tasks/jobs/` until you delete them.
 
 ### Fixed
 - Lux's prompt had part of Lumi's description in it when she had the chat.

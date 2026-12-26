@@ -2,7 +2,7 @@
 
 Lumi and Lux talk like two people in a room now, not two chatbots taking turns.
 
-**Not released yet.** This is a candidate waiting for review.
+Released 25 December 2026. Installed copies also get everything in [1.10.1](RELEASE_NOTES_v1.10.1.md), which had no release of its own.
 
 ## Before you update
 
@@ -25,13 +25,18 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
 
 ## Memory
 
-- Ask about something you never told them, and they say they don't know. This also works when you take it for granted
+- Ask about something you never told them, and they nearly always say they don't know. This also works when you take it for granted
   ("thanks for helping me pick that jacket"), when the name is only similar, or when one sister claims it.
 - She finds things you told her even when you ask in other words.
 - When two memories disagree, the newer one counts.
 - Ask about something you had her delete, and she says it's deleted. Catch her making something up, and she admits it.
 - A right answer about something you had said a minute ago is no longer thrown away and denied.
 - Saving to shared memory still asks you first.
+
+## Removed
+
+- **The job tracker**, with its page, search and form filler. Your saved resume and applications stay in `data/tasks/jobs/` until you
+  delete them.
 
 ## Fixed
 
@@ -40,7 +45,8 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
 
 ## Known limitations
 
-- They still make mistakes, just fewer. The measured numbers are in the [evaluation](../intelligence-evaluation-1.10.2.md).
+- They still make mistakes: about one line in ten in our tests, where 1.10.1 had six in ten. The numbers are in the [evaluation](../intelligence-evaluation-1.10.2.md).
+- In a long talk they forget what you said more than about 30 messages ago, unless it was saved to memory.
 - Questions about you take about a second longer, because she looks first. Beside a game she skips that and is easier to fool.
 - Beside a game she writes about half as fast as before.
 - Painful news is recognised by a list of words, so unusual wording can be missed.

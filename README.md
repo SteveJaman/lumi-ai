@@ -41,8 +41,6 @@ and gets real work done, all on your own PC, with your own models.
 
 ### New in 1.10.2
 
-Not released yet.
-
 - **A real conversation.** Lumi and Lux answer each other in plain words, stay on the subject, and sound like two different people.
 - **Honest about the past.** Ask about something you never told them, and they nearly always say they don't know instead of playing along.
 - **Hard questions get thought about.** Sums, dates, riddles and code are worked out for a few seconds before she answers.
@@ -52,7 +50,7 @@ Not released yet.
 
 ### New in 1.10.1
 
-On `main` now; installed copies get it with the next release.
+Installed copies get it together with 1.10.2.
 
 - **Better listeners.** Lumi and Lux no longer give the same answer twice in a row, and a subject you ask them to drop stays dropped.
 - **Longer talks.** The two of them no longer go quiet for minutes, and go over the same point less often.
