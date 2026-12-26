@@ -186,6 +186,7 @@ HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of you
 GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
 LISTEN_S = 600.0               # ...with hardly a line while you say nothing: every two minutes it was "you're doing fine" again
+MOVES_ON = re.compile(r"^\W*(?:(?:ok|okay|k|right|alright|so|well|oh)\b[\s,.]*(?:enough|back to|new|different|next|moving on|i should|what|which|who|lets|let's)\b|(?:right )?enough of|moving on|new topic|by the way|btw)", re.I)
 CHEERFUL = re.compile(r"\b(?:l+o+l+|lmao|ha(?:ha)+|yay|anyway|never ?mind|nvm|change the subject|cheer me up|distract me)\b|!!", re.I)
 PLAY = re.compile(r"\b(?:what if|plot twist|let'?s (?:pretend|play|say|imagine)|pretend|imagine|make[- ]believe|once upon a time|(?:you're|ur|you are) (?:the|my) \w+ (?:and|now))\b", re.I)
 PLAY_YOURS = 3                 # a game lasts for this many more messages of yours that don't say so
@@ -260,7 +261,11 @@ class Scene:
             if care:
                 self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
                 HARD.append(text)
-            elif not PAINFUL.search(_LOOSE.sub(" ", text)):         # "i'm dead, that was so funny", or you've moved on to something else
+            elif not PAINFUL.search(_LOOSE.sub(" ", text)):
+                # "i'm dead, that was so funny" never was serious. After something that was, one plain message still belongs to it
+                # ("eight years. the slide had a little sunset on it") unless it says you're moving on; the second one ends it.
+                if self.was_gentle and self.gentle_yours >= GENTLE_YOURS - 1 and not MOVES_ON.search(text) and not CHEERFUL.search(text):
+                    return
                 self.gentle_until, self.gentle_yours = 0.0, 0
 
     def gentle(self) -> bool:

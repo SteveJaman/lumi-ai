@@ -423,12 +423,13 @@ def test_hard_news_is_noticed_by_meaning(monkeypatch, text, answer, gentle):
 def test_moving_on_ends_the_serious_mood_and_your_last_message_is_shown(monkeypatch):
     from modules import conversation, director, duo, llm_providers
     asked = []
-    monkeypatch.setattr(llm_providers, "chat_sync", lambda m, msgs, **k: asked.append(msgs[0]["content"]) or types.SimpleNamespace(content="3" if len(asked) == 1 else "0"))
+    monkeypatch.setattr(llm_providers, "chat_sync", lambda m, msgs, **k: asked.append(msgs[0]["content"]) or types.SimpleNamespace(content="3" if len(asked) in (1, 3) else "0"))
     monkeypatch.setattr(conversation, "plain", lambda m: True)
     monkeypatch.setitem(duo._noticed, "text", "")
     sig = types.SimpleNamespace(history=[])
     director.SCENE.reset()
-    for text, gentle in (("my dog died this morning", True), ("ok back to rubbish. cables, final ruling", False)):
+    for text, gentle in (("my dog died this morning", True), ("ok back to rubbish. cables, final ruling", False), ("i no longer have a job lol", True),
+                         ("eight years. the slide had a little sunset on it", True), ("found my other glove in the car", False)):
         sig.history.append({"role": "user", "content": text})
         director.SCENE.note("user", text)
         duo._notice(sig, "gemma4:12b-it-qat")

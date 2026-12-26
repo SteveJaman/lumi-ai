@@ -95,15 +95,17 @@ get to. What is kept also counts as something she may say happened between them,
 
 ## Hard news
 
-In Duo, after your message the talking model is asked one word, CARE or CHAT: is this hard news (ill, hurt, sad,
-worried, let down, in trouble, upset with them)? It is asked only for a message of three words or more that mentions a
-person, with a short-prompt model, while the first answer is being spoken. CARE makes the talk careful, as words like
-"hospital" already did (`director.Scene.felt`): no new subject and no game news until you move on, and nothing is kept
-from around that message. CHAT lifts that care only when the word list was set off by a word used for fun ("i'm dead,
-that was so funny"). If the call fails, the word list still works.
+In Duo, after your message the talking model rates it from 0 (not at all) to 3 (something terrible): how much is something in your
+own life hurting you? It sees your message before it too. It is asked for a message of three words or more that mentions a person
+or a word like "hospital", or while the talk is already careful, with a short-prompt model, while the first answer is being
+spoken. 2 and up makes the talk careful (`director.Scene.felt`): no new subject and no game news, and nothing is kept from
+around that message. They say one thing each and then wait up to ten minutes for you. 0 or 1 ends it: you've moved on. If the
+call fails, the word list still works.
 
-Measured on made-up messages: the model caught 40 of 40 hard ones with 3 of 40 false alarms, and 2 false alarms on 35
-more ordinary ones. The word list caught 3 of 25, with 3 of 25 false alarms.
+The first version asked for one word, CARE or CHAT. It looked right on single messages (40 of 40 caught, 3 of 40 false), and in the
+unseen conversations it took a cloud game and a free weekend for heartbreak: they comforted somebody who was fine, and v1.10.3 had
+more bad lines than v1.10.2. The rating, on messages used while writing it: 43 of 43 caught, 3 false alarms on 201 ordinary ones. On
+80 messages nobody had seen: 35 of 40 caught, 1 of 40 false. It still misses some things said very lightly.
 
 ### Seeing and changing it
 
