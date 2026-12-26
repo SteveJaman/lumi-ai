@@ -45,7 +45,8 @@ carries the speech epoch it was made in (`signals.speech_epoch`), so an old one 
 Your message goes to whoever you name, or to both. The scene (subject, stances, jokes, loose ends) outlives your
 message, so they pick up again afterwards instead of starting over. What you say holds the floor: for their next four lines
 they don't start another subject. If you say you're stepping
-out for a bit, they don't take it as good night.
+out for a bit, they don't take it as good night. After you tell them something about yourself, they're asked to put that
+first if it's bad news.
 
 ## What stops them repeating themselves
 

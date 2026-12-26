@@ -54,26 +54,39 @@ VLM_PROMPT = (
     "No names, numbers, messages or personal details, and don't copy text from it. If you can't tell, answer: unclear."
 )
 # Never, whatever the app or site is.
-_PRIVATE = re.compile(
-    r"\b(?:inbox|\w*mails?|e-mails?|outlook|messages?|messenger|whatsapp|telegram|chats?|dms?|whispers?|incognito|in-?private|private|"
+_PRIVATE = re.compile(                                    # between anything but letters: "divorce_hearing.mp4", "taxes2026"
+    r"(?<![^\W\d_])(?:inbox|\w*mails?|e-mails?|outlook|messages?|messenger|whatsapp|telegram|chats?|dms?|whispers?|incognito|in-?private|private|"
     r"passwords?|passkeys?|passcode|credentials?|secrets?|tokens?|api keys?|sign(?:ing)?[- ]?(?:in|up)|log(?:ging)?[- ]?(?:in|on)|verif\w+|2fa|"
     r"bank\w*|accounts?|payments?|billing|bills?|checkout|cart|orders?|purchases?|wallets?|cards?|invoices?|subscriptions?|loans?|mortgage|credit|"
     r"tax(?:es)?|payroll|salary|w-?2|1099|irs|medical|patients?|health\w*|clinics?|doctors?|hospital|mychart|test results|diagnos\w+|"
     r"prescriptions?|pharmacy|therap\w+|insurance|legal|lawyers?|attorneys?|court|lawsuits?|contracts?|visa|passport|"
-    r"hr|jobs?|careers?|resum[eé]s?|cv|offer letter|settings)\b", re.I)
+    r"(?<!\d)hr|jobs?|careers?|resum[eé]s?|cv|offer letter|settings|"
+    r"hiv|aids|std|sti|cancer|tumou?rs?|carcinoma|melanoma|leuk\w+|biops\w+|\w+(?:oscopy|ectomy|itis)|surger\w+|surgical|diseases?|syndrome|"
+    r"symptoms?|disorders?|infections?|diabet\w+|autis\w+|adhd|bipolar|ptsd|schizo\w+|dementia|psychiatr\w+|psycholog\w+|depress\w+|anxiety|"
+    r"panic attacks?|anorexi\w+|bulimi\w+|suicid\w*|self[- ]?harm\w*|kill (?:myself|yourself)|overdos\w+|addict\w*|rehab|alcoholi\w+|drugs?|"
+    r"abus\w*|violen\w+|rap(?:e|ed|ist)|assault\w*|harass\w*|stalk\w+|traffick\w+|grooming|"
+    r"sex\w*|porn\w*|nsfw|nudes?|nudity|naked|erotic\w*|fetish\w*|hentai|onlyfans|gay|lesbians?|bisexual\w*|transgender\w*|transition\w*|queer|lgbt\w*|"
+    r"coming out|pregnan\w+|abortions?|miscarriage|fertility|infertility|contracepti\w+|birth control|menopause|erectile|"
+    r"divorc\w*|custody|hearings?|alimony|restraining order|police|arrest\w*|crim(?:e|es|inal|inals)|probation|prison|jail|immigra\w+|asylum|deport\w*|"
+    r"evict\w*|debts?|gambling|funerals?|grief|griev\w+)(?![^\W\d_])", re.I)
 
 _PLAYERS = {"vlc.exe", "mpv.exe", "mpvnet.exe", "mpc-hc.exe", "mpc-hc64.exe", "mpc-be.exe", "mpc-be64.exe", "wmplayer.exe", "spotify.exe",
             "musicbee.exe", "foobar2000.exe", "aimp.exe", "itunes.exe", "applemusic.exe", "tidal.exe", "plex.exe"}
 _STUDIO = {"blender.exe", "krita.exe", "clipstudiopaint.exe", "aseprite.exe", "sai2.exe", "medibangpaintpro.exe",
            "fl64.exe", "reaper.exe", "audacity.exe", "musescore4.exe"}
-_NOT_A_GAME = re.compile(r"launcher|client|desktop|overlay|browser|web|chat|^obs", re.I)      # these live in game folders too
+# Tools that live in game folders too: by program or folder name. They show, record or edit something else than a game.
+_NOT_A_GAME = re.compile(
+    r"launcher|client|desktop|overlay|browser|web|chat|^obs|sharex|ovr|losslessscaling|lossless scaling|borderless|wallpaper|^ui32|godot|"
+    r"unity|unreal|gamemaker|rpg ?maker|^rpg(?:mv|mz)|construct|editor|displayfusion|fences|rainmeter|bigscreen|vrmonitor|vrserver|steamvr|"
+    r"streamlabs|vmix|xsplit|bandicam|fraps|mirillis|^action|record|capture|screen|clip|soundpad|voicemod|playnite|translat|"
+    r"notepad|office|pdf|remote|parsec|moonlight|sunshine", re.I)
 _MINECRAFT = re.compile(r"^Minecraft\*?(?:\s+\d|$)")
 
 # A page's own name is the last part of its title, before the browser's.
 _BROWSER_NAME = re.compile(r"(?:mozilla )?firefox|(?:google )?chrome|microsoft edge|brave|opera(?: gx)?|vivaldi|zen browser|librewolf|waterfox", re.I)
 _EDGE_PROFILE = re.compile(r"personal|work|profile \d+", re.I)
 _SITE = re.compile(
-    r"youtube(?: music)?|twitch|holodex|wikipedia(?:, the free encyclopedia)?|spotify|netflix|hulu|disney\+|bilibili|niconico|"
+    r"youtube(?: music)?|twitch|holodex|spotify|netflix|hulu|disney\+|bilibili|niconico|"
     r"soundcloud|bandcamp|imdb|myanimelist(?:\.net)?|anilist|(?:.* on |welcome to )?steam|(?:watch on )?crunchyroll", re.I)
 
 
@@ -104,8 +117,9 @@ def private_window(title: str, proc: str, path: str = "") -> str:
         return "" if _site(title) else "not a site on the list"
     if p in _PLAYERS or p in _STUDIO or (p in ("javaw.exe", "minecraft.windows.exe") and _MINECRAFT.search(title)):
         return ""
-    if pc_control._GAME_FOLDERS.search(path or "") and p not in pc_control._STORES | pc_control._CHAT_APPS | pc_control._CONSOLES \
-            and not _NOT_A_GAME.search(p):
+    folder = pc_control._GAME_FOLDERS.search(path or "")
+    if folder and p not in pc_control._STORES | pc_control._CHAT_APPS | pc_control._CONSOLES \
+            and not _NOT_A_GAME.search(p) and not _NOT_A_GAME.search(re.split(r"[\\/]", path[folder.end():])[0]):
         return ""
     return "not an app on the list"
 
@@ -189,7 +203,7 @@ class AmbientPerception(Module):
 
     def _forget(self):
         from modules import perception
-        perception.FIELD.drop("screen")
+        perception.FIELD.drop("screen", "changed")
         self._window = self._seen = (0.0, "")
         self._history = ()
         self.last_window = ""                    # coming back to it later counts as a change

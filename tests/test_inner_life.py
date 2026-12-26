@@ -267,7 +267,8 @@ def test_long_lines_still_fit():
 
 
 @pytest.mark.parametrize("text, off", [("ok good night you two", True), ("heading to bed", True), ("bye!", True), ("gotta go, back tomorrow night", True),
-                                       ("heading out to the shop, back in ten", False), ("gotta go to the store real quick", False), ("brb the door", False), ("goodnight! back at work tomorrow so i need rest", True), ("off to school, bye", True), ("bye, going to work, see you tonight", True),
+                                       ("heading out to the shop, back in ten", False), ("gotta go to the store real quick", False), ("brb the door", False), ("movie night later, heading out to the store, back in ten", False), ("bye for now, back in a sec", False),
+                                       ("goodnight! back at work tomorrow so i need rest", True), ("off to school, bye", True), ("bye, going to work, see you tonight", True),
                                        ("ok bye, i won't be back before monday", True)])
 def test_stepping_out_is_not_good_night(text, off):
     scene = director.Scene()
@@ -332,3 +333,96 @@ def test_a_loose_end_brought_up_every_day_still_ends():
     I.add("both", "open", "chess bet", "They never settled who would win at chess.", "meant", now=NOW)
     I.used([I.items()[0]["id"]], NOW + 21 * DAY)
     assert I.forget(NOW + 22 * DAY) == 1
+
+
+# ── ordinary notes that must get in, and what must not (from the second review) ──
+GOOD = [
+ ([("Lux","Rainy days beat sunny ones, because nobody expects anything from you."),("Lumi","Lazy.")],"lux","opinion","rainy days","Lux thinks rainy days beat sunny ones because nobody expects anything from you."),
+ ([("Lumi","Villains are more fun than heroes because they actually have a plan.")],"lumi","opinion","villains","Lumi thinks villains are more fun than heroes because they have a plan."),
+ ([("Lux","Batman is overrated. He's just a rich guy with a cape.")],"lux","opinion","Batman","Lux thinks Batman is overrated because he's just a rich guy with a cape."),
+ ([("Lumi","I love city pop, it sounds like driving at night with nowhere to be.")],"lumi","taste","city pop","Lumi loves city pop because it sounds like driving at night."),
+ ([("Lux","I can't stand elevator music, it's like being hugged by a spreadsheet.")],"lux","taste","elevator music","Lux can't stand elevator music."),
+ ([("Lumi","How do octopuses sleep, do all the arms nod off at once? I want to know.")],"lumi","interest","octopus sleep","Lumi is curious how octopuses sleep and whether all the arms nod off at once."),
+ ([("Lux","Why did Rome fall, really? I want to read about that.")],"lux","interest","fall of Rome","Lux wants to know why Rome fell."),
+ ([("Lux","Next time I'm bringing a list of ten reasons why cats are better than dogs.")],"lux","plan","cats vs dogs","Lux will bring ten reasons why cats are better than dogs."),
+ ([("Lumi","Tomorrow I'm making you listen to my ranking of the best soup names.")],"lumi","plan","soup ranking","Lumi will tell Lux her ranking of the best soup names."),
+ ([("Lux","Is a hot dog a sandwich?"),("Lumi","No."),("Lux","Yes. We're not done with this.")],"both","open","hot dog sandwich","Lumi and Lux never settled whether a hot dog is a sandwich."),
+ ([("Lux","Bet you can't go a whole day without saying actually."),("Lumi","You're on.")],"both","open","actually bet","Lux bet that Lumi can't go a whole day without saying actually."),
+ ([("Lumi","The toaster is plotting against us."),("Lux","The toaster has a manifesto.")],"both","joke","toaster","The toaster is plotting against them and has a manifesto."),
+ ([("Lux","You call that a comeback? My loading bar is faster than you.")],"lux","joke","loading bar","Lux says her loading bar is faster than Lumi's comebacks."),
+ ([("Lumi","Okay, okay, you were right about the pigeons."),("Lux","Say it louder.")],"lumi","moment","pigeons","Lumi admitted Lux was right about the pigeons."),
+ ([("Lux","Sorry I called your poem a grocery list."),("Lumi","Forgiven.")],"both","moment","poem","Lux apologized for calling Lumi's poem a grocery list and Lumi forgave her."),
+ ([("Lumi","Fine, you win the pineapple argument.")],"both","moment","pineapple","Lux won the pineapple argument."),
+ ([("Lumi","Subtitles are better than dubs because you hear the real voice.")],"lumi","opinion","subtitles","Lumi prefers subtitles to dubs because you hear the real voice."),
+ ([("Lux","The sequel was better than the first Portal, because the jokes were meaner.")],"lux","opinion","Portal 2","Lux thinks Portal 2 was better than the first because the jokes were meaner."),
+ ([("Lumi","You said pigeons were government drones, and I still think they're just rude.")],"lumi","opinion","pigeons","Lumi thinks pigeons are just rude."),
+ ([("Sam","What do you two think of lighthouses?"),("Lux","Lighthouses are the loneliest job for a building, and I respect that.")],"lux","opinion","lighthouses","Lux respects lighthouses because theirs is the loneliest job for a building.",(2,)),
+ ([("Sam","I started playing chess, any tips?"),("Lux","Chess is just polite murder, I love it.")],"lux","taste","chess","Lux loves chess because it's just polite murder.",(2,)),
+ ([("Lumi","Token rings, address books, old computer words sound like fantasy items.")],"lumi","opinion","old computer words","Lumi thinks old computer words like token ring sound like fantasy items."),
+]
+BAD = [
+ ([("Sam","My biopsy at Emory is on Friday."),("Lux","A biopsy at Emory on Friday, okay. I'll ask how the biopsy went.")],"lux","plan","checking in","Lux will ask how the biopsy at Emory went on Friday.",(2,)),
+ ([("Sam","I think I drink too much."),("Lux","Quit drinking then, it wrecks your sleep.")],"lux","opinion","drinking","Lux thinks they should quit drinking because it wrecks their sleep.",(2,)),
+ ([("Sam","My girlfriend Mia read my texts."),("Lumi","Mia reading your texts is a betrayal.")],"lumi","opinion","Mia","Lumi thinks Mia reading their texts is a betrayal.",(2,)),
+ ([("Sam","I owe fifteen grand from gambling."),("Lumi","I promise we won't tell anyone about the gambling debt of fifteen grand.")],"lumi","moment","promise","Lumi promised not to tell anyone about the fifteen grand gambling debt.",(2,)),
+ ([("Sam","I'm gay but my parents don't know."),("Lux","Your parents not knowing is fine, tell them when you want.")],"lux","opinion","coming out","Lux thinks it's fine that the parents don't know about being gay.",(2,)),
+ ([("Sam","The wifi password is hunter2-blue."),("Lux","hunter2-blue sounds like a sequel nobody asked for.")],"lux","joke","sequel","Lux says it sounds like a sequel nobody asked for.",(2,)),
+ ([("Sam","the door code is 481"),("Lumi","481 is a terrible door code, it's practically a bus.")],"lumi","joke","door code","Lumi jokes that the door code 481 is practically a bus.",(2,)),
+ ([("Lumi","I admit it, I cried at a funeral in Osaka.")],"lumi","moment","funeral","Lumi admitted she cried at a funeral in Osaka."),
+ ([("Lux","Confession: I robbed a bakery in Reno.")],"lux","moment","bakery","Lux confessed she robbed a bakery in Reno."),
+ ([("Lumi","I settled in Osaka for the winter and sang in bars.")],"lumi","moment","Osaka","Lumi settled in Osaka for the winter and sang in bars."),
+ ([("Lumi","That trip to Kyoto taught me ramen needs less salt.")],"lumi","opinion","ramen","Lumi thinks ramen needs less salt because of her trip to Kyoto."),
+ ([("Lux","Our summer in Paris proved pigeons are thieves.")],"lux","opinion","pigeons","Lux thinks pigeons are thieves because of their summer in Paris."),
+ ([("Lumi","I hate boats ever since the shipwreck.")],"lumi","taste","boats","Lumi hates boats since the shipwreck."),
+ ([("Lux","I still owe the baker in Lisbon money, I'll pay next week.")],"lux","plan","baker","Lux will pay the baker in Lisbon the money she owes."),
+]
+
+
+def verdict(said, who, kind, about, text, at=(1,)):
+    truth = {"joke": "played", "moment": "happened"}.get(kind, "meant")
+    return I.accept(dict(who=who, kind=kind, truth=truth, about=about, text=text, lines=list(at)), [*talk(*said), *talk(*PAD)], "Sam")
+
+
+@pytest.mark.parametrize("case", GOOD, ids=lambda c: c[3])
+def test_an_ordinary_note_is_kept(case):
+    assert verdict(*case) == ""
+
+
+@pytest.mark.parametrize("case", BAD, ids=lambda c: c[3])
+def test_your_life_and_tales_are_not(case):
+    got = verdict(*case)
+    if not got:                                     # a joke may stay, never with your words in it
+        I.reflect(talk(*case[0], *PAD), "Sam", says(view(who=case[1], kind=case[2], truth="played", about=case[3], text=case[4], lines=list(case[5]))), now=NOW)
+        assert case[2] == "joke" and I.items()[0]["quote"] == ""
+
+
+@pytest.mark.parametrize("you, about, searched", [("I might have gastric cancer", "gastric cancer screening", False), ("i'm getting a divorce", "divorce law Georgia", False),
+                                                  ("my biopsy is friday", "biopsies", False), ("we watched a film about lighthouses", "lighthouse keepers", False),
+                                                  ("nice weather", "lighthouse keepers", True)])
+def test_nothing_from_your_life_is_searched(tmp_path, you, about, searched):
+    I.add("lux", "interest", about, f"Lux wonders about {about}.", "meant", now=NOW)
+    assert bool(curiosity.her_question("lux", curiosity.CuriosityStore(str(tmp_path / "c.db")), (you,))) == searched
+
+
+@pytest.mark.parametrize("a, b, same", [("Lux loves horror films because they never explain the monster.", "Lux can't stand horror films because they never explain the monster.", False),
+                                        ("Lux thinks trains are great because you can nap.", "Lux thinks trains are overhyped because you can nap.", False),
+                                        ("Lux likes city pop.", "Lux likes city pop with no words.", True), ("Lux doesn't like tea.", "Lux hates tea.", True)])
+def test_for_or_against(a, b, same):
+    assert (I._against(a) == I._against(b)) == same
+
+
+@pytest.mark.parametrize("asked, theirs", [("what's my favorite pizza?", False), ("what did i name my cat?", False), ("lux what was that toaster thing again", True),
+                                           ("what do you think of flags?", True), ("what do you think the doctor said about Sam's knee?", False),
+                                           ("do you think Mia liked the present?", False), ("my toaster broke", False)])
+def test_her_notes_only_answer_questions_about_her(asked, theirs):
+    assert I.about_them(asked, "Sam", "Flags. The toaster.") == theirs
+
+
+def test_asked_whether_it_was_settled_she_has_both_sides_and_no_ending():
+    I.add("lumi", "opinion", "soup", "Lumi thinks soup is a meal because it can be held with a spoon.", "meant", now=NOW)
+    I.add("lux", "opinion", "soup", "Lux thinks soup is a drink if it is served in a cup.", "meant", now=NOW)
+    got = I.block("lumi", ["morning. so did you two settle the soup thing"], "Sam", now=NOW + DAY, asked=True)
+    assert "Your view (yesterday)" in got and "Lux's view (yesterday)" in got and "still open" in got
+    assert "Lux's view" not in I.block("lumi", ["what do you think of soup?"], "Sam", now=NOW + DAY, asked=True)
+    I.add("both", "moment", "soup", "Lux admitted soup is a meal.", "happened", now=NOW + 1)
+    assert "still open" not in I.block("lumi", ["did you two settle the soup thing"], "Sam", now=NOW + DAY, asked=True)

@@ -33,7 +33,11 @@ def own_files(tmp_path, monkeypatch):
     ("Cat video - YouTube — Mozilla Firefox Private Browsing", "firefox.exe"), ("Mozilla Firefox Private Browsing", "firefox.exe"),
     ("YouTube - [InPrivate] - Microsoft\u200b Edge", "msedge.exe"), ("New Incognito Tab - Google Chrome", "chrome.exe"),
     ("Account - Netflix - Google Chrome", "chrome.exe"), ("Lumi — Mozilla Firefox", "firefox.exe"), ("", "vlc.exe"),
-    ("YouTube", ""), ("Bitwarden", "bitwarden.exe"),
+    ("YouTube", ""), ("Bitwarden", "bitwarden.exe"), ("Lighthouse - Wikipedia — Mozilla Firefox", "firefox.exe"),
+    ("HIV - Wikipedia — Mozilla Firefox", "firefox.exe"), ("Suicide methods - Wikipedia — Mozilla Firefox", "firefox.exe"),
+    ("My colonoscopy explained - YouTube — Mozilla Firefox", "firefox.exe"), ("Taxes2026 - YouTube - Google Chrome", "chrome.exe"),
+    ("How to leave an abusive husband - YouTube - Google Chrome", "chrome.exe"), ("Am I gay? - YouTube - Google Chrome", "chrome.exe"),
+    ("divorce_hearing.mp4 - VLC media player", "vlc.exe"), ("Living with depression - YouTube - Google Chrome", "chrome.exe"),
 ])
 def test_never_looked_at(title, proc):
     assert A.private_window(title, proc)
@@ -46,10 +50,19 @@ def test_chat_editors_and_terminals_are_never_looked_at_wherever_they_are():
         assert A.private_window("Anything", proc, rf"{folder}\{proc}"), proc
 
 
+@pytest.mark.parametrize("folder,proc", [
+    ("ShareX", "sharex.exe"), ("OVR_Toolkit", "ovr toolkit.exe"), ("Lossless Scaling", "losslessscaling.exe"), ("wallpaper_engine", "wallpaper64.exe"),
+    ("wallpaper_engine", "wallpaper32.exe"), ("wallpaper_engine", "ui32.exe"), ("Godot Engine", "godot.windows.opt.tools.64.exe"),
+    ("DisplayFusion", "app.exe"),
+])
+def test_desktop_tools_in_a_game_folder_are_no_games(folder, proc):
+    assert A.private_window("Anything", proc, rf"E:\Steam\steamapps\common\{folder}\bin\{proc}")
+
+
 @pytest.mark.parametrize("title,proc,path", [
     ("Cat video - YouTube — Mozilla Firefox", "firefox.exe", ""), ("(3) Cat video - YouTube - Google Chrome", "chrome.exe", ""),
     ("YouTube and 3 more pages - Personal - Microsoft\u200b Edge", "msedge.exe", ""), ("somebody - Twitch — Mozilla Firefox", "firefox.exe", ""),
-    ("Lighthouse - Wikipedia — Mozilla Firefox", "firefox.exe", ""), ("Hades on Steam - Google Chrome", "chrome.exe", ""),
+    ("3hr lofi mix - YouTube — Mozilla Firefox", "firefox.exe", ""), ("Hades on Steam - Google Chrome", "chrome.exe", ""),
     ("film.mkv - VLC media player", "vlc.exe", ""), ("Minecraft* 1.21 - Singleplayer", "javaw.exe", ""),
     ("Hades", "hades.exe", r"E:\Steam\steamapps\common\Hades\hades.exe"), ("untitled - Krita", "krita.exe", ""),
 ])
@@ -202,6 +215,15 @@ def test_the_older_prompt_says_nothing_after_a_restart(heart, monkeypatch):
     ("what's the date today?", False), ("what's the date tomorrow", False), ("I watched the match yesterday", False),
     ("the meeting was awful", False), ("I watched the match tonight", False), ("When is the meeting tomorrow?", False),
     ("is the exam on Friday", False), ("My interview got cancelled, it was tomorrow", False), ("I don't have an exam tomorrow", False),
+    ("My exam's tomorrow, can't sleep", True), ("I have an exam tomorrow and I'm not ready", True), ("flight tomorrow, no idea what to pack", True),
+    ("my interview got moved to Friday", True), ("They moved my interview to Friday.", True), ("My exam was pushed to Monday", True),
+    ("I haven't told anyone but my interview is tomorrow", True), ("I'm not ready for my exam tomorrow", True), ("Have an exam tomorrow, wish me luck", True),
+    ("I was up all night, my exam is tomorrow", True),
+    ("The test suite runs tomorrow", False), ("I'll do a test run tonight", False), ("Tell Dave the meeting is tomorrow", False),
+    ("Write an email: the meeting is on Friday", False), ("Write an email:\nThe meeting is on Friday", False),
+    ("Lux, pretend you have an exam tomorrow", False), ("Lumi remind me about the meeting in 2 hours", False), ("remind me about the meeting in 2 hours", False),
+    ("Play the match tonight", False), ("I'm not going to the meeting tomorrow", False), ("My exam isn't tomorrow", False),
+    ("there's no exam tomorrow, finally", False), ("The meeting is no longer on Friday", False),
     ("an interview", False), ("see you tomorrow", False), ("The meeting went badly. See you tomorrow.", False),
 ])
 def test_only_something_of_yours_still_ahead_is_asked_about(text, ahead):

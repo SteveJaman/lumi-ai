@@ -398,3 +398,23 @@ def test_no_stray_colon_is_left_in_front():
     sig = types.SimpleNamespace(history=[], save_history=lambda: None)
     line = duo._revise(": I'm not surprised, ninja cats eat a lot.", "shadow", sig, [], lambda m: None, "", "Sam")
     assert line == "I'm not surprised, ninja cats eat a lot."
+
+
+@pytest.mark.parametrize("text, answer, gentle", [("they're cutting my hours at work", "**CARE**", True), ("i'm dead, that was so funny", "The answer is **CHAT**", False),
+                                                  ("my cat is in the hospital", None, True)])
+def test_hard_news_is_noticed_by_meaning(monkeypatch, text, answer, gentle):
+    import types
+    from modules import conversation, director, duo, llm_providers
+
+    def chat(*a, **k):
+        if answer is None:
+            raise TimeoutError()
+        return types.SimpleNamespace(content=answer)
+    monkeypatch.setattr(llm_providers, "chat_sync", chat)
+    monkeypatch.setattr(conversation, "plain", lambda m: True)
+    monkeypatch.setitem(duo._noticed, "text", "")
+    director.SCENE.reset()
+    director.SCENE.note("user", text)
+    duo._notice(types.SimpleNamespace(history=[{"role": "user", "content": text}]), "gemma4:12b-it-qat")
+    assert director.SCENE.gentle() == gentle
+    director.SCENE.reset()

@@ -78,7 +78,7 @@ Filter by the category a given guard logs under.
 
 ### A screen description was discarded
 
-**Symptom:** Lumi ignores what is on screen. (Looking at the front window by itself is off until you turn it on under Characters → Their own.)
+**Symptom:** Lumi ignores what is on screen. (Looking at the front window by itself is off until you turn it on under Characters → Their own, and then only covers games, media, art tools and some sites: [living-personalities.md](living-personalities.md).)
 **Cause:** The vision model's output failed `_vlm_output_safe()` in `modules/multimodal.py` or `modules/ambient_perception.py`, so the description was never injected into the prompt.
 **Resolution:** Change what is on screen (for example close a window showing keys or instruction-like text) and ask again.
 

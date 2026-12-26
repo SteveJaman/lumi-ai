@@ -181,6 +181,7 @@ PAINFUL = re.compile(
     r"headache|migraine|fever|throwing up|threw up|(?:feel|feeling) (?:really |so )?(?:sick|ill)|"
     r"i'm (?:being )?serious|i mean it|not (?:kidding|joking)|(?:wasn't|isn't|not|stop being) funny|that (?:really )?hurt|you embarrassed|hurt my feelings|"
     r"please (?:don't|stop))\b", re.I)
+HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of yours that were hard news (modules/inner_life.py keeps nothing from around them)
 GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
 LISTEN_S = 120.0               # ...with at most a line now and then while you say nothing
@@ -195,7 +196,7 @@ SOON_BACK = re.compile(r"\b(?:brb|be right back|right back|back (?:in|soon|later
                        r"to (?:the|a) (?:shop|store|gym|kitchen|bathroom|door|post office|supermarket)|to (?:work|class|school|lunch))\b", re.I)
 
 
-FOR_GOOD = re.compile(r"\b(?:good ?|g'?)?night\b|\bto (?:bed|sleep)\b|\bbye\b|\bwon'?t be back\b", re.I)
+FOR_GOOD = re.compile(r"\b(?:good ?night|g'?night|to (?:bed|sleep)|won'?t be back)\b|\bbye\b(?!.*\bback (?:in (?:a|\w+$|\d|five|ten)|soon)\b)", re.I)
 
 
 def leaving(text: str) -> bool:
@@ -229,6 +230,7 @@ class Scene:
             self.gentle_until = 0.0         # you told them something painful: no new subject and no game news until then
             self.gentle_lines = 0
             self.gentle_yours = 0
+            self.was_gentle = False         # before your last message
             self.said_at = 0.0              # when one of them last spoke
             self.play = 0                   # you've started a game or a what-if: your messages it still lasts
             self.away = False               # you've stepped away for a moment
@@ -250,6 +252,15 @@ class Scene:
             self.started = self.clock()
             self.deadline = self.started + max(1.0, float(minutes)) * 60
             self.topic = (topic or "").strip()[:200]
+
+    def felt(self, text: str, care: bool) -> None:
+        """What the model made of your last message (modules/duo.py `_notice`); it reads better than the words do."""
+        with self.lock:
+            if care:
+                self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
+                HARD.append(text)
+            elif PAINFUL.search(text) and not self.was_gentle:         # "i'm dead, that was so funny"
+                self.gentle_until, self.gentle_yours = 0.0, 0
 
     def gentle(self) -> bool:
         return self.clock() < self.gentle_until
@@ -277,6 +288,7 @@ class Scene:
                 # A short answer of yours still gets one from them before anything new.
                 self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else max(self.yours, 2)
                 hurts = bool(PAINFUL.search(text))
+                self.was_gentle = self.gentle()
                 self.gentle_yours = GENTLE_YOURS if hurts else self.gentle_yours - 1
                 if hurts or self.gentle_yours < 0 or topic or CHEERFUL.search(text):
                     self.gentle_until = self.clock() + GENTLE_S if hurts else 0.0

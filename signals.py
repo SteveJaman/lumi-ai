@@ -96,7 +96,7 @@ def recent_window(history, n=None, max_chars=None):
 
 
 _window_start = {"msg": None}
-_talker = {"at": 0.0, "long": False, "ever": False}
+_talker = {"at": 0.0, "long": False, "ever": True, "known": False}       # ever: it may be a long talk (Ollama hasn't said yet), so nothing is thrown away
 
 
 def long_talk() -> bool:
@@ -109,7 +109,8 @@ def long_talk() -> bool:
             m = router.mouth()
             if m is not None:                             # Ollama didn't answer in time: as it was
                 _talker["long"] = conversation.plain(m.model)
-                _talker["ever"] = _talker["ever"] or _talker["long"]
+                _talker["ever"] = _talker["long"] or (_talker["ever"] and _talker["known"])
+                _talker["known"] = True
         except Exception:
             pass
     return _talker["long"]
@@ -139,7 +140,7 @@ def chat_window(history):
 def cap_history(signals):
     """What the reply paths call after appending: keep at most SUMMARIZE_AT messages of whole
     turns (a leading summary entry stays). No model call; add_message summarizes."""
-    h, most = signals.history, TALK_KEEP if limits()[2] == TALK_KEEP or _talker["ever"] else SUMMARIZE_AT      # shrinking a long talk is add_message's job: it sums up first
+    h, most = signals.history, TALK_KEEP if long_talk() or _talker["ever"] else SUMMARIZE_AT      # shrinking a long talk is add_message's job: it sums up first
     if len(h) <= most:
         return
     head = [h[0]] if _is_summary(h[0]) else []
@@ -322,7 +323,7 @@ class Signals:
                                 att.pop("image_b64", None)
                     hub_emit(self, "system",
                              f"history loaded ({len(data)} messages)")
-                    return data[_turn_cut(data, limit or limits()[0]):]        # whole turns (v1.2)
+                    return data[_turn_cut(data, limit or (TALK_WINDOW if long_talk() or _talker["ever"] else HISTORY_WINDOW)):]        # whole turns (v1.2)
             except Exception as e:
                 print(f"\033[90mHISTORY: Failed to load log file: {e}\033[0m")
         return []

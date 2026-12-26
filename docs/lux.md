@@ -94,8 +94,8 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - **You come first.** Typing in the web or Island chat, or starting to talk into the mic, stops
   them before their next line. Talking over a line that's playing is a barge-in, which stops it.
   Nothing starts while you type, while either of them is speaking, in Gaming Mode or in Do Not
-  Disturb. The heartbeat's unprompted lines are off while you're in Duo with the switch on and the
-  stream room enabled, so the two don't both fill the silence.
+  Disturb. The heartbeat's unprompted lines are off while you're in Duo with the switch on,
+  "how often" not off and the stream room enabled, so the two don't both fill the silence.
 - In the stream room a bare grunt ("mmhm", "ehh?") is never a whole line: they're asked once
   for a real one.
 

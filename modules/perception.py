@@ -79,10 +79,10 @@ class Field:
                 self.version += 1
             return e
 
-    def drop(self, source: str) -> None:
+    def drop(self, source: str, kind: str) -> None:
         """Forget what came from here at once (looking at the screen was switched off)."""
         with self._lock:
-            self._events = collections.deque((e for e in self._events if e.source != source), maxlen=KEEP)
+            self._events = collections.deque((e for e in self._events if (e.source, e.kind) != (source, kind)), maxlen=KEEP)
             self.version += 1
 
     def recent(self, max_age: Optional[float] = None) -> List[live_events.LiveEvent]:

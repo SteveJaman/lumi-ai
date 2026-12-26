@@ -9,6 +9,16 @@ import signals as S
 from modules import memory as M
 from modules import sqlite_util
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def short_talker(monkeypatch):
+    """A model that keeps the short window (the long one: tests/test_inner_life.py)."""
+    import signals
+    monkeypatch.setitem(signals._talker, "ever", False)
+
+
 
 def _msgs(n, size=10):
     return [{"role": "user" if i % 2 == 0 else "assistant", "content": f"{i}".ljust(size, ".")}

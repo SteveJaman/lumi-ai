@@ -152,7 +152,7 @@ def her_question(persona: str, store: CuriosityStore, yours: tuple = ()) -> Opti
     if not inner_life.enabled():
         return None
     for x in reversed(inner_life.items(persona, "interest")):
-        if x["who"] == persona and x["basis"] != "yours" and x["about"] not in done and not inner_life.from_you(x["about"], list(yours)):
+        if x["who"] == persona and x["basis"] != "yours" and x["about"] not in done and not inner_life.private_subject(x["about"]) and not inner_life.from_you(x["about"], list(yours)):
             return x
     return None
 

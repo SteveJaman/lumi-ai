@@ -32,8 +32,8 @@ const BASIS = { meant: 'said and meant', played: 'said as a joke', happened: 'ha
 const SWITCHES = [
   ['talk', 'Talk to each other', 'Lumi and Lux carry on between themselves.'],
   ['reach_out', 'Start talking to you', 'When it has been quiet and one of them has something to say. Works on its own, whether or not they talk to each other. Never in a full-screen app, Gaming Mode, Focus or Do not disturb.'],
-  ['own_memory', 'Remember their own opinions', 'They keep what they think, plan and joke about, without asking each time. Nothing about you goes in here. Turning this off stops both keeping and using them. What is already there stays until you delete it. While it’s off, shared memories between them ask with a card again, as before.'],
-  ['curiosity', 'Look things up while you’re away', 'At most two short web searches a day each, only for things they got curious about themselves. Your name and what you say are never searched.'],
+  ['own_memory', 'Remember their own opinions', 'They keep what they think, plan and joke about, without asking each time. They’re told to leave you out, and what mentions you is thrown away. Turning this off stops both keeping and using them. What is already there stays until you delete it. While it’s off, shared memories between them ask with a card again, as before.'],
+  ['curiosity', 'Look things up while you’re away', 'At most two short web searches a day each, only for things they got curious about themselves. Your name is never searched, nor a subject you brought up in the last month.'],
   ['glance', 'Look at the window in front', 'They look only at games, videos, music and a few well-known sites. Never at mail, chats, documents, banks or sign-in pages. In Chrome and Edge a private window on one of those sites can’t always be told apart. At most once every ten minutes, on this PC only. The picture is thrown away at once, and what they saw is forgotten after a few minutes.'],
 ];
 

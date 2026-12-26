@@ -203,12 +203,15 @@ def _words(text: str) -> set:
         w = w.replace("'s", "").replace("'", "")
         if w in _SMALL or len(w) < 3:
             continue
+        if len(w) > 4 and w.endswith("ies"):
+            w = w[:-3] + "y"
         out.add(re.sub(r"(?:ing|ed|es|s|e)$", "", w) if len(w) > 4 else w[:-1] if len(w) == 4 and w.endswith("s") and not w.endswith("ss") else w)
     return out
 
 
 _vecs: Dict[str, Any] = {}                             # a note's vector, by its text
 _filling = threading.Lock()
+_fill_again = {"at": 0.0}
 
 
 def _key(x: Dict[str, Any]) -> str:
@@ -217,7 +220,7 @@ def _key(x: Dict[str, Any]) -> str:
 
 def _fill(texts: List[str]) -> None:
     """Vectors for notes that have none yet, a few at a time."""
-    if os.environ.get("LUMI_DUO_MEANING", "1") == "0" or not _filling.acquire(blocking=False):
+    if os.environ.get("LUMI_DUO_MEANING", "1") == "0" or time.time() < _fill_again["at"] or not _filling.acquire(blocking=False):
         return
     try:
         from modules.researcher import embed
@@ -226,7 +229,8 @@ def _fill(texts: List[str]) -> None:
             for t, v in zip(new[i:i + 16], embed(new[i:i + 16], timeout=20.0)):
                 size = sum(a * a for a in v) ** 0.5 or 1.0
                 _vecs[t] = [a / size for a in v]
-    except Exception as e:                             # no embedding model: the words still find most of it
+    except Exception as e:
+        _fill_again["at"] = time.time() + 300           # no embedding model: the words still find most of it
         print(f"\033[90m[Inner life] can't compare meanings for now: {type(e).__name__}\033[0m")
     finally:
         _filling.release()
@@ -300,19 +304,35 @@ NOTE = ("From your earlier talks, and it fits what's being said now:\n{lines}\nI
         "Don't recite it, and don't bring it up if it doesn't help. It's what you two said, not proof of anything about {host}.")
 
 
+_TOGETHER = re.compile(r"\b(?:you (?:two|both|guys)|both of you|each other|settled?|agreed?|decided?|(?:who|which one of you) (?:won|was right)|made? up|your sister|lumi|lux)\b", re.I)
+
+
+def _between(who: str, lines: List[str], got: List[Dict[str, Any]], now: float) -> str:
+    """You ask how things stand between them: her sister's side too, and that nothing beyond this is known. Asked "did you two
+    settle it?" with only her own view in front of her, she made up how it ended (v1.10.3 tests)."""
+    other = "lux" if who == "lumi" else "lumi"
+    hers = [x for x in recall(other, lines, 2, now, True, True) if x["who"] == other and x["kind"] in VIEWS]
+    said = "\n".join(f"- {other.capitalize()}'s view ({ago(x['changed'], now)}): {x['text'].rstrip('.')}." for x in hers)
+    if hers or any(x["kind"] in VIEWS or x["kind"] == "open" for x in got):
+        ended = any(x["kind"] == "moment" for x in got)
+        said += ("" if ended else "\n- How it ended isn't in your notes. So nobody won, gave in or agreed since: it's still open between you, and you can say so.")
+    return said.strip("\n")
+
+
 def block(who: str, lines: List[str], host: str, k: int = 2, now: Optional[float] = None, mark: bool = True, fresh: bool = True, asked: bool = False) -> str:
     """For her notes on this line, or ""."""
     if not enabled():
         return ""
     try:
         got = recall(who, lines, k, now, fresh, asked)
-        if not got and fresh and lines and OPEN_FLOOR.search(lines[-1].replace("\u2019", "'")):
+        between = _between(who, lines, got, time.time() if now is None else now) if asked and lines and _TOGETHER.search(lines[-1]) else ""
+        if not got and not between and fresh and lines and OPEN_FLOOR.search(lines[-1].replace("\u2019", "'")):
             got = wants(who, 1, now)                   # you left it to her: here's something she has
-        if not got:
+        if not got and not between:
             return ""
-        if mark:
+        if mark and got:
             used([x["id"] for x in got if x["kind"] in REST_S or not fresh], now)
-        return NOTE.format(lines="\n".join(_line(x, who, now) for x in got), host=host)
+        return NOTE.format(lines="\n".join([*(_line(x, who, now) for x in got), *([between] if between else [])]), host=host)
     except Exception as e:
         print(f"\033[90m[Inner life] left out: {type(e).__name__}: {e}\033[0m")
         return ""
@@ -377,8 +397,17 @@ _SHE_DID = re.compile(r"\b(?:she|they|lumi|lux)(?:'d)? (?:once |really |just |al
                       r"grew|learned|sang|slept|drank|bought)\b", re.I)
 # The only things that can happen in a talk. Anything else "that took place" is a tale.
 _IN_TALK = re.compile(r"\b(?:admit(?:s|ted)?|g(?:a|i)ves? in|apologi[sz](?:es|ed)|sa(?:ys|id) (?:she's |she was )?sorry|agree[sd]?|conced(?:es|ed)|promise[sd]?|confess(?:es|ed)|forgives?|forgave|t(?:akes?|ook) (?:it |that )?back|"
-                      r"ma(?:kes?|de) up|(?:lost|loses|won|wins) the (?:argument|bet|debate|point)|thank(?:s|ed)|call(?:s|ed) a truce|settle[sd]?)\b", re.I)
-_SECRET = re.compile(r"\d{4,}|\S+@\S+|https?:|www\.|\b(?:password|passcode|pin code|wifi|api key|token|address|phone number)\b", re.I)
+                      r"ma(?:kes?|de) up|(?:lost|loses|won|wins) the (?:\w+ ){0,3}(?:argument|bet|debate|point)|thank(?:s|ed)|call(?:s|ed) a truce|settle[sd]?)\b", re.I)
+_SECRET = re.compile(r"\d{4,}|\S+@\S+|https?:|www\.|\b(?:password|passcode|pin code|wifi|api key|phone number|(?:access|login|your|my|their) (?:token|address))\b|\bcode\b[^.]{0,12}\d|\d[^.]{0,12}\bcode\b", re.I)
+_NOUN_PAST = re.compile(r"\b(?:her|his|their|our|my|that) (?:own |old |last |first )?(?:trips?|summers?|winters?|visits?|vacations?|holidays?|childhood|youth|jobs?|wedding|funeral|flight|days (?:in|as|at))\b|\bever since\b|"
+                        r"\bsince the \w+\b|\bowes?\b", re.I)
+_ERRAND = re.compile(r"\b(?:pay|buy|visit|meet|go to|travel|cook|eat|drive|fly)\b", re.I)
+_SORRY = re.compile(r"\b(?:sorry|apologi[sz]e|forgiven?|forgive|you win|you won|you're right|you were right|i give (?:in|up)|i promise|deal|truce)\b", re.I)
+_YOU = re.compile(r"\b(?:i|i'm|im|i've|i'll|i'd|me|my|mine|we|our|us)\b", re.I)
+# Never searched for, whoever brought it up: these are only ever about somebody's life.
+_PRIVATE_SUBJECT = re.compile(r"\b(?:cancer|tumou?r|biops\w*|disease|illness|symptom|diagnos\w+|medicat\w+|pills?|surgery|hospital|doctor|therap\w+|depress\w+|anxiety|suicid\w*|self.harm|addict\w*|alcohol\w*|drug\w*|"
+                              r"pregnan\w*|abortion|hiv|std|divorc\w*|custody|lawsuit|lawyer|legal|law|court|arrest\w*|visa|immigra\w+|debt\w*|loan\w*|bankrupt\w*|salary|tax\w*|mortgage|rent|gay|lesbian|trans(?:gender)?|"
+                              r"sexual\w*|sex|porn\w*|abus\w+|affair)\b", re.I)
 _BODY = re.compile(r"\b(?:ate|cooked|drank|slept|went (?:to|out)|travell?ed|visited|bought)\b", re.I)
 
 
@@ -411,30 +440,44 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
     if kind == "moment" and _PAST_TALE.search(text):
         return "a tale about a past"
     about = str(p.get("about") or "")
-    if re.search(rf"\b{re.escape(host)}(?:'s)?\b|\bthe (?:user|host)\b|\b(?:he|him|his)\b|\byou(?:r\b|'re\b|'ve\b| (?:should|need|said|told|have|had|are|were|did|feel)\b)", f"{text} {about}", re.I):
+    if re.search(rf"\b{re.escape(host)}(?:'s)?\b|\bthe (?:user|host)\b|\byou(?:r\b|'re\b|'ve\b| (?:should|need|said|told|have|had|are|were|did|feel)\b)", f"{text} {about}", re.I):
         return "it's about you"
-    if _SECRET.search(f"{text} {about}"):
+    named = re.search(rf"\b(?!Lumi|Lux|{re.escape(host)}|I\b)[A-Z][a-z]+", text[1:])          # Batman may be a "he"
+    if not named and re.search(r"\b(?:he|him|his)\b", text, re.I):
+        return "it's about you"
+    them = re.search(r"\b(?:they|them|their)\b", re.sub(r"^\W*(?:Lumi|Lux)\W+\w+", "", text), re.I)
+    if them and who != "both" and not re.search(r"\b(?!this|its|was|does|because|always|sometimes)\w{2,}[^s\W]s\b|\b(?:people|and)\b", re.sub(r"^\W*(?:Lumi|Lux)\W+\w+", "", text)[:them.start()], re.I):
+        return "it's about you"
+    said = [x["text"].replace("\u2019", "'") for x in lines if x["by"] == host]
+    odd = lambda t: {w for w in re.findall(r"[\w-]{3,}", t.lower()) if re.search(r"\d", w)}          # noqa: E731  # hunter2-blue, 481
+    if _SECRET.search(f"{text} {about}") or odd(" ".join(said)) & odd(" ".join([text, about, *(lines[i]["text"] for i in at)])):
         return "that's nobody's to keep"
+    if kind != "joke" and (_NOUN_PAST.search(text) or any(_NOUN_PAST.search(lines[i]["text"]) for i in at if lines[i]["by"] != host)):
+        return "a tale about a past"
+    if kind == "plan" and _ERRAND.search(text):
+        return "a tale about a past"
     if kind != "joke" and kind != "moment" and _SHE_DID.search(text):
         return "a tale about a past"
     if kind == "moment" and not _IN_TALK.search(text):
         return "nothing that happens in a talk"
     if kind in ("interest", "plan"):               # may be looked up on the web, or raised out of nowhere: so never something you brought up
-        if from_you(about, [*(x["text"] for x in lines if x["by"] == host), *yours]):
+        if from_you(about, [*said, *yours]) or (kind == "interest" and _PRIVATE_SUBJECT.search(f"{about} {text}")):
             return "it came from you"
     claim = _words(re.sub(rf"\b(?:lumi|lux|{re.escape(host)})\b", " ", text, flags=re.I))
     near = {j for i in at for j in (i - 1, i, i + 1) if 0 <= j < len(lines)}
     mine = _words(" ".join(lines[j]["text"] for j in near if lines[j]["by"] != host))
-    host_said = _words(" ".join(x["text"] for x in lines if x["by"] == host)) - mine
     if len(claim & mine) < max(1, math.ceil(0.4 * len(claim))):
         return "the lines don't say that"
-    if len(claim & host_said) > max(1, 0.25 * len(claim)):
+    if any(_YOU.search(t) and len(claim & _words(t)) >= max(2, math.ceil(0.3 * len(claim))) for t in said):       # also when a sister said it after you
         return "it came from you"
     if kind != "joke":                             # an opinion can be hers; a past she makes up can't
         from modules import provenance
         for i in at:
             if lines[i]["by"] != host and names.get(who, lines[i]["by"]) == lines[i]["by"]:
-                found = provenance.judge(lines[i]["text"], provenance.evidence([("host" if x["by"] == host else x["by"].lower(), x["text"]) for x in lines[:i]], host=host),
+                part = max(reversed(re.split(r"(?<=[.!?])\s+|,? (?:and|but) (?=I\b)", lines[i]["text"])), key=lambda t: len(claim & _words(t)))      # the part the note is about
+                if kind == "moment" and _SORRY.search(lines[i]["text"].replace("\u2019", "'")):
+                    continue
+                found = provenance.judge(part, provenance.evidence([("host" if x["by"] == host else x["by"].lower(), x["text"]) for x in lines[:i]], host=host),
                                          speaker=lines[i]["by"].lower(), host=host, context={"asked": "", "to": "sister"})
                 if not found.ok:
                     return "a tale about a past"
@@ -442,9 +485,27 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
 
 
 def from_you(about: str, said: List[str]) -> bool:
-    """Did you bring this up? One message of yours with all of its words is enough. (Also asked right before a web search.)"""
+    """Did you bring this up? One word of it is enough in a message about yourself, all of them in any other.
+    (Also asked right before a web search.)"""
     words = _words(about)
-    return not words or any(words <= _words(x) for x in said)
+    return not words or any(words <= w or (words & w and _YOU.search(x.replace("\u2019", "'"))) for x in said for w in (_words(x),))
+
+
+def private_subject(about: str) -> bool:
+    """Health, law, money, sex: never looked up by themselves."""
+    return bool(_PRIVATE_SUBJECT.search(about or ""))
+
+
+def about_them(asked: str, host: str, own: str = "") -> bool:
+    """You ask about the sisters themselves, not about your own life or somebody in it: her own notes may answer that.
+    own: the notes found for it; a name in your question that isn't in there makes it about somebody else."""
+    asked = str(asked or "").replace("\u2019", "'")
+    if _YOU.search(asked) or re.search(rf"\b{re.escape(host)}\b", asked, re.I):
+        return False
+    if not ("?" in asked or re.search(r"\b(?:what|who|which|why|how|remember|remind|still|you two)\b", asked, re.I)):
+        return False
+    others = {n.lower() for n in re.findall(r"(?<=[a-z,] )[A-Z][a-z]+", asked)} - {"lumi", "lux"}
+    return all(n in own.lower() for n in others) and not re.search(r"\b(?:doctor|nurse|boss|teacher|mom|mum|dad|mother|father|friend)\b", asked, re.I)
 
 
 def _parse(raw: str) -> Dict[str, Any]:
@@ -472,7 +533,7 @@ def _marks(lines: List[Dict[str, str]], host: str) -> tuple:
     for i, x in enumerate(lines):
         if x["by"] == host:
             p = 14 if director.PLAY.search(x["text"]) else max(0, p - 4)
-            if director.PAINFUL.search(x["text"]):
+            if director.PAINFUL.search(x["text"]) or any(" ".join(t.split()) == x["text"] for t in list(director.HARD)):
                 h = 12
             elif director.CHEERFUL.search(x["text"]):
                 h = 0
@@ -517,8 +578,11 @@ def reflect(lines: List[Dict[str, str]], host: str, chat_fn: Callable, now: Opti
         if why:
             out["refused"].append((str(p.get("text"))[:200], why))
             continue
+        yours_here = " ".join(x["text"] for x in lines if x["by"] == host)
         quote = " / ".join(f"{lines[n - 1]['by']}: {lines[n - 1]['text']}" for n in p["lines"][:3]
                            if isinstance(n, int) and 1 <= n <= len(lines) and lines[n - 1]["by"] != host)       # never your words
+        if _SECRET.search(quote) or (yours_here and re.search(r"\byour\b", quote, re.I)):       # nor hers about your things
+            quote = ""
         old = p.get("old")
         old = numbered[old - 1] if isinstance(old, int) and not isinstance(old, bool) and 1 <= old <= len(numbered) else None
         out["kept"].append(_keep(p, quote, old, now))
@@ -557,12 +621,14 @@ def _keep(p: Dict[str, Any], quote: str, old: Optional[Dict[str, Any]], now: flo
     return {"id": new, "who": p["who"], "kind": p["kind"], "about": about, "text": text, "basis": basis, "how": "new"}
 
 
-_AGAINST = re.compile(r"\b(?:not|never|no|nobody|can't|cannot|\w+n't|hates?|dislikes?|awful|terrible|worst|worse|bad|boring|overrated|pointless|useless|wrong)\b", re.I)
+_AGAINST = re.compile(r"\b(?:hates?|loathes?|dislikes?|despises?|can't stand|awful|terrible|worst|worse|bad|boring|dull|ugly|silly|stupid|annoying|over(?:rated|hyped)|pointless|useless|wrong|lame|gross)\b", re.I)
+_NOT = re.compile(r"\b(?:not|never|(?!can't stand)\w+n't)\b", re.I)
 
 
 def _against(text: str) -> bool:
     """Is this view against the thing? "Doesn't like horror films" isn't "likes horror films" said again."""
-    return bool(_AGAINST.search(text.replace("\u2019", "'")))
+    head = re.split(r"\b(?:because|since|as)\b", text.replace("\u2019", "'"), maxsplit=1)[0]          # not the reason: "because they never explain the monster"
+    return bool(_AGAINST.search(head)) != bool(_NOT.search(head))
 
 
 def _twin(who: str, kind: str, about: str, text: str) -> Optional[Dict[str, Any]]:

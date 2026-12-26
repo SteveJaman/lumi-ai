@@ -19,8 +19,8 @@ How they talk to each other: [conversation.md](conversation.md). Lux: [lux.md](l
 | `joke` | a bit worth coming back to | 45 days |
 | `moment` | something that happened in a talk: who gave in, an apology | 180 days |
 
-Each entry belongs to Lumi or Lux. `open`, `joke` and `moment` can belong to both. The days count from the last time
-the entry changed or came up.
+Each entry belongs to Lumi or Lux. `open`, `joke` and `moment` can belong to both. For interests, plans and open questions
+the days count from the last time the entry changed; for jokes and moments, from the last time it changed or came up.
 
 Each entry also says what kind of truth it is (`basis`):
 
@@ -29,47 +29,64 @@ Each entry also says what kind of truth it is (`basis`):
 | `meant` | she said it and meant it. It's her opinion, not proof of anything about the world |
 | `played` | a joke. It is always told to her as an old joke, not as something that happened |
 | `happened` | it took place in the talk, and the lines show it |
-| `yours` | you wrote or changed it |
+| `yours` | you wrote or changed it. The model never changes or removes it |
 
 ### How something gets in
 
 The memory reflection runs after 10 new messages. If own memory is on, one background call to the model they talk with
 reads up to the last 60 lines of you, Lumi and Lux (characters of your own are left out). It needs at least 4 lines
-from the sisters. The model only proposes. `inner_life.accept` decides, without a model, and refuses a note when:
+from the sisters. The model only proposes. `inner_life.accept` decides, without a model. It refuses a note when:
 
 - it names no line that shows it, or she didn't say any of those lines;
-- the lines don't share enough words with it;
+- the sisters' own lines near it don't share enough words with it (your lines don't count), or too many of its words
+  are ones only you used;
 - it was said within a few lines of something painful you told them;
 - it was said in play (a game, a story, an exaggeration) and isn't a `joke`;
-- it tells of a past ("last week", "used to") or of eating, going somewhere or buying something (jokes excepted);
-- it is an opinion, taste or interest that mentions you by name or "the user".
+- the note or its subject mentions you: your name, "the user", "the host", "he", "your", "you're", "you said" and the
+  like, for every kind;
+- it holds a secret or a contact detail: four or more digits in a row, an email or web address, a password, PIN, wifi,
+  API key, token, address or phone number;
+- it tells of a past ("last week", "used to", "she saw", "Lux ate"), or her line claims a past that nothing earlier
+  shows (`provenance.judge`). Jokes are excepted;
+- it is a `moment` without something that can happen in a talk: admitting, giving in, apologizing, agreeing, promising,
+  forgiving, taking it back, winning or losing an argument or bet, thanking, settling it;
+- it is an `interest` or `plan` whose subject you brought up: all its words are in one message of yours.
+
+The quoted lines kept with a note are the sisters' only, never yours. These checks match words, so they can't catch
+every wording: read the list now and then.
 
 At most 4 notes are kept from one stretch. Saying the same thing again raises its count instead of adding a copy. A
-changed view replaces the old one, which is kept as what she used to think. A view you wrote is not replaced this way.
-The model can also mark a `plan`, `interest` or `open` question as done, which removes it.
+changed view (for instead of against, or the model says she changed her mind) replaces the old one, which is kept as
+what she used to think. The model can also mark a `plan`, `interest` or `open` question as done, which removes it. It
+does neither to an entry you wrote.
 
-Limits: 240 characters of text, 60 for the subject, 400 for the quoted lines, and 160 entries per sister (your own
-entries don't count; past that, the ones said fewest times, longest ago, go first). Old entries are removed after a
-reflection, not on a timer.
+Limits: 240 characters of text, 60 for the subject, 400 for the quoted lines, and 160 entries each for Lumi, Lux and
+the shared ones (your own entries don't count; past that, the ones said fewest times, longest ago, go first). Old
+entries are removed after a reflection, not on a timer.
 
 No approval card is shown. These are her views, and you can read and change all of them.
 
 ### How it comes back
 
 On a reply, at most 2 entries go into her notes, and only when they fit what is being said: the subject is named, or
-the meaning is close (`nomic-embed-text`; with `LUMI_DUO_MEANING=0` only the named match works). Most turns get none.
-This applies to the models that get the short prompt (`conversation.plain`, the gemma4 talking models).
+the meaning is close (`nomic-embed-text`; the comparison is prepared in the background, so a new entry is found by name
+first, and with `LUMI_DUO_MEANING=0` only by name). Most turns get none. This applies to the models that get the short
+prompt (`conversation.plain`, the gemma4 talking models). A character of your own gets none.
 
 It stays quiet:
 
 - when you're saying something painful or good night, or while a serious moment lasts;
 - in Duo also during a game or what-if, and when the line reacts to something that just happened;
 - for a joke for 20 hours after it came up, a moment for 24, an open question, plan or interest for 6;
-- in Duo, for anything said within the last hour (it is still in the talk) and for a view recalled in the last 15
-  minutes.
+- in Duo, between themselves, for anything said within the last hour (it is still in the talk) and for a view recalled
+  in the last 15 minutes.
 
-In chat, if you leave the subject to her ("tell me something", "I'm bored"), she gets something she has been meaning to
-get to. If you ask what she thinks and she has a note on it, the check of her memories about you is skipped.
+What you ask about comes back anyway: when you have just spoken and name the subject, the rest times don't apply. In
+chat, if you leave the subject to her ("tell me something", "I'm bored"), she gets something she has been meaning to
+get to. If you ask what she thinks and she has a note on it, the check of her memories about you is skipped, unless the
+question is also about you.
+
+What is kept also counts as something she may say happened between them, in the check for made-up pasts.
 
 ### Seeing and changing it
 
@@ -77,15 +94,15 @@ get to. If you ask what she thinks and she has a note on it, the check of her me
 add, edit, delete one, or delete all. What you add or edit is marked as yours and does not fade. The page is this PC
 only (`/api/inner_life`, login and CSRF).
 
-"Remember their own opinions" on the same tab stops new entries. What is already kept can still come up: delete it if
-you don't want that. `LUMI_INNER_LIFE=0` turns both keeping and recalling off.
+"Remember their own opinions" on the same tab stops both keeping and using: nothing new is kept, nothing comes up,
+and curiosity has nothing to look up. What is there stays until you delete it. `LUMI_INNER_LIFE=0` does the same.
 
 ### Not the same as memories about you
 
 Memories about you are unchanged, and a fact shared by both sisters still asks for your approval
 ([security.md](security.md)). While own memory is on, the reflection no longer writes relational memories (the gags,
 grudges and promises with an approval card, [lux.md](lux.md)): what is between the two of them is kept here instead.
-Relational memories already saved are still read. With own memory off, they are written and ask as before.
+Relational memories already saved are still read. With own memory off, they are written and ask with a card as before.
 
 ## A longer conversation
 
@@ -95,6 +112,8 @@ With a talking model that gets the short prompt, she sees more of the talk (`sig
 |---|---|---|
 | Messages a chat turn reads | 80, growing to 120 before the start moves | 30, growing to 42 |
 | Messages kept before older ones are summed up | 150 | 50 |
+
+If Ollama doesn't answer the model check in time, the limit stays as it was, and a restart loads the long window back.
 
 The character limit (about 14,000) is unchanged, so long messages mean fewer of them. In Duo,
 `conversation.window` reads at least 80 lines (before: 40), up to 14,000 characters, and lets that grow by 40 lines
@@ -123,28 +142,39 @@ She does not start when any of these is true:
 - Start talking to you is off;
 - Focus Mode, Gaming Mode, Do not disturb, or a full-screen app;
 - she is thinking, speaking or running a task, you are speaking, or the two are mid-talk;
-- you are in Duo mode with Talk to each other on (that talk fills the silence; with `LUMI_DUO_STREAM=0` this doesn't
-  apply);
-- you wrote or spoke in the last 90 seconds, your last message has no answer yet, or you haven't said anything since
-  she started;
+- you are in Duo mode with Talk to each other on and Duo's "how often" not off (that talk fills the silence; with
+  `LUMI_DUO_STREAM=0` this doesn't apply);
+- you wrote or spoke in the last 90 seconds, or your last message has no answer yet;
 - two of her lines in a row went unanswered (she waits until you're back);
 - she started, or chose not to, in the last 15 minutes;
-- between 23:00 and 05:00, unless you've been quiet for 30 minutes.
+- between 23:00 and 05:00, unless it has been quiet for 30 minutes.
+
+After a restart, before you have said anything, she waits 5 minutes and starts only if you used the mouse or keyboard
+in the last 3.
 
 With a short-prompt model she also needs something to say, taken in this order: something that just happened on your
-side, something you said was coming up ("my interview tomorrow", asked about at least 2 hours later), something of her
-own, or a note from her web reading. With nothing, she stays quiet. Whoever has something starts; if both do, they
-alternate. Other models keep the older prompt, which lets the model decide whether to speak.
+side, something you said was coming up, something of her own, or a note from her web reading. With nothing, she stays
+quiet. Whoever has something starts; if both do, they alternate.
+
+"Coming up" needs an event word and a time ahead in one sentence ("my interview is tomorrow"), not a question and not
+about the past. She asks between 2 and 36 hours after you said it (without the chat archive: only what was said since
+she started, after 2 quiet hours). What she has asked about is remembered in `data/tasks/heartbeat_asked.json`, as
+hashes with no text.
+
+Other models keep the older prompt, which lets the model decide whether to speak, and only after you have said
+something since she started.
 
 ## Curiosity (off by default)
 
 **Look things up while you're away.** Off until you turn it on. While on, after 10 minutes without a message, and not in
 Gaming Mode, a game or a full-screen app, each of them may search the web for one of her own `interest` entries
-(`modules/curiosity.py`, through the same lookups chat uses).
+(`modules/curiosity.py`, through the same lookups chat uses). It needs "Remember their own opinions" on.
 
-- Only the entry's subject (1 to 3 words, or what you typed) is sent to the search provider. Your profile's interests
-  and your messages are not sent.
-- The limit is two lookups a day each that keep a note. A lookup that returns nothing usable is not counted.
+- Only the entry's subject (1 to 3 words) is sent to the search provider. Your profile's interests and your messages
+  are not sent.
+- A subject whose words are all in one message of yours from the last 30 days (within the newest 2,000 chat messages) is never searched. Nor are entries you
+  wrote yourself.
+- At most two searches a day each, counting those that find nothing. Each subject is searched once.
 - A note is a short result with its web address, kept in `data/curiosity.db`. Nothing is posted anywhere. She may
   bring it up later, and the daily brief may include it.
 
@@ -155,19 +185,30 @@ while this switch is on.
 
 **Look at the window in front** (`modules/ambient_perception.py`). Off until you turn it on; not loaded in Lite Mode.
 
+It looks only at what is on a list. Everything else (mail, chats, documents, editors, terminals, other web pages) is
+left alone:
+
+- games installed in a game folder (not launchers, stores or overlays) and Minecraft;
+- media players (VLC, mpv, Spotify and the like);
+- art and music tools (Blender, Krita, Audacity and the like);
+- in a browser, these sites: YouTube, Twitch, Holodex, Spotify, Netflix, Hulu, Disney+, Bilibili, Niconico,
+  SoundCloud, Bandcamp, IMDb, MyAnimeList, AniList, Steam and Crunchyroll.
+
+A listed window is still skipped when its title sounds private (sign-in, payment, bank, medical, messages, private
+window and so on) or PC control may never touch the app. All of this goes by the title and the program. Chrome and Edge
+don't always say in the title that a window is private, so a private window on a listed site can be looked at.
+
 - It checks every 2 minutes and looks at most once every 10, only when the window changed.
-- It captures the front window only, not the whole screen.
+- It takes the window's own picture, never what lies over it.
 - Nothing is looked at in Gaming Mode, a game or full-screen app, Focus, Do not disturb, while she is answering or you
   are speaking, or after 3 minutes without mouse or keyboard input.
-- Skipped by window title: sign-in, bank, payment, tax and medical pages, password managers, mail and messaging apps,
-  private browser windows, Lumi's own windows, and apps PC control may never touch. This works from the title, so a
-  private page with a plain title can still be looked at.
 - The model they talk with writes one sentence, if it can read pictures; no other model is loaded. A sentence with a
   web address, an `@`, or four or more digits in a row is thrown away.
 
 The picture stays in memory and is not saved or sent off the PC. The sentence is not written to disk by this module and
-expires after a few minutes. While it lasts it can be part of a prompt, so with a cloud chat model the sentence (not
-the picture) can be sent there.
+is gone after 5 minutes, or at once when you turn this off or a window she may not see comes to the front (Lumi's own
+page and the Island don't count). While it lasts it can be part of a prompt, so with a cloud chat model the sentence
+(not the picture) can be sent there.
 
 ## Old fields that stay unused
 
@@ -176,5 +217,7 @@ still has `goals` and `last_topic`. Nothing reads them into a prompt. `mood` is 
 colour how she reacts to game and chat events. What she means to get to is in `inner_life.db`.
 
 ## Results
+
+`scripts/days_compare.py` runs the same few days of talk, a new chat each day, on two versions of the code.
 
 RESULTS PENDING

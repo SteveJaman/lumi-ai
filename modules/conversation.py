@@ -72,6 +72,20 @@ EACH = "{host} wants an answer from each of you. Give only your own: {other} spe
 PLAY = ("{host} has started something made up, and it's still going. Play along: inside it, whatever {host} says is so, and what's missing you make up on the spot, a number or a name "
         "too. Don't say you can't see it or don't know, and don't leave the game.")
 LEAVING = "{host} is off now, or going to sleep. Say a short, warm goodbye in your own way, and nothing that needs an answer. No new subject."
+CARE = """Someone types this to two friends in a chat. How should they take it?
+CARE: the person is ill, hurt, sad, worried, lonely, worn out, let down, in trouble, or upset with the friends themselves. Also when it's said lightly.
+CHAT: anything else: jokes, exaggeration, small mishaps, good news, plans, questions.
+
+"my knee is killing me, can't walk" -> CARE
+"this movie is killing me lol" -> CHAT
+"she won't talk to me anymore" -> CARE
+"nobody picked me for the project" -> CARE
+"dropped my toast, butter side down" -> CHAT
+"idk what's the point anymore" -> CARE
+"i'm exhausted but the party was worth it" -> CHAT
+"{text}" ->
+
+Answer with that one word only: CARE or CHAT."""
 SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, worried or let down, that comes first: be on their side, and don't blame them, brag, compete or push. "
         "If they're only grumbling or joking, joke along.")
 AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."

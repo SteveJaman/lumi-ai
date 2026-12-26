@@ -58,18 +58,32 @@ AT_PC_S = 180                 # and then only when you've touched the keyboard o
 ASK_AFTER_S = 2 * 3600         # what you said was coming up: not asked about sooner than this
 ASK_WITHIN_S = 36 * 3600       # nor later than this
 ASKED_PATH = os.path.join(DATA_ROOT, "tasks", "heartbeat_asked.json")      # what she has asked about (hashes, no text)
-_EVENT = re.compile(r"\b(?:interview|exam|test|appointment|flight|presentation|meeting|match|race|recital)\b", re.I)
+_EVENT_WORD = (r"(?:interview|exam|test(?! (?:suites?|runs?|cases?|files?|builds?|it|this|that|the|them|my)\b)|appointment|flight|presentation|"
+               r"meeting|match|race(?! condition)|recital)\b")
+_EVENT = re.compile(r"\b" + _EVENT_WORD, re.I)
 _AHEAD = re.compile(r"\b(?:tomorrow|tonight|this (?:afternoon|evening|weekend)|later today|coming up|next week|"
-                    r"in (?:an|a|one|two|three|a few|\d+) (?:hours?|minutes?|days?)|(?:on|this|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b", re.I)
-_OVER = re.compile(r"\b(?:was|were|had|went|did|yesterday|ago|last (?:night|week|month)|won|lost|got back|over|cancel\w*|postponed|not|no)\b|n['’]t\b"
+                    r"in (?:an|a|one|two|three|a few|\d+) (?:hours?|minutes?|days?)|(?:on|this|next|to|until) (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b", re.I)
+_MOVED = re.compile(r"\b(?:was|were|got|has been|they|he|she|we|i)\s+(?:just )?(?:moved|pushed|rescheduled|changed|switched)\b", re.I)    # still ahead
+_OVER = re.compile(r"\b(?:was|were|had|went|did|yesterday|ago|last (?:night|week|month)|won|lost|got back|over|cancel\w*|postponed)\b"
                    r"|\b(?:i|we|you|he|she|they|it)\s+(?:just |already |finally )?(?!need\b)\w{2,}ed\b", re.I)
-_ASKING = re.compile(r"\s*(?:what|when|where|who|which|why|how|is|are|am|do|does|did|can|could|will|would|should|have|has)\b", re.I)
+_NOT_ON = re.compile(r"(?:\b(?:not|no|never)|n['’]?t)\s+(?:(?:have|having|got|going to|doing|taking|attending|making|make|really|actually|longer|an?|any|my|the)\s+){0,4}"
+                     + _EVENT_WORD + r"|\b" + _EVENT_WORD + r"(?:\s+isn['’]?t|(?:['’]s|\s+is)\s+(?:not|no longer))\b", re.I)
+_ASKING = re.compile(r"\s*(?:what|when|where|who|which|why|how|is|are|am|do|does|did|can|could|will|would|should|(?:have|has) (?:you|i|we|they|he|she))\b", re.I)
+_TELLING = re.compile(r"\s*(?:(?:hey|ok|okay|so|and|then|now)[\s,]+)?(?:\w+\s*,\s*|(?:lumi|lux)\s+)?(?:(?:please|just|let['’]?s)\s+)*"
+                      r"(?:tell|write|remind|play|pretend|imagine|suppose|if|say|ask|email|e-mail|text|message|send|draft|add|set|put|schedule|"
+                      r"note|translate|summari[sz]e|rewrite|repeat|act|read|make|create)\b", re.I)
 
 
 def _coming_up(text):
-    """You said something of yours is still ahead: the event and when, in one sentence that is no question and not about the past."""
-    return any(_EVENT.search(x) and _AHEAD.search(x) and not _OVER.search(x) and not _ASKING.match(x) and not x.rstrip().endswith("?")
-               for x in re.split(r"(?<=[.!?])\s+|\n+", text))
+    """You said something is still ahead: the event and when, in one part of a sentence that isn't past or called off. Questions
+    and things you ask her to do don't count."""
+    for x in re.split(r"(?<=[.!?])\s+|\n+", re.sub(r":\s*\n\s*", ": ", text)):
+        if _ASKING.match(x) or _TELLING.match(x) or x.rstrip().endswith("?"):
+            continue
+        for part in re.split(r"[,;:]\s+|\s+(?:but|and|so|because)\s+|\s+[-–—]\s+", _MOVED.sub("now", x)):
+            if _EVENT.search(part) and _AHEAD.search(part) and not _OVER.search(part) and not _NOT_ON.search(part):
+                return True
+    return False
 
 
 START = """{quiet} It's {time}. You could start talking to {host} now. What you have: {reason}

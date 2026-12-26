@@ -313,7 +313,7 @@ Each runs in its own thread with its own event loop, spawned by
 | Module | Trigger | What it does |
 |---|---|---|
 | `heartbeat.py` | 20s tick | Decides whether Lumi or Lux starts talking. Gates: the `reach_out` switch, not busy, user idle 90 s+, cooldown 15 min, two unanswered at most ([living-personalities.md](living-personalities.md)). |
-| `ambient_perception.py` | 120s sample | Off until switched on. Hash of the front window; one look by the talking model when it changed, at most once per 10 min. |
+| `ambient_perception.py` | 120s sample | Off until switched on. Only listed windows (games, media, art tools, some sites); one look by the talking model when it changed, at most once per 10 min. |
 | `emotional_state.py` | 30s decay | Exponential decay toward baselines. Boredom ticks up during idle. |
 | `self_model.py` | 60s snapshot / 600s reflect | Records turn stats and emotional snapshots. Reflects every 10 min if ≥5 turns. |
 | `memory.py` | every 10 messages | Reflection pass extracts facts from recent history. Routes through `chat_sync(FAST_MODEL_NAME, think=False)`. Facts that only restate her own lines, or are in her voice, are dropped (`_self_echo`, v1.0.1); the cursor follows the last message reflected on, so capping history doesn't stall it. |
