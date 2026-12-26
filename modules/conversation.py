@@ -84,6 +84,14 @@ Answer with the number only.
 
 {before}Last message: "{text}"'''
 CARE_BEFORE = 'Message before: "{}"\n'
+# After hard news: "slept on the sofa" says nothing by itself, and two sisters joked about a divorce over it.
+STILL = '''Someone told two friends something painful: "{news}"
+After that they wrote: "{before}"
+Now they write: "{text}"
+
+Is this newest message still about the painful thing or what comes with it (how they feel, slept or eat, the people in it, what to do now, staying with them, not wanting to talk about it yet)?
+Or have they turned to something else (another subject, asking to talk about anything else, a joke about something else, a game, food, asking the friends about themselves), or say it turned out all right?
+Answer with one word: STILL or ELSE.'''
 SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, worried or let down, that comes first: be on their side, and don't blame them, brag, compete or push. "
         "If they're only grumbling or joking, joke along.")
 AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."

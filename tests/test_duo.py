@@ -436,3 +436,29 @@ def test_moving_on_ends_the_serious_mood_and_your_last_message_is_shown(monkeypa
         assert director.SCENE.gentle() == gentle
     assert "Message before" not in asked[0].split("Answer with")[1] and 'Message before: "my dog died this morning"' in asked[1]
     director.SCENE.reset()
+
+
+def test_the_serious_mood_lasts_as_long_as_the_hard_news_does(monkeypatch):
+    """"slept on the sofa" was read without the divorce in view, and they joked about it."""
+    from modules import conversation, director, duo, llm_providers
+    asked = []
+
+    def chat(m, msgs, **k):
+        text = msgs[0]["content"]
+        asked.append(text)
+        if "STILL or ELSE" in text:
+            return types.SimpleNamespace(content="ELSE" if "goose" in text.split("Now they write")[1] else "STILL")
+        return types.SimpleNamespace(content="3" if 'Last message: "we' in text else "0")
+    monkeypatch.setattr(llm_providers, "chat_sync", chat)
+    monkeypatch.setattr(conversation, "plain", lambda m: True)
+    monkeypatch.setitem(duo._noticed, "text", "")
+    sig = types.SimpleNamespace(history=[])
+    director.SCENE.reset()
+    for text, gentle in (("we're getting divorced", True), ("nobody did anything really", True), ("slept on the sofa", True), ("lay on it anyway", True),
+                         ("no idea what to say to the kids", True), ("goose or swan, who wins", False), ("the goose is meaner", False)):
+        sig.history.append({"role": "user", "content": text})
+        director.SCENE.note("user", text)
+        duo._notice(sig, "gemma4:12b-it-qat")
+        assert director.SCENE.gentle() == gentle, text
+    assert all("we're getting divorced" in x for x in asked if "STILL or ELSE" in x) and sum("STILL or ELSE" in x for x in asked) == 5
+    director.SCENE.reset()

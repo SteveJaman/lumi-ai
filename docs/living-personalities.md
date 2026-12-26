@@ -108,6 +108,10 @@ unseen conversations it took a cloud game and a free weekend for heartbreak: the
 more bad lines than v1.10.2. The rating, on messages used while writing it: 43 of 43 caught, 3 false alarms on 201 ordinary ones. On
 80 messages nobody had seen: 35 of 40 caught, 1 of 40 false. It still misses some things said very lightly.
 
+While that mood lasts, each message of yours gets one more small question: is this still about the hard news, or something else? The question
+carries the news itself, because "slept on the sofa" says nothing about a divorce by itself. The mood ends when you change the subject or ask for
+something normal, or after two hours without a word from you.
+
 ### Seeing and changing it
 
 **Characters → Their own** (the Memory page has a "Their own opinions" button that opens it). You can filter by sister,
@@ -270,7 +274,31 @@ blind comparison counts for more, and it was a tie (next section).
 19 pairs, shuffled, versions hidden: v1.10.3 was better in 10, v1.10.2 in 9 (15 of 19 would be needed to call it more than chance). In the talks it was 8 to 5
 for v1.10.3, in the short answers and next-day questions 4 to 2 for v1.10.2. Humor was 9 to 10, every other question 10 to 9. So the graders' clear
 preference on the talks was **not** confirmed by the person it's made for. The one comment, about a v1.10.3 talk: the sentences are more fluid,
-but it still isn't how people casually speak. That goes for both versions and is the next thing to work on.
+but it still isn't how people casually speak. That went for both versions, and led to the next section.
+
+### Shorter, looser lines
+
+After that comparison the prompt changed: quick reactions, one-sentence lines and half sentences are part of the mix now, and voice tags are
+rarer. Eight more talks and 24 chat messages, written before the change and never tuned on, compare it with v1.10.2:
+
+| | v1.10.3 | v1.10.2 |
+|---|---|---|
+| Casual, talks, of 10 | 7.0 and 7.4 | 5.0 and 4.3 |
+| Casual, chat answers, of 10 | 7.3 and 7.6 | 5.9 and 5.5 |
+| Naturalness, talks, of 10 | 5.9 and 6.3 | 5.9 and 6.0 |
+| Personality, talks, of 10 | 7.1 and 7.1 | 7.1 and 7.4 |
+| Bad lines, talks | 11.4 and 14.2% | 13.1 and 11.9% |
+| Bad answers of 24, chat | 3 and 2 | 2 and 2 |
+| Words in a line, median (Lumi, Lux) | 11, 11.5 | 18, 19 |
+
+So they sound more casual, and nothing else got better on this set. Two of the chat answers that failed were short to the point of not
+explaining enough. The fixed question set of `perf_bench.py talk` gives 70 of 78 points (v1.10.2: 71).
+
+The worst talk of both versions was about a divorce: halfway through, the sisters joked about the sofa and moved on to garage sales. Three things were
+wrong. The check saw only the last two messages; "test came back. its the bad kind" was never checked at all; and the mood
+ran out after half an hour, which the test's pretend clock reaches during a long silence. After the fix that talk and two new serious ones, twice each,
+had no joke, no new subject and no game in them until the host asked. They were read by the developer's agent, not graded blind, and the numbers
+in the table are from before the fix.
 
 ### The first set of talks went the wrong way
 

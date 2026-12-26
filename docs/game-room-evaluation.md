@@ -87,7 +87,9 @@ Defusal showed three faults. Lux had the right page and everything Lumi had told
 each other; and Lumi set the key ring to 5 three times. Now each of them is told when it's her turn to answer, and a setting that was already
 wrong is refused without costing anything, for everybody.
 
-<!-- R5 -->
+Two more boxes after that change were lost as well. In the first, Lumi and Lux talked past each other about the order of the ribbons and used up all
+three mistakes in half a minute. In the second they opened two of three locks, then lost count of the pictures that go by. The waiting is gone
+(35 moves in 80 seconds, no random one). Working out a rule from somebody else's description is still too hard for this model.
 
 ## How well do they play?
 
@@ -162,9 +164,7 @@ Do not disturb.
 
 ## The test suite
 
-The whole suite on this version: 5,325 passed, 1 skipped, 2 failed. v1.10.2 before it: 4,783 passed, 4 skipped. The Game Room's own tests
-are 496 of these. The two failures are one stray pixel in two copies of a new sticker (`pet-lux-listening.webp`) that isn't part of this change
-and isn't in the repository.
+The whole suite on v1.10.3, in a clean copy: 5,573 passed, 4 skipped (optional installs), 0 failed. v1.10.2 before it: 4,783 passed, 4 skipped.
 
 ## Not tested, and known limits
 

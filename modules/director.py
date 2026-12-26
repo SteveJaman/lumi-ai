@@ -183,10 +183,10 @@ PAINFUL = re.compile(
     r"please (?:don't|stop))\b", re.I)
 _LOOSE = re.compile(r"\b(?:dead|cry(?:ing)?|cried|scared|stressed|worst|awful|terrible|horrible|bad)\b", re.I)       # said for fun as often as not
 HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of yours that were hard news (modules/inner_life.py keeps nothing from around them)
-GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
+GENTLE_S, GENTLE_LINES = 7200.0, 2     # until you move on (half an hour of silence isn't that); one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
 LISTEN_S = 600.0               # ...with hardly a line while you say nothing: every two minutes it was "you're doing fine" again
-MOVES_ON = re.compile(r"^\W*(?:(?:ok|okay|k|right|alright|so|well|oh)\b[\s,.]*(?:enough|back to|new|different|next|moving on|i should|what|which|who|lets|let's)\b|(?:right )?enough of|moving on|new topic|by the way|btw)", re.I)
+MOVES_ON = re.compile(r"^\W*(?:(?:ok|okay|k|right|alright|so|well|oh)\b[\s,.]*(?:enough|back to|new|different|next|moving on|i should|what|which|who|lets|let's)\b|(?:right )?enough of|moving on|new topic|by the way|btw)|\b(?:talk|chat) about (?:something|anything) (?:else|normal|different|nice|dumb|stupid)\b|\bdistract me\b", re.I)
 CHEERFUL = re.compile(r"\b(?:l+o+l+|lmao|ha(?:ha)+|yay|anyway|never ?mind|nvm|change the subject|cheer me up|distract me)\b|!!", re.I)
 PLAY = re.compile(r"\b(?:what if|plot twist|let'?s (?:pretend|play|say|imagine)|pretend|imagine|make[- ]believe|once upon a time|(?:you're|ur|you are) (?:the|my) \w+ (?:and|now))\b", re.I)
 PLAY_YOURS = 3                 # a game lasts for this many more messages of yours that don't say so
@@ -232,6 +232,7 @@ class Scene:
             self.gentle_until = 0.0         # you told them something painful: no new subject and no game news until then
             self.gentle_lines = 0
             self.gentle_yours = 0
+            self.hard = ""                  # what it was, in your words
             self.was_gentle = False         # before your last message
             self.said_at = 0.0              # when one of them last spoke
             self.play = 0                   # you've started a game or a what-if: your messages it still lasts
@@ -255,16 +256,20 @@ class Scene:
             self.deadline = self.started + max(1.0, float(minutes)) * 60
             self.topic = (topic or "").strip()[:200]
 
-    def felt(self, text: str, care: bool) -> None:
-        """What the model made of your last message (modules/duo.py `_notice`); it reads better than the words do."""
+    def felt(self, text: str, care: bool, still: bool | None = None) -> None:
+        """What the model made of your last message (modules/duo.py `_notice`); it reads better than the words do.
+        `still`: is it still about the hard news from before? None when nobody asked."""
         with self.lock:
-            if care:
+            if care or still:
+                if care and not (self.was_gentle and self.hard):
+                    self.hard = text
                 self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
-                HARD.append(text)
+                if care:
+                    HARD.append(text)
             elif not PAINFUL.search(_LOOSE.sub(" ", text)):
                 # "i'm dead, that was so funny" never was serious. After something that was, one plain message still belongs to it
                 # ("eight years. the slide had a little sunset on it") unless it says you're moving on; the second one ends it.
-                if self.was_gentle and self.gentle_yours >= GENTLE_YOURS - 1 and not MOVES_ON.search(text) and not CHEERFUL.search(text):
+                if still is None and self.was_gentle and self.gentle_yours >= GENTLE_YOURS - 1 and not MOVES_ON.search(text) and not CHEERFUL.search(text):
                     return
                 self.gentle_until, self.gentle_yours = 0.0, 0
 
@@ -295,6 +300,8 @@ class Scene:
                 self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else max(self.yours, 2)
                 hurts = bool(PAINFUL.search(text))
                 self.was_gentle = self.gentle()
+                if hurts and not (self.was_gentle and self.hard):
+                    self.hard = text
                 self.gentle_yours = GENTLE_YOURS if hurts else self.gentle_yours - 1
                 if hurts or self.gentle_yours < 0 or topic or CHEERFUL.search(text):
                     self.gentle_until = self.clock() + GENTLE_S if hurts else 0.0

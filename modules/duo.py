@@ -1411,7 +1411,7 @@ def _notice(signals, model: str) -> None:
     yours = [str(m.get("content") or "") for m in list(signals.history) if m.get("role") == "user"][-2:]
     text = _last_user_text(signals)
     if text == _noticed["text"] or not conversation.plain(model) or len(text.split()) < 3 or not (
-            _SOMEBODY.search(text.replace("\u2019", "'")) or director.PAINFUL.search(text) or director.SCENE.gentle()):
+            "?" not in text or _SOMEBODY.search(text.replace("\u2019", "'")) or director.PAINFUL.search(text) or director.SCENE.gentle() or director.SCENE.was_gentle):
         return
     _noticed["text"] = text
     quoted = lambda t: " ".join(t.split())[:400].replace('"', "'")                        # noqa: E731
@@ -1422,7 +1422,13 @@ def _notice(signals, model: str) -> None:
                                 options={**conversation.options(), "temperature": 0.0, "num_predict": 6}), "content", "") or ""
         said = re.search(r"[0-3]", raw)
         if said:
-            director.SCENE.felt(text, said.group() in "23")
+            scene, care, still = director.SCENE, said.group() in "23", None
+            if not care and scene.was_gentle and scene.hard and not director.MOVES_ON.search(text):
+                ask = conversation.STILL.format(news=quoted(scene.hard), before=quoted(yours[0]), text=quoted(text))
+                word = getattr(chat_sync(model, [{"role": "user", "content": ask}], think=False, keep_alive="5m",
+                                         options={**conversation.options(), "temperature": 0.0, "num_predict": 4}), "content", "") or ""
+                still = True if re.search(r"\bstill\b", word, re.I) else False if re.search(r"\belse\b", word, re.I) else None
+            scene.felt(text, care, still)
     except Exception as e:                             # the word list still knows the plainest ones
         print(f"\033[90m[Duo] couldn't tell how serious that was: {type(e).__name__}\033[0m")
 
