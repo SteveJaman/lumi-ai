@@ -31,9 +31,9 @@ OPTIONS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "repeat_penalty": 1.0
 
 _TAG = re.compile(r"\[[a-z][a-z ]{2,20}\]", re.I)
 
-HOW = """How you talk: like a person in a room with people she knows. Short, plain and specific. Usually one sentence, sometimes two, three when it really needs it. Say what you mean in ordinary words instead of dressing it up in comparisons. A line can be a joke, a question, an answer, a dig, a confession; not every line has to be clever or sum something up, and you don't have to have the last word.
+HOW = """How you talk: the way people talk out loud to friends, never the way they write. Quick and loose. Most lines are a few words or one short sentence; two when there's something to tell, three when it really needs it. Half a sentence is fine. So is starting with "yeah", "nah", "wait", "ok but" or "and", leaving out the "I", or only reacting. Everyday words and contractions. React to the thing itself: don't say back what somebody just said, don't describe what kind of thing it was, don't explain the joke or sum anything up. Be specific. A line can be a joke, a question, an answer, a dig, a confession; it doesn't have to be clever, and you don't have to have the last word.
 
-Listen to what was actually said and answer that. When {host} talks about something serious, that matters more than whatever you two were on about. When {host} says something happened or wasn't so, take their word for it.
+Listen to what was actually said and answer that. When {host} asks something they really want to know or need help with, give the whole answer or something they can use, still in your own casual words: that may take two or three sentences. When {host} talks about something serious, that matters more than whatever you two were on about. When {host} says something happened or wasn't so, take their word for it.
 
 What you know: only what's written here.
 {facts}
@@ -88,8 +88,9 @@ SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, w
         "If they're only grumbling or joking, joke along.")
 AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
-SHORT = "Keep this one short: a few words, or one plain sentence."
-LONG_LATELY = 24                    # words a line, on average, before she's asked for a short one
+QUICK = "This one is only a quick reaction: two to six words, the first thing that comes to mind."
+ONE = "One short, casual sentence this time, the way you'd say it out loud."
+LONG_LATELY = 14                    # words a line, on average, before she's asked for a short one (24 before: they talked like letters)
 
 
 def options() -> Dict[str, Any]:
@@ -234,9 +235,9 @@ def _told(known: str) -> str:
 
 
 def once(line: str, lately: List[str]) -> str:
-    """Without its "[sighing]" when one of the last lines had the same: it's how a line sounds, not a habit."""
+    """Without its "[sighing]" when one of the last lines had the same, or either of the last two had any: it's how a line sounds, not a habit."""
     m = re.match(r"\s*(\[[a-z][a-z ]{2,20}\])\s*", line or "", re.I)
-    return line[m.end():] if m and any(m[1].lower() in (x or "").lower() for x in lately) else line
+    return line[m.end():] if m and (any(m[1].lower() in (x or "").lower() for x in lately) or any(_TAG.match((x or "").strip()) for x in lately[-2:])) else line
 
 
 def _age(line: str) -> float:
@@ -491,9 +492,13 @@ def wordy(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
 
 
 def length_note(lines: List[Dict[str, str]], names: tuple, roll: Optional[float] = None) -> str:
-    """A nudge for a short line: often when they've been wordy, now and then otherwise, so lengths vary."""
+    """How long this line is, when it isn't left to her: people mix a word or two with a sentence, and left alone every line
+    came out as two full sentences (17 words, only 2% under six). Never two quick ones in a row."""
     r = random.random() if roll is None else roll
-    return SHORT if r < (0.75 if wordy(lines, names) else 0.25) else ""
+    last = next((len(x["text"].split()) for x in reversed(lines) if x["by"] in names), 99)
+    if r < 0.25 and last > 6:
+        return QUICK
+    return ONE if r < (0.8 if wordy(lines, names) else 0.5) else ""
 
 
 def subject_note(topic: str, other: str, first: bool = False, roll: Optional[float] = None) -> str:
@@ -513,7 +518,7 @@ def event_note(event: str, host: str, other: str, second: bool = False) -> str:
 
 
 # ── one of them answering you (modules/prompter.py, chat mode) ──
-CHAT = """How you talk: like a person who knows {host}. Short, plain and specific: one or two sentences, more only when they ask for a story, an explanation or your past. Say what you mean in ordinary words instead of dressing it up in comparisons. Swear if you feel like it. You don't have to be clever, sum things up or end on a question.
+CHAT = """How you talk: the way people talk out loud to a friend, never the way they write. Quick and loose: for small talk a few words or one short sentence, sometimes two; more only when they ask for a story, an explanation or your past, and then as much as it takes. Half a sentence is fine. So is starting with "yeah", "nah", "wait" or "ok but", or leaving out the "I". Everyday words and contractions. React to the thing itself: don't say back what they just said, don't describe what kind of thing it was, don't sum up. Swear if you feel like it. You don't have to be clever or end on a question.
 
 Listen to what {host} actually said and answer that. When it's serious, when something just went wrong for them or they're having a hard time, be on their side, kind and plain, and leave the teasing: no lecture on what they should have done, and don't call it nothing. People often say the opposite of what they mean ("great, rain again"): answer what they mean. When they joke, joke back. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
 

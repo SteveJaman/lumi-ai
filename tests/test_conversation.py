@@ -107,8 +107,11 @@ def test_a_short_answer_may_stay_short(sig):
 
 def test_length_notes_follow_how_long_they_have_been(sig):
     long = [{"by": "Lumi", "text": "word " * 40}, {"by": "Lux", "text": "word " * 40}]
-    assert C.length_note(long, ("Lumi", "Lux"), roll=0.5) == C.SHORT
-    assert C.length_note([{"by": "Lumi", "text": "yes"}] * 3, ("Lumi", "Lux"), roll=0.5) == ""
+    quick = [{"by": "Lumi", "text": "yes"}] * 3
+    assert C.length_note(long, ("Lumi", "Lux"), roll=0.1) == C.QUICK
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.1) == C.ONE                 # never two quick ones in a row
+    assert C.length_note(long, ("Lumi", "Lux"), roll=0.7) == C.ONE                  # they've been wordy
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.7) == ""
 
 
 def test_the_older_model_stands_in_until_the_new_one_is_there(monkeypatch):
@@ -273,7 +276,7 @@ def test_lux_isnt_told_shes_lumi():
 
 def test_a_sound_isnt_a_habit():
     assert C.once("[sighing] Fine.", ["[Sighing] No.", "Yes."]) == "Fine."
-    assert C.once("[laughing] Fine.", ["[sighing] No."]) == "[laughing] Fine." and C.once("Fine.", []) == "Fine."
+    assert C.once("[laughing] Fine.", ["[sighing] No."]) == "Fine." and C.once("[laughing] Fine.", ["[sighing] No.", "Yes.", "Ok."]) == "[laughing] Fine." and C.once("Fine.", []) == "Fine."
 
 
 def test_she_knows_whose_game_it_is_and_when_to_be_kind(sig, monkeypatch):

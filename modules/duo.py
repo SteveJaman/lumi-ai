@@ -547,7 +547,7 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
     if after < 2 and _EACH.search(asked):
         theirs = "\n".join(x for x in (theirs, conversation.EACH.format(host=host, other=other)) if x)
-    short = "" if turn == room_manager.MONOLOGUE or target == "User" or (lines and lines[-1]["by"] == host) \
+    short = "" if turn == room_manager.MONOLOGUE or target == "User" or note or director.SCENE.gentle() or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
                                                               "\n\n".join(x for x in extra if x))},
