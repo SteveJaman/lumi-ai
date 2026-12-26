@@ -397,6 +397,7 @@ Answer with JSON only: {{"keep": [{{"who": "lumi" or "lux" or "both", "kind": ".
 
 _PAST_TALE = re.compile(r"\b(?:once (?!she|they|you|it|he|the)|used to|back (?:then|when|in|home)|years ago|(?:last|the other) (?:week|month|year|night|summer|winter|day)|yesterday|"
                         r"when (?:she|they) (?:was|were)|in the choir|has (?:always )?(?:eaten|been to|visited|met|played|watched|won|beaten))\b", re.I)
+_LIKED_IT = re.compile(r"^\W*(?:Lumi|Lux|she) (?:really |always |once |quite )?(?:liked|loved|enjoyed|hated|preferred|missed)\b", re.I)      # "liked the food there": somewhere she never was
 _SHE_DID = re.compile(r"\b(?:she|they|lumi|lux)(?:'d)? (?:once |really |just |also )?(?:had|ate|saw|went|got|met|won|found|tried|visited|watched|played|heard|stole|built|fought|was|were|made|drove|flew|lived|"
                       r"grew|learned|sang|slept|drank|bought)\b", re.I)
 # The only things that can happen in a talk. Anything else "that took place" is a tale.
@@ -460,6 +461,8 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
     if kind != "joke" and (_NOUN_PAST.search(text) or any(_NOUN_PAST.search(lines[i]["text"]) for i in at if lines[i]["by"] != host)):
         return "a tale about a past"
     if kind == "plan" and _ERRAND.search(text):
+        return "a tale about a past"
+    if kind not in ("joke", "moment") and _LIKED_IT.search(text):
         return "a tale about a past"
     if kind != "joke" and kind != "moment" and _SHE_DID.search(text):
         return "a tale about a past"

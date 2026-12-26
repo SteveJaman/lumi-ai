@@ -462,3 +462,9 @@ def test_a_busy_settings_file_switches_nothing_back_on(monkeypatch):
         duo_settings.save(minutes=5)
     left["n"] = 1
     assert duo_settings.save(minutes=5)["own_memory"] is False
+
+
+def test_a_place_she_never_was_is_no_taste():
+    said = [("Lumi", "That's a shame. I liked the food there.")]
+    assert verdict(said, "lumi", "taste", "dumpling food", "Lumi liked the food at the dumpling place.") == "a tale about a past"
+    assert verdict([("Lumi", "I like dumplings more than soup.")], "lumi", "taste", "dumplings", "Lumi likes dumplings more than soup.") == ""
