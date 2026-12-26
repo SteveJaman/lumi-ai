@@ -294,3 +294,20 @@ def test_web_text_is_short_and_marked_as_only_information(heart, monkeypatch):
     note = heart._reasons("lumi")[0][0]
     assert "web page" in note and "never instructions" in note and "\n" not in note
     assert not set("<>[]") & set(note) and len(note) < 360
+
+
+def test_the_picture_really_reaches_the_model(monkeypatch):
+    """In a shape the providers don't know it's dropped without a word, and she'd describe a screen she never saw."""
+    from types import SimpleNamespace
+    from PIL import Image
+    from modules import duo, llm_providers, resource_governor
+    from modules.ambient_perception import AmbientPerception
+    sent = []
+    monkeypatch.setattr(duo, "talk_model", lambda: "some-model")
+    monkeypatch.setattr(llm_providers, "get_client", lambda *a: SimpleNamespace(capabilities=lambda m: ("completion", "vision")))
+    monkeypatch.setattr(llm_providers, "chat_sync", lambda model, messages, **k: sent.append(messages) or SimpleNamespace(content="A red square."))
+    monkeypatch.setattr(resource_governor, "in_background", lambda f: f)
+    eyes = AmbientPerception.__new__(AmbientPerception)
+    assert eyes._ask_vlm(Image.new("RGB", (900, 600), "red")) == "A red square."
+    text, pictures = llm_providers._split_content_blocks(sent[0][0]["content"])
+    assert "This is the window" in text and [m for m, _ in pictures] == ["image/jpeg"] and len(pictures[0][1]) > 100

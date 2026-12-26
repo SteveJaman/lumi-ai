@@ -287,7 +287,7 @@ class AmbientPerception(Module):
             resp = resource_governor.in_background(chat_sync)(
                 model, [{"role": "user", "content": [
                     {"type": "text", "text": VLM_PROMPT},
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}}]}],
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}],
                 think=False, keep_alive="5m", timeout=VLM_TIMEOUT,
                 options={**(conversation.options() if conversation.plain(model) else {}), "temperature": 0.2, "num_predict": VLM_MAX_TOKENS})
             text = " ".join((resp.content or "").split())
