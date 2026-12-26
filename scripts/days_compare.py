@@ -59,6 +59,8 @@ def story(a) -> None:
         if os.environ.get("LUMI_TEST_LAYERS") and str(k.get("model", "")).startswith("gemma4"):
             k["options"]["num_gpu"] = int(os.environ["LUMI_TEST_LAYERS"])
         calls.append(k.get("model", ""))
+        if os.environ.get("LUMI_TEST_SENT"):
+            print("SENT", json.dumps((k.get("messages") or (x[0] if x else []))[-2:], ensure_ascii=False)[-3500:], flush=True)
         return real(self, *x, **k)
     llm_providers.OllamaClient.chat = chat
     memory = types.SimpleNamespace(enabled=True, recall_block=lambda *x, **k: "", recall_memory=lambda *x, **k: [],

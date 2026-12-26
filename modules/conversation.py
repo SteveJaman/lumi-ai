@@ -253,7 +253,8 @@ def recall_note(asked: str, known: str, history: List[Dict[str, Any]], host: str
     """You ask what she remembers: whether there's anything to remember is looked up here, not left to her. known: her
     memories and notes. Your own questions are no evidence, and neither is anything the sisters said."""
     from modules import provenance, reply_check
-    asked = asked or ""
+    label = re.compile(rf"^{re.escape(host)}: ")                                    # in Duo your lines carry your name
+    asked = label.sub("", asked or "")
     checks = bool(reply_check.CHECKS.search(asked))
     asks = about_them or checks or reply_check.own_life(asked) or reply_check.RECALL.search(asked.replace("\u2019", "'"))
     claims = not asks and reply_check.claims(asked)
@@ -264,7 +265,7 @@ def recall_note(asked: str, known: str, history: List[Dict[str, Any]], host: str
         return (SISTERS if theirs or _ORIGIN.search(asked) else SISTERS_NOW).format(host=host)
     yours = [x for m in history if m.get("role") == "user" and isinstance(m.get("content"), str)
              and not re.match(r"(?:lumi|lux)\b[^:.!?]{0,20}:", m["content"], re.I)            # her sister's line, on its way in as a message
-             for x in re.split(r"(?<=[.!?])\s+", m["content"]) if not x.rstrip().endswith("?") and not reply_check.SAID_BY.match(x)
+             for x in re.split(r"(?<=[.!?])\s+", label.sub("", m["content"])) if not x.rstrip().endswith("?") and not reply_check.SAID_BY.match(x)
              and not (claims and x.strip() in asked)]
     given = provenance.evidence([("notes", known or ""), *(("host", x) for x in yours)], host=host)
     about = reply_check.asked_words(asked)
@@ -358,19 +359,34 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
     return bool(_LOOK.search(asked) or re.search(r"\b(?:[iI]|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b|\bhow (?:do|can|would) i\b(?! (?:know|usually|normally|like|take|feel))", asked, re.I))
 
 
-def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str) -> List[Dict[str, Any]]:
+_FULL = re.compile(r"^(Lumi|Lux) [A-Z]\w+: ")
+
+
+def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str, yours: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """history: this chat before the message, as messages; her sister's lines come in as "Lux: ..."."""
     chat = []
     for m in history[-12:]:
         text = " ".join(_TAG.sub(" ", str(m.get("content") or "")).split())[:400]
         if text and m.get("role") in ("user", "assistant"):
+            text = _FULL.sub(r"\1: ", text)                                  # "Lumi Voidwright: ..." is Lumi's line, not yours
             who = me if m["role"] == "assistant" else "" if re.match(rf"(?:{re.escape(host)}|{re.escape(other)}): ", text) else host
             chat.append(f"{who}: {text}" if who else text)
+    # Further back only your words: what you said an hour ago is still known (she called the bakery you'd named "news to me").
+    kept, room = [], 4000
+    near = "\n".join(chat)
+    for x in reversed([x for x in yours if x not in near] if yours is not None else _yours(history[:-12], host, (me, other))):
+        room -= len(x) + len(host) + 4
+        if room < 0:
+            break
+        if x:
+            kept.append(f"- {host} said earlier in this chat: {x}")
+    kept.reverse()
     told = _BOILER.sub("", _told(known)).strip()
     told = "\n".join(sorted((x for x in told.splitlines() if x.strip()), key=_age, reverse=True))[-5000:]
     # What else is in front of her counts as known too: the calendar, a timer, the game that's running.
     rest = re.sub(r"[^\n]*remembers these relevant details:\n.*?(?:End of memory recall\.?|\Z)", "", known or "", flags=re.S) if told and _told(known) != (known or "") else ""
     rest = _BOILER.sub("", rest).strip()[:4000]
+    told = "\n".join(x for x in (told, *kept) if x)
     if rest:
         told += f"\n\nAlso in front of {me} right now:\n{rest}"
     return [{"role": "user", "content": LOOK_UP.format(me=me, other=other, host=host, known=told or "(nothing)", chat="\n".join(chat) or "(nothing)",
@@ -413,13 +429,39 @@ def doubted(asked: str) -> bool:
     return bool(asked) and _doubt["asked"] == asked
 
 
+_SAID_HERE = re.compile(r"\b(?:did i (?:say|mention|tell)|i (?:said|told|mentioned)|earlier)\b", re.I)
+HERE = ("{host} is asking about something from this chat. Everything {host} said in it:\n{lines}\nIf it's in there, also in other words, tell them. If it isn't, say you don't "
+        "remember it, and don't guess.")
+
+
+def _yours(history: List[Dict[str, Any]], host: str, sisters: tuple) -> List[str]:
+    """What you said in this chat, without the sisters' lines or anybody else's (Discord, a hand-off from Claude)."""
+    return [x[:300] for m in history if m.get("role") == "user" and isinstance(m.get("content"), str)
+            and not (m.get("source") or m.get("via") or m.get("from_host") is False or str(m.get("speaker") or host).lower() != host.lower())
+            and not re.match(rf"(?:{'|'.join(map(re.escape, sisters))}): |\[Sent by|(?!{re.escape(host)}: )[A-Z][\w.' -]{{0,30}}: ", _FULL.sub(r"\1: ", m["content"]))
+            for x in (" ".join(re.sub(rf"^{re.escape(host)}: ", "", m["content"]).split()),) if x]
+
+
+def _named(asked: str, note: str) -> bool:
+    """Do your own words in this chat have most of what you ask about in them?"""
+    from modules import reply_check
+    words = reply_check.asked_words(asked)
+    return bool(words) and any(2 * len(words & reply_check.asked_words(x)) >= len(words) for x in note.splitlines() if x.startswith("- In this chat"))
+
+
 def look_up(model: str, look: Dict[str, Any], chat, keep_alive, opts: Dict[str, Any], go_on=lambda: True) -> str:
     """The note for this turn from a look-up of its own; the note there was, if it fails."""
     try:
-        resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"]), think=False,
+        resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"], look.get("yours")), think=False,
                     keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on())
-        note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
-        _doubt["asked"] = look["asked"] if re.search(r"\bRESULT\W*(?:MISSING|WRONG|INVENTED)\b", resp.content or "", re.I) and note else ""
+        note = plain_note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
+        if "In this chat" in (look["note"] or "") and re.search(r"\bRESULT\W*MISSING\b", resp.content or "", re.I) and _named(look["asked"], look["note"]):
+            note = look["note"]                    # your own words about it are right there: it isn't missing
+        elif re.search(r"\bRESULT\W*MISSING\b", resp.content or "", re.I) and _SAID_HERE.search(look["asked"]):
+            said = (look["yours"] if look.get("yours") is not None else _yours(look["history"], look["host"], (look["me"], look["other"])))[-14:]
+            if said:                               # "what did i say broke?" - "my guitar string snapped"
+                note = HERE.format(host=look["host"], lines="\n".join(f"- {x}" for x in said))
+        _doubt["asked"] = look["asked"] if re.search(r"\bRESULT\W*(?:MISSING|WRONG|INVENTED)\b", resp.content or "", re.I) and note and note == plain_note else ""
         return note
     except Exception as e:
         print(f"[Looking it up failed: {type(e).__name__}: {e}]")

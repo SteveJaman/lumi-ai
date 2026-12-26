@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import threading
 from typing import Any, Dict, NamedTuple
 
@@ -39,12 +40,29 @@ LEVELS = {"off": Level(0.0, -0.08, 2, 0), "low": Level(0.4, -0.05, 4, 1),
 _lock = threading.Lock()
 
 
-def load() -> Dict[str, Any]:
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            raw = json.load(f)
-    except (OSError, ValueError):
-        raw = {}
+_last: Dict[str, Any] = {"path": "", "raw": None}
+
+
+def _read(strict: bool = False) -> Any:
+    """What's in the file. Busy for a moment (Windows) isn't empty: what you switched off must not come back on over it."""
+    for again in (0.01, 0.03, 0.1, 0):
+        try:
+            with open(PATH, encoding="utf-8") as f:
+                raw = json.load(f)
+            _last.update(path=PATH, raw=raw)
+            return raw
+        except (FileNotFoundError, ValueError):
+            return {}
+        except OSError:
+            if again:
+                time.sleep(again)
+            elif strict:
+                raise
+    return _last["raw"] if _last["path"] == PATH else {}
+
+
+def load(strict: bool = False) -> Dict[str, Any]:
+    raw = _read(strict)
     out = dict(DEFAULTS)
     if isinstance(raw, dict):
         if raw.get("initiative") in LEVELS:
@@ -60,7 +78,7 @@ def load() -> Dict[str, Any]:
 def save(**change: Any) -> Dict[str, Any]:
     """Change any of them; ValueError on anything else."""
     with _lock:
-        cur = load()
+        cur = load(strict=True)
         for k, v in change.items():
             if k == "initiative" and v in LEVELS:
                 cur[k] = v
@@ -80,7 +98,15 @@ def save(**change: Any) -> Dict[str, Any]:
         tmp = PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cur, f)
-        os.replace(tmp, PATH)
+        for again in (0.02, 0.05, 0.1, 0.2, 0.4, 0):        # Windows refuses while somebody is reading it
+            try:
+                os.replace(tmp, PATH)
+                break
+            except PermissionError:
+                if not again:
+                    raise
+                time.sleep(again)
+        _last.update(path=PATH, raw=dict(cur))
         return cur
 
 

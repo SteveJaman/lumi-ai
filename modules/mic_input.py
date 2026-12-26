@@ -29,6 +29,25 @@ STABLE_MAX_WORD_DELTA = 1
 STOP_CHECK_CHUNKS = 8           # mic chunks (32 ms) between looks for a stop word under her voice
 
 
+# The model for your finished sentence (LUMI_STT_MODEL); live partials and stop words stay tiny.en.
+# Measured on synthetic voices, CPU, 2-5 s of speech: tiny.en ~0.3 s; base.en ~0.6 s, a little better
+# in noise; small ~1.9 s, much better with a strong accent or a far, quiet voice. small.en not compared.
+STT_MODELS = ("tiny.en", "base.en", "small.en", "small")
+DEFAULT_STT_MODEL = "tiny.en"
+
+
+def final_model() -> str:
+    """LUMI_STT_MODEL if it's on the list, else tiny.en (the only place it's read)."""
+    wanted = os.environ.get("LUMI_STT_MODEL", "").strip().lower()
+    if not wanted:
+        return DEFAULT_STT_MODEL
+    if wanted not in STT_MODELS:
+        print(f"\033[93mMic Input: LUMI_STT_MODEL={wanted!r} isn't one of {', '.join(STT_MODELS)}; "
+              f"using {DEFAULT_STT_MODEL}.\033[0m")
+        return DEFAULT_STT_MODEL
+    return wanted
+
+
 def duplex_rms(data):
     """RMS of a 16-bit mono mic chunk (a sample of it: this runs per chunk)."""
     import array as _array
@@ -656,7 +675,7 @@ class MicInput(Module):
         try:
             from modules import stt_names
             self.recorder = AudioToTextRecorder(
-                model="tiny.en",
+                model=final_model(),
                 language="en",
                 initial_prompt=stt_names.initial_prompt(),   # "Lumi, Lux, ..." heard as names
                 spinner=False,

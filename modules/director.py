@@ -181,6 +181,7 @@ PAINFUL = re.compile(
     r"headache|migraine|fever|throwing up|threw up|(?:feel|feeling) (?:really |so )?(?:sick|ill)|"
     r"i'm (?:being )?serious|i mean it|not (?:kidding|joking)|(?:wasn't|isn't|not|stop being) funny|that (?:really )?hurt|you embarrassed|hurt my feelings|"
     r"please (?:don't|stop))\b", re.I)
+_LOOSE = re.compile(r"\b(?:dead|cry(?:ing)?|cried|scared|stressed|worst|awful|terrible|horrible|bad)\b", re.I)       # said for fun as often as not
 HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of yours that were hard news (modules/inner_life.py keeps nothing from around them)
 GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
@@ -259,7 +260,7 @@ class Scene:
             if care:
                 self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
                 HARD.append(text)
-            elif PAINFUL.search(text) and not self.was_gentle:         # "i'm dead, that was so funny"
+            elif not self.was_gentle and PAINFUL.search(text) and not PAINFUL.search(_LOOSE.sub(" ", text)):         # "i'm dead, that was so funny"
                 self.gentle_until, self.gentle_yours = 0.0, 0
 
     def gentle(self) -> bool:

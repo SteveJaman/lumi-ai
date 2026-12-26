@@ -397,7 +397,8 @@ def test_your_life_and_tales_are_not(case):
 
 
 @pytest.mark.parametrize("you, about, searched", [("I might have gastric cancer", "gastric cancer screening", False), ("i'm getting a divorce", "divorce law Georgia", False),
-                                                  ("my biopsy is friday", "biopsies", False), ("we watched a film about lighthouses", "lighthouse keepers", False),
+                                                  ("my biopsy is friday", "biopsies", False), ("we watched a film about lighthouses", "lighthouse keepers", False), ("got herpes from Dave lol", "herpes treatment", False),
+                                                  ("mom starts chemo monday", "chemo side effects", False), ("what do you two think of lighthouses?", "lighthouse keepers", True),
                                                   ("nice weather", "lighthouse keepers", True)])
 def test_nothing_from_your_life_is_searched(tmp_path, you, about, searched):
     I.add("lux", "interest", about, f"Lux wonders about {about}.", "meant", now=NOW)
@@ -413,7 +414,7 @@ def test_for_or_against(a, b, same):
 
 @pytest.mark.parametrize("asked, theirs", [("what's my favorite pizza?", False), ("what did i name my cat?", False), ("lux what was that toaster thing again", True),
                                            ("what do you think of flags?", True), ("what do you think the doctor said about Sam's knee?", False),
-                                           ("do you think Mia liked the present?", False), ("my toaster broke", False)])
+                                           ("do you think Mia liked the present?", False), ("my toaster broke", False), ("is the cat still sick?", False), ("Sam: so did you two settle it?", True), ("Sam: what's my name?", False)])
 def test_her_notes_only_answer_questions_about_her(asked, theirs):
     assert I.about_them(asked, "Sam", "Flags. The toaster.") == theirs
 
@@ -426,3 +427,38 @@ def test_asked_whether_it_was_settled_she_has_both_sides_and_no_ending():
     assert "Lux's view" not in I.block("lumi", ["what do you think of soup?"], "Sam", now=NOW + DAY, asked=True)
     I.add("both", "moment", "soup", "Lux admitted soup is a meal.", "happened", now=NOW + 1)
     assert "still open" not in I.block("lumi", ["did you two settle the soup thing"], "Sam", now=NOW + DAY, asked=True)
+
+
+def test_somebody_gave_in_and_she_knows_it():
+    I.add("lumi", "opinion", "flags", "Lumi thinks flags are laundry.", "meant", now=NOW)
+    I.add("lumi", "taste", "flags", "Lumi likes flags with stars.", "meant", now=NOW)
+    I.add("lux", "opinion", "flags", "Lux thinks flags are the best invention.", "meant", now=NOW)
+    I.add("lux", "moment", "flags", "Lux admitted flags are silly.", "happened", now=NOW + 5)
+    got = I.block("lumi", ["did you two ever settle the flags thing?"], "Sam", now=NOW + DAY, asked=True)
+    assert "Lux admitted flags are silly" in got and "still open" not in got
+
+
+@pytest.mark.parametrize("said, who, kind, about, text", [
+    ((("Sam", "mom's biopsy is friday"), ("Lux", "I'll ask how the biopsy went on Friday.")), "lux", "plan", "biopsy", "Lux will ask how the biopsy went on Friday."),
+    ((("Sam", "my girlfriend Mia read my texts"), ("Lumi", "Mia is a snoop.")), "lumi", "opinion", "Mia", "Lumi thinks Mia is a snoop."),
+    ((("Sam", "Mia cheated on me with Dave"), ("Lux", "Dave is a rat.")), "lux", "opinion", "Dave", "Lux thinks Dave is a rat.")])
+def test_people_in_your_life_stay_out(said, who, kind, about, text):
+    assert verdict(said, who, kind, about, text, (2,))
+
+
+def test_a_busy_settings_file_switches_nothing_back_on(monkeypatch):
+    import builtins
+    duo_settings.save(own_memory=False, talk=False)
+    real, left = builtins.open, {"n": 99}
+
+    def busy(path, *a, **k):
+        if str(path) == duo_settings.PATH and left["n"] > 0 and (not a or "r" in a[0]):
+            left["n"] -= 1
+            raise PermissionError("busy")
+        return real(path, *a, **k)
+    monkeypatch.setattr(builtins, "open", busy)
+    assert duo_settings.load()["own_memory"] is False
+    with pytest.raises(PermissionError):
+        duo_settings.save(minutes=5)
+    left["n"] = 1
+    assert duo_settings.save(minutes=5)["own_memory"] is False

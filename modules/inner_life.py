@@ -304,19 +304,23 @@ NOTE = ("From your earlier talks, and it fits what's being said now:\n{lines}\nI
         "Don't recite it, and don't bring it up if it doesn't help. It's what you two said, not proof of anything about {host}.")
 
 
-_TOGETHER = re.compile(r"\b(?:you (?:two|both|guys)|both of you|each other|settled?|agreed?|decided?|(?:who|which one of you) (?:won|was right)|made? up|your sister|lumi|lux)\b", re.I)
+_TOGETHER = re.compile(r"\b(?:you (?:two|both|guys)|both of you|each other|settled?|agreed?|decided?|(?:who|which one of you|lumi|lux|either of you) (?:ever )?(?:won|gave in|was right)|made? up|your sister)\b", re.I)
 
 
 def _between(who: str, lines: List[str], got: List[Dict[str, Any]], now: float) -> str:
     """You ask how things stand between them: her sister's side too, and that nothing beyond this is known. Asked "did you two
     settle it?" with only her own view in front of her, she made up how it ended (v1.10.3 tests)."""
     other = "lux" if who == "lumi" else "lumi"
-    hers = [x for x in recall(other, lines, 2, now, True, True) if x["who"] == other and x["kind"] in VIEWS]
-    said = "\n".join(f"- {other.capitalize()}'s view ({ago(x['changed'], now)}): {x['text'].rstrip('.')}." for x in hers)
-    if hers or any(x["kind"] in VIEWS or x["kind"] == "open" for x in got):
-        ended = any(x["kind"] == "moment" for x in got)
-        said += ("" if ended else "\n- How it ended isn't in your notes. So nobody won, gave in or agreed since: it's still open between you, and you can say so.")
-    return said.strip("\n")
+    every = {x["id"]: x for w in SISTERS for x in recall(w, lines, 12, now, True, True)}.values()
+    views = {w: [x for x in every if x["who"] == w and x["kind"] in VIEWS] for w in SISTERS}
+    said = [f"- {other.capitalize()}'s view ({ago(x['changed'], now)}): {x['text'].rstrip('.')}." for x in views[other][:2]]
+    ended = max((x for x in every if x["kind"] == "moment"), key=lambda x: x["changed"], default=None)
+    if ended:
+        if ended["id"] not in {x["id"] for x in got}:
+            said.append(_line(ended, who, now))
+    elif all(views.values()) or any(x["kind"] == "open" for x in every):
+        said.append("- Whether it was ever settled isn't in your notes, so don't say that somebody won, gave in or agreed: as far as you know it's still open between you.")
+    return "\n".join(said)
 
 
 def block(who: str, lines: List[str], host: str, k: int = 2, now: Optional[float] = None, mark: bool = True, fresh: bool = True, asked: bool = False) -> str:
@@ -403,11 +407,12 @@ _NOUN_PAST = re.compile(r"\b(?:her|his|their|our|my|that) (?:own |old |last |fir
                         r"\bsince the \w+\b|\bowes?\b", re.I)
 _ERRAND = re.compile(r"\b(?:pay|buy|visit|meet|go to|travel|cook|eat|drive|fly)\b", re.I)
 _SORRY = re.compile(r"\b(?:sorry|apologi[sz]e|forgiven?|forgive|you win|you won|you're right|you were right|i give (?:in|up)|i promise|deal|truce)\b", re.I)
-_YOU = re.compile(r"\b(?:i|i'm|im|i've|i'll|i'd|me|my|mine|we|our|us)\b", re.I)
+_YOU = re.compile(r"\b(?:i|i'm|im|i've|i'll|i'd|me|my|mine|we|our|us|mom|mum|dad|mother|father|parents|sis|brother|bro|grandma|grandpa|aunt|uncle|cousin|wife|husband|girlfriend|boyfriend|gf|bf|fiance\w?|"
+                  r"son|daughter|kids?|boss|roommate|landlord|neighbou?r|coworker|colleague|therapist)\b", re.I)
 # Never searched for, whoever brought it up: these are only ever about somebody's life.
 _PRIVATE_SUBJECT = re.compile(r"\b(?:cancer|tumou?r|biops\w*|disease|illness|symptom|diagnos\w+|medicat\w+|pills?|surgery|hospital|doctor|therap\w+|depress\w+|anxiety|suicid\w*|self.harm|addict\w*|alcohol\w*|drug\w*|"
                               r"pregnan\w*|abortion|hiv|std|divorc\w*|custody|lawsuit|lawyer|legal|law|court|arrest\w*|visa|immigra\w+|debt\w*|loan\w*|bankrupt\w*|salary|tax\w*|mortgage|rent|gay|lesbian|trans(?:gender)?|"
-                              r"sexual\w*|sex|porn\w*|abus\w+|affair)\b", re.I)
+                              r"sexual\w*|sex|porn\w*|abus\w+|affair|chemo\w*|herpes|chlamydia|gonorrh\w+|syphilis|ocd|deport\w*|evict\w*)\b", re.I)
 _BODY = re.compile(r"\b(?:ate|cooked|drank|slept|went (?:to|out)|travell?ed|visited|bought)\b", re.I)
 
 
@@ -461,14 +466,16 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
     if kind == "moment" and not _IN_TALK.search(text):
         return "nothing that happens in a talk"
     if kind in ("interest", "plan"):               # may be looked up on the web, or raised out of nowhere: so never something you brought up
-        if from_you(about, [*said, *yours]) or (kind == "interest" and _PRIVATE_SUBJECT.search(f"{about} {text}")):
+        if from_you(about, [*said, *yours]) or private_subject(f"{about} {text}"):
             return "it came from you"
+    if any(_YOU.search(t) and n in t for t in said for n in re.findall(rf"\b(?!Lumi|Lux|I\b)[A-Z][a-z]+", text[1:])):
+        return "it's about you"                    # somebody in your life
     claim = _words(re.sub(rf"\b(?:lumi|lux|{re.escape(host)})\b", " ", text, flags=re.I))
     near = {j for i in at for j in (i - 1, i, i + 1) if 0 <= j < len(lines)}
     mine = _words(" ".join(lines[j]["text"] for j in near if lines[j]["by"] != host))
     if len(claim & mine) < max(1, math.ceil(0.4 * len(claim))):
         return "the lines don't say that"
-    if any(_YOU.search(t) and len(claim & _words(t)) >= max(2, math.ceil(0.3 * len(claim))) for t in said):       # also when a sister said it after you
+    if any(_YOU.search(t) and len(claim & _words(t)) >= 2 for t in said):       # also when a sister said it after you
         return "it came from you"
     if kind != "joke":                             # an opinion can be hers; a past she makes up can't
         from modules import provenance
@@ -485,25 +492,28 @@ def accept(p: Dict[str, Any], lines: List[Dict[str, str]], host: str, play: set 
 
 
 def from_you(about: str, said: List[str]) -> bool:
-    """Did you bring this up? One word of it is enough in a message about yourself, all of them in any other.
+    """Did you bring this up? One word of it is enough, except in a plain question of yours ("what do you think of lighthouses?").
     (Also asked right before a web search.)"""
     words = _words(about)
-    return not words or any(words <= w or (words & w and _YOU.search(x.replace("\u2019", "'"))) for x in said for w in (_words(x),))
+    return not words or any(words <= w or (words & w and ("?" not in x or _YOU.search(x.replace("\u2019", "'")))) for x in said for w in (_words(x),))
 
 
 def private_subject(about: str) -> bool:
     """Health, law, money, sex: never looked up by themselves."""
-    return bool(_PRIVATE_SUBJECT.search(about or ""))
+    from modules import ambient_perception         # and whatever a window title may not have in it to be looked at
+    return bool(_PRIVATE_SUBJECT.search(about or "") or ambient_perception._PRIVATE.search(about or ""))
 
 
 def about_them(asked: str, host: str, own: str = "") -> bool:
     """You ask about the sisters themselves, not about your own life or somebody in it: her own notes may answer that.
     own: the notes found for it; a name in your question that isn't in there makes it about somebody else."""
-    asked = str(asked or "").replace("\u2019", "'")
+    asked = re.sub(rf"^\W*{re.escape(host)}\s*:\s*", "", str(asked or "").replace("\u2019", "'"))          # in Duo your lines carry your name
     if _YOU.search(asked) or re.search(rf"\b{re.escape(host)}\b", asked, re.I):
         return False
     if not ("?" in asked or re.search(r"\b(?:what|who|which|why|how|remember|remind|still|you two)\b", asked, re.I)):
         return False
+    if not re.search(r"\b(?:you|your|yours|lumi|lux)\b", asked, re.I):
+        return False                               # "is the cat still sick?"
     others = {n.lower() for n in re.findall(r"(?<=[a-z,] )[A-Z][a-z]+", asked)} - {"lumi", "lux"}
     return all(n in own.lower() for n in others) and not re.search(r"\b(?:doctor|nurse|boss|teacher|mom|mum|dad|mother|father|friend)\b", asked, re.I)
 

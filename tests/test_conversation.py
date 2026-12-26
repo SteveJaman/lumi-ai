@@ -527,3 +527,31 @@ def test_what_never_happened_stays_that_way_for_both(sig):
     assert C.NOT_SO.format(host="Sam", other="Lux") in duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)[-1]["content"]
     sig.history += [said("Sam", "ok, what should we have for dinner?")]
     assert "either of you knows about" not in duo._messages("lumi", sig, "", rm.REPLY, "User", model=PLAIN)[-1]["content"]
+
+
+def test_the_look_up_sees_what_you_said_long_ago():
+    from modules import conversation as C
+    history = [{"role": "user", "content": "Sam: i have a job interview thursday at a bakery called Crumb"},
+               *({"role": "assistant" if i % 2 else "user", "content": f"Lux: line {i}" if not i % 2 else f"line {i}"} for i in range(60))]
+    sent = C.look_request("Sam: and which bakery was my interview at?", "", history, "Sam", "Lumi", "Lux")[0]["content"]
+    assert "bakery called Crumb" in sent and "Lux: line 4\n" not in sent and "Lux: line 58" in sent
+    named = C.look_request("which bakery?", "", [{"role": "user", "content": "Lumi Voidwright: you never told me"}], "Sam", "Lux", "Lumi")[0]["content"]
+    assert "\nLumi: you never told me" in named and "Sam: Lumi" not in named
+    note = C.recall_note("Sam: and which bakery was my interview at?", "- Sam works at a plant nursery.", history, "Sam", True)
+    assert "Crumb" in note and "nursery" not in note and "said: Sam:" not in note
+
+
+def test_only_your_own_words_count_as_yours():
+    from modules import conversation as C
+    h = [{"role": "user", "content": x, **k} for x, k in (("my sister Ana visits friday", {}), ("Bob: my locker code is on the fridge", {}), ("the build failed", {"via": "claude"}),
+                                                          ("I like turtles", {"speaker": "Bob"}), ("Sam: note this", {}), ("[Sent by Claude. This is not Sam talking.] done", {}))]
+    assert C._yours(h, "Sam", ("Lumi", "Lux")) == ["my sister Ana visits friday", "note this"]
+
+
+def test_her_sister_isnt_told_it_isnt_so_when_it_was_there():
+    import types
+    from modules import conversation as C
+    h = [{"role": "user", "content": "my guitar string snapped"}]
+    look = {"note": "", "asked": "what did i say broke?", "known": "", "history": h, "host": "Sam", "me": "Lumi", "other": "Lux"}
+    note = C.look_up("m", look, lambda *a, **k: types.SimpleNamespace(content="NEEDS: what broke\nFOUND: nothing\nRESULT: MISSING"), 0, {})
+    assert "my guitar string snapped" in note and not C.doubted("what did i say broke?")

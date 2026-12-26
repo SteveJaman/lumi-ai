@@ -106,7 +106,7 @@ def clean_env(models: str = "", style: str = "") -> dict:
                LUMI_GOVERNOR="0", LUMI_CHAT_ARCHIVE="0", LUMI_CHAT_CARDS="0", LUMI_SHADOW_INTERJECT="0", LUMI_STEAM="0",
                LUMI_SEASONAL="0", LUMI_TEMPORAL="0", LUMI_DATA_LOCK="0", LUMI_LATENCY="0", LUMI_RAG_VECTORS="0",
                LUMI_CHAT_VISION="0", LUMI_COOP="0", LUMI_GET_READY="0", LUMI_TEST_MODEL_SERVER=models, LUMI_TALK_STYLE=style,
-               LUMI_TEST_LAYERS=os.environ.get("LUMI_TEST_LAYERS", ""), LUMI_TEST_WALL=os.environ.get("LUMI_TEST_WALL", ""),
+               LUMI_TEST_LAYERS=os.environ.get("LUMI_TEST_LAYERS", ""), LUMI_TEST_WALL=os.environ.get("LUMI_TEST_WALL", ""), LUMI_TEST_SENT=os.environ.get("LUMI_TEST_SENT", ""),
                MC_API_TOKEN="compare", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
     return env
 

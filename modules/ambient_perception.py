@@ -61,7 +61,7 @@ _PRIVATE = re.compile(                                    # between anything but
     r"tax(?:es)?|payroll|salary|w-?2|1099|irs|medical|patients?|health\w*|clinics?|doctors?|hospital|mychart|test results|diagnos\w+|"
     r"prescriptions?|pharmacy|therap\w+|insurance|legal|lawyers?|attorneys?|court|lawsuits?|contracts?|visa|passport|"
     r"(?<!\d)hr|jobs?|careers?|resum[eé]s?|cv|offer letter|settings|"
-    r"hiv|aids|std|sti|cancer|tumou?rs?|carcinoma|melanoma|leuk\w+|biops\w+|\w+(?:oscopy|ectomy|itis)|surger\w+|surgical|diseases?|syndrome|"
+    r"hiv|aids|std|sti|chemo\w*|herpes|chlamydia|gonorrh\w+|syphilis|ocd|cancer|tumou?rs?|carcinoma|melanoma|leuk\w+|biops\w+|\w+(?:oscopy|ectomy|itis)|surger\w+|surgical|diseases?|syndrome|"
     r"symptoms?|disorders?|infections?|diabet\w+|autis\w+|adhd|bipolar|ptsd|schizo\w+|dementia|psychiatr\w+|psycholog\w+|depress\w+|anxiety|"
     r"panic attacks?|anorexi\w+|bulimi\w+|suicid\w*|self[- ]?harm\w*|kill (?:myself|yourself)|overdos\w+|addict\w*|rehab|alcoholi\w+|drugs?|"
     r"abus\w*|violen\w+|rap(?:e|ed|ist)|assault\w*|harass\w*|stalk\w+|traffick\w+|grooming|"

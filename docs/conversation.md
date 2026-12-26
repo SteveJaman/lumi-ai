@@ -46,7 +46,8 @@ Your message goes to whoever you name, or to both. The scene (subject, stances, 
 message, so they pick up again afterwards instead of starting over. What you say holds the floor: for their next four lines
 they don't start another subject. If you say you're stepping
 out for a bit, they don't take it as good night. After you tell them something about yourself, they're asked to put that
-first if it's bad news.
+first if it's bad news. The model is also asked whether your message was hard news, so it needn't use a word on a list
+([living-personalities.md](living-personalities.md)).
 
 ## What stops them repeating themselves
 

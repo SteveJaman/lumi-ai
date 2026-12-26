@@ -2497,6 +2497,7 @@ class Prompter:
             if not (think_flag or lookup or hers or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.wants_look(latest_user_text, earlier, recall):
                 me = "Lux" if _shadow.active() else "Lumi"
                 look = {"note": recall, "asked": latest_user_text, "known": notes, "history": earlier, "host": _host_name(),
+                        "yours": conversation._yours(list(self.signals.history)[:-1], _host_name(), ("Lumi", "Lux")),
                         "me": me, "other": "Lumi" if me == "Lux" else "Lux"}
             more = "\n".join(x for x in (more, recall, own) if x)
             now = _get_local_now()

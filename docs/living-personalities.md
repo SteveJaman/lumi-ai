@@ -38,25 +38,28 @@ reads up to the last 60 lines of you, Lumi and Lux (characters of your own are l
 from the sisters. The model only proposes. `inner_life.accept` decides, without a model. It refuses a note when:
 
 - it names no line that shows it, or she didn't say any of those lines;
-- the sisters' own lines near it don't share enough words with it (your lines don't count), or too many of its words
-  are ones only you used;
+- the sisters' own lines near it don't share enough words with it (your lines don't count);
+- it shares two or more words with something you said about yourself or your life, also when a sister repeated it;
+- it names somebody you named while talking about yourself or your family;
 - it was said within a few lines of something painful you told them;
 - it was said in play (a game, a story, an exaggeration) and isn't a `joke`;
-- the note or its subject mentions you: your name, "the user", "the host", "he", "your", "you're", "you said" and the
-  like, for every kind;
-- it holds a secret or a contact detail: four or more digits in a row, an email or web address, a password, PIN, wifi,
-  API key, token, address or phone number;
-- it tells of a past ("last week", "used to", "she saw", "Lux ate"), or her line claims a past that nothing earlier
-  shows (`provenance.judge`). Jokes are excepted;
+- the note or its subject mentions you: your name, "the user", "the host", "your", "you're", "you said" and the like, or
+  "he" or "they" with nobody in the note they could mean;
+- it holds a secret or a contact detail: four or more digits in a row, an email or web address, a password, passcode,
+  PIN, wifi, API key, a code with digits, a phone number, or a word with digits in it that you used;
+- it tells of a past ("last week", "used to", "her trip", "she saw", "Lux ate"), says somebody owes something, or her
+  line claims a past that nothing earlier shows (`provenance.judge`, not for an apology). Jokes are excepted;
+- it is a `plan` for an errand (buy, visit, cook, drive, fly and the like);
 - it is a `moment` without something that can happen in a talk: admitting, giving in, apologizing, agreeing, promising,
   forgiving, taking it back, winning or losing an argument or bet, thanking, settling it;
-- it is an `interest` or `plan` whose subject you brought up: all its words are in one message of yours.
+- it is an `interest` or `plan` whose subject you brought up, or one about health, law, money or sex. One shared word is
+  enough, unless your message was a plain question that isn't about you ("what do you think of lighthouses?").
 
-The quoted lines kept with a note are the sisters' only, never yours. These checks match words, so they can't catch
-every wording: read the list now and then.
+The quoted lines kept with a note are the sisters' only, never yours; the quote is left out if it holds a secret or says
+"your". These checks match words, so they can't catch every wording: read the list now and then.
 
 At most 4 notes are kept from one stretch. Saying the same thing again raises its count instead of adding a copy. A
-changed view (for instead of against, or the model says she changed her mind) replaces the old one, which is kept as
+changed view (for turned into against or the other way round, or the model says she changed her mind) replaces the old one, which is kept as
 what she used to think. The model can also mark a `plan`, `interest` or `open` question as done, which removes it. It
 does neither to an entry you wrote.
 
@@ -75,18 +78,32 @@ prompt (`conversation.plain`, the gemma4 talking models). A character of your ow
 
 It stays quiet:
 
-- when you're saying something painful or good night, or while a serious moment lasts;
+- when you're saying something painful or good night, or while a serious moment lasts (see Hard news);
 - in Duo also during a game or what-if, and when the line reacts to something that just happened;
 - for a joke for 20 hours after it came up, a moment for 24, an open question, plan or interest for 6;
 - in Duo, between themselves, for anything said within the last hour (it is still in the talk) and for a view recalled
-  in the last 15 minutes.
+  in the last 15 minutes. A question about them skips the rest times.
 
-What you ask about comes back anyway: when you have just spoken and name the subject, the rest times don't apply. In
-chat, if you leave the subject to her ("tell me something", "I'm bored"), she gets something she has been meaning to
-get to. If you ask what she thinks and she has a note on it, the check of her memories about you is skipped, unless the
-question is also about you.
+A question about the sisters themselves ("what did you two decide about the lighthouse?") is treated differently from
+one about your life (`inner_life.about_them`). For a question about them, what you name comes back even when it is
+resting, her note answers it, and the check of her memories about you is skipped. Her notes never count as something she
+knows about you. If you ask how things stand between the two ("did you two settle it?"), she also gets her sister's side
+and who gave in, or a line saying that whether it was settled isn't in her notes.
 
-What is kept also counts as something she may say happened between them, in the check for made-up pasts.
+In chat, if you leave the subject to her ("tell me something", "I'm bored"), she gets something she has been meaning to
+get to. What is kept also counts as something she may say happened between them, in the check for made-up pasts.
+
+## Hard news
+
+In Duo, after your message the talking model is asked one word, CARE or CHAT: is this hard news (ill, hurt, sad,
+worried, let down, in trouble, upset with them)? It is asked only for a message of three words or more that mentions a
+person, with a short-prompt model, while the first answer is being spoken. CARE makes the talk careful, as words like
+"hospital" already did (`director.Scene.felt`): no new subject and no game news until you move on, and nothing is kept
+from around that message. CHAT lifts that care only when the word list was set off by a word used for fun ("i'm dead,
+that was so funny"). If the call fails, the word list still works.
+
+Measured on made-up messages: the model caught 40 of 40 hard ones with 3 of 40 false alarms, and 2 false alarms on 35
+more ordinary ones. The word list caught 3 of 25, with 3 of 25 false alarms.
 
 ### Seeing and changing it
 
@@ -113,7 +130,11 @@ With a talking model that gets the short prompt, she sees more of the talk (`sig
 | Messages a chat turn reads | 80, growing to 120 before the start moves | 30, growing to 42 |
 | Messages kept before older ones are summed up | 150 | 50 |
 
-If Ollama doesn't answer the model check in time, the limit stays as it was, and a restart loads the long window back.
+If Ollama doesn't answer the model check in time, the limit stays as it was. Until it has answered once, nothing is cut,
+and a restart loads the long window back.
+
+When she checks a question of yours against what she knows, she also sees what you said earlier in this chat, not just
+the last 12 messages (up to about 4,000 characters of your own words; a sister's line is not counted as yours).
 
 The character limit (about 14,000) is unchanged, so long messages mean fewer of them. In Duo,
 `conversation.window` reads at least 80 lines (before: 40), up to 14,000 characters, and lets that grow by 40 lines
@@ -156,8 +177,9 @@ With a short-prompt model she also needs something to say, taken in this order: 
 side, something you said was coming up, something of her own, or a note from her web reading. With nothing, she stays
 quiet. Whoever has something starts; if both do, they alternate.
 
-"Coming up" needs an event word and a time ahead in one sentence ("my interview is tomorrow"), not a question and not
-about the past. She asks between 2 and 36 hours after you said it (without the chat archive: only what was said since
+"Coming up" needs an event word (interview, exam, flight and the like) and a time ahead in one part of a sentence ("my
+interview is tomorrow", "it was moved to Friday"). Questions, requests ("remind me…"), what is already over and what is
+off don't count. She asks between 2 and 36 hours after you said it (without the chat archive: only what was said since
 she started, after 2 quiet hours). What she has asked about is remembered in `data/tasks/heartbeat_asked.json`, as
 hashes with no text.
 
@@ -172,8 +194,9 @@ Gaming Mode, a game or a full-screen app, each of them may search the web for on
 
 - Only the entry's subject (1 to 3 words) is sent to the search provider. Your profile's interests and your messages
   are not sent.
-- A subject whose words are all in one message of yours from the last 30 days (within the newest 2,000 chat messages) is never searched. Nor are entries you
-  wrote yourself.
+- A subject is never searched if any word of it is in something you said in the last 30 days (within the newest 2,000
+  chat messages). A plain question of yours that isn't about you doesn't count. Subjects about health, law, money or sex
+  are never searched, nor are entries you wrote yourself.
 - At most two searches a day each, counting those that find nothing. Each subject is searched once.
 - A note is a short result with its web address, kept in `data/curiosity.db`. Nothing is posted anywhere. She may
   bring it up later, and the daily brief may include it.
@@ -188,14 +211,15 @@ while this switch is on.
 It looks only at what is on a list. Everything else (mail, chats, documents, editors, terminals, other web pages) is
 left alone:
 
-- games installed in a game folder (not launchers, stores or overlays) and Minecraft;
+- games installed in a game folder (not launchers, stores, overlays, recorders, editors, remote desktops or other
+  tools found there) and Minecraft;
 - media players (VLC, mpv, Spotify and the like);
 - art and music tools (Blender, Krita, Audacity and the like);
 - in a browser, these sites: YouTube, Twitch, Holodex, Spotify, Netflix, Hulu, Disney+, Bilibili, Niconico,
   SoundCloud, Bandcamp, IMDb, MyAnimeList, AniList, Steam and Crunchyroll.
 
-A listed window is still skipped when its title sounds private (sign-in, payment, bank, medical, messages, private
-window and so on) or PC control may never touch the app. All of this goes by the title and the program. Chrome and Edge
+A listed window is still skipped when its title sounds private (sign-in, payment, bank, health, legal, money, sex,
+messages, private window and so on) or PC control may never touch the app. All of this goes by the title and the program. Chrome and Edge
 don't always say in the title that a window is private, so a private window on a listed site can be looked at.
 
 - It checks every 2 minutes and looks at most once every 10, only when the window changed.
@@ -219,5 +243,6 @@ colour how she reacts to game and chat events. What she means to get to is in `i
 ## Results
 
 `scripts/days_compare.py` runs the same few days of talk, a new chat each day, on two versions of the code.
+`scripts/duo_compare.py` with `LUMI_TEST_WALL=1` runs its talks in real time.
 
 RESULTS PENDING
