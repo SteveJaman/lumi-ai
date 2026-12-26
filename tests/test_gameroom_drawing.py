@@ -348,3 +348,36 @@ def test_bots_draw_the_sentence_they_got():
     a = G.bot(v, 0, "hard", R)
     assert len(a["cmds"]) == len(D.RECIPE["cat"]) + len(D.RECIPE["volcano"]) and a["hand"]
     assert G.bot({**v, "task": {"given": None, "picture": D.RECIPE["cactus"]}}, 0, "hard", R)["text"] == "a cactus"
+
+
+# ---- a sister's game brain ----
+def test_her_brain_draws_what_it_practised_and_leaves_the_rest_to_her():
+    s = match("cow")
+    v = G.view(s, 0)
+    a = G.pro(v, 0, R)
+    assert a["type"] == "draw" and G.glance(v, 0) is None
+    s = match("daydreaming")
+    assert G.pro(G.view(s, 0), 0, R) is None
+    offers = [{"word": w, "category": "", "level": 0, "bonus": b} for w, b in (("cat", 0), ("daydreaming", 20), ("cow", 10))]
+    assert G.pro({"mode": "guess", "phase": "choose", "offers": offers}, 0, R) == {"type": "choose", "word": 2}
+
+
+def test_her_brain_guesses_from_what_her_eyes_say_and_never_twice():
+    s = match("cow")
+    act(s, 0, 2.0, type="draw", cmds=[DOT] * 4)
+    v = G.view(s, 1)
+    shot, question = G.glance(v, 1)
+    assert shot[:4] == b"\x89PNG" and "cow" in question and "hammer" not in question, "only what the category and the letters allow"
+    can = G.fitting(v)
+    first, second = can[0], can[1]
+    seen = f"{first}, {second}, spaceship"
+    assert G.pro(v, 1, R, seen=seen) == {"type": "guess", "text": first}
+    assert G.pro({**v, "guesses": [{"seat": 2, "text": first}]}, 1, R, seen=seen) == {"type": "guess", "text": second}
+    assert G.pro(v, 1, R, seen="wait") == {"type": "wait"} == G.pro(v, 1, R, seen="a spaceship")
+
+
+def test_in_a_chain_her_brain_only_draws_what_it_knows():
+    v = {"mode": "telephone", "kind": "picture", "drawing": [], "task": {"given": "a cow on the moon", "picture": None}}
+    assert G.pro(v, 0, R)["hand"]
+    assert G.pro({**v, "task": {"given": "my uncle's taxes", "picture": None}}, 0, R) is None
+    assert G.pro({**v, "kind": "words", "task": {"given": None, "picture": [DOT]}}, 0, R) is None and G.glance(v, 0) is None

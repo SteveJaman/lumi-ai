@@ -41,13 +41,15 @@ over: "I want to join" only gives you a free seat.
 ## How they play, and you can always tell which
 
 - **To win, with her game brain.** The usual way in chess, Ultimate Tic-Tac-Toe, Battleship, Liar's Dice, Card Chaos, Word
-  Battle, Word Agents, Puzzle Defusal and Mystery Detective. A program that only plays that game picks the move from what her
+  Battle, Word Agents, Puzzle Defusal, Mystery Detective and Wonky Lines. A program that only plays that game picks the move from what her
   seat can see, and Lumi or Lux does the talking, the way a separate program can play a rhythm game for a streamer's AI. Her seat
-  says "game brain", the leaderboard keeps these matches apart, and they earn no achievements. The model isn't asked for moves, so
+  says "game brain", the leaderboard keeps these matches apart, and they earn no achievements. In Wonky Lines it draws the 264 things it
+  has practised (`_drawing_art.py`, `_drawing_more.py`) and guesses with her eyes: she looks at the picture and picks from the words that still fit the category and
+  the letters. A word it never practised, and the sentences of a telephone chain, are her own. The model isn't asked for moves, so
   she's quick and the match goes on while she looks for words. A puzzle you solve together (Word Battle or Mystery in "together")
   stays with her own thinking, or it would be over before you've read it. In chess it uses Stockfish when you have it
   ([how to add it](game-room-licensing.md#optional-stockfish)); without it, Lumi's own engine, which is a decent club player and no grandmaster.
-- **She thinks for herself.** The usual way in trivia, drawing and Night Ferry, and everywhere else if you choose it for a match
+- **She thinks for herself.** The usual way in trivia and Night Ferry, and everywhere else if you choose it for a match
   or under Settings ("How Lumi and Lux play"). Gemma 4 12B sees what her seat sees and picks a move. She makes mistakes. If she can't find a
   legal move in three tries, one is drawn at random, or, where that's impossible (a drawing), the easy computer moves for her.
   The match says which, and a match with a computer's move in it isn't counted as her own.

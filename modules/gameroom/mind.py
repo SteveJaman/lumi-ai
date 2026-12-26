@@ -72,6 +72,11 @@ def ask(messages: List[Dict[str, Any]], tokens: int, temperature: float = 0.7, t
     return getattr(resp, "content", "") or ""
 
 
+def with_picture(shot: bytes, text: str) -> List[Dict[str, Any]]:
+    """A message with a picture, in the one shape every provider in llm_providers reads (any other is dropped without a word)."""
+    return [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(shot).decode()}}, {"type": "text", "text": text}]
+
+
 def wake(match) -> None:
     """Has her model loaded before she's asked anything; the page says so meanwhile (docs/game-room.md)."""
     from modules import resource_governor
@@ -210,8 +215,7 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
     parts.append(f"Your turn. Answer in exactly this form:\nWHY: <a note to yourself, eight words at most: what you're up to>\nMOVE: <{g.how(view, seat)}>" + (f"\n{SAY}" if may_talk else ""))
     text = "\n\n".join(p for p in parts if p)
     shot = g.picture(view, seat)
-    content: Any = text if not shot else [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(shot).decode()}},
-                                          {"type": "text", "text": text}]
+    content: Any = with_picture(shot, text) if shot else text
     messages = [{"role": "system", "content": _system(match, seat, who)}, {"role": "user", "content": content}]
     for n in range(TRIES):
         reply = ask(messages, g.reply_tokens, 0.7 if n == 0 else 0.5)
@@ -242,6 +246,12 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
         except core.Illegal:
             continue
     return g.bot(view, seat, "easy", rng), "lent", ""
+
+
+def look(match, shot: bytes, question: str) -> str:
+    """Her eyes for her game brain (Game.glance): one short question about a picture, without her card or the talk."""
+    wake(match)
+    return ask([{"role": "user", "content": with_picture(shot, question)}], 40, 0.2)
 
 
 def _speed() -> float:

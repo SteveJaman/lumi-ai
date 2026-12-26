@@ -2,7 +2,7 @@
 
     python scripts/gameroom_play.py --out E:/somewhere chess:lumi,lux ultimate:lumi,easy*3 trivia:lumi,lux,hard?questions=5
 
-A match is game:players[?option=value&...][*times]; players are lumi, lux, lumi+ (assisted), easy, medium, hard. The matches go
+A match is game:players[?option=value&...][*times]; players are lumi, lux, lumi+ (assisted), lumi! (game brain), easy, medium, hard. The matches go
 one after another; each is written as <game>-<n>.json (moves, how each was decided, times, everything said) and .txt (to read).
 Records go to a file in --out, never to Lumi's own. What is counted: legal at first try, tries, random moves, seconds per
 decision, lines said, and the card's memory. A match stopped by --minutes is marked unfinished and never counted as played.
@@ -55,9 +55,9 @@ def main():
     mind.ask = ask
     r, total, me = room.Room(), [], psutil.Process()
     for spec in a.matches:
-        m = re.fullmatch(r"(\w+):([\w+,]+)(?:\?([^*]*))?(?:\*(\d+))?", spec)
+        m = re.fullmatch(r"(\w+):([\w+!,]+)(?:\?([^*]*))?(?:\*(\d+))?", spec)
         g = core.game(m[1])
-        seats = [{"who": w.rstrip("+"), "mode": "assist" if w.endswith("+") else "own"} if w.rstrip("+") in ("lumi", "lux") else {"who": "bot", "level": w} for w in m[2].split(",")]
+        seats = [{"who": w.rstrip("+!"), "mode": "assist" if w.endswith("+") else "pro" if w.endswith("!") else "own"} if w.rstrip("+!") in ("lumi", "lux") else {"who": "bot", "level": w} for w in m[2].split(",")]
         opts = {}
         for k, v in (x.split("=") for x in (m[3] or "").split("&") if x):
             o = next(o for o in g.options if o.key == k)

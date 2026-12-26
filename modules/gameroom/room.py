@@ -381,7 +381,10 @@ class Match:
             elif s.get("mode") == "pro":
                 self.room.let_them_finish(self, speech=False)
                 start = time.monotonic()
-                action, how = self.game.pro(view, seat, rng), "brain"
+                look = self.game.glance(view, seat)
+                action, how = self.game.pro(view, seat, rng, **({"seen": mind.look(self, *look)} if look else {})), "brain"
+                if action is None:                                 # nothing its training covers: this one is hers
+                    action, how, _ = mind.decide(self, seat, lambda a: self.try_it(seat, a), False, rng)
                 took = time.monotonic() - start
                 left = (0.6 + 0.6 * self.rng.random()) * speed - took
                 if left > 0:

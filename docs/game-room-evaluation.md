@@ -123,6 +123,19 @@ brain had a tenth to a fifth of its real thinking time.
 | Card Chaos | medium | 23 | 7 |
 | Liar's Dice | medium | 94 | 66 |
 
+Ultimate Tic-Tac-Toe's brain has since become a compiled search (`_ultimate_fast.py`, about 139,000 games played out a second): it beat
+the one in the table 20 to 0, both at a fiftieth to a fifth of their thinking time.
+
+**Wonky Lines.** Until 26 December 2026 the picture never reached the model (it was sent in a shape Lumi's Ollama client drops), so the
+sisters guessed blind and every result above for this game is from then. On rough black pen sketches made from the practised drawings, first guess right:
+
+| | Blind | Seeing, on her own | Game brain | Game brain, half the sketch |
+|---|---|---|---|---|
+| Category and word length known | 3 of 37 | 30 of 36 | 35 of 36 | 29 of 36 |
+| Only the category known | 1 of 32 | 23 of 30 | 25 of 30 | 19 of 30 |
+
+A look takes about half a second. People's own drawings weren't part of this test.
+
 In Battleship it needs 42.9 shots on average for a random fleet; hard needs 44.3 for the same fleets, medium 49.8. Dice and cards
 keep the last three from being one-sided. The chess engine has no measured rating and isn't a grandmaster; Stockfish is.
 

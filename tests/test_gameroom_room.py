@@ -428,11 +428,19 @@ def test_the_usual_way_follows_the_switch_and_stays_off_puzzles_you_share(table)
     way = lambda gid, **o: table.usual(core.game(gid), core.checked_options(core.game(gid), o))
     assert way("chess") == way("battleship") == way("defusal") == "pro"
     assert way("wordle", mode="together") == way("mystery", mode="together") == "own", "she'd solve it before you've read it"
-    assert way("trivia") == way("social") == way("drawing") == "own", "there's nothing better than her own head"
+    assert way("drawing") == "pro"
+    assert way("trivia") == way("social") == "own", "there's nothing better than her own head"
     settings.save({"skill": "own"})
     assert way("chess") == "own"
     with pytest.raises(Illegal):
         table.start("trivia", [{"who": "lumi", "mode": "pro"}], SAM)
+
+
+def test_her_eyes_really_get_the_picture():
+    """A picture in a shape the providers don't know is dropped without a word: she guessed blind for a while."""
+    from modules.llm_providers import _split_content_blocks
+    text, pictures = _split_content_blocks(mind.with_picture(b"\x89PNG-ish", "What is it?"))
+    assert text == "What is it?" and len(pictures) == 1 and pictures[0][0] == "image/png"
 
 
 def test_a_remark_never_holds_up_the_next_move(table, monkeypatch):

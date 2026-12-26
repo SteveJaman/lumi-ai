@@ -70,7 +70,7 @@ def test_no_words_from_the_table_reach_the_chat(table):  # noqa: F811
 
 
 def test_a_move_made_for_her_is_random_or_says_who_made_it(table, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(mind, "ask", lambda *a, **k: "banana")
+    monkeypatch.setattr(mind, "ask", lambda *a, **k: "xyzzy")
     m = paused(table, "trivia", ["me", E])
     sister(m, 1)
     while 1 not in m.game.turn(m.state):                                        # the category card first

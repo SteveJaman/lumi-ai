@@ -151,7 +151,11 @@ class Game:
     def brain(self) -> bool:
         return bool(self.assist) if self.trained is None else self.trained
 
-    def pro(self, view: Dict[str, Any], seat: int, rng: random.Random) -> Action:
+    def glance(self, view: Dict[str, Any], seat: int) -> Optional[Tuple[bytes, str]]:
+        """A picture her game brain has to look at before it moves, and what to ask her eyes about it. The answer comes to `pro` as `seen`."""
+        return None
+
+    def pro(self, view: Dict[str, Any], seat: int, rng: random.Random) -> Optional[Action]:
         """The best this game can do from what the seat knows."""
         return self.bot(view, seat, self.levels[-1], rng)
 

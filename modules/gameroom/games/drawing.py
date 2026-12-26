@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from modules.gameroom.core import Game, Illegal, Option, clean_text, event
 from modules.gameroom.games._drawing_art import RECIPES, STAND_INS
+from modules.gameroom.games._drawing_more import MORE
 from modules.gameroom.games._drawing_words import LISTS, WORDS, Word
 
 WIDE, HIGH = 100, 75
@@ -208,6 +209,7 @@ def as_text(c: Cmd) -> str:
     return " ".join([{"stroke": "line"}.get(c["k"], c["k"])] + [f"{x:g}" for x in c["p"][:40]] + ([f"fill {c['f']}"] if c["f"] else []) + [c["c"], f"{c['w']:g}"])
 
 
+RECIPES = {**RECIPES, **MORE}
 RECIPE = {w: parse(t) for w, t in RECIPES.items()}
 
 
@@ -348,6 +350,7 @@ class Drawing(Game):
     seats = (2, 8)
     hidden = True
     reply_tokens = 900
+    trained = True
     keeps_plan = False
     spoken = "is it a lighthouse?"
     options = (Option("mode", "How to play", (("guess", "Guess the word"), ("telephone", "Telephone chain")), "guess"),
@@ -847,6 +850,38 @@ class Drawing(Game):
         if gone < ready or not fits or rng.random() > eager:
             return {"type": "wait"}
         return {"type": "guess", "text": rng.choice(fits)}
+
+    # ---- a sister's game brain: drawings she has practised, and her eyes on what the word can still be ----
+    def glance(self, view, seat):
+        if view["mode"] != "guess" or view["phase"] != "draw" or seat == view["drawer"] or not view["drawing"]:
+            return None
+        can = self.fitting(view)
+        if len(can) < 2:
+            return None                                    # the letters say it all
+        return png(view["drawing"]), ("The picture is somebody's drawing of one of these things, made with a few lines and shapes; it may not be finished:\n" + ", ".join(sorted(can))
+                                      + "\nWhich ones does it look like most? Look at the whole shape first, then the details. Write the three best from the list, best first, separated by "
+                                        "commas, and nothing else. If there's too little to see yet, write only: wait")
+
+    def pro(self, view, seat, rng, seen=""):
+        if view["mode"] == "telephone":
+            given = (view["task"] or {}).get("given")
+            said = meant(given or "")
+            known = any(m and any(said[i:i + len(m)] == m for i in range(len(said))) for m in map(meant, RECIPE))
+            return self._chain_bot(view, "hard", rng) if known else None      # the words are her own
+        if view["phase"] == "choose":
+            can = [i for i, x in enumerate(view["offers"]) if x["word"] in RECIPE]
+            return {"type": "choose", "word": max(can, key=lambda i: view["offers"][i]["bonus"])} if can else None
+        if seat == view["drawer"]:
+            return self.bot(view, seat, "hard", rng) if view["word"] in RECIPE else None
+        can = self.fitting(view)
+        if len(can) == 1:
+            return {"type": "guess", "text": can[0]}
+        for x in re.split(r"[,\n;]+", seen.lower()):
+            x = " ".join(tokens(x))
+            for w in can:
+                if x and x == " ".join(tokens(w)):
+                    return {"type": "guess", "text": w}
+        return {"type": "wait"}
 
     def fitting(self, view, level: str = "hard") -> List[str]:
         """The words a player without eyes could still think of. Easy has only a rough idea of the length, medium nearly knows it."""

@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from modules.gameroom import core
 from modules.gameroom.core import Game, Illegal, event, number_in, whole
+from modules.gameroom.games import _ultimate_fast as fast
 
 LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
 WHERE = ("top left", "top middle", "top right", "middle left", "center", "middle right", "bottom left", "bottom middle", "bottom right")
@@ -62,6 +63,7 @@ class Ultimate(Game):
     spoken = "board five, square one"
 
     def setup(self, seats, opts, teams, rng):
+        fast.ready()                                       # compiled on the side, for a sister's first move
         return {"cells": [[None] * 9 for _ in range(9)], "big": [None] * 9, "next": None, "to": 0, "won": None, "last": None, "moves": 0}
 
     def turn(self, s):
@@ -195,7 +197,10 @@ class Ultimate(Game):
         return {"board": b, "cell": c}
 
     def pro(self, view, seat, rng):
-        return self.bot(view, seat, "pro", rng)
+        got = fast.best(view, 2.0 * core.THINK, rng.getrandbits(40))
+        if got is None:                                    # still being compiled, or no Numba here
+            return self.bot(view, seat, "pro", rng)
+        return {"board": got[0][0][2], "cell": got[0][0][3]}
 
     def hint(self, view, seat, rng):
         return "; ".join(f"{b + 1} {c + 1} wins {round(100 * p)}% of its tries" for p, _, b, c in self.search(view, 1.2, rng)[:3]) + "."
