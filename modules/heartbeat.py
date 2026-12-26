@@ -17,6 +17,7 @@ speaks when something is wrong is not good company.
 
 import asyncio
 import ctypes
+import re
 import time
 import datetime
 import requests
@@ -46,6 +47,13 @@ LATE_NIGHT_IDLE_SECONDS = 1800     # During late night, require longer idle (30 
 # it can avoid repeating itself.
 RECENT_UTTERANCE_MEMORY = 3
 UNANSWERED_LIMIT = 2          # after this many without an answer she waits until you're back
+
+
+ASK_AFTER_S = 2 * 3600         # what you said was coming up: not asked about sooner than this
+_COMING = re.compile(r"\b(?:tomorrow|tonight|this (?:afternoon|evening|weekend)|later today|in an hour|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
+                     r"|\b(?:my|an?|the) (?:interview|exam|test|appointment|flight|presentation|date|meeting|match|race|recital)\b", re.I)
+START = """It has been quiet for {quiet}. It's {time}. You could start talking to {host} now. What you have: {reason}
+Say it to {host}, not to {other}: one or two plain sentences, the way you'd start talking to someone in the same room. Don't ask why they're quiet, what they're doing or whether they're still there, and don't guess how they are. If it isn't worth breaking the quiet for, answer only SILENCE."""
 
 
 DECISION_PROMPT = """You are {ai_name}, deciding whether to break silence with {host_name}.
@@ -139,6 +147,9 @@ class Heartbeat(Module):
         # Ring buffer of our last N unprompted messages, so the model can
         # avoid repeating itself.
         self._recent_utterances = []
+        self._asked_about = []              # what you said was coming up, once she has asked about it
+        self._started_last = ""
+        self._speaker, self._done = "lumi", None
 
     # ---------------------------------------------------------------
     # Helpers
@@ -325,9 +336,15 @@ class Heartbeat(Module):
         # Gaming Mode and Do-Not-Disturb: no unprompted speech at all (proactive.py).
         if gaming_mode.is_enabled() or getattr(self.signals, "do_not_disturb", False):
             return False, "gaming mode or do not disturb"
-        from modules import duo, shadow
-        if duo.stream_on() and shadow.duo_on():
+        from modules import automation_stop, duo, duo_settings, shadow
+        if not duo_settings.load()["reach_out"]:
+            return False, "you'd rather they didn't start"
+        if duo.stream_on() and shadow.duo_on() and duo_settings.talking():
             return False, "duo stream room fills the silence"
+        if getattr(self.signals, "human_speaking", False) or duo.running():
+            return False, "someone is talking"
+        if automation_stop.fullscreen_foreground():
+            return False, "something is full screen"
 
         user_age = self._seconds_since_user_message()
         if self._is_user_active():
@@ -349,8 +366,86 @@ class Heartbeat(Module):
 
         return True, "eligible"
 
+    def _reasons(self, who):
+        """What she'd have to say, the best first: [(note, how to mark it as used)]. Looked up, not rolled: with nothing here
+        she stays quiet."""
+        from modules import curiosity, duo, inner_life, perception
+        host, out = HOST.name, []
+        other = "Lumi" if who == "lux" else "Lux"
+        news = perception.FIELD.news_for(who)
+        if news and news[1] >= 0.45:
+            out.append((f"Just now, on {host}'s side: {news[0].text[:220]}. That's all you know about it.",
+                        lambda: perception.FIELD.reacted(news[0].id, who)))
+        for m in reversed(list(self.signals.history)[-40:]):
+            text = str(m.get("content") or "")
+            if m.get("role") == "user" and _COMING.search(text) and text not in self._asked_about \
+                    and self._seconds_since_user_message() >= ASK_AFTER_S:
+                out.append((f"Earlier {host} said: \"{text[:300]}\" Ask about that, or wish them luck if it's still to come.",
+                            lambda text=text: self._asked_about.append(text)))
+                break
+        for x in inner_life.wants(who, 1):
+            out.append((inner_life.bring_up(x, other, host), lambda x=x: inner_life.used([x["id"]])))
+        try:
+            store = curiosity.shared_store()
+            for row in store.unsurfaced(1, persona=who):
+                out.append((f"You read this while {host} was away: {row['topic']}: {row['note'][:220]}. Tell them the one part that stuck "
+                            "with you.", lambda row=row: store.mark_surfaced([row["id"]])))
+        except Exception:
+            pass
+        return out
+
+    def _who_starts(self):
+        """("lumi" | "lux", her reasons): the one with something to say; with both, the one who didn't start last time."""
+        from modules import shadow
+        who = ["lumi", "lux"] if shadow.duo_on() else ["lux"] if shadow.active() else ["lumi"]
+        if len(who) > 1 and self._started_last == "lumi":
+            who.reverse()
+        for w in who:
+            got = self._reasons(w)
+            if got:
+                return w, got
+        return who[0], []
+
+    def _own_words(self, model):
+        """A model that can hold a conversation starts one with you from the same short prompt she talks from, and only
+        when there's something to say (_reasons)."""
+        from modules import conversation, duo
+        who, reasons = self._who_starts()
+        if not reasons:
+            return "SILENCE"
+        note, done = reasons[0]
+        speaker = "shadow" if who == "lux" else "lumi"
+        host, idle = HOST.name, int(self._seconds_since_user_message() // 60)
+        messages = duo._plain_messages(speaker, self.signals, "", "", "User")
+        ask = START.format(host=host, other="Lumi" if who == "lux" else "Lux", quiet=f"{idle} minutes" if idle < 120 else f"{idle // 60} hours",
+                           time=datetime.datetime.now().strftime("%A, %I:%M %p"), reason=note)
+        if messages[-1]["role"] == "user":
+            messages[-1] = {**messages[-1], "content": f"{messages[-1]['content']}\n({ask})"}
+        else:
+            messages.append({"role": "user", "content": f"({ask})"})
+        resp = chat_sync(model, messages, think=False, keep_alive=gaming_mode.keep_alive("5m"),
+                         options={**conversation.options(), "num_predict": 120})
+        text = duo.clean(resp.content or "", speaker, host)
+        self._speaker = who
+        self._done = done
+        if not text or "SILENCE" in text.upper():
+            done()                                 # she let it go: not the same thing again in fifteen minutes
+            return "SILENCE"
+        if duo.invented(text, self.signals, speaker, messages, to_user=True):
+            return "SILENCE"
+        return text
+
     def _ask_model(self):
         """Send the decision prompt. Returns the raw model response or None."""
+        self._speaker, self._done = "lux" if self._lux_alone() else "lumi", None
+        from modules import conversation
+        try:
+            model, _ = self._model_for_decision()
+            if conversation.plain(model):
+                return self._own_words(model)
+        except Exception as e:
+            hub_emit(self.signals, "heartbeat", f"nothing to say: {type(e).__name__}: {e}", level="warn")
+            return None
         idle_seconds = self._seconds_since_user_message()
         idle_min = int(idle_seconds // 60) if idle_seconds != float("inf") else 9999
 
@@ -388,6 +483,10 @@ class Heartbeat(Module):
                      f"decision call failed: {e}", level="warn")
             return None
 
+    def _lux_alone(self):
+        from modules import shadow
+        return shadow.active()
+
     def _model_for_decision(self):
         """(model, keep_alive) for the decision call: the roster's Mouth when the chat
         roster is on and it's installed, else the fast or main chat model."""
@@ -414,14 +513,24 @@ class Heartbeat(Module):
                 pass
 
         # Add to history as an assistant message so it appears in the log
-        self.signals.history.append({"role": "assistant", "content": text, "source": "heartbeat"})
+        entry = {"role": "assistant", "content": text, "source": "heartbeat"}
+        if self._speaker == "lux":
+            entry["speaker"] = "shadow"
+        self.signals.history.append(entry)
+        self._started_last = self._speaker
+        if self._done is not None:
+            self._done()
 
         # Trim history like the prompter does
         import signals as _signals_mod
         _signals_mod.cap_history(self.signals)
 
         # Push to TTS
-        if hasattr(self.signals, "tts_queue"):
+        if self._speaker == "lux":
+            from modules import duo
+            if duo._voice_on(self.signals):
+                duo._speak(self.signals, "shadow", text)
+        elif hasattr(self.signals, "tts_queue"):
             self.signals.tts_queue.put(text)
         else:
             tts_module = next(
@@ -506,7 +615,7 @@ class Heartbeat(Module):
             # Otherwise, treat the response as a real utterance
             # Unprompted speech is the interesting event — keep in
             # terminal + hub so you can see it happen live.
-            print(f"\033[95mHEARTBEAT: Lumi speaks unprompted:\033[0m {response}")
+            print(f"\033[95mHEARTBEAT: {self._speaker.capitalize()} speaks unprompted:\033[0m {response}")
             hub_emit(self.signals, "heartbeat",
                      f"unprompted: {response[:200]}")
             self._emit_utterance(response)

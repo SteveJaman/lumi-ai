@@ -129,6 +129,43 @@ def run_once(store: CuriosityStore, pool: Iterable[str], search: Callable[[str],
     return kept
 
 
+PER_DAY = 2                                 # looks at the web a day, for each of them
+
+
+def looked_today(store: CuriosityStore, persona: str, now: float) -> int:
+    with store._lock:
+        return int(store._conn.execute("SELECT COUNT(DISTINCT timestamp) FROM discoveries WHERE persona = ? AND timestamp > ?",
+                                       (persona, now - 86400)).fetchone()[0])
+
+
+def her_question(persona: str, store: CuriosityStore) -> Optional[dict]:
+    """The oldest thing she got curious about herself (modules/inner_life.py) that she hasn't looked up. Your interests, your name
+    and anything you said are never searched for."""
+    from modules import inner_life
+    with store._lock:
+        done = {r[0] for r in store._conn.execute("SELECT DISTINCT topic FROM discoveries WHERE persona = ?", (persona,)).fetchall()}
+    for x in reversed(inner_life.items(persona, "interest")):
+        if x["who"] == persona and x["about"] not in done:
+            return x
+    return None
+
+
+def look_up_own(store: CuriosityStore, persona: str, now: Optional[float] = None, find: Optional[Callable] = None) -> int:
+    """One look at something she wonders about, through the same lookups chat uses (modules/retrieval.py)."""
+    now = time.time() if now is None else now
+    if looked_today(store, persona, now) >= PER_DAY:
+        return 0
+    x = her_question(persona, store)
+    if x is None:
+        return 0
+    if find is None:
+        from modules import retrieval
+        find = lambda q: retrieval.find("web", q, limit=3)     # noqa: E731
+    hits = [{"href": r.get("url") or r.get("href") or "", "body": r.get("snippet") or r.get("text") or r.get("body") or r.get("title") or ""}
+            for r in (getattr(find(x["about"]), "results", None) or [])]
+    return run_once(store, [x["about"]], lambda q: hits, now, persona=persona)
+
+
 _shared_store: Optional["CuriosityStore"] = None
 _shared_lock = threading.Lock()
 

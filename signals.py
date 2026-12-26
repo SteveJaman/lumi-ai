@@ -1,6 +1,7 @@
 import os
 import json
 import queue
+import time
 import requests
 from constants import LLM_ENDPOINT, MODEL_NAME, DATA_ROOT
 from modules.log_hub import emit as hub_emit
@@ -24,6 +25,10 @@ HISTORY_WINDOW = 30
 WINDOW_CHARS = 14000
 WINDOW_SLACK, WINDOW_SLACK_CHARS = 12, 2000     # chat_window: how far it may grow before it is cut again
 SUMMARIZE_AT = 50
+# v1.10.3: a model that can hold a conversation (modules/conversation.py) keeps more of it. On the card this costs almost
+# nothing: gemma4 12b remembers most of its text in a fixed-size window, and a start that stays put is read only once
+# (docs/living-personalities.md has the measurements).
+TALK_WINDOW, TALK_SLACK, TALK_KEEP = 80, 40, 150
 SUMMARY_PREFIX = "[Quantized History Summary]:"
 
 
@@ -91,6 +96,26 @@ def recent_window(history, n=None, max_chars=None):
 
 
 _window_start = {"msg": None}
+_talker = {"at": 0.0, "long": False}
+
+
+def long_talk() -> bool:
+    """Is she talking on a model that uses a long conversation well? Asked at most every 30 s."""
+    now = time.time()
+    if not 0 <= now - _talker["at"] < 30:
+        _talker["at"] = now
+        try:
+            from modules import conversation, router
+            m = router.mouth()
+            _talker["long"] = m is not None and conversation.plain(m.model)
+        except Exception:
+            _talker["long"] = False
+    return _talker["long"]
+
+
+def limits() -> tuple:
+    """(messages the model sees, how far that may grow, messages kept before the oldest are summed up)."""
+    return (TALK_WINDOW, TALK_SLACK, TALK_KEEP) if long_talk() else (HISTORY_WINDOW, WINDOW_SLACK, SUMMARIZE_AT)
 
 
 def chat_window(history):
@@ -98,10 +123,11 @@ def chat_window(history):
     already read only up to the first change, so a window that drops its oldest message every turn is read again
     from the top every turn (docs/performance.md). Never shorter than recent_window."""
     h = list(history)
-    low = _turn_cut(h, HISTORY_WINDOW, WINDOW_CHARS)
+    window, slack, _ = limits()
+    low = _turn_cut(h, window, WINDOW_CHARS)
     start = _window_start["msg"]
     at = next((i for i in range(low + 1) if i < len(h) and h[i] is start), None) if start is not None else None
-    if at is not None and len(h) - at <= HISTORY_WINDOW + WINDOW_SLACK \
+    if at is not None and len(h) - at <= window + slack \
             and sum(_size(m) for m in h[at:]) <= WINDOW_CHARS + WINDOW_SLACK_CHARS:
         return h[at:]
     _window_start["msg"] = h[low] if low < len(h) else None
@@ -111,12 +137,12 @@ def chat_window(history):
 def cap_history(signals):
     """What the reply paths call after appending: keep at most SUMMARIZE_AT messages of whole
     turns (a leading summary entry stays). No model call; add_message summarizes."""
-    h = signals.history
-    if len(h) <= SUMMARIZE_AT:
+    h, most = signals.history, limits()[2]
+    if len(h) <= most:
         return
     head = [h[0]] if _is_summary(h[0]) else []
     rest = list(h[len(head):])
-    signals.history = head + rest[_turn_cut(rest, SUMMARIZE_AT - len(head)):]
+    signals.history = head + rest[_turn_cut(rest, most - len(head)):]
 
 
 class _History(list):
@@ -301,12 +327,13 @@ class Signals:
 
     def quantize_history(self):
         """Compresses older messages into a summary block when history exceeds limits."""
-        if len(self.history) <= SUMMARIZE_AT - 5:
+        window, _, most = limits()
+        if len(self.history) <= most - 5:
             return
 
         # v1.2: the boundary falls between turns; the newest turns (up to HISTORY_WINDOW
         # messages) stay word for word, so the last reply is never summarized away.
-        cut = _turn_cut(self.history, HISTORY_WINDOW)
+        cut = _turn_cut(self.history, window)
         older_messages = self.history[:cut]
         recent_messages = self.history[cut:]
         if not older_messages:
@@ -358,7 +385,7 @@ class Signals:
             msg["voice"] = True         # said into the mic (modules/instant_control.py: bare commands)
         self.history.append(msg)
 
-        if len(self.history) > SUMMARIZE_AT:
+        if len(self.history) > limits()[2]:
             self.quantize_history()
 
         self.save_history()

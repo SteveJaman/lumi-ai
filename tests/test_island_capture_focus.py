@@ -132,7 +132,7 @@ def test_sampler_skips_ticks_while_paused(monkeypatch):
     async def go():
         task = asyncio.create_task(amb.run())
         await asyncio.sleep(0.15)
-        paused_ticks = len(ticks)                  # just the start-up tick
+        paused_ticks = len(ticks)                  # none, not even at startup (v1.10.3)
         sig.perception_paused_until = 0
         await asyncio.sleep(0.15)
         sig.terminate = True
@@ -140,7 +140,7 @@ def test_sampler_skips_ticks_while_paused(monkeypatch):
         task.cancel()
         return paused_ticks, len(ticks)
     paused_ticks, total = asyncio.run(go())
-    assert paused_ticks == 1 and total > 2
+    assert paused_ticks == 0 and total > 2
 
 
 # ── Focus Mode: summary ───────────────────────────────────────────

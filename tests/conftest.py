@@ -46,6 +46,7 @@ os.environ.setdefault("LUMI_SHADOW", "0")
 os.environ.setdefault("LUMI_SHADOW_INTERJECT", "0")
 os.environ.setdefault("LUMI_DUO_MEANING", "0")      # compares lines through Ollama; tests/test_duo.py brings its own vectors
 os.environ.setdefault("LUMI_DUO_STREAM", "0")       # the Duo stream room (tests/test_duo_stream.py turns it on)
+os.environ.setdefault("LUMI_INNER_LIFE", "0")       # what they keep about themselves (data/tasks/inner_life.db); tests/test_inner_life.py turns it on
 # Streamer Mode (modules/streamer_mode.py): no chat readers in tests.
 os.environ.setdefault("LUMI_STREAMER", "0")
 # bot.js control API token (modules/mc_token.py): a fixed one, so no test writes it to .env.

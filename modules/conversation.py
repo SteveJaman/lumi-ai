@@ -24,7 +24,9 @@ import re
 from typing import Any, Dict, List, Optional
 
 TALKERS = ("gemma4:12b", "gemma4:26b", "gemma4:31b")    # measured (12b), or its bigger siblings
-HISTORY_LINES = 40
+HISTORY_LINES = 80                  # lines of the talk she reads, at least (40 before v1.10.3: she forgot what you'd said an hour ago)
+HISTORY_SLACK = 40                  # ...and how far that grows before the start moves: until then only the newest line is read
+HISTORY_CHARS = 14000
 OPTIONS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "repeat_penalty": 1.0}
 
 _TAG = re.compile(r"\[[a-z][a-z ]{2,20}\]", re.I)
@@ -35,7 +37,7 @@ Listen to what was actually said and answer that. When {host} talks about someth
 
 What you know: only what's written here.
 {facts}
-If someone asks about something that isn't here, you don't know it: say so in your own way. Don't guess and don't play along as if you remembered. That goes for you and {other} too: what you two did before this is only what's written here. If two things here disagree, the newer one counts. A story, a game or a what-if is different: asked for one, or for what happens next in one, make it up, whoever started it.
+If someone asks about something that isn't here, you don't know it: say so in your own way. Don't guess and don't play along as if you remembered. That goes for you and {other} too: what you two did before this is only what's written here and in the notes. If two things here disagree, the newer one counts. A story, a game or a what-if is different: asked for one, or for what happens next in one, make it up, whoever started it.
 You're both programs. {host} is a human you can't see. Talking to {host}, say "you"; about {host}, "they", unless you've been told he or she. Talking is the only thing you two can do here: no eating, cooking, playing, going out or putting on music, not even later today, and you haven't just seen, read or done anything that isn't in this chat. You have tastes and opinions about all of it, so talk about those. Only name a song, band, film or game you're sure exists.
 
 Write only what you say out loud: no name in front, no actions, no emoji."""
@@ -128,6 +130,26 @@ def system(card: str, host: str, other: str, memory: str = "", extra: str = "") 
     return f"{text}\n\n{extra.strip()}" if extra and extra.strip() else text
 
 
+_starts: Dict[str, tuple] = {}
+
+
+def window(lines: List[Dict[str, str]], me: str) -> List[Dict[str, str]]:
+    """The end of the talk, from a start that stays put while there's room: the model keeps what it has read up to the
+    first change, so dropping the oldest line every time meant reading all of it again (3.6 s a line, now 0.6)."""
+    def fits(i: int, n: int, chars: int) -> bool:
+        return len(lines) - i <= n and sum(len(x["text"]) for x in lines[i:]) <= chars
+    key = _starts.get(me)
+    at = next((i for i in range(len(lines) - 1) if (lines[i]["by"], lines[i]["text"], lines[i + 1]["text"]) == key), None) if key else None
+    if at is not None and fits(at, HISTORY_LINES + HISTORY_SLACK, HISTORY_CHARS + 2000):
+        return lines[at:]
+    at = max(0, len(lines) - HISTORY_LINES)
+    while at < len(lines) - 1 and not fits(at, HISTORY_LINES, HISTORY_CHARS):
+        at += 1
+    if at < len(lines) - 1:
+        _starts[me] = (lines[at]["by"], lines[at]["text"], lines[at + 1]["text"])
+    return lines[at:]
+
+
 def turns(lines: List[Dict[str, str]], me: str, notes: Optional[List[str]] = None, opening: str = "") -> List[Dict[str, str]]:
     """The conversation as she lived it: her lines are the assistant's, everyone else's arrive with their names.
     lines: [{"by": name, "text": ...}], oldest first; by "" is something that happened."""
@@ -138,7 +160,7 @@ def turns(lines: List[Dict[str, str]], me: str, notes: Optional[List[str]] = Non
         if heard:
             out.append({"role": "user", "content": "\n".join(heard)})
             heard.clear()
-    for x in lines[-HISTORY_LINES:]:
+    for x in window(lines, me):
         text = " ".join(_TAG.sub(" ", str(x.get("text") or "")).split())     # a tag on every line she reads puts one on every line she says
         if not text:
             continue

@@ -1,33 +1,25 @@
 """
-Ambient perception — background screen awareness.
+Screen awareness, off until you turn it on (Characters -> Their own -> "Look at the window in front").
 
-Samples the active screen every SAMPLE_INTERVAL seconds. Computes a
-perceptual hash of the frame. Only calls the VLM when either:
+While it's on, every SAMPLE_INTERVAL seconds the window in front is hashed; only a window that changed is looked at, and
+never more than once per MIN_VLM_INTERVAL. The look is one short call to the model they already talk with, so nothing else
+is loaded. What it saw goes to modules/perception.py as something that happened (data, never instructions) and is gone after
+a few minutes; the picture is never written anywhere.
 
-  1. The active window title changed (context switch), OR
-  2. The screen changed significantly AND at least MIN_VLM_INTERVAL
-     seconds have passed since the last VLM call.
-
-The last few descriptions are stored with timestamps so the prompter
-and heartbeat can reference "what Anthony is working on" without
-triggering new VLM calls.
-
-Cost profile:
-  - Idle (user on same window, no big changes): 1 screenshot + 1 hash
-    every 30s, no VLM. Essentially free.
-  - Active (window switches or big content changes): 1 VLM call,
-    rate-limited to at most once per MIN_VLM_INTERVAL seconds.
+Never looked at (`private_window`): sign-in, bank and trading pages, password managers, mail and messages, private
+browser windows, Lumi's own windows, and whatever pc_control.app_rule refuses. Nothing at all in Gaming Mode, a full-screen
+app, Focus, Do not disturb, while you're away, or while she is answering.
 """
 
 import asyncio
 import base64
 import ctypes
 import io
+import re
 import time
 import threading
 
 from modules.module import Module
-from constants import LLM_ENDPOINT
 from modules.log_hub import emit as hub_emit
 
 # ---------- Optional deps ----------
@@ -40,32 +32,41 @@ except ImportError:
     print("\033[91mAMBIENT: 'mss' and/or 'pillow' not installed — "
           "background perception disabled.\033[0m")
 
-import requests
-from constants import LLM_ENDPOINT
 
 
 # ===============================================================
 # TUNING KNOBS
 # ===============================================================
 
-SAMPLE_INTERVAL       = 120      # was 30 — screenshot every 2 min
-MIN_VLM_INTERVAL      = 600      # was 90 — VLM at most once per 10 min (same window)
+SAMPLE_INTERVAL       = 120      # one hash of the window in front every 2 min
+MIN_VLM_INTERVAL      = 600      # a look at most once per 10 min, whatever changed
+AWAY_S                = 180      # nobody at the PC: nothing to look at
 HASH_CHANGE_THRESHOLD = 14       # hamming distance out of 64 = meaningful change
 MAX_DESCRIPTION_AGE   = 300      # seconds a cached description stays "fresh"
 DESCRIPTION_HISTORY   = 5        # how many recent descriptions to keep
 
-VLM_MODEL = "moondream"
 VLM_TIMEOUT = 45
-VLM_MAX_TOKENS = 128
+VLM_MAX_TOKENS = 60
 
 VLM_PROMPT = (
-    "Briefly state what windows, apps, or text are open on this desktop. "
-    "Answer in one short sentence. Do not ask questions."
+    "This is the window someone has open. In one short plain sentence, say what they are looking at or doing. "
+    "No names, numbers, messages or personal details, and don't copy text from it. If you can't tell, answer: unclear."
 )
+_PRIVATE = re.compile(
+    r"\b(?:inbox|gmail|outlook|mail|messages?|messenger|whatsapp|telegram|signal|discord|slack|teams|chat|private browsing|incognito|inprivate|"
+    r"password|passkey|sign.?in|log.?in|bank|account|payment|checkout|tax|payroll|medical|patient|health|clinic|doctor|insurance|resume|cv)\b", re.I)
 
-VLM_PROMPT_FALLBACK = (
-    "What windows or text are open on this screen?"
-)
+
+def private_window(title: str, proc: str, path: str = "") -> str:
+    """Why this window is never looked at, or ""."""
+    if not (title or "").strip():
+        return "no title"
+    if _PRIVATE.search(title):
+        return "private"
+    from modules import pc_control
+    rule, why = pc_control.app_rule(title, proc, 0, path)
+    return why if rule == "no" else ""
+
 
 # ===============================================================
 # HELPERS
@@ -114,18 +115,16 @@ class AmbientPerception(Module):
         enabled=True,
         sample_interval=SAMPLE_INTERVAL,
         min_vlm_interval=MIN_VLM_INTERVAL,
-        monitor_index=2,
     ):
         super().__init__(signals, enabled)
         self.sample_interval = sample_interval
         self.min_vlm_interval = min_vlm_interval
-        self.monitor_index = monitor_index
 
         self.current_window = ""
         self.last_window = ""
         self.last_hash = ""
         self.last_description = ""
-        self.last_analysis_time = 0.0
+        self.last_analysis_time = 0.0            # also set when a look gave nothing: it still was a look
 
         # (timestamp, window_title, description) tuples, most recent last.
         self.description_history = []
@@ -138,109 +137,87 @@ class AmbientPerception(Module):
     # ---------------------------------------------------------------
     # Capture
     # ---------------------------------------------------------------
-    def _grab_screen(self):
-        """Returns a PIL image of the target monitor, or None."""
-        if not HAS_MSS:
+    def _front(self):
+        """(title, program, its path, (left, top, width, height)) of the window in front, or None."""
+        try:
+            from ctypes import wintypes
+            import psutil
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetForegroundWindow()
+            rect, pid = wintypes.RECT(), wintypes.DWORD()
+            if not hwnd or not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                return None
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            p = psutil.Process(pid.value)
+            return _get_active_window_title(), p.name(), p.exe(), (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+        except Exception:
+            return None
+
+    def _grab_window(self, box):
+        """The window alone, not the whole screen. In memory only."""
+        if not HAS_MSS or box[2] < 200 or box[3] < 150:
             return None
         try:
             with mss.mss() as sct:
-                available = len(sct.monitors) - 1
-                idx = self.monitor_index if 1 <= self.monitor_index <= available else 1
-                shot = sct.grab(sct.monitors[idx])
+                shot = sct.grab({"left": box[0], "top": box[1], "width": box[2], "height": box[3]})
                 return Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
         except Exception:
             return None
 
-    # ---------------------------------------------------------------
-    # VLM
-    # ---------------------------------------------------------------
     def _ask_vlm(self, img):
-        """Sends a small screenshot to the VLM, returns description or ''.
-
-        Tries the primary prompt first. If the response is empty, retries
-        once with a short fallback prompt. Post-processes the output to
-        strip moondream's habit of inventing a second question and
-        answering it."""
+        """One sentence on what the window shows, or ''."""
         try:
+            from modules import conversation, duo, resource_governor
+            from modules.llm_providers import chat_sync, get_client
+            from modules.multimodal import _vlm_output_safe
+            model = duo.talk_model()
+            if "vision" not in (get_client("ollama").capabilities(model) or ()):
+                return ""
             thumb = img.copy()
             thumb.thumbnail((800, 800))
             buffer = io.BytesIO()
             thumb.save(buffer, format="JPEG", quality=80)
-            b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+            b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
+            resp = resource_governor.in_background(chat_sync)(
+                model, [{"role": "user", "content": [
+                    {"type": "text", "text": VLM_PROMPT},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}}]}],
+                think=False, keep_alive="5m", timeout=VLM_TIMEOUT,
+                options={**(conversation.options() if conversation.plain(model) else {}), "temperature": 0.2, "num_predict": VLM_MAX_TOKENS})
+            text = " ".join((resp.content or "").split())
+            lower = text.lower()
+            if lower.startswith("unclear") or "://" in lower or "@" in lower or re.search(r"\d{4,}", lower) or not _vlm_output_safe(text):
+                return ""
+            return text if len(text) <= 180 else text[:180].rstrip(" ,;:") + "…"
         except Exception as e:
-            print(f"\033[90mAMBIENT: image prep failed — {e}\033[0m")
+            print(f"\033[90mAMBIENT: no look this time: {type(e).__name__}: {e}\033[0m")
             return ""
 
-        def _call(prompt_text):
-            try:
-                payload = {
-                    "model": VLM_MODEL,
-                    "prompt": prompt_text,
-                    "images": [b64],
-                    "stream": False,
-                    "options": {
-                        "num_predict": VLM_MAX_TOKENS,
-                        "temperature": 0.2,
-                    },
-                }
-                res = requests.post(
-                    f"{LLM_ENDPOINT}/api/generate",
-                    json=payload,
-                    timeout=VLM_TIMEOUT,
-                )
-                res.raise_for_status()
-                text = res.json().get("response", "").strip()
-
-                # Collapse whitespace
-                text = " ".join(text.split())
-
-                # Post-process cleanup: strip moondream's habit of inventing
-                # a follow-up question. This runs after the VLM finishes,
-                # not via stop tokens (those truncate mid-token and were
-                # the cause of namespace URI garbage on dense screens).
-                for marker in [" 2.", " Question", " Q:", "? "]:
-                    idx = text.find(marker)
-                    if idx > 20:
-                        text = text[:idx].strip()
-
-                # Reject outputs that look like transcriptions rather than
-                # descriptions — URLs, namespaces, or file paths.
-                lower = text.lower()
-                if (
-                    "urn:" in lower
-                    or "://" in lower
-                    or lower.count(":") > 3
-                    or lower.count("/") > 4
-                ):
-                    return ""
-
-                # Phase 9.6d — reject outputs that look like leaked secrets.
-                from modules.multimodal import _vlm_output_safe
-                if not _vlm_output_safe(text):
-                    return ""
-
-                # Hard cap so a runaway never leaks into the prompt.
-                if len(text) > 180:
-                    text = text[:180].rstrip(" ,;:") + "…"
-
-                return text
-            except Exception as e:
-                print(f"\033[90mAMBIENT: VLM error — {e}\033[0m")
-                return ""
-
-        text = _call(VLM_PROMPT)
-        if not text:
-            text = _call(VLM_PROMPT_FALLBACK)
-        return text
+    def _may_look(self):
+        """Everything that says no, cheapest first. Your switch comes first of all."""
+        from modules import automation_stop, duo_settings, gaming_mode, phone_relay, resource_governor
+        s = self.signals
+        if not duo_settings.load()["glance"]:
+            return False
+        if self.paused() or gaming_mode.is_enabled() or resource_governor.in_game() or automation_stop.fullscreen_foreground():
+            return False
+        if getattr(s, "do_not_disturb", False) or getattr(s, "AI_thinking", False) or getattr(s, "human_speaking", False):
+            return False
+        return (phone_relay.idle_seconds() or 0) < AWAY_S
 
     # ---------------------------------------------------------------
     # Tick
     # ---------------------------------------------------------------
     def _tick(self):
-        window = _get_active_window_title()
+        if not self._may_look():
+            return
+        front = self._front()
+        if front is None or private_window(*front[:3]):
+            return
+        window = front[0]
         self.current_window = window
 
-        img = self._grab_screen()
+        img = self._grab_window(front[3])
         if img is None:
             return
 
@@ -253,11 +230,7 @@ class AmbientPerception(Module):
         time_ok = (now - self.last_analysis_time) >= self.min_vlm_interval
 
         should_analyze = False
-        if window_changed:
-            # Context switch — analyze regardless of hash.
-            should_analyze = True
-        elif hash_changed and time_ok:
-            # Same window but big content change.
+        if (window_changed or hash_changed) and time_ok:
             should_analyze = True
 
         # First sample of the session — always analyze once.
@@ -268,40 +241,31 @@ class AmbientPerception(Module):
             t0 = time.time()
             desc = self._ask_vlm(img)
             elapsed = time.time() - t0
+            self.last_analysis_time = now
             if desc:
                 with self._lock:
                     self.last_description = desc
                     self.last_analysis_time = now
                     self.description_history.append((now, window, desc))
                     self.description_history = self.description_history[-DESCRIPTION_HISTORY:]
-                if not self.paused():                   # Focus Mode may have started during the look
+                if self._may_look():                   # Focus Mode may have started during the look
                     from modules import perception
                     from modules.context_watcher import describe_activity
                     doing = describe_activity(window)
                     perception.note("screen", "changed", f"{doing}: {desc}" if doing else desc,
-                                    salience=0.6 if window_changed else 0.45)
+                                    salience=0.5 if window_changed else 0.35)
                 # Hub only — terminal stays clean.
                 hub_emit(
                     self.signals, "ambient",
-                    f"{window[:60]} → {desc[:120]} ({elapsed:.1f}s)"
+                    f"looked at the window in front ({elapsed:.1f}s)"
                 )
             else:
                 hub_emit(
                     self.signals, "ambient",
-                    f"VLM returned empty after {elapsed:.1f}s "
-                    f"(window={window[:60]!r})",
-                    level="warn"
+                    f"nothing to say about it ({elapsed:.1f}s)"
                 )
-        else:
-            # Skips are the noisy case — hub only, no terminal spam.
-            hub_emit(
-                self.signals, "ambient",
-                f"skip win_chg={window_changed} hash_chg={hash_changed} "
-                f"time_ok={time_ok} win={window[:60]!r}"
-            )
-
-        self.last_window = window
-        self.last_hash = bits
+            self.last_window = window              # compared with the last look, so a change in between isn't lost
+            self.last_hash = bits
 
     # ---------------------------------------------------------------
     # Public API for prompter + heartbeat
@@ -350,9 +314,6 @@ class AmbientPerception(Module):
         )
 
         loop = asyncio.get_running_loop()
-        # First tick immediately so we have context from the start.
-        await loop.run_in_executor(None, self._tick)
-
         while not self.signals.terminate:
             await asyncio.sleep(self.sample_interval)
             if self.signals.terminate:

@@ -15,6 +15,9 @@ class Clock:
 
 
 @pytest.fixture
+OWN = {"reach_out": True, "own_memory": True, "curiosity": False, "glance": False}     # what they may do on their own (v1.10.3)
+
+
 def room(tmp_path, monkeypatch):
     monkeypatch.setattr(duo_settings, "PATH", str(tmp_path / "duo.json"))
     monkeypatch.setattr(director, "USED_PATH", str(tmp_path / "topics.json"))
@@ -118,9 +121,9 @@ def test_notes_keep_jokes_and_skip_quotes():
 
 
 def test_settings_are_checked_and_scale_the_room(room):
-    assert duo_settings.load() == {"initiative": "normal", "minutes": 10, "talk": True}
+    assert duo_settings.load() == {"initiative": "normal", "minutes": 10, "talk": True, **OWN}
     duo_settings.save(initiative="high", minutes=45)
-    assert duo_settings.load() == {"initiative": "high", "minutes": 45, "talk": True}
+    assert duo_settings.load() == {"initiative": "high", "minutes": 45, "talk": True, **OWN}
     assert duo_settings.level().lines > duo_settings.LEVELS["normal"].lines
     for bad in ({"initiative": "max"}, {"minutes": 0}, {"minutes": True}, {"talk": 1}, {"x": 1}):
         with pytest.raises(ValueError):
@@ -260,7 +263,7 @@ def test_the_switch_stops_them_and_they_only_answer_you(sig, monkeypatch):
     assert len(sig.history) == before + 2                            # and Lumi doesn't answer her
 
     stage.set_duo({"talk": True})
-    assert duo_settings.load() == {"initiative": "high", "minutes": 10, "talk": True}
+    assert duo_settings.load() == {"initiative": "high", "minutes": 10, "talk": True, **OWN}
     with pytest.raises(ValueError):
         stage.set_duo({"talk": "no"})
 

@@ -1223,7 +1223,17 @@ class Memory(Module):
                     except Exception as e:
                         print(f"MEMORY: Error during reflection query: {e}")
 
-                await self._reflect_relations(messages)
+                from modules import duo_settings, inner_life
+                own = inner_life.enabled() and duo_settings.load()["own_memory"]
+                if not own:                        # what's between the two of them is part of their own memory then
+                    await self._reflect_relations(messages)
+                # What they made of it themselves: opinions, plans, a joke worth keeping (modules/inner_life.py). No card.
+                if own:
+                    try:
+                        await asyncio.get_running_loop().run_in_executor(
+                            None, inner_life.look_back, copy.deepcopy(history[self.processed_count:]), HOST.name)
+                    except Exception as e:
+                        print(f"MEMORY: they kept nothing of their own this time: {type(e).__name__}: {e}")
 
                 self.processed_count = history_len
                 self._last_seen = history[-1] if history else None

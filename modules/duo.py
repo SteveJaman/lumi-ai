@@ -493,6 +493,9 @@ def _move_note(speaker: str, instruction: str, move, host: str) -> str:
         return instruction
     if move is not None and move.kind == "topic":
         gone = f"{host} has gone quiet. " if instruction.startswith(f"{host} has gone quiet") else ""
+        if move.own:
+            from modules import inner_life
+            return gone + inner_life.bring_up(move.own, other, host)
         return gone + (conversation.subject_note(move.subject, other, first=bool(gone)) if move.subject else instruction)
     if move is not None and move.kind != "open":
         return ""
@@ -533,6 +536,7 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         recall = conversation.AFTER_HER.format(host=host, other=other)
     elif after == 1 and lines[-1]["by"] != me:
         recall = conversation.ALREADY.format(host=host, other=other)
+    mine = _own_side(speaker, lines, move, host)
     if 1 <= after <= 5 and conversation.doubted(asked) and not director.SCENE.play:
         recall = f"{recall} {conversation.NOT_SO.format(host=host, other=other)}".strip()
     theirs = conversation.THEIRS.format(host=host, other=other, me=me) \
@@ -545,7 +549,20 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
                                                               "\n\n".join(x for x in extra if x))},
-            *conversation.turns(lines, me, [x for x in (note, recall, theirs, _around(host, other, move), short) if x])]
+            *conversation.turns(lines, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
+
+
+def _own_side(speaker: str, lines: list, move, host: str) -> str:
+    """What she already thinks about this, or has open on it, from earlier talks (modules/inner_life.py). Not while you're
+    having a hard time or in a game, and not on top of something that has just happened."""
+    scene = director.SCENE
+    if scene.gentle() or scene.leaving or scene.play or (move is not None and move.kind == "react"):
+        return ""
+    from modules import inner_life
+    if move is not None and move.own:
+        return ""                                  # the note on this line already has it
+    said = ([move.subject or move.topic] if move is not None and move.kind == "topic" else []) + [x["text"] for x in lines[-3:]]
+    return inner_life.block(_reg.persona_of(speaker), said, host, fresh=False)
 
 
 _EACH = re.compile(r"\b(?:each of you|both of you|one \w+ each|\w+ (?:argument|answer|word|guess|pick|reason) each|from (?:each|both))\b|\byou (?:two|both)\b[^.!]*\?", re.I)

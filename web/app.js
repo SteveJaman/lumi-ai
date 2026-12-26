@@ -23,6 +23,7 @@ import { initShell } from './ds_shell.js';
 import { chooseCodingTab, renderCodingPage } from './coding_page.js';
 import { openConversationAt } from './sync_page.js';
 import { mountVoices } from './voices_page.js';
+import { mountOwn } from './own_page.js';
 import { mountCast, personaAvatar, renderLuxProfile } from './personas_page.js';
 import { chooseCharactersTab, renderCharactersPage } from './characters_page.js';
 import { renderStagePage } from './stage_page.js';
@@ -3965,6 +3966,7 @@ async function renderMemory(main) {
           <div class="page-sub" id="memory-count">Loading…</div>
         </div>
         <div class="row">
+          <button class="btn btn-sm" id="memory-own">Their own opinions</button>
           <button class="btn btn-sm" id="memory-refresh">Refresh</button>
           <button class="btn btn-sm" id="memory-export">Export JSON</button>
           <button class="btn btn-sm btn-primary" id="memory-add">+ Add memory</button>
@@ -4004,6 +4006,7 @@ async function renderMemory(main) {
     loadMemories();
   });
   $('#memory-search').disabled = !!_memoryState.filter;
+  $('#memory-own').addEventListener('click', () => { chooseCharactersTab('own'); navigate('personas'); });
   $('#memory-refresh').addEventListener('click', () => loadMemories());
   $('#memory-export').addEventListener('click', exportMemories);
   $('#memory-add').addEventListener('click', () => openMemoryModal('create'));
@@ -4550,6 +4553,8 @@ function characterTabs() {
       mount: (host, { open }) => mountCast(host, { api, navigate, editProfile: open }) },
     { id: 'lumi', label: 'Lumi', about: 'Her traits, personality, lore, voice and rules.', mount: mountLumiProfile },
     { id: 'lux', label: 'Lux', about: 'Who she is, how she talks, her past and her voice.', mount: mountLuxProfile },
+    { id: 'own', label: 'Their own', about: 'What Lumi and Lux keep about themselves, and what they may do on their own.',
+      mount: (host) => mountOwn(host, { api }) },
     { id: 'voice', label: 'Voices', about: 'Pick the Fish Audio voice each of them speaks with. You hear a change on her next line.',
       mount: (host) => mountVoices(host, { api }) },
   ];

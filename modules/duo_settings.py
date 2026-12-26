@@ -2,6 +2,11 @@
 
 `talk`         the chat's "Talk to each other" switch. Off: they only answer you, whatever `initiative` says.
 `initiative`   off: only when you talk to them; low; normal; high: they start more and carry on longer.
+`reach_out`    may Lumi or Lux start talking to you when it has been quiet (modules/heartbeat.py). On its own: turning
+               `talk` off doesn't turn this off, and the other way round.
+`own_memory`   they may keep their own opinions, plans and jokes, without asking each time (modules/inner_life.py).
+`curiosity`    they may look something up on the web while you're away (modules/curiosity.py). Off until you turn it on.
+`glance`       they may look at the window in front now and then (modules/ambient_perception.py). Off until you turn it on.
 `minutes`      how long "Pick a topic" runs (1-180). You can join or stop them at any point.
 
 Kept in data/tasks/duo_settings.json. LUMI_DUO_STREAM=0 forces initiative off.
@@ -17,7 +22,8 @@ from typing import Any, Dict, NamedTuple
 from constants import DATA_ROOT
 
 PATH = os.path.join(DATA_ROOT, "tasks", "duo_settings.json")
-DEFAULTS = {"initiative": "normal", "minutes": 10, "talk": True}
+DEFAULTS = {"initiative": "normal", "minutes": 10, "talk": True, "reach_out": True, "own_memory": True, "curiosity": False, "glance": False}
+SWITCHES = ("talk", "reach_out", "own_memory", "curiosity", "glance")
 MAX_MINUTES = 180
 
 
@@ -43,8 +49,9 @@ def load() -> Dict[str, Any]:
     if isinstance(raw, dict):
         if raw.get("initiative") in LEVELS:
             out["initiative"] = raw["initiative"]
-        if isinstance(raw.get("talk"), bool):
-            out["talk"] = raw["talk"]
+        for k in SWITCHES:
+            if isinstance(raw.get(k), bool):
+                out[k] = raw[k]
         if isinstance(raw.get("minutes"), int) and not isinstance(raw["minutes"], bool):
             out["minutes"] = max(1, min(MAX_MINUTES, raw["minutes"]))
     return out
@@ -59,10 +66,10 @@ def save(**change: Any) -> Dict[str, Any]:
                 cur[k] = v
             elif k == "minutes" and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_MINUTES:
                 cur[k] = v
-            elif k == "talk" and isinstance(v, bool):
+            elif k in SWITCHES and isinstance(v, bool):
                 cur[k] = v
-            elif k == "talk":
-                raise ValueError("talk must be true or false.")
+            elif k in SWITCHES:
+                raise ValueError(f"{k} must be true or false.")
             elif k == "initiative":
                 raise ValueError("initiative must be off, low, normal or high.")
             elif k == "minutes":

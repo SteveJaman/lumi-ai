@@ -862,7 +862,9 @@ class SocketIOServer:
         stage.register(r, self)                 # /api/stage: Lux, Streamer Mode, Karaoke (host only)
         from modules import personas
         personas.register(r, self)              # /api/personas*: Lumi, Lux and yours (host only)
+        from modules import inner_life
         from modules import voices
+        inner_life.register(r, self)            # /api/inner_life* (host only: what Lumi and Lux keep about themselves)
         voices.register(r, self)                # /api/voices* (host-only Fish Audio voice picker)
         from modules import home_channels, steam, watch
         home_channels.register(r, self)         # /api/home/channels (host only: YouTube and Twitch on Home)
@@ -3639,15 +3641,26 @@ class SocketIOServer:
             await self.sio.sleep(60)
             try:
                 import constants as _c
-                if not getattr(_c, "IDLE_CURIOSITY", False):
+                from modules import automation_stop, duo_settings, resource_governor
+                own = duo_settings.load()["curiosity"]                 # the Duo menu's switch
+                if not own and not getattr(_c, "IDLE_CURIOSITY", False):
+                    continue
+                if automation_stop.fullscreen_foreground() or resource_governor.in_game():
                     continue
                 idle = time.time() - float(getattr(self.signals, "last_message_time", 0) or 0)
                 if not curiosity.should_run(idle, gaming=gaming_mode.is_enabled(),
                                             idle_minutes=getattr(_c, "IDLE_CURIOSITY_MINUTES", 10)):
                     continue
-                pool = list((load_profile(HOST.name) or {}).get("interests") or [])
                 if store is None:
                     store = curiosity.CuriosityStore()
+                if own:
+                    kept = 0
+                    for who in ("lumi", "lux"):
+                        kept += await asyncio.get_running_loop().run_in_executor(None, curiosity.look_up_own, store, who)
+                    if kept:
+                        self._broadcast_event("curiosity_note", {"count": kept})
+                    continue
+                pool = list((load_profile(HOST.name) or {}).get("interests") or [])
                 kept = await asyncio.get_running_loop().run_in_executor(
                     None, curiosity.run_once, store, pool, web_search.search, time.time())
                 if kept:

@@ -55,6 +55,7 @@ class Move:
     want: float = 0.5            # her bid: how much she wants to say it
     cut_in: bool = False         # she doesn't wait for the other to finish
     recall: bool = False         # her memories may help here
+    own: Dict[str, Any] = field(default_factory=dict)   # ...or it's about something of her own (modules/inner_life.py)
     made: float = field(default_factory=time.time)
 
 
@@ -225,6 +226,7 @@ class Scene:
             self.noted_at = 0               # lines when the notes were last written
             self.lines = 0
             self.pauses = 0                 # quiet moments in a row
+            self.own_last = False           # the last new subject was something of her own
             self.moved = False              # a new subject was brought up at least once
 
     # ---- a session ("let them talk") ----
@@ -591,8 +593,18 @@ _GRIM = re.compile(r"\b(kill\w*|dead|death\w*|die[sd]?|shoot\w*|shot|war|attack\
 
 
 def new_topic(speaker: str, scene: Scene, host: str, other: str) -> Move:
-    """A subject she hasn't used: something she read, a headline, a loose end, or a subject and an angle."""
+    """Where she takes it next: something of her own first (a loose end, a plan, what she's curious about, a view that hasn't
+    come up in days), else something she read, a headline, or a subject from the list she hasn't used."""
     used, r = _used(), random.random()
+    if not scene.own_last:                          # every other time: a talk made only of old business has nothing new in it
+        from modules import inner_life
+        mine = inner_life.wants(_reg.persona_of(speaker), 1)
+        if mine:
+            scene.own_last = True
+            inner_life.used([mine[0]["id"]])
+            return Move(speaker, "topic", inner_life.bring_up(mine[0], other, host), target=other, turn=rm.REPLY,
+                        topic=mine[0]["about"], own=mine[0])
+    scene.own_last = False
     if r < 0.25:
         note = _from_notes(_reg.persona_of(speaker))
         if note:
