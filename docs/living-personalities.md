@@ -96,12 +96,9 @@ get to. What is kept also counts as something she may say happened between them,
 ## Hard news
 
 In Duo, after your message the talking model rates it from 0 (not at all) to 3 (something terrible): how much is something in your
-own life hurting you? It sees your message before it too. It is asked for a message of three words or more that mentions a person
-or a word like "hospital", or while the talk is already careful, with a short-prompt model, while the first answer is being
-spoken. 2 and up makes the talk careful (`director.Scene.felt`): no new subject and no game news, and nothing is kept from
-around that message. They say one thing each and then wait up to ten minutes for you. 0 or 1 means you've moved on. If the
-call fails, the word list still works. One plain message after hard news still belongs to it, unless it says you're moving on
-("ok back to", "enough of that"); the second one ends it.
+own life hurting you? It sees your message before it too. It is asked for every message of three words or more, except questions
+that mention nobody, with a short-prompt model, while the first answer is being spoken. 2 and up makes the talk careful (`director.Scene.felt`): no new subject and no game news, and nothing is kept from
+around that message. They say one thing each and then wait up to ten minutes for you. If the call fails, the word list still works.
 
 The first version asked for one word, CARE or CHAT. It looked right on single messages (40 of 40 caught, 3 of 40 false), and in the
 unseen conversations it took a cloud game and a free weekend for heartbreak: they comforted somebody who was fine, and v1.10.3 had
@@ -110,7 +107,7 @@ more bad lines than v1.10.2. The rating, on messages used while writing it: 43 o
 
 While that mood lasts, each message of yours gets one more small question: is this still about the hard news, or something else? The question
 carries the news itself, because "slept on the sofa" says nothing about a divorce by itself. The mood ends when you change the subject or ask for
-something normal, or after two hours without a word from you.
+something normal ("ok back to", "enough of that"), or after two hours without a word about it.
 
 ### Seeing and changing it
 
