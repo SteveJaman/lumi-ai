@@ -419,9 +419,36 @@ def test_only_the_remark_is_said(table):  # noqa: F811
     assert say("You're just dragging your king around! Rb8+") == "You're just dragging your king around!"
     assert say("You're getting bold. I'll take board 8, square 4.") == "You're getting bold."
     assert say("I have to decide whether to take the penalty.") == "" and say("NONE") == ""
+    assert say("-\n\nBoard 4 is a good pivot point since I already have a presence there.") == ""
+    assert say("Hope you're happy with that! *I look down at the four cards I had to take.") == "Hope you're happy with that!"
+    assert say("I was *so* close!") == "I was *so* close!"
     assert say("I'll take that as a yes!") and say("I have to admit, that was good.")
 
 
 def test_defusal_tell_me():
     g, s = at_table("defusal")
     assert g.read("TELL me the metal of each key", g.view(s, 1), 1)["text"] == "the metal of each key"
+
+
+def test_defusal_says_who_has_to_answer():
+    g, s = at_table("defusal")
+    lock = next(x for x in g.view(s, 0)["locks"] if x["kind"] not in ("pictures", "garden"))
+    s["msgs"] = [{"seat": 0, "text": lock["say"], "acts": 0}]
+    assert "TELL them the setting itself" in g.brief(g.view(s, 1), 1)
+    s["msgs"].append({"seat": 1, "text": f"{lock['name']}: which sign is it?", "acts": 0})
+    assert "the guide asks you" in g.brief(g.view(s, 0), 0)
+
+
+def test_defusal_the_same_wrong_setting_costs_nothing():
+    from modules.gameroom.games import _defusal_locks as L
+    import random
+    g, s = at_table("defusal")
+    i, lock = next((i, x) for i, x in enumerate(s["locks"]) if x["kind"] not in ("pictures", "garden", "ribbons"))
+    right = L.solve(lock["kind"], s["book"][lock["kind"]], lock["seen"])
+    wrong = {"dials": [[1, 1, 1], [2, 2, 2]], "levers": [["up"] * 3, ["down"] * 3]}.get(lock["kind"], [1, 2])
+    x = next(w for w in wrong if w != right)
+    g.play(s, 0, {"type": "do", "lock": i, "set": x}, random.Random(1), 0)
+    assert s["mistakes"] == 1
+    with pytest.raises(Illegal):
+        g.play(s, 0, {"type": "do", "lock": i, "set": x}, random.Random(1), 0)
+    assert s["mistakes"] == 1

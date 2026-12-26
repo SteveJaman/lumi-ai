@@ -144,6 +144,9 @@ class Defusal(Game):
     def _set(self, s, i, x, rng, now):
         lock = s["locks"][i]
         kind, seen, name = lock["kind"], lock["seen"], L.NAMES[lock["kind"]].lower()
+        same = " ".join(map(str, x)) if isinstance(x, list) else str(x)
+        if kind not in ("pictures", "garden") and same in lock["tried"]:      # what was wrong stays wrong there, so it costs nothing to hear it
+            raise Illegal(f"{same.capitalize()} was wrong for the {name} already. It needs another setting.")
         s["n"] += 1
         if kind == "pictures" and x in ("next", "again"):
             if x == "again":
@@ -163,7 +166,7 @@ class Defusal(Game):
             return [event("step", f"The snail goes {', '.join(x)}. It likes that.", 0, to=[0], lock=i)]
         if x == L.solve(kind, s["book"][kind], seen):
             return self._opened(s, i, now)
-        return self._wrong(s, i, " ".join(map(str, x)) if isinstance(x, list) else str(x), rng)
+        return self._wrong(s, i, same, rng)
 
     def _opened(self, s, i, now):
         lock = s["locks"][i]
@@ -242,7 +245,9 @@ class Defusal(Game):
                 if x["open"]:
                     continue
                 told = self._told(view, x)
-                state = "you haven't described it yet" if not told["said"] else f"the guide answered: \u201c{told['answers'][-1]}\u201d If that's the setting, DO it now, talking takes time" if told["answers"] else "you've described it, no answer yet"
+                last = told["answers"][-1] if told["answers"] else ""
+                state = "you haven't described it yet" if not told["said"] else f"the guide asks you: \u201c{last}\u201d Answer it with TELL, from what you see here; you don't have the rules" \
+                    if last.rstrip().endswith("?") else f"the guide answered: \u201c{told['answers'][-1]}\u201d If that's the setting, DO it now, talking takes time" if told["answers"] else "you've described it, no answer yet"
                 out.append(f"{x['say']} It takes {L.SETS[x['kind']]}." + (f" Wrong so far: {'; '.join(x['tried'])}." if x["tried"] else "") + f" ({state})")
                 if x["kind"] == "pictures":
                     out[-1] += " A picture is gone once you turn on, so tell each one first. Told NEXT, NEXT, 5? Then DO picture box NEXT, and the rest one at a time."
@@ -255,6 +260,9 @@ class Defusal(Game):
         if kind in view["pages"]:
             out.append(f"Your page about the {L.NAMES[kind].lower()}: " + L.brief_page(kind, view["pages"][kind]["rules"]))
             out.append(f"To use it you need to know {L.NEEDS[kind]}.")
+            told = next((m["text"] for m in reversed(view["msgs"]) if m["seat"] == 0 and L.understand(kind, m["text"])), "")
+            if told:
+                out.append(f"The operator has told you: \u201c{told}\u201d If that's all you need, don't ask again: go through your page with it and TELL them the setting itself. Only you can work it out.")
         elif kind:
             out.append(f"They're talking about the {L.NAMES[kind].lower()}, and that page is in the other guide's half.")
         else:

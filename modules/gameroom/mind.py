@@ -91,16 +91,19 @@ def fields(text: str) -> Dict[str, str]:
 
 # her move or her thinking instead of a remark: "I'll play board 7, square 9", "I have to decide whether to take it", "Rb8+"
 _ASIDE = re.compile(r"^(?:(?:so |okay,? |now )?i(?:'ll|'m going to|'m gonna| will) (?:play|take|go with|shoot|bid|move|touch) (?:at )?(?:board|square|cell|[a-j]\d|the \w+ (?:to|on))\b"
-                    r"|i (?:have|need) to (?:decide|be careful|focus|block|check|figure)\b|(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?[.!]?$)", re.I)
+                    r"|i (?:have|need) to (?:decide|be careful|focus|block|check|figure|keep my options)\b|(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?[.!]?$)", re.I)
 _ENDED = re.compile(r"\b(?:i (?:won|win|lost|beat you)|you (?:won|lost|win)|game over|good game|gg|we (?:won|lost)|that's (?:the )?(?:game|match))\b", re.I)
 
 
 def spoken(line: str, who: str, match, seat: Optional[int], view: Dict[str, Any], ends: bool = False, also: Any = ()) -> str:
     """The remark as it may be said, or "" for none: one or two sentences, nothing secret, nothing untrue about the match, not what she just said."""
     from modules.speech_filter import strip_slurs
+    if re.match(r"\s*[-\u2013\u2014]+\s*(?:\n|$)", line or ""):
+        return ""                                                          # a dash is her saying nothing; what comes under it is thinking
     line = " ".join((line or "").split()).strip("\"\u201c\u201d ")
     line = re.sub(rf"^(?:{'|'.join(NAMES.values())})\s*:\s*", "", line)
     line = re.sub(r"\s+-+\s+(?:I need to|I'll|I should|I have to|I must|My plan|Next)\b.*$", "", line)      # her note to herself behind the remark
+    line = re.sub(r"(?<=[.!?])\s*\*[A-Za-z][^*]*\*?$", "", line)               # "Yeah, well! *I look down at my cards": that's acted, not said
     line = re.sub(r"^[\s\-\u2013>*\"]+|[\s\-\u2013>*\"]+$", "", line)
     if re.sub(r"[\u201c\u201d]", '"', line).count('"') % 2:
         line = re.split(r'(?<=[.!?,])["\u201d]', line)[0]                 # the remark was in quotes and she went on thinking behind it
@@ -144,7 +147,7 @@ def _sitting(match, seat: Optional[int], who: str) -> str:
         else:
             s.append((f"With you: {', '.join(mine)}. " if mine else "") + f"Against you: {', '.join(foes)}.")
         if match.seats[seat].get("mode") == "assist":
-            s.append(f"You may consult {match.game.assist}, and everybody knows it. The decision is yours.")
+            s.append(f"You may consult {match.game.assist}, and everybody knows it. Its list starts with what it thinks is best; it thinks every move that isn't on it is worse. The decision is yours.")
     other = "Lux" if who == "lumi" else "Lumi"
     if other in names:
         s.append(f"{other} is your sister.")
