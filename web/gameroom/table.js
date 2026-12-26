@@ -98,6 +98,10 @@ const kept = (key) => { try { return localStorage.getItem(key) === '1'; } catch 
 const keep = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* fine */ } };
 
 const HOW = { helped: 'with the engine', fumble: 'at random', lent: 'moved by the computer' };
+const ICONS = {
+  chat: 'M4 5h16v11H10l-4.500 4v-4H4z', nochat: 'M4 5h16v11H10l-4.500 4v-4H4zM3 3l18 18', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  sound: 'M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', mute: 'M4 10v4h3.500l4.500 4V6L7.500 10zM16 9.500l5 5M21 9.500l-5 5', back: 'M15 5l-7 7 7 7',
+};
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** door: { get(since) -> Promise<match>, post(body) -> Promise<match>, guest, game(id) -> library entry, leave(), open(matchId) } */
@@ -144,7 +148,11 @@ export function mountTable(root, door) {
   }
   show('talk');
   const aside = () => wrap.classList.toggle('alone', kept('lumi-gameroom-alone')); aside();
-  const full = () => { const b = top.querySelector('.gr-full'); if (b) b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; };
+  const icon = (name, label, on, cls = '') => { const b = button(`btn btn-sm btn-ghost gr-icon ${cls}`, '', on); paint(b, name, label); return b; };
+  const paint = (b, name, label) => { b.replaceChildren(svg(`<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`)); b.setAttribute('aria-label', label); b.title = label; };
+  const chatIcon = (b) => (kept('lumi-gameroom-alone') ? paint(b, 'nochat', 'Show chat') : paint(b, 'chat', 'Hide chat'));
+  const soundIcon = (b) => (mute.on ? paint(b, 'mute', 'Turn the sound on') : paint(b, 'sound', 'Turn the sound off'));
+  const full = () => { const b = top.querySelector('.gr-full'); if (b) document.fullscreenElement ? paint(b, 'small', 'Leave full screen') : paint(b, 'full', 'Full screen'); };
   document.addEventListener('fullscreenchange', full);
 
   const tell = (text, bad) => {
@@ -170,15 +178,16 @@ export function mountTable(root, door) {
     seats.replaceChildren(...d.seats.map((s, i) => {
       const li = el('li', 'gr-seat'); li.style.setProperty('--seat', `var(--seat-${i})`);
       if (d.turn.includes(i) && d.status === 'playing') { li.classList.add('turn'); li.setAttribute('aria-current', 'true'); }
-      if (d.status === 'over' && d.result.winners.includes(i)) li.classList.add('won');
+      const won = d.status === 'over' && d.result.winners.includes(i); if (won) li.classList.add('won');
       const text = el('div'); text.append(el('b', '', s.name + (i === d.seat && s.kind !== 'human' ? ' (you)' : '')));
       const bits = [];
       if (new Set(d.seats.map((x) => x.team)).size < d.seats.length && !d.coop) bits.push(`Team ${s.team + 1}`);
-      if (s.kind === 'bot') bits.push(`computer, ${s.level}`); if (s.mode === 'assist') bits.push('uses the engine'); if (s.kind === 'guest') bits.push('guest');
+      if (s.kind === 'bot') bits.push(`computer, ${s.level}`); if (s.kind === 'sister') bits.push({ pro: 'game brain', assist: 'uses the engine' }[s.mode] || 'thinks for herself'); if (s.kind === 'guest') bits.push('guest');
       if (i === d.seat) bits.push('you');
       if (d.busy === s.who && s.kind === 'sister') bits.splice(0, bits.length, d.waking ? 'waking up…' : 'thinking…');
       if (bits.length) text.append(el('small', '', bits.join(', ')));
-      li.append(face(s, mood(i), 46), text);
+      li.append(face(s, mood(i), 46), text); if (s.mode === 'pro') li.title = `A program that only plays ${door.game(d.game)?.name || 'this game'} picks her moves. What she says is her own.`;
+      if (won && !d.coop) li.append(el('span', 'gr-won', 'Won'));
       if (d.host && s.kind === 'open') li.append(button('btn btn-sm', 'Add a computer', () => post({ do: 'sit', seat: i, who: { who: 'bot', level: 'medium' } })));
       return li;
     }), ...d.watching.filter((w) => !d.seats.some((s) => s.who === w)).map((w) => {
@@ -188,6 +197,7 @@ export function mountTable(root, door) {
   }
 
   function drawTop() {
+    wrap.dataset.game = d.game;
     const g = door.game(d.game) || { name: d.game }; const acts = el('div', 'gr-acts');
     const mine = d.seat != null || d.host;
     if (d.peeks) {
@@ -205,10 +215,10 @@ export function mountTable(root, door) {
       if (d.host) acts.append(button('btn btn-sm', 'Invite', invite));
       if (d.seat != null || d.host) acts.append(button('btn btn-sm btn-danger', d.seat != null ? 'Leave' : 'Stop', leave));
     }
-    const chat = button('btn btn-sm btn-ghost gr-chat', kept('lumi-gameroom-alone') ? 'Show chat' : 'Hide chat', () => { keep('lumi-gameroom-alone', !kept('lumi-gameroom-alone')); aside(); chat.textContent = kept('lumi-gameroom-alone') ? 'Show chat' : 'Hide chat'; }); acts.append(chat);
-    if (document.fullscreenEnabled) acts.append(button('btn btn-sm btn-ghost gr-full', document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => tell('Your browser didn’t allow full screen.', true)); }));
-    const snd = button('btn btn-sm btn-ghost', mute.on ? 'Sound off' : 'Sound on', () => { mute.on = !mute.on; snd.textContent = mute.on ? 'Sound off' : 'Sound on'; snd.setAttribute('aria-pressed', String(!mute.on)); }); acts.append(snd);
-    const head = el('div', 'gr-title'); if (!door.guest) head.append(button('btn btn-sm btn-ghost gr-back', 'Game Room', () => door.leave()));
+    const tools = el('div', 'gr-tools'), chat = icon('chat', '', () => { keep('lumi-gameroom-alone', !kept('lumi-gameroom-alone')); aside(); chatIcon(chat); }, 'gr-chat'); chatIcon(chat); tools.append(chat);
+    if (document.fullscreenEnabled) tools.append(icon(document.fullscreenElement ? 'small' : 'full', document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => tell('Your browser didn’t allow full screen.', true)); }, 'gr-full'));
+    const snd = icon('sound', '', () => { mute.on = !mute.on; soundIcon(snd); }); soundIcon(snd); tools.append(snd); acts.append(tools);
+    const head = el('div', 'gr-title'); if (!door.guest) head.append(icon('back', 'Back to the Game Room', () => door.leave(), 'gr-back'));
     head.append(el('h2', '', g.name)); top.replaceChildren(head, seats, acts);
     rules.replaceChildren(el('p', '', g.rules || ''), ...(g.spoken ? [el('p', 'dim', `You can say a move too: “${g.spoken}”.`)] : []),
       ...(g.options || []).map((o) => el('p', 'dim', `${o.label}: ${(o.choices.find((c) => c[0] === d.opts[o.key]) || ['', ''])[1]}`)));
@@ -239,7 +249,8 @@ export function mountTable(root, door) {
     else if (n === 'waiting') note.append(el('b', '', 'Waiting for a player.'), el('span', '', d.host ? 'Invite somebody, or give the free seat to a computer.' : 'The match starts when every seat is taken.'));
     else if (n === 'stopped') note.append(el('b', '', 'Stopped.'), el('span', '', 'This one doesn’t count.'));
     else if (n === 'over') { note.classList.add('over'); note.append(el('b', '', [...d.lines].reverse().find((x) => x.end)?.text || 'Over.'));
-      const f = Object.entries(d.result.feats || {}).flatMap(([i, a]) => a.map((x) => `${d.seats[i].name}: ${x}`)); if (f.length) note.append(el('span', '', f.join(', '))); }
+      const got = Object.entries(d.result.feats || {}).filter(([, a]) => a.length), alone = got.length === 1 && d.result.winners.length === 1 && d.result.winners[0] === Number(got[0][0]);
+      for (const [i, a] of got) { const p = el('span', 'gr-got', alone ? '' : `${d.seats[i].name} `); for (const x of a) p.append(el('i', '', x)); note.append(p); } }
     note.hidden = !note.childElementCount;
   }
   function near(box) { return box.scrollHeight - box.scrollTop - box.clientHeight < 60; }

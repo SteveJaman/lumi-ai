@@ -129,8 +129,8 @@ def outcome(m: Dict[str, Any], seat: int) -> str:
 
 
 def own(seat: Dict[str, Any]) -> bool:
-    """Played by herself from start to end: no engine's advice, no move made for her."""
-    return seat.get("mode") != "assist" and not seat.get("lent")
+    """Played by herself from start to end: no game brain, no engine's advice, no move made for her."""
+    return seat.get("mode") not in ("assist", "pro") and not seat.get("lent")
 
 
 def human_id(pid: str) -> bool:
@@ -138,13 +138,14 @@ def human_id(pid: str) -> bool:
 
 
 def table(rows: Optional[List[Dict[str, Any]]] = None, game: str = "") -> List[Dict[str, Any]]:
-    """The leaderboard: one row per player. A sister with an engine's help is counted apart from her own play."""
+    """The leaderboard: one row per player. A sister's game brain, and a sister with an engine's help, are counted apart from her own play."""
     rows = finished(game) if rows is None else rows
     who: Dict[str, Dict[str, Any]] = {}
     for m in reversed(rows):                                    # oldest first, for the streaks
         for i, x in enumerate(m["seats"]):
-            key = x["pid"] + ("" if own(x) else "+")
-            p = who.setdefault(key, {"pid": x["pid"], "name": x["name"], "kind": x["kind"], "assisted": not own(x), "won": 0, "lost": 0,
+            pro = x.get("mode") == "pro"
+            key = x["pid"] + ("" if own(x) else "*" if pro else "+")
+            p = who.setdefault(key, {"pid": x["pid"], "name": x["name"], "kind": x["kind"], "assisted": not own(x) and not pro, "brain": pro, "won": 0, "lost": 0,
                                      "drew": 0, "streak": 0, "best": 0, "games": defaultdict(lambda: [0, 0, 0])})
             p["name"] = x["name"]
             o = outcome(m, i)

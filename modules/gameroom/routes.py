@@ -56,7 +56,7 @@ def look(m: Match, pid: str, host: bool = False) -> Dict[str, Any]:
 
 def library() -> list:
     return [{"id": g.id, "name": g.name, "blurb": g.blurb, "category": g.category, "rules": g.rules, "seats": list(g.seats), "teams": list(g.team_sizes),
-             "needs_teams": g.needs_teams, "coop": g.coop, "levels": list(g.levels), "assist": g.assist, "hidden": g.hidden, "spoken": g.spoken,
+             "needs_teams": g.needs_teams, "coop": g.coop, "levels": list(g.levels), "assist": g.assist, "brain": g.brain, "together": {} if g.coop else {o.key: [c[0] for c in o.choices if g.is_coop({**{y.key: y.default for y in g.options}, o.key: c[0]})] for o in g.options}, "hidden": g.hidden, "spoken": g.spoken,
              "options": [{"key": o.key, "label": o.label, "choices": [list(c) for c in o.choices], "default": o.default} for o in g.options]}
             for g in core.games().values()]
 
@@ -317,7 +317,7 @@ def do(room: Room, who: Dict[str, str], local: bool, body: Dict[str, Any]) -> Di
     elif what == "sit":                                                       # fill a free seat, or hand one to a computer
         i = core.whole(body.get("seat"), 0, len(m.seats) - 1, "seat")
         spec = body.get("who")
-        new = room.seat(spec, who, m.seats, m.game)
+        new = room.seat(spec, who, m.seats, m.game, m.opts)
         m.sit(i, new, only=("open", "guest") if new["kind"] == "bot" else ("open",))      # nobody slips into a hand somebody has seen or played
     elif what == "reveal":
         only_here()

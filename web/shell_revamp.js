@@ -213,7 +213,8 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
     }
   }
   if (row.childElementCount) {
-    scroll.prepend(row);
+    const room = scroll.querySelector(':scope > #game-room');      // the games come first, these after them
+    if (room) room.after(row); else scroll.prepend(row);
     if (extra) row.after(extra);
   }
 }

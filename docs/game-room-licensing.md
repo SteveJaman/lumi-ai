@@ -23,7 +23,7 @@ Night Ferry. You can say "Wordle" to Lumi and she'll understand; the page doesn'
 ## Optional: Stockfish
 
 If you have Stockfish installed yourself (on PATH, or `LUMI_STOCKFISH` set to its file), chess offers a fourth, "master" level.
-Lumi starts it as a separate program and talks to it over UCI. It isn't bundled, downloaded or linked.
+Lumi starts it as a separate program and talks to it over UCI. It isn't bundled, downloaded or linked. When it's there, the sisters' game brain uses it for chess too.
 
 ## Looked at and not used
 

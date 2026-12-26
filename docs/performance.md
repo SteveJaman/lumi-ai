@@ -32,6 +32,11 @@ Resident memory counts pages shared between processes once per process, so the t
 - **One maths thread** (`OPENBLAS_NUM_THREADS=1` in `main.py`): each extra thread reserved about 30 MB per library.
 - **The desktop pet bobs in 8 steps** (`island/src/pet.css`) instead of being redrawn 144 times a second for a
   6-pixel movement: 9.0% of the GPU before, 1.1% after, in a test page.
+- **The card is never left overfull** (`Governor.make_room`, `no_room_for`). With almost no graphics memory left, Windows
+  moves the model in and out of normal memory all the time (measured: 11 GB/s, a reply still unfinished after 180 seconds
+  instead of about 2). Under 0.35 GB free for two looks, the routing and embedding models leave, also during a reply; if
+  neither is there, the big one is loaded again with a tenth of its layers on the processor. A model that wouldn't fit
+  next to what other programs hold is loaded that way from the start.
 - **Resource governor** (`modules/resource_governor.py`). A full-screen app in front for about 10 seconds, or 15
   minutes without input, takes Lumi's idle models off the graphics card. Replies still work in a game; their model
   leaves after 30 s. The routing model comes back when you do, if there is room. It never touches a model that is

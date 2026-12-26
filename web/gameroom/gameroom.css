@@ -31,7 +31,20 @@ html[data-theme="dark"] :is(.gr, .gr-table) { --seat-0:#6fdcc9; --seat-1:#ff8aa6
 .gr-ask { position:absolute; inset:0; margin:auto; z-index:6; width:min(420px, calc(100% - 24px)); height:max-content; display:grid; gap:12px; padding:20px; border-radius:16px; background:var(--bg-elev); border:1px solid var(--border-hi); box-shadow:var(--sh-3); } .gr-ask p { margin:0; font-size:14.5px; line-height:1.5; }
 .gr-table.lost::before { content:'Connection lost. Trying again…'; grid-column:1 / -1; padding:8px 14px; border-radius:10px; background:var(--warn-bg); color:var(--warn-text); font-size:14px; }
 .gr-table button:focus-visible, .gr button:focus-visible, .gr-table :is(input, select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-@media (min-width:981px) { .gr-seats:not(.many) { flex-wrap:nowrap; } .gr-seats:not(.many) .gr-seat { flex:0 1 210px; } .gr-seat .gr-face { margin-block:-3px; } }
+.gr-tools { display:flex; gap:2px; } .gr-icon { width:38px; min-width:38px; height:38px; padding:0 !important; display:inline-grid; place-items:center; border-radius:10px; }
+.gr-won { margin-left:auto; padding:2px 9px; border-radius:99px; font-size:12.5px; font-weight:650; background:color-mix(in srgb, var(--seat) 26%, transparent); color:var(--text); }
+.gr-got { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--text-dim); font-size:13.5px; } .gr-got i { font-style:normal; padding:2px 9px; border-radius:99px; border:1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); color:var(--text); }
+/* a match is one panel in the middle of the window: names on top, the board, and the talk beside it. As wide as this game needs, so nothing drifts apart */
+@media (min-width:981px) {
+  .gr-table { --wide:188vh; box-sizing:border-box; width:min(100%, var(--wide)); margin-inline:auto; gap:0; grid-template-columns:minmax(0, 1fr) clamp(290px, 23%, 480px); border-radius:20px; background:var(--bg-elev); border:1px solid var(--border); overflow:hidden; box-shadow:var(--sh-2); }
+  .gr-table:is([data-game="chess"], [data-game="ultimate"]) { --wide:166vh; } .gr-table:is([data-game="mystery"], [data-game="social"], [data-game="defusal"]) { --wide:100%; } .gr-table.alone { --wide:150vh; } .gr-table.alone:is([data-game="chess"], [data-game="ultimate"]) { --wide:128vh; }
+  .gr-top { flex-wrap:nowrap; padding:9px 14px 9px 10px; border-bottom:1px solid var(--border); } .gr-title { gap:6px; } .gr-title h2 { font-size:19px; white-space:nowrap; } .gr-acts { flex-wrap:nowrap; justify-content:flex-end; } .gr-acts .btn { white-space:nowrap; }
+  .gr-table:has(.gr-seats.many) .gr-top { flex-wrap:wrap; justify-content:flex-start; } .gr-table:has(.gr-seats.many) .gr-acts { margin-left:auto; }
+  .gr-seats { justify-content:center; gap:4px; } .gr-seats:not(.many) { flex-wrap:nowrap; } .gr-seats:not(.many) .gr-seat { flex:0 1 auto; max-width:300px; } .gr-seat small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .gr-seat { padding:4px 14px 4px 6px; border-color:transparent; background:transparent; box-shadow:none; } .gr-seat .gr-face { margin-block:-2px; }
+  .gr-seat.turn { box-shadow:inset 0 -3px 0 var(--seat); background:color-mix(in srgb, var(--seat) 14%, transparent); border-color:transparent; } .gr-seat.won { outline:0; background:color-mix(in srgb, var(--seat) 10%, transparent); }
+  .gr-main { padding:14px 16px; gap:10px; } .gr-note { align-self:center; padding:7px 16px; border-radius:99px; } .gr-note.over { font-size:14.5px; align-items:center; }
+  .gr-side { padding:12px 14px 14px; background:color-mix(in srgb, var(--bg-inset) 55%, transparent); }
+}
 @media (max-width:980px) {
   .gr-seats { order:3; flex-basis:100%; } .gr-table.alone .gr-side { display:flex; } .gr-acts .gr-chat { display:none !important; }
   .gr-table { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto; height:auto; } .gr-main { overflow:visible; }
@@ -43,3 +56,9 @@ html[data-theme="dark"] :is(.gr, .gr-table) { --seat-0:#6fdcc9; --seat-1:#ff8aa6
   .gr-seats { gap:6px; } .gr-seat { flex:1 1 calc(50% - 6px); padding:4px 10px 4px 6px; gap:7px; border-radius:11px; } .gr-seat .gr-face { width:32px !important; height:32px !important; } .gr-seat b { font-size:13.5px; } .gr-seat small { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
 @media (prefers-reduced-motion: no-preference) { .gr-seat { transition:background .2s, border-color .2s; } }
+/* solid ground under text: the themes paint a picture behind the page */
+.gr-tables { grid-template-columns:repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap:10px; } .gr-tables .gr-live, .gr-tables .gr-live:last-child { padding:10px 12px; border:1px solid var(--border); border-radius:14px; background:var(--bg-elev); } .gr-tables small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gr-pagetabs { width:max-content; max-width:100%; box-sizing:border-box; padding:4px; border-radius:13px; background:var(--bg-elev); border:1px solid var(--border); }
+.gr-host:not(.at-shelf, .at-world, .at-table) .gr-body { box-sizing:border-box; margin-top:12px; padding:clamp(14px, 2vw, 26px); border-radius:18px; background:var(--bg-elev); border:1px solid var(--border); }
+.gr-host:not(.at-shelf, .at-world, .at-table) .gr-setseats li { background:var(--bg-inset); } .gr-setseats .select + .select { flex-basis:310px; } .gr-chip { background:var(--bg-elev); }
+.gr-host > .gr + .shell-launch { margin-top:34px; }

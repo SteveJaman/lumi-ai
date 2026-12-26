@@ -165,6 +165,8 @@ def _sitting(match, seat: Optional[int], who: str) -> str:
             s.append((f"With you: {', '.join(mine)}. " if mine else "") + f"Against you: {', '.join(foes)}.")
         if match.seats[seat].get("mode") == "assist":
             s.append(f"You may consult {match.game.assist}, and everybody knows it. Its list starts with what it thinks is best; it thinks every move that isn't on it is worse. The decision is yours.")
+        if match.seats[seat].get("mode") == "pro":
+            s.append("Your moves come from your game brain, the part of you that only plays this game, and it's very good. Everybody knows it. You do the talking: you don't have to explain the moves, and you don't make up reasons for them.")
     other = "Lux" if who == "lumi" else "Lumi"
     if other in names:
         s.append(f"{other} is your sister.")

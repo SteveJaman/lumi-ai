@@ -50,7 +50,8 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
       const a = lobby.asked, b = el('section', 'gr-asked'), t = el('div'); t.append(el('b', '', `${a.who === 'lux' ? 'Lux' : 'Lumi'} wants to play ${game(a.game)?.name}`), el('p', '', a.line));
       b.append(face({ who: a.who }, 'talk', 64), t, button('btn btn-primary', 'Play', () => run({ do: 'asked', yes: true }, (r) => r.id && open(r.id))), button('btn', 'Not now', () => run({ do: 'asked', yes: false }))); box.append(b);
     }
-    if (lobby.live.length) { const ul = el('ul', 'gr-lives'); ul.append(...lobby.live.map(liveRow)); box.append(el('h3', '', lobby.live.length > 1 ? 'Tables' : 'On the table'), ul); }
+    if (lobby.live.length) { const ul = el('ul', 'gr-lives gr-tables'); const all = S.tables || lobby.live.length <= 6; ul.append(...(all ? lobby.live : lobby.live.slice(0, 6)).map(liveRow)); box.append(el('h3', '', lobby.live.length > 1 ? 'Tables' : 'On the table'), ul);
+      if (!all) { const more = button('btn btn-sm btn-ghost', `Show all ${lobby.live.length} tables`, () => { S.tables = true; draw(); }); more.style.justifySelf = 'start'; box.append(more); } }
     if (!lobby.live.length && !lobby.asked) { const h = el('section', 'gr-hello'), i = el('img'), t = el('div'); i.src = '/web/art/hero-duo.webp'; i.alt = 'Lumi and Lux'; i.onerror = () => i.remove(); t.append(el('h3', '', 'What are we playing?'), el('p', '', 'Pick a game, or just say it: “Lux, play chess with me.”')); h.append(t, i); box.append(h); }
     const cats = ['All', ...new Set(lobby.games.map((g) => g.category))], bar = el('div', 'gr-cats'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Kind of game');
     if (!cats.includes(S.category)) S.category = 'All';
@@ -73,8 +74,10 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     const g = setup.game, base = { lumi: ['me', 'lumi'], lux: ['me', 'lux'], both: ['me', 'lumi', 'lux'], sisters: ['lumi', 'lux'], bot: ['me', 'medium'], solo: ['me'] }[kind] || ['me', 'lumi'];
     const seats = base.slice(0, Math.max(g.seats[1], 1)); while (seats.length < g.seats[0]) seats.push('medium');
     if (g.needs_teams && seats.length % 2) seats.push('medium');
-    setup.kind = kind; setup.seats = seats.map((w, i) => ({ who: w, mode: 'own', team: g.needs_teams ? i % 2 : i })); setup.teams = g.needs_teams; setup.opts ||= Object.fromEntries(g.options.map((o) => [o.key, o.default]));
+    setup.kind = kind; setup.seats = seats.map((w, i) => ({ who: w, mode: '', team: g.needs_teams ? i % 2 : i })); setup.teams = g.needs_teams; setup.opts ||= Object.fromEntries(g.options.map((o) => [o.key, o.default]));
   }
+  /* how a sister plays when you don't pick: the same rule as Room.usual */
+  const usual = () => { const g = setup.game; return g.brain && lobby.settings.skill === 'pro' && !Object.entries(g.together || {}).some(([k, v]) => v.includes(setup.opts[k])) ? 'pro' : 'own'; };
   function drawSetup(box) {
     const g = setup.game, s = setup, head = el('div', 'gr-sethead'), t = el('div'); const how = el('details'); how.append(el('summary', '', 'How it’s played'), el('p', 'dim', g.rules)); t.append(el('h3', '', g.name), el('p', 'dim', g.blurb), how); head.append(svg(art(g.id)), t);
     box.append(button('btn btn-sm btn-ghost gr-back', 'All games', () => { setup = null; draw(); }), head);
@@ -88,11 +91,11 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
       const who = el('select', 'select'); who.setAttribute('aria-label', `Player ${i + 1}`);
       for (const [v, label] of WHO) { if (v === 'open' && !lobby.host) continue; const taken = ['me', 'lumi', 'lux'].includes(v) && s.seats.some((y, j) => j !== i && y.who === v); if (taken || (['easy', 'medium', 'hard'].includes(v) && !g.levels.includes(v))) continue; const o = el('option', '', label); o.value = v; who.append(o); }
       if (g.levels.includes('master')) { const o = el('option', '', 'Computer, master (Stockfish)'); o.value = 'master'; who.append(o); }
-      who.value = x.who; who.addEventListener('change', () => { x.who = who.value; x.mode = 'own'; s.kind = ''; draw(); });
+      who.value = x.who; who.addEventListener('change', () => { x.who = who.value; x.mode = ''; s.kind = ''; draw(); });
       li.append(face({ who: x.who, kind: ['lumi', 'lux'].includes(x.who) ? 'sister' : x.who === 'me' ? 'human' : x.who === 'open' ? 'open' : 'bot', name: 'You', level: x.who }, 'calm', 44), who);
-      if (g.assist && ['lumi', 'lux'].includes(x.who)) {
-        const m = el('select', 'select'); m.setAttribute('aria-label', 'How she plays'); for (const [v, l] of [['own', 'Thinks for herself'], ['assist', `Consults ${g.assist}`]]) { const o = el('option', '', l); o.value = v; m.append(o); }
-        m.value = x.mode; m.addEventListener('change', () => { x.mode = m.value; }); li.append(m);
+      if ((g.assist || g.brain) && ['lumi', 'lux'].includes(x.who)) {
+        const m = el('select', 'select'); m.setAttribute('aria-label', 'How she plays'); for (const [v, l] of [...(g.brain ? [['pro', 'Plays to win, with her game brain']] : []), ['own', 'Thinks for herself'], ...(g.assist ? [['assist', `Consults ${g.assist}`]] : [])]) { const o = el('option', '', l); o.value = v; m.append(o); }
+        m.value = x.mode || usual(); m.addEventListener('change', () => { x.mode = m.value; }); li.append(m);
       }
       if (s.teams) { const tm = el('select', 'select'); tm.setAttribute('aria-label', 'Team'); for (const n of [0, 1]) { const o = el('option', '', `Team ${n + 1}`); o.value = n; tm.append(o); } tm.value = x.team % 2; tm.addEventListener('change', () => { x.team = Number(tm.value); }); li.append(tm); }
       if (s.seats.length > g.seats[0]) { const r = button('btn btn-sm btn-ghost', 'Remove', () => { s.seats.splice(i, 1); s.kind = ''; if (!s.teams) s.seats.forEach((y, j) => { y.team = j; }); draw(); }); r.setAttribute('aria-label', `Remove player ${i + 1}`); li.append(r); }
@@ -100,12 +103,12 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     });
     box.append(el('h4', '', 'At the table'), list);
     const row = el('div', 'gr-row');
-    if (s.seats.length < g.seats[1]) row.append(button('btn btn-sm', 'Add a player', () => { const free = ['me', 'lumi', 'lux'].find((w) => !s.seats.some((x) => x.who === w)) || 'medium'; s.seats.push({ who: free, mode: 'own', team: s.teams ? s.seats.length % 2 : s.seats.length }); s.kind = ''; draw(); }));
+    if (s.seats.length < g.seats[1]) row.append(button('btn btn-sm', 'Add a player', () => { const free = ['me', 'lumi', 'lux'].find((w) => !s.seats.some((x) => x.who === w)) || 'medium'; s.seats.push({ who: free, mode: '', team: s.teams ? s.seats.length % 2 : s.seats.length }); s.kind = ''; draw(); }));
     if (!g.needs_teams && g.teams.length && s.seats.length >= 4) { const b = button('gr-chip', 'Play in teams', () => { s.teams = !s.teams; s.seats.forEach((x, i) => { x.team = s.teams ? i % 2 : i; }); draw(); }); b.setAttribute('aria-pressed', String(!!s.teams)); row.append(b); }
     if (row.childElementCount) box.append(row);
     if (g.options.length) {
       const o = el('div', 'gr-opts');
-      for (const x of g.options) { const l = el('label', '', x.label), sel = el('select', 'select'); x.choices.forEach(([, label], i) => { const op = el('option', '', label); op.value = i; sel.append(op); }); sel.value = x.choices.findIndex((c) => c[0] === s.opts[x.key]); sel.addEventListener('change', () => { s.opts[x.key] = x.choices[sel.value][0]; }); l.append(sel); o.append(l); }
+      for (const x of g.options) { const l = el('label', '', x.label), sel = el('select', 'select'); x.choices.forEach(([, label], i) => { const op = el('option', '', label); op.value = i; sel.append(op); }); sel.value = x.choices.findIndex((c) => c[0] === s.opts[x.key]); sel.addEventListener('change', () => { s.opts[x.key] = x.choices[sel.value][0]; draw(); }); l.append(sel); o.append(l); }
       box.append(el('h4', '', 'Rules for this match'), o);
     }
     const in_ = s.seats.map((x) => x.who), out = ['lumi', 'lux'].filter((w) => !in_.includes(w));
@@ -114,7 +117,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
       for (const w of out) { const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!s[`watch_${w}`]; c.addEventListener('change', () => { s[`watch_${w}`] = c.checked; }); l.append(c, w === 'lux' ? 'Lux' : 'Lumi'); f.append(l); }
       box.append(f);
     }
-    const go = button('btn btn-primary gr-go', 'Start the match', () => { go.disabled = true; run({ do: 'start', game: g.id, seats: s.seats.map((x) => (['lumi', 'lux'].includes(x.who) ? { who: x.who, mode: x.mode } : x.who === 'master' ? { who: 'bot', level: 'master' } : seatNow(x.who))),
+    const go = button('btn btn-primary gr-go', 'Start the match', () => { go.disabled = true; run({ do: 'start', game: g.id, seats: s.seats.map((x) => (['lumi', 'lux'].includes(x.who) ? { who: x.who, mode: x.mode || usual() } : x.who === 'master' ? { who: 'bot', level: 'master' } : seatNow(x.who))),
       opts: s.opts, teams: s.teams ? s.seats.map((x) => x.team % 2) : null, watching: out.filter((w) => s[`watch_${w}`]), shuffle: !s.teams && !g.coop, reveal: !in_.includes('me') && !in_.includes('open') }, (m) => { setup = null; open(m.id); }).finally(() => { go.disabled = false; }); });
     box.append(go);
   }
@@ -158,7 +161,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     const sel = el('select', 'select gr-filter'); sel.setAttribute('aria-label', 'Game'); for (const [v, t] of [['', 'All games'], ...lobby.games.map((g) => [g.id, g.name])]) { const o = el('option', '', t); o.value = v; sel.append(o); } sel.value = R.game; sel.addEventListener('change', () => { R.game = sel.value; draw(); }); box.append(sel);
     if (!h.matches.length) { box.append(el('p', 'dim', 'No match has been played to the end here yet.')); return; }
     const wrap = el('div', 'gr-tablewrap'), tb = el('table', 'gr-board'), hr = el('tr'); for (const x of ['Player', 'Points', 'Won', 'Lost', 'Drawn', 'Streak', 'Best']) { const th = el('th', '', x); th.scope = 'col'; hr.append(th); } const thd = el('thead'); thd.append(hr); const body = el('tbody');
-    for (const p of h.table) { const tr = el('tr'), th = el('th'); th.scope = 'row'; const n = el('span', 'gr-who'); n.append(face({ who: p.pid, kind: p.kind, name: p.name, level: p.pid.split(':')[1] }, 'calm', 30), el('span', '', p.name + (p.assisted ? ' (with the engine)' : ''))); th.append(n); tr.append(th, ...[p.points, p.won, p.lost, p.drew, p.streak, p.best].map((x) => el('td', '', x))); body.append(tr); }
+    for (const p of h.table) { const tr = el('tr'), th = el('th'); th.scope = 'row'; const n = el('span', 'gr-who'); n.append(face({ who: p.pid, kind: p.kind, name: p.name, level: p.pid.split(':')[1] }, 'calm', 30), el('span', '', p.name + (p.brain ? ' (game brain)' : p.assisted ? ' (with the engine)' : ''))); th.append(n); tr.append(th, ...[p.points, p.won, p.lost, p.drew, p.streak, p.best].map((x) => el('td', '', x))); body.append(tr); }
     tb.append(thd, body); wrap.append(tb); box.append(el('h3', '', 'Leaderboard'), wrap);
     const all = Object.entries(h.achievements).filter(([, a]) => a.length);
     if (all.length) { box.append(el('h3', '', 'Achievements')); const g = el('div', 'gr-feats'); for (const [pid, a] of all) { const d = el('section'); d.append(el('h4', '', h.table.find((p) => p.pid === pid)?.name || pid)); const ul = el('ul'); a.slice().reverse().forEach((x) => { const li = el('li'); li.append(el('b', '', x.name), el('small', '', `${x.about}, ${ago(x.at)}`)); ul.append(li); }); d.append(ul); g.append(d); } box.append(g); }
@@ -179,6 +182,8 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
       sw('voice', 'Speak at the table', 'What they say during a match is spoken, not only written.'));
     const l = el('label', 'gr-switch'), t = el('span'), sel = el('select', 'select'); t.append(el('b', '', 'Table talk'), el('small', '', 'How often they comment on a match. They still answer when you say something to them.'));
     for (const [v, n] of [['quiet', 'Quiet'], ['some', 'Now and then'], ['lots', 'A lot']]) { const o = el('option', '', n); o.value = v; sel.append(o); } sel.value = s.commentary; sel.disabled = !lobby.host; sel.addEventListener('change', () => run({ do: 'settings', set: { commentary: sel.value } })); l.append(t, sel); box.append(l);
+    const k = el('label', 'gr-switch'), kt = el('span'), ks = el('select', 'select'); kt.append(el('b', '', 'How Lumi and Lux play'), el('small', '', 'With her game brain, a program that only plays that game picks her moves, as well as it can, and she does the talking. Or she thinks for herself: slower, and she makes mistakes. You can pick differently for each match.'));
+    for (const [v, n] of [['pro', 'To win'], ['own', 'Thinking for themselves']]) { const o = el('option', '', n); o.value = v; ks.append(o); } ks.value = s.skill || 'pro'; ks.disabled = !lobby.host; ks.addEventListener('change', () => run({ do: 'settings', set: { skill: ks.value } })); k.append(kt, ks); box.append(k);
     if (!lobby.host) box.append(el('p', 'dim', 'These can be changed on the PC Lumi runs on.'));
     if (lobby.invites.length) { box.append(el('h3', '', 'Invitations that still work')); const ul = el('ul', 'gr-lives'); for (const x of lobby.invites) { const li = el('li', 'gr-live'), d = el('div', 'gr-live-text'); d.append(el('b', '', x.name || 'Not used yet'), el('small', '', `Until ${new Date(x.until * 1000).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`)); li.append(d, button('btn btn-sm', 'Take it back', () => run({ do: 'revoke', guest: x.id }))); ul.append(li); } box.append(ul); }
   }

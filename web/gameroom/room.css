@@ -29,5 +29,7 @@ html #app-shell#app-shell .gr-host.at-table { padding:clamp(10px, 1.5vh, 16px) c
   html body:has(.gr-host.at-table) #app-shell#app-shell > .main { grid-column:1; }
 }
 .page:has(> .gr-host.at-table) > .page-header { display:none; }
+/* and so does the way back to Home, and the button for notifications, which would sit on the chat (new ones still pop up) */
+html body:has(.gr-host.at-table) #app-shell#app-shell#app-shell .section-strip { display:none !important; } body:has(.gr-host.at-table) .notices-toggle:not([aria-expanded="true"]) { display:none; }
 .gr-host.at-table > .gr { height:100%; min-height:0; }
 @media (max-width:560px) { .gr-shelf { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } .gr-game { padding:0 12px 12px; border-radius:14px; } .gr-game .gr-art { height:96px; width:calc(100% + 24px); margin:0 -12px 8px; } .gr-game b { font-size:15px; } .gr-live { flex-wrap:wrap; } .gr-setseats .select { flex:1 1 130px; } .gr-sethead .gr-art { width:72px; height:72px; } }

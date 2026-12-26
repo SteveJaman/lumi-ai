@@ -22,6 +22,7 @@ def table(tmp_path, monkeypatch):
     monkeypatch.setattr(mind, "model", lambda: "test")
     monkeypatch.setattr(mind, "ask", lambda *a, **k: pytest.fail("no model here"))
     monkeypatch.setattr(mind, "warm", lambda *a: None)
+    monkeypatch.setitem(settings.DEFAULTS, "skill", "own")          # these tests are about her own thinking; test_her_game_brain_... is about the other
     r = rooms.Room()
     yield r
     r.close()
@@ -272,7 +273,7 @@ def test_an_answer_that_comes_too_late_is_not_asked_again(table, monkeypatch):
 
 
 def test_settings_start_closed(table, tmp_path):
-    assert settings.load() == {"autonomous": False, "invites": False, "commentary": "some", "voice": True}
+    assert settings.load() == {"autonomous": False, "invites": False, "commentary": "some", "voice": True, "skill": "own"}
     with pytest.raises(ValueError):
         settings.save({"autonomous": "yes"})
     with pytest.raises(ValueError):
@@ -408,3 +409,39 @@ def test_the_page_says_when_her_model_is_still_loading(table, monkeypatch):
     monkeypatch.setattr(resource_governor, "wake", lambda *a: during.append(routes.look(m, SAM["pid"])["waking"]))
     mind.wake(m)
     assert during == [True] and routes.look(m, SAM["pid"])["waking"] is False
+
+
+# ---- her game brain ----
+def test_her_game_brain_plays_to_win_without_the_model_and_says_so(table, monkeypatch):
+    """The fixture's model fails the test when it's asked, so not a single move comes from it."""
+    settings.save({"skill": "pro", "commentary": "quiet"})
+    m = table.start("ultimate", ["lumi", {"who": "bot", "level": "easy"}], SAM)
+    assert m.seats[0]["mode"] == "pro"
+    done(m)
+    assert {x["how"] for x in store.moves(m.id) if x["seat"] == 0} == {"brain"}
+    row = next(p for p in store.table() if p["pid"] == "lumi")
+    assert row["brain"] and not row["assisted"] and store.achievements("lumi") == []
+
+
+def test_the_usual_way_follows_the_switch_and_stays_off_puzzles_you_share(table):
+    settings.save({"skill": "pro"})
+    way = lambda gid, **o: table.usual(core.game(gid), core.checked_options(core.game(gid), o))
+    assert way("chess") == way("battleship") == way("defusal") == "pro"
+    assert way("wordle", mode="together") == way("mystery", mode="together") == "own", "she'd solve it before you've read it"
+    assert way("trivia") == way("social") == way("drawing") == "own", "there's nothing better than her own head"
+    settings.save({"skill": "own"})
+    assert way("chess") == "own"
+    with pytest.raises(Illegal):
+        table.start("trivia", [{"who": "lumi", "mode": "pro"}], SAM)
+
+
+def test_a_remark_never_holds_up_the_next_move(table, monkeypatch):
+    settings.save({"skill": "pro", "commentary": "lots"})
+    gate, asked = threading.Event(), []
+    monkeypatch.setattr(mind, "react", lambda *a: asked.append(a) or gate.wait(20) and "" or "")
+    monkeypatch.setattr(mind, "wants_to_react", lambda *a, **k: True)
+    m = table.start("ultimate", ["lumi", "lux"], SAM)
+    wait(lambda: m.status == "over")
+    assert m.n > 10 and asked, "the whole match went by while she was still looking for words"
+    gate.set()
+    done(m)

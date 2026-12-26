@@ -17,8 +17,8 @@ from typing import Any, Dict
 from constants import DATA_ROOT
 
 PATH = os.path.join(DATA_ROOT, "tasks", "gameroom.json")
-DEFAULTS: Dict[str, Any] = {"autonomous": False, "invites": False, "commentary": "some", "voice": True}
-CHOICES = {"commentary": ("quiet", "some", "lots")}
+DEFAULTS: Dict[str, Any] = {"autonomous": False, "invites": False, "commentary": "some", "voice": True, "skill": "pro"}
+CHOICES = {"commentary": ("quiet", "some", "lots"), "skill": ("pro", "own")}      # skill: how the sisters play unless you pick it for a match
 _lock = threading.Lock()
 
 

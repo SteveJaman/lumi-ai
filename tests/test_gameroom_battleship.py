@@ -235,3 +235,17 @@ def test_harder_is_stronger(better, worse):
         s, _ = run(G, s, seed=seed, check=False, who=lambda seat: better if seat == seed % 2 else worse)
         wins += s["won"] == seed % 2
     assert wins >= 10
+
+
+def test_whole_fleets_only_count_what_can_still_be():
+    from modules.gameroom import core
+    from modules.gameroom.games import battleship as B
+    g = core.game("battleship")
+    fleet = [{"name": n, "size": k} for n, k in B.FLEETS[8]]
+    v = {"size": 8, "touch": True, "salvo": False, "phase": "fire", "to": 0, "won": None, "due": 1, "fleet": fleet,
+         "sunk": [[], [{"name": "battleship", "cells": ["A1", "A2", "A3", "A4"]}]],
+         "shots": [[{"at": c, "hit": True} for c in ("A1", "A2", "A3", "A4", "E4")] + [{"at": c, "hit": False} for c in ("E3", "D4", "F4")], []]}
+    odds = g.whole_fleets(v, 0, random.Random(1), 1.0)
+    assert odds["E5"] == pytest.approx(1.0), "the only way that hit can go on"
+    assert not {"A1", "E4", "D4"} & set(odds)
+    assert g.pro(v, 0, random.Random(1)) == {"type": "fire", "at": ["E5"]}

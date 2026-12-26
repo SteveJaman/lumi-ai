@@ -530,6 +530,9 @@ class Chess(Game):
             return {"type": "accept"}
         return {"type": "move", "move": b.uci(self._pick(b, view, seat, level, rng))}
 
+    def pro(self, view, seat, rng):
+        return self.bot(view, seat, "pro", rng)
+
     def _pick(self, b: Board, view, seat: int, level: str, rng) -> int:
         most = 9.0
         c = view["clock"]
@@ -538,12 +541,12 @@ class Chess(Game):
         known = book(b)
         if known and rng.random() < {"easy": 0.6, "medium": 0.9}.get(level, 1.0):
             return rng.choice(known)
-        if level == "master":
+        if level in ("master", "pro"):
             got = self._stockfish(view, min(1.5, most))
             if got:
                 return _number(got[0][1])
-        if level in ("hard", "master"):
-            return Search(b).best(min(1.75, most) * core.THINK)[0].move
+        if level in ("hard", "master", "pro"):
+            return Search(b).best(min(3.0 if level == "pro" else 1.75, most) * core.THINK)[0].move
         if level == "medium" and rng.random() > 0.05:
             # looks a few moves ahead, and isn't sure which of two good moves is better
             got = Search(b).best(min(0.45, most) * core.THINK, lines=5, depth=4)

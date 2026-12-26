@@ -53,6 +53,7 @@ class Game:
     options: Tuple[Option, ...] = ()
     levels = ("easy", "medium", "hard")           # of the computer opponent
     assist = ""                                   # what "Assisted" consults, e.g. "the built-in chess engine"; "" = not offered
+    trained: Optional[bool] = None                # is there a game brain (pro) for her? None: where there's an engine or solver to consult
     keeps_plan = True                             # does what she had in mind last turn help her? not where a single turn changes everything
     hidden = False                                # does a seat know things others don't?
     reply_tokens = 160                            # room for a sister's answer
@@ -144,6 +145,15 @@ class Game:
     # ---- computer opponent: no model, only the view ----
     def bot(self, view: Dict[str, Any], seat: int, level: str, rng: random.Random) -> Action:
         raise NotImplementedError
+
+    # ---- a sister's game brain: her seat's view, no model. The page always says that it moved, not she (docs/game-room.md) ----
+    @property
+    def brain(self) -> bool:
+        return bool(self.assist) if self.trained is None else self.trained
+
+    def pro(self, view: Dict[str, Any], seat: int, rng: random.Random) -> Action:
+        """The best this game can do from what the seat knows."""
+        return self.bot(view, seat, self.levels[-1], rng)
 
     # ---- the rest ----
     def heard(self, text: str, view: Dict[str, Any], seat: int) -> Optional[Action]:

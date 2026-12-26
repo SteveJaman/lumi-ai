@@ -64,6 +64,7 @@ class Match:
         self.last_talk = 0.0
         self.seen: Dict[str, float] = {}
         self.busy = ""                               # who is thinking, for the page
+        self.remarking = False                       # a remark is being made beside the match (_beside)
         self.waking = 0                              # her model is being loaded, for the page
         self.next_at: Dict[int, float] = {}
         self.facts: Dict[str, List[str]] = {}
@@ -377,6 +378,14 @@ class Match:
                 left = (0.7 + 0.8 * self.rng.random()) * speed - (time.monotonic() - start)
                 if left > 0:
                     time.sleep(left)
+            elif s.get("mode") == "pro":
+                self.room.let_them_finish(self, speech=False)
+                start = time.monotonic()
+                action, how = self.game.pro(view, seat, rng), "brain"
+                took = time.monotonic() - start
+                left = (0.6 + 0.6 * self.rng.random()) * speed - took
+                if left > 0:
+                    time.sleep(left)
             else:
                 self.room.let_them_finish(self, speech=False)      # she thinks while the last line is still being spoken
                 talk = settings.load()["commentary"]
@@ -415,7 +424,7 @@ class Match:
                     self.note("note", "", f"{s['name']} found no legal move in three tries, so the easy computer player made this one. The match doesn't count as her own play.")
         if remark:
             self.room.say(self, s["pid"], remark)
-        self.room.reactions(self, big, s["pid"])
+        self.room.reactions(self, big, s["pid"], own=how == "brain")
 
 
 class Room:
@@ -488,7 +497,14 @@ class Room:
         return auto.blocked(self)
 
     # ---- starting one ----
-    def seat(self, spec: Any, me: Optional[Dict[str, str]], taken: List[Dict[str, Any]], g: core.Game) -> Dict[str, Any]:
+    @staticmethod
+    def usual(g: core.Game, opts: Optional[Dict[str, Any]] = None) -> str:
+        """How a sister plays this when nobody said: with her game brain where there is one, unless you'd rather see her think. Not on a
+        puzzle you solve together: it would be done before you've read it."""
+        return "pro" if g.brain and settings.load()["skill"] == "pro" and (g.coop or not g.is_coop(core.checked_options(g, None) if opts is None else opts)) else "own"
+
+    def seat(self, spec: Any, me: Optional[Dict[str, str]], taken: List[Dict[str, Any]], g: core.Game,
+             opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         spec = spec if isinstance(spec, dict) else {"who": spec}
         who = spec.get("who")
         if who == "me":
@@ -496,9 +512,9 @@ class Room:
                 raise Illegal("I don't know who's playing.")
             return {"pid": me["pid"], "name": me["name"], "kind": me.get("kind", "human")}
         if who in SISTERS:
-            mode = spec.get("mode", "own")
-            if mode not in ("own", "assist") or (mode == "assist" and not g.assist):
-                raise Illegal(f"{g.name} has no assisted play.")
+            mode = spec.get("mode") or self.usual(g, opts)
+            if mode not in ("own", "assist", "pro") or (mode == "assist" and not g.assist) or (mode == "pro" and not g.brain):
+                raise Illegal(f"She can't play {g.name} that way.")
             return {"pid": who, "name": mind.NAMES[who], "kind": "sister", "mode": mode}
         if who == "bot":
             level = spec.get("level", "medium")
@@ -516,13 +532,13 @@ class Room:
         self.load()
         if not isinstance(seats, list) or not g.seats[0] <= len(seats) <= g.seats[1]:
             raise Illegal(f"{g.name} is for {g.seats[0]}{'' if g.seats[0] == g.seats[1] else f' to {g.seats[1]}'} player{'' if g.seats[1] == 1 else 's'}.")
+        o = core.checked_options(g, opts)
         who: List[Dict[str, Any]] = []
         for x in seats:
-            s = self.seat(x, me, who, g)
+            s = self.seat(x, me, who, g, o)
             if s["kind"] != "bot" and any(y["pid"] == s["pid"] for y in who):
                 raise Illegal(f"{s['name']} can't sit in two seats.")
             who.append(s)
-        o = core.checked_options(g, opts)
         side = self._sides(g, teams, len(who), o)
         seed = secrets.randbits(48) if seed is None else seed
         rng = random.Random(seed)
@@ -657,18 +673,36 @@ class Room:
         except Exception as e:
             print(f"[GameRoom] couldn't speak: {type(e).__name__}: {e}")
 
-    def reactions(self, m: Match, big: int, mover: str) -> None:
-        """Maybe one of them says something about what just happened. Never on every move."""
+    def reactions(self, m: Match, big: int, mover: str, own: bool = False) -> None:
+        """Maybe one of them says something about what just happened. Never on every move. own: her game brain moved, so the words
+        about it come now, and beside the match: the next move doesn't wait for them."""
         if m.status == "over":
             return                                          # after() has the last word
         level = settings.load()["commentary"]
-        who = [w for w in m.sisters() if w != mover]
+        who = [w for w in m.sisters() if own or w != mover]
         if not who or not mind.wants_to_react(m, level, big):
             return
         w = m.rng.choice(who)
         what = next((x["text"] for x in reversed(m.visible(m.seat_of(w))) if x["kind"] == "event" and x.get("big", 0) >= min(big, 2)), "")
-        if what:
+        if what and (own or any(s.get("mode") == "pro" for s in m.seats)):
+            self._beside(m, lambda: self._line(m, w, lambda: mind.react(m, w, what)))
+        elif what:
             self._line(m, w, lambda: mind.react(m, w, what))
+
+    def _beside(self, m: Match, say: Callable[[], None]) -> None:
+        with m.lock:
+            if m.remarking:                                 # she's still on the last one: this moment passes
+                return
+            m.remarking = True
+
+        def run():
+            try:
+                say()
+            except Exception as e:
+                print(f"[GameRoom] table talk: {type(e).__name__}: {e}")
+            finally:
+                m.remarking = False
+        threading.Thread(target=run, name="game-remark", daemon=True).start()
 
     def _line(self, m: Match, who: str, make: Callable[[], str]) -> None:
         self.let_them_finish(m)

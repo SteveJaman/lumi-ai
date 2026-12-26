@@ -53,6 +53,7 @@ class WordAgents(Game):
     name = "Word Agents"
     blurb = "One word and a number: lead your side to its secret words before the others find theirs."
     category = "Words"
+    trained = True
     rules = ("Twenty-five words lie on the table. Only the clue givers know which belong to the Lanterns, which to the Comets, which are fog (nobody's) and which one is the alarm. "
              "On your side's turn the clue giver gives one word and a number: how many words it fits. It may not be a word on the table or a form or part of one. "
              "The guesser then touches words one at a time. A word of your own side lets you go on, up to the number plus one more; you may stop at any time. "

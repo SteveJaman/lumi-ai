@@ -38,16 +38,24 @@ A sentence only counts as a command when every word in it belongs to one, so tal
 "continue" need the word game or match, and giving up a chess game takes "I resign". A guest or somebody watching can't take
 over: "I want to join" only gives you a free seat.
 
-## Three ways of playing, and you can always tell which
+## How they play, and you can always tell which
 
-- **She thinks for herself.** Gemma 4 12B sees what her seat sees and picks a move. She makes mistakes. If she can't find a
+- **To win, with her game brain.** The usual way in chess, Ultimate Tic-Tac-Toe, Battleship, Liar's Dice, Card Chaos, Word
+  Battle, Word Agents, Puzzle Defusal and Mystery Detective. A program that only plays that game picks the move from what her
+  seat can see, and Lumi or Lux does the talking, the way a separate program can play a rhythm game for a streamer's AI. Her seat
+  says "game brain", the leaderboard keeps these matches apart, and they earn no achievements. The model isn't asked for moves, so
+  she's quick and the match goes on while she looks for words. A puzzle you solve together (Word Battle or Mystery in "together")
+  stays with her own thinking, or it would be over before you've read it. In chess it uses Stockfish when you have it
+  ([how to add it](game-room-licensing.md#optional-stockfish)); without it, Lumi's own engine, which is a decent club player and no grandmaster.
+- **She thinks for herself.** The usual way in trivia, drawing and Night Ferry, and everywhere else if you choose it for a match
+  or under Settings ("How Lumi and Lux play"). Gemma 4 12B sees what her seat sees and picks a move. She makes mistakes. If she can't find a
   legal move in three tries, one is drawn at random, or, where that's impossible (a drawing), the easy computer moves for her.
   The match says which, and a match with a computer's move in it isn't counted as her own.
 - **Assisted.** She also sees advice from an engine or solver, and still decides. You pick this per match; the table, the move
   list and the leaderboard show it. An assisted win never counts for her own record or achievements.
 - **Computer opponent.** Biscuit (easy), Rook (medium) and Vector (hard) are ordinary programs. No language model.
 
-An engine never replaces her move without you being told.
+A program never plays in her place without you being told.
 
 ## Game Night
 

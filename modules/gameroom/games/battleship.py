@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import random
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from modules.gameroom import core
 from modules.gameroom.core import NUMBERS, Game, Illegal, Option, clean_text, event, number_in
 
 FLEETS = {10: (("carrier", 5), ("battleship", 4), ("cruiser", 3), ("submarine", 3), ("destroyer", 2)),
@@ -459,6 +461,51 @@ class Battleship(Game):
                     if c in score:
                         score[c] *= 0.75
         return out
+
+    def whole_fleets(self, view, seat, rng, seconds: float) -> Dict[str, float]:
+        """How likely each free cell is a hit, from many whole fleets that fit everything seen so far. chances() looks at one ship at a
+        time; here no two ships share a cell and every open hit belongs to one of them. A fleet drawn step by step counts for as many
+        as there were choices on the way, so every fleet that's possible weighs the same."""
+        size = view["size"]
+        bit = {c: 1 << i for i, c in enumerate(cells(size))}
+        mask = lambda cs: sum(bit[c] for c in cs)                                        # noqa: E731
+        hits = mask(self._open(view, seat))
+        ships: Dict[str, List[Tuple[int, int]]] = {}
+        for ship, p in self.possible(view, seat):
+            m = mask(p)
+            if m & ~hits:                                                               # hit from end to end, it would have been called sunk
+                ships.setdefault(ship, []).append((m, m if view["touch"] else m | mask({n for c in p for n in beside(c, size, True)})))
+        score: Dict[int, float] = {}
+        drawn, until = 0, time.perf_counter() + seconds * core.THINK
+        while drawn < 150 or time.perf_counter() < until:
+            drawn += 1
+            todo, open_, full, near, weight = dict(ships), hits, 0, 0, 1.0
+            while todo:
+                if open_:
+                    one = open_ & -open_                                                # exactly one of the ships lies on this hit
+                    can = [(k, x) for k, xs in todo.items() for x in xs if x[0] & one and not x[0] & near]
+                else:
+                    k = next(iter(todo))
+                    can = [(k, x) for x in todo[k] if not x[0] & near]
+                if not can:
+                    weight = 0.0
+                    break
+                k, (m, wide) = can[int(rng.random() * len(can))]
+                weight *= len(can)
+                full, near, open_ = full | m, near | wide, open_ & ~m
+                del todo[k]
+            if weight and not open_:
+                score[full] = score.get(full, 0.0) + weight
+        done, all_ = {x["at"] for x in view["shots"][seat]}, sum(score.values())
+        return {c: sum(w for m, w in score.items() if m & b) / all_ for c, b in bit.items() if c not in done} if all_ else {}
+
+    def pro(self, view, seat, rng):
+        if view["phase"] == "place":
+            return self.bot(view, seat, "hard", rng)
+        odds = self.whole_fleets(view, seat, rng, 1.0)
+        if not odds:
+            return self.bot(view, seat, "hard", rng)
+        return {"type": "fire", "at": sorted(odds, key=lambda c: -odds[c])[:max(1, view["due"])]}
 
     def bot(self, view, seat, level, rng):
         size = view["size"]

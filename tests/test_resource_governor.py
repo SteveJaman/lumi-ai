@@ -358,6 +358,7 @@ def _waking(monkeypatch, answers, free=9.0):
         return SimpleNamespace(ok=True)
     monkeypatch.setattr(requests, "post", post)
     monkeypatch.setattr(rg.time, "sleep", lambda s: None)
+    monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", False)
     monkeypatch.setattr(rg, "_shape", lambda m: (48, 7.15))
     monkeypatch.setattr(rg, "_cores", lambda: 8)
     monkeypatch.setattr(rg, "_current", rg.Governor(None, fullscreen=lambda: False, idle=lambda: 0.0, ps=lambda: [], unload=lambda m: True, free=lambda: free))
@@ -384,3 +385,47 @@ def test_waking_gives_up_quietly(monkeypatch):
     assert not rg.wake("big:12b") and len(sent) == 1
     monkeypatch.setattr(rg, "_current", rg.Governor(None, fullscreen=lambda: False, idle=lambda: 0.0, ps=lambda: [{"name": "big:12b"}], unload=lambda m: True))
     assert not rg.wake("big:12b") and len(sent) == 1                      # it's there already
+
+
+def _full_card(monkeypatch, *small):
+    monkeypatch.setattr(rg, "small_models", lambda: {"tiny:1b", "nomic-embed-text:latest"})
+    d = Desk()
+    d.models = [{"name": "qwen3.5:9b", "size": 7 * 2**30, "size_vram": 7 * 2**30}] + [{"name": n, "size": 2**30, "size_vram": 2**30} for n in small]
+    d.free = 0.2
+    return d
+
+
+def test_an_overfull_card_loses_the_small_models_even_during_an_answer(monkeypatch):
+    d = _full_card(monkeypatch, "tiny:1b", "nomic-embed-text:latest", "someone-elses:1b")
+    d.signals.AI_thinking = True
+    d.ticks(1)
+    assert not d.gone                                     # a short dip is nothing
+    d.ticks(1)
+    assert d.gone == ["tiny:1b", "nomic-embed-text:latest"]
+
+
+def test_without_small_ones_the_big_model_comes_back_lighter_after_the_answer(monkeypatch):
+    d = _full_card(monkeypatch)
+    d.signals.AI_thinking = True
+    d.ticks(4)
+    assert not d.gone
+    d.signals.AI_thinking = False
+    d.ticks(2)
+    assert d.gone == ["qwen3.5:9b"]
+    monkeypatch.setattr(rg, "_shape", lambda m: (48, 7.15))
+    monkeypatch.setattr(rg, "_cores", lambda: 8)
+    monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", False)
+    monkeypatch.setattr(rg, "_current", d.g)
+    d.models, d.free = [], 10.0
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 44
+    d.t += rg.LIGHTER_S
+    assert "num_gpu" not in rg.options("qwen3.5:9b", {})
+
+
+def test_a_card_with_room_is_left_alone(monkeypatch):
+    d = _full_card(monkeypatch, "tiny:1b")
+    d.free = 0.8
+    d.ticks(6)
+    d.free, d.models = 0.1, d.models[1:]                  # full of somebody else's things: hers aren't the problem
+    d.ticks(6)
+    assert not d.gone

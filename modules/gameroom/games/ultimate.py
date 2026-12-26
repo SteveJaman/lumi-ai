@@ -150,7 +150,7 @@ class Ultimate(Game):
         return None
 
     # ---- computer opponent: Monte Carlo tree search on the open position ----
-    THINK = {"easy": 0.02, "medium": 0.25, "hard": 1.6}
+    THINK = {"easy": 0.02, "medium": 0.25, "hard": 1.6, "pro": 3.0}
 
     def search(self, view, seconds: float, rng: random.Random) -> List[tuple]:
         """[(share of wins for the player to move, tries, board, cell)], best first."""
@@ -193,6 +193,9 @@ class Ultimate(Game):
         else:
             _, _, b, c = self.search(view, self.THINK[level], rng)[0]
         return {"board": b, "cell": c}
+
+    def pro(self, view, seat, rng):
+        return self.bot(view, seat, "pro", rng)
 
     def hint(self, view, seat, rng):
         return "; ".join(f"{b + 1} {c + 1} wins {round(100 * p)}% of its tries" for p, _, b, c in self.search(view, 1.2, rng)[:3]) + "."

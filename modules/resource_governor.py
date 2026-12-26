@@ -12,6 +12,10 @@ While a game is in front (or Gaming Mode is on) a reply also shares the work dif
 70% of a model's layers on the graphics card and gives the rest to the processor, so the game gets the card back
 between them. And work nobody is waiting for (`in_background`) steps aside for a reply.
 
+And the card is never left overfull (`make_room`). With no graphics memory to spare Windows moves the model in and out
+of normal memory all the time, and a reply that takes 2 s takes minutes. Lumi's small models leave first, also while she
+is answering; if that isn't enough the big one is loaded again, a little lighter, once she's done.
+
 Only models Lumi is set up to use are touched, never one that is answering, and never one something else on
 this PC loaded. Gaming Mode (modules/gaming_mode.py) stays the stricter switch you turn on yourself.
 LUMI_GOVERNOR=0 turns this off (off in tests). `snapshot()` is what `!perf` and GET /api/performance show.
@@ -34,6 +38,8 @@ BACKGROUND_WAIT_S, BACKGROUND_TRIES = 90.0, 3
 CLASSIFIER_EVERY_S = 60.0
 LOAD_TRIES_S = (20.0, 30.0, 90.0)   # a load that hangs is dropped and started again (it takes 5 to 8 s when all is well)
 TIGHT_GB, TIGHT_SHARE = 0.5, 0.9    # less than this left on the card with all of a model on it: a tenth of its layers stays off
+LOW_GB, LOW_LOOKS = 0.35, 2         # less than this free, this many looks in a row: the card is overfull
+LIGHTER_S = 1800.0                  # how long a model that didn't fit is loaded lighter
 ROOM_GB = 1.0                       # left free on the card after bringing the routing model back
 
 _current: Optional["Governor"] = None
@@ -68,6 +74,12 @@ def lumis_models() -> Set[str]:
     except Exception:
         pass
     return {_full(n) for n in names if n}
+
+
+def small_models() -> Set[str]:
+    """The routing and the embedding model: quick to load again, and nothing stops without them."""
+    from modules import researcher, router
+    return {_full(router.classifier_model()), _full(researcher.EMBED_MODEL)}
 
 
 def _full(name: str) -> str:
@@ -135,6 +147,8 @@ def options(model: str, opts: Optional[dict]) -> Optional[dict]:
     if _full(model) != _full(router.classifier_model()):
         there = next((m for m in _current._ps() if _full(m.get("name", "")) == _full(model)), None)
         out["num_ctx"] = max(int(out.get("num_ctx") or 0), int((there or {}).get("context_length") or 0)) or constants.MAIN_NUM_CTX
+        if there is None and "num_gpu" not in out and not in_game() and _current.no_room_for(model):
+            out["num_gpu"] = round((_shape(model)[0] + 1) * TIGHT_SHARE)
     if in_game() and "num_gpu" not in out:
         try:
             share = float(os.environ.get("LUMI_GAME_SHARE", GAME_SHARE))
@@ -163,11 +177,9 @@ def wake(model: str, keep: Any = "10m") -> bool:
         return False
     import requests
     from modules.router import OLLAMA
-    free = _current._free()
-    tight = free is not None and free - shape[1] * 1e9 / 2**30 * 1.08 < TIGHT_GB
     for n, seconds in enumerate(LOAD_TRIES_S):
         opts = options(model, {}) or {}
-        if (tight or n) and "num_gpu" not in opts and _cores() >= MIN_CORES:
+        if n and "num_gpu" not in opts and _cores() >= MIN_CORES:
             opts["num_gpu"] = round((shape[0] + 1) * TIGHT_SHARE)
         try:
             return requests.post(f"{OLLAMA}/api/generate", json={"model": model, "keep_alive": keep, "stream": False, "options": opts},
@@ -233,6 +245,12 @@ def _unload(name: str) -> bool:
 
 
 def vram_free_gb() -> Optional[float]:
+    try:                                                         # the driver itself, in microseconds, where its library is installed
+        import pynvml
+        pynvml.nvmlInit()
+        return pynvml.nvmlDeviceGetMemoryInfo(pynvml.nvmlDeviceGetHandleByIndex(0)).free / 2**30
+    except Exception:                                            # noqa: BLE001 - not installed, or no NVIDIA card
+        pass
     import subprocess
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True,
@@ -254,6 +272,8 @@ class Governor:
         self.shared: Set[str] = set()                            # loaded partly on the processor, for a game
         self._seen = 0
         self._due = False
+        self._low = 0
+        self.lighter: Dict[str, float] = {}                      # models that turned out too big for the card, until when
         self._classifier_at = clock()
 
     def busy(self) -> bool:
@@ -268,7 +288,45 @@ class Governor:
             return "game"
         return "away" if self._idle() >= AWAY_MIN * 60 else "active"
 
+    def no_room_for(self, model: str) -> bool:
+        """Would the whole of a model that isn't loaded leave next to nothing on the card? Ollama can't tell: it doesn't count
+        what other programs hold. A big model that is there now would make way."""
+        shape = _shape(model)
+        if not shape or shape[1] < SHARE_FROM_GB or _cores() < MIN_CORES:
+            return False
+        if self.lighter.get(_full(model), 0.0) > self._clock():
+            return True
+        free = self._free()
+        if free is None:
+            return False
+        free += sum(v for v in (int(m.get("size_vram") or 0) / 2**30 for m in self._ps()) if v >= SHARE_FROM_GB)
+        return free - shape[1] * 1e9 / 2**30 * 1.08 < TIGHT_GB
+
+    def make_room(self) -> List[str]:
+        """The card is overfull while a big model of hers is on it: her small ones leave. None there: the big one, between two
+        answers, and it comes back lighter. Returns what left."""
+        there = [(_full(m.get("name", "")), int(m.get("size_vram") or 0) / 2**30, m) for m in self._ps()]
+        free = self._free() if any(gb >= SHARE_FROM_GB for _, gb, _ in there) else None
+        self._low = self._low + 1 if free is not None and free < LOW_GB else 0
+        if self._low < LOW_LOOKS:
+            return []
+        self._low, mine = 0, self._models() | small_models()
+        big = [x for x in there if x[0] in mine and x[1] >= SHARE_FROM_GB]
+        if not big:
+            return []
+        gone = [n for n, gb, _ in there if n in mine and gb < SHARE_FROM_GB and self._unload(n)]
+        if not gone and not self.busy():
+            for n, gb, m in big:
+                if gb * 2**30 >= int(m.get("size") or 0) * 0.99:     # all of it on the card
+                    self.lighter[n] = self._clock() + LIGHTER_S
+                    gone += [n] if self._unload(n) else []
+        if gone:
+            self._classifier_at = self._clock()
+            print(f"[governor] the graphics card was full ({free:.1f} GB left): {', '.join(gone)} made room")
+        return gone
+
     def tick(self) -> str:
+        self.make_room()
         want = self.wanted()
         self._seen = 0 if want == self.mode else self._seen + 1
         if self._seen >= (LEAVE if self.mode == "game" else ENTER):

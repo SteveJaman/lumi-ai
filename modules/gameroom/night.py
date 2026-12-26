@@ -66,8 +66,13 @@ class Night:
                 raise Illegal("Pick how you want to play.")
             players: List[Dict[str, Any]] = []
             for x in specs[:8]:
-                s = self.room.seat(x, who, players, core.game(games[0])) if not (isinstance(x, dict) and x.get("mode") == "assist") else \
-                    {**self.room.seat({**x, "mode": "own"}, who, players, core.game(games[0])), "mode": "assist"}
+                first = core.game(games[0])
+                if isinstance(x, dict) and x.get("mode") in ("assist", "pro"):      # kept for the games that have it
+                    s = {**self.room.seat({**x, "mode": "own"}, who, players, first), "mode": x["mode"]}
+                else:
+                    s = self.room.seat(x, who, players, first)
+                    if s["kind"] == "sister" and not (isinstance(x, dict) and x.get("mode")):
+                        s.pop("mode")                                           # as usual in each game
                 if s["kind"] == "open":
                     raise Illegal("Everybody in a Game Night needs a name.")
                 if s["kind"] == "bot":
@@ -144,7 +149,8 @@ class Night:
                 if s["kind"] == "bot":
                     spec.append({"who": "bot", "level": s["level"] if s["level"] in g.levels else g.levels[-1]})
                 elif s["kind"] == "sister":
-                    spec.append({"who": s["pid"], "mode": s["mode"] if g.assist else "own"})
+                    mode = s.get("mode") or self.room.usual(g)
+                    spec.append({"who": s["pid"], "mode": mode if {"assist": g.assist, "pro": g.brain}.get(mode) else "own"})
                 else:
                     spec.append("me")
                     me = s

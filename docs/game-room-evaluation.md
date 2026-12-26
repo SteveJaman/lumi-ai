@@ -107,6 +107,25 @@ Honestly: like a friend who knows the rules, not like a strong player.
 and she still played her own idea at two important moments ("the engine suggests a queen trade, but I'd rather keep my pieces on
 the board"), and lost. Told more plainly what the list means she followed it more, was ahead for a while, and lost again after three ideas of her own. That is the point of the mode (she decides), but don't expect an assisted sister to play like the engine.
 
+### With the game brain
+
+Played on the rules alone, against the computer opponents, each side starting half the time. Small samples; except in chess, the
+brain had a tenth to a fifth of its real thinking time.
+
+| Game | Against | Won | Lost |
+|---|---|---|---|
+| Chess (Lumi's own engine) | medium | 4 | 0 |
+| Chess (Stockfish 19) | medium | 2 | 0 |
+| Chess (Stockfish 19) | hard | 3 | 0 |
+| Ultimate Tic-Tac-Toe | medium | 12 | 0 |
+| Ultimate Tic-Tac-Toe | hard | 5 | 0 |
+| Battleship | medium | 16 | 5 |
+| Card Chaos | medium | 23 | 7 |
+| Liar's Dice | medium | 94 | 66 |
+
+In Battleship it needs 42.9 shots on average for a random fleet; hard needs 44.3 for the same fleets, medium 49.8. Dice and cards
+keep the last three from being one-sided. The chess engine has no measured rating and isn't a grandmaster; Stockfish is.
+
 ## What they say
 
 They speak in about one of ten turns, more in Trivia and Liar's Dice. From these matches:
