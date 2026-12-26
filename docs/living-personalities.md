@@ -288,7 +288,7 @@ rarer. Eight more talks and 24 chat messages, written before the change and neve
 | Bad answers of 24, chat | 3 and 2 | 2 and 2 |
 | Words in a line, median (Lumi, Lux) | 11, 11.5 | 18, 19 |
 
-So they sound more casual, and nothing else got better on this set. Two of the chat answers that failed were short to the point of not
+So they sound more casual, and nothing else got better on this set. The user hasn't compared this version. Two of the chat answers that failed were short to the point of not
 explaining enough. The fixed question set of `perf_bench.py talk` gives 70 of 78 points (v1.10.2: 71).
 
 The worst talk of both versions was about a divorce: halfway through, the sisters joked about the sofa and moved on to garage sales. Three things were
