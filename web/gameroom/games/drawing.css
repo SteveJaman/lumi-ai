@@ -12,7 +12,7 @@
 .drawing-clock.low { border-color:var(--error); } .drawing-clock.low i { background:color-mix(in srgb, var(--error) 42%, transparent); }
 
 .drawing-body { display:grid; gap:12px; } .drawing-stage { display:grid; gap:10px; min-width:0; justify-items:center; }
-.drawing-frame { position:relative; width:min(100%, max(300px, calc((100dvh - 424px) * 4 / 3))); aspect-ratio:4 / 3; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 0 0 1px var(--border-hi), var(--sh-3); }
+.drawing-frame { position:relative; width:min(100%, max(300px, calc((var(--gr-h, calc(100vh - 225px)) - 199px) * 4 / 3))); aspect-ratio:4 / 3; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 0 0 1px var(--border-hi), var(--sh-3); }
 .drawing-canvas { display:block; width:100%; height:100%; } .drawing-canvas.pen { cursor:crosshair; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } .drawing-canvas:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
 .drawing-cover { position:absolute; inset:0; display:grid; place-items:center; padding:12px; background:color-mix(in srgb, var(--bg-elev) 93%, transparent); color:var(--text); } .drawing-cover.low { background:none; align-items:end; pointer-events:none; }
 .drawing-offers { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; width:100%; }
@@ -46,7 +46,7 @@
   .drawing-letters { order:3; flex-basis:100%; } .drawing-letters:empty { display:none; } .drawing-pens { gap:2px; width:100%; } .drawing-pens .drawing-tool { width:min(40px, calc((100% - 14px) / 8)); }
 }
 @container drawing (min-width:760px) {
-  .drawing-frame { width:min(100%, max(300px, calc((100dvh - 336px) * 4 / 3))); }
+  .drawing-frame { width:min(100%, max(300px, calc((var(--gr-h, calc(100vh - 225px)) - 111px) * 4 / 3))); }
   .drawing-body:not(.one) { grid-template-columns:minmax(0, 1fr) 230px; } .drawing-side { min-height:0; } .drawing-stream { max-height:300px; } .drawing-form { flex-wrap:wrap; } .drawing-form .input { flex-basis:140px; }
   .drawing-chain li + li::before { content:''; position:absolute; left:-19px; top:42%; width:9px; height:9px; border-top:2.5px solid var(--text-dim); border-right:2.5px solid var(--text-dim); transform:rotate(45deg); }
 }

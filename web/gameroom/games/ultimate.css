@@ -1,5 +1,5 @@
 .ultimate { display:grid; gap:12px; justify-items:center; }
-.ultimate-felt { width:min(100%, 640px, calc(100vh - 270px)); min-width:min(100%, 320px); padding:clamp(8px, 1.8vw, 18px); }
+.ultimate-felt { width:min(100%, calc(var(--gr-h, calc(100vh - 225px)) - 45px)); min-width:min(100%, 320px); padding:clamp(8px, 1.8vw, 18px); }
 .ultimate-big { display:grid; grid-template-columns:repeat(3, 1fr); gap:clamp(6px, 1.4vw, 14px); }
 .ultimate-small { position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; padding:5px; border-radius:12px; background:var(--border); opacity:.6; }
 .ultimate-small.open { opacity:1; background:var(--accent); } .ultimate-small.done { opacity:1; background:var(--bg-hover); }

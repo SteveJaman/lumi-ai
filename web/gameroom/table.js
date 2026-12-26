@@ -20,6 +20,10 @@
  *     ctx.name(seat) ctx.face(seat, size) ctx.tell(text)  ctx.sound('place'|'take'|'card'|'dice'|'good'|'bad'|'tick'|'win'|'lose')
  *     ctx.still     true when the person asked for less motion
  *
+ * Size: the table makes the whole part bigger or smaller (CSS zoom) until it fills the window, and gives it --gr-h, the height it
+ * has, in its own pixels (unset on a phone, where the page scrolls). So don't use vh; a board that can be any size uses --gr-h and
+ * is named in BOARDS. A length from getBoundingClientRect() is on the screen: divide it by ctx.zoom before using it as px.
+ *
  * Rules for a game's part: everything works with a mouse, a finger and the keyboard (real buttons, visible focus, 40 px or
  * more to touch); it fits a 360 px wide phone and a big screen; colours come from the app's variables (--bg, --bg-elev,
  * --bg-inset, --bg-hover, --border, --text, --text-dim, --accent, --accent-2, --success, --warn, --error and the seat colours
@@ -36,9 +40,9 @@ const svg = (markup) => { const t = document.createElement('template'); t.innerH
 const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', on); return b; };
 export { el, svg, button };
 
-export function needSheet(href) {
+export function needSheet(href, then) {
   if ([...document.styleSheets].some((s) => s.href && s.href.includes(href)) || document.querySelector(`link[href="${href}"]`)) return;
-  const l = el('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
+  const l = el('link'); l.rel = 'stylesheet'; l.href = href; if (then) l.onload = then; document.head.appendChild(l);
 }
 
 /* ---- faces ---- */
@@ -87,6 +91,12 @@ export function sound(kind) {
   } catch { /* no sound then */ }
 }
 
+/* ---- as big as the window lets it be ---- */
+const BOARDS = new Set(['chess', 'battleship', 'ultimate', 'drawing']);         // these grow by themselves; only their text needs help
+const ZOOMS = typeof CSS !== 'undefined' && CSS.supports?.('zoom', '1.5');
+const kept = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const keep = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* fine */ } };
+
 const HOW = { helped: 'with the engine', fumble: 'at random', lent: 'moved by the computer' };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -97,7 +107,25 @@ export function mountTable(root, door) {
   root.replaceChildren();
   const top = el('div', 'gr-top'), seats = el('ol', 'gr-seats'), note = el('div', 'gr-note'), mid = el('div', 'gr-mid'), side = el('aside', 'gr-side');
   seats.setAttribute('aria-label', 'Players'); note.setAttribute('role', 'status');
-  const wrap = el('div', 'gr-table'); const main = el('div', 'gr-main'); main.append(seats, note, mid); wrap.append(top, main, side); root.append(wrap);
+  const wrap = el('div', 'gr-table'); const main = el('div', 'gr-main'); main.append(note, mid); wrap.append(top, main, side); root.append(wrap);
+
+  /* the size of everything: see "Size" at the top */
+  let zoom = 1, shape = '';
+  function fit(grow = true) {
+    if (closed || !partBox) return;
+    const wide = matchMedia('(min-width:981px)').matches, ui = wide && ZOOMS ? Math.min(1.6, Math.max(1, Math.min(innerWidth / 1700, innerHeight / 950))) : 1;
+    for (const x of [top, side, note]) x.style.zoom = ui === 1 ? '' : ui.toFixed(3);
+    const set = (k) => { zoom = k; partBox.style.zoom = k === 1 ? '' : k.toFixed(3); if (wide) partBox.style.setProperty('--gr-h', `${Math.floor(mid.clientHeight / k)}px`); else partBox.style.removeProperty('--gr-h'); };
+    if (!wide || !ZOOMS) { set(1); return; }
+    const w = mid.clientWidth, h = mid.clientHeight; if (!w || !h) return;
+    const over = () => { part?.resize?.(); const r = partBox.getBoundingClientRect(); return Math.max(r.height / h, partBox.scrollWidth / Math.max(1, partBox.clientWidth)); };
+    let k = zoom;
+    if (grow) { k = Math.min(w / 800, h / 560); if (BOARDS.has(partBox.dataset.game)) k = 1 + (k - 1) * .45; k = Math.min(2.6, Math.max(1, k)); }
+    set(k);
+    for (let i = 0; i < 9 && k > .85 && over() > 1.004; i++) { k = Math.max(.85, k * Math.min(.97, Math.max(.8, 1 / Math.sqrt(over())))); set(k); }
+    if (k < 1 && over() > 1.06) set(1);                                                     // too much for this window even when small: keep it readable and scroll
+  }
+  const sized = new ResizeObserver(() => fit()); sized.observe(mid);
 
   /* talk and log */
   const tabs = el('div', 'gr-tabs'); tabs.setAttribute('role', 'tablist');
@@ -115,6 +143,9 @@ export function mountTable(root, door) {
     form.hidden = which !== 'talk';
   }
   show('talk');
+  const aside = () => wrap.classList.toggle('alone', kept('lumi-gameroom-alone')); aside();
+  const full = () => { const b = top.querySelector('.gr-full'); if (b) b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; };
+  document.addEventListener('fullscreenchange', full);
 
   const tell = (text, bad) => {
     const t = el('div', 'gr-toast' + (bad ? ' bad' : ''), text); t.setAttribute('role', bad ? 'alert' : 'status'); root.querySelector('.gr-toast')?.remove(); wrap.append(t);
@@ -135,6 +166,7 @@ export function mountTable(root, door) {
     return 'calm';
   }
   function drawSeats() {
+    seats.classList.toggle('many', d.seats.length + d.watching.length > 3);
     seats.replaceChildren(...d.seats.map((s, i) => {
       const li = el('li', 'gr-seat'); li.style.setProperty('--seat', `var(--seat-${i})`);
       if (d.turn.includes(i) && d.status === 'playing') { li.classList.add('turn'); li.setAttribute('aria-current', 'true'); }
@@ -173,9 +205,11 @@ export function mountTable(root, door) {
       if (d.host) acts.append(button('btn btn-sm', 'Invite', invite));
       if (d.seat != null || d.host) acts.append(button('btn btn-sm btn-danger', d.seat != null ? 'Leave' : 'Stop', leave));
     }
+    const chat = button('btn btn-sm btn-ghost gr-chat', kept('lumi-gameroom-alone') ? 'Show chat' : 'Hide chat', () => { keep('lumi-gameroom-alone', !kept('lumi-gameroom-alone')); aside(); chat.textContent = kept('lumi-gameroom-alone') ? 'Show chat' : 'Hide chat'; }); acts.append(chat);
+    if (document.fullscreenEnabled) acts.append(button('btn btn-sm btn-ghost gr-full', document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => tell('Your browser didn’t allow full screen.', true)); }));
     const snd = button('btn btn-sm btn-ghost', mute.on ? 'Sound off' : 'Sound on', () => { mute.on = !mute.on; snd.textContent = mute.on ? 'Sound off' : 'Sound on'; snd.setAttribute('aria-pressed', String(!mute.on)); }); acts.append(snd);
     const head = el('div', 'gr-title'); if (!door.guest) head.append(button('btn btn-sm btn-ghost gr-back', 'Game Room', () => door.leave()));
-    head.append(el('h2', '', g.name)); top.replaceChildren(head, acts);
+    head.append(el('h2', '', g.name)); top.replaceChildren(head, seats, acts);
     rules.replaceChildren(el('p', '', g.rules || ''), ...(g.spoken ? [el('p', 'dim', `You can say a move too: “${g.spoken}”.`)] : []),
       ...(g.options || []).map((o) => el('p', 'dim', `${o.label}: ${(o.choices.find((c) => c[0] === d.opts[o.key]) || ['', ''])[1]}`)));
   }
@@ -234,14 +268,15 @@ export function mountTable(root, door) {
   async function drawPart(news) {
     const id = d.game;
     if (!partBox || partBox.dataset.game !== id) {
-      part?.close?.(); part = null; partBox = el('div', `gr-part ${id}`); partBox.dataset.game = id; mid.replaceChildren(partBox); needSheet(`/web/gameroom/games/${id}.css`);
+      part?.close?.(); part = null; partBox = el('div', `gr-part ${id}`); partBox.dataset.game = id; mid.replaceChildren(partBox); needSheet(`/web/gameroom/games/${id}.css`, () => fit());
       const box = partBox;
       try {
         const m = await import(`/web/gameroom/games/${id}.js`); if (closed || box !== partBox) return;
-        part = m.default(box, { act: (action) => post({ do: 'act', action }), el, svg, button, name: (i) => d.seats[i]?.name || '', face: (i, size) => face(d.seats[i], mood(i), size), tell, sound, get still() { return still.matches; } });
+        part = m.default(box, { act: (action) => post({ do: 'act', action }), el, svg, button, name: (i) => d.seats[i]?.name || '', face: (i, size) => face(d.seats[i], mood(i), size), tell, sound, get still() { return still.matches; }, get zoom() { return zoom; } });
       } catch (e) { console.error(e); box.replaceChildren(el('p', 'gr-note', 'This game’s board couldn’t be loaded. Reload the page.')); return; }
     }
-    if (part) { try { part.draw(forPart(news)); } catch (e) { console.error('[gameroom]', id, e); } }
+    if (part) { try { part.draw(forPart(news)); } catch (e) { console.error('[gameroom]', id, e); }
+      const now = `${id}/${d.status}/${d.view?.stage ?? d.view?.phase ?? ''}`; fit(now !== shape); shape = now; }
   }
 
   function take(next) {
@@ -259,11 +294,11 @@ export function mountTable(root, door) {
       try { const r = await door.get(d ? d.v : ''); if (closed) return; fails = 0; wrap.classList.remove('lost'); if (!d || r.id !== d.id) { if (d) { seen = 0; first = true; talk.replaceChildren(); log.replaceChildren(); } d = null; take(r); } else if (r.v !== d.v) take(r); }
       catch (e) {
         if (closed) return;
-        if (!d || e.status === 403 || e.status === 401) { note.hidden = false; note.className = 'gr-note'; note.replaceChildren(el('b', '', 'Can’t open this table.'), el('span', '', e.message)); if (e.status === 403 || e.status === 401 || e.status === 400 || e.status === 404) return; }
+        if (!d || e.status === 403 || e.status === 401) { note.hidden = false; note.className = 'gr-note'; note.replaceChildren(el('b', '', 'Can’t open this table.'), el('span', '', e.message), ...(door.guest ? [] : [button('btn btn-sm', 'Back to the Game Room', () => door.leave())])); if (e.status === 403 || e.status === 401 || e.status === 400 || e.status === 404) return; }
         wrap.classList.add('lost'); fails++; await new Promise((r) => setTimeout(r, Math.min(8000, 500 * 2 ** fails)));
       }
     }
   })();
   const pulse = setInterval(() => { if (d && d.left != null && d.status === 'playing' && part) part.tick?.(forPart([])); }, 250);
-  return { close() { closed = true; clearInterval(pulse); part?.close?.(); root.replaceChildren(); }, get match() { return d; } };
+  return { close() { closed = true; clearInterval(pulse); sized.disconnect(); document.removeEventListener('fullscreenchange', full); part?.close?.(); root.replaceChildren(); }, get match() { return d; } };
 }

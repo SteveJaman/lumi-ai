@@ -2,10 +2,10 @@
 .wordle [hidden] { display:none !important; }
 .wordle-line { width:min(100%, 760px); display:flex; gap:12px; justify-content:space-between; align-items:baseline; }
 .wordle-clock { font-variant-numeric:tabular-nums; font-size:16px; font-weight:650; white-space:nowrap; } .wordle-clock.late { color:var(--error-text); }
-.wordle-felt { width:min(100%, 760px); display:flex; justify-content:center; align-items:center; gap:clamp(14px, 4vw, 44px); padding-block:clamp(12px, 2vh, 20px); }
+.wordle-felt { width:min(100%, 760px); display:flex; justify-content:center; align-items:center; gap:clamp(14px, 4vw, 44px); padding-block:clamp(12px, 1.4vw, 20px); }
 .wordle-middle { display:flex; justify-content:center; } .wordle-middle.all { flex-wrap:wrap; gap:18px 34px; } .wordle-others { display:flex; flex-direction:column; gap:14px; order:2; }
-.wordle-board { --t:clamp(38px, calc((100vh - 520px) / 6), 58px); --g:5px; display:grid; gap:8px; justify-items:center; }
-.wordle-board.middling { --t:36px; } .wordle-middle.all:not(:has(> :nth-child(3))) .wordle-board { --t:clamp(36px, calc((100vh - 420px) / 6), 54px); } .wordle-board.small { --t:17px; --g:3px; } .wordle-end .wordle-board.small { --t:25px; }
+.wordle-board { --t:clamp(38px, calc((var(--gr-h, calc(100vh - 225px)) - 295px) / 6), 58px); --g:5px; display:grid; gap:8px; justify-items:center; }
+.wordle-board.middling { --t:36px; } .wordle-middle.all:not(:has(> :nth-child(3))) .wordle-board { --t:clamp(36px, calc((var(--gr-h, calc(100vh - 225px)) - 195px) / 6), 54px); } .wordle-board.small { --t:17px; --g:3px; } .wordle-end .wordle-board.small { --t:25px; }
 .wordle-grid { display:grid; gap:var(--g); } .wordle-guess { position:relative; display:flex; gap:var(--g); }
 .wordle-who { justify-self:stretch; display:flex; gap:2px 8px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; font-size:13.5px; padding-left:8px; border-left:3px solid var(--seat); max-width:calc(var(--t) * 5 + var(--g) * 4); }
 .wordle-who b { font-weight:600; overflow:hidden; text-overflow:ellipsis; } .wordle-who small { color:var(--text-dim); font-size:12px; }

@@ -57,7 +57,7 @@ function sheet(canvas) {
   let cmds = [], done = 0, part = 0, inBase = 0, rate = 0, last = 0, frame = 0, extra = null, live = null, z = 1;
   const wipe = () => { b.fillStyle = '#fff'; b.fillRect(0, 0, base.width, base.height); inBase = 0; };
   function size() {
-    const w = Math.round(canvas.clientWidth * Math.min(3, window.devicePixelRatio || 1)); if (!w || w === canvas.width) return;
+    const w = Math.round(canvas.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1)); if (!w || w === canvas.width) return;
     canvas.width = base.width = w; canvas.height = base.height = Math.round(w * HIGH / WIDE); z = w / WIDE; wipe(); draw();
   }
   function draw() {

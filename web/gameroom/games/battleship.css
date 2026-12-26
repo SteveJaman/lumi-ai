@@ -2,8 +2,8 @@
 html[data-theme="dark"] .battleship { --sea:#17506b; --deep:#0f3a50; --foam:#cfeaf5; --steel:#8b9ca5; --steel-hi:#b8c7cf; --steel-lo:#4c5c65; --fire:#ff6a52; --glow:#ffc46b; }
 .battleship [hidden] { display:none !important; }
 .battleship-felt { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:18px clamp(18px, 3vw, 40px); }
-.battleship-sea { flex:1 1 300px; min-width:0; max-width:min(460px, calc(100vh - 420px)); display:grid; gap:10px; } .battleship-sea.laying { max-width:min(500px, calc(100vh - 415px)); }
-.battleship-sea.own { flex:.72 1 230px; max-width:min(340px, calc(100vh - 500px)); }
+.battleship-sea { flex:1 1 300px; min-width:0; max-width:calc(var(--gr-h, calc(100vh - 225px)) - 190px); display:grid; gap:10px; } .battleship-sea.laying { max-width:max(280px, calc(var(--gr-h, calc(100vh - 225px)) - 245px)); }
+.battleship-sea.own { flex:.72 1 230px; max-width:calc((var(--gr-h, calc(100vh - 225px)) - 190px) * .75); }
 .battleship-name { margin:0; font-size:15px; font-weight:650; line-height:1.3; padding-left:9px; border-left:3px solid var(--seat); overflow-wrap:anywhere; }
 .battleship-grid { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:4px; margin-right:6px; } .battleship-cols, .battleship-rows { display:grid; font-size:12px; font-weight:600; color:var(--text-dim); font-variant-numeric:tabular-nums; }
 .battleship-cols { grid-template-columns:repeat(var(--n), 1fr); } .battleship-rows { grid-template-rows:repeat(var(--n), 1fr); } .battleship-cols span, .battleship-rows span { display:grid; place-items:center; }

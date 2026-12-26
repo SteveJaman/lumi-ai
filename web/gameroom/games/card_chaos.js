@@ -165,7 +165,7 @@ export default function (box, ctx) {
   /* cards on their way */
   const spot = (i) => (i === me() ? hand : tiles.get(i)?.fan)?.getBoundingClientRect();
   function fly(node, a, b, wait = 0, end = null) {
-    if (!a || !b || closed) return; const root = box.getBoundingClientRect(), w = 60, h = 88, c = (r) => [r.left + r.width / 2 - root.left - w / 2, r.top + Math.min(r.height, 150) / 2 - root.top - h / 2];
+    if (!a || !b || closed) return; const root = box.getBoundingClientRect(), w = 60, h = 88, z = ctx.zoom || 1, c = (r) => [(r.left + r.width / 2 - root.left) / z - w / 2, (r.top + Math.min(r.height, 150 * z) / 2 - root.top) / z - h / 2];
     const [x, y] = c(a), [p, q] = c(b); node.classList.add('fly'); box.append(node);
     const m = node.animate([{ transform: `translate(${x}px, ${y}px) scale(.8) rotate(-8deg)`, opacity: 1 }, { transform: `translate(${(x + p) / 2}px, ${(y + q) / 2 - 26}px) scale(1.06) rotate(4deg)`, opacity: 1, offset: .55 }, { transform: `translate(${p}px, ${q}px) scale(1) rotate(0deg)`, opacity: 1 }],
       { duration: 380, delay: wait, easing: 'cubic-bezier(.3, .7, .3, 1)', fill: 'backwards' });
@@ -195,6 +195,7 @@ export default function (box, ctx) {
       todo.textContent = line(); todo.hidden = !todo.textContent; drawSeats(); drawMid(); drawActs(); drawHand(); felt.classList.toggle('mine', !!d.can); state = state || 'on';
       if (d.news.length) show(d.news);
     },
+    resize() { if (d) drawHand(); },
     close() { closed = true; sized.disconnect(); timers.forEach(clearTimeout); },
   };
 }

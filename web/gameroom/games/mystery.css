@@ -22,3 +22,4 @@
 @container mystery (max-width:560px) { .mystery-file { grid-template-columns:minmax(0, 1fr); } .mystery-scene { height:84px; } .mystery-meters { justify-content:flex-start; max-width:none; padding-top:0; } .mystery-people { grid-template-columns:repeat(3, minmax(0, 1fr)); } .mystery-two { grid-template-columns:minmax(0, 1fr); } .mystery-q > span { flex-basis:100%; } .mystery-axis h4 { flex-basis:100%; } .mystery-board { padding:14px; } }
 @media (prefers-reduced-motion:no-preference) { .mystery-book li.new { animation:mystery-in .4s; } .mystery-end.in { animation:mystery-in .5s; } }
 @keyframes mystery-in { from { opacity:0; transform:translateY(10px); } }
+@container mystery (min-width:1240px) { .mystery-root { grid-template-columns:minmax(0, 1fr) 390px; } .mystery-root > :not(.mystery-cols, .mystery-board) { grid-column:1 / -1; } .mystery-book ol { max-height:420px; } }

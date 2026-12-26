@@ -18,6 +18,9 @@ in the web app. Minecraft is still there, below the games.
 | Mystery Detective | 1 to 4 | a new case each time, always solvable |
 | Night Ferry (`social`) | 5 to 9 | secret roles, talk, votes |
 
+A match fills the window: the sidebar steps aside, and the board, cards and text grow or shrink with the window (`fit()` in
+`web/gameroom/table.js`). **Hide chat** gives the board more room and **Full screen** hides the browser too. On a phone the page scrolls.
+
 ## Starting a match
 
 Pick a game and who plays: you, Lumi, Lux, computers (easy, medium, hard) or a free seat for a guest. You don't have to play:
