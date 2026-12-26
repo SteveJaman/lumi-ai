@@ -55,6 +55,7 @@ class Move:
     want: float = 0.5            # her bid: how much she wants to say it
     cut_in: bool = False         # she doesn't wait for the other to finish
     recall: bool = False         # her memories may help here
+    own: Dict[str, Any] = field(default_factory=dict)   # ...or it's about something of her own (modules/inner_life.py)
     made: float = field(default_factory=time.time)
 
 
@@ -180,14 +181,30 @@ PAINFUL = re.compile(
     r"headache|migraine|fever|throwing up|threw up|(?:feel|feeling) (?:really |so )?(?:sick|ill)|"
     r"i'm (?:being )?serious|i mean it|not (?:kidding|joking)|(?:wasn't|isn't|not|stop being) funny|that (?:really )?hurt|you embarrassed|hurt my feelings|"
     r"please (?:don't|stop))\b", re.I)
+_LOOSE = re.compile(r"\b(?:dead|cry(?:ing)?|cried|scared|stressed|worst|awful|terrible|horrible|bad)\b", re.I)       # said for fun as often as not
+HARD: "collections.deque" = collections.deque(maxlen=60)       # messages of yours that were hard news (modules/inner_life.py keeps nothing from around them)
 GENTLE_S, GENTLE_LINES = 1800.0, 2     # until you move on; one thing each, then they listen
 GENTLE_YOURS = 3               # messages of yours it still colours when they don't say so themselves
-LISTEN_S = 120.0               # ...with at most a line now and then while you say nothing
+LISTEN_S = 600.0               # ...with hardly a line while you say nothing: every two minutes it was "you're doing fine" again
+MOVES_ON = re.compile(r"^\W*(?:(?:ok|okay|k|right|alright|so|well|oh)\b[\s,.]*(?:enough|back to|new|different|next|moving on|i should|what|which|who|lets|let's)\b|(?:right )?enough of|moving on|new topic|by the way|btw)", re.I)
 CHEERFUL = re.compile(r"\b(?:l+o+l+|lmao|ha(?:ha)+|yay|anyway|never ?mind|nvm|change the subject|cheer me up|distract me)\b|!!", re.I)
 PLAY = re.compile(r"\b(?:what if|plot twist|let'?s (?:pretend|play|say|imagine)|pretend|imagine|make[- ]believe|once upon a time|(?:you're|ur|you are) (?:the|my) \w+ (?:and|now))\b", re.I)
 PLAY_YOURS = 3                 # a game lasts for this many more messages of yours that don't say so
 LEAVING = re.compile(r"\b(?:good ?night|g'?night|nighty|night (?:soon|all|you two|both|girls)|bye|see (?:you|ya)|going to (?:bed|sleep)|off to bed|heading (?:out|off|to bed)|gotta go|ttyl)\b|"
                      r"^\W*(?:k|ok|okay|alright)?\W*night\W*$", re.I)
+
+# "heading out to the shop, back in ten" isn't good night: they wished each other sweet dreams for ten lines over it.
+SOON_BACK = re.compile(r"\b(?:brb|be right back|right back|back (?:in|soon|later|before|by|at)|(?:won'?t|not) be long|in a (?:sec|minute|bit)|one (?:sec|minute)|hold on|"
+                       r"to (?:the|a) (?:shop|store|gym|kitchen|bathroom|door|post office|supermarket)|to (?:work|class|school|lunch))\b", re.I)
+
+
+FOR_GOOD = re.compile(r"\b(?:good ?night|g'?night|to (?:bed|sleep)|won'?t be back)\b|\bbye\b(?!.*\bback (?:in (?:a|\w+$|\d|five|ten)|soon)\b)", re.I)
+
+
+def leaving(text: str) -> bool:
+    """You're off for the night, or for good; not out for a moment."""
+    text = text or ""
+    return bool(LEAVING.search(text)) and (not SOON_BACK.search(text) or bool(FOR_GOOD.search(text)))
 
 
 class Scene:
@@ -215,8 +232,10 @@ class Scene:
             self.gentle_until = 0.0         # you told them something painful: no new subject and no game news until then
             self.gentle_lines = 0
             self.gentle_yours = 0
+            self.was_gentle = False         # before your last message
             self.said_at = 0.0              # when one of them last spoke
             self.play = 0                   # you've started a game or a what-if: your messages it still lasts
+            self.away = False               # you've stepped away for a moment
             self.leaving = False            # you've said good night: a goodbye each, then quiet
             self.moment = ("", 0)           # the last thing on your side they reacted to, and how many lines there were then
             self.past: List[str] = []       # one line on each finished subject
@@ -225,6 +244,7 @@ class Scene:
             self.noted_at = 0               # lines when the notes were last written
             self.lines = 0
             self.pauses = 0                 # quiet moments in a row
+            self.own_last = False           # the last new subject was something of her own
             self.moved = False              # a new subject was brought up at least once
 
     # ---- a session ("let them talk") ----
@@ -234,6 +254,19 @@ class Scene:
             self.started = self.clock()
             self.deadline = self.started + max(1.0, float(minutes)) * 60
             self.topic = (topic or "").strip()[:200]
+
+    def felt(self, text: str, care: bool) -> None:
+        """What the model made of your last message (modules/duo.py `_notice`); it reads better than the words do."""
+        with self.lock:
+            if care:
+                self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
+                HARD.append(text)
+            elif not PAINFUL.search(_LOOSE.sub(" ", text)):
+                # "i'm dead, that was so funny" never was serious. After something that was, one plain message still belongs to it
+                # ("eight years. the slide had a little sunset on it") unless it says you're moving on; the second one ends it.
+                if self.was_gentle and self.gentle_yours >= GENTLE_YOURS - 1 and not MOVES_ON.search(text) and not CHEERFUL.search(text):
+                    return
+                self.gentle_until, self.gentle_yours = 0.0, 0
 
     def gentle(self) -> bool:
         return self.clock() < self.gentle_until
@@ -261,11 +294,13 @@ class Scene:
                 # A short answer of yours still gets one from them before anything new.
                 self.yours = 0 if topic else YOURS_LINES if len(words(text)) >= 4 else max(self.yours, 2)
                 hurts = bool(PAINFUL.search(text))
+                self.was_gentle = self.gentle()
                 self.gentle_yours = GENTLE_YOURS if hurts else self.gentle_yours - 1
                 if hurts or self.gentle_yours < 0 or topic or CHEERFUL.search(text):
                     self.gentle_until = self.clock() + GENTLE_S if hurts else 0.0
                 self.gentle_lines = 0                    # "he keeps texting me from the bed" is still about the hospital
-                self.leaving = bool(LEAVING.search(text))
+                self.leaving = leaving(text)
+                self.away = not self.leaving and bool(re.search(r"\bbrb\b|\bright back\b|\bheading (?:out|off)\b", text, re.I) or (LEAVING.search(text) and SOON_BACK.search(text)))
                 self.play = PLAY_YOURS + 1 if PLAY.search(text) else 0 if topic or hurts or re.search(r"\b(?:anyway|for real|seriously)\b", text, re.I) else max(0, self.play - 1)
             if speaker in self.said:
                 self.sentences.update(x for x in _whole(text))
@@ -591,8 +626,18 @@ _GRIM = re.compile(r"\b(kill\w*|dead|death\w*|die[sd]?|shoot\w*|shot|war|attack\
 
 
 def new_topic(speaker: str, scene: Scene, host: str, other: str) -> Move:
-    """A subject she hasn't used: something she read, a headline, a loose end, or a subject and an angle."""
+    """Where she takes it next: something of her own first (a loose end, a plan, what she's curious about, a view that hasn't
+    come up in days), else something she read, a headline, or a subject from the list she hasn't used."""
     used, r = _used(), random.random()
+    if not scene.own_last:                          # every other time: a talk made only of old business has nothing new in it
+        from modules import inner_life
+        mine = inner_life.wants(_reg.persona_of(speaker), 1)
+        if mine:
+            scene.own_last = True
+            inner_life.used([mine[0]["id"]])
+            return Move(speaker, "topic", inner_life.bring_up(mine[0], other, host), target=other, turn=rm.REPLY,
+                        topic=mine[0]["about"], own=mine[0])
+    scene.own_last = False
     if r < 0.25:
         note = _from_notes(_reg.persona_of(speaker))
         if note:

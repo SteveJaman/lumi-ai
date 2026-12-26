@@ -8,6 +8,14 @@ import pytest
 import signals as S
 
 
+@pytest.fixture(autouse=True)
+def short_talker(monkeypatch):
+    """A model that keeps the short window (the long one: tests/test_inner_life.py)."""
+    import signals
+    monkeypatch.setitem(signals._talker, "ever", False)
+
+
+
 def _turn(i, extra=0, size=10):
     msgs = [{"role": "user", "content": f"u{i}".ljust(size, ".")},
             {"role": "assistant", "content": f"a{i}".ljust(size, ".")}]

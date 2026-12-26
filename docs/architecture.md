@@ -278,7 +278,7 @@ for the current user's name. Persona saves through the web client call
                           └───────────────────┘
 
 Background loops (independent threads):
-  heartbeat (30s)      · emotional_state decay (30s)
+  heartbeat (20s)      · emotional_state decay (30s)
   ambient_perception   · self_model (60s/600s)
   memory reflection    · discord client
   log hub (HTTP :5001) · SDK server (:5056)
@@ -312,8 +312,8 @@ Each runs in its own thread with its own event loop, spawned by
 
 | Module | Trigger | What it does |
 |---|---|---|
-| `heartbeat.py` | 30s tick | Decides whether to speak unprompted. Gates: not busy, user idle 5+ min, cooldown 10+ min. |
-| `ambient_perception.py` | 30s sample | Screen hash comparison. VLM call only on window change or hash delta > 14 bits, rate-limited to once per 90s. |
+| `heartbeat.py` | 20s tick | Decides whether Lumi or Lux starts talking. Gates: the `reach_out` switch, not busy, user idle 90 s+, cooldown 15 min, two unanswered at most ([living-personalities.md](living-personalities.md)). |
+| `ambient_perception.py` | 120s sample | Off until switched on. Only listed windows (games, media, art tools, some sites); one look by the talking model when it changed, at most once per 10 min. |
 | `emotional_state.py` | 30s decay | Exponential decay toward baselines. Boredom ticks up during idle. |
 | `self_model.py` | 60s snapshot / 600s reflect | Records turn stats and emotional snapshots. Reflects every 10 min if ≥5 turns. |
 | `memory.py` | every 10 messages | Reflection pass extracts facts from recent history. Routes through `chat_sync(FAST_MODEL_NAME, think=False)`. Facts that only restate her own lines, or are in her voice, are dropped (`_self_echo`, v1.0.1); the cursor follows the last message reflected on, so capping history doesn't stall it. |
@@ -369,7 +369,8 @@ reflection (both sisters spoke) ─► relation candidates ─► self-echo filt
                                         data/tasks/shared_memory_decisions.jsonl
 ```
 
-`add_shared_fact` goes through the same gate. `LUMI_SHARED_MEMORY_APPROVAL=0` skips it.
+The reflection writes relations only while the sisters' own memory is off
+([living-personalities.md](living-personalities.md)). `add_shared_fact` goes through the same gate. `LUMI_SHARED_MEMORY_APPROVAL=0` skips it.
 
 ### Stateful chat cards
 

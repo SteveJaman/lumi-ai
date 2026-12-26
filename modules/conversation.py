@@ -24,18 +24,20 @@ import re
 from typing import Any, Dict, List, Optional
 
 TALKERS = ("gemma4:12b", "gemma4:26b", "gemma4:31b")    # measured (12b), or its bigger siblings
-HISTORY_LINES = 40
+HISTORY_LINES = 80                  # lines of the talk she reads, at least (40 before v1.10.3: she forgot what you'd said an hour ago)
+HISTORY_SLACK = 40                  # ...and how far that grows before the start moves: until then only the newest line is read
+HISTORY_CHARS = 14000
 OPTIONS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "repeat_penalty": 1.0}
 
 _TAG = re.compile(r"\[[a-z][a-z ]{2,20}\]", re.I)
 
-HOW = """How you talk: like a person in a room with people she knows. Short, plain and specific. Usually one sentence, sometimes two, three when it really needs it. Say what you mean in ordinary words instead of dressing it up in comparisons. A line can be a joke, a question, an answer, a dig, a confession; not every line has to be clever or sum something up, and you don't have to have the last word.
+HOW = """How you talk: the way people talk out loud to friends, never the way they write. Quick and loose. Most lines are a few words or one short sentence; two when there's something to tell, three when it really needs it. Half a sentence is fine. So is starting with "yeah", "nah", "wait", "ok but" or "and", leaving out the "I", or only reacting. Everyday words and contractions. React to the thing itself: don't say back what somebody just said, don't describe what kind of thing it was, don't explain the joke or sum anything up. Be specific. A line can be a joke, a question, an answer, a dig, a confession; it doesn't have to be clever, and you don't have to have the last word.
 
-Listen to what was actually said and answer that. When {host} talks about something serious, that matters more than whatever you two were on about. When {host} says something happened or wasn't so, take their word for it.
+Listen to what was actually said and answer that. When {host} asks something they really want to know or need help with, give the whole answer or something they can use, still in your own casual words: that may take two or three sentences. When {host} talks about something serious, that matters more than whatever you two were on about. When {host} says something happened or wasn't so, take their word for it.
 
 What you know: only what's written here.
 {facts}
-If someone asks about something that isn't here, you don't know it: say so in your own way. Don't guess and don't play along as if you remembered. That goes for you and {other} too: what you two did before this is only what's written here. If two things here disagree, the newer one counts. A story, a game or a what-if is different: asked for one, or for what happens next in one, make it up, whoever started it.
+If someone asks about something that isn't here, you don't know it: say so in your own way. Don't guess and don't play along as if you remembered. That goes for you and {other} too: what you two did before this is only what's written here and in the notes. If two things here disagree, the newer one counts. A story, a game or a what-if is different: asked for one, or for what happens next in one, make it up, whoever started it.
 You're both programs. {host} is a human you can't see. Talking to {host}, say "you"; about {host}, "they", unless you've been told he or she. Talking is the only thing you two can do here: no eating, cooking, playing, going out or putting on music, not even later today, and you haven't just seen, read or done anything that isn't in this chat. You have tastes and opinions about all of it, so talk about those. Only name a song, band, film or game you're sure exists.
 
 Write only what you say out loud: no name in front, no actions, no emoji."""
@@ -59,7 +61,7 @@ GENTLE = ("{host} is having a hard time, or is telling you two something in earn
           "If it's about something you did, own up in plain words and leave it there. If it's about something {other} did, that's between them: don't defend her, and never tell "
           "{host} they're overthinking it or making it too heavy. No jokes, no bragging, no digs at {host} or at {other}, no new subject, and "
           "don't make it about yourself. It's {host}'s life: what {other} said to comfort them wasn't for you, so don't thank her for it and don't answer in {host}'s place. "
-          "One or two plain sentences.")
+          "Talk about what {host} really said: no comfort that would fit any trouble. One or two plain sentences.")
 ALREADY = ("{other} has just answered {host}: that was to them, not to you, and \"you\" in it means {host}. Don't say her point or her advice again in other words. Add something she left out, disagree with her, ask {host} "
            "something, or say just a few words.")
 THEIRS = ("{other} just asked something. If it's about {host}'s life or how {host} feels, it's for {host} to answer, and none of it happened to you: never answer as if you "
@@ -70,9 +72,25 @@ EACH = "{host} wants an answer from each of you. Give only your own: {other} spe
 PLAY = ("{host} has started something made up, and it's still going. Play along: inside it, whatever {host} says is so, and what's missing you make up on the spot, a number or a name "
         "too. Don't say you can't see it or don't know, and don't leave the game.")
 LEAVING = "{host} is off now, or going to sleep. Say a short, warm goodbye in your own way, and nothing that needs an answer. No new subject."
+CARE = '''Someone types messages to two friends in a chat. Rate only the last message: how much is something in their own real life hurting them?
+
+0 = not at all: chatter, plans, questions, choices, games, stories, jokes, talk about things or tastes, good news
+1 = a grumble or a small bother: a chore, tired, busy, a parking ticket, a sentimental old thing, a mild "you're not listening"
+2 = it hurts: ill or in pain, sad, lonely, afraid, let down, treated badly, money or job in danger, worn down for a long time, really upset with the friends
+3 = something terrible: a death, a serious illness, a breakup, no hope left
+
+People often say 2 and 3 lightly or in passing; rate what happened, not the tone. Strong words in fun ("i'm dead", "killing me") are 0.
+Answer with the number only.
+
+{before}Last message: "{text}"'''
+CARE_BEFORE = 'Message before: "{}"\n'
+SOFT = ("If what {host} just told you two is that they're ill, hurt, worn out, worried or let down, that comes first: be on their side, and don't blame them, brag, compete or push. "
+        "If they're only grumbling or joking, joke along.")
+AWAY = "{host} has just stepped away for a while and is coming back. It isn't good night: at most a few words about where they went, then go on with what you two were on about."
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
-SHORT = "Keep this one short: a few words, or one plain sentence."
-LONG_LATELY = 24                    # words a line, on average, before she's asked for a short one
+QUICK = "This one is only a quick reaction: two to six words, the first thing that comes to mind."
+ONE = "One short, casual sentence this time, the way you'd say it out loud."
+LONG_LATELY = 14                    # words a line, on average, before she's asked for a short one (24 before: they talked like letters)
 
 
 def options() -> Dict[str, Any]:
@@ -128,6 +146,26 @@ def system(card: str, host: str, other: str, memory: str = "", extra: str = "") 
     return f"{text}\n\n{extra.strip()}" if extra and extra.strip() else text
 
 
+_starts: Dict[str, tuple] = {}
+
+
+def window(lines: List[Dict[str, str]], me: str) -> List[Dict[str, str]]:
+    """The end of the talk, from a start that stays put while there's room: the model keeps what it has read up to the
+    first change, so dropping the oldest line every time meant reading all of it again (3.6 s a line, now 0.6)."""
+    def fits(i: int, n: int, chars: int) -> bool:
+        return len(lines) - i <= n and sum(len(x.get("text") or "") for x in lines[i:]) <= chars
+    key = _starts.get(me)
+    at = next((i for i in range(len(lines) - 1) if (lines[i]["by"], lines[i]["text"], lines[i + 1]["text"]) == key), None) if key else None
+    if at is not None and fits(at, HISTORY_LINES + HISTORY_SLACK, HISTORY_CHARS + 2000):
+        return lines[at:]
+    at = max(0, len(lines) - HISTORY_LINES)
+    while at < len(lines) - 1 and not fits(at, HISTORY_LINES, HISTORY_CHARS):
+        at += 1
+    if at < len(lines) - 1:
+        _starts[me] = (lines[at]["by"], lines[at]["text"], lines[at + 1]["text"])
+    return lines[at:]
+
+
 def turns(lines: List[Dict[str, str]], me: str, notes: Optional[List[str]] = None, opening: str = "") -> List[Dict[str, str]]:
     """The conversation as she lived it: her lines are the assistant's, everyone else's arrive with their names.
     lines: [{"by": name, "text": ...}], oldest first; by "" is something that happened."""
@@ -138,7 +176,7 @@ def turns(lines: List[Dict[str, str]], me: str, notes: Optional[List[str]] = Non
         if heard:
             out.append({"role": "user", "content": "\n".join(heard)})
             heard.clear()
-    for x in lines[-HISTORY_LINES:]:
+    for x in window(lines, me):
         text = " ".join(_TAG.sub(" ", str(x.get("text") or "")).split())     # a tag on every line she reads puts one on every line she says
         if not text:
             continue
@@ -197,9 +235,9 @@ def _told(known: str) -> str:
 
 
 def once(line: str, lately: List[str]) -> str:
-    """Without its "[sighing]" when one of the last lines had the same: it's how a line sounds, not a habit."""
+    """Without its "[sighing]" when one of the last lines had the same, or either of the last two had any: it's how a line sounds, not a habit."""
     m = re.match(r"\s*(\[[a-z][a-z ]{2,20}\])\s*", line or "", re.I)
-    return line[m.end():] if m and any(m[1].lower() in (x or "").lower() for x in lately) else line
+    return line[m.end():] if m and (any(m[1].lower() in (x or "").lower() for x in lately) or any(_TAG.match((x or "").strip()) for x in lately[-2:])) else line
 
 
 def _age(line: str) -> float:
@@ -214,7 +252,8 @@ def recall_note(asked: str, known: str, history: List[Dict[str, Any]], host: str
     """You ask what she remembers: whether there's anything to remember is looked up here, not left to her. known: her
     memories and notes. Your own questions are no evidence, and neither is anything the sisters said."""
     from modules import provenance, reply_check
-    asked = asked or ""
+    label = re.compile(rf"^{re.escape(host)}: ")                                    # in Duo your lines carry your name
+    asked = label.sub("", asked or "")
     checks = bool(reply_check.CHECKS.search(asked))
     asks = about_them or checks or reply_check.own_life(asked) or reply_check.RECALL.search(asked.replace("\u2019", "'"))
     claims = not asks and reply_check.claims(asked)
@@ -225,7 +264,7 @@ def recall_note(asked: str, known: str, history: List[Dict[str, Any]], host: str
         return (SISTERS if theirs or _ORIGIN.search(asked) else SISTERS_NOW).format(host=host)
     yours = [x for m in history if m.get("role") == "user" and isinstance(m.get("content"), str)
              and not re.match(r"(?:lumi|lux)\b[^:.!?]{0,20}:", m["content"], re.I)            # her sister's line, on its way in as a message
-             for x in re.split(r"(?<=[.!?])\s+", m["content"]) if not x.rstrip().endswith("?") and not reply_check.SAID_BY.match(x)
+             for x in re.split(r"(?<=[.!?])\s+", label.sub("", m["content"])) if not x.rstrip().endswith("?") and not reply_check.SAID_BY.match(x)
              and not (claims and x.strip() in asked)]
     given = provenance.evidence([("notes", known or ""), *(("host", x) for x in yours)], host=host)
     about = reply_check.asked_words(asked)
@@ -319,19 +358,34 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
     return bool(_LOOK.search(asked) or re.search(r"\b(?:[iI]|me)\b|(?<=[a-z,] )[A-Z][a-z]{2,}", asked) and not re.search(r"\bshould i\b|\bdo i (?:need|have) to\b|\bhow (?:do|can|would) i\b(?! (?:know|usually|normally|like|take|feel))", asked, re.I))
 
 
-def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str) -> List[Dict[str, Any]]:
+_FULL = re.compile(r"^(Lumi|Lux) [A-Z]\w+: ")
+
+
+def look_request(asked: str, known: str, history: List[Dict[str, Any]], host: str, me: str, other: str, yours: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """history: this chat before the message, as messages; her sister's lines come in as "Lux: ..."."""
     chat = []
     for m in history[-12:]:
         text = " ".join(_TAG.sub(" ", str(m.get("content") or "")).split())[:400]
         if text and m.get("role") in ("user", "assistant"):
+            text = _FULL.sub(r"\1: ", text)                                  # "Lumi Voidwright: ..." is Lumi's line, not yours
             who = me if m["role"] == "assistant" else "" if re.match(rf"(?:{re.escape(host)}|{re.escape(other)}): ", text) else host
             chat.append(f"{who}: {text}" if who else text)
+    # Further back only your words: what you said an hour ago is still known (she called the bakery you'd named "news to me").
+    kept, room = [], 4000
+    near = "\n".join(chat)
+    for x in reversed([x for x in yours if x not in near] if yours is not None else _yours(history[:-12], host, (me, other))):
+        room -= len(x) + len(host) + 4
+        if room < 0:
+            break
+        if x:
+            kept.append(f"- {host} said earlier in this chat: {x}")
+    kept.reverse()
     told = _BOILER.sub("", _told(known)).strip()
     told = "\n".join(sorted((x for x in told.splitlines() if x.strip()), key=_age, reverse=True))[-5000:]
     # What else is in front of her counts as known too: the calendar, a timer, the game that's running.
     rest = re.sub(r"[^\n]*remembers these relevant details:\n.*?(?:End of memory recall\.?|\Z)", "", known or "", flags=re.S) if told and _told(known) != (known or "") else ""
     rest = _BOILER.sub("", rest).strip()[:4000]
+    told = "\n".join(x for x in (told, *kept) if x)
     if rest:
         told += f"\n\nAlso in front of {me} right now:\n{rest}"
     return [{"role": "user", "content": LOOK_UP.format(me=me, other=other, host=host, known=told or "(nothing)", chat="\n".join(chat) or "(nothing)",
@@ -374,13 +428,39 @@ def doubted(asked: str) -> bool:
     return bool(asked) and _doubt["asked"] == asked
 
 
+_SAID_HERE = re.compile(r"\b(?:did i (?:say|mention|tell)|i (?:said|told|mentioned)|earlier)\b", re.I)
+HERE = ("{host} is asking about something from this chat. Everything {host} said in it:\n{lines}\nIf it's in there, also in other words, tell them. If it isn't, say you don't "
+        "remember it, and don't guess.")
+
+
+def _yours(history: List[Dict[str, Any]], host: str, sisters: tuple) -> List[str]:
+    """What you said in this chat, without the sisters' lines or anybody else's (Discord, a hand-off from Claude)."""
+    return [x[:300] for m in history if m.get("role") == "user" and isinstance(m.get("content"), str)
+            and not (m.get("source") or m.get("via") or m.get("from_host") is False or str(m.get("speaker") or host).lower() != host.lower())
+            and not re.match(rf"(?:{'|'.join(map(re.escape, sisters))}): |\[Sent by|(?!{re.escape(host)}: )[A-Z][\w.' -]{{0,30}}: ", _FULL.sub(r"\1: ", m["content"]))
+            for x in (" ".join(re.sub(rf"^{re.escape(host)}: ", "", m["content"]).split()),) if x]
+
+
+def _named(asked: str, note: str) -> bool:
+    """Do your own words in this chat have most of what you ask about in them?"""
+    from modules import reply_check
+    words = reply_check.asked_words(asked)
+    return bool(words) and any(2 * len(words & reply_check.asked_words(x)) >= len(words) for x in note.splitlines() if x.startswith("- In this chat"))
+
+
 def look_up(model: str, look: Dict[str, Any], chat, keep_alive, opts: Dict[str, Any], go_on=lambda: True) -> str:
     """The note for this turn from a look-up of its own; the note there was, if it fails."""
     try:
-        resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"]), think=False,
+        resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"], look.get("yours")), think=False,
                     keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on())
-        note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
-        _doubt["asked"] = look["asked"] if re.search(r"\bRESULT\W*(?:MISSING|WRONG|INVENTED)\b", resp.content or "", re.I) and note else ""
+        note = plain_note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
+        if "In this chat" in (look["note"] or "") and re.search(r"\bRESULT\W*MISSING\b", resp.content or "", re.I) and _named(look["asked"], look["note"]):
+            note = look["note"]                    # your own words about it are right there: it isn't missing
+        elif re.search(r"\bRESULT\W*MISSING\b", resp.content or "", re.I) and _SAID_HERE.search(look["asked"]):
+            said = (look["yours"] if look.get("yours") is not None else _yours(look["history"], look["host"], (look["me"], look["other"])))[-14:]
+            if said:                               # "what did i say broke?" - "my guitar string snapped"
+                note = HERE.format(host=look["host"], lines="\n".join(f"- {x}" for x in said))
+        _doubt["asked"] = look["asked"] if re.search(r"\bRESULT\W*(?:MISSING|WRONG|INVENTED)\b", resp.content or "", re.I) and note and note == plain_note else ""
         return note
     except Exception as e:
         print(f"[Looking it up failed: {type(e).__name__}: {e}]")
@@ -412,9 +492,13 @@ def wordy(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
 
 
 def length_note(lines: List[Dict[str, str]], names: tuple, roll: Optional[float] = None) -> str:
-    """A nudge for a short line: often when they've been wordy, now and then otherwise, so lengths vary."""
+    """How long this line is, when it isn't left to her: people mix a word or two with a sentence, and left alone every line
+    came out as two full sentences (17 words, only 2% under six). Never two quick ones in a row."""
     r = random.random() if roll is None else roll
-    return SHORT if r < (0.75 if wordy(lines, names) else 0.25) else ""
+    last = next((len(x["text"].split()) for x in reversed(lines) if x["by"] in names), 99)
+    if r < 0.25 and last > 6:
+        return QUICK
+    return ONE if r < (0.8 if wordy(lines, names) else 0.5) else ""
 
 
 def subject_note(topic: str, other: str, first: bool = False, roll: Optional[float] = None) -> str:
@@ -434,7 +518,7 @@ def event_note(event: str, host: str, other: str, second: bool = False) -> str:
 
 
 # ── one of them answering you (modules/prompter.py, chat mode) ──
-CHAT = """How you talk: like a person who knows {host}. Short, plain and specific: one or two sentences, more only when they ask for a story, an explanation or your past. Say what you mean in ordinary words instead of dressing it up in comparisons. Swear if you feel like it. You don't have to be clever, sum things up or end on a question.
+CHAT = """How you talk: the way people talk out loud to a friend, never the way they write. Quick and loose: for small talk a few words or one short sentence, sometimes two; more only when they ask for a story, an explanation or your past, and then as much as it takes. Half a sentence is fine. So is starting with "yeah", "nah", "wait" or "ok but", or leaving out the "I". Everyday words and contractions. React to the thing itself: don't say back what they just said, don't describe what kind of thing it was, don't sum up. Swear if you feel like it. You don't have to be clever or end on a question.
 
 Listen to what {host} actually said and answer that. When it's serious, when something just went wrong for them or they're having a hard time, be on their side, kind and plain, and leave the teasing: no lecture on what they should have done, and don't call it nothing. People often say the opposite of what they mean ("great, rain again"): answer what they mean. When they joke, joke back. When they tell you seriously that you did something that bothers them, don't defend it or make fun of it: own up in a plain sentence. When they say something happened or wasn't so, take their word for it. When they're done talking, let them go.
 

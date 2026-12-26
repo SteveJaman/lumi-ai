@@ -493,6 +493,9 @@ def _move_note(speaker: str, instruction: str, move, host: str) -> str:
         return instruction
     if move is not None and move.kind == "topic":
         gone = f"{host} has gone quiet. " if instruction.startswith(f"{host} has gone quiet") else ""
+        if move.own:
+            from modules import inner_life
+            return gone + inner_life.bring_up(move.own, other, host)
         return gone + (conversation.subject_note(move.subject, other, first=bool(gone)) if move.subject else instruction)
     if move is not None and move.kind != "open":
         return ""
@@ -528,7 +531,10 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
     note = _move_note(speaker, instruction, move, host)
     known = _known(speaker, signals, history)
     after = next((i for i, x in enumerate(reversed(lines)) if x["by"] == host), 99)      # her lines since you spoke
-    recall = conversation.recall_note(asked, known, history, host) if after < 2 and not director.SCENE.play else ""
+    from modules import inner_life
+    mine = _own_side(speaker, lines, move, host, after == 0)
+    hers = bool(mine) and after == 0 and inner_life.about_them(asked, host, mine)       # her own notes answer it; they never count as something she knows about you
+    recall = conversation.recall_note(asked, known, history, host) if after < 2 and not hers and not director.SCENE.play else ""
     if recall and after == 1 and lines[-1]["by"] != me:          # told the same twice, they take turns saying "I don't know"
         recall = conversation.AFTER_HER.format(host=host, other=other)
     elif after == 1 and lines[-1]["by"] != me:
@@ -541,14 +547,30 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
     if after < 2 and _EACH.search(asked):
         theirs = "\n".join(x for x in (theirs, conversation.EACH.format(host=host, other=other)) if x)
-    short = "" if turn == room_manager.MONOLOGUE or target == "User" or (lines and lines[-1]["by"] == host) \
+    short = "" if turn == room_manager.MONOLOGUE or target == "User" or note or director.SCENE.gentle() or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
                                                               "\n\n".join(x for x in extra if x))},
-            *conversation.turns(lines, me, [x for x in (note, recall, theirs, _around(host, other, move), short) if x])]
+            *conversation.turns(lines, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
+
+
+def _own_side(speaker: str, lines: list, move, host: str, asked: bool = False) -> str:
+    """What she already thinks about this, or has open on it, from earlier talks (modules/inner_life.py). Not while you're
+    having a hard time or in a game, and not on top of something that has just happened."""
+    scene = director.SCENE
+    if scene.gentle() or scene.leaving or scene.play or (move is not None and move.kind == "react"):
+        return ""
+    from modules import inner_life
+    if move is not None and move.own:
+        return ""                                  # the note on this line already has it
+    said = ([move.subject or move.topic] if move is not None and move.kind == "topic" else []) + [x["text"] for x in lines[-3:]]
+    return inner_life.block(_reg.persona_of(speaker), said[-1:] if asked else said, host, fresh=asked, asked=asked and inner_life.about_them(lines[-1]["text"], host, lines[-1]["text"]))
 
 
 _EACH = re.compile(r"\b(?:each of you|both of you|one \w+ each|\w+ (?:argument|answer|word|guess|pick|reason) each|from (?:each|both))\b|\byou (?:two|both)\b[^.!]*\?", re.I)
+
+
+_OWN_NEWS = re.compile(r"\b(?:i|i'm|im|i've|my|me|we|our)\b", re.I)        # you're telling them something about yourself
 
 
 def _around(host: str, other: str, move) -> str:
@@ -556,14 +578,19 @@ def _around(host: str, other: str, move) -> str:
     about something that happened to you."""
     if director.SCENE.leaving:
         return conversation.LEAVING.format(host=host)
+    if director.SCENE.away and not director.SCENE.gentle() and director.SCENE.gentle_lines < 2:
+        return conversation.AWAY.format(host=host)
     if director.SCENE.gentle():
         return conversation.GENTLE.format(host=host, other=other)
     if director.SCENE.play and (move is None or move.kind != "react"):
         return conversation.PLAY.format(host=host)
-    if move is not None and move.kind in ("react", "topic"):
+    if move is not None and move.kind == "react":
         return ""
     text, at = director.SCENE.moment
     if not text or not 0 < director.SCENE.lines - at <= 4:
+        last = next(((i, t) for i, (sp, t) in enumerate(reversed(list(director.SCENE.recent))) if sp == "user"), None)
+        if last and last[0] < 4 and _OWN_NEWS.search(last[1]):
+            return conversation.SOFT.format(host=host)
         return ""
     return conversation.WHOSE.format(host=host, other=other, event=conversation.in_their_hands(text, host).rstrip(". "))
 
@@ -628,7 +655,11 @@ def _looked_up(speaker: str, signals, model: str, messages: list, host: str) -> 
     """You just said something that may depend on what she knows: that's looked up first, as in chat."""
     asked = _last_user_text(signals)
     history = list(reply_check.readable(list(signals.history)))
+    from modules import inner_life
     known = _known(speaker, signals, history)
+    own = inner_life.block(_reg.persona_of(speaker), [asked], host, mark=False, asked=True)
+    if own and inner_life.about_them(asked, host, own):
+        return messages                                # it's about the two of them, and her own note is in front of her
     note = conversation.recall_note(asked, known, history, host)
     if not conversation.wants_look(asked, history, note):
         return messages
@@ -636,7 +667,7 @@ def _looked_up(speaker: str, signals, model: str, messages: list, host: str) -> 
     epoch, me = getattr(signals, "speech_epoch", 0), NAMES[speaker]
     before = [{"role": "assistant" if a["by"] == speaker else "user", "content": a["text"] if a["by"] == speaker else f"{_name(a['by'], host)}: {a['text']}"}
               for a in attributed(history)[:-1]]
-    new = conversation.look_up(model, {"note": note, "asked": asked, "known": known, "history": before, "host": host, "me": me, "other": NAMES[_other(speaker)]},
+    new = conversation.look_up(model, {"note": note, "asked": asked, "known": known, "history": before, "yours": conversation._yours(history[:-1], host, ("Lumi", "Lux")), "host": host, "me": me, "other": NAMES[_other(speaker)]},
                                chat_sync, "5m", conversation.options(), lambda: getattr(signals, "speech_epoch", 0) == epoch)
     last = messages[-1]
     text = str(last.get("content") or "")
@@ -754,6 +785,8 @@ def _given(signals, speaker: str, messages: list = (), about: str = ""):
     host = _host()
     items = [("persona:" + _reg.persona_of(sp), _own_file(sp, host)) for sp in ("lumi", "shadow")]
     items += [("notes", _notes(messages)), ("event", about), ("event", perception.FIELD.prompt_block())]
+    from modules import inner_life
+    items += [("notes", "\n".join(f"- {t}" for t in inner_life.evidence(_reg.persona_of(speaker))))]
     items += [("host" if m.get("role") == "user" else _reg.persona_of(speaker_of(m) or "lumi"), str(m.get("content") or ""))
               for m in list(getattr(signals, "history", []) or [])[-30:] if m.get("role") in ("user", "assistant")]
     items += [("host" if sp == "user" else _reg.persona_of(sp), t) for sp, t in list(director.SCENE.recent)]
@@ -1366,6 +1399,34 @@ def _take_floor(signals, move, delivery, cut, alive) -> bool:
     return _wait_quiet(signals, alive)
 
 
+_SOMEBODY = re.compile(r"\b(?:i|i'm|im|i've|my|me|we|our|he|she|they|his|her|him|them|mom|mum|dad|grandma|grandpa)\b", re.I)
+_noticed = {"text": ""}
+
+
+def _notice(signals, model: str) -> None:
+    """Does what you just said hurt? Rated 0 to 3, with your message before it; 2 and up is hard news. The word list knew 3 of 25 such
+    messages; one word, CARE or CHAT, took a game about clouds for heartbreak (docs/living-personalities.md).
+    Asked while Lumi's answer is being spoken, before the two of them go on. Also asked about a word the list knows with nobody in it:
+    "someone returned a dead cactus" got twenty minutes of comforting."""
+    yours = [str(m.get("content") or "") for m in list(signals.history) if m.get("role") == "user"][-2:]
+    text = _last_user_text(signals)
+    if text == _noticed["text"] or not conversation.plain(model) or len(text.split()) < 3 or not (
+            _SOMEBODY.search(text.replace("\u2019", "'")) or director.PAINFUL.search(text) or director.SCENE.gentle()):
+        return
+    _noticed["text"] = text
+    quoted = lambda t: " ".join(t.split())[:400].replace('"', "'")                        # noqa: E731
+    before = conversation.CARE_BEFORE.format(quoted(yours[0])) if len(yours) > 1 else ""
+    try:
+        from modules.llm_providers import chat_sync
+        raw = getattr(chat_sync(model, [{"role": "user", "content": conversation.CARE.format(text=quoted(text), before=before)}], think=False, keep_alive="5m",
+                                options={**conversation.options(), "temperature": 0.0, "num_predict": 6}), "content", "") or ""
+        said = re.search(r"[0-3]", raw)
+        if said:
+            director.SCENE.felt(text, said.group() in "23")
+    except Exception as e:                             # the word list still knows the plainest ones
+        print(f"\033[90m[Duo] couldn't tell how serious that was: {type(e).__name__}\033[0m")
+
+
 def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter, limit=0) -> int:
     """The conversation. While one of them is being heard, the next line is already being chosen and
     written from her words (no waiting, no transcribing); when the floor is free it's checked again
@@ -1376,6 +1437,8 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
     ahead = [_as_move(t) for t in turns]
     said = misses = dry = breaks = 0
     holder = ""
+    if chat_fn is None:
+        _notice(signals, model)
     try:
         while alive() and not (limit and said >= limit):
             session = scene.active()

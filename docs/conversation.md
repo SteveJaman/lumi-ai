@@ -26,8 +26,9 @@ saying nothing. The highest wins. So one may carry on, the other may jump in, or
 The winner picks an intention (`director.KINDS`). The two have different odds: Lux disagrees, schemes and teases more,
 Lumi builds, asks and concedes more. When a fight has gone on, either can let it go. The director never writes a line.
 
-A new subject comes from her own interests, a note from her curiosity reading, a headline, or something the two left
-open. `data/tasks/duo_topics.json` remembers used ones for days. When the subject changes, the old lines are left out of
+A new subject is, every other time, something of her own (an open question, plan, interest or old view,
+[living-personalities.md](living-personalities.md)); otherwise a note from her web reading, a headline, something the two
+left open, or one of her interests or listed subjects. `data/tasks/duo_topics.json` remembers used ones for days. When the subject changes, the old lines are left out of
 her prompt, because a small model keeps dragging the old jokes along.
 
 ## Listening while talking
@@ -43,7 +44,10 @@ carries the speech epoch it was made in (`signals.speech_epoch`), so an old one 
 
 Your message goes to whoever you name, or to both. The scene (subject, stances, jokes, loose ends) outlives your
 message, so they pick up again afterwards instead of starting over. What you say holds the floor: for their next four lines
-they don't start another subject.
+they don't start another subject. If you say you're stepping
+out for a bit, they don't take it as good night. After you tell them something about yourself, they're asked to put that
+first if it's bad news. The model is also asked whether your message was hard news, so it needn't use a word on a list
+([living-personalities.md](living-personalities.md)).
 
 ## What stops them repeating themselves
 
@@ -109,7 +113,9 @@ told how long ago it was, that it's all she has seen, and that it happened to yo
 ## Memory
 
 Private memories stay in each sister's own collection and are never read for the other. Facts about you are shared only
-after you approve the card. Shared gags, grudges and promises keep one view per sister. In a talk, memories are looked up only
+after you approve the card. Each also keeps her own opinions, plans and jokes, without a card
+([living-personalities.md](living-personalities.md)); with that switched off, shared gags, grudges and promises keep one
+view per sister and ask first. In a talk, memories are looked up only
 when you've just spoken or when she wants to bring something up, so they don't crowd every line. See [lux.md](lux.md).
 
 ## Controls
@@ -119,6 +125,7 @@ when you've just spoken or when she wants to bring something up, so they don't c
 | How often they start by themselves: off, low, normal, high | the **Duo** menu above the chat, `!duo initiative low` |
 | How long "Pick a topic" runs: 1 to 180 minutes | the same menu, `!duo 30m <topic>` |
 | Whether they talk to each other at all | the **Talk to each other** switch in the chat, `!duo off` / `!duo on` |
+| Whether one of them may start talking to you, keep her own opinions, look things up, or look at the front window | **Characters → Their own** |
 | Stop this talk (they may start again later) | the same menu, `!duo stop`, or just talk |
 | No unprompted talk at all | `LUMI_DUO_STREAM=0` |
 

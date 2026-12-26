@@ -1031,6 +1031,12 @@ def _talk_card():
     return personas.custom_prompt(mine, host) if mine else conversation.lumi_card(host)
 
 
+def quiet_now(text: str) -> bool:
+    """No time for her opinions: you're telling her something painful, or saying good night."""
+    from modules import director
+    return bool(director.PAINFUL.search(text or "") or director.leaving(text or "")) or director.SCENE.gentle()
+
+
 def _split_context(injections):
     """(the part that is the same every turn, the part that isn't) of gather_injections' chat text."""
     head, mark, tail = (injections or "").partition(_CLOCK_MARK)
@@ -2480,15 +2486,21 @@ class Prompter:
                            if len(order) > 1 and order[-1] == "lumi" else f"Answer {_host_name()}."))
                 if room_manager.ROOM.quiet_asked:
                     more += "\n" + room_manager.HUSH_TEXT.format(host=_host_name())
-            recall = conversation.recall_note(latest_user_text, notes, [m for m in messages if m["role"] != "system"], _host_name(),
+            from modules import inner_life           # what she already thinks about this, from earlier talks
+            from modules import personas              # one of your own characters doesn't get Lumi's opinions
+            own = "" if quiet_now(latest_user_text) or (not _shadow.active() and personas.active_custom()) else inner_life.block(
+                "lux" if _shadow.active() else "lumi", [latest_user_text], _host_name(), mark=pending_user is None, asked=inner_life.about_them(latest_user_text, _host_name(), latest_user_text))
+            hers = bool(own) and inner_life.about_them(latest_user_text, _host_name(), own)       # her own notes answer it; they never count as something she knows about you
+            recall = "" if hers else conversation.recall_note(latest_user_text, notes, [m for m in messages if m["role"] != "system"], _host_name(),
                                               _about_you(latest_user_text))
             earlier = [m for m in messages if m["role"] != "system"][:-1]
             # Not with a file, a picture or web results in front of her: those aren't in her memories, and are the answer.
-            if not (think_flag or lookup or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.wants_look(latest_user_text, earlier, recall):
+            if not (think_flag or lookup or hers or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.wants_look(latest_user_text, earlier, recall):
                 me = "Lux" if _shadow.active() else "Lumi"
                 look = {"note": recall, "asked": latest_user_text, "known": notes, "history": earlier, "host": _host_name(),
+                        "yours": conversation._yours(list(self.signals.history)[:-1], _host_name(), ("Lumi", "Lux")),
                         "me": me, "other": "Lumi" if me == "Lux" else "Lux"}
-            more = "\n".join(x for x in (more, recall) if x)
+            more = "\n".join(x for x in (more, recall, own) if x)
             now = _get_local_now()
             notes = conversation.chat_notes(notes, now.strftime("It's %A, %B %d, %Y, %I:%M %p."), more)
         elif _shadow.duo_on() and messages and messages[0].get("role") == "system":

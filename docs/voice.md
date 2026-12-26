@@ -1,8 +1,25 @@
 # Voice
 
-Lumi listens through the local mic (RealtimeSTT with Whisper tiny on the CPU), speaks through
+Lumi listens through the local mic (RealtimeSTT with Whisper on the CPU, `tiny.en` by default), speaks through
 Fish Audio, and lets you talk over her (barge-in, see `modules/duplex.py`). This page covers the
 voice features added in v1.3. Push to talk in the web app is unchanged by all of them.
+
+## Speech recognition model
+
+`LUMI_STT_MODEL` picks the Whisper model that writes down your finished sentence: `tiny.en` (default), `base.en`,
+`small.en` or `small`. Anything else falls back to `tiny.en` with a warning. Live partial words and the stop-word check
+stay on `tiny.en`. Restart Lumi after changing it.
+
+Word error rate on synthetic voices, CPU (lower is better), and the typical delay:
+
+| Model | Clean | Noise | Far | Accented | Delay (median) |
+|---|---|---|---|---|---|
+| `tiny.en` | 2.7% | 8.5% | 17.3% | 89% | 0.32 s |
+| `base.en` | 3.6% | 6.4% | 11.8% | 75% | 0.57 s |
+| `small` | 3.6% | 5.5% | 7.0% | 23% | 1.85 s |
+
+`small.en` was not measured. "Accented" is Japanese Windows voices reading English, which is an extreme case. No real
+voice or microphone was used. The default is unchanged.
 
 ## Talking over her
 
@@ -184,3 +201,10 @@ tabs that joined the `call` room).
 SIP adapter can implement it later without changing call-mode code.
 
 `LUMI_CALL_MODE=0` turns call mode off: the routes answer 404 and the Call chip is hidden.
+
+## Fish Audio cues
+
+Measured on 88 clips of her voice with Fish Audio's free model. Only cues that make a sound did anything measurable:
+`[laughing]` added 1.1 s and `[sighing]` 0.7 s. Whispering, soft, shouting, sad, excited, sarcastic and free-form cues
+made no measurable difference. No cue was read out loud. The free model only allows speed 1.0. No voice code was changed
+as a result. Other models and voices were not tested.

@@ -398,3 +398,41 @@ def test_no_stray_colon_is_left_in_front():
     sig = types.SimpleNamespace(history=[], save_history=lambda: None)
     line = duo._revise(": I'm not surprised, ninja cats eat a lot.", "shadow", sig, [], lambda m: None, "", "Sam")
     assert line == "I'm not surprised, ninja cats eat a lot."
+
+
+@pytest.mark.parametrize("text, answer, gentle", [("they're cutting my hours at work", "**2**", True), ("i'm dead, that was so funny", "The answer is **0**", False),
+                                                  ("my cat is in the hospital", None, True), ("evening. long day, someone returned a dead cactus", "0", False)])
+def test_hard_news_is_noticed_by_meaning(monkeypatch, text, answer, gentle):
+    import types
+    from modules import conversation, director, duo, llm_providers
+
+    def chat(*a, **k):
+        if answer is None:
+            raise TimeoutError()
+        return types.SimpleNamespace(content=answer)
+    monkeypatch.setattr(llm_providers, "chat_sync", chat)
+    monkeypatch.setattr(conversation, "plain", lambda m: True)
+    monkeypatch.setitem(duo._noticed, "text", "")
+    director.SCENE.reset()
+    director.SCENE.note("user", text)
+    duo._notice(types.SimpleNamespace(history=[{"role": "user", "content": text}]), "gemma4:12b-it-qat")
+    assert director.SCENE.gentle() == gentle
+    director.SCENE.reset()
+
+
+def test_moving_on_ends_the_serious_mood_and_your_last_message_is_shown(monkeypatch):
+    from modules import conversation, director, duo, llm_providers
+    asked = []
+    monkeypatch.setattr(llm_providers, "chat_sync", lambda m, msgs, **k: asked.append(msgs[0]["content"]) or types.SimpleNamespace(content="3" if len(asked) in (1, 3) else "0"))
+    monkeypatch.setattr(conversation, "plain", lambda m: True)
+    monkeypatch.setitem(duo._noticed, "text", "")
+    sig = types.SimpleNamespace(history=[])
+    director.SCENE.reset()
+    for text, gentle in (("my dog died this morning", True), ("ok back to rubbish. cables, final ruling", False), ("i no longer have a job lol", True),
+                         ("eight years. the slide had a little sunset on it", True), ("found my other glove in the car", False)):
+        sig.history.append({"role": "user", "content": text})
+        director.SCENE.note("user", text)
+        duo._notice(sig, "gemma4:12b-it-qat")
+        assert director.SCENE.gentle() == gentle
+    assert "Message before" not in asked[0].split("Answer with")[1] and 'Message before: "my dog died this morning"' in asked[1]
+    director.SCENE.reset()

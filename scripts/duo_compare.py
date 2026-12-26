@@ -106,6 +106,7 @@ def clean_env(models: str = "", style: str = "") -> dict:
                LUMI_GOVERNOR="0", LUMI_CHAT_ARCHIVE="0", LUMI_CHAT_CARDS="0", LUMI_SHADOW_INTERJECT="0", LUMI_STEAM="0",
                LUMI_SEASONAL="0", LUMI_TEMPORAL="0", LUMI_DATA_LOCK="0", LUMI_LATENCY="0", LUMI_RAG_VECTORS="0",
                LUMI_CHAT_VISION="0", LUMI_COOP="0", LUMI_GET_READY="0", LUMI_TEST_MODEL_SERVER=models, LUMI_TALK_STYLE=style,
+               LUMI_TEST_LAYERS=os.environ.get("LUMI_TEST_LAYERS", ""), LUMI_TEST_WALL=os.environ.get("LUMI_TEST_WALL", ""), LUMI_TEST_SENT=os.environ.get("LUMI_TEST_SENT", ""),
                MC_API_TOKEN="compare", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
     return env
 
@@ -169,12 +170,21 @@ class Clock:
 
     def __init__(self) -> None:
         self.real, self.sleep_real, self.ahead, self.lock = time.time, time.sleep, 0.0, threading.Lock()
+        self.wall = os.environ.get("LUMI_TEST_WALL") == "1"      # nothing is skipped: every pause and every spoken line takes its real time
+
+    def skip(self, s: float) -> None:
+        """Time passes: at once, or for real."""
+        if self.wall:
+            self.sleep_real(s)
+        else:
+            with self.lock:
+                self.ahead += s
 
     def time(self) -> float:
         return self.real() + self.ahead
 
     def sleep(self, s: float) -> None:
-        if threading.current_thread().name.startswith("duo"):
+        if threading.current_thread().name.startswith("duo") and not self.wall:
             with self.lock:
                 self.ahead += max(0.0, s)
             self.sleep_real(0)
@@ -234,6 +244,10 @@ def _talk(a) -> None:
     memory = types.SimpleNamespace(enabled=True, recall_block=lambda persona, query="", *x, **k: block("Lux" if persona == "lux" else "Lumi"),
                                    recall_memory=lambda query="", *x, **k: [{"text": f} for f in facts],
                                    get_prompt_injection=lambda: types.SimpleNamespace(text=block("Lumi")))
+    with contextlib.suppress(ImportError):               # what they already keep about themselves
+        from modules import inner_life
+        for x in sc.get("own", []):
+            inner_life.add(x["who"], x["kind"], x["about"], x["text"], basis="played" if x["kind"] == "joke" else "meant", now=time.time() - 86400 * x.get("days", 1))
     sig = sig_mod.Signals()
     sig.memory = memory
     p = prompter.Prompter(sig, [memory])
@@ -247,6 +261,8 @@ def _talk(a) -> None:
 
     def chat(self, *x, **k):
         k["options"] = {**(k.get("options") or {}), "seed": seed * 1000 + len(calls)}
+        if os.environ.get("LUMI_TEST_LAYERS") and str(k.get("model", "")).startswith("gemma4"):
+            k["options"]["num_gpu"] = int(os.environ["LUMI_TEST_LAYERS"])        # the card is shared with a game
         t = time.perf_counter()
         call = {"at": t, "model": k.get("model", ""), "s": 0.0}
         calls.append(call)
@@ -278,8 +294,7 @@ def _talk(a) -> None:
                 everything.append(m)                      # the chat itself keeps only its newest messages
                 said_at[id(m)] = round(minute(), 2)
                 if long and m.get("role") == "assistant":
-                    with clock.lock:                      # as long as it takes to say
-                        clock.ahead += len(str(m.get("content") or "")) / CHARS_PER_S
+                    clock.skip(len(str(m.get("content") or "")) / CHARS_PER_S)      # as long as it takes to say
             seen.setdefault(id(m), (time.perf_counter(), len(calls)))
     sig.add_history_listener(on_history)
     lines = lambda: sum(m.get("role") == "assistant" for m in list(sig.history))     # noqa: E731
@@ -359,16 +374,15 @@ def _talk(a) -> None:
         while time.perf_counter() - begun < limit_s:
             settle()
             n = lines() if not long else minute()
-            if n >= most or stuck >= (3 if not long else 50):
+            if n >= most or stuck >= (6 if not long else 50):
                 break
-            if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck))):
+            if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck >= 3))):
                 host_says(host_lines.pop(0)["say"])
                 stuck = 0
                 continue
             if not director.SCENE.active():
                 break                                     # they ended it themselves
-            with clock.lock:
-                clock.ahead += 5                          # as DuoStream: they go on after a little quiet
+            clock.skip(5)                                 # as DuoStream: they go on after a little quiet
             before = lines()
             duo.resume(sig, model)
             settle()

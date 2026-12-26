@@ -201,6 +201,10 @@ web/vendor/live2dcubismcore.min.js
 # Mood, curiosity notes (Phase 4-5).
 data/mood_state.json
 data/curiosity.db
+data/tasks/inner_life.db
+data/tasks/heartbeat_asked.json
+data/tasks/heartbeat_asked.json.tmp
+data/tasks/inner_life.db-*
 
 # Browser extension pairing token (a secret; made on first use)
 data/tasks/extension_token.txt

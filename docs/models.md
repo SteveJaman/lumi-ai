@@ -152,7 +152,8 @@ choice is made per path rather than per request.
 | Main path (complex turns, agent turns, attachments) | Ollama, or any cloud `provider:model` | `MODEL_NAME` |
 | Fast path and background tasks (reflection, summaries, heartbeat) | Ollama, or any cloud `provider:model` | `FAST_MODEL_NAME` |
 | Background game agents (Minecraft goal picking) | Ollama, or any cloud `provider:model` | `GAME_AGENT_MODEL` |
-| Upload image analysis, ambient and on-demand screen descriptions | Local Ollama VLM | `VISION_MODEL_NAME`, `moondream` |
+| Upload image analysis and on-demand screen descriptions | Local Ollama VLM | `VISION_MODEL_NAME`, `moondream` |
+| Looking at the window in front (off by default) | The model Lumi and Lux talk with, if it reads pictures | `## Model Roster` |
 | Speech-to-text | Local faster-whisper | — |
 | Embeddings | Local, inside ChromaDB | — |
 | Text-to-speech | Fish Audio cloud API | `FISH_REFERENCE_ID` |
@@ -284,8 +285,7 @@ had pasted it.
 pulled. The fallback is less accurate on dense text but still produces a
 usable description.
 
-**Secondary VLM:** `moondream`. Handles ambient screen descriptions in
-`modules/ambient_perception.py` and on-demand screen capture in
+**Secondary VLM:** `moondream`. Handles on-demand screen capture in
 `modules/multimodal.py`. Small, fast, and good enough for "is a code
 editor open" — not for reading text off a screenshot.
 

@@ -78,11 +78,11 @@ Filter by the category a given guard logs under.
 
 ### A screen description was discarded
 
-**Symptom:** Lumi ignores what is on screen, or the ambient sampler seems to skip frames.
+**Symptom:** Lumi ignores what is on screen. (Looking at the front window by itself is off until you turn it on under Characters → Their own, and then only covers games, media, art tools and some sites: [living-personalities.md](living-personalities.md).)
 **Cause:** The vision model's output failed `_vlm_output_safe()` in `modules/multimodal.py` or `modules/ambient_perception.py`, so the description was never injected into the prompt.
 **Resolution:** Change what is on screen (for example close a window showing keys or instruction-like text) and ask again.
 
-**Where to check:** the `ambient` or `system` category for a discarded-description line.
+**Where to check:** the `ambient` category ("nothing to say about it") or `system` for a discarded-description line.
 
 ### An SDK action will not run
 

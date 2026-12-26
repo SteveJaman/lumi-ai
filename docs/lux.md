@@ -94,18 +94,19 @@ In Duo they act like two streamers with one viewer (you). It's on by default;
 - **You come first.** Typing in the web or Island chat, or starting to talk into the mic, stops
   them before their next line. Talking over a line that's playing is a barge-in, which stops it.
   Nothing starts while you type, while either of them is speaking, in Gaming Mode or in Do Not
-  Disturb. The heartbeat's unprompted lines are off while the stream room is on, so the two
-  don't both fill the silence.
+  Disturb. The heartbeat's unprompted lines are off while you're in Duo with the switch on,
+  "how often" not off and the stream room enabled, so the two don't both fill the silence.
 - In the stream room a bare grunt ("mmhm", "ehh?") is never a whole line: they're asked once
   for a real one.
 
 ## What Duo shares and what stays hers
 
 - **Hers alone:** her memories (`lux_memories`, with Lumi's in `neuro_collection`), her persona state file
-  (goals, her own mood note, how she feels about Lumi), her voice, her avatar and her prompt.
+  (her own mood note, how she feels about Lumi), her voice, her avatar and her prompt.
 - **Shared:** core facts you approve to share (`shared_facts`, your name for example, asked through an
   approval card), the relational memories between the two of them (a gag, grudge, promise or argument, each
-  sister keeping her own view), the chat history, and the app's one overall mood (`data/mood_state.json`).
+  sister keeping her own view), open questions, jokes and moments in their own memory
+  ([living-personalities.md](living-personalities.md)), the chat history, and the app's one overall mood (`data/mood_state.json`).
 - **Across chats** memory and mood carry over: chats and projects split topics, not memories. Lumi and Lux
   still keep their own.
 
@@ -188,6 +189,9 @@ Since v1.2 each slot follows the same rules as that sister's VTube Studio face:
 
 ## What's between them (relational memory)
 
+Since 1.10.3 new entries are written here only while their own memory is off; otherwise what's between them is kept
+in [their own memory](living-personalities.md), without a card. Saved entries are still read.
+
 Besides her own memories, each sister remembers what happened between the two of them:
 running gags, grudges, promises and arguments. They live in their own collection,
 `relational_memories`. Each entry has the shared story plus each sister's own version
@@ -201,8 +205,8 @@ used are dropped.
 
 ## How they feel about each other (Milestone 4)
 
-Each sister keeps a small state file, `data/tasks/persona_state/<id>.json`: her goals,
-mood, last topic, and how she feels about her sister (trust, annoyance, jealousy, each
+Each sister keeps a small state file, `data/tasks/persona_state/<id>.json`: her mood (old `goals`
+and `last_topic` fields are unused) and how she feels about her sister (trust, annoyance, jealousy, each
 0-1) with an intent for her next turn: provoke, comfort or ignore. No model call keeps
 it up to date: every Duo line nudges the listener's numbers (a snipe at her raises
 annoyance, praise raises trust, you praising her sister makes her jealous). Her intent

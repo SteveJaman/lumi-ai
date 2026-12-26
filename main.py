@@ -343,7 +343,7 @@ def main():
         DuoStream(signals, enabled=True),       # Duo stream room: dead air starts Lumi and Lux talking
         StreamerMode(signals, enabled=True),    # !stream_on: read-only Twitch / YouTube chat banter
         EmotionalStateModule(signals, enabled=True),
-        AmbientPerception(signals, enabled=False),
+        AmbientPerception(signals, enabled=not _lite),   # looks only while "Look at the window in front" is on (off by default)
         SelfModel(signals, enabled=True),
         SDKServer(signals, enabled=True),
         MCPRegistry(signals, enabled=True),     # MCP servers; connects in the background

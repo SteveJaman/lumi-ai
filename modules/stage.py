@@ -75,7 +75,7 @@ def set_duo(body: Dict[str, Any]) -> str:
     {initiative} and/or {minutes}."""
     from modules import duo, duo_settings
     signals = _refs["signals"]
-    change = {k: body[k] for k in ("initiative", "minutes") if k in body}
+    change = {k: body[k] for k in ("initiative", "minutes", "reach_out", "own_memory", "curiosity", "glance") if k in body}
     if change:
         duo_settings.save(**change)
     if "talk" in body:
@@ -88,7 +88,7 @@ def set_duo(body: Dict[str, Any]) -> str:
         topic = " ".join(str(body.get("topic") or "").split())[:200]
         return duo.talk(signals, topic) or "They're on it."
     if not change:
-        raise ValueError("Say start, stop, talk, initiative or minutes.")
+        raise ValueError("Say start, stop, talk, initiative, minutes, reach_out, own_memory, curiosity or glance.")
     return "Saved."
 
 

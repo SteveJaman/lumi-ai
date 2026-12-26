@@ -129,6 +129,53 @@ def run_once(store: CuriosityStore, pool: Iterable[str], search: Callable[[str],
     return kept
 
 
+PER_DAY = 2                                 # looks at the web a day, for each of them
+
+
+def _looks(store: CuriosityStore):
+    """Every look counts, also one that found nothing: else the same search went out again a minute later."""
+    store._conn.execute("CREATE TABLE IF NOT EXISTS own_looks (persona TEXT NOT NULL, topic TEXT NOT NULL, at REAL NOT NULL)")
+    return store._conn
+
+
+def looked_today(store: CuriosityStore, persona: str, now: float) -> int:
+    with store._lock:
+        return int(_looks(store).execute("SELECT COUNT(*) FROM own_looks WHERE persona = ? AND at > ?", (persona, now - 86400)).fetchone()[0])
+
+
+def her_question(persona: str, store: CuriosityStore, yours: tuple = ()) -> Optional[dict]:
+    """The oldest thing she got curious about herself (modules/inner_life.py) that she hasn't looked up. Your interests, your name
+    and anything you said are never searched for."""
+    from modules import inner_life
+    with store._lock:
+        done = {r[0] for r in _looks(store).execute("SELECT topic FROM own_looks WHERE persona = ?", (persona,)).fetchall()}
+    if not inner_life.enabled():
+        return None
+    for x in reversed(inner_life.items(persona, "interest")):
+        if x["who"] == persona and x["basis"] != "yours" and x["about"] not in done and not inner_life.private_subject(x["about"]) and not inner_life.from_you(x["about"], list(yours)):
+            return x
+    return None
+
+
+def look_up_own(store: CuriosityStore, persona: str, now: Optional[float] = None, find: Optional[Callable] = None, yours: tuple = ()) -> int:
+    """One look at something she wonders about, through the same lookups chat uses (modules/retrieval.py)."""
+    now = time.time() if now is None else now
+    if looked_today(store, persona, now) >= PER_DAY:
+        return 0
+    x = her_question(persona, store, yours)
+    if x is None:
+        return 0
+    with store._lock:
+        _looks(store).execute("INSERT INTO own_looks VALUES (?, ?, ?)", (persona, x["about"], now))
+        store._conn.commit()
+    if find is None:
+        from modules import retrieval
+        find = lambda q: retrieval.find("web", q, limit=3)     # noqa: E731
+    hits = [{"href": r.get("url") or r.get("href") or "", "body": r.get("snippet") or r.get("text") or r.get("body") or r.get("title") or ""}
+            for r in (getattr(find(x["about"]), "results", None) or [])]
+    return run_once(store, [x["about"]], lambda q: hits, now, persona=persona)
+
+
 _shared_store: Optional["CuriosityStore"] = None
 _shared_lock = threading.Lock()
 

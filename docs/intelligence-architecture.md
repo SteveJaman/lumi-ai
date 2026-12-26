@@ -42,7 +42,7 @@ models that can talk.
 ## One line, start to finish
 
 1. The floor picks a speaker, or silence.
-2. Her view is built: card, what she knows, then the last 40 lines as turns. If you just spoke, what your message needs is looked up,
+2. Her view is built: card, what she knows, then at least the last 80 lines as turns (within a character limit). If you just spoke, what your message needs is looked up (with what you said earlier in this chat),
    and a hard question is worked out.
 3. At most a few short notes go on the end, only with a reason: something just happened, it's time for another subject, you
    asked what she remembers, lines are getting long.
