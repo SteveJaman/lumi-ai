@@ -72,6 +72,23 @@ def ask(messages: List[Dict[str, Any]], tokens: int, temperature: float = 0.7, t
     return getattr(resp, "content", "") or ""
 
 
+def wake(match) -> None:
+    """Has her model loaded before she's asked anything; the page says so meanwhile (docs/game-room.md)."""
+    from modules import resource_governor
+    if resource_governor._current is None or resource_governor.is_loaded(model()):
+        return
+    with match.lock:
+        match.waking += 1
+        match.changed()
+    try:
+        with _one:                                           # two at once would only wait for each other
+            resource_governor.wake(model(), resource_governor.keep_alive(KEEP_ALIVE))
+    finally:
+        with match.lock:
+            match.waking -= 1
+            match.changed()
+
+
 # ---- reading her answer ----
 _FIELD = re.compile(r"^\W*(WHY|MOVE|SAY)\W*[:\-]\s*", re.I | re.M)
 
@@ -165,7 +182,7 @@ def _plain(text: str) -> str:
     return re.sub(r"[\u201c\u201d\"]", "'", text)
 
 
-def _lately(match, seat: Optional[int], n: int = 8) -> str:
+def _lately(match, seat: Optional[int], n: int = 6) -> str:
     out = []
     for x in [y for y in match.visible(seat) if y["kind"] != "note"][-n:]:
         out.append(f"{x['name']} said: \u201c{_plain(x['text'][:200])}\u201d" if x["kind"] == "talk" else x["text"][:220])
@@ -178,12 +195,17 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
     g, who = match.game, match.seats[seat]["pid"]
     view = match.view(seat)
     helped = match.seats[seat].get("mode") == "assist" and bool(g.assist)
+    only = g.legal(match.state, seat)
+    if only and len(only) == 1:                              # nothing to decide (no card fits, the last free square): no model call
+        time.sleep(rng.uniform(0.7, 1.3) * _speed())         # and nobody at the table learns from her answering at once
+        return only[0], "own", ""
+    wake(match)
     parts = [f"What's happened lately:\n{_lately(match, seat)}" if match.lines else "", f"What you see now:\n{g.brief(view, seat)}"]
     if helped:
         parts.append(f"From {g.assist}: {g.hint(view, seat, rng)}")
     if match.plans.get(seat) and g.keeps_plan:
         parts.append(f"What you had in mind a turn ago (look again, things have changed): {match.plans[seat]}")
-    parts.append(f"Your turn. Answer in exactly this form:\nWHY: <one short sentence to yourself: what you're up to>\nMOVE: <{g.how(view, seat)}>" + (f"\n{SAY}" if may_talk else ""))
+    parts.append(f"Your turn. Answer in exactly this form:\nWHY: <a note to yourself, eight words at most: what you're up to>\nMOVE: <{g.how(view, seat)}>" + (f"\n{SAY}" if may_talk else ""))
     text = "\n\n".join(p for p in parts if p)
     shot = g.picture(view, seat)
     content: Any = text if not shot else [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(shot).decode()}},
@@ -218,6 +240,20 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
         except core.Illegal:
             continue
     return g.bot(view, seat, "easy", rng), "lent", ""
+
+
+def _speed() -> float:
+    from modules.gameroom import room
+    return room.speed
+
+
+def warm(match, who: str) -> None:
+    """Loads the model and reads her card and the rules ahead of her first turn, so that turn doesn't wait for it."""
+    try:
+        wake(match)
+        ask([{"role": "system", "content": _system(match, match.seat_of(who), who)}, {"role": "user", "content": "The match is starting."}], 1)
+    except Offline:
+        pass                                                # her turn will say so
 
 
 REACT = "Something just happened: {what}\nIf you'd really say something about it, write it: a few words or one short sentence, in your own way, to somebody at the table. If not, write -"

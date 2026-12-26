@@ -9,6 +9,7 @@
  *
  * The rail opens on wide screens from the chat's bar. The hero shows only in an empty chat. */
 
+import { showMinecraft } from './gameroom/page.js';
 import { appOn } from './optional_apps.js';
 import * as seasonal from './seasonal_manager.js';
 
@@ -168,7 +169,7 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
     img.alt = '';
     img.loading = 'lazy';
     b.append(img, el('span', '', t.label));
-    b.addEventListener('click', () => navigate(t.view));
+    b.addEventListener('click', () => { if (t.app === 'minecraft') showMinecraft(); navigate(t.view); });
     tiles.appendChild(b);
   }
   play.appendChild(tiles);

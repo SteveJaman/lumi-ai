@@ -11,6 +11,7 @@ const P = {
   ultimate: '<path d="M44 18v84M76 18v84M18 44h84M18 76h84" class="b"/><path d="M24 24l12 12M36 24L24 36M54 54l12 12M66 54L54 66"/><circle cx="90" cy="30" r="6.5"/><circle cx="30" cy="90" r="6.5"/><path d="M84 84l12 12M96 84L84 96"/>',
   trivia: '<path d="M18 28h84v46H62l-16 18V74H18z" class="w"/><path d="M52 44c0-12 18-12 18-1 0 8-9 7-9 14" class="b"/><circle cx="61" cy="65" r="2.4" class="f"/>',
   mystery: '<circle cx="52" cy="52" r="28" class="w"/><path d="M73 73l24 24" class="b"/><path d="M42 56c0-8 5-14 10-14s10 6 10 14M46 60c0-6 2-10 6-10s6 4 6 12M52 58v8"/>',
+  minecraft: '<path d="M60 18l38 20v44l-38 20-38-20V38z" class="w"/><path d="M22 38l38 20 38-20M60 58v44"/><path d="M22 50l10 5v8l10 5v-8l8 4M98 50l-10 5v8l-10 5v-8l-8 4" class="b"/>',
   social: '<path d="M24 40c12-8 24-8 36 0v16c0 14-8 24-18 28-10-4-18-14-18-28z" class="w"/><path d="M60 40c12-8 24-8 36 0v16c0 14-8 24-18 28-10-4-18-14-18-28z" class="b w"/><path d="M33 54h6M45 54h6M36 68c4 4 8 4 12 0M69 54h6M81 54h6M72 71c4-4 8-4 12 0"/>',
 };
 export const art = (id) => `<svg class="gr-art" viewBox="0 0 120 120" aria-hidden="true">${P[id] || P.ultimate}</svg>`;

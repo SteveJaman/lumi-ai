@@ -64,6 +64,7 @@ class Match:
         self.last_talk = 0.0
         self.seen: Dict[str, float] = {}
         self.busy = ""                               # who is thinking, for the page
+        self.waking = 0                              # her model is being loaded, for the page
         self.next_at: Dict[int, float] = {}
         self.facts: Dict[str, List[str]] = {}
         self.thread: Optional[threading.Thread] = None
@@ -225,6 +226,7 @@ class Match:
             self.save()
             self.changed()
             self._thread()
+        self.room.warm(self)
 
     def pause(self, why: str = "") -> None:
         with self.lock:
@@ -246,6 +248,7 @@ class Match:
             self.save()
             self.changed()
             self._thread()
+        self.room.warm(self)
 
     def stop(self, why: str = "Stopped before the end.") -> None:
         """Ends it without a result: it doesn't count for anybody."""
@@ -367,7 +370,7 @@ class Match:
             view, rng = self.view(seat), random.Random(f"{self.seed}:{self.n}:{seat}")
             self.busy = s["pid"]
             self.changed()
-        start, remark = time.monotonic(), ""
+        start, remark, took = time.monotonic(), "", 0.0
         try:
             if s["kind"] == "bot":
                 action, how = self.game.bot(view, seat, s["level"], rng), "bot"
@@ -375,16 +378,17 @@ class Match:
                 if left > 0:
                     time.sleep(left)
             else:
-                self.room.let_them_finish(self)
+                self.room.let_them_finish(self, speech=False)      # she thinks while the last line is still being spoken
                 talk = settings.load()["commentary"]
                 may = talk != "quiet" and time.time() - self.last_talk > mind.REST_S[talk] and self.rng.random() < (0.45 if talk == "some" else 0.8)
                 action, how, remark = mind.decide(self, seat, lambda a: self.try_it(seat, a), may, rng)
+                took = time.monotonic() - start
+                self.room.let_them_finish(self)                     # and moves when it has been heard
         except mind.Late:
             return
         finally:
             with self.lock:
                 self.busy = ""
-        took = time.monotonic() - start
         with self.lock:
             gap = self.game.pace(view, seat) * speed
             self.next_at[seat] = time.monotonic() + gap
@@ -626,12 +630,19 @@ class Room:
     def closing(self) -> bool:
         return self.closed or self._signal("terminate") or self._signal("closing")
 
-    def let_them_finish(self, m: Match) -> None:
-        """What somebody is saying is heard before the next sister moves; the chat goes first."""
+    def warm(self, m: Match) -> None:
+        """While you make the first move, the sister who answers it gets ready (mind.warm). Not when she moves first: then she's at it already."""
+        turn = m.game.turn(m.state)
+        there = [s["pid"] for s in m.seats if s["kind"] == "sister"]
+        if there and turn and all(m.seats[i]["kind"] in ("human", "guest") for i in turn):
+            threading.Thread(target=mind.warm, args=(m, there[0]), name="game-warm", daemon=True).start()
+
+    def let_them_finish(self, m: Match, speech: bool = True) -> None:
+        """What somebody is saying is heard before the next sister moves; the chat goes first. speech=False: only the chat, and you talking."""
         timed = m.status == "playing" and m.game.deadline(m.state) is not None      # her clock is running
         until = time.monotonic() + (6 if timed else 25) * speed
         while time.monotonic() < until and not self.closing() and m.status == "playing" and any(
-                self._signal(x) for x in ("AI_speaking", "AI_thinking", "agent_turn_active", "human_speaking")):
+                self._signal(x) for x in (("AI_speaking",) if speech else ()) + ("AI_thinking", "agent_turn_active", "human_speaking")):
             time.sleep(0.15)
 
     def say(self, m: Match, who: str, line: str) -> None:

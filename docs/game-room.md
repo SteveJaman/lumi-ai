@@ -1,7 +1,7 @@
 # The Game Room
 
 Twelve games you can play with Lumi, Lux, computer opponents and people you invite, or watch them play. Open **Activities**
-in the web app. Minecraft is still there, below the games.
+in the web app. Minecraft is on the shelf too and opens on its own screen.
 
 | Game | Players | Kind |
 |---|---|---|
@@ -62,6 +62,11 @@ Start a match with a free seat and press **Invite**. The link works for one day,
 gives a name and plays in the browser. They see that table and nothing else: no chat, no memories, no other match, no
 settings. Take a link back under **Settings**. People outside this PC can only open it if Lumi has an address outside
 ([remote-access.md](remote-access.md)); behind Cloudflare Access, `/web/*` and `/api/play` need a bypass rule for guests.
+
+The sisters use the chat's own model, one short call per move. If it isn't loaded yet, the page says "waking up…" (5 to 10 seconds);
+a load that hangs, which happens when the graphics card is nearly full, is started over after 20 seconds with a little less on the card. The model gets ready while you make the first move, a move with
+no choice (nothing fits, so draw) needs no call, and she thinks while the last line is still being spoken. With a full-screen PC game
+in front, Lumi gives the graphics card to that game, so the sisters answer more slowly; the Game Room's own full screen doesn't count.
 
 ## What they do by themselves
 

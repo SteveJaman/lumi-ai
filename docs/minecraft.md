@@ -33,7 +33,7 @@ running on the same PC.
 
 2. In Minecraft, open a world and choose **Open to LAN**.
 3. Start Lumi: `python main.py`.
-4. In Lumi's web UI on this PC, open **Games** and turn on **Minecraft AI**.
+4. In Lumi's web UI on this PC, open **Activities**, choose **Minecraft** and turn on **Minecraft AI**.
 5. Optional, once: give her her own skin instead of Steve's. See
    [Lumi's skin](#lumis-skin).
 6. Under **Server connection**, click your world. `bot.js` hears Minecraft's

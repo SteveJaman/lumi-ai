@@ -176,7 +176,7 @@ export function mountTable(root, door) {
       if (new Set(d.seats.map((x) => x.team)).size < d.seats.length && !d.coop) bits.push(`Team ${s.team + 1}`);
       if (s.kind === 'bot') bits.push(`computer, ${s.level}`); if (s.mode === 'assist') bits.push('uses the engine'); if (s.kind === 'guest') bits.push('guest');
       if (i === d.seat) bits.push('you');
-      if (d.busy === s.who && s.kind === 'sister') bits.splice(0, bits.length, 'thinking…');
+      if (d.busy === s.who && s.kind === 'sister') bits.splice(0, bits.length, d.waking ? 'waking up…' : 'thinking…');
       if (bits.length) text.append(el('small', '', bits.join(', ')));
       li.append(face(s, mood(i), 46), text);
       if (d.host && s.kind === 'open') li.append(button('btn btn-sm', 'Add a computer', () => post({ do: 'sit', seat: i, who: { who: 'bot', level: 'medium' } })));

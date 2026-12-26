@@ -3195,7 +3195,7 @@ function renderGames(main) {
       </div>
     </div>
   `;
-  mountGameRoom($('#game-room'), { api, host: state.isLocal, setTeardown: fn => { _pageTeardown = fn; } });
+  mountGameRoom($('#game-room'), { api, host: state.isLocal, minecraft, setTeardown: fn => { _pageTeardown = fn; } });
   if (minecraft) startGamePolling();
 }
 

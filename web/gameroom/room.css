@@ -21,11 +21,13 @@
 .gr-night { display:grid; gap:12px; padding:18px 20px; border-radius:18px; background:var(--bg-elev); border:1px solid var(--border); } .gr-night h3 { margin:0; } .gr-score { margin:0; padding:0; list-style:none; display:grid; max-width:420px; } .gr-score li { display:flex; justify-content:space-between; gap:20px; padding:6px 0; border-bottom:1px solid var(--border); } .gr-results { margin:0; padding-left:18px; color:var(--text-dim); font-size:14px; line-height:1.6; }
 .gr-filter { width:auto; justify-self:start; } .gr-tablewrap { overflow-x:auto; } .gr-board { border-collapse:collapse; width:100%; max-width:760px; font-variant-numeric:tabular-nums; } .gr-board :is(th, td) { padding:8px 12px; text-align:right; border-bottom:1px solid var(--border); font-weight:400; } .gr-board th:first-child { text-align:left; padding-left:0; } .gr-board thead th { font-size:13px; color:var(--text-dim); } .gr-who { display:flex; align-items:center; gap:10px; font-weight:600; white-space:nowrap; }
 .gr-feats { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:18px; } .gr-feats h4 { margin:0 0 6px; } .gr-feats ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; } .gr-feats b { display:block; font-weight:600; font-size:14px; } .gr-feats small { color:var(--text-dim); font-size:13px; }
+/* the themes keep pages in a column (--page-side); a match goes from edge to edge */
+html #app-shell#app-shell .gr-host.at-table { padding:clamp(10px, 1.5vh, 16px) clamp(12px, 1.2vw, 22px) clamp(12px, 1.8vh, 20px) !important; max-width:none; } html #app-shell#app-shell .gr-host.at-table > .gr { max-width:none; }
 /* a match has the whole window: the sidebar and the page's title step aside until you're back in the Game Room */
 @media (min-width:761px) {
   html body:has(.gr-host.at-table) #app-shell#app-shell#app-shell { grid-template-columns:minmax(0, 1fr) !important; } html body:has(.gr-host.at-table) #app-shell#app-shell > .sidebar { display:none !important; }
-  html body:has(.gr-host.at-table) #app-shell#app-shell > .main { grid-column:1; } .gr-host.at-table.at-table { padding:14px 20px 18px; max-width:none; }
+  html body:has(.gr-host.at-table) #app-shell#app-shell > .main { grid-column:1; }
 }
 .page:has(> .gr-host.at-table) > .page-header { display:none; }
-.gr-host.at-table > :not(.gr) { display:none; } .gr-host.at-table > .gr { height:100%; min-height:0; }
+.gr-host.at-table > .gr { height:100%; min-height:0; }
 @media (max-width:560px) { .gr-shelf { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } .gr-game { padding:0 12px 12px; border-radius:14px; } .gr-game .gr-art { height:96px; width:calc(100% + 24px); margin:0 -12px 8px; } .gr-game b { font-size:15px; } .gr-live { flex-wrap:wrap; } .gr-setseats .select { flex:1 1 130px; } .gr-sethead .gr-art { width:72px; height:72px; } }

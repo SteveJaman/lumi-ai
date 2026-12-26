@@ -8,6 +8,7 @@ const el = (tag, cls, text) => {
   return n;
 };
 
+import { showMinecraft } from './gameroom/page.js';
 import { appOn } from './optional_apps.js';
 import * as seasonal from './seasonal_manager.js';
 
@@ -170,6 +171,7 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
           try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }
           return navigate('stage');
         }
+        showMinecraft();
         const target = main.querySelector('#game-card');
         if (target) {
           const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

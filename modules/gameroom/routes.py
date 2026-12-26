@@ -46,7 +46,7 @@ def look(m: Match, pid: str, host: bool = False) -> Dict[str, Any]:
                   "seat": x.get("seat"), "what": x.get("what", ""), "big": x.get("big", 0), "how": x.get("how", ""), "data": x.get("data") or {},
                   "end": bool(x.get("end"))} for x in m.visible(seat)[-LOG:]]
         out = {**summary(m, pid), "v": m.v, "opts": m.opts, "view": m.view(seat), "turn": turn, "can": m.status == "playing" and seat in turn, "free": m.status == "playing" and seat in m.game.free(m.state),
-               "left": max(0.0, until - m.now()) if until is not None else None, "coop": m.coop, "busy": m.busy if m.busy in ("lumi", "lux") else "",
+               "left": max(0.0, until - m.now()) if until is not None else None, "coop": m.coop, "busy": m.busy if m.busy in ("lumi", "lux") else "", "waking": bool(m.waking),
                "pause_why": m.pause_why, "lines": lines, "result": m.result if over else None, "rematch": m.stats.get("rematch"),
                "watching": m.watching, "next": [x["name"] for x in m.next], "host": host}
         if host and seat is None and m.reveal and not m.people() and m.game.hidden and not over:
@@ -125,6 +125,9 @@ def register(router, server, room: Room) -> None:
     @guard
     async def get_match(request, who, local):
         m = await run(room.get, request.query.get("id"))
+        if local:
+            from modules import resource_governor
+            resource_governor.own_page_full(request.query.get("full") == "1")
         await _changed(m, request.query.get("since", ""))
         return reply(await run(look, m, who["pid"], local))
 

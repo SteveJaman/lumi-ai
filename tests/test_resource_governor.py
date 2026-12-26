@@ -333,3 +333,54 @@ def test_frame_statistics_only_count_the_time_they_are_about():
     times = smooth + [1 + i / 20 for i in range(1, 41)]
     a, z = b.frame_stats(times, [(0, 1)]), b.frame_stats(times, [(1.0, 3.0)])
     assert a["fps"] == 100.0 and a["stutters_per_min"] == 0 and z["fps"] == 20.0 and z["stutters_per_min"] == 1200.0
+
+
+def test_her_own_game_room_in_full_screen_is_not_a_game(monkeypatch):
+    g = rg.Governor(None, fullscreen=lambda: True, idle=lambda: 0.0, ps=lambda: [], unload=lambda m: True)
+    assert g.wanted() == "game"
+    rg.own_page_full(True)
+    try:
+        assert g.wanted() == "active"
+    finally:
+        rg.own_page_full(False)
+    assert g.wanted() == "game"
+
+
+def _waking(monkeypatch, answers, free=9.0):
+    import requests
+    sent = []
+
+    def post(url, json=None, timeout=None):
+        sent.append((json["options"].get("num_gpu"), timeout[1]))
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return SimpleNamespace(ok=True)
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(rg.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rg, "_shape", lambda m: (48, 7.15))
+    monkeypatch.setattr(rg, "_cores", lambda: 8)
+    monkeypatch.setattr(rg, "_current", rg.Governor(None, fullscreen=lambda: False, idle=lambda: 0.0, ps=lambda: [], unload=lambda m: True, free=lambda: free))
+    return sent
+
+
+def test_a_load_that_hangs_is_started_over_with_less_on_the_card(monkeypatch):
+    import requests
+    sent = _waking(monkeypatch, [requests.ReadTimeout(), True])
+    assert rg.wake("big:12b")
+    assert sent == [(None, 20.0), (44, 30.0)]
+
+
+def test_a_nearly_full_card_gets_less_of_the_model_at_once(monkeypatch):
+    sent = _waking(monkeypatch, [True], free=7.5)
+    assert rg.wake("big:12b") and sent == [(44, 20.0)]
+
+
+def test_waking_gives_up_quietly(monkeypatch):
+    import requests
+    sent = _waking(monkeypatch, [requests.ReadTimeout()] * 3)
+    assert not rg.wake("big:12b") and len(sent) == 3
+    sent = _waking(monkeypatch, [requests.ConnectionError()])
+    assert not rg.wake("big:12b") and len(sent) == 1
+    monkeypatch.setattr(rg, "_current", rg.Governor(None, fullscreen=lambda: False, idle=lambda: 0.0, ps=lambda: [{"name": "big:12b"}], unload=lambda m: True))
+    assert not rg.wake("big:12b") and len(sent) == 1                      # it's there already

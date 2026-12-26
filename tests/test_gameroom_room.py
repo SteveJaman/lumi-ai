@@ -21,6 +21,7 @@ def table(tmp_path, monkeypatch):
     monkeypatch.setattr(mind, "card", lambda who: f"You are {mind.NAMES[who]}.")
     monkeypatch.setattr(mind, "model", lambda: "test")
     monkeypatch.setattr(mind, "ask", lambda *a, **k: pytest.fail("no model here"))
+    monkeypatch.setattr(mind, "warm", lambda *a: None)
     r = rooms.Room()
     yield r
     r.close()
@@ -364,3 +365,46 @@ def test_a_remark_is_held_against_the_board_after_her_move(table, monkeypatch, m
         assert mind.decide(m, 0, lambda a: m.try_it(0, a), True, m.rng)[1:] == ("own", kept)
     finally:
         m.status = "over"
+
+
+def test_with_one_possible_move_she_does_not_ask_the_model(table, monkeypatch):
+    m = table.start("ultimate", ["me", "lux"], SAM)
+    one = {"board": 4, "cell": 2}
+    monkeypatch.setattr(m.game, "legal", lambda s, seat: [one])
+    assert mind.decide(m, 1, lambda a: None, True, m.rng) == (one, "own", "")      # the stand-in for the model fails the test when asked
+
+
+def test_the_first_sister_gets_ready_while_you_make_the_first_move(table, monkeypatch):
+    ready = []
+    monkeypatch.setattr(mind, "warm", lambda m, who: ready.append(who))
+    table.start("ultimate", ["me", "lux"], SAM)
+    wait(lambda: ready == ["lux"])
+    model(monkeypatch).room = table
+    m = table.start("ultimate", ["lumi", "me"], SAM)                                # she moves first: she's at it already
+    wait(lambda: m.n == 1)
+    assert ready == ["lux"]
+
+
+def test_she_thinks_while_a_line_is_spoken_but_moves_after_it(table, monkeypatch):
+    class Signals:
+        AI_speaking = True
+    monkeypatch.setattr(rooms, "speed", 1)
+    table.signals, asked = Signals(), []
+    model(monkeypatch, seen=asked).room = table
+    m = table.start("ultimate", ["lumi", "me"], SAM)
+    wait(lambda: asked)
+    time.sleep(0.4)
+    assert m.n == 0
+    table.signals.AI_speaking = False
+    wait(lambda: m.n == 1)
+
+
+def test_the_page_says_when_her_model_is_still_loading(table, monkeypatch):
+    from types import SimpleNamespace
+    from modules import resource_governor
+    from modules.gameroom import routes
+    m, during = table.start("ultimate", ["me", "lux"], SAM), []
+    monkeypatch.setattr(resource_governor, "_current", SimpleNamespace(mode="active", _ps=lambda: []))
+    monkeypatch.setattr(resource_governor, "wake", lambda *a: during.append(routes.look(m, SAM["pid"])["waking"]))
+    mind.wake(m)
+    assert during == [True] and routes.look(m, SAM["pid"])["waking"] is False

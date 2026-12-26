@@ -32,6 +32,8 @@ SHARE_FROM_GB = 3.0                 # smaller models are done too soon to matter
 MIN_CORES = 6                       # with fewer real cores the processor's part would slow the reply down
 BACKGROUND_WAIT_S, BACKGROUND_TRIES = 90.0, 3
 CLASSIFIER_EVERY_S = 60.0
+LOAD_TRIES_S = (20.0, 30.0, 90.0)   # a load that hangs is dropped and started again (it takes 5 to 8 s when all is well)
+TIGHT_GB, TIGHT_SHARE = 0.5, 0.9    # less than this left on the card with all of a model on it: a tenth of its layers stays off
 ROOM_GB = 1.0                       # left free on the card after bringing the routing model back
 
 _current: Optional["Governor"] = None
@@ -109,6 +111,16 @@ def in_game() -> bool:
     return mode() == "game" or bool(constants.GAMING_MODE)
 
 
+_own_page_until = 0.0
+
+
+def own_page_full(on: bool, seconds: float = 40.0) -> None:
+    """The Game Room fills this PC's screen (its page says so with every look at the match). That's Lumi's own page, not a
+    game that needs the card, and she's the one who has to think."""
+    global _own_page_until
+    _own_page_until = time.monotonic() + seconds if on else 0.0
+
+
 def options(model: str, opts: Optional[dict]) -> Optional[dict]:
     """The options a local call really goes out with. OllamaClient.chat asks this for every one.
 
@@ -133,6 +145,39 @@ def options(model: str, opts: Optional[dict]) -> Optional[dict]:
             out["num_gpu"] = round((shape[0] + 1) * share)
             _current.shared.add(_full(model))
     return out
+
+
+def is_loaded(model: str) -> bool:
+    return any(_full(m.get("name", "")) == _full(model) for m in (_current._ps() if _current is not None else loaded()))
+
+
+def wake(model: str, keep: Any = "10m") -> bool:
+    """Loads a local model before it's needed, and starts over when the load hangs. With the card almost full (a game, a
+    browser) Ollama sometimes stops halfway through one for minutes; the next try usually takes seconds. From the second
+    try on, or when there's hardly any room to begin with, a few layers go to the processor. Calls that name no num_gpu
+    afterwards keep the model as it is. False: nothing to do here, or it never loaded, which the call itself will report."""
+    if _current is None or is_loaded(model):
+        return False
+    shape = _shape(model)
+    if not shape:                                                # a cloud model, or Ollama isn't there
+        return False
+    import requests
+    from modules.router import OLLAMA
+    free = _current._free()
+    tight = free is not None and free - shape[1] * 1e9 / 2**30 * 1.08 < TIGHT_GB
+    for n, seconds in enumerate(LOAD_TRIES_S):
+        opts = options(model, {}) or {}
+        if (tight or n) and "num_gpu" not in opts and _cores() >= MIN_CORES:
+            opts["num_gpu"] = round((shape[0] + 1) * TIGHT_SHARE)
+        try:
+            return requests.post(f"{OLLAMA}/api/generate", json={"model": model, "keep_alive": keep, "stream": False, "options": opts},
+                                 timeout=(5, seconds)).ok
+        except requests.ReadTimeout:                             # hanging up makes Ollama drop the load
+            print(f"[governor] {model} was still loading after {seconds:.0f} s" + ("; starting over" if n + 1 < len(LOAD_TRIES_S) else ""))
+            time.sleep(1.0)
+        except requests.RequestException:
+            return False
+    return False
 
 
 def looker(default: str) -> str:
@@ -219,7 +264,7 @@ class Governor:
         return any(bool(getattr(self.signals, k, False)) for k in ("AI_thinking", "duo_thinking"))
 
     def wanted(self) -> str:
-        if self._full():
+        if self._full() and time.monotonic() >= _own_page_until:
             return "game"
         return "away" if self._idle() >= AWAY_MIN * 60 else "active"
 

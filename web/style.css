@@ -1437,7 +1437,10 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .cat.print     { color: var(--text-mute); font-style: italic; }
 .cat.minecraft { color: var(--success); }
 
-/* Minecraft AI card (Dashboard) */
+/* Minecraft AI card: in Activities it has its own screen, never under another game (web/gameroom/page.js) */
+.gr-host.has-room:not(.at-world) > :is(.game-card, .game-list),
+.gr-host.has-room:not(.at-shelf) > :is(.shell-launch, .shell-more),
+.gr-host.at-table > :not(.gr) { display: none !important; }
 .game-card { margin-bottom: var(--s-5); }
 .game-sub { font-size: var(--fs-sm); color: var(--text-dim); margin-top: 2px; }
 .game-model-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; }

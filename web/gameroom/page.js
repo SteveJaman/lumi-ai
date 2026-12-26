@@ -3,14 +3,20 @@
 import { el, svg, button, face, mountTable, needSheet } from './table.js';
 import { art } from './art.js';
 
-const S = { tab: 'play', open: null, category: 'All' };
+const S = { tab: 'play', open: null, category: 'All', world: false };          // world: Minecraft's own screen is open
 const WHO = [['me', 'You'], ['lumi', 'Lumi'], ['lux', 'Lux'], ['easy', 'Computer, easy'], ['medium', 'Computer, medium'], ['hard', 'Computer, hard'], ['open', 'Free seat for a guest']];
 const ago = (t) => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
 
-export function mountGameRoom(root, { api, setTeardown = () => {}, host = true }) {
+/** Open Minecraft's own screen in Activities, now or when the page opens. */
+let live = null;
+export function showMinecraft() { if (S.open) live?.leave(); S.open = null; S.tab = 'play'; S.world = true; live?.draw(); }
+
+export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, minecraft = false }) {
   needSheet('/web/gameroom/gameroom.css'); needSheet('/web/gameroom/room.css');
   let lobby = null, table = null, timer = 0, gone = false, setup = null;
   root.classList.add('gr'); root.replaceChildren(el('p', 'dim', 'Opening the Game Room…'));
+  const page = root.closest('.gr-host'); page?.classList.add('has-room');                    // Minecraft's panel is only there on its own screen (style.css)
+  if (!minecraft) S.world = false;
   const post = (body) => api('/api/gameroom', { method: 'POST', body, csrf: true });
   const game = (id) => lobby?.games.find((g) => g.id === id);
   const note = (text, bad) => { root.querySelector('.gr-said')?.remove(); const p = el('p', `gr-said${bad ? ' bad' : ''}`, text); p.setAttribute('role', bad ? 'alert' : 'status'); root.prepend(p); setTimeout(() => p.remove(), 6000); };
@@ -18,7 +24,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true }
 
   function open(id) {
     S.open = id; table?.close(); root.replaceChildren(); root.closest('.gr-host')?.classList.add('at-table');
-    table = mountTable(root, { get: (v) => api(`/api/gameroom/match?id=${encodeURIComponent(S.open)}&since=${v}`), post: (b) => post({ id: S.open, ...b }), game,
+    table = mountTable(root, { get: (v) => api(`/api/gameroom/match?id=${encodeURIComponent(S.open)}&since=${v}${host && document.hasFocus() && matchMedia('(display-mode: fullscreen)').matches ? '&full=1' : ''}`), post: (b) => post({ id: S.open, ...b }), game,
       leave: () => { table?.close(); table = null; S.open = null; root.closest('.gr-host')?.classList.remove('at-table'); load(); }, open });
   }
   async function load(quiet) {
@@ -26,6 +32,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true }
     try { lobby = await api('/api/gameroom'); if (gone || S.open) return; if (!quiet || !root.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') draw(quiet); }
     catch (e) {
       if (gone) return;
+      page?.classList.remove('has-room');                                                     // no shelf to open Minecraft from: show its panel
       root.replaceChildren(el('p', 'gr-said', e.status === 404 ? 'The Game Room is new. Restart Lumi once to open it.' : `The Game Room can’t be opened: ${e.message}`)); if (e.status === 404) return;
     }
     timer = setTimeout(() => load(true), 5000);
@@ -52,6 +59,10 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true }
     for (const g of lobby.games.filter((x) => S.category === 'All' || x.category === S.category)) {
       const li = el('li'), b = button('gr-game', null, () => { setup = { game: g }; preset('lumi'); draw(); });
       b.append(svg(art(g.id)), el('b', '', g.name), el('span', '', g.blurb), el('small', '', g.seats[0] === g.seats[1] ? `${g.seats[0]} players` : `${g.seats[0]} to ${g.seats[1]} players`)); li.append(b); shelf.append(li);
+    }
+    if (minecraft && S.category === 'All') {
+      const li = el('li'), b = button('gr-game', null, () => { S.world = true; draw(); });
+      b.append(svg(art('minecraft')), el('b', '', 'Minecraft'), el('span', '', 'Lumi joins your world, plays on her own and takes your orders.'), el('small', '', 'Your own world')); li.append(b); shelf.append(li);
     }
     box.append(bar, shelf);
   }
@@ -174,13 +185,16 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true }
 
   function draw(quiet) {
     if (S.open || !lobby) return;
-    if (quiet && (setup || S.tab === 'records' || S.tab === 'settings')) return;
+    page?.classList.add('has-room'); page?.classList.toggle('at-world', S.world); page?.classList.toggle('at-shelf', S.tab === 'play' && !setup && !S.world);
+    if (quiet && (S.world || setup || S.tab === 'records' || S.tab === 'settings')) return;
     const bar = el('div', 'gr-tabs gr-pagetabs'); bar.setAttribute('role', 'tablist');
-    for (const [id, label] of [['play', 'Games'], ['night', 'Game Night'], ['records', 'Records'], ['settings', 'Settings']]) { const b = button(`gr-tab${S.tab === id ? ' on' : ''}`, label, () => { S.tab = id; setup = null; draw(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(S.tab === id)); bar.append(b); }
+    for (const [id, label] of [['play', 'Games'], ['night', 'Game Night'], ['records', 'Records'], ['settings', 'Settings']]) { const b = button(`gr-tab${S.tab === id ? ' on' : ''}`, label, () => { S.tab = id; setup = null; S.world = false; draw(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(S.tab === id)); bar.append(b); }
     const box = el('div', 'gr-body'); const said = root.querySelector('.gr-said'); root.replaceChildren(...(said ? [said] : []), bar, box);
-    if (S.tab === 'play') setup ? drawSetup(box) : drawPlay(box); else ({ night: drawNight, records: drawRecords, settings: drawSettings })[S.tab](box);
+    if (S.world) box.append(button('btn btn-sm btn-ghost gr-back', 'All games', () => { S.world = false; draw(); }));
+    else if (S.tab === 'play') setup ? drawSetup(box) : drawPlay(box); else ({ night: drawNight, records: drawRecords, settings: drawSettings })[S.tab](box);
   }
   (async () => { await load(); if (S.open && !gone) open(S.open); })();
-  setTeardown(() => { gone = true; clearTimeout(timer); table?.close(); });
+  live = { draw: () => { setup = null; draw(); }, leave: () => { table?.close(); table = null; page?.classList.remove('at-table'); load(); } };
+  setTeardown(() => { gone = true; live = null; clearTimeout(timer); table?.close(); });
   return { open };
 }
