@@ -250,7 +250,8 @@ colour how she reacts to game and chat events. What she means to get to is in `i
 
 Everything below compares v1.10.3 with v1.10.2 on the same model (`gemma4:12b-it-qat`), with test material nobody tuned against,
 graded blind by two graders (Claude agents, not people) who saw shuffled text without versions. Where two numbers stand together, they are
-the two graders. The user's own blind comparison (19 pairs) is still to come and counts for more than any of this.
+the two graders. The user's own
+blind comparison counts for more, and it was a tie (next section).
 
 | | v1.10.3 | v1.10.2 |
 |---|---|---|
@@ -263,6 +264,13 @@ the two graders. The user's own blind comparison (19 pairs) is still to come and
 | Questions about you: bad answers of 60 | 9 and 10 | 8 and 9 |
 | Ordinary chat: bad answers of 60 | 2 and 5 | 7 and 7 |
 | Chat answer, median | 2.9 s | 2.9 s |
+
+### The user's own blind comparison: no clear winner
+
+19 pairs, shuffled, versions hidden: v1.10.3 was better in 10, v1.10.2 in 9 (15 of 19 would be needed to call it more than chance). In the talks it was 8 to 5
+for v1.10.3, in the short answers and next-day questions 4 to 2 for v1.10.2. Humor was 9 to 10, every other question 10 to 9. So the graders' clear
+preference on the talks was **not** confirmed by the person it's made for. The one comment, about a v1.10.3 talk: the sentences are more fluid,
+but it still isn't how people casually speak. That goes for both versions and is the next thing to work on.
 
 ### The first set of talks went the wrong way
 
