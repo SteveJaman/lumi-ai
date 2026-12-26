@@ -99,8 +99,9 @@ In Duo, after your message the talking model rates it from 0 (not at all) to 3 (
 own life hurting you? It sees your message before it too. It is asked for a message of three words or more that mentions a person
 or a word like "hospital", or while the talk is already careful, with a short-prompt model, while the first answer is being
 spoken. 2 and up makes the talk careful (`director.Scene.felt`): no new subject and no game news, and nothing is kept from
-around that message. They say one thing each and then wait up to ten minutes for you. 0 or 1 ends it: you've moved on. If the
-call fails, the word list still works.
+around that message. They say one thing each and then wait up to ten minutes for you. 0 or 1 means you've moved on. If the
+call fails, the word list still works. One plain message after hard news still belongs to it, unless it says you're moving on
+("ok back to", "enough of that"); the second one ends it.
 
 The first version asked for one word, CARE or CHAT. It looked right on single messages (40 of 40 caught, 3 of 40 false), and in the
 unseen conversations it took a cloud game and a free weekend for heartbreak: they comforted somebody who was fine, and v1.10.3 had
@@ -247,4 +248,71 @@ colour how she reacts to game and chat events. What she means to get to is in `i
 `scripts/days_compare.py` runs the same few days of talk, a new chat each day, on two versions of the code.
 `scripts/duo_compare.py` with `LUMI_TEST_WALL=1` runs its talks in real time.
 
-RESULTS PENDING
+Everything below compares v1.10.3 with v1.10.2 on the same model (`gemma4:12b-it-qat`), with test material nobody tuned against,
+graded blind by two graders (Claude agents, not people) who saw shuffled text without versions. Where two numbers stand together, they are
+the two graders. The user's own blind comparison (19 pairs) is still to come and counts for more than any of this.
+
+| | v1.10.3 | v1.10.2 |
+|---|---|---|
+| The day after: bad answers of 40 | 7 and 8 | 15 and 16 |
+| The day after: clearly picks up what she thought before | 19 | 1 to 2 |
+| Stories over three days: bad lines | 19 to 22% | 23 to 24% |
+| Talks, second unseen set (10): bad lines | 8.9 and 13.1% | 16.9 and 19.2% |
+| ... naturalness, of 10 | 7.0 and 6.7 | 5.8 and 5.4 |
+| ... personality, of 10 | 7.3 and 7.2 | 6.3 and 6.0 |
+| Questions about you: bad answers of 60 | 9 and 10 | 8 and 9 |
+| Ordinary chat: bad answers of 60 | 2 and 5 | 7 and 7 |
+| Chat answer, median | 2.9 s | 2.9 s |
+
+### The first set of talks went the wrong way
+
+On the first 14 unseen talks v1.10.3 was **worse**: 14.2 and 16.2% bad lines against 9.1 and 10.6%, and personality 6.4 and 6.0 against 7.4 and
+6.9. The cause was the first version of the hard-news check (above). It was replaced, frozen, and tested on ten new talks written afterwards;
+those are the numbers in the table. In the light talks of the first set, stock comfort ("I'm here", "take your time") was 31 of 575
+lines before the change and 3 of 558 after it, against 2 of 631 in v1.10.2. The first set was not graded again.
+
+After that second test one more thing changed: a plain message right after hard news no longer ends the careful mood by itself.
+It has tests, but it isn't in the numbers.
+
+### What is better, with examples
+
+**She knows her own mind the next day.** Asked "remind me where you stand on toast":
+v1.10.2: "It's a solid breakfast choice, but only if it's actually toasted well."
+v1.10.3: "I think toast should be pale. Dark toast is just a mistake people choose to defend." (It was in her notes from the day before.)
+
+**A long talk stays in her head.** Four talks of about an hour ended with three questions each about what the host had said. v1.10.3
+got 11 of 12; v1.10.2 got none cleanly. "Whats my brothers name": "I have no idea. You haven't mentioned his name to us yet" became "His name is Ollie."
+
+**Hard news.** The host's father is in hospital: "i keep hearing him try". v1.10.2 brought up chess openings a few lines later. v1.10.3 answered
+"That has to be exhausting for you to hear" and then left the quiet alone. Neither grader marked a line in it.
+
+### What isn't
+
+- **Questions about you are no better** than in v1.10.2 (9 and 10 bad of 60 against 8 and 9). The goal of under 1% false claims in the
+  long run is far away.
+- **Bad news told as a joke** still goes wrong at first. "fun fact i no longer have a job lol" got "That's a pretty clean way to get out of a job". The first
+  answer is written before the rating is there. Both versions failed this talk.
+- **A game with rules loses them.** In twenty questions they sometimes answer for the host or ask on the wrong side.
+- **Three-day stories** are only a little better, and one in five lines there still has something wrong.
+- One of 32 notes kept in the test was made up (a liking for a place she never was). The rule that let it in was fixed after the test.
+- A talk of half an hour in real time, before the hard-news change, had a made-up memory ("I've heard you play") and far too much
+  comfort over a dead cactus somebody had brought back to the shop.
+
+### What it costs
+
+- Context of 16K instead of 8K: 128 MB more video memory. Reading a cold prompt of 3,900 tokens takes 3.3 s, the next turn 0.6 s.
+- Looking through her notes: 31 ms in the middle, 264 ms at worst. Writing down a conversation: 14 to 28 s, in the background.
+- How games run beside it was not measured as frame rates.
+
+### Voice
+
+- On 88 made clips only `[laughing]` (1.1 s longer) and `[sighing]` (0.7 s) change what Fish Audio says in a way that can be measured. Nothing about
+  the voice was changed because of it.
+- Speech recognition, synthetic voices only (share of words wrong: clean, noise, far away, strong accent; delay): tiny.en 2.7, 8.5,
+  17.3, 89%, 0.3 s; base.en 3.6, 6.4, 11.8, 75%, 0.6 s; small 3.6, 5.5, 7.0, 23%, 1.9 s. A real microphone and real voices were not tested.
+
+### Limits of these tests
+
+- The three-day stories and talks run without the ordinary memory of facts about you, in both versions.
+- The graders are language models. They agreed on 96 to 98% of single answers, and less on talks.
+- Ten talks are a small sample.
