@@ -1,0 +1,16 @@
+/* A small picture for each game, drawn for the Game Room: line work in the theme's own colours. */
+const P = {
+  chess: '<path d="M30 92h60M36 92c0-14 8-18 9-32M84 92c0-20-4-30-14-40l2-14-12 7c-14 3-24 14-26 27l8 6 14-8"/><circle cx="58" cy="54" r="1.8" class="f"/><path d="M14 104h92" class="b"/>',
+  wordle: '<rect x="14" y="26" width="26" height="26" rx="5" class="b w"/><rect x="47" y="26" width="26" height="26" rx="5"/><rect x="80" y="26" width="26" height="26" rx="5" class="w"/><rect x="14" y="62" width="26" height="26" rx="5" class="b w"/><rect x="47" y="62" width="26" height="26" rx="5" class="b w"/><rect x="80" y="62" width="26" height="26" rx="5" class="b w"/><path d="M22 45l5-12 5 12M24 41h6M88 33v12h9"/>',
+  liars_dice: '<path d="M28 44l8-26h36l8 26M24 44h60"/><rect x="18" y="62" width="34" height="34" rx="7" class="b w"/><rect x="62" y="58" width="34" height="34" rx="7" transform="rotate(12 79 75)" class="w"/><g class="f"><circle cx="28" cy="72" r="2.6"/><circle cx="42" cy="86" r="2.6"/><circle cx="35" cy="79" r="2.6"/><circle cx="73" cy="66" r="2.6"/><circle cx="85" cy="84" r="2.6"/></g>',
+  card_chaos: '<rect x="22" y="30" width="38" height="56" rx="7" transform="rotate(-16 41 58)" class="w"/><rect x="42" y="24" width="38" height="56" rx="7" class="b w"/><rect x="62" y="32" width="38" height="56" rx="7" transform="rotate(16 81 60)" class="w"/><path d="M61 40l-8 13h15l-8 13"/>',
+  drawing: '<path d="M18 26h84v58H18z" class="w"/><path d="M28 72l16-20 12 13 10-9 22 16" class="b"/><circle cx="82" cy="42" r="7" class="b"/><path d="M38 84l-8 22M82 84l8 22M66 100l28-34 6 5-28 34-9 3z"/>',
+  defusal: '<rect x="22" y="36" width="76" height="56" rx="12" class="w"/><circle cx="44" cy="60" r="11" class="b w"/><path d="M44 60l5-7M66 52h22M66 62h22M66 72h14M60 36V22M52 22h16"/><g class="f"><circle cx="38" cy="82" r="2.6"/><circle cx="48" cy="82" r="2.6"/></g><path d="M20 22l6 5M100 22l-6 5" class="b"/>',
+  word_agents: '<path d="M18 30h40v24H18zM62 30h40v24H62zM18 60h40v24H18z" class="w"/><path d="M62 60h40v24H62z" class="b w"/><path d="M74 72h16M30 42h16M74 42h16M30 72h16"/><path d="M44 100h32" class="b"/>',
+  battleship: '<path d="M16 74h88l-12 18H30zM34 74V58h40l8 16M46 58V44h16v14M54 44V30M54 32h14"/><path d="M12 102c8-6 14-6 22 0s14 6 22 0 14-6 22 0 14 6 22 0" class="b"/>',
+  ultimate: '<path d="M44 18v84M76 18v84M18 44h84M18 76h84" class="b"/><path d="M24 24l12 12M36 24L24 36M54 54l12 12M66 54L54 66"/><circle cx="90" cy="30" r="6.5"/><circle cx="30" cy="90" r="6.5"/><path d="M84 84l12 12M96 84L84 96"/>',
+  trivia: '<path d="M18 28h84v46H62l-16 18V74H18z" class="w"/><path d="M52 44c0-12 18-12 18-1 0 8-9 7-9 14" class="b"/><circle cx="61" cy="65" r="2.4" class="f"/>',
+  mystery: '<circle cx="52" cy="52" r="28" class="w"/><path d="M73 73l24 24" class="b"/><path d="M42 56c0-8 5-14 10-14s10 6 10 14M46 60c0-6 2-10 6-10s6 4 6 12M52 58v8"/>',
+  social: '<path d="M24 40c12-8 24-8 36 0v16c0 14-8 24-18 28-10-4-18-14-18-28z" class="w"/><path d="M60 40c12-8 24-8 36 0v16c0 14-8 24-18 28-10-4-18-14-18-28z" class="b w"/><path d="M33 54h6M45 54h6M36 68c4 4 8 4 12 0M69 54h6M81 54h6M72 71c4-4 8-4 12 0"/>',
+};
+export const art = (id) => `<svg class="gr-art" viewBox="0 0 120 120" aria-hidden="true">${P[id] || P.ultimate}</svg>`;

@@ -1,0 +1,9 @@
+.ultimate { display:grid; gap:12px; justify-items:center; }
+.ultimate-felt { width:min(100%, 640px, calc(100vh - 270px)); min-width:min(100%, 320px); padding:clamp(8px, 1.8vw, 18px); }
+.ultimate-big { display:grid; grid-template-columns:repeat(3, 1fr); gap:clamp(6px, 1.4vw, 14px); }
+.ultimate-small { position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; padding:5px; border-radius:12px; background:var(--border); opacity:.6; }
+.ultimate-small.open { opacity:1; background:var(--accent); } .ultimate-small.done { opacity:1; background:var(--bg-hover); }
+.ultimate-cell { aspect-ratio:1; min-width:0; padding:8%; border:0; border-radius:6px; background:var(--bg-elev); color:var(--text-dim); display:grid; place-items:center; cursor:pointer; }
+.ultimate-cell:disabled { cursor:default; } .ultimate-cell:not(:disabled):hover { background:var(--accent-bg); } .ultimate-cell svg { width:100%; height:100%; }
+.ultimate-cell.last { box-shadow:inset 0 0 0 3px color-mix(in srgb, currentColor 60%, transparent); } .ultimate-small.done .ultimate-cell { opacity:.35; }
+.ultimate-won { position:absolute; inset:0; display:grid; place-items:center; color:var(--seat); pointer-events:none; } .ultimate-won svg { width:86%; height:86%; }

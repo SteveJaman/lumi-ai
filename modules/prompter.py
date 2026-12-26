@@ -173,6 +173,7 @@ COMMANDS = {
         "!searchbrowser": "Load Bing in Lumi's browser; pass a bot check on the web app's Browser page",
         "!duet <task>": "Background task: Lumi researches it while you're away (read-only tools; writes ask first)",
         "!duet": "List background tasks; !duet show|pause|resume|cancel <id>, steer <id> <note>, rules",
+        "!game <what>": "The Game Room: !game chess with me, !game lumi vs lux wordle, !game pause, resume, stop, rematch, night",
         "!steam": "Your Steam games; !steam play <game>, news <game>, price <game>, deals",
         "!pc <task>": "Do a task in the apps on this PC while you watch; !pc stop ends it",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
@@ -4693,6 +4694,33 @@ class Prompter:
         await self._start_pc_task(task)
         return True
 
+    async def _handle_game_room(self, entry, text):
+        """The Game Room in your own words, or a move at the table you sit at (modules/gameroom/voice.py). Only your own
+        message, never something she read, and never a viewer's."""
+        from modules import gameroom
+        ordered = text.lower().startswith("!game ") or text.lower() == "!game"
+        if (not entry.get("from_host") or entry.get("attachments") or entry.get("source") or not gameroom.enabled()
+                or (text.startswith("!") and not ordered)):
+            return False
+        from modules import shadow
+        from modules.gameroom import room, voice
+        words = text[len("!game"):].strip() if ordered else text
+        me = {"pid": f"user:{gameroom.login()}", "name": _host_name(), "kind": "human"}
+        speaker = "lux" if shadow.active() else "lumi"
+        reply = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: voice.command(room.shared(self.signals), words, me, speaker, ordered))
+        if reply is None and ordered:
+            reply = "Try: !game chess with me, !game lumi vs lux, !game pause, !game resume, !game stop, !game rematch, !game night."
+        if reply is None:
+            return False
+        if reply:
+            print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+            self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+            if entry.get("voice") and reply.endswith("?"):
+                self._push_to_tts(reply)
+        self.signals.last_message_time = time.time()
+        return True
+
     async def _start_pc_task(self, task):
         from modules import pc_bar, pc_control
         loop = asyncio.get_running_loop()
@@ -5220,6 +5248,11 @@ class Prompter:
 
                     # "Open Notepad and write a packing list": she does it on this PC, no model call to decide.
                     if await self._handle_pc_task(self.signals.history[-1], stripped):
+                        self.signals.AI_thinking = False
+                        continue
+
+                    # "Lux, play chess with me", "pause the game", "knight to f3": the Game Room, no model call.
+                    if await self._handle_game_room(self.signals.history[-1], stripped):
                         self.signals.AI_thinking = False
                         continue
 

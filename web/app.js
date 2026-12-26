@@ -32,6 +32,7 @@ import { renderBrowserPage } from './browser_page.js';
 import { renderTasksPage, openTaskAt } from './tasks_page.js';
 import { renderPcPage } from './pc_page.js';
 import { openSteamAt, renderSteamPage } from './steam_page.js';
+import { mountGameRoom } from './gameroom/page.js';
 import { player, setupPlayer } from './media_player.js';
 import { renderWatchBrowse } from './watch_browse.js';
 import * as places from './places.js';
@@ -288,7 +289,7 @@ const NAV = [
   { id: 'pc',           label: 'PC control',   icon: 'cursor',    hostOnly: true },
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
-  { id: 'games',        label: 'Activities',   icon: 'gamepad',   hostOnly: true, group: 'Activities' },
+  { id: 'games',        label: 'Activities',   icon: 'gamepad',   group: 'Activities' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
   { id: 'youtube',      label: 'YouTube',      icon: 'youtube',   hostOnly: true, app: 'videos' },
   { id: 'twitch',       label: 'Twitch',       icon: 'twitch',    hostOnly: true, app: 'videos' },
@@ -3177,21 +3178,24 @@ async function mountDebug(container) {
    GAMES — Lumi's background game agents
    ============================================================== */
 function renderGames(main) {
+  const minecraft = state.isLocal && appOn('minecraft');     // the game agent answers on this PC only
   main.innerHTML = `
     <div class="page">
       <div class="page-header">
         <div>
           <h1 class="page-title">Activities</h1>
-          <div class="page-sub">Play and sing with them. Game agents keep playing in the background.</div>
+          <div class="page-sub">Sit down with Lumi and Lux, or watch them play.</div>
         </div>
       </div>
-      <div class="page-scroll">
+      <div class="page-scroll gr-host">
+        <div id="game-room"></div>
         <div class="card game-list" id="game-list" hidden></div>
-        ${appOn('minecraft') ? gameCardHtml() : ''}
+        ${minecraft ? gameCardHtml() : ''}
       </div>
     </div>
   `;
-  if (appOn('minecraft')) startGamePolling();
+  mountGameRoom($('#game-room'), { api, host: state.isLocal, setTeardown: fn => { _pageTeardown = fn; } });
+  if (minecraft) startGamePolling();
 }
 
 /* --------------------------------------------------------------

@@ -979,7 +979,7 @@ class Memory(Module):
         hits = self.recall_memory(query, persona=persona)
         rel = self.relation_lines(persona, query)
         if not hits and not rel:
-            return ""
+            return self._game_room("", persona, query)
         lines = []
         if hits:
             lines = [f"{name} remembers these relevant details:"]
@@ -987,7 +987,16 @@ class Memory(Module):
         if rel:
             lines.append(rel)
         lines.append("End of memory recall.")
-        return "\n".join(lines)
+        return self._game_room("\n".join(lines), persona, query)
+
+    @staticmethod
+    def _game_room(block: str, persona: str, query: str) -> str:
+        """With what the Game Room's records say, when it's about games (modules/gameroom/recall.py)."""
+        try:
+            from modules.gameroom import recall
+            return recall.add(block, persona, query)
+        except Exception:
+            return block
 
     def _shared_lines(self, query: str):
         return [f"- {d}" for d, _m, _dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
@@ -1001,6 +1010,8 @@ class Memory(Module):
             rel = self._lumi_relations()
             if rel:
                 inj.text = (inj.text + "\n" + rel) if inj.text else rel
+            asked = next((str(m.get("content") or "") for m in reversed(self.signals.history[-6:]) if m.get("role") == "user"), "")
+            inj.text = self._game_room(inj.text, "lumi", asked)
         try:
             from modules import temporal_memory
             line = temporal_memory.prompt_line(self.signals.history)

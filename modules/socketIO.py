@@ -156,6 +156,12 @@ _REMOTE_API_ALLOW = frozenset({
     ("GET",  "/api/chats"),           # your chats (modules/chats.py)
     ("POST", "/api/chats"),           # the phone may open or start one; chats.act refuses the rest
     ("GET",  "/api/call"),            # call mode (modules/call_mode.py): state, from the phone too
+    ("GET",  "/api/gameroom"),        # the Game Room (modules/gameroom/routes.py): settings, invitations and deleting stay on this PC
+    ("GET",  "/api/gameroom/match"),
+    ("GET",  "/api/gameroom/history"),
+    ("POST", "/api/gameroom"),
+    ("GET",  "/api/play"),            # somebody you invited: one table, by the key in their link, no login and nothing else
+    ("POST", "/api/play"),
     ("POST", "/api/call"),            # start / end / mute from the phone: a remote control for the PC's call
 })
 
@@ -868,6 +874,8 @@ class SocketIOServer:
         home_channels.register(r, self)         # /api/home/channels (host only: YouTube and Twitch on Home)
         watch.register(r, self)                 # /api/watch (host only: the YouTube and Twitch pages)
         steam.register(r, self)                 # /api/steam* (host only: installed games, play, news, prices)
+        from modules import gameroom
+        gameroom.register(r, self)              # /api/gameroom*, /api/play (guests: one table, by invitation key)
         from modules import pc_control
         pc_control.register(r, self)            # /api/pc* (host only: apps you allow, asked before risky steps)
         from modules import codex_chat, coding, desk_sync, optional_apps

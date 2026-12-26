@@ -42,6 +42,7 @@ in this folder. Pick the doc that matches your question.
 | [pc-control.md](pc-control.md) | Lumi clicks and types in the apps you allow, and what she never touches |
 | [performance.md](performance.md) | What Lumi costs to run, before and after, which model answers what and why, measuring it again, undoing each change |
 | [vision-click.md](vision-click.md) | Clicking by sight: which model looks, and installing the small one |
+| [game-room.md](game-room.md) | Twelve games with Lumi, Lux, computers and guests ([how it works](game-room-architecture.md), [how well they play](game-room-evaluation.md), [licences](game-room-licensing.md)) |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
 | [home-channels.md](home-channels.md) | YouTube, Twitch and Holodex: signing in, who is live, alerts, browsing and watching |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |

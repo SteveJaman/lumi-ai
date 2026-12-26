@@ -6,6 +6,15 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+An addition to 1.10.2, not published yet.
+
+### Added
+
+- **The Game Room** (`modules/gameroom/`, `web/gameroom/`): twelve games with Lumi, Lux, computer opponents and invited guests, on
+  the Activities page. Lumi and Lux choose their own moves from what their seat can see; an engine's advice is a choice you make
+  per match and is always shown. Game Night, records, achievements, spoken commands, saved matches. What they start by themselves
+  is off until you allow it ([game-room.md](docs/game-room.md)).
+
 ## [1.10.2] - 2026-12-25
 
 ### Added
