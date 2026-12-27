@@ -178,6 +178,7 @@ COMMANDS = {
         "!pc <task>": "Do a task in the apps on this PC while you watch; !pc stop ends it",
         "!brief": "Your brief now; !brief settings, morning 7:30|off, evening 9pm|off, idle 45|off, on|off",
         "!perf": "What I'm using right now: CPU, memory and models on the graphics card",
+        "!who": "Other people who talked to her on Discord; !who Sam: my brother, plays chess (a note she may use with Sam), !who forget Sam",
         "!consolidate [dry]": "Memory sleep cycle now: diary, durable facts, pruning; dry shows what it would do (add lumi or lux for one)",
         "!chat [name | new]": "List your chats, open one by name, or start a new one (memory and mood are shared)",
     },
@@ -2589,6 +2590,57 @@ class Prompter:
                 pass
         return res
 
+    async def run_in_company(self, entry, hers=""):
+        """An answer other people read or hear: the short request of modules/company.py, no memories, no tools."""
+        from modules import company, persona_registry
+        from modules.speech_filter import strip_slurs
+        mouth = self._casual_model() if roster_router.enabled() else None
+        model = mouth.model if mouth is not None else MODEL_NAME
+        me = "lux" if hers == "shadow" else hers or "lumi"
+        if hers == "shadow":
+            from modules import shadow
+            card = shadow.persona_prompt(_host_name(), plain=True)
+        else:
+            card = _talk_card() if hers else conversation.lumi_card(_host_name())
+        messages = company.request(self.signals.history, entry, card, me, _host_name(), self.signals)
+        resp = await asyncio.get_running_loop().run_in_executor(None, lambda: chat_sync(
+            model, messages, think=False, keep_alive=gaming_mode.keep_alive(mouth.keep_alive if mouth is not None else "30s"),
+            options={**conversation.options(), "num_predict": CASUAL_REPLY_CAP}))
+        self.signals.answered_in_voice = {"id": str(entry.get("by_id") or ""), "at": time.time()} \
+            if entry.get("place") == company.VOICE else getattr(self.signals, "answered_in_voice", None)
+        text = re.sub(rf"^\s*(?:{re.escape(persona_registry.display(hers))})\s*:\s*", "", resp.content or "")
+        return strip_slurs(limit_sentences(_clean_reply(text), 3)).strip() or "..."
+
+    async def _guest_turn(self, entry):
+        """Somebody else on Discord said something: an answer, and nothing else."""
+        from modules import company, duo, personas, shadow
+        self._turn_epoch = getattr(self.signals, "speech_epoch", 0)
+        hers = personas.reply_speaker() or ""
+        words = re.sub(r"^[^:]{0,60}:\s*", "", str(entry.get("content") or ""))
+        if not hers and shadow.duo_on() and duo.named(words) == "shadow":
+            hers = "shadow"
+        try:
+            reply = await self.run_in_company(entry, hers)
+        except Exception as e:
+            print(f"{GRAY}[Discord] no answer for a guest: {type(e).__name__}: {e}{RESET}")
+            return
+        if _cut_off(self):
+            return
+        print(f"\n{BOLD}{MAGENTA}{personas.speaker_name(hers, AI_NAME) if hers else AI_NAME}:{RESET} {reply}\n")
+        if hers == "shadow" and not shadow.active():
+            duo._speak(self.signals, "shadow", reply)
+        else:
+            for sentence in SENTENCE_SPLIT_PATTERN.split(reply):
+                self._push_to_tts(sentence)
+        self.signals.history.append({**_reply_entry(reply, hers), **company.reply_fields(entry)})
+        signals_mod.cap_history(self.signals)
+        self.signals.save_history()
+        if str(entry.get("place") or "").startswith("discord:text"):
+            for module in self.modules:
+                if module.__class__.__name__ == "DiscordClient":
+                    module.send_to_discord(reply, user_id=entry.get("by_id"), **({"speaker": "shadow"} if hers == "shadow" else {}))
+        self.signals.last_message_time = time.time()
+
     async def _route_and_look_up(self, latest_user_text):
         """The router's tier and this turn's web facts, side by side. A turn the roster
         router sorted as RESEARCH then goes through the researcher (modules/researcher.py:
@@ -3590,8 +3642,10 @@ class Prompter:
             return
         clean_chunk = self.clean_for_voice(text_chunk)
         if clean_chunk:
-            from modules import heard
+            from modules import company, heard
             heard.LOG.pushed(clean_chunk)
+            if company.in_company(getattr(self, "_turn_entry", None)):
+                company.say_there(self.signals, clean_chunk)
             if hasattr(self.signals, 'tts_queue'):
                 self.signals.tts_queue.put(clean_chunk)
             else:
@@ -5221,6 +5275,15 @@ class Prompter:
 
                 if self.signals.history and self.signals.history[-1].get("role") == "user":
                     latest_user_text = self.signals.history[-1].get("content", "")
+                    self._turn_entry = self.signals.history[-1]
+
+                    # Somebody else on Discord: answered from what was said there, and nothing further down
+                    # (commands, tools, the screen, games, memories) is reached (modules/company.py).
+                    from modules import company
+                    if company.is_guest(self._turn_entry):
+                        await self._guest_turn(self._turn_entry)
+                        self.signals.AI_thinking = False
+                        continue
 
                     # A message with a photo is about that photo, not the screen.
                     has_photo = bool(_image_attachments(self.signals.history[-1]))
@@ -5832,6 +5895,15 @@ class Prompter:
                         self.signals.AI_thinking = False
                         continue
 
+                    # !who [name[: note]]: other people she has met (modules/company.py), host only
+                    if stripped_lower == "!who" or stripped_lower.startswith("!who "):
+                        reply = (company.command(stripped[len("!who"):]) if self.signals.history[-1].get("from_host")
+                                 else "Only the host can ask me that.")
+                        print(f"\n{BOLD}{MAGENTA}{AI_NAME}:{RESET} {reply}")
+                        self.signals.history.append({"role": "assistant", "content": reply, "source": "command"})
+                        self.signals.AI_thinking = False
+                        continue
+
                     # !consolidate [dry] [lumi|lux]: the memory sleep cycle (modules/memory_consolidation.py), host only
                     if stripped_lower == "!consolidate" or stripped_lower.startswith("!consolidate "):
                         from modules import memory_consolidation
@@ -6046,6 +6118,8 @@ class Prompter:
                             raw_reply = await self.run_agent_turn(latest_user_text)
                         elif is_sdk_event:
                             raw_reply = await self.run_event_reaction(latest_user_text)
+                        elif company.in_company(self._turn_entry):     # you, with others reading or listening
+                            raw_reply = await self.run_in_company(self._turn_entry, hers)
                         else:
                             raw_reply = await self.run_conversational(latest_user_text)
                     except Exception as e:
@@ -6096,7 +6170,9 @@ class Prompter:
                                 module.inspect_and_trigger(raw_reply)
                             elif module.__class__.__name__ == "DiscordClient":
                                 user_id = getattr(self.signals, 'last_discord_user_id', None)
-                                if user_id:
+                                # only an answer to a Discord message goes there, not one to what you typed meanwhile
+                                if user_id and str(self._turn_entry.get("place") or "discord:text").startswith("discord:text") \
+                                        and not self._turn_entry.get("from_host"):
                                     module.send_to_discord(raw_reply, user_id=user_id,
                                                            **({"speaker": "shadow"} if hers == "shadow" else {}))
                                     self.signals.last_discord_user_id = None
@@ -6137,7 +6213,7 @@ class Prompter:
                             if self.signals.history and self.signals.history[-1].get("role") == "user":
                                 self.signals.new_message = True
                         else:
-                            entry = _settle_reply(self.signals.history, stream, _reply_entry(raw_reply, hers))
+                            entry = _settle_reply(self.signals.history, stream, {**_reply_entry(raw_reply, hers), **company.reply_fields(self._turn_entry)})
                             from modules import heard
                             heard.LOG.attach(entry)           # a barge-in while she says it shortens it
 

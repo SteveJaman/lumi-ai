@@ -596,7 +596,9 @@ class BriefScheduler(Module):
                 return True
         except Exception:
             pass
-        return bool(getattr(self.signals, "AI_thinking", False) or getattr(self.signals, "AI_speaking", False))
+        from modules import company
+        return bool(getattr(self.signals, "AI_thinking", False) or getattr(self.signals, "AI_speaking", False)
+                    or company.others_in_voice(self.signals))       # your day isn't for the whole voice channel
 
     def tick(self) -> Optional[dict]:
         settings = load_settings()

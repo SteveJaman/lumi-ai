@@ -411,6 +411,8 @@ class LocalAudioSink(voice_recv.AudioSink):
 
         if not speaking:
             return
+        if rms >= self.rms_stop:
+            self.signals.discord_voice_at = time.time()          # signals.human_speaking
 
         # Append the current frame (both speech and trailing silence).
         self.user_buffers[user_id].extend(mono_bytes)
@@ -473,13 +475,25 @@ class LocalAudioSink(voice_recv.AudioSink):
                     self.signals, "mic",
                     f"[STT] {user.display_name}: {transcribed_text}"
                 )
+                from modules import company
+                extra = company.mark(self.signals, user.id, user.display_name, company.VOICE,
+                                     bool(company.others_in_voice(self.signals)))
                 self.signals.add_message(
                     "user",
                     f"{user.display_name}: {transcribed_text}",
                     speaker=user.display_name,
-                    source="discord_voice",
+                    source="guest" if extra.get("guest") else "discord_voice",
+                    extra=extra,
                 )
-                self.signals.new_message = True
+                entry = self.signals.history[-1]
+                to = company.aimed(transcribed_text, str(user.id), self.signals)
+                if to == "room":                     # a question to everyone: somebody else may take it first
+                    await asyncio.sleep(company.OPEN_FLOOR_S)
+                    newest = next((m for m in reversed(self.signals.history) if m.get("place") == company.VOICE), None)
+                    if newest is entry and self.signals.history[-1] is entry and not any(self.user_is_speaking.values()):
+                        to = "her"
+                if to == "her":
+                    self.signals.new_message = True
         except Exception as e:
             hub_emit(
                 self.signals, "mic",
@@ -570,9 +584,24 @@ class DiscordClient(Module):
         self._route = route
         self.signals.last_discord_user_id = user_id
         self.signals.last_discord_message_id = route.get("message_id")
-        self.signals.add_message("user", f"{user_name}: {content}", attachments=attachments)
+        from modules import company
+        place = f"discord:text:{route.get('channel_id')}"
+        extra = company.mark(self.signals, user_id, user_name, place, self._others_read(route.get("channel_id")))
+        self.signals.add_message("user", f"{user_name}: {content}", attachments=attachments, extra=extra,
+                                 source="guest" if extra.get("guest") else None)
         self.signals.new_message = True
         self._wait_for_reply(typing_channel, route)
+
+    def _others_read(self, channel_id) -> bool:
+        """Can anybody but you read this channel? Yes, too, when that can't be told: Discord only names the members it has shown."""
+        channel = self.bot.get_channel(channel_id) if self.bot and channel_id else None
+        guild = getattr(channel, "guild", None)
+        if guild is None:
+            return True
+        owner = str(getattr(self.signals, "discord_owner_id", "") or "")
+        if any(not m.bot and str(m.id) != owner for m in getattr(channel, "members", ())):
+            return True
+        return (guild.member_count or 10 ** 6) > len(guild.members)
 
     async def _read_photos(self, photos):
         """Each photo through the vision model, as chat attachments ({name, kind, text}).
@@ -877,6 +906,8 @@ class DiscordClient(Module):
         try:
             members = self._roster.get(vc.guild.id, [])
             humans = [m for m in members if not m["is_bot"]]
+            from modules import company
+            alone = not company.others_in_voice(self.signals)
             self.signals.voice_context = {
                 "active": True,
                 "guild_name": vc.guild.name,
@@ -886,6 +917,10 @@ class DiscordClient(Module):
                 "human_count": len(humans),
                 "mode": "group" if len(humans) > 1 else "solo",
             }
+            if alone and company.others_in_voice(self.signals):      # somebody joined: what you two talked about stays with you
+                from modules import director, duo
+                duo.stop(end_session=True)
+                director.SCENE.reset()
             names = ", ".join(m["display_name"] for m in members) or "(nobody)"
             hub_emit(self.signals, "discord",
                      f"voice roster: {len(humans)} human(s) — {names}")
@@ -988,7 +1023,7 @@ class DiscordClient(Module):
                                  f"auto-connected to '{v_channel.name}'")
                 except Exception as e:
                     hub_emit(self.signals, "discord",
-                             f"auto-voice connection error: {e}",
+                             f"auto-voice connection error: {type(e).__name__}{f': {e}' if str(e) else ''}",
                              level="error")
 
         @self.bot.event

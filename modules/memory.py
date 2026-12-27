@@ -169,7 +169,10 @@ def split_by_persona(messages):
     (to both counts for both). Lux's part is empty unless she said something."""
     from modules import duo
     parts = {"lumi": [], "lux": []}
+    from modules import company
     for m in messages:
+        if not company.about_you(m):              # somebody else's words, or her answer to them
+            continue
         if m.get("role") == "user":
             to = duo.said_to(m)
             if to in ("lumi", "user", "both"):
@@ -1235,6 +1238,7 @@ class Memory(Module):
                         print(f"MEMORY: Error during reflection query: {e}")
 
                 from modules import duo_settings, inner_life
+                from modules import company
                 own = inner_life.enabled() and duo_settings.load()["own_memory"]
                 if not own:                        # what's between the two of them is part of their own memory then
                     await self._reflect_relations(messages)
@@ -1242,7 +1246,8 @@ class Memory(Module):
                 if own:
                     try:
                         await asyncio.get_running_loop().run_in_executor(
-                            None, inner_life.look_back, copy.deepcopy(history[self.processed_count:]), HOST.name,
+                            None, inner_life.look_back,
+                            [copy.deepcopy(m) for m in history[self.processed_count:] if company.about_you(m)], HOST.name,
                             tuple(str(m.get("content") or "") for m in history if m.get("role") == "user"))
                     except Exception as e:
                         print(f"MEMORY: they kept nothing of their own this time: {type(e).__name__}: {e}")

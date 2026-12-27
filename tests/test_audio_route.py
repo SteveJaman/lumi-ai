@@ -85,9 +85,14 @@ def test_her_voice_goes_to_discord_only_while_you_are_there(monkeypatch):
 
 
 def test_without_you_in_vc_she_plays_in_both_places(monkeypatch):
-    t, d, played = _tts(monkeypatch, _signals(roster_ids=[7]))
+    from modules import company
+    s = _signals(roster_ids=[7])
+    t, d, played = _tts(monkeypatch, s)
+    company.say_there(s, "hi there")               # said to the people in the channel
     t.play_audio("hi there", b"RIFF")
     assert d.clips == [b"RIFF"] and played == [1]
+    t.play_audio("your appointment is at three", b"RIFF")      # not said to them: only on this PC
+    assert d.clips == [b"RIFF"] and played == [1, 1]
 
 
 def test_python_main_py_defaults_to_pc_and_discord(monkeypatch):
