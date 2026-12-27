@@ -160,8 +160,21 @@ whole evening. These long talks ran on the code from before these fixes.
 
 The first version put the lesson beside her records, "in case it comes up". In three Battleship openings with "21 of 25 ships lay along the
 edge" in front of her, none of her 18 shots went there: she ignored it. Now it stands where she decides. Four new openings, four shots
-each: 0 of 16 on the edge without the lesson, 16 of 16 with it. That shows she uses it, not that she wins more, which wasn't measured. A
-lesson from an opponent who changes habits will mislead her for a while, as it would anyone.
+each: 0 of 16 on the edge without the lesson, 16 of 16 with it. That was as rigid as an order, so the wording changed again: the lesson
+now says it is about earlier matches only, with what this match shows beside it.
+
+**Seven dice duels in a row against the same opponent**, eight series, Lumi's own moves, notes counted by the game after each match:
+
+| | The one who bluffs (4 series) | The honest one (4 series) |
+|---|---|---|
+| Bids she called, without notes (matches 1 and 2) | 8 of 55 decisions | 3 of 64 |
+| Bids she called, with notes (matches 3 to 7) | 29 of 153, 25 of them rightly | 6 of 169, 3 rightly |
+| Matches won without notes | 2 of 8 | 4 of 8 |
+| Matches won with notes | 5 of 20 | 6 of 20 |
+
+**The notes made no difference that can be shown.** She called the bluffer more often than the honest one from the start (15% of decisions
+against 5%), from the bids alone; with notes it was 19% against 4%. She doesn't win more. Twenty matches a cell can only show a
+large effect, so a small one isn't ruled out.
 
 ## Compared with Neuro-sama and Evil Neuro
 

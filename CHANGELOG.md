@@ -7,6 +7,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ## [Unreleased]
 
 ### Added
+- One Patch notes page on the website, built from `docs/releases/` by `scripts/build_patch_notes.py`, instead of a dev log beside the
+  release notes. Old dev log links are forwarded.
 - Lumi and Lux start over each other's last words and can talk over each other mid-sentence ([natural-talk.md](docs/natural-talk.md)).
   `LUMI_OVERLAP=0` brings one voice at a time back.
 - The model she talks with stays loaded while the mic is on and you're at the PC (`LUMI_STAY_READY=0` turns it off).
