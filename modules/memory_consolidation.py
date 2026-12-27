@@ -70,7 +70,8 @@ memory notes, things that happened between you and your sister, and lines from t
 (1) a short diary entry in the first person (3-6 sentences, your own voice, what mattered today) and
 (2) up to {max_facts} durable facts worth keeping for months: things about the user ({host}) that stay
 true (preferences, people, plans, habits). Skip small talk and anything that will not matter in a
-week. Do not invent facts. A fact is "private" (only you remember it) unless it is a core fact both
+week. Do not invent facts. What you or your sister like, hate or think is yours, not {host}'s, also when
+{host} asked you about it: that belongs in the diary, never in the facts. A fact is "private" (only you remember it) unless it is a core fact both
 sisters should know (the user's name, a big life fact): then "shared".
 
 Answer with ONLY one JSON object, no prose, no markdown fences:

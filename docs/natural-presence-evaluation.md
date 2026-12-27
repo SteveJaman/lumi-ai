@@ -119,6 +119,24 @@ In your log five of the fourteen nights with something to write had failed, ever
 with the form: 222 nights, **222 whole entries, none lost, none twice, none damaged**. Crash, locked database, a write that only seems to
 work, two runs at once and an unreadable memory each have a test. Real-model nights: see the last section.
 
+Eighteen nights with the real model, on crowded made-up days: 18 whole entries, each on the first try.
+
+## Whose opinion is it?
+
+Found while reading the five-day story: what the sisters said about themselves was saved as facts about you. You ask "what do you think
+of orange, both of you?", Lux says it's too loud, and her memory reads "Dislikes the color orange". 1.10.4 does this too. The same 13 stretches of
+talk through her real reflection, every kept fact read by hand:
+
+| | Before | After |
+|---|---|---|
+| Facts kept about the user | 66 | 21 |
+| of those, really a sister's (or made up) | 43 | 0 |
+| What the user did say: birdhouse, paint, bad day, the boss's apology, the wren | kept | kept |
+
+Now each fact has to come with your own words, and code checks that you said them and that they aren't only a question to a sister. After
+this count one rule was added, so that a name you asked them for is kept ("Lux named the user's project The Red Fortress").
+**Facts saved before stay as they are.** The Memory page shows them, and wrong ones can be deleted there.
+
 ## Learning from past matches
 
 The first version put the lesson beside her records, "in case it comes up". In three Battleship openings with "21 of 25 ships lay along the

@@ -48,6 +48,8 @@ It uses the same models as 1.10.4, so there is nothing new to download.
 
 - **Privacy:** a signed-in phone could read and delete her memories, words from an e-mail or a stream could start tools or become memories,
   and agent mode could answer into a shared Discord channel. All closed ([the whole list](../natural-presence-evaluation.md)).
+- **Memory:** what Lumi and Lux like or think was often saved as if you had said it. Now a memory about you needs your own words. Older wrong
+  ones stay until you delete them on the Memory page.
 - The nightly diary was lost on about a third of the nights. Now a broken answer is asked for again or rescued, and the next night makes up
   for one that fails anyway.
 - Seven places that should have kept quiet while you talk never knew you were talking.

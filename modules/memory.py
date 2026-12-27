@@ -241,6 +241,18 @@ def _parse_temporal_hint(text):
     return None
 
 
+def _whose(fact: str) -> str:
+    """A memory as she reads it, with who it's about: "Had a bad day at work" in her notes became "my boss shouted at me"."""
+    host = str(getattr(HOST, "name", "") or "")
+    text = str(fact or "").strip()
+    if not host or not text:
+        return text
+    text = re.sub(r"\b[Tt]he user\b", lambda m: host, text)
+    if re.match(rf"(?:{re.escape(host)}|lumi|lux|(?:the|both|two) sisters|they both)\b", text, re.I):
+        return text
+    return f"{host}: {text}"
+
+
 def _age_of(meta) -> str:
     """" (2 days ago)" for a memory's line, or "" when it has no date: of two that disagree, she has to see which is newer."""
     try:
@@ -1017,7 +1029,7 @@ class Memory(Module):
         lines = []
         if hits:
             lines = [f"{name} remembers these relevant details:"]
-            lines += [f"- {h['text']}{_age_of(h['meta'])}" for h in hits]
+            lines += [f"- {_whose(h['text'])}{_age_of(h['meta'])}" for h in hits]
         if rel:
             lines.append(rel)
         lines.append("End of memory recall.")
@@ -1163,7 +1175,7 @@ class Memory(Module):
                 except Exception:
                     pass
 
-            lines.append(f"- {doc}{age_hint}")
+            lines.append(f"- {_whose(doc)}{age_hint}")
 
         lines += [s for s in self._shared_lines(query) if s not in lines]
         lines.append("End of memory recall.")

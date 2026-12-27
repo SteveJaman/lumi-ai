@@ -61,3 +61,18 @@ def test_without_a_quote_a_question_is_still_no_proof():
 
 def test_the_prompt_says_who_is_who():
     assert "<<USER>>" in M.REFLECTION_PROMPT and '"said"' in M.REFLECTION_PROMPT
+
+
+def test_her_notes_say_who_a_memory_is_about(monkeypatch):
+    monkeypatch.setattr(M, "HOST", types.SimpleNamespace(name="Sam", user_id="1"))
+    assert M._whose("Had a bad day at work.") == "Sam: Had a bad day at work."
+    assert M._whose("Boss apologized to the user.") == "Sam: Boss apologized to Sam."
+    assert M._whose("The user's cat is called Miso.") == "Sam's cat is called Miso."
+    assert M._whose("Lux named the user's birdhouse Marble.") == "Lux named Sam's birdhouse Marble."
+    assert M._whose("") == ""
+
+
+def test_a_recalled_memory_carries_its_owner(mem, monkeypatch):
+    monkeypatch.setattr(M, "HOST", types.SimpleNamespace(name="Sam", user_id="1"))
+    mem.save_memory("Had a bad day at work.")
+    assert "- Sam: Had a bad day at work." in mem.recall_block("lumi", "how was work the other day?")
