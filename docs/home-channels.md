@@ -20,11 +20,15 @@ is remembered in this browser only. Refresh uses no YouTube searches.
 - **What plays keeps playing** while you browse. On other pages it shrinks to the corner with a **Stop** button. Only one
   thing plays at a time, in all of Lumi's tabs. On a phone-sized window Twitch stops when you leave its page: its
   player may not be smaller than 400 by 300.
+- **Subtitles** under whatever plays turns live English subtitles on or off, for Japanese or English speech. With a livestream
+  Lumi remembers it: on, and the next livestream starts with them. **Watch with subtitles** on a live stream does both at once,
+  **Japanese text** shows or hides the original, **Large** fills the window (Escape goes back). They sit under the picture, so
+  YouTube's or Twitch's own full screen hides them: use Large. They run on this PC (`docs/activity-feed.md`).
 - **⋯ on a video or channel**: play next, save, pin, mute (hidden from your lists, no alerts) or put the channel in a group.
   Pins and groups become filters. They are Lumi's own and change nothing on YouTube or Twitch.
 - **Continue watching** is off until you turn it on under Your lists. It holds only what you played in Lumi.
 - Some videos can't play outside YouTube. Those open there.
-- **Holodex**: your favorites live and coming up, whole groups such as Hololive, a filter, **Watch with subtitles**, and
+- **Holodex**: your favorites live and coming up, whole groups such as Hololive, a filter, **Subtitles for any sound** on this PC, and
   under **Channels and groups** what you add or remove (it was a card at the bottom of Home). The key: `docs/activity-feed.md`.
 
 ## YouTube

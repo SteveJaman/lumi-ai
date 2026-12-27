@@ -355,3 +355,22 @@ console.log(JSON.stringify([foot([469, 621], [629, 827]), foot([665, 757], [765,
 """
     out = json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
     assert out == ["438px", "242px", "142px", None]        # above the panel; the last: the box in mid-page on an empty chat
+
+
+def test_subtitles_are_part_of_the_one_player():
+    """On and off while a video plays, wherever it shows; remembered for livestreams; they stop with the video."""
+    player, pages, subs = read("web", "media_player.js"), read("web", "watch_browse.js"), read("web", "subtitles.js")
+    assert "player.subtitles(!subs.isOn())" in pages and "player.subtitles(!subs.isOn())" in player
+    assert "isLive(item) && subs.always()" in player and "if (isLive(now)) subs.remember(v);" in player
+    stop = player[player.index("  stop(keepSubs"):][:700]
+    assert "subs.set(false)" in stop and "if (!keepSubs)" in stop
+    assert "innerHTML" not in subs and "textContent" in subs
+    assert "openWatch({ api, socket, video" not in pages + read("web", "home_shelves.js")
+
+
+def test_the_islands_assistants_come_from_one_list():
+    page, code = read("island", "src", "index.html"), read("island", "src", "island.js")
+    assert "<span>Assistants</span>" in page and "<span>Claude</span>" not in page and "cl-t-" not in page
+    listed = set(re.findall(r"^    (\w+): \{ name:", code[code.index("const ASSISTANTS = {"):][:600], re.M))
+    behind = set(re.findall(r'"(\w+)": \(\w+_chat\.send', read("modules", "island_bridge.py")))
+    assert listed == behind == {"claude", "codex"}

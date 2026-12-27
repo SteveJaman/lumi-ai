@@ -1,9 +1,11 @@
 """
-Live subtitles (web/watch_page.js): Japanese speech playing on this PC -> English lines, all local.
+Live subtitles (web/subtitles.js: under the player, or for any sound): Japanese or English speech playing on this PC ->
+English lines, all local.
 
     capture   the default speaker's own sound (SoundCard loopback, 16 kHz mono). Kept in memory only.
     segment   Silero VAD (inside faster-whisper, CPU) cuts a phrase at a short pause, or at MAX_S.
     hear      Whisper large-v3-turbo, already used by RealtimeSTT installs (GPU, int8).
+    language  Japanese until several phrases in a row are clearly English (Language); English is shown as it was heard.
     translate one Ollama call with the last few lines as context, streamed as it is written.
 
 A phrase can only be translated once it has been said, so a line lands about 1.5 to 2.5 s after the
@@ -48,6 +50,23 @@ PROMPT = ("You write the English subtitles for a Japanese VTuber's livestream. E
 HOTWORDS = "配信 歌枠 雑談 コラボ スパチャ メンバーシップ ゲーム ボス ガチャ 先輩 後輩 推し リスナー"
 # What Whisper writes over music and silence.
 _GHOSTS = re.compile(r"^(ご視聴ありがとうございました|チャンネル登録.*|最後までご視聴.*|字幕.*|おやすみなさい)[。.!！]*$")
+_GHOSTS_EN = re.compile(r"^(thanks? (you )?(so much |very much )?for watching.*|please (like and )?subscribe.*|subtitles by.*|you|bye\.?( bye)?|thank you)\W*$", re.I)
+
+
+class Language:
+    """What the stream speaks. One phrase proves little (a Japanese streamer says "okay, let's go", a song has an English
+    chorus), so it takes three clear ones in a row to change over."""
+    TURNS, SURE = 3, 0.8
+
+    def __init__(self):
+        self.now, self.against = "ja", 0
+
+    def heard(self, lang: str, prob: float) -> str:
+        if lang in ("ja", "en") and prob >= self.SURE:
+            self.against = self.against + 1 if lang != self.now else 0
+            if self.against >= self.TURNS:
+                self.now, self.against = lang, 0
+        return self.now
 
 
 def enabled() -> bool:
@@ -89,7 +108,9 @@ class Segmenter:
         return [clip] if said >= MIN_SPEECH_S else []
 
 
-def is_ghost(text: str, no_speech: float = 0.0) -> bool:
+def is_ghost(text: str, no_speech: float = 0.0, lang: str = "ja") -> bool:
+    if lang == "en" and _GHOSTS_EN.match(str(text or "").strip()):
+        return True
     t = re.sub(r"\s+", "", str(text or ""))
     if len(re.sub(r"\W", "", t)) < 2 or no_speech > 0.8 or _GHOSTS.match(t):
         return True
@@ -147,6 +168,7 @@ class Translator:
     def __init__(self, signals=None, emit: Callable[[str, dict], None] = lambda e, p: None):
         self.signals, self.emit = signals, emit
         self._lock = threading.Lock()
+        self._wish = 0                  # the newest start or stop wins
         self._stop = threading.Event()
         self._threads: List[threading.Thread] = []
         self._q: "queue.Queue" = queue.Queue()
@@ -154,6 +176,7 @@ class Translator:
         self.lines: deque = deque(maxlen=40)
         self._n = 0
         self._heard_at = 0.0
+        self._lang = Language()
 
     # ── switch ──
     def snapshot(self) -> Dict[str, Any]:
@@ -171,6 +194,13 @@ class Translator:
         with self._lock:
             if self.state in ("loading", "on"):
                 return
+            self._wish += 1
+            mine = self._wish
+        for t in list(self._threads):                   # the last one is still letting go of the card
+            t.join(20)
+        with self._lock:
+            if mine != self._wish:                      # switched off again, or another tab was first
+                return
             if any(t.is_alive() for t in self._threads):
                 raise ValueError("Still stopping. Try again in a few seconds.")
             self._stop = threading.Event()
@@ -181,6 +211,7 @@ class Translator:
             t.start()
 
     def stop(self) -> None:
+        self._wish += 1
         self._stop.set()
         if self.state in ("loading", "on"):
             self._set("off")
@@ -203,6 +234,7 @@ class Translator:
             self._heard_at = time.time()
             self._set("on")
             context: deque = deque(maxlen=CONTEXT_LINES)
+            self._lang = Language()
             while not stop.is_set():
                 try:
                     ended, clip = q.get(timeout=0.5)
@@ -232,16 +264,22 @@ class Translator:
             pass
 
     def _line(self, whisper, clip, ended: float, context: deque) -> None:
-        segs, _ = whisper.transcribe(clip, language="ja", beam_size=2, hotwords=HOTWORDS,
+        got = whisper.detect_language(clip)
+        lang = self._lang.heard(got[0], got[1])
+        segs, _ = whisper.transcribe(clip, language=lang, beam_size=2, hotwords=HOTWORDS if lang == "ja" else None,
                                      condition_on_previous_text=False)
         segs = list(segs)
         ja = " ".join(s.text.strip() for s in segs).strip()
-        if is_ghost(ja, min((s.no_speech_prob for s in segs), default=1.0)):
+        if is_ghost(ja, min((s.no_speech_prob for s in segs), default=1.0), lang):
             return
         self._heard_at = time.time()
         self._n += 1
         row = {"id": self._n, "ja": ja, "en": "", "done": False, "ms": None}
         self.lines.append(row)
+        if lang == "en":                          # nothing to translate: the words as they were heard
+            row.update(ja="", en=ja, done=True, ms=int((time.time() - ended) * 1000))
+            self.emit("translate_line", dict(row))
+            return
         self.emit("translate_line", dict(row))
         last = [0.0]
 

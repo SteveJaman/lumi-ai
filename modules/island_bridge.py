@@ -206,11 +206,11 @@ def summarize_focus(seen) -> str:
 
 
 def cli_chat(target: str, text: str) -> dict:
-    """The Island's Claude tab: one message to Claude (Claude Code or chat) or to Codex, both on the user's own plan.
+    """The Island's Assistants tab: one message to Claude (Claude Code or chat) or to Codex, both on the user's own plan.
     Returns the reply dict (ok, text, sessions, ...). Blocking; run it in an executor.
 
-    To add another model: a module with send/status/ErrorClass, and one line in CHAT_TARGETS (plus a button in the
-    Island's Claude tab, index.html `cl-target`)."""
+    To add another model: a module with send/status/ErrorClass, and one line in `targets` and in the Island's list
+    (island.js `ASSISTANTS`, which makes the buttons)."""
     from modules import claude_chat, codex_chat
     targets = {"claude": (claude_chat.send, claude_chat.status, claude_chat.ClaudeChatError),
                "codex": (codex_chat.send, codex_chat.status, codex_chat.CodexChatError)}

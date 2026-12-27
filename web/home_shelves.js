@@ -7,7 +7,6 @@
 import { kept, lists, player, setKept, watch } from './media_player.js';
 import { appOn } from './optional_apps.js';
 import { openSteam } from './steam_page.js';
-import { openWatch } from './watch_page.js';
 
 const CSS = `
 .hs-pic { position:relative; display:grid; place-items:center; width:100%; aspect-ratio:16/9; padding:10px; border:0; border-radius:10px; overflow:hidden; background:var(--bg-hover); color:var(--text); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
@@ -593,7 +592,7 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
   const rest = () => (tab === 'holodex' ? holoRows(holodex).upcoming : tab === 'twitch' || !pool ? [] : pool.ready() ? pool.rows() : poolFailed ? siteRows(last).youtube.filter((r) => !r.live) : []);
   function item(r) {
     const under = [];
-    if (r.live && r.row) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => openWatch({ api, socket, video: r.row })));
+    if (r.live) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => watch({ ...r, subs: true })));
     else if (!r.live && !r.soon && r.kind === 'yt') {
       const on = kept('saved', r), b = btn(on ? 'Saved' : 'Save for later', 'home-link', async () => { b.disabled = true; try { await setKept('save', r, !on); } catch (e) { failed = e.message; draw(); } b.disabled = false; });
       b.setAttribute('aria-pressed', String(on));

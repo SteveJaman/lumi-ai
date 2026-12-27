@@ -558,7 +558,7 @@
     toggleMore(false);
     toggleChatList(false);
     const extra = $('more-menu').querySelector(`.tab[data-app="${name}"]`);      // a page from More names itself there
-    $('more-name').textContent = !extra ? 'More' : name === 'claude' ? 'Claude' : extra.textContent.trim();
+    $('more-name').textContent = !extra ? 'More' : extra.textContent.trim();
     $('more').classList.toggle('on', !!extra);
     document.querySelectorAll('.app').forEach((s) => s.classList.toggle('on', s.id === `app-${name}`));
     syncClock();
@@ -1661,27 +1661,39 @@
     }
   }
 
-  // ── Claude tab: Claude (Claude Code or chat, modules/claude_chat.py) or Codex (modules/codex_chat.py) ──
+  // ── Assistants tab: Claude (Claude Code or chat, modules/claude_chat.py), Codex (modules/codex_chat.py), and whatever comes next ──
+  // Another one is a line here and one in modules/island_bridge.py (cli_chat); only Claude has the Code/Chat, Edit and model controls.
+  const ASSISTANTS = {
+    claude: { name: 'Claude', about: 'Claude Code or chat, on your Claude plan', commands: '/model, /new, /usage' },
+    codex: { name: 'Codex', about: 'on your ChatGPT plan, read only', commands: '/model, /effort, /new, /usage' },
+  };
+  for (const [id, a] of Object.entries(ASSISTANTS)) {
+    const b = el('button', '', a.name);
+    b.type = 'button';
+    b.id = `cl-t-${id}`;
+    b.title = `${a.name}: ${a.about}`;
+    b.addEventListener('click', () => claudeSwitch(id));
+    $('cl-target').append(b);
+  }
+  document.querySelector('.tab[data-app="claude"]').title = `Assistants: ${Object.values(ASSISTANTS).map((a) => a.name).join(', ')}`;
   let claudeBusy = false;
-  let claudeTarget = 'claude';          // 'claude' | 'codex': the same tab, a different backend
-  const CL_NAME = { claude: 'Claude', codex: 'Codex' };
-  // What the Claude-only controls do: Code/Chat, Edit, the model list and claude.ai. Codex has its own /model and /effort.
+  let claudeTarget = 'claude';          // an id from ASSISTANTS: the same tab, a different backend
   function claudeTargetUI(t) {
-    claudeTarget = t === 'codex' ? 'codex' : 'claude';
-    const codex = claudeTarget === 'codex';
-    for (const k of ['claude', 'codex']) {
+    claudeTarget = ASSISTANTS[t] ? t : 'claude';
+    const other = claudeTarget !== 'claude', { name, commands } = ASSISTANTS[claudeTarget];
+    for (const k of Object.keys(ASSISTANTS)) {
       const btn = $('cl-t-' + k);
       btn.classList.toggle('on', k === claudeTarget);
       btn.setAttribute('aria-pressed', String(k === claudeTarget));
     }
-    $('cl-mode').hidden = codex;
-    $('cl-model').hidden = codex;
-    $('cl-web').hidden = codex;
-    $('cl-edit').hidden = codex || claudeBackendNow === 'chat';
-    $('cl-input').placeholder = `Ask ${CL_NAME[claudeTarget]}…`;
-    $('cl-input').setAttribute('aria-label', `Ask ${CL_NAME[claudeTarget]}`);
+    $('cl-mode').hidden = other;
+    $('cl-model').hidden = other;
+    $('cl-web').hidden = other;
+    $('cl-edit').hidden = other || claudeBackendNow === 'chat';
+    $('cl-input').placeholder = `Ask ${name}…`;
+    $('cl-input').setAttribute('aria-label', `Ask ${name}`);
     const empty = $('cl-msgs').querySelector('.empty-chat');
-    if (empty) empty.textContent = codex ? 'Ask Codex anything. /model, /effort, /new, /usage' : 'Ask Claude anything. /model, /new, /usage';
+    if (empty) empty.textContent = `Ask ${name} anything. ${commands}`;
   }
   let claudeBackendNow = 'code';
   function claudeMsg(who, text) {
@@ -1701,7 +1713,7 @@
     const btn = $('cl-edit');
     btn.classList.toggle('on', claudeEdit);
     btn.setAttribute('aria-pressed', String(claudeEdit));
-    btn.hidden = claudeTarget === 'codex' || b === 'chat';
+    btn.hidden = claudeTarget !== 'claude' || b === 'chat';
   }
   function claudeBackend(b) {
     const cur = b === 'chat' ? 'chat' : 'code';
@@ -1744,7 +1756,7 @@
     if (!text || claudeBusy) return;
     claudeBusy = true;
     if (!text.startsWith('/')) claudeMsg('user', text);
-    const who = CL_NAME[claudeTarget];
+    const who = ASSISTANTS[claudeTarget].name;
     const wait = claudeMsg('sys', `${who} is thinking…`);
     try {
       const r = await req('claude_chat', { text, target: claudeTarget }, 330000);       // Claude Code or Codex may take minutes
@@ -1914,8 +1926,7 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('cl-composer').requestSubmit(); }
   });
   $('cl-model').addEventListener('change', () => claudeSay(`/model ${$('cl-model').value}`));
-  $('cl-t-claude').addEventListener('click', () => claudeSwitch('claude'));
-  $('cl-t-codex').addEventListener('click', () => claudeSwitch('codex'));
+  claudeTargetUI('claude');
   $('cl-edit').addEventListener('click', () => claudeSay(`/edit ${claudeEdit ? 'off' : 'on'}`));
   $('cl-code').addEventListener('click', async () => { await claudeSay('/backend code'); claudeSay('/history'); });
   $('cl-chat').addEventListener('click', async () => { await claudeSay('/backend chat'); claudeSay('/history'); });

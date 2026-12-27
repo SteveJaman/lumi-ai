@@ -424,7 +424,7 @@ function showShell() {
   registerPages();
   renderNav();
   mountShell();
-  if (canSee('youtube') || canSee('holodex')) setupPlayer({ api, navigate });
+  if (canSee('youtube') || canSee('holodex')) setupPlayer({ api, navigate, socket: lumiUi.socket });
 
   navigate(state.view, true);
   startStatusPolling();

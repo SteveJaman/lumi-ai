@@ -279,8 +279,9 @@ only shows its site, and errors never include the link. `LUMI_ICS_URLS` (comma-s
 **Groups** are added and removed under *Channels and groups*; names are checked against Holodex's own list,
 so "vspo" becomes "VSpo" and an unknown name is refused. **↻** always asks Holodex again.
 
-**Watch with subtitles** (under a live stream) plays it in Lumi with live English subtitles, and
-**Subtitles** on the Holodex page does the same for any Japanese sound on this PC. It runs locally
+**Watch with subtitles** (under a live stream) plays it in Lumi with live English subtitles; **Subtitles** beside any
+video that plays turns them on or off, and **Subtitles for any sound** on the Holodex page covers the rest of this PC. Japanese is
+translated, English is shown as it was heard; it takes three clear phrases in a row to change language. It runs locally
 (`modules/live_translate.py`): the speakers' own sound -> Silero VAD -> Whisper large-v3-turbo -> one
 Ollama model. A line lands about 1.5 to 2.5 s after the phrase ends; it can't be faster than the phrase
 itself. Audio stays in memory. Refused in Gaming Mode, stops after 20 minutes without speech.

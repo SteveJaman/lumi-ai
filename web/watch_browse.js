@@ -4,7 +4,8 @@
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
 
 import { btn, channelPanel, clock, el, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
-import { kept, linkOf, lists, openOutside, player, same, setKept, siteOf } from './media_player.js';
+import { kept, linkOf, lists, openOutside, player, same, setKept, siteOf, SUBS, SUBS_TIP } from './media_player.js';
+import { subs } from './subtitles.js';
 import { appOn } from './optional_apps.js';
 import { openWatch } from './watch_page.js';
 
@@ -20,11 +21,12 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { disp
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
 .wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:0 16px; padding:0 var(--page-side) 12px; }
 .wb-stage[hidden] { display:none; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
-.wb-slot { width:100%; height:clamp(300px, 46vh, 620px); border-radius:12px; background:#07090d; }
-.wb-stage.wide .wb-slot { height:clamp(300px, 54vh, 760px); }
+.wb-slot { width:100%; height:calc(clamp(300px, 46vh, 620px) + var(--wb-subs, 0px)); border-radius:12px; background:#07090d; }
+.wb-stage.wide .wb-slot { height:calc(clamp(300px, 54vh, 760px) + var(--wb-subs, 0px)); }
 .wb-info { grid-column:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding-top:10px; min-width:0; }
 .wb-info > div { flex:1 1 260px; min-width:0; }
 .wb-info strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:650; color:var(--text); }
+html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { background:var(--accent-bg) !important; box-shadow:inset 0 0 0 1px var(--accent) !important; color:var(--accent-hi, var(--accent)) !important; }
 .wb-side { grid-column:2; grid-row:1 / span 2; display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0; } .wb-stage.wide .wb-side { display:none; }
 .wb-side .wb-in { flex:1 1 0; min-height:0; overflow-y:auto; scrollbar-width:thin; } .wb-side .wb-in[hidden] { display:none; }
 .wb-chat { display:block; width:100%; height:100%; border:0; border-radius:10px; background:#18181b; }
@@ -65,7 +67,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
 @media (max-width:1100px) { .wb-stage { grid-template-columns:minmax(0, 1fr) 300px; } }
 @media (max-width:860px) {
   .wb-stage, .wb-stage.wide { grid-template-columns:minmax(0, 1fr); padding-inline:0; }
-  .wb-slot, .wb-stage.wide .wb-slot { height:auto; aspect-ratio:16/9; min-height:200px; max-height:44vh; border-radius:0; }
+  .wb-slot, .wb-stage.wide .wb-slot { height:calc(clamp(200px, 56.25vw, 44vh) + var(--wb-subs, 0px)); border-radius:0; }
   .wb-info { padding-inline:var(--page-side); } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
 }
 @media (max-width:760px) {
@@ -145,7 +147,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   });
   manage.setAttribute('aria-expanded', 'false');
   const acts = el('div', 'push'), again = btn('Refresh', 'btn btn-sm', () => refresh());
-  if (holoSite) acts.append(btn('Subtitles', 'btn btn-sm', () => openWatch({ api, socket })), again); else acts.append(manage);
+  if (holoSite) acts.append(btn('Subtitles for any sound', 'btn btn-sm', () => openWatch({ api, socket })), again); else acts.append(manage);
   bar.append(tabs, acts);
   const rail = liveRail();
   const notes = el('div', 'hs-notes');
@@ -159,7 +161,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   const look = (o) => api(`/api/watch/look?${new URLSearchParams({ site, ...o })}`);
   const tell = (text) => { said = text; draw(); };
   async function mark(what, bodyOf) { try { await lists.change(what, bodyOf); said = ''; draw(); } catch (e) { tell(e.message); } }
-  const start = (r, at = 0) => { said = ''; player.open({ ...row2item(r), page: site }, at); };
+  const start = (r, at = 0, withSubs = false) => { said = ''; player.open({ ...row2item(r), page: site, subs: withSubs }, at); };
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
@@ -231,8 +233,8 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
   function card(r, extra = [], showSite = false, at = 0, inRail = false) {
     if (!inRail) onView.push(r);
-    const subs = r.live && r.row ? [btn('Watch with subtitles', 'btn btn-sm hs-watch', () => openWatch({ api, socket, video: r.row }))] : [];
-    const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: subs });
+    const withSubs = r.live ? [btn('Watch with subtitles', 'btn btn-sm hs-watch', () => start(r, 0, true))] : [];
+    const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: withSubs });
     c.lastChild.append(more(r.title, () => [
       ...extra,
       r.live || r.soon ? null : [kept('queue', r) ? 'Remove from up next' : 'Play next', () => setKept('queue', item, !kept('queue', r)).catch((e) => tell(e.message))],
@@ -696,13 +698,21 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (error) text.append(el('p', 'hs-sub err', error));
     const saved = kept('saved', now), save = btn(saved ? 'Saved' : 'Save', 'btn btn-sm', () => setKept('save', now, !saved).catch((e) => tell(e.message)));
     save.setAttribute('aria-pressed', String(saved));
+    // English subtitles: on or off for this video, and remembered for every livestream after it
+    const sub = btn('Subtitles', 'btn btn-sm', () => player.subtitles(!subs.isOn())), ja = btn('Japanese text', 'btn btn-sm', () => subs.setJa(!subs.ja())), big = btn('Large', 'btn btn-sm', () => player.large(true));
+    sub.setAttribute('aria-pressed', String(subs.isOn()));
+    sub.title = SUBS_TIP;
+    ja.setAttribute('aria-pressed', String(subs.ja()));
+    stage.style.setProperty('--wb-subs', subs.shows() ? `${SUBS}px` : '0px');
+    const on = document.activeElement?.closest?.('.wb-info') && document.activeElement.textContent;
     const open = el('a', 'btn btn-sm', `Open on ${SITE[siteOf(now)].name}`);
     open.href = linkOf(now);
     open.target = '_blank';
     open.rel = 'noopener noreferrer';
     const fold = btn(wide ? (chat ? 'Show chat' : 'Show list') : (chat && sideTab === 'chat' ? 'Hide chat' : 'Hide list'), 'btn btn-sm', () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); });
     fold.setAttribute('aria-expanded', String(!wide));
-    info.replaceChildren(text, ...(l.queue.length ? [btn('Next', 'btn btn-sm', () => player.next())] : []), save, open, fold, btn('Stop', 'btn btn-sm', () => player.stop()));
+    info.replaceChildren(text, ...(l.queue.length ? [btn('Next', 'btn btn-sm', () => player.next())] : []), sub, ...(subs.isOn() ? [ja] : []), big, save, open, fold, btn('Stop', 'btn btn-sm', () => player.stop()));
+    if (on) [...info.querySelectorAll('.btn')].find((x) => x.textContent === on)?.focus({ preventScroll: true });
     // the side: Twitch's own chat, who else is live, what's next
     const choices = [...(chat ? [['chat', 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next']], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
     sideHead.replaceChildren(...choices.map(([id, label]) => { const b = btn(label, '', () => { sideTab = id; saveSide(); drawStage(); }); b.setAttribute('aria-pressed', String(id === at)); return b; }));

@@ -3,7 +3,10 @@
  * There is one frame, the site's own player, on the body and never moved: moving a frame starts it again. On the
  * YouTube and Twitch pages it lies exactly over their slot; anywhere else it shrinks to the corner with a Stop
  * button. Opening something replaces what was playing, here and in Lumi's other tabs, so nothing plays twice.
+ * English subtitles (web/subtitles.js) go under the picture, never over it, and follow it in every size.
  * YouTube tells the page where a video is through its player messages; no script of theirs runs in the page. */
+
+import { subs } from './subtitles.js';
 
 const CSS = `
 .mp { position:fixed; z-index:90; display:flex; flex-direction:column; overflow:hidden; background:#07090d; color:#fff; }
@@ -16,6 +19,10 @@ const CSS = `
 .mp-bar button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 .mp.mini { box-sizing:content-box; right:64px; bottom:16px; width:var(--mp-w); height:calc(var(--mp-h) + 44px); border:1px solid rgba(255,255,255,.22); border-radius:12px; box-shadow:0 10px 34px rgba(0,0,0,.45); }
 .mp.mini .mp-bar { display:flex; flex:none; min-height:44px; box-sizing:border-box; }
+.mp .subs { flex:none; height:var(--mp-subs); } .mp .subs[hidden] { display:none; }
+.mp.mini.has-subs { height:calc(var(--mp-h) + 44px + var(--mp-subs)); } .mp.mini .subs { --subs-size:15px; padding:6px 10px; }
+.mp.large { inset:0; z-index:1200; width:auto; height:auto; } .mp.large .mp-bar { display:flex; order:-1; min-height:48px; padding-left:16px; } .mp.large .subs { --subs-size:clamp(20px, 2.4vw, 30px); padding-bottom:22px; }
+.mp-bar button[aria-pressed=true] { background:#fff; color:#07090d; } .mp:not(.large) .mp-wide { display:none; }
 body.view-chat .mp.mini { bottom:calc(var(--chat-foot, 84px) + 10px); }
 body.mp-mini #main-content :is(.page-scroll, .dashboard-page) { padding-bottom:calc(var(--mp-tall) + 28px) !important; }
 body.mp-mini .dashboard-page .page-scroll { padding-bottom:24px !important; }
@@ -31,6 +38,7 @@ const RULE = { yt: /^[0-9A-Za-z_-]{11}$/, tw: /^[a-z0-9_]{1,25}$/, vod: /^\d{5,1
 const YT = 'https://www.youtube-nocookie.com';
 const GONE = { 2: 'YouTube doesn’t know this video.', 5: 'YouTube’s player failed. Try it on YouTube.', 100: 'This video was removed or is private.' };
 export const siteOf = (item) => (item.kind === 'yt' ? 'youtube' : 'twitch');
+const isLive = (item) => !!item && (item.live || item.kind === 'tw');
 export const same = (a, b) => !!a && !!b && a.kind === b.kind && a.id === b.id;
 /** The item's own page on YouTube or Twitch. */
 export function linkOf(item) {
@@ -44,7 +52,7 @@ function source(item, at) {
   return `https://player.twitch.tv/?${item.kind === 'vod' ? `video=v${item.id}` : `channel=${item.id}`}&autoplay=true&${parent}`;
 }
 
-let api = null, navigate = () => {}, box, name, frame = null, slot = null, watcher = null, now = null, state = {}, beat = 0, hello = 0, others = null;
+let api = null, navigate = () => {}, box, name, text, subBtn, jaBtn, sizeBtn, frame = null, slot = null, watcher = null, now = null, state = {}, large = false, back = null, beat = 0, hello = 0, others = null;
 const listeners = new Set();
 const tell = () => { for (const fn of [...listeners]) fn(); };
 
@@ -73,6 +81,16 @@ const phone = () => innerWidth <= 760;
 const small = () => (siteOf(now) === 'youtube' ? (phone() ? [innerWidth - 16, Math.max(200, Math.round((innerWidth - 16) * 9 / 16))] : [360, 203]) : [400, 300]);
 function place() {
   if (!now) return;
+  const has = subs.shows(), extra = has ? (large ? 150 : SUBS) : 0;
+  box.classList.toggle('has-subs', has);
+  box.classList.toggle('large', large);
+  text.hidden = !has;
+  box.style.setProperty('--mp-subs', `${extra}px`);
+  if (large) {
+    box.classList.remove('mini');
+    Object.assign(box.style, { left: '', top: '', width: '', height: '' });
+    return;
+  }
   const full = !!slot && slot.isConnected;
   box.classList.toggle('mini', !full);
   document.body.classList.toggle('mp-mini', !full);
@@ -85,8 +103,21 @@ function place() {
   Object.assign(box.style, { left: '', top: '', width: '', height: '' });
   box.style.setProperty('--mp-w', `${w}px`);
   box.style.setProperty('--mp-h', `${h}px`);
-  document.body.style.setProperty('--mp-tall', `${h + 44}px`);
+  document.body.style.setProperty('--mp-tall', `${h + 44 + extra}px`);
 }
+/* Subtitles as they come: the lines, and the buttons that turn them on. The page is told only when they start or stop. */
+let had = false;
+function drawSubs() {
+  if (!box) return;
+  subs.draw(text);
+  subBtn.setAttribute('aria-pressed', String(subs.isOn()));
+  jaBtn.setAttribute('aria-pressed', String(subs.ja()));
+  jaBtn.hidden = !subs.isOn();
+  const key = `${subs.isOn()}${subs.shows()}${subs.ja()}`;
+  if (key !== had) { had = key; place(); if (now) tell(); }
+}
+export const SUBS_TIP = 'Live English subtitles for Japanese or English speech, made on this PC. The graphics card does the work, so games may slow down.';
+export const SUBS = 92;                                        // the strip under the picture; the picture keeps its size
 const say = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 'lumi', channel: 'widget' }), YT);
 function onMessage(e) {
   if (e.origin !== YT || !frame || e.source !== frame.contentWindow || typeof e.data !== 'string') return;
@@ -125,27 +156,48 @@ function make() {
   name.addEventListener('click', () => navigate(now.page || siteOf(now)));
   stop.textContent = 'Stop';
   stop.addEventListener('click', () => player.stop());
-  bar.append(name, stop);
-  box.append(bar);
+  const button = (label, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = cls; b.addEventListener('click', fn); return b; };
+  subBtn = button('Subtitles', () => player.subtitles(!subs.isOn()));
+  subBtn.title = SUBS_TIP;
+  jaBtn = button('Japanese text', () => subs.setJa(!subs.ja()), 'mp-wide');
+  sizeBtn = button('Smaller', () => player.large(false), 'mp-wide');
+  text = document.createElement('div');
+  text.className = 'subs';
+  text.setAttribute('aria-live', 'polite');
+  bar.append(name, subBtn, jaBtn, sizeBtn, stop);
+  box.append(text, bar);
+  subs.on(drawSubs);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && large) player.large(false); });
   document.body.append(box);
   watcher = new ResizeObserver(place);
   addEventListener('resize', place);
   addEventListener('message', onMessage);
   addEventListener('pagehide', note);
   others = new BroadcastChannel('lumi-player');                // Lumi's other tabs: one plays at a time
-  others.onmessage = () => player.stop();
+  others.onmessage = (e) => player.stop(e.data === 'subs');
 }
 
 export const player = {
   now: () => now,
   error: () => (now && state.error) || '',
+  /** On or off for what plays; with a livestream that's also your choice for the next ones. */
+  subtitles(v) { if (isLive(now)) subs.remember(v); return subs.set(v); },
+  /** Fill the window (Escape or Smaller goes back). The frame stays where it is on the page, so it plays on. */
+  large(v) {
+    if (!now || v === large) return;
+    large = v;
+    if (v) back = document.activeElement;
+    place();
+    if (v) sizeBtn.focus(); else if (back?.isConnected) back.focus();
+  },
   /** fn runs when what plays, or your lists, change; returns how to stop that. */
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   open(item, at = 0) {
     if (!RULE[item.kind]?.test(item.id)) return;
     if (item.embed === false) { openOutside(linkOf(item)); return; }
     if (!box) make();
-    if (same(now, item) && !state.error && !state.ended) { now.page = item.page || now.page; tell(); return; }
+    const wish = !!(item.subs || (isLive(item) && subs.always()));         // asked for with this one, or your choice for livestreams
+    if (same(now, item) && !state.error && !state.ended) { now.page = item.page || now.page; if (item.subs) subs.set(true); tell(); return; }
     note();
     now = { ...item };
     state = { pos: at };
@@ -166,19 +218,22 @@ export const player = {
       }, 500);
     }
     box.prepend(frame);
-    box.append(box.querySelector('.mp-bar'));
     name.textContent = item.title || item.id;
     box.hidden = false;
-    others.postMessage('play');
+    others.postMessage(wish ? 'subs' : 'play');
+    subs.clear();
+    subs.set(wish);
     clearInterval(beat);
     beat = setInterval(note, 20000);
     if (kept('queue', item)) setKept('queue', item, false).catch(() => {});
     place();
     tell();
   },
-  stop() {
+  /** keepSubs: another tab plays now and wants them on. */
+  stop(keepSubs = false) {
     if (!now) return;
     note();
+    large = false;
     clearInterval(beat);
     clearInterval(hello);
     frame.remove();
@@ -186,6 +241,7 @@ export const player = {
     now = null;
     box.hidden = true;
     document.body.classList.remove('mp-mini');
+    if (!keepSubs) { subs.clear(); subs.set(false); }
     tell();
   },
   next,
@@ -201,6 +257,7 @@ export const player = {
 };
 export function setupPlayer(deps) {
   ({ api, navigate } = deps);
+  subs.setup(deps);
   if (box) return;
   make();
   document.addEventListener('click', (e) => {
