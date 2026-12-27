@@ -47,7 +47,7 @@ in this folder. Pick the doc that matches your question.
 | [game-room.md](game-room.md) | Twelve games with Lumi, Lux, computers and guests ([how it works](game-room-architecture.md), [how well they play](game-room-evaluation.md), [licences](game-room-licensing.md)) |
 | [steam.md](steam.md) | Your Steam games, achievements and screenshots, the store, and starting a game |
 | [home-channels.md](home-channels.md) | Watch: For you, YouTube, Twitch and Holodex, the player's sizes and keys, signing in, alerts |
-| [subtitle-architecture.md](subtitle-architecture.md) | Live subtitles in eight languages and Watch together: how they work, modes, privacy ([models](subtitle-model-comparison.md), [measurements](subtitle-benchmarks-1.10.6.md)) |
+| [subtitle-architecture.md](subtitle-architecture.md) | Live subtitles in eight languages and Watch together: how they work, modes, privacy ([models](subtitle-model-comparison.md), [measurements](subtitle-benchmarks-1.10.6.md)); [what was mixed up in Watch and what the sites allow](platform-navigation-audit.md) |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
 | [intelligence-architecture.md](intelligence-architecture.md) | How Lumi and Lux think, talk and remember since 1.10.2 |
 | [quality-review-1.10.2.md](quality-review-1.10.2.md) | What was checked for 1.10.2, by area, and what is still open |
