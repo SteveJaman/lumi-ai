@@ -1,5 +1,5 @@
 /* Access pages (login.html, setup.html): the redesign's control-room panel
-   (design/lumi-redesign, "Access"). Visual only: forms, ids, validation and the
+   (workshop/design/lumi-redesign, "Access"). Visual only: forms, ids, validation and the
    auth endpoints are untouched (web/login.js, web/setup.js). Loaded last. */
 html[data-theme="dark"] {
   --acc-base: #060A15; --acc-panel: #101827; --acc-raised: #172334; --acc-line: #283747; --acc-edge: #1C2B3B;

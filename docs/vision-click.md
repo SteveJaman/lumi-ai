@@ -2,7 +2,7 @@
 
 `vision_click(target)` is Lumi's last resort for something no other tool can reach: she looks at the screen, finds
 the target and, after you approve, clicks it. It is off unless `LUMI_VISION_ACTOR=1`. The checks are described in
-[autonomy-phases-3-5.md](autonomy-phases-3-5.md).
+[autonomy-phases-3-5.md](history/autonomy-phases-3-5.md).
 
 ## Which model looks
 

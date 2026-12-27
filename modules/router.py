@@ -94,7 +94,7 @@ DEFAULT_ROSTER: Dict[str, RosterEntry] = {
     "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
     # Lumi and Lux talking to each other: the same model as casual replies, so going from your answer to
-    # their talk loads nothing (docs/intelligence-evaluation-1.10.2.md).
+    # their talk loads nothing (docs/history/intelligence-evaluation-1.10.2.md).
     "DUO": RosterEntry("gemma4:12b-it-qat", "10m"),
 }
 # Until that model is downloaded (`ollama pull gemma4:12b-it-qat`), what answered before v1.10.2.
@@ -182,7 +182,7 @@ _REASONING = re.compile(
 
 
 # Questions with one right answer that has to be worked out. The 1.5B classifier calls most of them RESEARCH, where nobody
-# works anything out (22 of 30 in docs/intelligence-evaluation-1.10.2.md), so they're recognised here.
+# works anything out (22 of 30 in docs/history/intelligence-evaluation-1.10.2.md), so they're recognised here.
 _NUMBER = re.compile(r"\d[\d,.:/]*|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|"
                      r"thousand|million|dozen|twice|half|double[sd]?|triple[sd]?|quarter|third)\b", re.I)
 _AMOUNT = re.compile(

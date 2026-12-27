@@ -49,17 +49,26 @@ in this folder. Pick the doc that matches your question.
 | [home-channels.md](home-channels.md) | YouTube, Twitch and Holodex: signing in, who is live, alerts, browsing and watching |
 | [conversation.md](conversation.md) | How Lumi and Lux talk: who speaks, listening while talking, what they see, controls |
 | [intelligence-architecture.md](intelligence-architecture.md) | How Lumi and Lux think, talk and remember since 1.10.2 |
-| [intelligence-evaluation-1.10.2.md](intelligence-evaluation-1.10.2.md) | The blind comparison with 1.10.1, long talks, speed and memory |
-| [intelligence-research-1.10.2.md](intelligence-research-1.10.2.md) | What makes AI characters feel alive, with sources |
 | [quality-review-1.10.2.md](quality-review-1.10.2.md) | What was checked for 1.10.2, by area, and what is still open |
 | [quality-review-1.10.1.md](quality-review-1.10.1.md) | What was measured for 1.10.1, by area, and what is still open |
 | [conversation-evaluation.md](conversation-evaluation.md) | Measured talks, an hour long included, and what still goes wrong |
-| [neuro-research.md](neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |
-| [v1.9.md](v1.9.md) | What 1.9 removed, joined, kept and made optional |
 | [remote-access-hitl.md](remote-access-hitl.md) | Approving tool calls from a Surface over Tailscale |
 | [design-system.md](design-system.md) | The shared look of the web app and Island |
 | [seasonal-experiences.md](seasonal-experiences.md) | Holiday looks on top of your theme: dates, settings, the greeting, adding one |
 | [cross-platform-plan.md](cross-platform-plan.md) | Plan for more devices (not built) |
+
+## History
+
+One-off reports, kept as they were written. They describe the version in their name, not Lumi today.
+
+| Doc | Covers |
+|---|---|
+| [intelligence-evaluation-1.10.2.md](history/intelligence-evaluation-1.10.2.md) | The blind comparison with 1.10.1, long talks, speed and memory |
+| [intelligence-research-1.10.2.md](history/intelligence-research-1.10.2.md) | What makes AI characters feel alive, with sources |
+| [neuro-research.md](history/neuro-research.md) | What's public about Neuro-sama, with sources, and what Lumi took from it |
+| [v1.9.md](history/v1.9.md) | What 1.9 removed, joined, kept and made optional |
+| [harness-refactor-report.md](history/harness-refactor-report.md) | How the agent harness was built and accepted |
+| [autonomy-phases-3-5.md](history/autonomy-phases-3-5.md) | Notes on the later autonomy phases |
 
 ## Where to look if you want to...
 

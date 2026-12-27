@@ -1,5 +1,5 @@
 """One question at a time to Lumi or Lux through the app's real chat reply, in any version of the code, so two versions
-take exactly the same test (docs/intelligence-evaluation-1.10.2.md).
+take exactly the same test (docs/history/intelligence-evaluation-1.10.2.md).
 
     python scripts/chat_compare.py --code <checkout> --rows rows.json --out new.json [--seed 1] [--models http://127.0.0.1:11500]
 

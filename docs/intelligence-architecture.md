@@ -1,8 +1,8 @@
 # How Lumi and Lux think and talk (v1.10.2)
 
 What changed, why, and where it is in the code. Results are in
-[intelligence-evaluation-1.10.2.md](intelligence-evaluation-1.10.2.md), sources in
-[intelligence-research-1.10.2.md](intelligence-research-1.10.2.md).
+[intelligence-evaluation-1.10.2.md](history/intelligence-evaluation-1.10.2.md), sources in
+[intelligence-research-1.10.2.md](history/intelligence-research-1.10.2.md).
 
 ## What was wrong in 1.10.1
 

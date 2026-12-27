@@ -45,7 +45,7 @@ These fit what's public, but nobody has confirmed them.
 | Silent context | `perception.note(..., silent=True)`: they know, but it never starts a talk |
 | Priorities | an event's salience decides whether a prepared line is dropped |
 | Rivalry with affection | the feelings row per sister (`modules/autonomy.py`), and `SOFTEN` when a fight has gone on |
-| Loops are the main failure | the checks in [conversation.md](conversation.md), and a talk that ends itself |
+| Loops are the main failure | the checks in [conversation.md](../conversation.md), and a talk that ends itself |
 
 ## Small models looked at
 

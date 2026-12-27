@@ -28,7 +28,7 @@ Lumi and Lux talk like two people now, and the app is tidier around them.
 ## Removed
 
 - **Placing Robinhood orders.** The page is read only: your portfolio, the scanner and stock research stay.
-- Old code nothing used any more. [The list](../v1.9.md).
+- Old code nothing used any more. [The list](../history/v1.9.md).
 
 ## Fixed
 

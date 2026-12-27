@@ -309,7 +309,7 @@ const NAV = [
 // tools used every day). Set-up pages, games and money live under More.
 
 /* Six primary destinations (places.SIDE_DEFAULT), each owning a set of secondary views, as in
- * design/lumi-redesign: Home, Chat, Workspace, Activities, Studio, Settings. A secondary view
+ * workshop/design/lumi-redesign: Home, Chat, Workspace, Activities, Studio, Settings. A secondary view
  * keeps its own id, route, access gate and render function; the section strip at the top of a
  * primary page lists its views. Activities is the Games route and Studio the Stage route, so old
  * links keep working. Hotkeys and Instant control are Settings tabs with their own routes: they

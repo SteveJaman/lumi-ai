@@ -1,5 +1,5 @@
 // The wake-up screen's picture: Lux chases Lumi for her tablet. The end of it is ending.js.
-// From design/chase-render/clean/scene.mjs. A 16:9 canvas with no `room` draws exactly that scene;
+// From workshop/design/chase-render/clean/scene.mjs. A 16:9 canvas with no `room` draws exactly that scene;
 // fit() moves the camera for every other shape. `seconds` loops every 60 without a seam, `exit` is
 // seconds since the ending began (0 = still running), `room` the canvas pixels kept free at the bottom.
 import { PUSHES, SHATTER_S, SLAM_S, climb, cracks, drop, pressed, shake, shards, tablet } from './ending.js';

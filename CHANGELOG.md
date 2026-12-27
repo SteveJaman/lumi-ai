@@ -243,7 +243,7 @@ Notes: [RELEASE_NOTES_v1.9.1.md](docs/releases/RELEASE_NOTES_v1.9.1.md)
 
 ### Removed
 - Placing Robinhood orders. The page is read only: portfolio, scanner and research stay.
-- Seven modules nothing used any more, and 22 unused functions ([the list](docs/v1.9.md)).
+- Seven modules nothing used any more, and 22 unused functions ([the list](docs/history/v1.9.md)).
 
 ### Fixed
 - The agent team stops going in circles: its agents use the model's whole window instead of half of it, get a file again

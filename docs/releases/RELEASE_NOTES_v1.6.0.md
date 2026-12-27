@@ -15,7 +15,7 @@ English subtitles.
 - **Live English subtitles for Japanese**, made on your own graphics card: Watch with subtitles on the Holodex card, or
   Subtitles for any sound on your PC ([guide](../activity-feed.md)).
 - **Robinhood orders.** Preview and place a stock order yourself from the Robinhood page. Off until you turn it
-  on, with a limit per order, and sent only by your own click. Lumi and Lux can't place one ([guide](../robinhood.md)).
+  on, with a limit per order, and sent only by your own click. Lumi and Lux can't place one (guide).
 - **Help me choose**, on the same page: an AI you pick reads real prices and news and explains up to three choices,
   plus waiting, in plain words. It can be wrong and isn't financial advice.
 - **Clicking by sight is faster and more careful** when the small Reflex model is installed in Ollama: it says when

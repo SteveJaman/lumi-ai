@@ -1,4 +1,4 @@
-"""Phase 4 acceptance criteria for the agent harness (see data/tasks/REFACTOR_REPORT.md).
+"""Phase 4 acceptance criteria for the agent harness (see docs/history/harness-refactor-report.md).
 
 AC1  20-step synthetic task completes; MAX_AGENT_STEPS no longer caps runs
 AC2  kill the process mid-task; restart; the agent resumes from the persisted DAG

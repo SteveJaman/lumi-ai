@@ -5,7 +5,7 @@ What was checked for 1.10.2, what it showed, and what is still open. **Measured*
 
 This version changes how Lumi and Lux think and talk. Nothing on the web page, the Island, the desktop pet, the avatars, PC
 control, approvals or any connection was changed. How it works: [architecture](intelligence-architecture.md). How it was
-measured, with every definition: [evaluation](intelligence-evaluation-1.10.2.md).
+measured, with every definition: [evaluation](history/intelligence-evaluation-1.10.2.md).
 
 ## The result
 

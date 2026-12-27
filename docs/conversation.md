@@ -131,4 +131,4 @@ when you've just spoken or when she wants to bring something up, so they don't c
 
 Settings are in `data/tasks/duo_settings.json`. `scripts/duo_eval.py --minutes 5` runs a test talk with a stand-in voice
 and host and measures it. Results: [conversation-evaluation.md](conversation-evaluation.md). Where the ideas come from:
-[neuro-research.md](neuro-research.md).
+[neuro-research.md](history/neuro-research.md).

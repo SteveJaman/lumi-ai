@@ -554,7 +554,7 @@ WORK_TOKENS = 900
 
 def work_request(messages: List[Dict[str, Any]], host: str) -> List[Dict[str, Any]]:
     """A hard question is worked out first, in a call of its own that nobody hears. Letting the model think instead took
-    minutes on some sums and still got them wrong (docs/intelligence-evaluation-1.10.2.md)."""
+    minutes on some sums and still got them wrong (docs/history/intelligence-evaluation-1.10.2.md)."""
     said = [m for m in messages if m.get("role") != "system"][-7:]
     notes = next((m["content"] for m in reversed(messages[1:]) if m.get("role") == "system"), "")
     from modules import quick_math

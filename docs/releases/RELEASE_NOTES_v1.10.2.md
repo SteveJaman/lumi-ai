@@ -45,7 +45,7 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
 
 ## Known limitations
 
-- They still make mistakes: about one line in ten in our tests, where 1.10.1 had six in ten. The numbers are in the [evaluation](../intelligence-evaluation-1.10.2.md).
+- They still make mistakes: about one line in ten in our tests, where 1.10.1 had six in ten. The numbers are in the [evaluation](../history/intelligence-evaluation-1.10.2.md).
 - In a long talk they forget what you said more than about 30 messages ago, unless it was saved to memory.
 - Questions about you take about a second longer, because she looks first. Beside a game she skips that and is easier to fool.
 - Beside a game she writes about half as fast as before.
@@ -56,5 +56,5 @@ Ollama can use up to 7 GB of ordinary memory for this model. [Two settings](../m
 
 ## How it was checked
 
-[Quality review](../quality-review-1.10.2.md) · [Evaluation](../intelligence-evaluation-1.10.2.md) ·
-[How it works](../intelligence-architecture.md) · [Research](../intelligence-research-1.10.2.md)
+[Quality review](../quality-review-1.10.2.md) · [Evaluation](../history/intelligence-evaluation-1.10.2.md) ·
+[How it works](../intelligence-architecture.md) · [Research](../history/intelligence-research-1.10.2.md)

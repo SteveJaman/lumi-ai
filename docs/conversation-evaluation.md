@@ -168,4 +168,4 @@ you had for lunch, she made something up instead of saying she didn't know.
 
 - Real speech in a room: these talks used a stand-in voice with real timing, not Fish Audio or a microphone.
 - Whether people find them funny. Nobody but the author of the test read the hour.
-- Neuro-sama. No recording was compared, so there is no claim to match or beat her. See [neuro-research.md](neuro-research.md).
+- Neuro-sama. No recording was compared, so there is no claim to match or beat her. See [neuro-research.md](history/neuro-research.md).

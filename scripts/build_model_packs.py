@@ -1,6 +1,6 @@
 """Package the Alt Rig models (Lumi and Lux) for sharing.
 
-Reads the finished bundles in character_design/sheet_restart/cubism/runtime/ (kept on this PC, not in
+Reads the finished bundles in workshop/character_design/sheet_restart/cubism/runtime/ (kept on this PC, not in
 git) and writes:
   site/models/Lumi-VTube-Studio.zip, Lux-VTube-Studio.zip   unzip into VTube Studio's Live2DModels
   site/try/avatar/{lumi,lux}/                               the same models for the website's live avatars
@@ -18,7 +18,7 @@ import zipfile
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUNTIME = os.path.join(ROOT, "character_design", "sheet_restart", "cubism", "runtime")
+RUNTIME = os.path.join(ROOT, "workshop", "character_design", "sheet_restart", "cubism", "runtime")
 OUT = os.path.join(ROOT, "site", "models")
 DEMO = os.path.join(ROOT, "site", "try", "avatar")
 STAMP = (2026, 1, 1, 0, 0, 0)          # fixed, so a rebuild without changes gives the same zip

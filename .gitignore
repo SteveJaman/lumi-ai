@@ -251,3 +251,14 @@ data/tasks/personas.json
 data/tasks/seasonal_greetings.json
 # Benchmark results (scripts/perf_bench.py)
 data/tasks/perf/
+
+# Personal art, model and design work: kept on this PC, not part of the app
+/workshop/
+
+# What Lumi writes while she runs (only the test baseline is part of the repository)
+data/tasks/*
+!data/tasks/baseline_tests.txt
+data/*.db-shm
+data/*.db-wal
+data/hotkeys.json
+data/*token*.txt
