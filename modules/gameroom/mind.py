@@ -208,6 +208,9 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
         return only[0], "own", ""
     wake(match)
     parts = [f"What's happened lately:\n{_lately(match, seat)}" if match.lines else "", f"What you see now:\n{g.brief(view, seat)}"]
+    learned = getattr(match, "lessons", {}).get(who)
+    if learned:
+        parts.append(f"What you know from your past matches (counted, so it's true): {' '.join(learned)} Play with that in mind.")
     if helped:
         parts.append(f"From {g.assist}: {g.hint(view, seat, rng)}")
     if match.plans.get(seat) and g.keeps_plan:

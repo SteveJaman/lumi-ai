@@ -85,3 +85,19 @@ def test_a_strange_old_record_is_let_go(capsys):
         store.save_match(m)
     assert lessons.of("lumi", "trivia") == []
     assert "no lessons from trivia" in capsys.readouterr().out
+
+
+def test_the_lesson_is_there_when_she_decides(monkeypatch):
+    import types
+    from modules.gameroom import mind
+    from tests.gameroom_kit import fresh as new
+    g = core.game("liars_dice")
+    s, _ = new(g, 2, 3)
+    seat, asked = g.turn(s)[0], []
+    monkeypatch.setattr(mind, "wake", lambda m: None)
+    monkeypatch.setattr(mind, "ask", lambda messages, *a, **k: asked.append(messages[1]["content"]) or "MOVE: nonsense")
+    m = types.SimpleNamespace(game=g, state=s, seats=[{"pid": p, "mode": "own", "name": p} for p in ("lumi", "lux")], names=lambda: ["Lumi", "Lux"],
+                              view=lambda q: {**g.view(s, q), "names": ["Lumi", "Lux"]}, visible=lambda q: [], lines=[], plans={}, stats={}, facts={},
+                              teams=[0, 1], coop=False, status="playing", lessons={"lumi": ["Counted for Lumi."], "lux": ["Counted for Lux."]})
+    mind.decide(m, seat, lambda a: None, False, random.Random(1))
+    assert ("Counted for Lumi." in asked[0]) == (seat == 0) and ("Counted for Lux." in asked[0]) == (seat == 1)

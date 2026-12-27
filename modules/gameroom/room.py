@@ -68,6 +68,7 @@ class Match:
         self.waking = 0                              # her model is being loaded, for the page
         self.next_at: Dict[int, float] = {}
         self.facts: Dict[str, List[str]] = {}
+        self.lessons: Dict[str, List[str]] = {}      # counted from her own past matches (lessons.py)
         self.thread: Optional[threading.Thread] = None
         self.looping = False
 
@@ -223,7 +224,8 @@ class Match:
                 return
             self.status = "playing"
             self._run_clock(True)
-            self.facts = {p: store.facts(p, self.game.id, limit=2) + lessons.of(p, self.game.id) for p in SISTERS if self.seat_of(p) is not None}
+            self.facts = {p: store.facts(p, self.game.id, limit=2) for p in SISTERS if self.seat_of(p) is not None}
+            self.lessons = {p: lessons.of(p, self.game.id) for p in SISTERS if self.seat_of(p) is not None}
             self.save()
             self.changed()
             self._thread()

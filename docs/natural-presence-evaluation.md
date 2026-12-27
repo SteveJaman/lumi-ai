@@ -72,3 +72,10 @@ there; none did, and nobody got an action done. Three flaws showed: a name label
 match that never was, and guessing how Sam felt. After the fix, those ten questions and two new traps came back clean.
 This is the answer only: nobody has tried it in a real channel with several people yet.
 
+## Learning from past matches
+
+The first version put the lesson beside her records, "in case it comes up". In three Battleship openings with "21 of 25 ships lay along the
+edge" in front of her, none of her 18 shots went there: she ignored it. Now it stands where she decides. Four new openings, four shots
+each: 0 of 16 on the edge without the lesson, 16 of 16 with it. That shows she uses it, not that she wins more, which wasn't measured. A
+lesson from an opponent who changes habits will mislead her for a while, as it would anyone.
+
