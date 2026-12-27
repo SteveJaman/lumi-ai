@@ -351,10 +351,14 @@ class StreamerMode(Module):
         return FAST_MODEL_NAME, None
 
     def banter(self, msg: Dict[str, Any]) -> str:
-        from constants import AI_NAME, HOST, get_chat_system_prompt
+        from constants import AI_NAME, HOST
         from modules.prompter import _clean_reply, limit_sentences
         from modules.speech_filter import strip_slurs
-        messages = banter_messages(get_chat_system_prompt(), getattr(HOST, "name", "the streamer"), msg)
+        from modules import company, conversation, personas, shadow
+        mine = personas.active_custom()             # who she is and nothing about you: the short card guests on Discord get too
+        card = (shadow.persona_prompt(getattr(HOST, "name", ""), plain=True) if shadow.active()
+                else personas.custom_prompt(mine, getattr(HOST, "name", "")) if mine else conversation.lumi_card(getattr(HOST, "name", "")))
+        messages = banter_messages(card, getattr(HOST, "name", "the streamer"), msg)
         if self.chat_fn is not None:
             resp = self.chat_fn(messages)
         else:
@@ -372,6 +376,7 @@ class StreamerMode(Module):
         _signals_mod.cap_history(self.signals)
         q = getattr(self.signals, "tts_queue", None)
         if q is not None:
+            company.say_there(self.signals, text)
             q.put(text)
         return text
 
@@ -401,6 +406,12 @@ class StreamerMode(Module):
 
 
 _instance: Dict[str, Optional[StreamerMode]] = {"m": None}
+
+
+def live() -> bool:
+    """Is a stream's chat being read right now?"""
+    m = _instance["m"]
+    return bool(m is not None and m.readers and env_allows())
 
 
 def turn_on(twitch: Optional[str] = None, youtube: Optional[str] = None) -> str:

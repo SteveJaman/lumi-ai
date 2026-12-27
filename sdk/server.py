@@ -1028,7 +1028,7 @@ class SDKServer(Module):
 
         async def _send_all():
             for c in list(self.clients.values()):
-                if c.ws.closed:
+                if c.ws.closed or not c.approved:     # what she says to you isn't for a client you haven't approved
                     continue
                 try:
                     await c.ws.send_json(payload)

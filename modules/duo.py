@@ -462,7 +462,7 @@ def _recall(speaker: str, signals, history: list, wanted: bool) -> str:
     """Her own memories, when they can matter: you just spoke, or she wants to bring something up.
     Not for every line of banter, where they'd only get in the way."""
     mem = getattr(signals, "memory", None)
-    if mem is None or not hasattr(mem, "recall_block") or company.others_in_voice(signals):
+    if mem is None or not hasattr(mem, "recall_block") or company.audience(signals):
         return ""
     if not wanted and not any(m.get("role") == "user" for m in history[-3:]):
         return ""
@@ -480,7 +480,7 @@ _ABOUT_PAST = re.compile(r"(?<!in )\b(backstory|lore|your (?:past|history|origin
 def _known(speaker: str, signals, history: list) -> str:
     """Her memories for the short prompt. It tells her this is all she knows, so they have to be there on every
     line; looked up again only when you've spoken or the subject changed, which also keeps her prompt the same."""
-    key = (_users(signals), director.SCENE.topic, bool(company.others_in_voice(signals)))
+    key = (_users(signals), director.SCENE.topic, company.audience(signals))
     if _facts.get(speaker, (None,))[0] != key:
         _facts[speaker] = (key, _recall(speaker, signals, history, True))
     return _facts[speaker][1]

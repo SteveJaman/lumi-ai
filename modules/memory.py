@@ -1053,7 +1053,10 @@ class Memory(Module):
     def _fact_injection(self):
         query = ""
 
+        from modules import company
         for message in self.signals.history[-MEMORY_QUERY_MESSAGE_COUNT:]:
+            if not company.about_you(message):
+                continue
             if message.get("role") == "user" and message.get("content"):
                 query += HOST.name + ": " + str(message["content"]) + "\n"
             elif message.get("role") == "assistant" and message.get("content"):

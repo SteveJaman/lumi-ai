@@ -254,7 +254,7 @@ class Heartbeat(Module):
             if getattr(self.signals, flag, False):
                 return True
         from modules import company
-        return bool(company.others_in_voice(self.signals))      # not in front of other people
+        return company.audience(self.signals)      # not in front of other people
 
     def _is_in_cooldown(self):
         """True if we spoke unprompted recently."""

@@ -2446,7 +2446,7 @@ class Prompter:
             messages = [{"role": "system", "content": f"{get_chat_system_prompt()}\n\n{steady}"}]
 
         window = signals_mod.chat_window if split else signals_mod.recent_window
-        from modules import reply_check                  # her repeats and dropped subjects aren't shown to the model
+        from modules import company, reply_check         # her repeats and dropped subjects aren't shown to the model
         for msg in reply_check.readable(window(self.signals.history), reply_check.dropped(self.signals.history)):
             if msg.get("source") == "command":
                 continue
@@ -2456,6 +2456,7 @@ class Prompter:
                 role = "user"
             expanded["role"] = role
             _label_bridge_message(expanded, msg)
+            company.label(expanded, msg)
             role = _label_group_message(expanded, msg, *group) if group else _label_duo_message(expanded, msg, plain)
             if role == "assistant":
                 expanded["content"] = _clean_reply(expanded.get("content"))
@@ -2573,6 +2574,9 @@ class Prompter:
     async def _live_lookup(self, latest_user_text):
         """Facts from the web for this message when it needs them (modules/live_knowledge.py),
         else None. Never raises: a failed lookup only means she answers from memory."""
+        from modules import company
+        if company.no_tools(company.turn.get()):          # an e-mail's words don't go to a search site
+            return None
         try:
             from modules import live_knowledge
             res = await asyncio.get_running_loop().run_in_executor(
@@ -2647,7 +2651,8 @@ class Prompter:
         tier, lookup = await asyncio.gather(self._route_for(latest_user_text),
                                             self._live_lookup(latest_user_text))
         route = self._roster_route(latest_user_text)
-        if route is not None and route.category == "RESEARCH":
+        from modules import company
+        if route is not None and route.category == "RESEARCH" and not company.no_tools(company.turn.get()):
             try:
                 from modules import researcher
                 lookup = await asyncio.get_running_loop().run_in_executor(
@@ -3920,6 +3925,10 @@ class Prompter:
         return result
 
     async def _run_tool_checked(self, name, arguments):
+        from modules import company
+        if company.no_tools(company.turn.get()):          # the last door: no path to a tool for somebody else's words
+            print(f"{GRAY}[Tools] {name} refused: the message isn't yours alone{RESET}")
+            return company.NO_TOOLS
         refusal, preapproved = await self._policy_gate(name, arguments)
         if refusal:
             return refusal
@@ -4826,8 +4835,9 @@ class Prompter:
         context_injections = self.gather_injections(latest_user_text, agent_context=True)
         messages = [{"role": "system", "content": f"{get_chat_system_prompt(agent=True)}\n\n{context_injections}"}]
 
+        from modules import company
         for msg in signals_mod.recent_window(self.signals.history):
-            if msg.get("source") == "command":
+            if msg.get("source") == "command" or not (company.about_you(msg) or msg.get("via")):     # with tools at hand she reads nobody else's words
                 continue
             if msg.get("role") == "tool":
                 messages.append({"role": "tool", "content": msg.get("content", "")})
@@ -4838,6 +4848,7 @@ class Prompter:
                 role = "user"
             expanded["role"] = role
             _label_bridge_message(expanded, msg)
+            company.label(expanded, msg)
             messages.append(expanded)
 
         all_tools = TOOL_SCHEMAS + EXTRA_TOOL_SCHEMAS
@@ -5279,6 +5290,7 @@ class Prompter:
                     # Somebody else on Discord: answered from what was said there, and nothing further down
                     # (commands, tools, the screen, games, memories) is reached (modules/company.py).
                     from modules import company
+                    company.turn.set(self._turn_entry)
                     if company.is_guest(self._turn_entry):
                         await self._guest_turn(self._turn_entry)
                         self.signals.AI_thinking = False
@@ -5286,11 +5298,12 @@ class Prompter:
 
                     # A message with a photo is about that photo, not the screen.
                     has_photo = bool(_image_attachments(self.signals.history[-1]))
+                    may_look = company.may_look(self._turn_entry)     # an e-mail or a hand-off from Claude can't open her eyes
                     # "Lumi, what's on my screen?" looks before the reply, in chat
                     # and agent mode alike (off the event loop: the VLM takes seconds).
                     self._screen_looked = False
                     for module in self.modules:
-                        if has_photo:
+                        if has_photo or not may_look:
                             break
                         if module.__class__.__name__ == "MultiModal" and hasattr(module, "maybe_capture_from_text"):
                             looked = await asyncio.get_running_loop().run_in_executor(
@@ -5992,7 +6005,7 @@ class Prompter:
                     if stripped_lower.startswith("!agent "):
                         rest = stripped[len("!agent"):].strip()
                         if rest:
-                            self.signals.history[-1] = {"role": "user", "content": rest}
+                            self.signals.history[-1] = {**self.signals.history[-1], "content": rest}
                             latest_user_text = rest
                             lowered_text = rest.lower()
                             force_agent = True
@@ -6002,7 +6015,7 @@ class Prompter:
                     if stripped_lower.startswith("!auto ") and self.signals.history[-1].get("from_host"):
                         rest = stripped[len("!auto"):].strip()
                         if rest:
-                            self.signals.history[-1] = {"role": "user", "content": rest}
+                            self.signals.history[-1] = {**self.signals.history[-1], "content": rest}
                             latest_user_text = rest
                             lowered_text = rest.lower()
                             force_agent = True
@@ -6082,7 +6095,7 @@ class Prompter:
                         force_agent = True
                         if call_mode.in_call(self.signals):
                             self._push_to_tts("On it.")
-                    use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event
+                    use_agent = (force_agent or self.agent_mode_enabled) and not is_sdk_event and not company.no_tools(self._turn_entry)
                     # A plain math question needs no tools: the calculator answers it
                     # (modules/quick_math.py) and a chat turn says it, in seconds.
                     # A photo is answered the same way: the vision model already read it,

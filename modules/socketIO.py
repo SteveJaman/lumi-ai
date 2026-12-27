@@ -3715,6 +3715,15 @@ class SocketIOServer:
         sio = self.sio
         signals = self.signals
 
+        def host_only(fn):
+            """The older switches, her memories and new_topic (which takes commands) answer only pages on this PC, like the
+            /api routes for the same things: a phone or remote login may write to her, nothing more."""
+            @functools.wraps(fn)
+            async def handler(sid, *args):
+                if await self._host_session(sid):
+                    return await fn(sid, *args)
+            return handler
+
         @sio.event
         async def avatar_stage_on(sid, data=None):
             if await self._host_session(sid):
@@ -3760,6 +3769,7 @@ class SocketIOServer:
                 }, to=sid)
 
         @sio.event
+        @host_only
         async def get_blacklist(sid):
             if self.llmWrapper:
                 await sio.emit(
@@ -3768,91 +3778,109 @@ class SocketIOServer:
                 )
 
         @sio.event
+        @host_only
         async def set_blacklist(sid, message):
             if self.llmWrapper:
                 self.llmWrapper.API.set_blacklist(message)
 
         @sio.event
+        @host_only
         async def disable_LLM(sid):
             if self.llmWrapper:
                 self.llmWrapper.API.set_LLM_status(False)
 
         @sio.event
+        @host_only
         async def enable_LLM(sid):
             if self.llmWrapper:
                 self.llmWrapper.API.set_LLM_status(True)
 
         @sio.event
+        @host_only
         async def cancel_next_message(sid):
             if self.llmWrapper:
                 self.llmWrapper.API.cancel_next()
 
         @sio.event
+        @host_only
         async def disable_TTS(sid):
             if self.tts:
                 self.tts.API.set_TTS_status(False)
 
         @sio.event
+        @host_only
         async def enable_TTS(sid):
             if self.tts:
                 self.tts.API.set_TTS_status(True)
 
         @sio.event
+        @host_only
         async def abort_current_message(sid):
             if self.tts:
                 self.tts.API.abort_current()
 
         @sio.event
+        @host_only
         async def disable_STT(sid):
             if self.stt:
                 self.stt.API.set_STT_status(False)
 
         @sio.event
+        @host_only
         async def enable_STT(sid):
             if self.stt:
                 self.stt.API.set_STT_status(True)
 
         @sio.event
+        @host_only
         async def disable_movement(sid):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.set_movement_status(False)
 
         @sio.event
+        @host_only
         async def enable_movement(sid):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.set_movement_status(True)
 
         @sio.event
+        @host_only
         async def get_hotkeys(sid):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.get_hotkeys()
 
         @sio.event
+        @host_only
         async def send_hotkey(sid, hotkey):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.send_hotkey(hotkey)
 
         @sio.event
+        @host_only
         async def trigger_prop(sid, prop_action):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.trigger_prop(prop_action)
 
         @sio.event
+        @host_only
         async def move_model(sid, mode):
             if "vtube_studio" in self.modules:
                 self.modules["vtube_studio"].API.move_model(mode)
 
         @sio.event
+        @host_only
         async def disable_multimodal(sid):
             if "multimodal" in self.modules:
                 self.modules["multimodal"].API.set_multimodal_status(False)
 
         @sio.event
+        @host_only
         async def enable_multimodal(sid):
             if "multimodal" in self.modules:
                 self.modules["multimodal"].API.set_multimodal_status(True)
 
         @sio.event
+        @host_only
         async def fun_fact(sid):
             signals.history.append({
                 "role": "user",
@@ -3862,77 +3890,93 @@ class SocketIOServer:
             signals.new_message = True
 
         @sio.event
+        @host_only
         async def new_topic(sid, message):
             signals.history.append({"role": "user", "content": message})
             signals.new_message = True
 
         @sio.event
+        @host_only
         async def nuke_history(sid):
             signals.history = []
 
         @sio.event
+        @host_only
         async def play_audio(sid, file_name):
             if "audio_player" in self.modules:
                 self.modules["audio_player"].API.play_audio(file_name)
 
         @sio.event
+        @host_only
         async def pause_audio(sid):
             if "audio_player" in self.modules:
                 self.modules["audio_player"].API.pause_audio()
 
         @sio.event
+        @host_only
         async def resume_audio(sid):
             if "audio_player" in self.modules:
                 self.modules["audio_player"].API.resume_audio()
 
         @sio.event
+        @host_only
         async def abort_audio(sid):
             if "audio_player" in self.modules:
                 self.modules["audio_player"].API.stop_audio()
 
         @sio.event
+        @host_only
         async def clear_short_term(sid):
             if "memory" in self.modules:
                 self.modules["memory"].API.clear_short_term()
                 await sio.emit(
                     "get_memories",
                     self.modules["memory"].API.get_memories(),
+                    to=sid,
                 )
 
         @sio.event
+        @host_only
         async def import_json(sid):
             if "memory" in self.modules:
                 self.modules["memory"].API.import_json()
 
         @sio.event
+        @host_only
         async def export_json(sid):
             if "memory" in self.modules:
                 self.modules["memory"].API.export_json()
 
         @sio.event
+        @host_only
         async def delete_memory(sid, data):
             if "memory" in self.modules:
                 self.modules["memory"].API.delete_memory(data)
                 await sio.emit(
                     "get_memories",
                     self.modules["memory"].API.get_memories(),
+                    to=sid,
                 )
 
         @sio.event
+        @host_only
         async def get_memories(sid, data=""):
             if "memory" in self.modules:
                 await sio.emit(
                     "get_memories",
                     self.modules["memory"].API.get_memories(data),
+                    to=sid,
                 )
 
         @sio.event
+        @host_only
         async def create_memory(sid, data):
             if "memory" in self.modules:
                 self.modules["memory"].API.create_memory(data)
                 await sio.emit(
                     "get_memories",
                     self.modules["memory"].API.get_memories(),
+                    to=sid,
                 )
 
         @sio.event

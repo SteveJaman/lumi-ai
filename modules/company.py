@@ -15,6 +15,7 @@ who the owner is, everybody is a guest: a mistake in that direction gives nothin
 from __future__ import annotations
 
 import collections
+import contextvars
 import json
 import os
 import re
@@ -55,6 +56,20 @@ def others_in_voice(signals) -> List[str]:
             if not m.get("is_bot") and (not owner or str(m.get("id")) != owner)]
 
 
+def streaming() -> bool:
+    """Is she live on a stream (Streamer Mode)? Then everybody watching hears what she says out loud."""
+    try:
+        from modules import streamer_mode
+        return streamer_mode.live()
+    except Exception:
+        return False
+
+
+def audience(signals) -> bool:
+    """Does anyone but you hear her? Nothing private comes from her unasked then."""
+    return bool(others_in_voice(signals)) or streaming()
+
+
 def mark(signals, user_id, name: str, place: str, overheard: bool) -> Dict[str, Any]:
     """The extra fields of a Discord message in the history."""
     out: Dict[str, Any] = {"by": str(name or "someone")[:60], "by_id": str(user_id or ""), "place": place}
@@ -81,9 +96,37 @@ def reply_fields(entry: Any) -> Dict[str, Any]:
     return {"place": entry.get("place") or "", **({"source": "to_guest"} if entry.get("guest") else {})}
 
 
+# Words that reach the chat without being yours: other people's, a stream's, an e-mail's, a game's, the app's own.
+NOT_YOURS = frozenset({"guest", "to_guest", "stream", "email", "sdk_event", "watchdog_event", "announce_event"})
+
+
 def about_you(entry: Any) -> bool:
-    """May this message teach her something about you? Not when somebody else said it, nor her answer to them."""
-    return not (isinstance(entry, dict) and (entry.get("guest") or entry.get("source") in ("guest", "to_guest")))
+    """May this message teach her something about you? Not when somebody else wrote it, nor her answer to them."""
+    return not (isinstance(entry, dict) and (entry.get("guest") or entry.get("via") or entry.get("source") in NOT_YOURS))
+
+
+# The message this turn answers. Set by the prompter's loop; a background task you started yourself has its own thread and none.
+turn: contextvars.ContextVar = contextvars.ContextVar("lumi_turn", default=None)
+NO_TOOLS = "Not available: this message isn't yours alone, so no tool may run for it."
+
+
+def no_tools(entry: Any) -> bool:
+    """No tool runs for this message, whatever asks for it: somebody else's words, or yours where others get the answer."""
+    return in_company(entry) or (isinstance(entry, dict) and entry.get("source") in NOT_YOURS)
+
+
+def may_look(entry: Any) -> bool:
+    """May this message make her look at your screen? Only your own words, and only where you alone get the answer."""
+    return isinstance(entry, dict) and not entry.get("via") and not no_tools(entry)
+
+
+def label(entry: Dict[str, Any], msg: Any) -> Dict[str, Any]:
+    """A guest's line in your own chat says who wrote it and where, whatever name they gave themselves; it can't pass for yours."""
+    if is_guest(msg) and entry.get("role") == "user" and isinstance(entry.get("content"), str):
+        name = re.sub(r"[^\w .'-]", "", str(msg.get("by") or "someone"))[:40] or "someone"
+        said = re.sub(r"^[^:]{0,60}:\s*", "", entry["content"]).replace("\u201c", "'").replace("\u201d", "'").replace('"', "'")
+        entry["content"] = f"(On Discord, somebody else, called {name}, wrote: \u201c{said}\u201d)"
+    return entry
 
 
 def tag(signals, item: Any) -> None:

@@ -205,7 +205,8 @@ def register(router, server) -> None:
 
         Deliberately NOT flagged from_host: the email text is untrusted and
         must not be able to pass for the owner's words (e.g. Minecraft
-        orders, game_orders.py)."""
+        orders, game_orders.py), and marked as e-mail: no tools, no web look-up, no
+        look at the screen and nothing for her memories (company.NOT_YOURS)."""
         err, b = await gate(request, True)
         if err:
             return err
@@ -220,7 +221,7 @@ def register(router, server) -> None:
         except ProviderError as e:
             return _json_error(502, str(e))
         sig = server.signals
-        sig.history.append({"role": "user", "content": text})
+        sig.history.append({"role": "user", "content": text, "source": "email"})
         sig.new_message = True
         sig.last_message_time = time.time()
         if hasattr(sig, "save_history"):

@@ -71,7 +71,8 @@ class SessionState:
     def summarize_session(self, history, mood_at_end="default"):
         """Ask the LLM to summarize the session, then build the state dict.
         Returns the state dict or None on failure."""
-        recent = history[-20:]
+        from modules import company
+        recent = [m for m in history if company.about_you(m)][-20:]      # a guest's talk isn't your session
         transcript_lines = []
         for m in recent:
             role = m.get("role")

@@ -123,10 +123,11 @@ class Reservoir:
         """Catch up with the chat history: each new user message is recorded with the
         mood right now (this runs as her reply is being prepared, i.e. the moment it
         arrived), and her reply is attached to it once it exists."""
+        from modules import company
         with self._lock:
             changed = False
             known = {e["key"] for e in self.entries}
-            msgs = [m for m in (history or [])[-(WINDOW * 4):] if isinstance(m, dict)]
+            msgs = [m for m in (history or [])[-(WINDOW * 4):] if isinstance(m, dict) and company.about_you(m)]
             for i, m in enumerate(msgs):
                 if m.get("role") != "user" or not str(m.get("content") or "").strip():
                     continue
