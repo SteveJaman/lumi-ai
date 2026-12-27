@@ -468,6 +468,19 @@ def settled(lines) -> bool:
     return all(len(t.split()) <= 7 and "?" not in t and not _AGAINST.search(t.replace("\u2019", "'")) for t in bare)
 
 
+def spent(scene) -> bool:
+    """Nothing left in it: `settled`, or both have reacted to the same moment on your side and neither line asks, argues or picks on the
+    other. A third line about it is "finally, some real loot" again."""
+    if settled(scene.recent):
+        return True
+    kinds, last = list(scene.kinds)[-2:], (list(scene.recent) or [("", "")])[-1]
+    if len(kinds) < 2 or any(k != "react" for _, k in kinds) or kinds[0][0] == kinds[1][0] or last[0] not in SISTERS:
+        return False
+    text = re.sub(r"\[[^\]]{1,40}\]", " ", last[1]).replace("\u2019", "'")
+    calm = re.sub(r"(?i)\bactually\b", "", text)                 # "they're actually getting good stuff" argues with nobody
+    return "?" not in text and not _AGAINST.search(calm) and not rm.aims_at(text, "", "lumi" if last[0] == "shadow" else "shadow")
+
+
 # ── the bids ──
 def _news(speaker: str) -> Optional[tuple]:
     return None if SCENE.gentle() else perception.FIELD.news_for(_reg.persona_of(speaker))
@@ -529,7 +542,7 @@ def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
         q += 0.05
     if scene.topic_lines >= scene.topic_len:
         q += 0.10
-    if settled(scene.recent) and not scene.pauses:
+    if not scene.pauses and spent(scene):
         q += 0.25
     return max(0.0, q - 0.2 * scene.pauses)               # one pause, not a fade-out
 
@@ -541,7 +554,7 @@ def next_move(scene: Scene, room, host: str, may_pause: bool = True) -> Optional
     who = max(SISTERS, key=lambda s: bids[s])
     if may_pause and quiet_bid(scene, room) > bids[who]:
         return None
-    if not scene.pauses and settled(scene.recent) and scene.yours:
+    if not scene.pauses and scene.yours and spent(scene):
         return None                                       # it's still your subject, and it's been said: leave you room
     m = choose(who, scene, room, host)
     m.want = bids[who]
@@ -571,7 +584,7 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
     if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
-    if not scene.yours and not scene.gentle() and not scene.leaving and (scene.topic_lines >= scene.topic_len or settled(scene.recent) or (scene.active() and not scene.topic and scene.lines > 1)):
+    if not scene.yours and not scene.gentle() and not scene.leaving and (scene.topic_lines >= scene.topic_len or spent(scene) or (scene.active() and not scene.topic and scene.lines > 1)):
         return new_topic(speaker, scene, host, other)
     if last == speaker:
         return Move(speaker, "continue", CONTINUE, target=other)

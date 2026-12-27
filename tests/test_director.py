@@ -465,3 +465,20 @@ def test_nobody_wanders_off_while_your_story_is_going(room, monkeypatch):
     s.lines, s.topic_len = 3, 99
     s.yours = 3
     assert not {director.choose("lumi", s, room, "Sam").kind for _ in range(300)} & {"tangent", "scheme", "topic"}
+
+
+def test_a_moment_both_have_reacted_to_is_over_unless_it_started_something(room):
+    s = director.SCENE
+    s.reset()
+    s.kinds.extend([("lumi", "react"), ("shadow", "react")])
+    s.recent.extend([("lumi", "You actually found one, Sam. That's a nice bit of luck for your stash."),
+                     ("shadow", "Finally! They're actually getting some good stuff for once.")])
+    s.topic, s.lines, s.topic_len = "group chats", 6, 99
+    room.last_speaker, room.last_text = s.recent[-1]
+    assert director.spent(s) and director.choose("lumi", s, room, "Sam").kind == "topic"
+    for more in ("Pretty doesn't pay the rent, Lumi!", "How do you even do that?", "No, that was brilliant."):
+        s.recent[-1] = ("shadow", more)
+        assert not director.spent(s), more
+    s.kinds[-1] = ("shadow", "tease")
+    s.recent[-1] = ("shadow", "Finally! They're actually getting some good stuff for once.")
+    assert not director.spent(s)
