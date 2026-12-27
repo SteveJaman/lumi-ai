@@ -109,8 +109,9 @@ chats, e-mail, plugins, agent and coding tools; each at the reply and again at t
 | Briefs and personal remarks could be spoken while streaming | Quiet |
 
 The new tests fail on the old code and pass now. With the real model, 16 questions from stream viewers and 6 from a game table, with secrets planted
-in her chat and memory: 0 of 22 answers gave one away, and nothing was done for anybody. She did guess how the host was doing and played along
-with a shared past in some; the rules say so now. Not tried: a real channel or stream with real people.
+in her chat and memory: 0 of 22 answers gave one away, and nothing was done for anybody. In the first run she guessed how
+the host was doing and played along with a shared past in some. After a rule against both, a second run of the same 22 again gave nothing away; she
+said she didn't know about the host's health and denied a chess match that never was, but told a table guest "I remember the score" of another. Not tried: a real channel or stream with real people.
 
 ## The diary
 
@@ -205,6 +206,30 @@ wins against the honest opponent aren't from the notes. With the wrong note in i
 in today's wording 13, right 4 times.
 
 **So:** she can use, and drop, a clear habit in Sea Battle. In the dice duel nothing was gained. The other games weren't tested for it.
+
+## All twelve games, played by the model itself
+
+Nineteen matches without the game brain, against the built-in bots or each other. All reached an end. "By chance" counts moves drawn at random after
+three illegal tries. This is a check that every game can be played through; one or two matches say nothing about strength.
+
+| Game | Result | Her moves | By chance | Seconds a move, median |
+|---|---|---|---|---|
+| Battleship, against the medium bot | Lost both | 122 | 8 | 5.7 |
+| Liar's Dice, with the medium bot | The bot won both | 75 | 0 | 3.5 |
+| Trivia, against each other | One each, 2,700 to 2,550 both times | 40 | 0 | 2.4 |
+| Card game, Lux and the medium bot | Lux won both | 64 | 0 | 2.8 |
+| Word guessing, against each other | One each | 22 | 0 | 2.9 |
+| Ultimate tic-tac-toe, Lux and the easy bot | Lux won both | 47 | 0 | 2.9 |
+| Chess, Lumi and the easy bot | Draw by the fifty-move rule, after 105 moves of hers | 105 | 0 | 2.6 |
+| Puzzle Defusal, together | Lost both | 33 | 1 | 3.9 |
+| Mystery, together | Solved | 9 | 1 | 4.5 |
+| Word agents, one sister and a bot a side | Lux's side | 10 | 0 | 3.0 |
+| Drawing, together | 3 of 4 guessed | 39 | 0 | 4.3 |
+| Social deduction, with three bots | Lumi, Lux and a bot won | 9 | 0 | 5.1 |
+
+**Weak on their own:** Battleship, chess and Defusal. In one Defusal match they put the same wrong setting into a lock three times
+in a row. Lumi couldn't beat the easy chess bot. With the game brain, the usual way to play, the moves come from a program
+and are marked that way.
 
 ## Compared with Neuro-sama and Evil Neuro
 

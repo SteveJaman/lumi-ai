@@ -31,6 +31,7 @@ Tested: the behaviour was measured with the real model or on real output. Partly
 | Singing | Duets, harmony, louds and softs of the original singer, stems | Partly: in step and complete, not judged |
 | Subtitles | On and off under the player, English too, larger view | Tested on 11 clips |
 | Lessons from matches | Counted by code, about the opponent at the table | Tested: more hits in Sea Battle, **no gain in wins shown** in the dice duel |
+| All twelve games | Nothing new; played through once more by the model itself | Tested: 19 of 19 matches ended. Weak at Battleship, chess and Defusal |
 | Island | The Claude tab is now Assistants | Tested |
 | Website | One Patch notes page | Tested; not published |
 
@@ -122,6 +123,7 @@ All of it is in `workshop/review-1.10.5/`.
 ## Still weak
 
 - They agree with each other too often in short lines that add nothing. It is the commonest fault in both versions.
+- Without the game brain they play Battleship, chess and Puzzle Defusal poorly.
 - Humour is still behind Neuro-sama and Evil Neuro, and nothing here closes that gap much.
 - Sometimes one makes up a small thing instead of saying she doesn't know.
 - "Under 1% wrong" is not reached: by hand one line in five has some fault, most of them dull rather than wrong.
