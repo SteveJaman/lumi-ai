@@ -34,8 +34,8 @@ her prompt, because a small model keeps dragging the old jokes along.
 ## Listening while talking
 
 While one sister's voice plays, the other already has the text. She can prepare her answer, make a short sound over the
-top ("mm.", a laugh), or cut in when she's heated and was the one aimed at. If she cuts in, she only knows the sentences
-that were really spoken, and the cut-off line is trimmed in the chat to what you heard.
+top ("mm.", a laugh), or cut in when she's heated and was the one aimed at. She comes in early or late like people do
+([natural-talk.md](natural-talk.md)). If she cuts in, she only knows the sentences that were really spoken, and the cut-off line is trimmed in the chat to what you heard.
 
 A prepared line is thrown away when you speak, the subject changes, or something new happens on screen. Every line
 carries the speech epoch it was made in (`signals.speech_epoch`), so an old one can't play late.

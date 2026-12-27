@@ -40,6 +40,7 @@ LOAD_TRIES_S = (20.0, 30.0, 90.0)   # a load that hangs is dropped and started a
 TIGHT_GB, TIGHT_SHARE = 0.5, 0.9    # less than this left on the card with all of a model on it: a tenth of its layers stays off
 LOW_GB, LOW_LOOKS = 0.35, 2         # less than this free, this many looks in a row: the card is overfull
 LIGHTER_S = 1800.0                  # how long a model that didn't fit is loaded lighter
+TALK_EVERY_S = 45.0                 # how often she looks whether the model she talks with is still there (stay_ready)
 ROOM_GB = 1.0                       # left free on the card after bringing the routing model back
 
 _current: Optional["Governor"] = None
@@ -192,6 +193,20 @@ def wake(model: str, keep: Any = "10m") -> bool:
     return False
 
 
+STAY = "10m"
+
+
+def touch(model: str, keep: str) -> bool:
+    """A loaded model stays for `keep` from now. Nothing is written or read."""
+    import requests
+    from modules.router import OLLAMA
+    try:
+        return requests.post(f"{OLLAMA}/api/generate", json={"model": model, "keep_alive": keep, "stream": False,
+                                                             "options": options(model, {}) or {}}, timeout=(5, 20)).ok
+    except requests.RequestException:
+        return False
+
+
 def looker(default: str) -> str:
     """The model for a look at the screen: `default`, unless it isn't loaded and the agent's own model, which is, can
     see too. Then that one looks: swapping both in and out costs more than the look (docs/performance.md)."""
@@ -268,6 +283,7 @@ class Governor:
         self._full, self._idle = fullscreen or automation_stop.fullscreen_foreground, idle or phone_relay.idle_seconds
         self._ps, self._unload, self._free, self._models, self._clock = ps, unload, free, models, clock
         self._warm = warm or router.warm_classifier
+        self._wake, self._touch = wake, touch
         self.mode, self.freed = "active", []
         self.shared: Set[str] = set()                            # loaded partly on the processor, for a game
         self._seen = 0
@@ -275,6 +291,8 @@ class Governor:
         self._low = 0
         self.lighter: Dict[str, float] = {}                      # models that turned out too big for the card, until when
         self._classifier_at = clock()
+        self._talk_at = clock()
+        self._waking = False
 
     def busy(self) -> bool:
         s = self.signals
@@ -345,7 +363,42 @@ class Governor:
         if self.mode == "active" and self._clock() - self._classifier_at >= CLASSIFIER_EVERY_S:
             self._classifier_at = self._clock()
             self.restore_classifier()
+        if self.mode == "active" and self._clock() - self._talk_at >= TALK_EVERY_S:
+            self._talk_at = self._clock()
+            self.stay_ready()
         return self.mode
+
+    def talk_model(self) -> str:
+        """The local model she answers you with, or "" for a cloud one."""
+        from modules import router
+        m = router.duo_model() if router.enabled() else None
+        return m.model if m is not None else ""
+
+    def stay_ready(self) -> bool:
+        """You're at the PC and she can hear you: the model she talks with stays loaded, or your first sentence after a quiet
+        while waits 12 s for it (docs/natural-talk.md). Not with the mic off, in a game, or when it wouldn't fit."""
+        from modules import duet_agent, gaming_mode
+        if (os.environ.get("LUMI_STAY_READY", "1") == "0" or self._waking
+                or not getattr(getattr(self.signals, "mic_input", None), "is_listening", False)
+                or gaming_mode.is_enabled() or self.busy() or duet_agent.working()):
+            return False
+        name = self.talk_model()
+        if not name or any(int(m.get("size_vram") or 0) / 2**30 >= SHARE_FROM_GB for m in self._ps() if _full(m.get("name", "")) != _full(name)):
+            return False                                         # another big model has the card: it's being used
+        if not any(_full(m.get("name", "")) == _full(name) for m in self._ps()) and self.no_room_for(name):
+            return False
+        self._waking = True
+        threading.Thread(target=self._hold, args=(name,), name="lumi-stay-ready", daemon=True).start()
+        return True
+
+    def _hold(self, name: str) -> None:
+        try:
+            if is_loaded(name):
+                self._touch(name, STAY)
+            else:
+                self._wake(name, STAY)
+        finally:
+            self._waking = False
 
     def release(self, only: Optional[Set[str]] = None) -> List[str]:
         """Take Lumi's own models off the graphics card."""

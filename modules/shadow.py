@@ -43,13 +43,16 @@ class VoiceLine(str):
     """A line for the TTS queue that carries its own Fish Audio voice."""
     reference_id: str = ""
     speaker: str = ""
+    beat = None                     # seconds after the line before it ends; below zero: she starts that much before
+    cut_in: bool = False            # she talks over whoever is speaking, who then trails off
 
 
-def voice_line(text: str, reference_id: str, speaker: str = "shadow", delivery=None, part: int = 0) -> VoiceLine:
+def voice_line(text: str, reference_id: str, speaker: str = "shadow", delivery=None, part: int = 0, beat=None,
+               cut_in: bool = False) -> VoiceLine:
     """delivery/part: which sentence of which Duo line this is (modules/heard.py Delivery)."""
     v = VoiceLine(text)
     v.reference_id = reference_id or ""
-    v.speaker = speaker
+    v.speaker, v.beat, v.cut_in = speaker, beat, cut_in
     if delivery is not None:
         v.delivery, v.part = delivery, part
     return v

@@ -1,13 +1,13 @@
 # Voice
 
-Lumi listens through the local mic (RealtimeSTT with Whisper on the CPU, `tiny.en` by default), speaks through
+Lumi listens through the local mic (RealtimeSTT with Whisper on the CPU), speaks through
 Fish Audio, and lets you talk over her (barge-in, see `modules/duplex.py`). This page covers the
 voice features added in v1.3. Push to talk in the web app is unchanged by all of them.
 
 ## Speech recognition model
 
-`LUMI_STT_MODEL` picks the Whisper model that writes down your finished sentence: `tiny.en` (default), `base.en`,
-`small.en` or `small`. Anything else falls back to `tiny.en` with a warning. Live partial words and the stop-word check
+`LUMI_STT_MODEL` picks the Whisper model that writes down your finished sentence: `tiny.en`, `base.en`,
+`small.en` or `small`. Not set: `base.en` when it's on the PC already, else `tiny.en`; nothing is downloaded for it. Anything else falls back to `tiny.en` with a warning. Live partial words and the stop-word check
 stay on `tiny.en`. Restart Lumi after changing it.
 
 Word error rate on synthetic voices, CPU (lower is better), and the typical delay:
@@ -19,7 +19,8 @@ Word error rate on synthetic voices, CPU (lower is better), and the typical dela
 | `small` | 3.6% | 5.5% | 7.0% | 23% | 1.85 s |
 
 `small.en` was not measured. "Accented" is Japanese Windows voices reading English, which is an extreme case. No real
-voice or microphone was used. The default is unchanged.
+voice or microphone was used. A second, small test (10 clips, four voices, names given as Lumi gives them): `tiny.en` got 2.7% of
+words wrong over clean, noisy, quiet and fast speech, `base.en` 0.4%, for 0.36 s more.
 
 ## Talking over her
 

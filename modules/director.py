@@ -37,6 +37,8 @@ TOPIC_LINES = (7, 13)          # a subject lasts about this many lines before so
 WORN_AT = 4                    # a word said this often lately is worn out
 WORN_WINDOW = 40               # ...in this many lines
 MEMORY_LINES = 160             # lines a new one is checked against for repeats
+KEEN = 0.62                    # she wants the line this much: she may not wait for the end of her sister's
+CUT_HOT, CUT_KEEN = {"shadow": 0.45, "lumi": 0.22}, {"shadow": 0.16, "lumi": 0.07}
 CALLBACK_LINES = 3             # an old joke has to touch one of the last few lines
 YOURS_LINES = 4                # what you say holds the floor this long: no new subject in between
 
@@ -529,8 +531,10 @@ def next_move(scene: Scene, room, host: str, may_pause: bool = True) -> Optional
     # An interruption needs a reason: she's hot about it and was the one aimed at.
     heated = room.last_speaker not in (who, "user", "") and (
         rm.hostility(room.last_text) >= 0.5 or room.heat > 0.6)
-    m.cut_in = bool(heated and m.kind in ("shot", "disagree", "tease", "react")
-                    and random.random() < (0.35 if who == "shadow" else 0.15))
+    # Now and then she simply can't wait. Never when something hurts.
+    keen = room.last_speaker not in (who, "user", "") and m.want >= KEEN
+    chance = (CUT_HOT if heated else CUT_KEEN if keen else {}).get(who, 0.0)
+    m.cut_in = bool(m.kind in ("shot", "disagree", "tease", "react") and not scene.gentle() and random.random() < chance)
     return m
 
 

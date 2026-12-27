@@ -259,6 +259,31 @@ class StreamingAudio:
             return _pcm_to_wav(self.buf, self.rate, self.channels, self.width)
 
 
+CUT_AFTER_S = 0.8                  # nobody is talked over before she has said something
+CUT_TAIL_S = 0.45                  # talked over: she trails off for this long under her sister's first words
+
+
+class _Tail:
+    """The end of a line that goes on under the next one. `left` is None until it's handed over."""
+
+    def __init__(self):
+        self.left, self.fade, self.stopped, self.played = None, False, False, 0.0
+        self.over = threading.Event()
+
+
+def overlap_on() -> bool:
+    """LUMI_OVERLAP=0: one voice at a time, as before v1.11."""
+    return os.environ.get("LUMI_OVERLAP", "1") != "0"
+
+
+def _faded(chunk, start, end):
+    """16-bit sound going from one loudness to another (1.0 is as it was)."""
+    if not HAS_NUMPY:
+        return chunk if start > 0.5 else bytes(len(chunk))
+    x = np.frombuffer(chunk, dtype="<i2").astype(np.float32)
+    return (x * np.linspace(max(0.0, start), max(0.0, end), len(x), dtype=np.float32)).astype("<i2").tobytes()
+
+
 class TTS:
     def __init__(self, signals, enabled=True, modules=None, audio_mode="both"):
         self.signals = signals
@@ -275,6 +300,7 @@ class TTS:
         self.playback_level = PlaybackLevel()
         self.recent_spoken = deque(maxlen=16)
         self._streams = set()
+        self._tails = set()                     # lines still sounding under the one that took over
         self._streams_lock = threading.Lock()
         # Barge-in: bumped by interrupt(). Audio fetched or queued under an
         # older value is dropped, and the prompter stops a reply whose turn
@@ -773,6 +799,41 @@ class TTS:
         self.play_audio(text, data, volume=volume, backchannel=True)
         return True
 
+    def _next_up(self):
+        """The next line that will really be said: (message, sound), or None."""
+        with self.audio_queue.mutex:
+            waiting = list(self.audio_queue.queue)
+        for item in waiting:
+            if item[0] and not heard.skipped(item[0]) and (len(item) < 3 or item[2] == self.signals.speech_epoch):
+                return item[0], item[1]
+        return None
+
+    def _handover(self, message, stream, pos):
+        """(seconds this line goes on, fading?) when the other one starts now, else None."""
+        nxt = self._next_up()
+        if nxt is None or not isinstance(nxt[1], StreamingAudio) or not overlap_on():
+            return None
+        line, sound = nxt
+        beat = getattr(line, "beat", None)
+        if beat is None or getattr(line, "speaker", "") == getattr(message, "speaker", ""):
+            return None
+        need = int(sound.rate * sound.channels * sound.width * getattr(constants, "TTS_PREBUFFER_MS", 250) / 1000)
+        if len(sound.buf) < need and not sound.done:
+            return None                         # her first word isn't here yet
+        left = (len(stream.buf) - pos) / float(stream.rate * stream.channels * stream.width)
+        if getattr(line, "cut_in", False) and (left > CUT_TAIL_S or not stream.done):
+            said = pos / float(stream.rate * stream.channels * stream.width)
+            return (CUT_TAIL_S, True) if said >= CUT_AFTER_S else None
+        if beat < 0 and stream.done and left <= -beat:
+            return max(0.0, left) + 0.05, False
+        return None
+
+    def _beat(self, message, epoch):
+        """The pause this line asked for since the last one ended. Nothing when it comes in early."""
+        end = self.last_audio_end + min(5.0, max(0.0, getattr(message, "beat", None) or 0.0))
+        while time.time() < end and epoch == self.signals.speech_epoch and not getattr(self.signals, "terminate", False):
+            time.sleep(0.02)
+
     def play_stream(self, message, stream):
         """Play a StreamingAudio while it downloads: the same devices, lip-sync
         and echo-guard level as play_audio, starting after TTS_PREBUFFER_MS.
@@ -806,6 +867,10 @@ class TTS:
             bytes_per_chunk = 1024 * frame
             vts = self._find_vts()
             channel = audio_mixer.channel_of(message, getattr(self, "_speaking_as", ""))
+            tail = _Tail()
+
+            def going():
+                return not tail.stopped if tail.left is not None else self.is_playing
 
             def device_worker(dev_idx):
                 try:
@@ -814,8 +879,13 @@ class TTS:
                                 rate=stream.rate, output=True, **kwargs)
                     driver = dev_idx == mouth_driver_idx
                     peak = 1.0
-                    pos = 0
-                    while self.is_playing and not stream.cancelled:
+                    pos, ends = 0, None
+                    second = float(stream.rate * frame)
+                    while going() and not stream.cancelled:
+                        if tail.left is not None and ends is None:
+                            ends = pos + int(tail.left * stream.rate) * frame
+                        if ends is not None and pos >= ends:
+                            break
                         chunk = stream.read(pos, bytes_per_chunk, timeout=2.0)
                         if not chunk:
                             if stream.finished_at(pos):
@@ -823,9 +893,22 @@ class TTS:
                             continue                     # the network is behind: wait for more
                         pos += len(chunk)
                         heard_chunk = audio_mixer.scale(chunk, channel, stream.width)
+                        if ends is not None and tail.fade:
+                            whole = max(1.0, tail.left * second)
+                            heard_chunk = _faded(heard_chunk, (ends - pos + len(chunk)) / whole, (ends - pos) / whole)
                         st.write(heard_chunk)
-                        if driver:
+                        if driver and ends is not None:
+                            self._note_level(heard_chunk)         # the echo reference and the mouth are the other one's now
+                        elif driver:
                             self._note_level(heard_chunk, stream.rate if frame == 2 else 0)
+                            how = self._handover(message, stream, pos)
+                            if how is not None:
+                                tail.played = pos / max(second, float(len(stream.buf)) if stream.done else
+                                                        max(len(stream.buf), len(message) / 15.0 * second))
+                                tail.fade = how[1]
+                                self._tails.add(tail)
+                                tail.left = how[0]
+                                tail.over.set()
                             if vts is not None:
                                 peak = self._stream_mouth(vts, chunk, stream.rate, peak)
                     st.stop_stream()
@@ -836,9 +919,21 @@ class TTS:
             threads = [threading.Thread(target=device_worker, args=(d,)) for d in device_indices]
             for t in threads:
                 t.start()
-            for t in threads:
-                t.join()
-            p.terminate()
+
+            def finish():
+                for t in threads:
+                    t.join()
+                p.terminate()
+                self._tails.discard(tail)
+
+            while any(t.is_alive() for t in threads) and not tail.over.wait(0.02):
+                pass
+            if tail.over.is_set():                         # the rest of it sounds under the next line
+                threading.Thread(target=finish, name="tts-tail", daemon=True).start()
+                if tail.fade:
+                    heard.cut_short(self.signals, message, tail.played)
+            else:
+                finish()
         except Exception as e:
             print(f"\033[91mTTS Playback Error: {e}\033[0m")
         finally:
@@ -941,6 +1036,8 @@ class TTS:
     def stop(self):
         """Aborts playback and completely clears all queued speech."""
         self.is_playing = False
+        for tail in list(getattr(self, "_tails", ())):
+            tail.stopped = True
 
         if hasattr(self.signals, 'tts_queue'):
             with self.signals.tts_queue.mutex:
@@ -1079,6 +1176,9 @@ class TTS:
                 stale = epoch != self.signals.speech_epoch      # from before a barge-in
                 if heard.skipped(message):         # her sister cut in: the rest isn't said
                     stale = True
+                if not stale and getattr(message, "beat", None):
+                    self._beat(message, epoch)
+                    stale = epoch != self.signals.speech_epoch
                 heard.report(message, "dropped" if stale else "playing")
                 if isinstance(audio_bytes, StreamingAudio):
                     if stale:
@@ -1110,6 +1210,7 @@ class TTS:
                     self._voice_override = getattr(message, "reference_id", "") or ""
                     speaker = getattr(message, "speaker", "") or ""
                     delivery, part = getattr(message, "delivery", None), getattr(message, "part", 0)
+                    beat, cut_in = getattr(message, "beat", None), getattr(message, "cut_in", False)
                     if heard.skipped(message):
                         self.signals.tts_queue.task_done()
                         continue
@@ -1118,7 +1219,7 @@ class TTS:
                     message = strip_slurs(message) if message else message
                     if message and speaker:                 # still Lux's line (the floating pet follows it)
                         from modules.shadow import voice_line
-                        message = voice_line(message, self._voice_override, speaker, delivery, part)
+                        message = voice_line(message, self._voice_override, speaker, delivery, part, beat, cut_in)
                     elif delivery is not None:
                         delivery.dropped(part)              # nothing left to say after the filter
                     if message:

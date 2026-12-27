@@ -26,21 +26,32 @@ from modules import wake_word
 # A partial transcript is "stable" (speculative turn) once it has
 # SPECULATIVE_MIN_WORDS words and the last re-decode changed at most this many.
 STABLE_MAX_WORD_DELTA = 1
+BACKLOG_CHUNKS = 600            # 19 s of sound may wait while the processor is busy; the library threw your words away after 3
 STOP_CHECK_CHUNKS = 8           # mic chunks (32 ms) between looks for a stop word under her voice
 
 
 # The model for your finished sentence (LUMI_STT_MODEL); live partials and stop words stay tiny.en.
-# Measured on synthetic voices, CPU, 2-5 s of speech: tiny.en ~0.3 s; base.en ~0.6 s, a little better
-# in noise; small ~1.9 s, much better with a strong accent or a far, quiet voice. small.en not compared.
+# Measured on synthetic voices, CPU, 2-5 s of speech: tiny.en ~0.4 s, 2.7% of words wrong over clean, noisy, quiet and
+# fast speech; base.en ~0.8 s, 0.4%; small ~1.9 s, much better with a strong accent or a far, quiet voice.
 STT_MODELS = ("tiny.en", "base.en", "small.en", "small")
 DEFAULT_STT_MODEL = "tiny.en"
+BETTER_STT_MODEL = "base.en"
+
+
+def _have_model(name: str) -> bool:
+    """Is this Whisper model on the PC already? Never downloads."""
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        return isinstance(try_to_load_from_cache(f"Systran/faster-whisper-{name}", "model.bin"), str)
+    except Exception:                                   # noqa: BLE001 - then the small one
+        return False
 
 
 def final_model() -> str:
-    """LUMI_STT_MODEL if it's on the list, else tiny.en (the only place it's read)."""
+    """LUMI_STT_MODEL if it's on the list (the only place it's read). Not set: base.en when it's here already, else tiny.en."""
     wanted = os.environ.get("LUMI_STT_MODEL", "").strip().lower()
     if not wanted:
-        return DEFAULT_STT_MODEL
+        return BETTER_STT_MODEL if _have_model(BETTER_STT_MODEL) else DEFAULT_STT_MODEL
     if wanted not in STT_MODELS:
         print(f"\033[93mMic Input: LUMI_STT_MODEL={wanted!r} isn't one of {', '.join(STT_MODELS)}; "
               f"using {DEFAULT_STT_MODEL}.\033[0m")
@@ -681,6 +692,7 @@ class MicInput(Module):
                 spinner=False,
                 device="cpu",
                 compute_type="int8",
+                allowed_latency_limit=BACKLOG_CHUNKS,
                 input_device_index=1,  # Updated to Focusrite USB Audio index
                 # Smart end of turn (SMART_TURN_ENABLED) changes this per utterance.
                 post_speech_silence_duration=(duplex.end_of_turn_silence("")

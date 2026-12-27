@@ -167,11 +167,33 @@ class Delivery:
         kept = self.heard_text(with_playing)
         with self.lock:
             whole = all(s in ("played", "playing") if with_playing else s == "played" for s in self.state)
-        if whole:
+        if whole or not kept and note != INTERRUPTED:          # nothing of it sounded (no voice for it): the text stays
             return False
         e["content"] = f"{kept} {note}".strip()
         e["interrupted"] = True
         return True
+
+
+def cut_short(signals, message: Any, share: float) -> None:
+    """Her sister talked over this sentence after `share` of it: the chat keeps the words that came out."""
+    d = getattr(message, "delivery", None)
+    if d is None:
+        return
+    i = getattr(message, "part", 0)
+    with d.lock:
+        words = d.parts[i].split() if 0 <= i < len(d.parts) else []
+        if len(words) < 3:
+            return
+        kept = " ".join(words[:max(1, min(len(words) - 1, round(len(words) * share) + 1))]).rstrip(",.;:!?…")
+        if not kept:
+            return
+        d.parts[i] = kept + "—"
+        d.state[i] = "played"
+    e = d.entry
+    if e is None or INTERRUPTED in str(e.get("content") or ""):
+        return
+    e["content"], e["interrupted"] = d.heard_text(), True
+    tell(signals, e)
 
 
 _open: List[Delivery] = []

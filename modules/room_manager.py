@@ -97,7 +97,10 @@ def wants_quiet(text: str) -> bool:
     return bool(text) and len(text.split()) <= 10 and bool(_QUIET.match(text))
 # The hidden counter (never shown to the model or the chat): no rapid fire.
 MAX_LINES_PER_MIN = 8   # extra lines (Lux chiming in, comebacks, dead air) in any 60 s
-LINE_GAP_S = (1.0, 2.0) # pause after a line has been spoken before the next one starts
+LINE_GAP_S = (0.2, 0.8) # pause after a line has been spoken before the next one starts
+BEAT_S = (-0.5, 0.45)       # ...when both have a voice: from talking over the last word to a short breath (beat())
+HOT_BEAT_S = (-0.65, 0.05)
+SLOW_BEAT_S = (0.7, 1.6)     # a new subject, or something that hurts
 CHIME_COOLDOWN_S = 15.0 # after an exchange, this long before Lux chimes in on Lumi's reply again
 USER_SHARE = 0.5        # after the other sister spoke: aim at you half the time, at her the rest
 STREAM_TEXT = ("You are on a stream. Talk the way people talk: one quick thought, not a speech. You don't have to win, "
@@ -302,6 +305,19 @@ class RoomState:
             return False
         last = self.extra_said[-1] if self.extra_said else 0.0
         return not self.over_budget(now) and now - last >= CHIME_COOLDOWN_S
+
+    def beat(self, speaker: str, want: float = 0.5, slow: bool = False, rng: Optional[random.Random] = None) -> float:
+        """Seconds from the end of the last line to her first word. Below zero: she's in before it's over. People leave
+        about a fifth of a second, come in early often, and take their time after something heavy (docs/natural-talk.md)."""
+        r = rng or random
+        if slow:
+            return r.uniform(*SLOW_BEAT_S)
+        low, high = HOT_BEAT_S if self.pacing_state in (RAPID, CHAOTIC) or self.heat > 0.6 else BEAT_S
+        b = r.triangular(low, high, low + (high - low) * (0.75 - 0.5 * min(1.0, max(0.0, want))))
+        if b > 0:
+            from modules import autonomy
+            b *= autonomy.gap_scale(speaker)
+        return b
 
     def line_gap(self, rng: Optional[random.Random] = None, speaker: str = "") -> float:
         """The beat before the next line; her own prosody pause stretches or shortens it."""

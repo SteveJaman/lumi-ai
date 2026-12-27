@@ -1186,22 +1186,24 @@ def _voice_on(signals) -> bool:
     return bool(t is not None and getattr(t, "enabled", False))
 
 
-def _speak(signals, speaker: str, line: str, delivery=None) -> None:
-    """To the voice, a sentence at a time, so a line can stop between sentences."""
+def _speak(signals, speaker: str, line: str, delivery=None, beat=None, cut_in: bool = False) -> None:
+    """To the voice, a sentence at a time, so a line can stop between sentences. beat, cut_in: how her first word meets
+    the line before it (shadow.VoiceLine)."""
     q = getattr(signals, "tts_queue", None)
     if q is None:
         return
     voice = shadow.voice_id() if _reg.by_speaker(speaker).voice == "shadow" else ""
     for s in _split(line) or [line]:
         part = delivery.add(s) if delivery is not None else 0
-        q.put(shadow.voice_line(s, voice, speaker, delivery, part))
+        q.put(shadow.voice_line(s, voice, speaker, delivery, part, beat, cut_in))
+        beat, cut_in = None, False
 
 
 _COLORS = {"lumi": "\033[95m", "lux": "\033[91m"}     # console colour of her lines
 _delivery: Dict[str, Any] = {"last": None}            # the Duo line being spoken (modules/heard.py)
 
 
-def post(signals, speaker: str, line: str, speak: bool = True, to: str = "") -> dict:
+def post(signals, speaker: str, line: str, speak: bool = True, to: str = "", beat=None, cut_in: bool = False) -> dict:
     """to: the turn's target ("User", "Lumi", "Lux"), kept on the entry so later turns know
     who the line was for."""
     color = _COLORS.get(_reg.persona_of(speaker), "\033[95m")
@@ -1221,7 +1223,7 @@ def post(signals, speaker: str, line: str, speak: bool = True, to: str = "") -> 
             from modules import heard
             d = heard.track(heard.Delivery(signals.history[-1] if signals.history else entry))
         _delivery["last"] = d
-        _speak(signals, speaker, line, d)
+        _speak(signals, speaker, line, d, beat, cut_in)
     return entry
 
 
@@ -1376,10 +1378,42 @@ def _as_move(t) -> director.Move:
 def _cut_point(signals, move, delivery):
     """She's about to talk over her sister: where the line she interrupts will end, or None when
     there's nothing left to cut (one sentence, or nearly over)."""
-    if not move.cut_in or delivery is None or delivery.done() or len(delivery.parts) < 2:
+    if not move.cut_in or delivery is None or delivery.done():
         return None
     keep = max(1, delivery.count("played", "playing"))
-    return keep if keep < len(delivery.parts) else None
+    if keep < len(delivery.parts):
+        return keep
+    return keep if _overlaps(signals) and len(delivery.parts[-1].split()) >= CUT_WORDS else None
+
+
+CUT_WORDS = 14                    # a last sentence this long can still be talked over
+
+
+def _overlaps(signals) -> bool:
+    """Both voices can sound at once: streamed to this PC's speakers (modules/tts.py)."""
+    from modules import tts
+    t = getattr(signals, "tts_instance", None)
+    can = getattr(t, "_can_stream", None)
+    return bool(_voice_on(signals) and can is not None and tts.overlap_on() and can())
+
+
+def _early(signals, move, previous, cut, alive, room) -> Optional[tuple]:
+    """Her line goes to the voice while her sister's last sentence is still sounding, so it's ready the moment she wants
+    in: (beat, cut_in). None when the talk is over."""
+    while alive() and not previous.done() and cut is None and previous.count("waiting"):
+        time.sleep(0.03)
+    if not alive():
+        return None
+    if cut is not None and not previous.done():
+        while alive() and not previous.count("played", "playing") and not previous.done():
+            time.sleep(0.03)
+        previous.cancel()
+        if previous.trim("—"):
+            from modules import heard
+            heard.tell(signals, previous.entry)
+        print(f"\033[90m[Duo] {NAMES[move.speaker]} cut in\033[0m")
+        return (0.0, True) if alive() else None
+    return room.beat(move.speaker, move.want, slow=move.kind == "topic" or director.SCENE.gentle()), False
 
 
 def _take_floor(signals, move, delivery, cut, alive) -> bool:
@@ -1492,14 +1526,19 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
                 line = say(speaker, signals, model, instruction, chat_fn, turn=turn, target=target, move=move,
                            heard_only=previous.parts[:cut] if cut else None)
                 if line:
-                    if not _floor(signals, move, previous, cut, alive, room, holder):
+                    how = (None, False)
+                    if previous is not None and not previous.done() and _overlaps(signals):
+                        how = _early(signals, move, previous, cut, alive, room)
+                        if how is None:
+                            break
+                    elif not _floor(signals, move, previous, cut, alive, room, holder):
                         break
                     if perception.FIELD.version != seen and not move.event_id and move.kind != "open" \
                             and director._news(speaker):
                         print(f"\033[90m[Duo] {NAMES[speaker]} dropped a line: something just happened\033[0m")
                         continue                               # she'd rather talk about that
                     holder = _hold(speaker, holder)
-                    post(signals, speaker, line, to=target)
+                    post(signals, speaker, line, to=target, **({"beat": how[0], "cut_in": how[1]} if how[0] is not None else {}))
             if not alive():
                 break
             if not line:
@@ -1572,13 +1611,14 @@ def _floor(signals, move, previous, cut, alive, room, holder) -> bool:
 # ---- a sound over her sister's line ----
 REACTIONS = {"lumi": {"laugh": ("[chuckling] heh.",), "no": ("[sighing] hm.",), "yes": ("mm.", "mhm.")},
              "shadow": {"laugh": ("[laughing] ha!", "pfft."), "no": ("hey!", "[groaning] ugh."), "yes": ("mhm.", "oh?")}}
-REACT_CHANCE = {"lumi": 0.12, "shadow": 0.2}
+REACT_CHANCE = {"lumi": 0.2, "shadow": 0.32}
 
 
 def _react(signals, listener: str, delivery) -> bool:
     """While the other one is mid-line, the listener may let out a sound: a laugh, a groan, an "mm".
     Mixed over the line, never in the chat, and only when there's enough line left to hear it over."""
-    if not _voice_on(signals) or delivery is None or delivery.done() or len(delivery.parts) < 2:
+    if not _voice_on(signals) or delivery is None or delivery.done() or director.SCENE.gentle() or \
+            len(" ".join(delivery.parts).split()) < 9:
         return False
     if delivery.entry is None or speaker_of(delivery.entry) == listener or random.random() >= REACT_CHANCE[listener]:
         return False
@@ -1589,12 +1629,19 @@ def _react(signals, listener: str, delivery) -> bool:
     aimed = room_manager.aims_at(text, room_manager.ROOM.last_target, listener)
     kind = "no" if aimed and room_manager.hostility(text) >= 0.5 else "laugh" if "!" in text or aimed else "yes"
     sound = random.choice(REACTIONS[listener][kind])
-    threading.Thread(target=_overlay, args=(signals, sound, listener), name="duo-react", daemon=True).start()
+    threading.Thread(target=_overlay, args=(signals, sound, listener, delivery), name="duo-react", daemon=True).start()
     return True
 
 
-def _overlay(signals, sound: str, listener: str) -> None:
+def _overlay(signals, sound: str, listener: str, delivery=None) -> None:
     try:
+        end = time.time() + 8.0
+        while delivery is not None and not delivery.count("playing", "played") and time.time() < end:
+            time.sleep(0.05)                       # her sister hasn't started yet
+        if delivery is not None:
+            time.sleep(random.uniform(0.5, 1.4))   # nobody reacts to the first word
+            if delivery.done() or getattr(signals, "human_speaking", False):
+                return
         signals.tts_instance.overlay(sound, speaker=listener)
     except Exception as e:
         print(f"\033[90m[Duo] no reaction: {type(e).__name__}: {e}\033[0m")

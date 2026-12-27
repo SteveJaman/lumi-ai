@@ -4,6 +4,19 @@ All notable changes to Lumi. The format follows [Keep a Changelog](https://keepa
 and versions follow [Semantic Versioning](https://semver.org/). Each version links to its full
 release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
+## [Unreleased]
+
+### Added
+- Lumi and Lux start over each other's last words and can talk over each other mid-sentence ([natural-talk.md](docs/natural-talk.md)).
+  `LUMI_OVERLAP=0` brings one voice at a time back.
+- The model she talks with stays loaded while the mic is on and you're at the PC (`LUMI_STAY_READY=0` turns it off).
+
+### Changed
+- Your finished sentence is written down by `base.en` when it's already on the PC. A question ends your turn after 0.6 s.
+
+### Fixed
+- Speech was thrown away while another part of Lumi was busy.
+
 ## [1.10.4] - 2026-12-26
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.4.md)

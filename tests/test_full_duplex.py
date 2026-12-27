@@ -25,7 +25,7 @@ def pcm(level, n=512):
 # ── 1. end of turn ────────────────────────────────────────────
 @pytest.mark.parametrize("text, which", [
     ("", "DEFAULT"),
-    ("What time is my meeting tomorrow?", "FAST"),
+    ("What time is my meeting tomorrow?", "QUESTION"),
     ("I fixed the bug in the parser.", "FAST"),
     ("So I was thinking that", "SLOW"),
     ("and then we went to the store and", "SLOW"),

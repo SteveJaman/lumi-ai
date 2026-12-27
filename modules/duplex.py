@@ -124,7 +124,7 @@ def end_of_turn_silence(partial: str) -> float:
     if text.endswith((",", "...", "…", "-", "—")) or words[-1] in CONTINUATION_WORDS:
         return slow                              # trailing off: they're not done
     if text[-1] in ".?!" and len(words) >= 3:
-        return fast                              # a finished sentence
+        return min(fast, float(_cfg("TURN_SILENCE_QUESTION", fast))) if text[-1] == "?" else fast    # a finished sentence
     return default
 
 

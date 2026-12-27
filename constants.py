@@ -188,6 +188,7 @@ SPECULATIVE_MATCH_RATIO = 0.8
 # SLOW. Off = the old fixed 2.2 s. v1.0.1 raised these (were 0.6 / 1.0 / 1.8):
 # people pause mid-thought after a full stop, and the short wait cut them off.
 SMART_TURN_ENABLED = True
+TURN_SILENCE_QUESTION = 0.6          # you asked her something: she can answer
 TURN_SILENCE_FAST = 0.9
 TURN_SILENCE_DEFAULT = 1.4
 TURN_SILENCE_SLOW = 2.0

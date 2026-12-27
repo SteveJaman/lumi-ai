@@ -31,6 +31,7 @@ in this folder. Pick the doc that matches your question.
 | [duet.md](duet.md) | Background tasks, standing permission rules, the daily brief and chat channels |
 | [lux.md](lux.md) | Lux, her profile, interjections, the Lumi / Duo / Lux chat switch and who answers when you name them |
 | [streamer-mode.md](streamer-mode.md) | Reading Twitch and YouTube chat, what she answers, what viewers can't do |
+| [natural-talk.md](natural-talk.md) | Talking without turns: overlaps, cut-ins, a model that stays ready, what the mic hears |
 | [voice.md](voice.md) | Wake word ("Hey Lumi") and call mode |
 | [memory-consolidation.md](memory-consolidation.md) | The nightly sleep cycle: diary, lasting facts, pruning, dry run |
 | [obs-overlay.md](obs-overlay.md) | OBS Browser Sources for her avatar, captions and now playing |
