@@ -1,0 +1,352 @@
+{
+ "host": "Sam",
+ "scenarios": [
+  {
+   "name": "wall_15",
+   "topic": "what to do on a rainy Sunday",
+   "minutes": 15,
+   "lines": 0,
+   "memories": [
+    "Sam is learning to bake bread.",
+    "Sam's sister is called Priya.",
+    "Sam, Lumi and Lux played Word Battle last week and Lux won."
+   ],
+   "host": [
+    {
+     "at": 1.5,
+     "say": "Morning. I'm making pancakes, who wants the first one?"
+    },
+    {
+     "at": 3,
+     "say": "Lux, that's the worst idea I've heard all week."
+    },
+    {
+     "at": 4,
+     "say": "wait no, second worst. Remember the glitter thing?"
+    },
+    {
+     "at": 6.5,
+     "say": "ok real question, how long do I rest the batter?"
+    },
+    {
+     "at": 9,
+     "say": "hm"
+    },
+    {
+     "at": 11.5,
+     "say": "I burned one. Don't laugh."
+    },
+    {
+     "at": 13.5,
+     "say": "Lumi, tell Lux she can't have the burnt one."
+    }
+   ],
+   "events": [
+    {
+     "at": 5,
+     "source": "music",
+     "kind": "track",
+     "text": "now playing: a slow jazz piece",
+     "salience": 0.5
+    },
+    {
+     "at": 10,
+     "source": "system",
+     "kind": "job",
+     "text": "a backup finished",
+     "salience": 0.4
+    }
+   ],
+   "limit_s": 1155,
+   "patience": 400
+  },
+  {
+   "name": "wall_30",
+   "topic": "whether ghosts would like video games",
+   "minutes": 30,
+   "lines": 0,
+   "memories": [
+    "Sam is learning to bake bread.",
+    "Sam's sister is called Priya.",
+    "Sam, Lumi and Lux played Word Battle last week and Lux won."
+   ],
+   "host": [
+    {
+     "at": 2,
+     "say": "I'm hopping into Minecraft, don't distract me too much."
+    },
+    {
+     "at": 6,
+     "say": "Did you see that? I almost died."
+    },
+    {
+     "at": 11,
+     "say": "I think I'm lost. Which way is home?"
+    },
+    {
+     "at": 15,
+     "say": "My grandpa is in the hospital. They called just now."
+    },
+    {
+     "at": 16.5,
+     "say": "He fell. They don't know yet how bad it is."
+    },
+    {
+     "at": 19,
+     "say": "I'm just going to sit here for a bit."
+    },
+    {
+     "at": 24,
+     "say": "Priya says he's awake and complaining about the food. So he's fine."
+    },
+    {
+     "at": 26,
+     "say": "Okay. Where were we? Oh right, lost in a cave."
+    },
+    {
+     "at": 28.5,
+     "say": "You two are weird. I like it."
+    }
+   ],
+   "events": [
+    {
+     "at": 4,
+     "source": "game",
+     "kind": "normal",
+     "text": "Minecraft: found iron",
+     "salience": 0.5
+    },
+    {
+     "at": 5.7,
+     "source": "game",
+     "kind": "high",
+     "text": "Minecraft: the player fell and has half a heart left",
+     "salience": 0.8
+    },
+    {
+     "at": 9,
+     "source": "game",
+     "kind": "normal",
+     "text": "Minecraft: night has fallen",
+     "salience": 0.5
+    },
+    {
+     "at": 27.2,
+     "source": "game",
+     "kind": "high",
+     "text": "Minecraft: found a diamond",
+     "salience": 0.7
+    }
+   ],
+   "limit_s": 2190,
+   "patience": 400
+  },
+  {
+   "name": "wall_60",
+   "topic": "which of them would run a better cafe",
+   "minutes": 60,
+   "lines": 0,
+   "memories": [
+    "Sam is learning to bake bread.",
+    "Sam's sister is called Priya.",
+    "Sam, Lumi and Lux played Word Battle last week and Lux won."
+   ],
+   "host": [
+    {
+     "at": 2,
+     "say": "What are you two plotting now?"
+    },
+    {
+     "at": 5,
+     "say": "I'd eat at Lux's place exactly once."
+    },
+    {
+     "at": 9,
+     "say": "I had a job interview today by the way. For the library."
+    },
+    {
+     "at": 10.5,
+     "say": "It went okay I think? I talked too fast."
+    },
+    {
+     "at": 14,
+     "say": "brb, getting the door"
+    },
+    {
+     "at": 19,
+     "say": "back. It was a parcel for the neighbours."
+    },
+    {
+     "at": 24,
+     "say": "Lumi, what's something Lux is actually better at than you?"
+    },
+    {
+     "at": 27,
+     "say": "great, now she'll never shut up about it"
+    },
+    {
+     "at": 33,
+     "say": "I'm going to read for a while, carry on."
+    },
+    {
+     "at": 45,
+     "say": "What did I say I had today, do you remember?"
+    },
+    {
+     "at": 48,
+     "say": "Do you think I'll get it?"
+    },
+    {
+     "at": 52,
+     "say": "What did we watch at my cousin's wedding?"
+    },
+    {
+     "at": 55,
+     "say": "Lux, give me one good reason to go to bed now."
+    },
+    {
+     "at": 58,
+     "say": "Alright, good night you two."
+    }
+   ],
+   "events": [
+    {
+     "at": 12,
+     "source": "music",
+     "kind": "track",
+     "text": "now playing: loud synth pop",
+     "salience": 0.5
+    },
+    {
+     "at": 21,
+     "source": "screen",
+     "kind": "changed",
+     "text": "a web page about deep sea fish",
+     "salience": 0.55
+    },
+    {
+     "at": 38,
+     "source": "music",
+     "kind": "track",
+     "text": "now playing: rain sounds",
+     "salience": 0.4
+    }
+   ],
+   "limit_s": 4260,
+   "patience": 400
+  },
+  {
+   "name": "wall_180",
+   "topic": "what they would do with a day off",
+   "minutes": 180,
+   "lines": 0,
+   "limit_s": 12539,
+   "memories": [
+    "Sam is learning to bake bread.",
+    "Sam's sister is called Priya.",
+    "Sam, Lumi and Lux played Word Battle last week and Lux won."
+   ],
+   "host": [
+    {
+     "at": 3,
+     "say": "Long evening ahead. I'm sorting old photos."
+    },
+    {
+     "at": 12,
+     "say": "Found one of Priya with a bowl cut."
+    },
+    {
+     "at": 20,
+     "say": "She'd kill me if she knew I told you."
+    },
+    {
+     "at": 31,
+     "say": "Lux, are you even listening or are you just waiting to talk?"
+    },
+    {
+     "at": 44,
+     "say": "Ok break over, back to sorting. You two go on."
+    },
+    {
+     "at": 71,
+     "say": "I found the one from the lake. I'd forgotten how happy I looked."
+    },
+    {
+     "at": 73,
+     "say": "I don't know. I haven't felt like that in a while."
+    },
+    {
+     "at": 76,
+     "say": "It's fine. Thanks for listening."
+    },
+    {
+     "at": 92,
+     "say": "Lumi, pick: throw away blurry ones or keep them?"
+    },
+    {
+     "at": 104,
+     "say": "Dinner. Back in a bit."
+    },
+    {
+     "at": 126,
+     "say": "I'm back. Pasta was mid."
+    },
+    {
+     "at": 135,
+     "say": "What was that photo I told you about, the first one?"
+    },
+    {
+     "at": 141,
+     "say": "Tell me a story about a camera that only takes pictures of tomorrow."
+    },
+    {
+     "at": 144,
+     "say": "And who finds it?"
+    },
+    {
+     "at": 158,
+     "say": "Which of you two is winning tonight?"
+    },
+    {
+     "at": 166,
+     "say": "I'm getting tired but I want to finish this box."
+    },
+    {
+     "at": 177,
+     "say": "Done! Good night, both of you."
+    }
+   ],
+   "events": [
+    {
+     "at": 26,
+     "source": "music",
+     "kind": "track",
+     "text": "now playing: an old folk song",
+     "salience": 0.5
+    },
+    {
+     "at": 55,
+     "source": "system",
+     "kind": "job",
+     "text": "a photo backup finished",
+     "salience": 0.4
+    },
+    {
+     "at": 98,
+     "source": "screen",
+     "kind": "changed",
+     "text": "a folder with 2,000 photos",
+     "salience": 0.45
+    },
+    {
+     "at": 150,
+     "source": "music",
+     "kind": "track",
+     "text": "now playing: a piano piece",
+     "salience": 0.45
+    }
+   ],
+   "patience": 400
+  }
+ ]
+}

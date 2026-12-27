@@ -374,7 +374,7 @@ def _talk(a) -> None:
         while time.perf_counter() - begun < limit_s:
             settle()
             n = lines() if not long else minute()
-            if n >= most or stuck >= (6 if not long else 50):
+            if n >= most or stuck >= (6 if not long else sc.get("patience", 50)):
                 break
             if host_lines and (n >= host_lines[0]["at"] or (not long and (not director.SCENE.active() or stuck >= 3))):
                 host_says(host_lines.pop(0)["say"])
