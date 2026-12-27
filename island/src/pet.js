@@ -46,7 +46,13 @@
   function setFace(name) {
     faceName = name;
     const img = $('face');
-    img.src = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
+    const voice = pet.dataset.voice;
+    const listening = name === 'happy'
+      && (voice === 'listening' || voice === 'user_speaking')
+      && !pet.classList.contains('busy');
+    const fallback = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
+    const src = listening ? `stickers/pet-${lux ? 'lux' : 'lumi'}-listening.webp` : fallback;
+    if (img.getAttribute('src') !== src) img.src = src;
     img.alt = lux ? 'Lux' : 'Lumi';
   }
   let heardLux = false;   // the first message just says who is on: no swap animation or bubble
@@ -141,6 +147,7 @@
   let wasMuted = false;
   function onVoice(m) {
     const st = String(m.state || 'inactive');
+    const previousVoice = pet.dataset.voice;
     pet.dataset.voice = st;
     const speaking = st === 'assistant_speaking';
     setLevel(speaking ? m.playback_level : st === 'user_speaking' ? m.mic_level : 0);
@@ -149,6 +156,7 @@
     voiceLux = who === 'lux' || who === 'shadow';
     const wantLux = who === 'lumi' ? false : (voiceLux || chatLux);
     setLux(wantLux, true);
+    if (previousVoice !== st) setFace(faceName);
     const muted = st === 'muted';
     if (muted) {
       show('note', '', faceName, MUTE_ICON, 'Muted');

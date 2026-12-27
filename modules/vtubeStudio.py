@@ -18,8 +18,8 @@ Responsibilities:
     double-blinks, speech-synced breathing
   - Continuous emotion: tags ramp in over 300 ms, hold for the sentence,
     decay over 5 s (valence / arousal / dominance shape the motion too)
-  - Contextual idle: after midnight and idle 5 min she yawns and breathes
-    slower
+  - Contextual idle: long pauses slow her sway and breathing while her eyes
+      stay open between blinks
   - State-aware expression API ("put on hat" / "take off jacket")
 
 CRITICAL — VTS Input names vs Live2D param names
@@ -87,7 +87,6 @@ maps user-facing state names (jacket, ponytail_l) to (hotkey, sense) so
 """
 
 import asyncio
-import datetime
 import math
 import os
 import queue
@@ -585,9 +584,6 @@ EMOTION_EXPRESSION_CANDIDATES = {
 }
 POSE_DEBOUNCE_S = 0.4      # a pose must hold this long before expressions switch
 
-# Face channels for the yawn emotion (brows up a little, lids heavy).
-YAWN_CHANNELS = {"bly": 0.25, "bry": 0.25, "blf": 0.1, "brf": 0.1, "eye_open": -0.4}
-
 
 # ===============================================================
 # TUNING
@@ -599,6 +595,7 @@ MAX_PARAM_FPS = 60          # hard cap on injection frames sent to VTS
 # sway, blended in and out over a few frames instead of switching. Blinks and saccades stay.
 SPEAK_RISE_TAU_S = 0.25     # idle -> speaking blend time constant
 SPEAK_FALL_TAU_S = 0.6      # speaking -> idle: a slower settle back into the sway
+SLEEP_AFTER_IDLE_S = 120.0  # quiet this long: she dozes (slower sway, lower head)
 SPEAK_SWAY_DAMP = 0.6       # sway kept while fully speaking: 1 - 0.6 = 40%
 SPEAK_EYE_CONTACT = 0.5     # how far eye glances shrink toward the camera while speaking
 FOLLOW_SPEECH_NOD = 3.0     # degrees of head pitch per unit mouth opening ("Follow speech")
@@ -822,7 +819,6 @@ class VtubeStudio(Module):
         self._emotion = vm.EmotionState()
         self._mouth = vm.MouthDriver()
         self._pose = vm.PoseBlender()
-        self._yawn = vm.YawnScheduler(rng)
         self._limiter = vm.FrameLimiter(MAX_PARAM_FPS)
         self._arms = _ArmChoreographer()
         self._persona = vpa.PersonalityAnimator()   # mood -> attitude offsets (smug tilt, side-eye...)
@@ -844,6 +840,7 @@ class VtubeStudio(Module):
         self._last_interaction_time = time.time()
         self._is_idle = False
         self._idle_start_time = 0.0
+        self._sleep_blend = 0.0
 
     # ---------------------------------------------------------------
     # Connection / session
@@ -1380,6 +1377,7 @@ class VtubeStudio(Module):
         """Play a reaction already allowed by her gate (her other face reacting too)."""
         if reaction is not None and reaction.emotion:
             now = time.time() if now is None else now
+            self._last_interaction_time = now
             self._emotion.trigger(reaction.emotion, VtubeStudio.emotion_channels(reaction.emotion), now)
 
     def set_mouth_shape(self, open_, form=0.0):
@@ -1520,28 +1518,30 @@ class VtubeStudio(Module):
         pose, reading = vm.pose_from_snapshot(self._agent_snapshot, now)
         if speaking and pose in ("thinking", "focused"):
             pose = "idle"                            # talking beats pondering
-        busy = speaking or pose != "idle" or reading
+        last_msg = float(getattr(self.signals, "last_message_time", 0) or 0)
+        busy = (speaking or self._reply_playing() or pose != "idle" or reading
+                or getattr(self.signals, "AI_thinking", False)
+                or getattr(self.signals, "duo_thinking", False)
+                or getattr(self.signals, "AI_tool", False))
 
         # ---- idle / sleepy ----
         if busy:
             self._last_interaction_time = now
+        idle_s = max(0.0, now - max(self._last_interaction_time, last_msg))
+        if idle_s <= 5.0:
             self._is_idle = False
-        elif now - self._last_interaction_time > 5.0:
-            if not self._is_idle:
-                self._is_idle = True
-                self._idle_start_time = now
-        last_msg = float(getattr(self.signals, "last_message_time", 0) or 0)
-        idle_s = now - max(self._last_interaction_time, last_msg)
-        yawn, yawn_started = self._yawn.update(t, datetime.datetime.now().hour, idle_s)
-        sleepy = self._yawn.sleepy
-        if yawn_started:
-            self._emotion.trigger("yawning", YAWN_CHANNELS, now)
-            hub_emit(self.signals, "vts", "late and idle: [yawning]")
+        elif not self._is_idle:
+            self._is_idle = True
+            self._idle_start_time = now
+        sleepy = idle_s >= SLEEP_AFTER_IDLE_S
+        self._sleep_blend = vm.approach(
+            self._sleep_blend, float(sleepy), dt, 0.85 if sleepy else 0.16)
+        doze = self._sleep_blend
 
         # ---- emotion + pose ----
         em = self._emotion.update(now, speaking)
         valence, arousal, dominance = self._emotion.vad
-        pb = self._pose.update(dt, "idle" if pose == "idle" and sleepy else pose)
+        pb = self._pose.update(dt, pose)
         pa = self._persona.update(now, dt, busy=speaking or self._emotion.tag is not None)
 
         # ---- head ----
@@ -1549,18 +1549,16 @@ class VtubeStudio(Module):
         amount = pb.sway * talk_damp * (1.0 + 0.3 * max(0.0, arousal))
         if self._is_idle:
             amount *= max(0.4, 1.0 - (now - self._idle_start_time) * 0.03)
-        if sleepy:
-            amount *= 0.6
+        amount *= 1.0 - 0.65 * doze
         hx, hy, hz = self._sway.sample(t, amount, micro=0.5 if sleepy else 1.0)
-        hy += pb.head_y + dominance * 1.5 + yawn * 8.0 - (2.0 if sleepy else 0.0)
+        hy += pb.head_y + dominance * 1.5 - 5.0 * doze
         hy += pa["head_y"]
         hz += pb.head_z + pa["head_z"]
 
         # ---- eyes ----
         blink = self._blink.value(t, rate=1.0 + 0.4 * max(0.0, arousal) + (0.15 if speaking else 0.0),
                                   sleepy=sleepy)
-        eye_open = vm.eye_aperture(pb.eye_open, em["eye_open"], pa["eye_open"],
-                                   blink, sleepy, yawn)
+        eye_open = vm.eye_aperture(pb.eye_open, em["eye_open"], pa["eye_open"], blink)
         gaze_mode = self._gaze_mode(pose, reading, speaking)
         gx, gy = self._gaze.value(t, gaze_mode, lively=arousal > 0.45)
         if gaze_mode in ("idle", "attentive"):       # side-eye only when nothing holds her gaze
@@ -1568,22 +1566,20 @@ class VtubeStudio(Module):
         if profile and w > 0.0:                  # eye contact: glances shrink toward the camera
             gx *= 1.0 - SPEAK_EYE_CONTACT * w
             gy *= 1.0 - SPEAK_EYE_CONTACT * w
-        if yawn:
-            gy += 0.4 * yawn
 
-        # ---- mouth: visemes + emotion smile + yawn ----
+        # ---- mouth: visemes + emotion smile ----
         mo, mf = self._mouth.update(dt, speaking)
         if profile and w > 0.0 and follow_speech(getattr(self, "persona", "lumi")):
             hy += FOLLOW_SPEECH_NOD * (mo - 0.3) * w     # her head nods with her own words
-        mouth_open = max(mo, 0.95 * yawn)
+        mouth_open = mo
         smile = em["smile"] + pa["smile"]
-        form = (smile * 0.6 if speaking else smile) + mf * 0.7 - 0.3 * yawn
+        form = (smile * 0.6 if speaking else smile) + mf * 0.7
 
         # ---- brows ----
         idle_y = math.sin(t * 0.17 * math.tau) * 0.03
         speech_y = mo * 0.08 if speaking else 0.0
-        brows = [pb.brows[0] + em["bly"] + pa["bly"] + idle_y + speech_y + 0.2 * yawn,
-                 pb.brows[1] + em["bry"] + pa["bry"] + idle_y + speech_y + 0.2 * yawn,
+        brows = [pb.brows[0] + em["bly"] + pa["bly"] + idle_y + speech_y,
+                 pb.brows[1] + em["bry"] + pa["bry"] + idle_y + speech_y,
                  pb.brows[2] + em["blf"], pb.brows[3] + em["brf"]]
 
         # ---- breath ----

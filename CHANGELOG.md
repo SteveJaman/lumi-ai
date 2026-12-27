@@ -10,9 +10,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Lumi and Lux start over each other's last words and can talk over each other mid-sentence ([natural-talk.md](docs/natural-talk.md)).
   `LUMI_OVERLAP=0` brings one voice at a time back.
 - The model she talks with stays loaded while the mic is on and you're at the PC (`LUMI_STAY_READY=0` turns it off).
+- The floating Lumi and Lux show a listening face while you talk.
 
 ### Changed
 - Your finished sentence is written down by `base.en` when it's already on the PC. A question ends your turn after 0.6 s.
+- After two quiet minutes the avatar dozes off gradually. The late-night yawn is gone.
 
 ### Fixed
 - Speech was thrown away while another part of Lumi was busy.

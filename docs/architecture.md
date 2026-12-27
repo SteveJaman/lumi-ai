@@ -662,8 +662,8 @@ one batched `InjectParameterDataRequest`) combines:
   lag, flicks, flutter) go to `LumiEarLeft`, `LumiEarRight` and `LumiWing`;
   map them to the model's ear and wing parameters, if it has any, then reload
   the model once (VTS connects a new input only when a model loads).
-- **Idle context**: 00:00-05:00 and idle 5 min -> sleepy, slower breath,
-  a yawn every few minutes.
+- **Idle context**: two quiet minutes (`SLEEP_AFTER_IDLE_S`) -> she dozes off: slower breath, less sway, head
+  lower, eyes still open between blinks. Anything happening wakes her.
 
 Safety: only parameters in the model's `InputParameterListRequest` are sent;
 nothing is sent unless the session is `ready`; a dropped socket reconnects

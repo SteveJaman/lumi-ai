@@ -114,6 +114,35 @@ def test_ears_and_wing_get_their_own_inputs_and_are_sent():
     assert all(-1.0 <= frame[n] <= 1.0 for n in v._ear_names.values())
 
 
+def test_avatar_keeps_eyes_open_between_blinks_during_long_idle(monkeypatch):
+    monkeypatch.setattr(vm, "pose_from_snapshot", lambda *_: ("idle", False))
+    v = make()
+    run(v._establish())
+    v._blink.value = lambda *args, **kwargs: 1.0
+    start = time.time()
+    v._last_interaction_time = start
+    v.signals.last_message_time = start
+    before_sleep = v.compute_frame(start + vs.SLEEP_AFTER_IDLE_S - 0.1, False)
+    assert before_sleep["EyeOpenLeft"] > 0.5
+    now = start + vs.SLEEP_AFTER_IDLE_S
+    for _ in range(75):
+        now += 0.1
+        asleep = v.compute_frame(now, False)
+    assert v._sleep_blend > 0.95
+    assert asleep["EyeOpenLeft"] > 0.8 and asleep["EyeOpenRight"] > 0.8
+    assert asleep["MouthOpen"] == 0
+    v._blink.value = lambda *args, **kwargs: 0.0
+    blink = v.compute_frame(now + 0.01, False)
+    assert blink["EyeOpenLeft"] == 0 and blink["EyeOpenRight"] == 0
+    v._blink.value = lambda *args, **kwargs: 1.0
+    v.signals.last_message_time = now
+    for _ in range(10):
+        now += 0.1
+        awake = v.compute_frame(now, False)
+    assert awake["EyeOpenLeft"] > 0.5 and awake["EyeOpenRight"] > 0.5
+    assert not v._is_idle
+
+
 def test_an_input_the_other_sister_already_made_is_not_a_warning(monkeypatch):
     v = make()
     said = []
