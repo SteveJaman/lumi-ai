@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dev log: Project Lumi</title>
-<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.3, game night.">
+<meta name="description" content="What changed in each release of Lumi, and why. Newest: 1.10.4, playing to win.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/devlog/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi dev log">
@@ -43,6 +43,30 @@
     <div class="wrap log">
       <h1 id="d-title">Dev log</h1>
       <p class="lead">What changed in each release, and why.</p>
+
+      <article class="entry" id="v1.10.4">
+        <h2>1.10.4: Playing to win <time datetime="2026-12-26">December 26, 2026</time></h2>
+        <p class="sum">Lumi and Lux got good at games. They can also finally see what you draw.</p>
+
+        <h3>We changed our minds</h3>
+        <p>In the last release we were proud that no engine played for them. Then we played against them. Losing is only funny for so long, and a language model isn't built for chess.</p>
+        <p>So in ten of the twelve games a game brain now picks the moves: a small program that plays that one game and sees only what her seat can see. Lumi or Lux does the talking. Her seat says "game brain", and those matches are counted apart. If you liked them better the old way, one setting brings it back.</p>
+        <img src="../art/app/ultimate-1200.webp" srcset="../art/app/ultimate-720.webp 720w, ../art/app/ultimate-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of an Ultimate Tic-Tac-Toe match: Lumi beat Lux, and both seats say game brain">
+        <p>Ultimate Tic-Tac-Toe got the most work. The final version beat our first try 20 games to 0. Chess uses Stockfish if you have it, and won all five test games against our medium and hard computers. Without it, Lumi's own engine plays, and that's no grandmaster.</p>
+
+        <h3>They were guessing blind</h3>
+        <p>In Wonky Lines somebody draws and the others guess. The sisters were terrible at it, and we blamed the model. It turned out the drawing never reached them. They'd been guessing from the category and the number of letters.</p>
+        <p>Now they look. On rough sketches the first guess was right 35 times out of 36; blind, it was 3 out of 37. Those sketches were made from their own drawings, so yours will be harder. They also know 264 things to draw by heart.</p>
+        <img src="../art/app/wonky-1200.webp" srcset="../art/app/wonky-720.webp 720w, ../art/app/wonky-1200.webp 1200w" sizes="(max-width: 860px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of a Wonky Lines match with a fried egg by Lumi, a spider web by Lux and a magic wand by the computer">
+
+        <h3>Also in this release</h3>
+        <ul>
+          <li>A match fills the window as one calm panel, and the next move doesn't wait for a remark.</li>
+          <li>Answers no longer hang for minutes when the graphics card is overfull.</li>
+          <li>Screen awareness, off by default, had the same blind spot as Wonky Lines. It sees now.</li>
+        </ul>
+        <p class="notes"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/releases/RELEASE_NOTES_v1.10.4.md" rel="noopener">Release notes</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/game-room-evaluation.md#with-the-game-brain" rel="noopener">how well they play</a>.</p>
+      </article>
 
       <article class="entry" id="v1.10.3">
         <h2>1.10.3: Game night <time datetime="2026-12-26">December 26, 2026</time></h2>
