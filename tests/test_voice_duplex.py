@@ -483,3 +483,28 @@ def test_no_new_audio_stream_code():
         src = open(os.path.join(ROOT, "modules", name), encoding="utf-8").read()
         for lib in ("pyaudio", "sounddevice", "simpleaudio", "AudioToTextRecorder"):
             assert lib not in src, (name, lib)
+
+
+def test_a_draft_comes_from_the_model_that_answers(monkeypatch):
+    """The draft written while you talk took the old chat model, which threw the talk model off the graphics card."""
+    from types import SimpleNamespace as N
+    from modules import live_knowledge, prompter as P, shadow
+    asked = []
+    me = N(_casual_model=lambda: N(model="talk:12b", keep_alive="10m"),
+           conversational_request=lambda text, **kw: asked.append(kw) or {"model": kw.get("use_model"), "label": "full", "think": True, "keep_alive": "30s"})
+    monkeypatch.setattr(P.roster_router, "enabled", lambda: True)
+    monkeypatch.setattr(shadow, "duo_on", lambda: False)
+    monkeypatch.setattr(live_knowledge, "needs_lookup", lambda t: None)
+    draft = lambda t: P.Prompter.draft_request(me, t)     # noqa: E731
+    req = draft("i was thinking about dinner and maybe a walk")
+    assert req["model"] == "talk:12b" and req["keep_alive"] == "10m" and not req["think"] and asked[0]["pending_user"]
+    assert draft("refactor the whole auth module of my repo and add tests") is None        # not casual talk
+    monkeypatch.setattr(shadow, "duo_on", lambda: True)
+    assert draft("i was thinking about dinner and maybe a walk") is None
+
+
+def test_no_draft_is_no_error():
+    from modules import speculative as S
+    run = S.SpeculativeRun("hello there", lambda: None)
+    run.run(lambda *a, **k: 1 / 0)
+    assert run.done.is_set() and run.error is None and S.unusable(run) == "request never built"

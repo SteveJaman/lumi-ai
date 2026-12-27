@@ -429,3 +429,22 @@ def test_a_card_with_room_is_left_alone(monkeypatch):
     d.free, d.models = 0.1, d.models[1:]                  # full of somebody else's things: hers aren't the problem
     d.ticks(6)
     assert not d.gone
+
+
+def test_the_talk_model_isnt_taken_away_while_you_speak_and_comes_back_lighter(monkeypatch):
+    d = _full_card(monkeypatch)
+    d.signals.mic_input = SimpleNamespace(is_listening=True)
+    d.signals.human_speaking = True
+    monkeypatch.setattr(rg, "_shape", lambda m: (48, 7.15))
+    monkeypatch.setattr(rg, "_cores", lambda: 8)
+    monkeypatch.setattr(d.g, "talk_model", lambda: "qwen3.5:9b")
+    held = []
+    monkeypatch.setattr(d.g, "_hold", lambda name: held.append(name))
+    d.ticks(4)
+    assert not d.gone                                     # your answer would have to wait for it
+    d.signals.human_speaking = False
+    unload = d.g._unload
+    monkeypatch.setattr(d.g, "_unload", lambda n: d.models.clear() or unload(n))
+    d.ticks(2)
+    rg.time.sleep(0.05)
+    assert d.gone == ["qwen3.5:9b"] and held == ["qwen3.5:9b"]      # loaded again at once, not at your next sentence

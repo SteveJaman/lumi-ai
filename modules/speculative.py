@@ -114,7 +114,7 @@ class SpeculativeRun:
         try:
             # Built here, not on the mic thread: it asks the model router, which blocks.
             req = self.request = self._build()
-            if self.cancel.is_set():
+            if req is None or self.cancel.is_set():        # None: this one is answered the normal way
                 return
             from modules import conversation
             if req.get("look"):
@@ -177,7 +177,7 @@ class SpeculativeTurn:
             old, self.run = self.run, None
         if old is not None:
             old.cancel.set()
-        run = SpeculativeRun(text, lambda: prompter.conversational_request(text, pending_user=text))
+        run = SpeculativeRun(text, lambda: (getattr(prompter, "draft_request", None) or (lambda t: prompter.conversational_request(t, pending_user=t)))(text))
         run.thread = threading.Thread(target=run.run, args=(self._chat_fn(),), daemon=True,
                                       name="SpeculativeTurn")
         with self._lock:

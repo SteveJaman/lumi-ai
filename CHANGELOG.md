@@ -6,6 +6,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Fixed
+- The draft written while you talk used the old chat model, which pushed the talk model off the graphics card: an answer to a longer
+  sentence could take 40 seconds. It now uses the model that answers (`Prompter.draft_request`), and there is none in Duo.
+- The talk model is no longer unloaded while you speak, and comes back at once when it had to make room.
+- Sums said in passing ("okay, well, what's five plus five?") go to the calculator.
+
 ## [1.10.5] - 2026-12-27
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.5.md), [quality review](docs/quality-review-1.10.5.md)

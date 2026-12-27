@@ -60,3 +60,11 @@ def test_calculate_tool():
     assert "calculate" not in agent_tools.CONFIRM_REQUIRED_TOOLS
     assert agent_tools.execute_tool("calculate", {"expression": "9^9"}) == "9^9 = 387,420,489"
     assert agent_tools.execute_tool("calculate", {"expression": "rm -rf /"}).startswith("Error:")
+
+
+def test_sums_the_way_people_say_them():
+    from modules import quick_math, router
+    for said, value in (("Okay, well, tell me, what's 5 plus 5?", "10"), ("Yeah, and what's five factorial?", "120"), ("Lux, what's ten minus three?", "7")):
+        assert quick_math.solve(said).value == value and router.by_pattern(said) == "CASUAL"
+    for said in ("what's one more thing you like?", "one of my friends plus two others came", "I have two cats and one dog"):
+        assert quick_math.solve(said) is None

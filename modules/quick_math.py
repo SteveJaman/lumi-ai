@@ -136,10 +136,12 @@ _WORDS = [
     ("×", "*"), ("÷", "/"), ("−", "-"), (r"\^", "**"),
 ]
 _ASK = re.compile(
-    r"^(?:(?:hey|hi|yo|ok|okay|so)\b[\s,!]*)?(?:lumi\b[\s,!]*)?"
-    r"(?:(?:can you |could you |please )?(?:tell me )?)?"
+    r"^(?:(?:hey|hi|yo|ok|okay|so|well|yeah|yes|and|now|alright|um|uh)\b[\s,!.]*)*(?:(?:lumi|lux)\b[\s,!]*)?"
+    r"(?:(?:can you |could you |please )?(?:tell me[\s,]+)?)?"
     r"(?:what(?:'s| is| are|s)|how much is|calculate|compute|evaluate|solve|work out)?\s*(?:the\s+)?(.+?)\s*[?.]*$",
     re.I)
+_NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+_NUMBER_WORD = re.compile(r"\b(?:" + "|".join(_NUMBERS) + r")\b", re.I)
 _ALLOWED = re.compile(r"^[\d\s.+\-*/%()a-z_,]+$")
 _HAS_OP = re.compile(r"\d\s*(\*\*|[+\-*/%])\s*[\d(a-z]|\b(?:" + "|".join(_FUNCS) + r")\s*\(?\s*\d|\d\s*!")
 
@@ -221,7 +223,8 @@ def solve(text: str) -> Optional[MathAnswer]:
     m = _ASK.match(t)
     if not m:
         return None
-    expr = m.group(1)
+    expr = _NUMBER_WORD.sub(lambda w: str(_NUMBERS.index(w.group(0).lower())), m.group(1))      # speech comes as "five factorial"
+    expr = re.sub(r"\b(\d+) factorial\b", r"\1!", expr, flags=re.I)
     if expr.endswith("!") and _HAS_OP.search(normalize(expr[:-1])):
         expr = expr.rstrip("!")                          # "what is 2+2!" is excitement, not 2+2 factorial
     if not _HAS_OP.search(normalize(expr)):

@@ -333,11 +333,12 @@ class Governor:
         if not big:
             return []
         gone = [n for n, gb, _ in there if n in mine and gb < SHARE_FROM_GB and self._unload(n)]
-        if not gone and not self.busy():
+        if not gone and not self.busy() and not getattr(self.signals, "human_speaking", False):    # not while you talk: your answer would wait for it
             for n, gb, m in big:
                 if gb * 2**30 >= int(m.get("size") or 0) * 0.99:     # all of it on the card
                     self.lighter[n] = self._clock() + LIGHTER_S
                     gone += [n] if self._unload(n) else []
+                    self._talk_at = float("-inf")          # back at once, lighter, not at your next sentence
         if gone:
             self._classifier_at = self._clock()
             print(f"[governor] the graphics card was full ({free:.1f} GB left): {', '.join(gone)} made room")
@@ -385,7 +386,8 @@ class Governor:
         name = self.talk_model()
         if not name or any(int(m.get("size_vram") or 0) / 2**30 >= SHARE_FROM_GB for m in self._ps() if _full(m.get("name", "")) != _full(name)):
             return False                                         # another big model has the card: it's being used
-        if not any(_full(m.get("name", "")) == _full(name) for m in self._ps()) and self.no_room_for(name):
+        lighter = self.lighter.get(_full(name), 0.0) > self._clock()      # it left to come back with fewer layers
+        if not lighter and not any(_full(m.get("name", "")) == _full(name) for m in self._ps()) and self.no_room_for(name):
             return False
         self._waking = True
         threading.Thread(target=self._hold, args=(name,), name="lumi-stay-ready", daemon=True).start()

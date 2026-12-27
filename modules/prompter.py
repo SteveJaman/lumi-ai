@@ -2571,6 +2571,22 @@ class Prompter:
         req["messages"] = req["messages"][:-2 if notes else -1]
         return req
 
+    def draft_request(self, text):
+        """The request a draft is written from while you're still talking (modules/speculative.py), on the model the answer
+        comes from. It used to take the old chat model: that pushed the talk model off the card, and both were loaded again
+        for one sentence. None: no draft, for a message that takes more than casual talk, and in Duo, where Lux may join in."""
+        if not roster_router.enabled():
+            return self.conversational_request(text, pending_user=text)
+        from modules import live_knowledge, shadow
+        mouth = self._casual_model()
+        if (mouth is None or shadow.duo_on() or roster_router.by_pattern(text) not in (None, "CASUAL")
+                or live_knowledge.needs_lookup(text)):
+            return None
+        req = self.conversational_request(text, pending_user=text, tier="sonnet", force_local=True, quiet=True, use_model=mouth.model)
+        if req["label"] != "cloud":
+            req.update(model=mouth.model, keep_alive=gaming_mode.keep_alive(mouth.keep_alive), think=False)
+        return req
+
     async def _live_lookup(self, latest_user_text):
         """Facts from the web for this message when it needs them (modules/live_knowledge.py),
         else None. Never raises: a failed lookup only means she answers from memory."""
