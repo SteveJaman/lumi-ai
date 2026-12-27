@@ -372,6 +372,63 @@ def org_streams(org: str, http=None, hours: int = 24, fresh: bool = False) -> Di
     return out
 
 
+_browse_cache: Dict[tuple, tuple] = {}
+BROWSE_TTL_S = 600
+PAGE = 48
+_CHANNEL_ID = re.compile(r"UC[0-9A-Za-z_-]{22}")
+_LANG = re.compile(r"[a-z]{2}")
+
+
+def _talent(c: Any) -> Optional[dict]:
+    if not isinstance(c, dict) or not _CHANNEL_ID.fullmatch(str(c.get("id") or "")):
+        return None
+    num = lambda k: int(c[k]) if str(c.get(k) or "").isdigit() else 0
+    return {"id": c["id"], "name": str(c.get("english_name") or c.get("name") or c["id"])[:80], "org": str(c.get("org") or "")[:40],
+            "group": str(c.get("group") or "")[:60], "photo": str(c.get("photo") or "")[:300], "fans": num("subscriber_count"), "clips": num("clip_count")}
+
+
+def _recorded(v: Any) -> Optional[dict]:
+    """A clip or a past stream."""
+    if not isinstance(v, dict) or not _VIDEO_ID.fullmatch(str(v.get("id") or "")):
+        return None
+    ch = v.get("channel") if isinstance(v.get("channel"), dict) else {}
+    secs = v.get("duration")
+    return {"id": v["id"], "title": str(v.get("title") or "")[:200], "channel": str(ch.get("english_name") or ch.get("name") or "")[:80],
+            "cid": str(ch.get("id") or v.get("channel_id") or "")[:24], "at": str(v.get("available_at") or v.get("published_at") or "")[:25],
+            "secs": secs if isinstance(secs, int) and secs > 0 else 0, "lang": str(v.get("lang") or "")[:5]}
+
+
+def browse(what: str, org: str = "", channel: str = "", lang: str = "", offset: int = 0, http=None) -> Dict[str, Any]:
+    """Holodex's own lists: `talents` of a group, `clips` of a group, or one `talent` with past streams and clips."""
+    org, offset = str(org or "").strip()[:40], max(0, min(int(offset or 0), 2000))
+    lang = lang if _LANG.fullmatch(str(lang or "")) else "en"
+    key = (what, org, channel, lang, offset)
+    hit = _browse_cache.get(key)
+    if hit and http is None and time.time() - hit[0] < BROWSE_TTL_S:
+        return hit[1]
+    rows = lambda got, make: [r for r in (make(x) for x in (got if isinstance(got, list) else [])) if r]
+    if what == "talents" and org:
+        got = _get("/channels", {"type": "vtuber", "org": org, "sort": "subscriber_count", "order": "desc", "limit": PAGE, "offset": offset}, http=http)
+        out = {"talents": rows(got, _talent), "next": offset + PAGE if isinstance(got, list) and len(got) == PAGE else 0}
+    elif what == "clips" and org:
+        got = _get("/videos", {"type": "clip", "org": org, "lang": lang, "status": "past", "sort": "available_at", "order": "desc", "limit": PAGE, "offset": offset}, http=http)
+        out = {"clips": rows(got, _recorded), "next": offset + PAGE if isinstance(got, list) and len(got) == PAGE else 0}
+    elif what == "talent" and _CHANNEL_ID.fullmatch(str(channel or "")):
+        who = _talent(_get(f"/channels/{channel}", {}, http=http))
+        if who is None:
+            raise ValueError("Holodex doesn't know this channel.")
+        past = _get(f"/channels/{channel}/videos", {"limit": 24}, http=http)
+        clips = _get(f"/channels/{channel}/clips", {"limit": 24, "lang": lang}, http=http)
+        out = {"talent": who, "past": rows(past, _recorded), "clips": rows(clips, _recorded), "next": 0}
+    else:
+        raise ValueError("Pick a group first.")
+    if http is None:
+        if len(_browse_cache) > 100:
+            _browse_cache.clear()
+        _browse_cache[key] = (time.time(), out)
+    return out
+
+
 _lock = threading.Lock()
 _state: Dict[str, Any] = {"live": [], "upcoming": [], "source": "", "error": None, "checked": None}
 _announced: set = set()

@@ -64,7 +64,13 @@ def _item(d: Any) -> Dict[str, Any]:
         raise home_channels.ChannelError("That can't be kept.")
     cid = str(d.get("cid") or "")
     return {"kind": kind, "id": i, "title": str(d.get("title") or i)[:200], "who": str(d.get("who") or "")[:80],
-            "cid": cid if _CHANNEL.fullmatch(cid) else "", "secs": _num(d.get("secs")), "embed": d.get("embed") is not False}
+            "cid": cid if _CHANNEL.fullmatch(cid) else "", "secs": _num(d.get("secs")), "embed": d.get("embed") is not False,
+            **({"page": "holodex"} if kind == "yt" and d.get("page") == "holodex" else {})}      # opened from Holodex: listed there, not under YouTube
+
+
+def platform(item: Dict[str, Any]) -> str:
+    """The Watch page an item belongs to."""
+    return item.get("page") or ("youtube" if item["kind"] == "yt" else "twitch")
 
 
 def _whole() -> Dict[str, Any]:
@@ -145,7 +151,8 @@ def change(user: str, do: str, body: Dict[str, Any]) -> Dict[str, Any]:
             if len(d["cats"]) > CATS:
                 raise home_channels.ChannelError(f"That's the most categories Lumi pins ({CATS}).")
         elif do == "clear" and body.get("list") in ("queue", "seen"):
-            d[body["list"]] = []
+            only = str(body.get("site") or "")                  # one platform's part of the list; none: all of it
+            d[body["list"]] = [x for x in d[body["list"]] if only and platform(x) != only]
         elif do == "history":
             d["history"] = body.get("on") is True
         elif do == "seen":

@@ -16,6 +16,7 @@ Web routes for the dashboard's Cove-style cards (host only: none is on the remot
     POST /api/ci                        {"action": rerun|deploy|repos|refresh, ...}  (button clicks only)
     GET  /api/holodex                   your Holodex channels and orgs
     GET  /api/holodex/org?name=Hololive everyone live / upcoming in one group (Holodex's org view)
+    GET  /api/holodex/browse?what=      talents or clips of a group, or one talent
     POST /api/holodex                   {"action": add|remove|group_add|group_remove|orgs|groups|refresh, ...}
     GET  /api/connections               what is set up (hooks, GitHub token, mirrors, extension token)
 
@@ -328,7 +329,22 @@ def register(router, server) -> None:
         except holodex.HolodexError as e:
             return _json_error(502, str(e))
 
+    async def holo_browse(request):                 # groups' members and clips, from Holodex's own API
+        if not logged(request):
+            return _json_error(401, "Not logged in.")
+        if not holodex.api_key():
+            return _json_error(400, "Add HOLODEX_API_KEY to .env first.")
+        q = request.query
+        try:
+            offset = int(q.get("offset") or 0) if str(q.get("offset") or "0").isdigit() else 0
+            return web.json_response(await asyncio.to_thread(holodex.browse, q.get("what", ""), q.get("org", ""), q.get("id", ""), q.get("lang", ""), offset))
+        except ValueError as e:
+            return _json_error(400, str(e))
+        except holodex.HolodexError as e:
+            return _json_error(502, str(e))
+
     router.add_get("/api/holodex", holo_get)
+    router.add_get("/api/holodex/browse", holo_browse)
     router.add_get("/api/holodex/org", holo_org)
     router.add_post("/api/holodex", holo_post)
     router.add_post("/api/shelf/upload", shelf_upload)
