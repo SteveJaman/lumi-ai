@@ -555,7 +555,7 @@ class Hearing:
     def __init__(self, tr: Translator, seg: Segmenter, said: "queue.Queue"):
         self.tr, self.seg, self.said = tr, seg, said
         self.checks = Checks()
-        self.looked = 0.0
+        self.looked, self.asking = 0.0, None
         self.next()
 
     def next(self) -> None:
@@ -567,7 +567,28 @@ class Hearing:
         if tr.set["spoken"] != "auto" or not self.checks.due(2.0 if tr.pace == "light" else 1.0):
             return
         audio = self.checks.take()
-        lang, sure = tr._model("which").tell(audio)
+        if not tr.lang.now:                                  # nothing can be written before this answer
+            return self._told(audio, *tr._model("which").tell(audio))
+        if self.asking is None:                              # it takes up to a second: the words don't wait for it
+            answer: List[tuple] = []
+
+            def ask():
+                try:
+                    answer.append((audio, *tr._model("which").tell(audio)))
+                except Exception as e:
+                    print(f"[subtitles] language check: {type(e).__name__}: {str(e)[:120]}")
+            t = threading.Thread(target=ask, name="live-subtitles-language", daemon=True)
+            self.asking = (t, answer, tr.lang.now)
+            t.start()
+
+    def _answered(self) -> None:
+        if self.asking and not self.asking[0].is_alive():
+            (_, answer, then), self.asking = self.asking, None
+            if answer and then == self.tr.lang.now:          # else the language changed meanwhile: an old answer
+                self._told(*answer[0])
+
+    def _told(self, audio: np.ndarray, lang: str, sure: float) -> None:
+        tr = self.tr
         old, now = tr.lang.now, tr.lang.heard(lang, sure, min(4.0, len(audio) / RATE))
         self.checks.result(bool(now) and lang == now and sure >= Language.SURE)
         if self.checks.need >= 16 and now in models.LIGHT:   # settled: 200 MB the next check can load again
@@ -617,6 +638,7 @@ class Hearing:
         tr = self.tr
         if tr.pace != "behind" or not self.said.qsize():
             tr._mark(pace="light" if playing(tr.signals) else "full")
+        self._answered()
         done = self.seg.feed(chunk)
         for clip, sure in done:
             tr._heard_at = time.time()

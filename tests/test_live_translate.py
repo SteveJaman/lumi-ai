@@ -373,3 +373,21 @@ def test_one_foreign_word_changes_nothing():
     lang = lt.Language("en")
     assert lang.phrase("ja", .99, 1.0) == "en" and lang.phrase("ja", .6, 5.0) == "en"
     assert lt.odd("Let's go to the すし place", "en", "en") and not lt.odd("Let's go to the sushi place", "en", "en")
+
+
+def test_the_words_do_not_wait_for_a_language_check(tr):
+    let = lt.threading.Event()
+    tr.lang = lt.Language("ja")
+    h, _ = _hearing(tr, None, type("W", (), {"tell": lambda s, a: (let.wait(5), ("en", .99))[1]})())
+    h.checks.add(np.zeros(8 * lt.RATE, dtype=np.float32))
+    began = lt.time.time()
+    h._check()
+    assert lt.time.time() - began < 1 and tr.lang.now == "ja"
+    let.set()
+    h.asking[0].join(5)
+    h._answered()
+    assert h.asking is None and tr.lang.now in ("ja", "en")
+    h.asking = (type("T", (), {"is_alive": lambda s: False})(), [(np.zeros(8 * lt.RATE, dtype=np.float32), "ko", .99)], "fr")
+    now = tr.lang.now
+    h._answered()                                            # asked while another language was on: an old answer
+    assert tr.lang.now == now and h.asking is None
