@@ -38,7 +38,8 @@ ranges differ), the two are mixed, and faster-whisper times the lyrics. The resu
 !karaoke add duet harmony stems <file>   all of it, and every part as a 24-bit WAV
 ```
 
-- Lines that come back count as the chorus. Without one there is no harmony.
+- Lines that come back count as the chorus. Without one there is no harmony, unless you run `scripts/sing_convert.py` yourself with
+  `--harmony --harmony-at 28.9-48` (seconds).
 - The stems all start at zero: drag them into FL Studio at bar 1 and they line up. They are in `<song> (Lumi voice) stems`.
 - Every song now follows the original singer's louds and softs, which the conversion used to flatten.
 - A duet converts the vocals twice and a harmony twice more, so it takes that much longer.

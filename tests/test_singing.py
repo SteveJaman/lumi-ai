@@ -207,3 +207,10 @@ def test_the_new_voice_gets_loud_and_soft_where_the_singer_did():
     level = lambda x, a: float(np.sqrt(np.mean(x[a * 44100:(a + 1) * 44100] ** 2)))      # noqa: E731
     assert level(out, 1) / level(out, 4) == pytest.approx(0.5, abs=0.06)
     assert np.abs(sing_convert.follow(flat, singer * 0)).max() < 1e-3                     # silence stays silent
+
+
+def test_you_can_say_where_the_harmony_sings():
+    assert sing_convert.stretches("28.9-48, 60-72") == [(28.9, 48.0), (60.0, 72.0)] and sing_convert.stretches("") == []
+    for bad in ("48-20", "abc", "5"):
+        with pytest.raises(ValueError):
+            sing_convert.stretches(bad)

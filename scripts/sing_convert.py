@@ -131,6 +131,18 @@ MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 
 
+def stretches(text: str):
+    """"28.9-48, 60-72" as [(28.9, 48.0), (60.0, 72.0)]: where the harmony sings when you say so yourself."""
+    out = []
+    for piece in filter(str.strip, text.split(",")):
+        a, _, b = piece.partition("-")
+        a, b = float(a), float(b)
+        if not 0 <= a < b:
+            raise ValueError(f"not a stretch of the song: {piece.strip()}")
+        out.append((a, b))
+    return out
+
+
 def key_of(chroma):
     """(tonic 0-11, "major" or "minor") that fits how much of each note there is."""
     import numpy as np
@@ -197,8 +209,9 @@ def mix(backing_path: str, original_path: str, converted_path: str, out_path: st
         one, two, both = spans
         second = fit(follow(librosa.load(second_path, sr=SR, mono=True)[0], original), n)
         together = 0.72                                      # two voices on one line are as loud as one
-        tracks["voice 1"] = pan(vocal * (gate(one, n) + together * gate(both, n)), -0.18)
-        tracks["voice 2"] = pan(second * (gate(two, n) + together * gate(both, n)), 0.18)
+        b = gate(both, n)
+        tracks["voice 1"] = pan(vocal * (gate(one, n) * (1 - b) + together * b), -0.18)
+        tracks["voice 2"] = pan(second * (gate(two, n) * (1 - b) + together * b), 0.18)
     else:
         tracks["voice"] = vocal[None, :]
     if harmony is not None:
@@ -250,6 +263,7 @@ def main() -> None:
     ap.add_argument("--whisper", default="small")
     ap.add_argument("--voice2", default="")
     ap.add_argument("--harmony", action="store_true")
+    ap.add_argument("--harmony-at", type=stretches, default=[], help="seconds, e.g. 28.9-48: for a song without a repeated line")
     ap.add_argument("--stems", default="")
     a = ap.parse_args()
     source, voice, work = (os.path.abspath(p) for p in (a.source, a.voice, a.work))
@@ -292,7 +306,7 @@ def main() -> None:
         spans = parts(sung, sf.info(vocals).duration)
         if not spans[1] and not spans[2]:
             second = ""
-    chorus = spans[2] if second else parts(sung, sung[-1][1] + 1.0)[2] if sung else []
+    chorus = a.harmony_at or (spans[2] if second else parts(sung, sung[-1][1] + 1.0)[2] if sung else [])
     if a.harmony and chorus:
         import librosa
         target = os.path.abspath(a.voice2) if second else voice
@@ -304,8 +318,7 @@ def main() -> None:
         print(f"key: {'C C# D Eb E F F# G Ab A Bb B'.split()[tonic]} {mode}", flush=True)
         harmony = weave(librosa.load(low, sr=SR, mono=True)[0], librosa.load(high, sr=SR, mono=True)[0],
                         third_plan(f0, voiced, 256 / 16000, tonic, mode))
-        if not second:
-            spans = chorus
+        spans = (spans[0], spans[1], chorus) if second else chorus
     elif a.harmony:
         print("no harmony: no line comes back, so there's no chorus to sing it on", flush=True)
 
