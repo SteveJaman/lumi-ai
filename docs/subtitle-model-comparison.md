@@ -1,9 +1,25 @@
 # Subtitle models: what was compared (v1.10.6)
 
-Measured on this PC (i7-10700K, 32 GB RAM, RTX 2080 Ti) on Google's FLEURS recordings (one read sentence a clip) and, for the
-finalists, on Japanese anime speech. Error is word error rate, or character error rate for Japanese, Chinese and Korean. Lower is better.
+Measured on this PC (i7-10700K, 32 GB RAM, RTX 2080 Ti) on Google's FLEURS recordings (one read sentence a clip). Error is word error rate, or character error rate for Japanese, Chinese and Korean. Lower is better.
 
-## Speech recognition
+## Old against new
+
+20 clips per language that were never used for choosing or tuning. Each clip was given whole to each model, with the language known to Nemotron.
+
+| Error, % | en | ja | vi | zh | ko | es | fr | de |
+|---|---|---|---|---|---|---|---|---|
+| v1.10.5: Whisper large-v3-turbo, graphics card | **3.1** | **4.8** | **10.4** | 10.8 | **3.2** | **3.0** | **6.1** | **3.4** |
+| v1.10.6: SenseVoice or Nemotron, processor | 5.8 | 9.1 | 16.4 | 10.1 | 7.1 | 6.4 | 12.0 | 13.0 |
+| The same, sentences without numbers: old | 2.6 | 5.4 | 10.6 | 13.0 | 2.7 | 1.5 | 5.5 | 3.4 |
+| The same, sentences without numbers: new | 5.1 | 6.3 | 12.3 | 12.0 | 4.9 | 3.2 | 10.0 | 9.7 |
+
+**The old model hears better in every language but Chinese.** What the new ones buy is the graphics card: v1.10.5 was refused during games and
+competed with Gemma for memory. So the old model stays, as **Hear more exactly**: with that on, it hears every finished line once more
+when the card has room. (v1.10.5 could show only Japanese and English; the other rows are what its speech model would have done.)
+
+## Choosing the models
+
+First round, on the clips used for tuning.
 
 | Model | en | ja | vi | zh | ko | es | fr | de | Speed¹ | Memory | Where |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -16,12 +32,12 @@ finalists, on Japanese anime speech. Error is word error rate, or character erro
 ¹ Seconds of work for one second of sound. Ten clips per language for Whisper turbo, 20 for SenseVoice, 5 to 8 for the others: enough to choose
 between models, not to rank them to a tenth of a percent. "–": not measured, or the model doesn't know the language.
 
-**Chosen: SenseVoice and Nemotron, one at a time.** SenseVoice is as good as v1.10.5's Whisper in Japanese and Chinese, a little worse in
-English and clearly worse in Korean, with under 1% of this PC's processor while somebody talks and no graphics card. It doesn't know
+**Chosen: SenseVoice and Nemotron, one at a time.** SenseVoice is the most exact model here that a processor runs easily, with under 1% of this PC's processor while somebody talks and no graphics card. It doesn't know
 Vietnamese or the European languages; Nemotron does, and it is a streaming model, so each piece of sound is computed once.
 
 **Rejected**
-- *Whisper turbo on the processor*: slower than the speech itself. On the graphics card it needs memory that Gemma 4 12B uses.
+- *Whisper turbo as the only model*: on the processor it is slower than the speech itself; on the graphics card it needs memory that Gemma 4 12B
+  and games use. Kept as an option.
 - *Whisper small on the processor*: twice the errors in Japanese and Vietnamese.
 - *Qwen3-ASR*: the best Vietnamese, but 2.4 GB of memory and nothing to read until the sentence is over.
 - *Parakeet v3*: European languages only.

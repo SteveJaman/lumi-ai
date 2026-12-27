@@ -254,7 +254,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     ok.type = 'submit';
     acts.append(ok, btn('Cancel', 'btn', () => d.close()));
     label.append(i, have);
-    f.append(label, el('p', 'hs-sub', 'Groups are filters above Latest and Live. Leave it empty for no group.'), acts);
+    f.append(label, el('p', 'hs-sub', 'Groups are filters above Videos and Live. Leave it empty for no group.'), acts);
     f.addEventListener('submit', (e) => { e.preventDefault(); d.close(); mark('group', { channel: cid, group: i.value }); });
     d.append(f);
     d.addEventListener('close', () => d.remove());
