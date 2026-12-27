@@ -74,9 +74,16 @@ Chat:
 REFLECTION_PROMPT = """Analyze the conversation excerpt below and extract key personal facts, preferences, or context about the user that would be useful to remember long-term.
 
 For each fact, output ONE JSON object on its own line with exactly these keys:
-  {"fact": "short statement of the fact", "importance": 0.0-1.0, "valence": "one-word emotion or null"}
+  {"said": "the user's own words that show it, copied exactly", "fact": "short statement of the fact", "importance": 0.0-1.0, "valence": "one-word emotion or null"}
+
+The user is <<USER>>. Lumi and Lux are two AI characters who also talk here. What Lumi or Lux likes, hates, thinks, does or guesses is theirs, NEVER the
+user's, also when the user asked them about it or didn't answer.
 
 HARD RULES — any fact violating these will be rejected:
+  - said MUST be copied from one of <<USER>>'s own lines. No line of theirs shows it: leave the fact out. A question to Lumi or
+    Lux ("what do you think of orange?") shows nothing about the user.
+  - One thing of Lumi's or Lux's may be kept: what they named, chose or promised for the user because the user asked. Say who:
+    {"said": "Lumi, pick a name for my boat", "fact": "Lumi named the user's boat Marble."}
   - fact MUST be a statement about the user's preferences, identity,
     relationships, projects, or context. NOT about the assistant.
   - fact MUST NOT contain URLs, domain names, file paths outside the
@@ -358,6 +365,28 @@ _SELF_ACTION = re.compile(_SELF_NAME + r"(?:has|likes|loves|hates|enjoys|wants|s
 _USER_TIE = re.compile(r"\b(?:the user|user's|users?|you|your|host)\b")
 
 
+_FIRST_PERSON = re.compile(r"\b(?:i|i'?m|i'?ve|i'?d|i'?ll|my|mine|me|myself|we|we'?re|we'?ve|our|ours|us)\b", re.I)
+_SISTERS_NAME = re.compile(r"\b(?:name(?:d| is|'s)|called|goes by)\s+(?:lumi|lux)\b", re.I)
+
+
+def _tells(line: str) -> str:
+    """What a line of yours says about you: everything but the questions that don't mention you. "What do you think of
+    orange, both of you?" is no sign of what you think of orange; "does my dog need a coat?" does tell of a dog."""
+    parts = re.findall(r"[^.!?\n]+[.!?]*", str(line or "").replace("\u2019", "'"))
+    return " ".join(p.strip() for p in parts if not p.rstrip().endswith("?") or _FIRST_PERSON.search(p))
+
+
+def _not_said(said: str, user_lines) -> str:
+    """Why the words a fact leans on don't carry it, or "". They have to be yours, and more than a question to a sister."""
+    flat = lambda t: " ".join(re.findall(r"[^\W_]+", str(t or "").lower().replace("\u2019", "").replace("'", "")))     # noqa: E731
+    want = flat(said)
+    line = next((l for l in user_lines or () if want and f" {want} " in f" {flat(l)} "), None)
+    if line is None:
+        return "not in the user's own words"
+    told = [flat(p) for p in re.findall(r"[^.!?\n]+", _tells(line))]
+    return "" if want in flat(_tells(line)) or any(p and p in want for p in told) else "only a question the user asked"
+
+
 def _self_echo(fact: str, own_lines, user_lines, relational: bool = False) -> str:
     """Why a reflected fact is her own words or about her own personality rather than the
     user, or "". A fact about her that's tied to the user ("Lumi promised the user a
@@ -374,13 +403,15 @@ def _self_echo(fact: str, own_lines, user_lines, relational: bool = False) -> st
         return ""
     if _SELF_TRAIT.search(lower) or (_SELF_ACTION.search(lower) and not _USER_TIE.search(lower)):
         return "about her or her sister, not the user"
+    if _SISTERS_NAME.search(lower) and not re.search(r"\b(?:cat|dog|pet|friend|character|bot|sister|brother|car|boat)\b", lower):
+        return "her own name, not the user's"
     words = _content_words(fact)
     if len(words) < 2 or not own_lines:
         return ""
     def share(line):
         return len(words & _content_words(line)) / len(words)
     own = max((share(l) for l in own_lines), default=0.0)
-    user = max((share(l) for l in user_lines or ()), default=0.0)
+    user = max((share(_tells(l)) for l in user_lines or ()), default=0.0)
     if own >= SELF_ECHO_OWN and user < SELF_ECHO_USER:
         return "only in her own lines"
     return ""
@@ -1214,7 +1245,7 @@ class Memory(Module):
                     if not chat_section:
                         continue
 
-                    prompt = REFLECTION_PROMPT.replace(
+                    prompt = REFLECTION_PROMPT.replace("<<USER>>", HOST.name).replace(
                         "<<CHAT_SECTION>>", chat_section
                     )
 
@@ -1321,7 +1352,8 @@ class Memory(Module):
 
             # Phase 9.8 — reject poisoned or unfit facts; v1.0.1 — and her own words
             reason = _is_poisoned_fact(fact)
-            self_reason = _self_echo(fact, own_lines, user_lines)
+            self_reason = _not_said(obj["said"], user_lines) if user_lines and "said" in obj else ""
+            self_reason = self_reason or _self_echo(fact, own_lines, user_lines)
             if self_reason or reason == "subject is the assistant, not the user":
                 _log_discarded(fact, self_reason or reason, persona)
                 reason = f"{DISCARD_TAG}: {self_reason or reason}"

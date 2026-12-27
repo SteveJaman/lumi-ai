@@ -1,0 +1,63 @@
+"""A fact about you needs your own words. What the sisters think isn't yours, also when you asked them about it."""
+
+import json
+import types
+
+import pytest
+
+from modules import memory as M
+
+YOU = ["Painted it! It's a bit too orange.", "what do you think of orange, both of you?", "Lux, are you still against naming things after food?",
+       "Lux, you can name it.", "does my dog Rex need a coat?", "yeah, jazz. What about you?"]
+HERS = ["I think it's way too loud. It's like your eyes are being yelled at.", "Obviously! Naming things after food is distracting.",
+        "The Red Fortress. It sounds way cooler than some basic birdhouse.", "Orange is a loud color."]
+
+
+@pytest.fixture()
+def mem(monkeypatch, tmp_path):
+    monkeypatch.setattr(M, "_CHROMA_PATH", str(tmp_path / "chroma.db"))
+    monkeypatch.setattr(M, "_MEMORY_INIT_PATH", str(tmp_path / "none.json"))
+    monkeypatch.setattr(M, "_log_discarded", lambda *a: None)
+    return M.Memory(types.SimpleNamespace(history=[], terminate=False), enabled=False)
+
+
+def _kept(mem, *facts):
+    mem._store_extracted_memories("\n".join(json.dumps(dict(zip(("said", "fact"), f))) for f in facts), persona="lux", own_lines=HERS, user_lines=YOU)
+    return set(mem.lux_collection.get()["documents"])
+
+
+def test_her_opinion_never_becomes_yours(mem):
+    assert _kept(mem, ("what do you think of orange, both of you?", "Dislikes the color orange because it is too loud."),
+                 ("Lux, are you still against naming things after food", "Dislikes naming things after food."),
+                 ("I think it's way too loud.", "Finds orange too loud."),
+                 ("Lux, you can name it.", "Name is Lux."),
+                 ("", "Likes neon colors.")) == set()
+
+
+def test_what_you_said_is_kept_also_when_a_question_tells_it(mem):
+    assert _kept(mem, ("Painted it! It's a bit too orange.", "Painted a birdhouse that came out too orange."),
+                 ("does my dog Rex need a coat?", "Has a dog named Rex."),
+                 ("yeah, jazz", "Likes jazz."),
+                 ("Yeah, jazz. What about you?", "Listens to jazz.")) == {
+        "Painted a birdhouse that came out too orange.", "Has a dog named Rex.", "Likes jazz.", "Listens to jazz."}
+
+
+@pytest.mark.parametrize("line,tells", [("what do you think of orange, both of you?", ""), ("Nice. What do you think?", "Nice."),
+                                        ("can you help me with my thesis?", "can you help me with my thesis?"), ("I\u2019m off. ok?", "I'm off."), ("", "")])
+def test_what_a_line_tells_about_you(line, tells):
+    assert M._tells(line) == tells
+
+
+def test_a_pet_may_have_a_sisters_name_but_you_dont():
+    assert M._self_echo("Name is Lux.", [], []) and M._self_echo("Goes by Lumi.", [], [])
+    assert not M._self_echo("Has a cat named Lux.", [], [])
+
+
+def test_without_a_quote_a_question_is_still_no_proof():
+    """The nightly diary's facts carry no quote; they go through the same words check."""
+    assert M._self_echo("Dislikes the loud color orange.", HERS, ["what do you think of the color orange?"])
+    assert not M._self_echo("Has a loud orange birdhouse.", HERS, ["my birdhouse is loud and orange"])
+
+
+def test_the_prompt_says_who_is_who():
+    assert "<<USER>>" in M.REFLECTION_PROMPT and '"said"' in M.REFLECTION_PROMPT
