@@ -328,3 +328,10 @@ def test_island_ui_messages(tmp_path, monkeypatch, hybrid):
     assert srv.out[2]["type"] == "hybrid_mode_update" and srv.out[2]["enabled"] is True
     assert srv.out[3]["type"] == "error"
     assert ("theme_update", {"theme": "cyberpunk"}) in hybrid
+
+
+def test_island_dropdown_lists_have_the_themes_own_solid_colours():
+    """Left alone, the system draws a list on white and as long as it likes: pale text on white, off the screen."""
+    css = open(os.path.join(ROOT, "island", "src", "island.css"), encoding="utf-8").read()
+    assert "html .island select option { background-color: var(--isl-pop); color: var(--text); }" in css
+    assert "::picker(select)" in css and "max-height: min(232px, 50vh)" in css

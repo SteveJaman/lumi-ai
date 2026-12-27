@@ -1355,6 +1355,24 @@ html .island .settings .brain-switch:checked::after { background: var(--teal); }
 html:root .island.open #settings { background: var(--isl-page); }
 html .island.open .today time { white-space: nowrap; min-width: 128px; }
 
+/* Dropdown lists. The system draws them on white, whatever the theme, and as long as they like: where the engine can
+   (base-select) they are ours, a short list that scrolls inside the Island; elsewhere at least the colours are solid. */
+html .island select option { background-color: var(--isl-pop); color: var(--text); }
+@supports (appearance: base-select) {
+  html .island select, html .island select::picker(select) { appearance: base-select; }
+  html .island select { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; box-sizing: border-box; }
+  html .island select selectedcontent, html .island select option { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html .island select::picker-icon { flex: none; margin-left: auto; color: var(--dim); }
+  html .island select::picker(select) {
+    box-sizing: border-box; width: max(anchor-size(width), 160px); max-width: calc(100vw - 32px); max-height: min(232px, 50vh); margin-top: 4px; padding: 4px;
+    overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--line-hi); border-radius: var(--isl-pop-r); background: var(--isl-pop); color: var(--text);
+  }
+  html .island select option { display: block; min-height: 0; padding: 7px 10px; border-radius: 8px; font: 13px/1.35 var(--ui); }
+  html .island select option::checkmark { display: none; }
+  html .island select option:is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--text) 10%, var(--isl-pop)); outline: none; }
+  html .island select option:checked { background-color: color-mix(in srgb, var(--teal) 22%, var(--isl-pop)); font-weight: 600; }
+}
+
 /* tasks, Quick Claude: nothing running means a sentence, not empty boxes */
 html .island.open :is(#app-tasks, #app-claude) .pipe-head > .label { display: none; }
 html .island.open :is(#app-tasks, #app-claude) .pipe-head { justify-content: flex-end; }

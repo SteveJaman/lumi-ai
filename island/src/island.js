@@ -1806,7 +1806,12 @@
       sel.dataset.k = opts;
       sel.textContent = '';
       if (!s.tasks.length) sel.append(new Option('No tasks yet', ''));
-      for (const x of s.tasks) sel.append(new Option(`#${x.id} [${DT_WORD[x.status] || x.status}] ${x.goal}`, String(x.id)));
+      for (const x of s.tasks) {
+        const goal = String(x.goal || '').replace(/\s+/g, ' ').trim();       // a pasted brief is one short line here
+        const o = new Option(`${goal.length > 44 ? `${goal.slice(0, 43).trimEnd()}…` : goal} (${DT_WORD[x.status] || x.status})`, String(x.id));
+        o.title = goal.slice(0, 400);
+        sel.append(o);
+      }
     }
     if (t) sel.value = String(t.id);
     const mine = dtMine();
