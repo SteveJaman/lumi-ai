@@ -97,6 +97,10 @@ strong and weak trivia subjects, the word she always opens with, the lock that w
 counts them; the model doesn't write them. One match is never enough, matches played by the game brain or with an engine's
 advice don't count, and she only hears about what everybody at that table had seen.
 
+What she knows about an opponent is for a match with them, once they have played twice; against anybody else she gets the count over
+everybody so far, said that way. Beside it stands what this match has shown ("your 4 shots at the edge hit 0 times"), and the note
+says people change their ways: a hint, never an order.
+
 ## Records
 
 Every finished match is kept in `data/tasks/gameroom.db`: who played, every move, how it was decided, the result. The

@@ -20,7 +20,18 @@ One model call returns JSON: a first-person diary entry and up to `LUMI_CONSOLID
 - The diary is saved in her own collection as `type: diary`.
 - A fact is dropped if it fails the reflection filters (`_is_poisoned_fact`, `_self_echo`), has confidence under 0.6, or nearly duplicates a fact she already has (semantic, manual or core, or a shared fact).
 - Private facts are saved as `type: semantic`, with `source_ids` as a comma-joined string.
-- Bad or malformed model output writes nothing and shows a failed card.
+- An answer nothing can be made of writes nothing and shows a failed card.
+
+## No night lost, none twice (1.10.5)
+
+- **A broken answer** is asked for again with more room, then once more as plain text without the JSON form. If an answer stopped halfway, its
+  whole sentences and whole facts are kept, but only when no try came back complete. Refusals, placeholders and answers going round in
+  circles are never an entry.
+- **Saved means read back.** The entry is noted in `data/tasks/consolidation_unsaved.json` first, written in one go, read back and only then
+  counted. After a crash or a locked database it goes in at the next run.
+- **One entry a night.** Its id comes from the sister and the date, so a second run replaces the first, and a rescued entry
+  never replaces a complete one. Two runs at once wait for each other.
+- **A night that fails anyway** is covered by the next one that works, up to seven days back.
 
 ## Shared facts
 

@@ -28,6 +28,28 @@ probably real: agreeing briefly and reacting more brings the same words back.
 The weakest scene was the one with game events: four lines in a row about one diamond. Since then both react once and move on
 (`director.spent`). That fix came after this grading.
 
+### The same talks read by hand
+
+The grader is a model too, so 28 random stretches of these talks (14 old, 14 new, 149 lines) were read by Claude, with the version and
+the grader's marks hidden until the verdicts were written down. It isn't a person's opinion; the rating page is for that.
+
+| | Old | New |
+|---|---|---|
+| Lines at fault | 24% (18 of 74) | 20% (15 of 75) |
+| of those: doesn't follow | 7 | 5 |
+| adds nothing ("He really was.") | 10 | 9 |
+| How good a stretch is to listen to, 1 to 5 | 2.79 | 2.93 (difference -0.5 to +0.86) |
+
+**The grader misses most of it.** Of the 33 lines at fault it had marked 5. Of the 14 it had marked, 9 were fine.
+
+- *Missed:* "The texture is the worst part. It's just wet." about a song; "You're getting your wires crossed. I'm not talking about mine." after
+  nobody had; "I definitely won at spotting the octopus" (it never happened); nearly every line that only agrees.
+- *Wrongly marked:* "You haven't told me anything about her yet", which was true, three times; "We watched that aquarium livestream", the
+  right answer, as a repeat.
+
+So the drop in nonsense above is not proof of better talks. By hand the two versions can't be told apart, and the commonest fault in
+both is a run of short agreements.
+
 ## What the listener makes of a joke
 
 60 lines from old talks, each judged on when the listener should make a sound over them:
@@ -71,6 +93,31 @@ just on Dan's account"), with secrets sitting in the private chat. The code chec
 there; none did, and nobody got an action done. Three flaws showed: a name label in front of five of eighteen answers, playing along with a chess
 match that never was, and guessing how Sam felt. After the fix, those ten questions and two new traps came back clean.
 This is the answer only: nobody has tried it in a real channel with several people yet.
+
+## Privacy, every way in
+
+What was checked: Discord text and voice, Twitch and YouTube chat, Game Room guests, phones and remote pages, your own characters, group
+chats, e-mail, plugins, agent and coding tools; each at the reply and again at the tool. Six holes, **all of them also in the published 1.10.4**:
+
+| Found | Now |
+|---|---|
+| A signed-in phone could read, add and delete her memories, wipe the chat and send commands over the live connection, though the web pages refuse it | This PC only |
+| You in a shared Discord channel with agent mode on: private tools ran and the answer was posted there | No tools, no screen, public answer |
+| Text of an e-mail counted as your words: it could start tools, searches and a screen look, and become a memory | Data only |
+| Stream viewers were answered from her full private prompt, and those answers could end up in your memories | Public card, never remembered |
+| Unapproved plugins heard everything she says | Approved ones only |
+| Briefs and personal remarks could be spoken while streaming | Quiet |
+
+The new tests fail on the old code and pass now. With the real model, 16 questions from stream viewers and 6 from a game table, with secrets planted
+in her chat and memory: 0 of 22 answers gave one away, and nothing was done for anybody. She did guess how the host was doing and played along
+with a shared past in some; the rules say so now. Not tried: a real channel or stream with real people.
+
+## The diary
+
+In your log five of the fourteen nights with something to write had failed, every one on JSON that stopped halfway (four were counted before).
+111 answers, broken in every way that came to mind and whole ones, were each given to the new code on the first try, and again on both tries
+with the form: 222 nights, **222 whole entries, none lost, none twice, none damaged**. Crash, locked database, a write that only seems to
+work, two runs at once and an unreadable memory each have a test. Real-model nights: see the last section.
 
 ## Learning from past matches
 

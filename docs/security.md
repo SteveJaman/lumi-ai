@@ -209,6 +209,29 @@ Since 1.2, nothing is written to either without your approval (`modules/shared_m
 - **Third-party code.** The singing tools (Seed-VC, GPL-3.0, archived; Demucs) are installed by you,
   run in their own environment and aren't part of this repository.
 
+## Whose words are these (1.10.5)
+
+Every message in the history says who wrote it, and two places check it: where a reply is made and again where a tool runs.
+
+| Way in | Counts as you | Can reach |
+|---|---|---|
+| Pages on this PC | Yes | Everything, behind the usual approval cards |
+| Signed-in phone or remote page | Yes | The allowed web routes and chat. The older live-connection commands (memories, wipe history, switches, new topic) answer this PC only |
+| Discord text and voice from others | No | One answer from her public card: no memories, chats, files, screen, tools |
+| You on Discord with others listening | Yes | Talk only; nothing private is read out and no tool runs |
+| Twitch and YouTube viewers | No | One short answer from a public card; never the prompter |
+| Game Room guests | No | Their own table, by key; nothing goes to chat or memory |
+| E-mail text you ask her about | No | An answer about it: no tool, search, screen or memory comes out of what it says |
+| Plugins and apps (SDK) | No | Their own actions; they hear her lines only once approved |
+
+`company.NOT_YOURS` lists the sources, `company.no_tools(entry)` is checked in `Prompter._run_tool_checked`, `company.may_look(entry)` before
+a screen look, `company.audience()` before anything personal is said while a stream runs or a channel listens. What others say is
+left out of memory reflection, recall queries, session notes and the rhythm line. `tests/test_privacy_audit.py` holds 99 cases.
+
+What this doesn't cover: every web login counts as you, so give nobody one (accounts are made on this PC only). A web page or
+file an agent reads can still try to steer that run; the approval cards and the private-file rules hold it. A signed-in phone can ask
+for a look at the screen, which asks first.
+
 ## Operating safely
 
 - **Keep agent mode off** when Lumi is reading material you do not

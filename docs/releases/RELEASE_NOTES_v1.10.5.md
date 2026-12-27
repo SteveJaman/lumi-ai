@@ -28,6 +28,17 @@ It uses the same models as 1.10.4, so there is nothing new to download.
 
 - They learn from their own past matches, counted by the game: where you like to hide your ships, which trivia they're bad at.
 
+## Live subtitles while you watch
+
+- **Subtitles** under any video on the YouTube, Twitch and Holodex pages turns live English subtitles on or off while it plays, and
+  Lumi remembers it for the next livestream. They stay with the video when it shrinks to the corner.
+- **Large** fills the window with the video and bigger subtitles.
+- English streams get subtitles too, not only Japanese ones.
+
+## The Island
+
+- The Claude tab is now **Assistants**: Claude, Codex, and room for more.
+
 ## Singing
 
 - Duets, a second voice in the chorus, and every part as a file for FL Studio ([how](../karaoke.md)). Songs follow the original singer's
@@ -35,7 +46,10 @@ It uses the same models as 1.10.4, so there is nothing new to download.
 
 ## Fixed
 
-- The nightly diary was lost on some nights because the answer couldn't be read (4 of 13).
+- **Privacy:** a signed-in phone could read and delete her memories, words from an e-mail or a stream could start tools or become memories,
+  and agent mode could answer into a shared Discord channel. All closed ([the whole list](../natural-presence-evaluation.md)).
+- The nightly diary was lost on about a third of the nights. Now a broken answer is asked for again or rescued, and the next night makes up
+  for one that fails anyway.
 - Seven places that should have kept quiet while you talk never knew you were talking.
 
 ## Good to know
