@@ -32,7 +32,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from modules import persona_registry as _reg
-from modules import conversation, director, perception, provenance, reply_check, room_manager, shadow
+from modules import company, conversation, director, perception, provenance, reply_check, room_manager, shadow
 
 # Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
 NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
@@ -232,6 +232,8 @@ def attributed(history: List[Dict[str, Any]]) -> List[Dict[str, str]]:
         if not by or m.get("hidden") or not isinstance(text, str) or m.get("source") in _SKIP_SOURCES:
             continue
         text = re.sub(r"^\[(?:Shadow Lumi|Lux)\]\s*", "", text).strip()
+        if m.get("role") == "user" and m.get("guest") and m.get("by"):        # somebody else on Discord, not you
+            by, text = str(m["by"]), re.sub(rf"^{re.escape(str(m['by']))}:\s*", "", text)
         if text:
             out.append({"by": by, "to": said_to(m), "text": text})
     return out
@@ -352,7 +354,11 @@ def clean(text: str, speaker: str, host: str, turn: str = "") -> str:
     who = "|".join(others)            # a line written for someone else: "\nLux:" or "[Lux]:" anywhere
     t = re.split(rf"(?:^|\n)\s*\**(?:{who})\**\s*:|\[(?:{who})\]\s*:", t, flags=re.I)[0]
     t = re.sub(r"\s*(?<![\s\d])\s*[—–]\s*(?=[^\s\d.!?,…\"])", ", ", t)       # spoken, a dash is a comma; and it's a habit of the model's
-    t = _drop_actions(_brackets(" ".join(t.split()))).strip('"“” ').lstrip(":;, ")
+    t = _drop_actions(_brackets(" ".join(t.split()))).strip().lstrip(":;, ")
+    if len(t) > 1 and t[0] in '"“' and t[-1] in '"”' and not re.search(r'["“”]', t[1:-1]):
+        t = t[1:-1].strip()                           # the whole line in quotation marks; "Almost" is a messy word keeps its own
+    if len(re.findall(r'["“”]', t)) % 2:              # one without its partner, at either end
+        t = t.strip('"“” ')
     t = re.sub(r"^((?:\[[^\]]{1,40}\]\s*)+)[:;,]+\s*", r"\1 ", t).replace("]  ", "] ")      # "[calm]: It was" -> "[calm] It was"
     if turn == room_manager.BACKCHANNEL:
         return " ".join(t.split()[:max_words]).rstrip(",;:")
@@ -456,7 +462,7 @@ def _recall(speaker: str, signals, history: list, wanted: bool) -> str:
     """Her own memories, when they can matter: you just spoke, or she wants to bring something up.
     Not for every line of banter, where they'd only get in the way."""
     mem = getattr(signals, "memory", None)
-    if mem is None or not hasattr(mem, "recall_block"):
+    if mem is None or not hasattr(mem, "recall_block") or company.others_in_voice(signals):
         return ""
     if not wanted and not any(m.get("role") == "user" for m in history[-3:]):
         return ""
@@ -474,7 +480,7 @@ _ABOUT_PAST = re.compile(r"(?<!in )\b(backstory|lore|your (?:past|history|origin
 def _known(speaker: str, signals, history: list) -> str:
     """Her memories for the short prompt. It tells her this is all she knows, so they have to be there on every
     line; looked up again only when you've spoken or the subject changed, which also keeps her prompt the same."""
-    key = (_users(signals), director.SCENE.topic)
+    key = (_users(signals), director.SCENE.topic, bool(company.others_in_voice(signals)))
     if _facts.get(speaker, (None,))[0] != key:
         _facts[speaker] = (key, _recall(speaker, signals, history, True))
     return _facts[speaker][1]
@@ -513,7 +519,8 @@ def _move_note(speaker: str, instruction: str, move, host: str) -> str:
 def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: str, move=None, heard_only=None) -> list:
     """The short prompt and the conversation as real turns (modules/conversation.py)."""
     host, me, other = _host(), NAMES[speaker], NAMES[_other(speaker)]
-    history = list(reply_check.readable(list(signals.history)))
+    others = company.others_in_voice(signals)          # they hear every line: only what was said there, and nothing about you
+    history = list(reply_check.readable(company.shared(signals, list(signals.history))))
     if heard_only and history:
         history[-1] = {**history[-1], "content": " ".join(heard_only) + " (you cut her off here)"}
     card = conversation.lumi_card(host) if speaker == "lumi" else shadow.persona_prompt(host, plain=True)
@@ -524,7 +531,9 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         extra.append(_reg.persona_transform(speaker, "pre_prompt", {"host": host, "system": "", "want_lore": True}).get("lore_block") or "")
     if director.SCENE.done:
         extra.append("Already talked about, and done with: " + " / ".join(director.SCENE.done[-8:]))
-    seen = perception.FIELD.prompt_block(_reg.persona_of(speaker))
+    seen = "" if others else perception.FIELD.prompt_block(_reg.persona_of(speaker))
+    if others:
+        extra.append(f"You're in a Discord voice channel and {', '.join(others[:8])} can hear every word. Nothing about {host}'s private life.")
     if seen:
         extra.append(conversation.in_their_hands(seen, host))
     lines = [{"by": _name(a["by"], host), "text": a["text"][:600]} for a in attributed(history)]
@@ -601,14 +610,15 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str, m
     if conversation.plain(model):
         return _plain_messages(speaker, signals, instruction, turn, target, move, heard_only)
     host = _host()
-    history = list(reply_check.readable(list(signals.history)))
+    others = company.others_in_voice(signals)
+    history = list(reply_check.readable(company.shared(signals, list(signals.history))))
     if heard_only and history:
         history[-1] = {**history[-1], "content": " ".join(heard_only) + " (you cut her off here)"}
     block = _recall(speaker, signals, history, bool(move is not None and move.recall))
     system = _reg.persona_transform(speaker, "pre_prompt",
                                     {"host": host, "system": persona(speaker, host), "memory_block": block})["system"]
     from modules import autonomy                    # how she feels about her sister (Milestone 4)
-    for extra in (autonomy.prompt_lines(speaker), perception.FIELD.prompt_block(_reg.persona_of(speaker)),
+    for extra in (autonomy.prompt_lines(speaker), "" if others else perception.FIELD.prompt_block(_reg.persona_of(speaker)),
                   _scene_lines(speaker), room_manager.target_line(target) if target else ""):
         if extra:
             system += "\n\n" + extra
@@ -1194,6 +1204,7 @@ def _speak(signals, speaker: str, line: str, delivery=None, beat=None, cut_in: b
         return
     voice = shadow.voice_id() if _reg.by_speaker(speaker).voice == "shadow" else ""
     for s in _split(line) or [line]:
+        company.say_there(signals, s)               # made from what everyone in the channel heard (_plain_messages)
         part = delivery.add(s) if delivery is not None else 0
         q.put(shadow.voice_line(s, voice, speaker, delivery, part, beat, cut_in))
         beat, cut_in = None, False
@@ -1515,7 +1526,7 @@ def _converse_turns(signals, model, turns, ticket, epoch, users, chat_fn, banter
             cut = _cut_point(signals, move, previous)
             seen = perception.FIELD.version
             if previous is not None and cut is None:
-                _react(signals, speaker, previous)
+                _react(signals, speaker, previous, model if chat_fn is None else "")
 
             if turn == room_manager.MONOLOGUE:                 # streams, so it needs the floor first
                 if not _floor(signals, move, previous, None, alive, room, holder):
@@ -1609,14 +1620,20 @@ def _floor(signals, move, previous, cut, alive, room, holder) -> bool:
 
 
 # ---- a sound over her sister's line ----
-REACTIONS = {"lumi": {"laugh": ("[chuckling] heh.",), "no": ("[sighing] hm.",), "yes": ("mm.", "mhm.")},
-             "shadow": {"laugh": ("[laughing] ha!", "pfft."), "no": ("hey!", "[groaning] ugh."), "yes": ("mhm.", "oh?")}}
-REACT_CHANCE = {"lumi": 0.2, "shadow": 0.32}
+REACTIONS = {"lumi": {"laugh": ("[chuckling] heh.", "[laughing] haha.", "[chuckling] pfft."), "no": ("[sighing] hm.", "excuse me?", "[sarcastic] wow."),
+                      "soft": ("[soft tone] mm.",), "yes": ("mm.", "mhm.")},
+             "shadow": {"laugh": ("[laughing] ha!", "pfft.", "[laughing] hahaha!"), "no": ("hey!", "[groaning] ugh.", "[gasping] rude."),
+                        "soft": ("[soft tone] yeah.",), "yes": ("mhm.", "oh?")}}
+REACT_CHANCE = {"lumi": 0.3, "shadow": 0.45}        # how often she's moved to anything at all; most lines then still get nothing
+_YES_CHANCE = 0.35                                  # an "mm" to an ordinary line
+_last_sound: Dict[str, str] = {}
 
 
-def _react(signals, listener: str, delivery) -> bool:
+def _react(signals, listener: str, delivery, model: str = "", chat_fn: Optional[Callable] = None) -> bool:
     """While the other one is mid-line, the listener may let out a sound: a laugh, a groan, an "mm".
-    Mixed over the line, never in the chat, and only when there's enough line left to hear it over."""
+    Mixed over the line, never in the chat, and only when there's enough line left to hear it over.
+    A model that can hold a conversation is asked how she takes the line, so she laughs at what is funny
+    (it used to be any line with an exclamation mark)."""
     if not _voice_on(signals) or delivery is None or delivery.done() or director.SCENE.gentle() or \
             len(" ".join(delivery.parts).split()) < 9:
         return False
@@ -1627,10 +1644,33 @@ def _react(signals, listener: str, delivery) -> bool:
         return False
     text = delivery.entry.get("content") or ""
     aimed = room_manager.aims_at(text, room_manager.ROOM.last_target, listener)
-    kind = "no" if aimed and room_manager.hostility(text) >= 0.5 else "laugh" if "!" in text or aimed else "yes"
-    sound = random.choice(REACTIONS[listener][kind])
+    if model and conversation.plain(model):
+        before = next((t for sp, t in reversed(list(director.SCENE.recent)[:-1])), "")
+        kind = _taken(text, before, listener, model, chat_fn)
+        if not kind or kind == "yes" and random.random() >= _YES_CHANCE:
+            return False
+    else:
+        kind = "no" if aimed and room_manager.hostility(text) >= 0.5 else "laugh" if "!" in text or aimed else "yes"
+    sounds = [x for x in REACTIONS[listener][kind] if x != _last_sound.get(listener)] or list(REACTIONS[listener][kind])
+    sound = _last_sound[listener] = random.choice(sounds)
     threading.Thread(target=_overlay, args=(signals, sound, listener, delivery), name="duo-react", daemon=True).start()
     return True
+
+
+def _taken(text: str, before: str, listener: str, model: str, chat_fn: Optional[Callable] = None) -> str:
+    """How the listener takes her sister's line: "laugh", "no" (it's a dig at her), "soft" (it's serious), "yes" (plain
+    talk) or "" when it couldn't be told. One letter, about 0.2 s, while the line is being spoken."""
+    try:
+        if chat_fn is None:
+            from modules.llm_providers import chat_sync as chat_fn
+        ask = conversation.TAKEN.format(speaker=NAMES[_other(listener)], listener=NAMES[listener],
+                                        text=conversation.quoted(text), before=conversation.quoted(before))
+        got = getattr(chat_fn(model, [{"role": "user", "content": ask}], think=False, keep_alive="5m",
+                              options={**conversation.options(), "temperature": 0.0, "num_predict": 3}), "content", "") or ""
+        return {"J": "laugh", "T": "no", "S": "soft", "P": "yes"}.get(got.strip()[:1].upper(), "")
+    except Exception as e:
+        print(f"\033[90m[Duo] couldn't tell how she took that: {type(e).__name__}\033[0m")
+        return ""
 
 
 def _overlay(signals, sound: str, listener: str, delivery=None) -> None:

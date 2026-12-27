@@ -15,7 +15,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from modules.gameroom import core, mind, settings, store
+from modules.gameroom import core, lessons, mind, settings, store
 from modules.gameroom.core import Illegal
 
 SISTERS = ("lumi", "lux")
@@ -223,7 +223,7 @@ class Match:
                 return
             self.status = "playing"
             self._run_clock(True)
-            self.facts = {p: store.facts(p, self.game.id, limit=2) for p in SISTERS if self.seat_of(p) is not None}
+            self.facts = {p: store.facts(p, self.game.id, limit=2) + lessons.of(p, self.game.id) for p in SISTERS if self.seat_of(p) is not None}
             self.save()
             self.changed()
             self._thread()

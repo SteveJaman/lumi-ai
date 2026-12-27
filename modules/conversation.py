@@ -101,6 +101,19 @@ ONE = "One short, casual sentence this time, the way you'd say it out loud."
 LONG_LATELY = 14                    # words a line, on average, before she's asked for a short one (24 before: they talked like letters)
 
 
+TAKEN = """{speaker} says to her sister {listener}: "{text}"
+(just before: "{before}")
+
+How does {listener} take it? J: it's a joke or a funny picture and she laughs. T: it's a dig at {listener} herself. S: serious, sad or caring, no joking. P: plain talk.
+
+Answer with the letter only."""
+
+
+def quoted(text: str, limit: int = 400) -> str:
+    """A line inside quotation marks in one of these questions, without its voice tags."""
+    return " ".join(re.sub(r"\[[^\]]{1,40}\]", " ", str(text or "")).split())[:limit].replace('"', "'")
+
+
 def options() -> Dict[str, Any]:
     """Sampling for a Duo line, at chat's own context size: another size would make Ollama load the model again."""
     import constants
@@ -444,7 +457,7 @@ HERE = ("{host} is asking about something from this chat. Everything {host} said
 def _yours(history: List[Dict[str, Any]], host: str, sisters: tuple) -> List[str]:
     """What you said in this chat, without the sisters' lines or anybody else's (Discord, a hand-off from Claude)."""
     return [x[:300] for m in history if m.get("role") == "user" and isinstance(m.get("content"), str)
-            and not (m.get("source") or m.get("via") or m.get("from_host") is False or str(m.get("speaker") or host).lower() != host.lower())
+            and not (m.get("guest") or m.get("source") or m.get("via") or m.get("from_host") is False or str(m.get("speaker") or host).lower() != host.lower())
             and not re.match(rf"(?:{'|'.join(map(re.escape, sisters))}): |\[Sent by|(?!{re.escape(host)}: )[A-Z][\w.' -]{{0,30}}: ", _FULL.sub(r"\1: ", m["content"]))
             for x in (" ".join(re.sub(rf"^{re.escape(host)}: ", "", m["content"]).split()),) if x]
 

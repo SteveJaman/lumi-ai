@@ -767,6 +767,9 @@ class OllamaClient(LLMClient):
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
         limits = options
+        if options and "format" in options:         # a JSON schema (or "json"): Ollama only lets the model write that
+            options = dict(options)
+            payload["format"] = options.pop("format")
         if think and (options or {}).get("num_predict", -1) > 0:
             # Ollama counts the thinking against num_predict, so a short reply limit used to end in the middle
             # of a thought and leave no answer at all. The limit is for the answer; thinking gets its own room.

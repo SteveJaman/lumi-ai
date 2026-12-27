@@ -597,6 +597,8 @@ SPEAK_RISE_TAU_S = 0.25     # idle -> speaking blend time constant
 SPEAK_FALL_TAU_S = 0.6      # speaking -> idle: a slower settle back into the sway
 SLEEP_AFTER_IDLE_S = 120.0  # quiet this long: she dozes (slower sway, lower head)
 SPEAK_SWAY_DAMP = 0.6       # sway kept while fully speaking: 1 - 0.6 = 40%
+LISTEN_TILT, LISTEN_NOD = 3.0, 3.5     # degrees, while you talk to her
+SISTER_TURN, SISTER_GAZE = 7.0, 0.45    # towards her sister while she talks: Lumi stands left, Lux right (LUMI_SISTER_SIDE=swap)
 SPEAK_EYE_CONTACT = 0.5     # how far eye glances shrink toward the camera while speaking
 FOLLOW_SPEECH_NOD = 3.0     # degrees of head pitch per unit mouth opening ("Follow speech")
 
@@ -1492,6 +1494,8 @@ class VtubeStudio(Module):
             return "camera"
         if speaking:
             return "speaking"
+        if getattr(self, "_attending", ""):
+            return self._attending                   # you, or her sister, is talking
         if reading:
             return "reading"
         if pose == "thinking":
@@ -1524,6 +1528,19 @@ class VtubeStudio(Module):
                 or getattr(self.signals, "duo_thinking", False)
                 or getattr(self.signals, "AI_tool", False))
 
+        # ---- who else is talking ----
+        attending = ""
+        if not speaking:
+            if getattr(self.signals, "human_speaking", False):
+                attending = "listening"
+            elif getattr(self.signals, "AI_speaking", False) and \
+                    avatar_of_speaker(getattr(self.signals, "speaking_as", "") or "lumi") != getattr(self, "persona", "lumi"):
+                attending = "sister"
+        self._attending = attending
+        self._listen_w = vm.approach(getattr(self, "_listen_w", 0.0), float(attending == "listening"), dt, 0.3)
+        self._sister_w = vm.approach(getattr(self, "_sister_w", 0.0), float(attending == "sister"), dt, 0.4)
+        busy = busy or bool(attending)               # she doesn't doze off while somebody talks to her
+
         # ---- idle / sleepy ----
         if busy:
             self._last_interaction_time = now
@@ -1555,12 +1572,24 @@ class VtubeStudio(Module):
         hy += pa["head_y"]
         hz += pb.head_z + pa["head_z"]
 
+        # Listening: her head tips a little and nods now and then; to her sister it turns.
+        side = -1.0 if getattr(self, "persona", "lumi") == "lux" else 1.0
+        if os.environ.get("LUMI_SISTER_SIDE", "") == "swap":
+            side = -side
+        lw, sw = self._listen_w, self._sister_w
+        if lw > 0.01 or sw > 0.01:
+            nod = max(0.0, math.sin(t * math.tau / 3.7)) ** 12
+            hx = hx * (1.0 - 0.35 * lw) + SISTER_TURN * side * sw
+            hy -= LISTEN_NOD * nod * lw
+            hz += LISTEN_TILT * side * lw
+
         # ---- eyes ----
         blink = self._blink.value(t, rate=1.0 + 0.4 * max(0.0, arousal) + (0.15 if speaking else 0.0),
                                   sleepy=sleepy)
         eye_open = vm.eye_aperture(pb.eye_open, em["eye_open"], pa["eye_open"], blink)
         gaze_mode = self._gaze_mode(pose, reading, speaking)
         gx, gy = self._gaze.value(t, gaze_mode, lively=arousal > 0.45)
+        gx = max(-1.0, min(1.0, gx + SISTER_GAZE * side * sw * (0.15 if self._gaze._glancing and gaze_mode == "sister" else 1.0)))
         if gaze_mode in ("idle", "attentive"):       # side-eye only when nothing holds her gaze
             gx = max(-1.0, min(1.0, gx + pa["gaze_x"]))
         if profile and w > 0.0:                  # eye contact: glances shrink toward the camera

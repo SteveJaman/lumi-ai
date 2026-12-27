@@ -19,6 +19,7 @@ from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
 from modules import voices
 from modules import heard
+from modules import delivery as how_said
 
 # Load environment variables from .env file
 load_dotenv()
@@ -197,6 +198,7 @@ class StreamingAudio:
         self.error = None
         self.started = started or time.time()       # when the line was asked for
         self.first_byte_at = None
+        self.shaper = None                          # tempo and loudness for her mood (modules/delivery.py)
 
     def pump(self):
         try:
@@ -207,12 +209,14 @@ class StreamingAudio:
                     with self.cond:
                         if self.first_byte_at is None:
                             self.first_byte_at = time.time()
-                        self.buf.extend(piece)
+                        self.buf.extend(piece if self.shaper is None else self.shaper.feed(piece))
                         self.cond.notify_all()
         except Exception as e:
             self.error = e
         finally:
             with self.cond:
+                if self.shaper is not None and not self.cancelled:
+                    self.buf.extend(self.shaper.flush())
                 self.done = True
                 self.cond.notify_all()
             try:
@@ -456,6 +460,9 @@ class TTS:
             print(f"\033[93mTTS: streaming request failed ({e}); fetching the whole clip\033[0m")
             return None
         stream = StreamingAudio(response, rate, started=asked)
+        tempo, db = how_said.shape_for(message, getattr(message, "speaker", "") or "lumi", self.signals)
+        if (tempo, db) != (1.0, 0.0):
+            stream.shaper = how_said.Shaper(rate, tempo, db)
         with self._streams_lock:
             self._streams.add(stream)
         return stream
@@ -632,6 +639,9 @@ class TTS:
         # PC + Discord: while you're in her voice channel she speaks only there (no echo).
         from modules import audio_route
         route = audio_route.speech_route(self.audio_mode, self.signals)
+        from modules import company
+        if route != "local" and not company.may_hear(self.signals, message):
+            route = "local"                          # others are in the channel, and this wasn't said to them
 
         if not backchannel:
             # Discord Routing
@@ -1232,6 +1242,8 @@ class TTS:
                                 audio_bytes = None          # already queued and playing
                             else:
                                 audio_bytes = self.fetch_audio(message)
+                                if audio_bytes:
+                                    audio_bytes = how_said.shape_wav(audio_bytes, *how_said.shape_for(message, speaker or "lumi", self.signals))
                         finally:
                             self._fetching = False
                             if not audio_bytes:

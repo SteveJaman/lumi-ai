@@ -563,3 +563,35 @@ def test_a_retry_redoes_only_the_sister_that_failed(mem, monkeypatch):
     job._run(mem, NOW + datetime.timedelta(hours=1, minutes=1))
     assert calls == ["lux"]                                              # Lumi's diary isn't written twice
     assert MC.load_state().get("last_run_date") == "2026-12-17", MC.load_state()
+
+
+def test_a_broken_answer_is_asked_for_again_with_more_room(monkeypatch):
+    """Four of thirteen nights were lost to JSON that stopped halfway."""
+    import types
+    asked = []
+
+    def model(name, messages, **kw):
+        asked.append(kw["options"])
+        return types.SimpleNamespace(content='{"diary": "Today we' if len(asked) == 1 else '{"diary": "Today.", "facts": []}')
+    monkeypatch.setattr(MC, "chat_sync", model)
+    g = {"note_lines": ["[m1] x"], "rel_lines": [], "chat": ""}
+    assert MC.parse_answer(MC._call_model("lumi", g))["diary"] == "Today."
+    assert len(asked) == 2 and asked[1]["num_predict"] > asked[0]["num_predict"]
+    assert asked[0]["format"]["required"] == ["diary", "facts"]
+
+
+def test_the_schema_travels_as_ollamas_format_not_as_an_option(monkeypatch):
+    from modules import llm_providers as L
+    sent = {}
+
+    class R:
+        status_code = 200
+        text = ""
+
+        def raise_for_status(self): pass
+        def json(self): return {"message": {"content": "{}"}}
+    monkeypatch.setattr(L.requests, "post", lambda url, json=None, timeout=None: sent.update(json) or R())
+    c = L.OllamaClient.__new__(L.OllamaClient)
+    c.base_url, c.timeout, c._caps_cache = "http://x", 5, {}
+    c.chat([{"role": "user", "content": "hi"}], options={"temperature": 0, "format": {"type": "object"}}, model="m")
+    assert sent["format"] == {"type": "object"} and "format" not in sent["options"]

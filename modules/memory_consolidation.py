@@ -56,6 +56,15 @@ LOG_MAX_BYTES = 512 * 1024
 CARD_TOOL = "memory_consolidation"
 DEFAULT_PERSONAS = ("lumi", "lux")
 
+ANSWER_FORMAT = {
+    "type": "object", "required": ["diary", "facts"],
+    "properties": {
+        "diary": {"type": "string"},
+        "facts": {"type": "array", "maxItems": 12, "items": {
+            "type": "object", "required": ["text", "confidence", "scope", "source_ids"],
+            "properties": {"text": {"type": "string"}, "confidence": {"type": "number"},
+                           "scope": {"type": "string", "enum": ["private", "shared"]},
+                           "source_ids": {"type": "array", "maxItems": 8, "items": {"type": "string"}}}}}}}
 PROMPT = """You are {name}, going to sleep. Below is what happened in the last {hours} hours: your own
 memory notes, things that happened between you and your sister, and lines from the chat. Write
 (1) a short diary entry in the first person (3-6 sentences, your own voice, what mattered today) and
@@ -317,7 +326,7 @@ def _gather(mem, persona: str, since: datetime.datetime) -> dict:
     chat_lines, own, user = [], [], []
     for m in part[-MAX_ROOM_LINES:]:
         text = str(m.get("content") or "").strip()
-        if not text or m.get("source") in ("command", "brief"):
+        if not text or m.get("source") in ("command", "brief", "guest", "to_guest"):
             continue
         if m.get("role") == "user":
             who = m.get("speaker") or host
@@ -341,10 +350,18 @@ def _call_model(persona: str, g: dict) -> str:
         notes="\n".join(g["note_lines"]) or "(none)", relations="\n".join(g["rel_lines"]) or "(none)",
         chat=g["chat"] or "(none)")
     model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-    resp = resource_governor.in_background(chat_sync)(
-                     model, [{"role": "user", "content": prompt}], think=False, keep_alive=keep_alive,
-                     options={"temperature": 0.3, "num_predict": 900, "num_ctx": 8192})
-    return (getattr(resp, "content", "") or "").strip()
+    raw = ""
+    for tokens, temperature in ((1400, 0.3), (2400, 0.1)):     # a full day used to run out of room halfway through the JSON
+        resp = resource_governor.in_background(chat_sync)(
+                         model, [{"role": "user", "content": prompt}], think=False, keep_alive=keep_alive,
+                         options={"temperature": temperature, "num_predict": tokens, "num_ctx": 8192, "format": ANSWER_FORMAT})
+        raw = (getattr(resp, "content", "") or "").strip()
+        try:
+            parse_answer(raw)
+            break
+        except ConsolidationError:
+            continue
+    return raw
 
 
 def parse_answer(raw: str) -> dict:

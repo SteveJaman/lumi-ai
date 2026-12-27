@@ -215,6 +215,12 @@ class _History(list):
         return False
 
     def append(self, item):
+        if self._owner is not None:
+            try:
+                from modules import company        # what's said while others listen belongs to that place
+                company.tag(self._owner, item)
+            except Exception:
+                pass
         super().append(item)
         self._archive([item])
         if self._over_cap():
@@ -255,6 +261,18 @@ class _History(list):
 
 
 class Signals:
+    VOICE_FRAME_S = 0.7                 # Discord stops sending when somebody lets go of the key: that's how old a frame may be
+
+    @property
+    def human_speaking(self):
+        """Somebody is talking right now: into this PC's mic (modules/mic_input.py sets it) or in her voice channel."""
+        d = self.__dict__
+        return bool(d.get("_mic_speaking")) or time.time() - d.get("discord_voice_at", 0.0) < self.VOICE_FRAME_S
+
+    @human_speaking.setter
+    def human_speaking(self, value):
+        self.__dict__["_mic_speaking"] = bool(value)
+
     def add_history_listener(self, fn):
         """fn(kind, start, msgs) on every history change (see _History). Called from any thread."""
         listeners = self.__dict__.setdefault("history_listeners", [])
@@ -374,8 +392,8 @@ class Signals:
             print(f"\033[90mHISTORY: Quantization skipped due to connection error: {e}\033[0m")
 
     def add_message(self, role, content, speaker=None, source=None, from_host=False,
-                    attachments=None, voice=False):
-        msg = {"role": role, "content": content}
+                    attachments=None, voice=False, extra=None):
+        msg = {"role": role, "content": content, **(extra or {})}
         if attachments:
             msg["attachments"] = list(attachments)    # same shape as web uploads (socketIO.py)
         if speaker:

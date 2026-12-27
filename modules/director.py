@@ -455,6 +455,19 @@ def _merge(old: List[str], new: List[str], cap: int) -> List[str]:
 SCENE = Scene()
 
 
+_AGAINST = re.compile(r"\b(?:but|no|nah|nope|not|never|actually|instead|wait|wrong|unless|\w+n't)\b", re.I)
+
+
+def settled(lines) -> bool:
+    """Both sisters have just agreed in a few words ("It's a solid name." "Hard to beat."): there's nothing left to say about it,
+    and a third line only says it again. lines: [(speaker, text)], newest last."""
+    last = list(lines)[-2:]
+    if len(last) < 2 or last[0][0] == last[1][0] or any(sp not in SISTERS for sp, _ in last):
+        return False
+    bare = [re.sub(r"\[[^\]]{1,40}\]", " ", t) for _, t in last]
+    return all(len(t.split()) <= 7 and "?" not in t and not _AGAINST.search(t.replace("\u2019", "'")) for t in bare)
+
+
 # ── the bids ──
 def _news(speaker: str) -> Optional[tuple]:
     return None if SCENE.gentle() else perception.FIELD.news_for(_reg.persona_of(speaker))
@@ -516,6 +529,8 @@ def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
         q += 0.05
     if scene.topic_lines >= scene.topic_len:
         q += 0.10
+    if settled(scene.recent):
+        q += 0.25
     return max(0.0, q - 0.2 * scene.pauses)               # one pause, not a fade-out
 
 
@@ -526,6 +541,8 @@ def next_move(scene: Scene, room, host: str, may_pause: bool = True) -> Optional
     who = max(SISTERS, key=lambda s: bids[s])
     if may_pause and quiet_bid(scene, room) > bids[who]:
         return None
+    if not scene.pauses and settled(scene.recent) and scene.yours:
+        return None                                       # it's still your subject, and it's been said: leave you room
     m = choose(who, scene, room, host)
     m.want = bids[who]
     # An interruption needs a reason: she's hot about it and was the one aimed at.
@@ -554,7 +571,7 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     asked = [k for _, k in list(scene.kinds)[-3:]].count("answer")          # an interview isn't a conversation
     if last == other_key and text.rstrip().endswith("?") and room.last_target != "User" and asked < 2:
         return Move(speaker, "answer", ANSWER.format(**fill), target=other, turn=rm.REPLY)
-    if not scene.yours and not scene.gentle() and not scene.leaving and (scene.topic_lines >= scene.topic_len or (scene.active() and not scene.topic and scene.lines > 1)):
+    if not scene.yours and not scene.gentle() and not scene.leaving and (scene.topic_lines >= scene.topic_len or settled(scene.recent) or (scene.active() and not scene.topic and scene.lines > 1)):
         return new_topic(speaker, scene, host, other)
     if last == speaker:
         return Move(speaker, "continue", CONTINUE, target=other)

@@ -166,7 +166,7 @@ class BlinkScheduler:
         return (e - close - hold) / opening
 
 
-GAZE_MODES = ("idle", "attentive", "speaking", "thinking", "camera", "reading")
+GAZE_MODES = ("idle", "attentive", "speaking", "thinking", "camera", "reading", "listening", "sister")
 
 
 class GazeController:
@@ -208,6 +208,18 @@ class GazeController:
                 # A glance off-screen while gathering a thought.
                 self._glancing = True
                 self._move(t, self._rng.choice((-1, 1)) * u(0.35, 0.6), u(-0.1, 0.3), self.SNAP_S * 1.5, u(0.4, 1.2))
+        elif m == "listening":
+            # On whoever is talking to her; she looks away for a moment now and then, as people do.
+            if self._glancing or r > 0.12:
+                self._glancing = False
+                self._move(t, u(-0.06, 0.06), 0.03 + u(-0.04, 0.04), self.SNAP_S, u(0.9, 2.6))
+            else:
+                self._glancing = True
+                self._move(t, u(-0.35, 0.35), u(-0.35, -0.1), self.SNAP_S * 1.5, u(0.3, 0.7))
+        elif m == "sister":
+            # Towards her sister, who is talking (the side is added in compute_frame), and back to you in between.
+            self._glancing = not self._glancing and r < 0.2
+            self._move(t, u(-0.08, 0.08), u(-0.06, 0.08), self.SNAP_S * 1.5, u(0.5, 0.9) if self._glancing else u(1.2, 3.2))
         elif m == "thinking":
             self._move(t, u(-0.45, 0.45), u(0.5, 0.85), self.SOFT_S * 2.2, u(1.0, 2.6))
         elif m == "reading":

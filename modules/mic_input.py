@@ -300,6 +300,8 @@ class MicInput(Module):
         barge = getattr(self, "barge", None)
         echo = getattr(self, "echo", None)
         recent = self._recent_spoken() if barge is not None and barge.pending and not (echo and echo.silent()) else []
+        if getattr(self, "_recording", False) and not (recent and duplex.only_her(text, recent)):
+            self.signals.human_speaking = True           # words, and not hers coming back through the mic
         if barge is not None and barge.on_partial(duplex.without_her(text, recent) if recent else text,
                                                   bool(recent) and duplex.only_her(text, recent)):
             turn_log.log("barge_confirm", self.signals, by="partial", voiced_ms=barge.voiced_ms, text=text)
@@ -307,6 +309,7 @@ class MicInput(Module):
 
     def _on_recording_stop(self):
         self._recording = False
+        self.signals.human_speaking = False
         try:
             from modules import voice_session
             voice_session.get_session().note_user_speaking(False)
@@ -425,6 +428,9 @@ class MicInput(Module):
                 return      # not armed: not a turn, and never a barge-in
             gate.note_speech()
         self._recording = True
+        # "You're talking": her face listens, and nobody starts a line, a sound or a game remark over you. While she
+        # talks it may be her own voice in the mic, so then it takes words that aren't hers (_on_partial_update).
+        self.signals.human_speaking = not getattr(self.signals, "AI_speaking", False)
         from modules import runtime_state
         runtime_state.begin("voice")
         runtime_state.stage("listening")
