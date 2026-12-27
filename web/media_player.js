@@ -39,7 +39,7 @@ body.view-chat .mp.mini { bottom:calc(var(--chat-foot, 84px) + 10px); }
 body.mp-mini #main-content :is(.page-scroll, .dashboard-page) { padding-bottom:calc(var(--mp-tall) + 28px) !important; }
 body.mp-mini .dashboard-page .page-scroll { padding-bottom:24px !important; }
 body.mp-mini .lumi-toasts { bottom:calc(var(--mp-tall) + 28px); }
-body.nav-open .mp { visibility:hidden; }
+body.nav-open .mp { visibility:hidden; } body:is(.mp-theater, .mp-cinema) .notices-toggle { display:none !important; }
 @media (prefers-reduced-motion:no-preference) { .mp-dim:not([hidden]) { animation:mp-dim .22s ease-out; } @keyframes mp-dim { from { opacity:0; } } }
 @media (max-width:1100px) { .mp-vol, .mp-lang span { display:none !important; } }
 @media (max-width:760px) {
@@ -113,12 +113,13 @@ const full = () => !!document.fullscreenElement && document.fullscreenElement ==
 const where = () => (full() ? 'full' : mini || !slot?.isConnected ? 'mini' : phone() ? 'standard' : view);
 const MORE = { theater: 1.3, cinema: 1.3, full: 1.3, mini: 0.8 };
 function place() {
-  if (!now) { document.body.classList.remove('mp-theater'); return; }
+  if (!now) { document.body.classList.remove('mp-theater', 'mp-cinema'); return; }
   const at = where(), has = subs.shows(), extra = has ? subs.tall(MORE[at] || 1) : 0, look = subs.look();
   for (const c of ['mini', 'theater', 'cinema']) box.classList.toggle(c, at === c);
   box.classList.toggle('above', look.place === 'above');
   document.body.classList.toggle('mp-mini', at === 'mini');
   document.body.classList.toggle('mp-theater', at === 'theater');
+  document.body.classList.toggle('mp-cinema', at === 'cinema');
   dim.hidden = at !== 'cinema';
   text.hidden = !has;
   box.style.setProperty('--mp-subs', `${extra}px`);
@@ -366,7 +367,7 @@ export const player = {
     frame = null;
     now = null;
     box.hidden = true;
-    document.body.classList.remove('mp-mini', 'mp-theater');
+    document.body.classList.remove('mp-mini', 'mp-theater', 'mp-cinema');
     if (!keepSubs) { subs.clear(); subs.set(false); }
     tell();
   },

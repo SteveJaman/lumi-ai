@@ -325,3 +325,15 @@ Everything else here is architectural.
 * **Needs socket.io from its CDN** (or `npm install` in `web\vendor`), like the web app.
 * **Real OBS not tested here.** The screenshots come from headless Chromium; check the three
   sources once in OBS (see [obs-overlay.md](obs-overlay.md)).
+## v1.10.6: subtitles and Watch
+
+* **Eight languages.** Any other language is named, not subtitled.
+* **They mishear.** Names, slang, singing, shouting over game noise and very fast speech come out wrong most often. "(?)" marks a line
+  the model wasn't sure of; a line without it can still be wrong. Game words can be translated too literally ("boss" as in work).
+* **A long sentence is translated when it is over.** Until then you read the original as it grows.
+* **No speaker names.** Telling speakers apart wasn't reliable enough to show.
+* **Several short sentences in different languages, one after another,** can lose a phrase while Lumi finds out what is spoken.
+* **Memory.** Speech and translation together use well over 500 MB while they run; most of it is the translator.
+* **The sites' own full-screen button hides subtitles.** Use Lumi's Full screen. Quality is set in the site's own menu.
+* **YouTube History and Watch Later are not available to other apps;** those tabs are Lumi's own lists.
+* **In Watch together they hear, not see.** They follow the subtitles; without them they know only the title.

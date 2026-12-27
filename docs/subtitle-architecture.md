@@ -29,7 +29,7 @@ A line has one `id` for its life. The page updates that line's own element, so n
   forces everything else into them, so Vietnamese first showed up as Chinese nonsense. Such a phrase is asked about alone, heard
   again by the right model, and the wrong line is taken away.
 - The Vietnamese/Spanish/French/German model writes whatever it hears in the language it was told and gives nothing away.
-  While it works, the language is asked about every ten seconds of speech.
+  While it works, the language is asked about every six seconds or so.
 - A language that isn't in the list is named ("This sounds like Italian, which Lumi can't subtitle yet"), never guessed at.
 
 ## Modes

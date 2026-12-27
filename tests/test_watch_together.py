@@ -28,6 +28,7 @@ def fire():
 
 @pytest.fixture
 def tw(monkeypatch, tmp_path):
+    monkeypatch.setenv("LUMI_WATCH_TOGETHER", "1")
     monkeypatch.setattr(wt, "STATE", str(tmp_path / "t.json"))
     monkeypatch.setattr(live_translate, "playing", lambda s=None: False)
     Timer.made = []

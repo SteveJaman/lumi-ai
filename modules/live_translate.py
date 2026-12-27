@@ -43,7 +43,7 @@ SILENT = 3e-4                   # quieter than this is not worth a look
 GROW_S = 0.6                    # a line is heard again after this much more speech
 IDLE_STOP_S = 20 * 60
 REST_S = 180                    # nobody spoke this long: the speech model leaves memory until someone does
-CLUE_S, LOOK_GAP_S, WIDE_LOOK_S = 2.5, 6.0, 10.0           # a phrase that sounds like another language: how long it must be, and how often to ask
+CLUE_S, LOOK_GAP_S, WIDE_LOOK_S = 2.5, 4.0, 6.0           # a phrase that sounds like another language: how long it must be, and how often to ask
 KEPT_S = 60                     # after a stop the models stay this long, for a quick restart
 MAX_WAITING = 3                 # further behind than this, the oldest line stays untranslated
 CONTEXT_LINES, CONTEXT_GAP_S = 6, 20       # full: the older half goes, so the rest stays what Ollama has already read
@@ -373,7 +373,7 @@ class Translator:
             speech_workers.light_whisper()
             from faster_whisper.vad import get_vad_model
             if not models.has("light"):
-                raise models.NotSetUp("The subtitle models aren't here yet.")
+                raise models.NotSetUp("They need a one-time download: open the subtitle settings, beside the subtitles button.")
             vad = get_vad_model()
             if self.set["spoken"] != "auto":
                 self.lang = Language(self.set["spoken"])
@@ -583,8 +583,8 @@ class Hearing:
             return False
         old = tr.lang.now
         now = tr.lang.phrase(*tr._model("which").tell(clip[:8 * RATE]), seconds)
+        self.looked = time.time()                            # a talk that mixes languages doesn't ask at every phrase
         if now == old:
-            self.looked = time.time()                        # a talk that mixes languages doesn't ask at every phrase
             return False
         self.checks = Checks()
         self.checks.need = Checks.SOON * 2
@@ -683,8 +683,8 @@ class Hearing:
             if self.fed < len(clip):
                 m.feed(clip[self.fed:])
             text = m.end()
-            # this model writes whatever it hears in the language it was told, so its words give little away: ask every ten seconds
-            if (time.time() - self.looked >= WIDE_LOOK_S or odd(text, lang, lang)) and self._look(clip):
+            # this model writes whatever it hears in the language it was told, so its words give little away: ask every few seconds
+            if (time.time() - self.looked >= WIDE_LOOK_S or not text or odd(text, lang, lang)) and self._look(clip):
                 if row:
                     tr.drop_row(row)
                 self.next()
