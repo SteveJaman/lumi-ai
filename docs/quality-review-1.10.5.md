@@ -104,9 +104,9 @@ The rule that frees the graphics card in a full-screen game wasn't changed.
 
 | | Passed | Skipped | Failed |
 |---|---|---|---|
-| December 27, everything but the final documents | 5,841 | 4 | 0 |
+| December 27, everything but the final documents | 5,843 | 4 | 0 |
 
-The four skips are optional installs. All 5,629 tests of the version before are still there, and 216 are new. In the old tests three lines
+The four skips are optional installs. All 5,629 tests of the version before are still there, and 218 are new. In the old tests three lines
 changed: stand-ins that needed the new voice check. No assertion was removed or loosened.
 
 ## What only you can judge
