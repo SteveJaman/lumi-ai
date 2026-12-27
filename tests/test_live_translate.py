@@ -391,3 +391,33 @@ def test_the_words_do_not_wait_for_a_language_check(tr):
     now = tr.lang.now
     h._answered()                                            # asked while another language was on: an old answer
     assert tr.lang.now == now and h.asking is None
+
+
+def test_the_graphics_card_only_when_you_allow_it_and_never_in_a_game(tr, monkeypatch):
+    made = []
+
+    class Sharp:
+        def __init__(self):
+            made.append(1)
+
+        def hear(self, clip, lang):
+            return "今日はいい天気ですね"
+    monkeypatch.setattr(lt.models, "Sharp", Sharp)
+    clip = np.zeros(lt.RATE, dtype=np.float32)
+    assert tr.sharper(clip, "ja", "きょう") == "きょう" and not made
+    tr.set["sharp"] = True
+    assert tr.sharper(clip, "ja", "きょう") == "今日はいい天気ですね" and made == [1]
+    monkeypatch.setattr(lt, "playing", lambda s=None: True)
+    assert tr.sharper(clip, "ja", "きょう") == "きょう" and "sharp" not in tr._models
+
+
+def test_no_room_on_the_card_costs_no_line(tr, monkeypatch):
+    tries = []
+
+    def full():
+        tries.append(1)
+        raise MemoryError("0.4 GB free")
+    monkeypatch.setattr(lt.models, "Sharp", full)
+    tr.set["sharp"] = True
+    clip = np.zeros(lt.RATE, dtype=np.float32)
+    assert [tr.sharper(clip, "ja", "きょう") for _ in range(3)] == ["きょう"] * 3 and tries == [1]

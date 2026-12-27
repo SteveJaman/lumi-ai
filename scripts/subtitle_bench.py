@@ -87,6 +87,7 @@ def main():
     a.add_argument("--noise")
     a.add_argument("--snr", type=float, default=10)
     a.add_argument("--game", action="store_true")
+    a.add_argument("--sharp", action="store_true")
     a.add_argument("--show", type=int, default=6)
     a.add_argument("--json")
     o = a.parse_args()
@@ -130,7 +131,7 @@ def main():
         if p["done"]:
             done.append((now, p))
     tr = lt.Translator(None, emit)
-    tr.set = lt._clean({"mode": o.mode, "understand": [x for x in o.understand.split(",") if x], "to": o.to})
+    tr.set = lt._clean({"mode": o.mode, "understand": [x for x in o.understand.split(",") if x], "to": o.to, "sharp": o.sharp})
     if o.mode != "original":
         models.translate("Hello.", "vi", [])                                 # loaded now, not on the first line
     source = Played(audio)

@@ -225,6 +225,7 @@ export const subs = {
             ...pick('Position', [['below', 'Below the picture'], ['above', 'Above the picture']], look.place, (v) => setLook({ place: v }), 'YouTube and Twitch don’t allow text on top of their players.')),
           part('Sound', ...pick('Listen to', [['', 'Everything but Lumi'], ...[...new Set([...programs, ...(s.source ? [s.source] : [])])].map((p) => [p, p.replace(/\.exe$/i, '')])], s.source, (v) => change({ source: v }), 'Pick your browser to leave out calls and other programs. A call has other people in it: ask them before you subtitle it.'),
             ...tick('Also subtitle Lumi and Lux', s.own_voice, (v) => change({ own_voice: v })),
+            ...(setup?.sharp ? tick('Hear more exactly', s.sharp, (v) => change({ sharp: v }), 'The graphics card hears every finished line once more: fewer mistakes, for 1.6 GB of its memory. Not used during games.') : []),
             ...tick('Translate on the graphics card', s.card, (v) => change({ card: v }), 'Quicker, with 1.6 GB of its memory. Not used during games.')),
           part('Privacy', ...tick('Keep a transcript', s.keep, (v) => change({ keep: v }), 'Off: lines are gone once you’ve read them. On: a text file a day in data/tasks/subtitles on this PC. Never part of Lumi’s memory.'),
             ...(keptDays ? [button(`Delete ${keptDays} saved transcript${keptDays === 1 ? '' : 's'}`, async (e) => { e.target.disabled = true; try { take(await post({ action: 'forget' })); } catch (x) { bad = x.message; } fill(); })] : [])));

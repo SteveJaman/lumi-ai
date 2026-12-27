@@ -46,6 +46,12 @@ Mode, languages, what to listen to and what to keep are in `data/tasks/subtitles
 each browser. Subtitles stand below or above the picture, never on it: YouTube's and Twitch's rules don't allow anything over their
 players. The sites' own full-screen button shows their player alone; Lumi's Full screen keeps the subtitles.
 
+## More exact, on the graphics card
+
+**Hear more exactly** (off by default) hears every finished line once more with Whisper large-v3-turbo, the model of v1.10.5, which makes about half the
+mistakes. The growing line still comes from the processor. It takes 1.6 GB of graphics memory, only when that much is free beside Lumi's
+own model; otherwise the line stays as it was. During games it is unloaded. The switch shows only where that model is already on the PC.
+
 ## Staying out of the way
 
 - In Gaming Mode or a full-screen game: fewer threads, whole phrases instead of growing ones, translation on the processor even if

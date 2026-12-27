@@ -50,7 +50,7 @@ CONTEXT_LINES, CONTEXT_GAP_S = 6, 20       # full: the older half goes, so the r
 STATE = os.path.join("data", "tasks", "subtitles.json")
 KEEP_DIR = os.path.join("data", "tasks", "subtitles")
 MODES = ("auto", "always", "original", "translated", "bilingual", "off")
-DEFAULTS = {"mode": "off", "understand": ["en"], "to": "en", "spoken": "auto", "source": "", "own_voice": False, "keep": False, "card": False}
+DEFAULTS = {"mode": "off", "understand": ["en"], "to": "en", "spoken": "auto", "source": "", "own_voice": False, "keep": False, "card": False, "sharp": False}
 # What speech models write over music and silence.
 _GHOSTS = re.compile(r"^(ご視聴ありがとうございました|チャンネル登録.*|最後までご視聴.*|字幕.*|おやすみなさい)[。.!！]*$")
 _GHOSTS_EN = re.compile(r"^(thanks? (you )?(so much |very much )?for watching.*|please (like and )?subscribe.*|subtitles by.*|you|bye\.?( bye)?|thank you)\W*$", re.I)
@@ -78,7 +78,7 @@ def _clean(d: Any) -> Dict[str, Any]:
         out["spoken"] = d["spoken"]
     if re.fullmatch(r"[\w .()+-]{1,60}\.exe", str(d.get("source") or "")):
         out["source"] = d["source"]
-    for k in ("own_voice", "keep", "card"):
+    for k in ("own_voice", "keep", "card", "sharp"):
         out[k] = d.get(k) is True
     return out
 
@@ -281,6 +281,7 @@ class Translator:
         self._cache: "OrderedDict[tuple, str]" = OrderedDict()
         self._models: Dict[str, Any] = {}
         self._keep: Optional[threading.Timer] = None
+        self._no_card = 0.0
         self.took: deque = deque(maxlen=200)                     # (first words, whole line) in ms, for the performance page
 
     # ── switch ──
@@ -358,6 +359,24 @@ class Translator:
         got = make(threads=(1 if name != "wide" else 2) if low else (2 if name != "wide" else 3))
         self._models[name] = (got, low)
         return got
+
+    def sharper(self, clip: np.ndarray, lang: str, text: str) -> str:
+        """The finished line, heard once more by the graphics card when you allow that and it has room; else `text`."""
+        if not self.set["sharp"] or playing(self.signals):
+            self._models.pop("sharp", None)                  # its memory goes back at once
+            return text
+        if time.time() < self._no_card:
+            return text
+        try:
+            if "sharp" not in self._models:
+                self._models["sharp"] = (models.Sharp(), False)
+            better = self._models["sharp"][0].hear(clip, lang)
+        except Exception as e:                               # no room, no driver: the processor's words are there already
+            print(f"[subtitles] graphics card not used: {type(e).__name__}: {str(e)[:120]}")
+            self._models.pop("sharp", None)
+            self._no_card = time.time() + 300
+            return text
+        return text if not better or is_ghost(better, lang) or wrong_script(better, lang) else better
 
     def _rest(self) -> None:
         self._models.clear()
@@ -730,6 +749,7 @@ class Hearing:
             return
         if row is None:
             row = tr.new_row(lang, text)
+        text = tr.sharper(clip, lang, text)
         row.update(text=text, lang=lang, unsure=sure < 0.7 or event not in ("speech", ""))
         ended = at - PAUSE_S
         if tr.wants(lang):

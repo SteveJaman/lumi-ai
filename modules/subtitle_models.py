@@ -98,7 +98,7 @@ def missing(words: bool = True) -> int:
 
 
 def status() -> Dict[str, Any]:
-    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "words": has_words(), "missing": missing(), "setup": dict(_job)}
+    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "words": has_words(), "sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
 
 
 def _fetch(folder: str, name: str, base: str, size: int, sha: str, more: Callable[[int], None]) -> None:
@@ -231,6 +231,35 @@ class Wide:
     def _text(self) -> str:
         import re
         return re.sub(r"<[^>]{2,8}>", "", self._r.get_result(self._s)).strip()
+
+
+SHARP, SHARP_GB = "mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.7
+
+
+def has_sharp() -> bool:
+    """Is Whisper large-v3-turbo on this PC? (v1.10.5's subtitles used it.) Never downloaded from here."""
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        return isinstance(try_to_load_from_cache(SHARP, "model.bin"), str)
+    except Exception:
+        return False
+
+
+class Sharp:
+    """The graphics card's ears, for whole lines: fewer mistakes than the two above."""
+
+    def __init__(self):
+        from modules import resource_governor, speech_workers
+        free = resource_governor.vram_free_gb()
+        if free is not None and free < SHARP_GB:
+            raise MemoryError(f"{free:.1f} GB free on the graphics card")      # Lumi's own model comes first
+        speech_workers.light_whisper()
+        from faster_whisper import WhisperModel
+        self._w = WhisperModel(SHARP, device="cuda", compute_type="int8_float16", local_files_only=True)
+
+    def hear(self, audio: np.ndarray, lang: str) -> str:
+        segs = list(self._w.transcribe(audio, language=lang, beam_size=2, condition_on_previous_text=False)[0])
+        return "" if min((s.no_speech_prob for s in segs), default=1.0) > 0.8 else " ".join(s.text.strip() for s in segs).strip()
 
 
 class Which:
