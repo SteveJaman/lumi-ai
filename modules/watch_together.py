@@ -80,8 +80,11 @@ def messages(who: str, host: str, sister: str, video: Dict[str, Any], lines: Lis
     said = "\n".join(f"- {plain(x, 240)}" for x in lines) or "- (nothing yet)"
     body = (f"<video title=\"{plain(video.get('title'))}\" channel=\"{plain(video.get('who'), 60)}\" site=\"{site}\""
             f"{' live=yes' if video.get('live') else ''}>\n{said}\n</video>")
-    return [{"role": "system", "content": f"{duo.persona(who, host)}\n\n{rules}"},
+    return [{"role": "system", "content": f"{duo.persona('shadow' if who == 'lux' else who, host)}\n\n{rules}"},
             {"role": "user", "content": body + (f"\n\n{host}: {question}" if question else "")}]
+
+
+_TAG = re.compile(r"\[[A-Za-z][A-Za-z' -]{0,39}\]\s*")
 
 
 class Together:
@@ -241,18 +244,20 @@ class Together:
         text = strip_slurs(limit_sentences(_clean_reply(raw), 2 if question else 1)).strip()
         return "" if re.match(r"\W*pass\b", text, re.I) or text in self.recent else text
 
-    def _put(self, who: str, text: str) -> None:
+    def _put(self, who: str, said: str) -> str:
+        text = _TAG.sub("", said).strip()                       # "[sighing]" is for her voice, not for reading
         self.recent = (self.recent + [text])[-8:]
         s = self.signals
         if s is None:
-            return
+            return text
         s.history.append({"role": "assistant", "content": text, "source": "watch", **({"speaker": "shadow"} if who == "lux" else {})})
         import signals as _signals
         _signals.cap_history(s)
         q = getattr(s, "tts_queue", None)
         if q is not None and self.set["voice"]:
             from modules import shadow
-            q.put(shadow.voice_line(text, shadow.voice_id(), "shadow") if who == "lux" else text)
+            q.put(shadow.voice_line(said, shadow.voice_id(), "shadow") if who == "lux" else said)
+        return text
 
     def _say(self, reason: str, then: Callable[[], None] = lambda: None) -> None:
         def go():
@@ -293,7 +298,7 @@ class Together:
             if self.signals is not None:
                 self.signals.history.append({"role": "user", "content": question, "source": "watch"})
             self.last = self.clock()
-            self._put(who, text)
+            text = self._put(who, text)
         self._tell()
         return text
 

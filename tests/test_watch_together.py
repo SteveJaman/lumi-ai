@@ -143,3 +143,14 @@ def test_pass_and_unsure_lines_say_nothing(tw):
     assert not tw.signals.history
     tw.heard(line("??", "??", unsure=True))
     assert not tw.lines
+
+
+def test_both_sisters_get_their_own_character():
+    for who, name in (("lumi", "Lumi"), ("lux", "Lux")):
+        system = wt.messages(who, "Sam", "", {"title": "A film"}, [], "It just started.", [])[0]["content"]
+        assert f"own line as {name}" in system
+
+
+def test_voice_tags_are_spoken_not_shown(tw):
+    assert tw._put("lumi", "[sighing] Not the roof again.") == "Not the roof again."
+    assert tw.recent[-1] == "Not the roof again."
