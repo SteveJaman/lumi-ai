@@ -17,17 +17,17 @@ Every fallback is the usual picture of that place, or nothing where there usuall
 | Home, Duo | greeting stickers (supplied) | `sparklers.webp` over `midnight.svg` or `sunrise.svg` | D P (dark) |
 | Home, Lumi or Lux | happy stickers | `figures/lumi.webp`, `figures/lux.webp` over the same skies | D, P for Lumi |
 | Home, Watch and Steam cards | supplied | `spark.svg` by the heading | D |
-| Chat, chats, groups, empty chat | `hero-duo.webp`, wave stickers | `scenes/hero-duo.webp`, `figures/*-chibi.webp`, small faces | D P with Lumi |
+| Chat, chats, groups, empty chat | `hero-duo.webp`, wave stickers | `scenes/hero-duo.webp`, `figures/*-chibi.webp`, small faces | D P with Lumi, D with Lux |
 | Projects | working sticker | `figures/lumi-working.webp` | D P |
 | Workspace (agenda, inbox) | `banner-workspace.webp` | `scenes/banner-workspace.webp` | D P |
 | Tasks | yes or no sticker | `figures/lumi-list.webp` | D P |
 | Office | `web/office/room.webp` | `scenes/office-room.webp`, `figures/lux-working.webp` | D P |
 | Live browser, PC control | curious, yes or no stickers | `figures/lumi-curious.webp`, `figures/lux-list.webp` | D P, PC control D |
-| Memory, Diary | resting sticker | `figures/lumi-resting.webp`; the entries stay plain | D P, without entries |
+| Memory, Diary | resting sticker | `figures/lumi-resting.webp`; the entries stay plain | D P, with made-up entries D |
 | Code (Claude, Codex, agents) | working sticker | `figures/lux-working.webp`; editor and terminal stay clear | D P, Claude tab |
 | Studio, karaoke, launch cards | `banner-studio`, `card-*`, `karaoke-duo` | the same names in `scenes/` | D P |
 | Characters, Voices | wave sticker | `figures/lumi-chibi.webp`; profile portraits stay | D P, every tab D |
-| Stream | pet listening | `figures/lux-listening.webp` | no |
+| Stream | pet listening | `figures/lux-listening.webp` | D, header only |
 | Watch, YouTube, Twitch, Holodex | listening, laughing, love | `figures/lumi-listening`, `lux-laughing`, `lumi-love` | D P |
 | While something plays, Theater, Cinema, full screen | none | none: the figure and its sky go away | D |
 | Game Room, Activities | `banner-home`, `hero-duo`, `block-world-duo` | the same names in `scenes/`; boards and lyrics untouched | D P, lobby |
@@ -57,8 +57,7 @@ Media, Assistants and Quick Capture keep their own look under the seasonal heade
 ## Remaining gaps
 
 - The Island was checked in a browser with made-up data, not as the installed app. It needs a rebuild to show any of this.
-- Not looked at: the Stream page (its switch is off in the preview), a full memory list or diary, a game in progress, Steam
-  with a library, the group chat header, Island chat with your own character, and the phone installed as an app.
+- Not looked at: a live OBS stream, a game in progress, Steam with a library, the group chat header, Island chat with your own character, and the phone installed as an app.
 - The Island keeps its own choice (Settings, Seasonal look). It doesn't follow a choice made in the web app; by the calendar
   both change on the same days. Christmas has no Island look, as before.
 - The countdown and greeting are on the web Home page only.

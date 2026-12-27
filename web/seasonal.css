@@ -162,8 +162,8 @@ html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page
 @media (min-width: 761px) {
   html[data-season] .page-header.wb-top.has-season-page > .season-page { left: calc(var(--page-side) + 226px); right: auto; top: 6px; bottom: auto; height: 56px; width: 62px; object-position: 50% 100%; }
   html[data-season] .page-header.wb-top.has-season-page::after {
-    left: calc(var(--page-side) + 20px); right: auto; width: 480px; background-position: 60% 45%;
-    -webkit-mask-image: radial-gradient(ellipse 48% 50% at 50% 50%, #000 10%, transparent 100%); mask-image: radial-gradient(ellipse 48% 50% at 50% 50%, #000 10%, transparent 100%);
+    left: calc(var(--page-side) + 117px); right: auto; width: 280px; background-size: 330px auto; background-position: 78% 12%;
+    -webkit-mask-image: radial-gradient(ellipse 50% 42% at 50% 38%, #000 10%, transparent 100%); mask-image: radial-gradient(ellipse 50% 42% at 50% 38%, #000 10%, transparent 100%);
   }
 }
 @media (max-width: 760px) { html[data-season] .page-header.wb-top.has-season-page > .season-page { height: 50px; } }
