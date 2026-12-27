@@ -1,10 +1,12 @@
 # Lumi 1.10.5
-Not released yet
+December 27, 2026
 
 This update makes conversations with Lumi and Lux more attentive, adds live subtitles to videos and lets friends on Discord talk to them safely. There are no new models to download.
 
 ## Conversations
 - **Attention.** Lumi and Lux look at whoever is talking: at you while you speak, and at each other when one of them does.
+- **Timing.** Lumi and Lux can start on each other's last words and talk over each other, like people do.
+- **Listening.** Lumi keeps hearing you while she is busy with something else, and writes down what you say more accurately.
 - **Endings.** They drop a subject once it has been said, and wait while you are still telling a story.
 - **Reactions.** Laughs and groans now depend on what was said, not on punctuation.
 - **Comfort.** When one sister comforts you, the other no longer answers as if it were said to her.
@@ -48,4 +50,5 @@ This update makes conversations with Lumi and Lux more attentive, adds live subt
 - Lumi could talk over you in seven places that did not know you were speaking.
 
 ## Known issues
-- The new voice delivery, the duets and a busy Discord channel have not been judged by a listener yet.
+- The new voice delivery, the duets and a busy Discord channel have not been judged by a listener yet, and hearing was only tested with computer-made speech.
+- Without the game brain, Lumi and Lux are weak at Battleship, chess and Puzzle Defusal.

@@ -6,7 +6,20 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.10.5] - 2026-12-27
+
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.5.md), [quality review](docs/quality-review-1.10.5.md)
+
+### Security
+- A signed-in phone could read and delete memories over the live connection; e-mail and stream text could start tools or become a memory;
+  agent mode answered into a shared Discord channel; unapproved plugins heard everything ([security.md](docs/security.md)).
+
 ### Added
+- Guests on Discord: who said what, who is meant, `!who`, nothing private (`modules/company.py`, [discord-voice.md](docs/discord-voice.md)).
+- Subtitles on or off under the video player, for English streams too, and a larger view.
+- Duets, harmony and separate parts for songs ([karaoke.md](docs/karaoke.md)).
+- Moods in the voice as tempo and loudness (`LUMI_DELIVERY=0` turns them off).
+- Notes from past matches for a sister who plays by herself (`modules/gameroom/lessons.py`).
 - One Patch notes page on the website, built from `docs/releases/` by `scripts/build_patch_notes.py`, instead of a dev log beside the
   release notes. Old dev log links are forwarded.
 - Lumi and Lux start over each other's last words and can talk over each other mid-sentence ([natural-talk.md](docs/natural-talk.md)).
@@ -17,9 +30,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Changed
 - Your finished sentence is written down by `base.en` when it's already on the PC. A question ends your turn after 0.6 s.
 - After two quiet minutes the avatar dozes off gradually. The late-night yawn is gone.
+- The Island's Claude tab is now Assistants, with Claude and Codex.
 
 ### Fixed
 - Speech was thrown away while another part of Lumi was busy.
+- Opinions of Lumi and Lux were saved as facts about you; new facts need your own words.
+- The nightly diary was lost when the model's answer broke off ([memory-consolidation.md](docs/memory-consolidation.md)).
+- What you said more than 150 messages ago is found again (`conversation.all_yours`), and a stuck check is given up after 30 seconds.
 
 ## [1.10.4] - 2026-12-26
 

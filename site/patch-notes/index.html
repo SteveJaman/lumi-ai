@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.4.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.5.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.10.4</span></summary>
+    <summary>Jump to: <span id="toc-now">1.10.5</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.1">1.10.1<span>Dec 25</span></a><ul><li><a href="#v1.10.1-conversations">Conversations</a></li><li><a href="#v1.10.1-voice">Voice</a></li><li><a href="#v1.10.1-web-app">Web app</a></li><li><a href="#v1.10.1-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.1-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.10.0">1.10.0<span>Dec 24</span></a><ul><li><a href="#v1.10.0-themes">Themes</a></li><li><a href="#v1.10.0-wake-up-screen">Wake-up screen</a></li><li><a href="#v1.10.0-home">Home</a></li><li><a href="#v1.10.0-videos-and-streams">Videos and streams</a></li><li><a href="#v1.10.0-apps">Apps</a></li><li><a href="#v1.10.0-removed">Removed</a></li><li><a href="#v1.10.0-bug-fixes">Bug fixes</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.0">1.10.0<span>Dec 24</span></a><ul><li><a href="#v1.10.0-themes">Themes</a></li><li><a href="#v1.10.0-wake-up-screen">Wake-up screen</a></li><li><a href="#v1.10.0-home">Home</a></li><li><a href="#v1.10.0-videos-and-streams">Videos and streams</a></li><li><a href="#v1.10.0-apps">Apps</a></li><li><a href="#v1.10.0-removed">Removed</a></li><li><a href="#v1.10.0-bug-fixes">Bug fixes</a></li></ul></li>
 <li><a class="ver" href="#v1.9.1">1.9.1<span>Dec 23</span></a><ul><li><a href="#v1.9.1-conversations">Conversations</a></li><li><a href="#v1.9.1-web-app">Web app</a></li><li><a href="#v1.9.1-lookups">Lookups</a></li><li><a href="#v1.9.1-removed">Removed</a></li><li><a href="#v1.9.1-bug-fixes">Bug fixes</a></li></ul></li>
 <li><a class="ver" href="#v1.8.0">1.8.0<span>Dec 23</span></a><ul><li><a href="#v1.8.0-coding">Coding</a></li><li><a href="#v1.8.0-island">Island</a></li><li><a href="#v1.8.0-bug-fixes">Bug fixes</a></li><li><a href="#v1.8.0-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.7.0">1.7.0<span>Dec 22</span></a><ul><li><a href="#v1.7.0-performance">Performance</a></li><li><a href="#v1.7.0-bug-fixes">Bug fixes</a></li></ul></li>
@@ -71,10 +72,77 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.10.5">
+<h2>Lumi 1.10.5</h2>
+<p class="date"><time datetime="2026-12-27">December 27, 2026</time></p>
+<p>This update makes conversations with Lumi and Lux more attentive, adds live subtitles to videos and lets friends on Discord talk to them safely. There are no new models to download.</p>
+<h3 id="v1.10.5-conversations">Conversations</h3>
+<ul>
+  <li><strong>Attention.</strong> Lumi and Lux look at whoever is talking: at you while you speak, and at each other when one of them does.</li>
+  <li><strong>Timing.</strong> Lumi and Lux can start on each other's last words and talk over each other, like people do.</li>
+  <li><strong>Listening.</strong> Lumi keeps hearing you while she is busy with something else, and writes down what you say more accurately.</li>
+  <li><strong>Endings.</strong> They drop a subject once it has been said, and wait while you are still telling a story.</li>
+  <li><strong>Reactions.</strong> Laughs and groans now depend on what was said, not on punctuation.</li>
+  <li><strong>Comfort.</strong> When one sister comforts you, the other no longer answers as if it were said to her.</li>
+  <li><strong>Games.</strong> Trouble in a game, such as nearly dying in Minecraft, no longer counts as bad news.</li>
+</ul>
+<h3 id="v1.10.5-voice">Voice</h3>
+<ul>
+  <li>Sad lines are slightly slower and softer, and excited lines slightly quicker. The voices themselves are the same.</li>
+  <li>Lux speaks a little faster than Lumi.</li>
+</ul>
+<h3 id="v1.10.5-discord">Discord</h3>
+<ul>
+  <li>Friends can talk to Lumi and Lux in a server. They get no access to your memories, chats, files, tools or PC.</li>
+  <li>The sisters keep track of who said what, and stay out of conversations between friends.</li>
+  <li>What you type on your PC is answered on your PC, not in the channel.</li>
+  <li><code>!who</code> lists the people they have met.</li>
+</ul>
+<h3 id="v1.10.5-live-subtitles">Live subtitles</h3>
+<ul>
+  <li><strong>Subtitles</strong> under any video on the YouTube, Twitch and Holodex pages turns live English subtitles on or off while it plays. Your choice is remembered.</li>
+  <li><strong>Large</strong> fills the window with the video and shows bigger subtitles.</li>
+  <li>English streams now get subtitles too, not only Japanese ones.</li>
+</ul>
+<h3 id="v1.10.5-game-room">Game Room</h3>
+<ul>
+  <li>Lumi and Lux remember how you played in past matches, for example where you tend to hide your ships. It applies when they play by themselves, without the game brain.</li>
+</ul>
+<h3 id="v1.10.5-singing">Singing</h3>
+<ul>
+  <li>Songs can be duets, with a second voice in the chorus. Every part is also saved as a file for FL Studio (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/karaoke.md">guide</a>).</li>
+  <li>Songs follow the loud and quiet parts of the original singer.</li>
+</ul>
+<h3 id="v1.10.5-island">Island</h3>
+<ul>
+  <li>The Claude tab is now called <strong>Assistants</strong> and holds both Claude and Codex.</li>
+</ul>
+<h3 id="v1.10.5-privacy-fixes">Privacy fixes</h3>
+<ul>
+  <li>A signed-in phone can no longer read or delete Lumi's memories.</li>
+  <li>Text from e-mails and streams can no longer start tools or be saved as memories.</li>
+  <li>Agent mode no longer answers into a shared Discord channel.</li>
+</ul>
+<h3 id="v1.10.5-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Opinions of Lumi and Lux were often saved as facts about you. New memories about you now need your own words. Older wrong ones can be deleted on the Memory page.</li>
+  <li>In talks of several hours, Lumi and Lux could say you never told them something you had. They now look through the whole chat.</li>
+  <li>An answer could hang for three minutes on a check she makes first. She now gives up on it after 30 seconds.</li>
+  <li>The nightly diary was lost on about a third of nights. A broken entry is now repaired or written again.</li>
+  <li>Lumi could talk over you in seven places that did not know you were speaking.</li>
+</ul>
+<h3 id="v1.10.5-known-issues">Known issues</h3>
+<ul>
+  <li>The new voice delivery, the duets and a busy Discord channel have not been judged by a listener yet, and hearing was only tested with computer-made speech.</li>
+  <li>Without the game brain, Lumi and Lux are weak at Battleship, chess and Puzzle Defusal.</li>
+</ul>
+</article>
 <article class="entry" id="v1.10.4">
 <h2>Lumi 1.10.4</h2>
 <p class="date"><time datetime="2026-12-26">December 26, 2026</time></p>
 <p>This update makes Lumi and Lux much stronger in the Game Room, lets them see your drawings and gives matches a cleaner layout. There are no new models to download.</p>
+<details class="rest">
+<summary>All changes in 1.10.4</summary>
 <div class="pair"><img src="../art/app/ultimate-1200.webp" srcset="../art/app/ultimate-720.webp 720w, ../art/app/ultimate-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of an Ultimate Tic-Tac-Toe match: Lumi beat Lux, and both seats say game brain"><img src="../art/app/wonky-1200.webp" srcset="../art/app/wonky-720.webp 720w, ../art/app/wonky-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of a Wonky Lines match with a fried egg, a spider web and a magic wand"></div>
 <h3 id="v1.10.4-game-room">Game Room</h3>
 <ul>
@@ -104,6 +172,7 @@
   <li>Guessing was tested on rough copies of the sisters' own drawings, not on drawings by people.</li>
   <li>Words they have not practised are still drawn poorly.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.10.3">
 <h2>Lumi 1.10.3</h2>

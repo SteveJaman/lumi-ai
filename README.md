@@ -37,6 +37,16 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.10.5
+
+- **Safe with friends.** People on Discord can talk to Lumi and Lux without getting at your memories, chats, files or PC. Six privacy
+  holes are closed.
+- **They pay attention.** They look at whoever is talking, comfort the right person, and still know what you said hours ago.
+- **Subtitles while you watch.** Live English subtitles under any YouTube, Twitch or Holodex video, on or off with one button.
+- **Duets.** Songs can have a second voice or a harmony, with every part saved for FL Studio.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.5)
+
 ## New in 1.10.4
 
 - **They play to win.** In ten games a game brain picks their moves while they do the talking, and their seat says so. You can still let
