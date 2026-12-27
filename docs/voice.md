@@ -63,6 +63,12 @@ Limits:
 * A thought spoken in two halves can still arrive as two messages.
 * Her words are removed by matching text, so a badly misheard recording may keep some of hers or lose some of yours.
 
+## Testing it with your own voice
+
+`python scripts/mic_guide.py --her <clip of her voice>.wav` takes you through seven steps in about six minutes: the room, six
+sentences, whispering, music, thinking out loud, her voice alone on your speakers, and saying "stop" over her. It uses her own
+speech models, echo canceller and stop rule. Close Lumi first. Recordings and a summary stay in `Documents\Lumi mic test`.
+
 ## Wake word
 
 Off by default. Set `LUMI_WAKE_WORD=1` and the mic only passes speech to Lumi while she is

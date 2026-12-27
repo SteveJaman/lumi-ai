@@ -29,6 +29,21 @@ ranges differ), the two are mixed, and faster-whisper times the lyrics. The resu
 - **GPU:** Ollama's loaded models are released first (they reload on your next message), and
   nothing converts in Gaming Mode. One song at a time, a few minutes each.
 
+### Duets, harmony and stems (v1.10.5)
+
+```
+!karaoke voice lux <audio file>          Lux's own sample, once
+!karaoke add duet <audio file>           the two take the lines in turn and sing the chorus together
+!karaoke add harmony <audio file>        a second voice a third above in the chorus, in the song's key
+!karaoke add duet harmony stems <file>   all of it, and every part as a 24-bit WAV
+```
+
+- Lines that come back count as the chorus. Without one there is no harmony.
+- The stems all start at zero: drag them into FL Studio at bar 1 and they line up. They are in `<song> (Lumi voice) stems`.
+- Every song now follows the original singer's louds and softs, which the conversion used to flatten.
+- A duet converts the vocals twice and a harmony twice more, so it takes that much longer.
+- `scripts/sing_convert.py` is the whole pipeline; no new model and nothing trained.
+
 ### Installing the singing tools (once, about 5.5 GB)
 
 They live outside Lumi's environment, in `~/lumi-singing` (`LUMI_SINGING_DIR`):

@@ -89,6 +89,14 @@ Neither happens in Gaming Mode, a call, Do Not Disturb, while a game has the scr
 they had going then pauses, and goes on when it's quiet again. It also pauses when you turn the switch off. Table
 talk (quiet, now and then, a lot) and whether it's spoken are separate settings.
 
+## What they learn from past matches
+
+When a match begins, a sister who plays by herself gets at most two sentences counted from her own finished matches of that
+game (`modules/gameroom/lessons.py`): where an opponent's ships were, how often she was right when calling somebody a liar, her
+strong and weak trivia subjects, the word she always opens with, the lock that went wrong most, how her chess losses ended. Code
+counts them; the model doesn't write them. One match is never enough, matches played by the game brain or with an engine's
+advice don't count, and she only hears about what everybody at that table had seen.
+
 ## Records
 
 Every finished match is kept in `data/tasks/gameroom.db`: who played, every move, how it was decided, the result. The

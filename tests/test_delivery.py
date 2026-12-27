@@ -59,7 +59,7 @@ def test_a_mood_lasts_for_the_reply_and_no_longer():
     full = D.shape_for("[soft tone] I'm sorry.", "lumi", sig, now=100)
     after = D.shape_for("That sounds hard.", "lumi", sig, now=103)
     assert full[0] < after[0] < 1.0 and full[1] < after[1] < 0
-    assert D.shape_for("What now?", "shadow", sig, now=103) == (1.0, 0.0)          # her sister's mood is her own
+    assert D.shape_for("What now?", "shadow", sig, now=103) == (D.own_pace("shadow"), 0.0)      # her sister's mood is her own
     sig.last_message_time = 104.0
     assert D.shape_for("Sure.", "lumi", sig, now=105) == (1.0, 0.0)                # you said something new
     D.shape_for("[sad] Oh.", "lumi", sig, now=110)
@@ -89,3 +89,10 @@ def test_a_stream_is_shaped_as_it_arrives_and_a_clip_too():
     with wave.open(io.BytesIO(D.shape_wav(clip.getvalue(), 0.945, -2))) as w:
         assert abs(w.getnframes() * 2 - len(st.buf)) < 4
     assert D.shape_wav(b"not a wav", 0.9, 0) == b"not a wav"
+
+
+def test_lux_is_a_little_quicker_as_her_file_asks(monkeypatch):
+    from modules import prosody
+    assert D.own_pace("lumi") == 1.0 and 1.0 < D.own_pace("shadow") <= 1.07
+    monkeypatch.setattr(prosody, "profile", lambda pid: prosody.Prosody(1.4, 180, .4))
+    assert D.own_pace("shadow") == 1.07

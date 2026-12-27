@@ -30,6 +30,20 @@ is still a short wait.
 - **Better hearing**: `base.en` when it's already here ([voice.md](voice.md)). A question ends your turn after 0.6 s; the other
   waits are unchanged, since shorter ones cut people off mid-thought.
 
+## Added in 1.10.5
+
+- **Finished is finished.** After two short agreeing lines in a row ("It's a solid name." "Hard to beat.") they change the subject,
+  or wait for you if it was yours (`director.settled`). While your story is still going, neither starts on something else.
+- **Laughs that fit.** A sound over the other one's line used to follow an exclamation mark. Now the talk model says in one letter
+  whether the line is a joke, a dig, serious or plain (about 0.2 s, `duo._taken`).
+- **They know you're talking.** The flag that keeps them quiet while you speak was read in seven places and set in none. The mic and
+  the Discord voice channel set it now.
+- **Mood in the sound.** The voice answers sound cues such as [laughing] and [sighing] but hardly the moods, so a mood is put in on this PC:
+  at most 7% slower or quicker without changing her pitch, and a few decibels (`modules/delivery.py`). Lux's quicker `pace` in
+  `LUX.md` works for the first time, too. `LUMI_DELIVERY=0` turns it off.
+- **Eyes.** They look at you, tilt their heads and nod now and then while you talk, and glance at the sister who is talking. Lumi is taken to
+  stand on the left; `LUMI_SISTER_SIDE=swap` if it's the other way round.
+
 ## Tried and left out
 
 - Free-form voice cues ("[soft and gentle]", "[dry, deadpan]"): never read aloud, but over 30 clips the pace and pitch changed no

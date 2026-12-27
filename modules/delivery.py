@@ -3,7 +3,7 @@
 Her Fish voice answers the sound cues ([laughing], [sighing], [gasping], [groaning], [chuckling]) but hardly the moods: over
 78 clips [sad], [excited], [angry] and [whispering] changed neither pace nor loudness beyond what two plain takes differ by, and
 the voice refuses other speeds (docs/natural-presence-evaluation.md). So the mood is put in here, on this PC: a tempo change of
-at most 7% that leaves her pitch alone (WSOLA, as the sound arrives) and a few decibels. The voice stays the same voice.
+at most 7% (and as much again for her own pace) that leaves her pitch alone (WSOLA, as the sound arrives) and a few decibels. The voice stays the same voice.
 
 A mood holds for the sentences that follow it in the same reply, at half strength. LUMI_DELIVERY=0 turns all of it off.
 """
@@ -42,10 +42,25 @@ def on() -> bool:
     return np is not None and os.environ.get("LUMI_DELIVERY", "1") != "0"
 
 
+def own_pace(speaker: str) -> float:
+    """Her everyday tempo, from `pace` in her file's `## Prosody` (Lux 1.1): half of it, at most 7%, since the voice is
+    already hers and only the difference between the sisters should be heard."""
+    try:
+        from modules import persona_registry, prosody
+        return max(0.93, min(1.07, 1.0 + (prosody.profile(persona_registry.persona_of(speaker)).pace - 1.0) * 0.5))
+    except Exception:
+        return 1.0
+
+
 def shape_for(text: str, speaker: str = "lumi", signals: Any = None, now: Optional[float] = None) -> Tuple[float, float]:
     """(tempo, decibels) for this sentence; (1.0, 0.0) leaves the sound alone."""
     if not on():
         return 1.0, 0.0
+    tempo, db = _mood_of(text, speaker, signals, now)
+    return round(own_pace(speaker) * tempo, 4), db
+
+
+def _mood_of(text: str, speaker: str, signals: Any, now: Optional[float]) -> Tuple[float, float]:
     now = time.time() if now is None else now
     yours = float(getattr(signals, "last_message_time", 0) or 0)
     cue = next((t.strip().lower() for t in _TAG.findall(text or "") if t.strip().lower() in MOODS), "")

@@ -153,6 +153,21 @@ Roster is refreshed via `on_voice_state_update` whenever anyone joins,
 leaves, or moves in a guild the bot is connected to. The roster never
 goes stale.
 
+## Other people in the channel
+
+Your friends can talk to Lumi and Lux; they can't get at you through them (`modules/company.py`, v1.10.5).
+
+- **Who is who.** Every message and spoken line is marked with who said it and where. You are the account in
+  `DISCORD_OWNER_ID`, or the owner of the bot; if neither is known, everybody counts as a guest.
+- **A guest's message never reaches** your memories, documents, chat history, notes, tools, agent mode, commands, the screen
+  or PC control. It is answered from a short prompt with only what was said in that channel and the guest's name.
+- **You, with friends listening:** she answers you from the same short prompt, so nothing private is said aloud. What you type on
+  the PC, daily briefs and unprompted lines aren't sent to the channel while somebody else is in it.
+- **When she answers.** A line said to her, or a question to the room that nobody else takes within 4 s. Friends talking to each
+  other are left alone.
+- **People she has met** are kept as a name, dates and notes you add (`!who <name>: <note>`) in `data/tasks/people.json`; `!who` on the PC lists them, and
+  `!who forget <name>` removes one.
+
 ## Text chat, slash commands and her status
 
 The pieces that don't need a connection live in `modules/discord_extras.py` (tested in
