@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<!-- Made by scripts/build_patch_notes.py from docs/releases/. Edit the notes there, not this page. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch notes: Project Lumi</title>
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.4.">
+<link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
+<meta name="theme-color" content="#12151c">
+<meta property="og:title" content="Project Lumi patch notes">
+<meta property="og:description" content="New features, changes and bug fixes in every version of Lumi.">
+<meta property="og:image" content="https://stevejaman.github.io/lumi-ai/art/og.jpg">
+<link rel="icon" type="image/png" sizes="16x16" href="../icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="../icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<a class="skip" href="#notes">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../icon-brand-96.png" alt="" width="36" height="36"><span>Project Lumi</span></a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav class="nav-links" id="nav-links" aria-label="Main">
+      <a href="../#lumi">Meet the sisters</a>
+      <a href="../#features">Features</a>
+      <a href="../models/">Models</a>
+      <a href="../patch-notes/" aria-current="page">Patch notes</a>
+      <a href="https://github.com/SteveJaman/lumi-ai/tree/main/docs" rel="noopener">Docs</a>
+      <a class="btn sm" href="../#install">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="patch wrap">
+  <h1>Patch notes</h1>
+
+  <details class="toc" id="toc" open>
+    <summary>Jump to: <span id="toc-now">1.10.4</span></summary>
+    <nav aria-label="Versions">
+      <ul>
+<li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
+<li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
+<li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
+<li><a class="ver" href="#v1.10.1">1.10.1<span>Dec 25</span></a><ul><li><a href="#v1.10.1-conversations">Conversations</a></li><li><a href="#v1.10.1-voice">Voice</a></li><li><a href="#v1.10.1-web-app">Web app</a></li><li><a href="#v1.10.1-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.1-known-issues">Known issues</a></li></ul></li>
+<li><a class="ver" href="#v1.10.0">1.10.0<span>Dec 24</span></a><ul><li><a href="#v1.10.0-themes">Themes</a></li><li><a href="#v1.10.0-wake-up-screen">Wake-up screen</a></li><li><a href="#v1.10.0-home">Home</a></li><li><a href="#v1.10.0-videos-and-streams">Videos and streams</a></li><li><a href="#v1.10.0-apps">Apps</a></li><li><a href="#v1.10.0-removed">Removed</a></li><li><a href="#v1.10.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.9.1">1.9.1<span>Dec 23</span></a><ul><li><a href="#v1.9.1-conversations">Conversations</a></li><li><a href="#v1.9.1-web-app">Web app</a></li><li><a href="#v1.9.1-lookups">Lookups</a></li><li><a href="#v1.9.1-removed">Removed</a></li><li><a href="#v1.9.1-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.8.0">1.8.0<span>Dec 23</span></a><ul><li><a href="#v1.8.0-coding">Coding</a></li><li><a href="#v1.8.0-island">Island</a></li><li><a href="#v1.8.0-bug-fixes">Bug fixes</a></li><li><a href="#v1.8.0-known-issues">Known issues</a></li></ul></li>
+<li><a class="ver" href="#v1.7.0">1.7.0<span>Dec 22</span></a><ul><li><a href="#v1.7.0-performance">Performance</a></li><li><a href="#v1.7.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.6.0">1.6.0<span>Dec 22</span></a><ul><li><a href="#v1.6.0-pc-control">PC control</a></li><li><a href="#v1.6.0-steam">Steam</a></li><li><a href="#v1.6.0-live-subtitles">Live subtitles</a></li><li><a href="#v1.6.0-web-app">Web app</a></li><li><a href="#v1.6.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.5.0">1.5.0<span>Dec 21</span></a><ul><li><a href="#v1.5.0-chats">Chats</a></li><li><a href="#v1.5.0-controls">Controls</a></li><li><a href="#v1.5.0-voices">Voices</a></li><li><a href="#v1.5.0-look">Look</a></li><li><a href="#v1.5.0-agent-safety">Agent safety</a></li><li><a href="#v1.5.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.4.0">1.4.0<span>Dec 18</span></a><ul><li><a href="#v1.4.0-assistants">Assistants</a></li><li><a href="#v1.4.0-calls">Calls</a></li><li><a href="#v1.4.0-website">Website</a></li><li><a href="#v1.4.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.3.0">1.3.0<span>Dec 17</span></a><ul><li><a href="#v1.3.0-memory">Memory</a></li><li><a href="#v1.3.0-voice">Voice</a></li><li><a href="#v1.3.0-browser">Browser</a></li><li><a href="#v1.3.0-streaming">Streaming</a></li></ul></li>
+<li><a class="ver" href="#v1.2.0">1.2.0<span>Dec 17</span></a><ul><li><a href="#v1.2.0-chat">Chat</a></li><li><a href="#v1.2.0-memory">Memory</a></li><li><a href="#v1.2.0-minecraft">Minecraft</a></li><li><a href="#v1.2.0-avatar">Avatar</a></li><li><a href="#v1.2.0-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.1.2">1.1.2<span>Dec 15</span></a><ul><li><a href="#v1.1.2-avatar">Avatar</a></li><li><a href="#v1.1.2-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.1.1">1.1.1<span>Dec 15</span></a><ul><li><a href="#v1.1.1-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.1.0">1.1.0<span>Dec 15</span></a><ul><li><a href="#v1.1.0-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.1.0-voice">Voice</a></li></ul></li>
+<li><a class="ver" href="#v1.0.1">1.0.1<span>Dec 14</span></a><ul><li><a href="#v1.0.1-security">Security</a></li><li><a href="#v1.0.1-chat">Chat</a></li><li><a href="#v1.0.1-voice">Voice</a></li><li><a href="#v1.0.1-avatar">Avatar</a></li><li><a href="#v1.0.1-lite-mode">Lite Mode</a></li><li><a href="#v1.0.1-bug-fixes">Bug fixes</a></li></ul></li>
+<li><a class="ver" href="#v1.0.0">1.0.0<span>Dec 14</span></a><ul><li><a href="#v1.0.0-included-in-1-0">Included in 1.0</a></li><li><a href="#v1.0.0-phones">Phones</a></li><li><a href="#v1.0.0-reliability">Reliability</a></li></ul></li>
+</ul></details></li>
+      </ul>
+    </nav>
+  </details>
+
+  <div class="notes-list" id="notes">
+<article class="entry" id="v1.10.4">
+<h2>Lumi 1.10.4</h2>
+<p class="date"><time datetime="2026-12-26">December 26, 2026</time></p>
+<p>This update makes Lumi and Lux much stronger in the Game Room, lets them see your drawings and gives matches a cleaner layout. There are no new models to download.</p>
+<div class="pair"><img src="../art/app/ultimate-1200.webp" srcset="../art/app/ultimate-720.webp 720w, ../art/app/ultimate-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of an Ultimate Tic-Tac-Toe match: Lumi beat Lux, and both seats say game brain"><img src="../art/app/wonky-1200.webp" srcset="../art/app/wonky-720.webp 720w, ../art/app/wonky-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The end of a Wonky Lines match with a fried egg, a spider web and a magic wand"></div>
+<h3 id="v1.10.4-game-room">Game Room</h3>
+<ul>
+  <li><strong>Game brain.</strong> In ten of the twelve games, a small program made for that game now picks their moves while Lumi or Lux does the talking. It sees only what her seat can see. Trivia and Night Ferry are unchanged.</li>
+  <li>Seats that use it say "game brain". Those matches are counted separately and earn no achievements.</li>
+  <li>To let them think for themselves again, change it for one match or for all of them under Settings in the Game Room.</li>
+  <li><strong>Chess.</strong> Uses Stockfish if you have it installed (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/game-room-licensing.md#optional-stockfish">guide</a>). Without it, Lumi's own weaker engine plays.</li>
+  <li><strong>Ultimate Tic-Tac-Toe.</strong> A new, faster search beat the previous version 20 games to 0.</li>
+  <li><strong>Wonky Lines.</strong> Lumi and Lux now look at the drawing when they guess. They can also draw 264 things from memory.</li>
+  <li><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/game-room-evaluation.md#with-the-game-brain">Test results for every game</a></li>
+</ul>
+<h3 id="v1.10.4-game-room-layout">Game Room layout</h3>
+<ul>
+  <li>A match fills the window as one panel with the players, the board and the chat.</li>
+  <li>The next move no longer waits for a sister to finish a remark.</li>
+  <li>Activities opens on the games. Minecraft has its own screen.</li>
+</ul>
+<h3 id="v1.10.4-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Wonky Lines drawings never reached the model, so guesses were made blind.</li>
+  <li>Screen awareness, which is off by default, had the same problem.</li>
+  <li>Answers could hang for minutes when the graphics card was full.</li>
+  <li>A model stuck while loading no longer blocks everything else.</li>
+</ul>
+<h3 id="v1.10.4-known-issues">Known issues</h3>
+<ul>
+  <li>Guessing was tested on rough copies of the sisters' own drawings, not on drawings by people.</li>
+  <li>Words they have not practised are still drawn poorly.</li>
+</ul>
+</article>
+<article class="entry" id="v1.10.3">
+<h2>Lumi 1.10.3</h2>
+<p class="date"><time datetime="2026-12-26">December 26, 2026</time></p>
+<p>This update adds the Game Room with twelve games, gives Lumi and Lux a memory for their own opinions and plans, and makes the way they talk more casual. There are no new models to download.</p>
+<details class="rest">
+<summary>All changes in 1.10.3</summary>
+<img src="../art/app/gameroom-1200.webp" srcset="../art/app/gameroom-720.webp 720w, ../art/app/gameroom-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The Game Room with Lumi and Lux above a grid of games">
+<h3 id="v1.10.3-game-room">Game Room</h3>
+<ul>
+  <li><strong>Twelve new games</strong> on the Activities page: Chess, Word Battle, Liar's Dice, Card Chaos, Wonky Lines, Puzzle Defusal, Word Agents, Battleship, Ultimate Tic-Tac-Toe, Trivia Showdown, Mystery Detective and Night Ferry.</li>
+  <li><strong>Any seat, anyone.</strong> Play with Lumi and Lux, against them, or watch them play each other. Computer players and invited friends can join.</li>
+  <li><strong>Voice commands.</strong> Say "Lux, play chess with me", "pause the game", "start a rematch", or your move.</li>
+  <li><strong>Game Night.</strong> Play several games in a row with one total score.</li>
+  <li><strong>Records.</strong> Finished matches are saved on your PC, and you can delete them.</li>
+  <li><strong>Invitations.</strong> A link lets a friend join one table and nothing else.</li>
+  <li>Playing by themselves and inviting you to play are both off until you turn them on.</li>
+  <li><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/game-room-evaluation.md">Test results for every game</a></li>
+</ul>
+<div class="pair"><img src="../art/app/chess-1200.webp" srcset="../art/app/chess-720.webp 720w, ../art/app/chess-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="A finished chess match with the turning points listed beside the board"><img src="../art/app/mystery-1200.webp" srcset="../art/app/mystery-720.webp 720w, ../art/app/mystery-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="A solved mystery with the clues that led there"></div>
+<h3 id="v1.10.3-lumi-and-lux">Lumi and Lux</h3>
+<ul>
+  <li><strong>Their own memory.</strong> Each sister keeps her opinions, plans, running jokes and interests, and picks them up the next day. View, edit or delete them on the Characters page under <strong>Their own</strong>.</li>
+  <li><strong>Shorter lines.</strong> They use quick reactions and half sentences. Real questions still get a full answer.</li>
+  <li><strong>Longer chats.</strong> They remember what you said an hour ago in the same chat.</li>
+  <li><strong>Bad news</strong> is judged by what happened instead of by single words.</li>
+</ul>
+<img src="../art/app/own-1200.webp" srcset="../art/app/own-720.webp 720w, ../art/app/own-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="Opinions, plans and jokes Lumi and Lux keep about themselves, with Edit and Delete buttons">
+<h3 id="v1.10.3-settings">Settings</h3>
+<ul>
+  <li>Talking to each other and starting to talk to you now have separate switches.</li>
+  <li><strong>Curiosity</strong>, off by default: Lumi may look something up while you are away.</li>
+  <li><strong>Screen awareness</strong>, off by default: she may notice the game or video in front of you, never mail, chats, documents or banks.</li>
+</ul>
+<h3 id="v1.10.3-known-issues">Known issues</h3>
+<ul>
+  <li>Bad news told as a joke can still get the wrong first answer.</li>
+  <li>They still get some things about you wrong, about as often as in 1.10.2 (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/living-personalities.md#results">test results</a>).</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.10.2">
+<h2>Lumi 1.10.2</h2>
+<p class="date"><time datetime="2026-12-25">December 25, 2026</time></p>
+<p>This update moves Lumi and Lux to a stronger language model and a much shorter prompt, so they follow the conversation better. In our tests, lines that missed the point dropped from about six in ten to one in ten.</p>
+<details class="rest">
+<summary>All changes in 1.10.2</summary>
+<h3 id="v1.10.2-before-you-update">Before you update</h3>
+<ul>
+  <li>Download the new model, about 7 GB: <code>ollama pull gemma4:12b-it-qat</code>. Until you do, Lumi keeps working as in 1.10.1.</li>
+  <li>Ollama can use up to 7 GB of ordinary memory for this model. <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/model-roster.md#vram-11-gb">Two settings</a> bring that under 3 GB.</li>
+  <li>Installed copies also receive everything in 1.10.1, which had no release of its own.</li>
+</ul>
+<h3 id="v1.10.2-conversations">Conversations</h3>
+<ul>
+  <li>They answer what was just said, stay on the subject and are easier to tell apart.</li>
+  <li>They stop what they are talking about when you say something.</li>
+  <li>After bad news or an honest complaint, each says one thing and then listens until you move on.</li>
+  <li>Sums, dates, riddles and code questions are worked out for a few seconds before Lumi answers.</li>
+</ul>
+<h3 id="v1.10.2-memory">Memory</h3>
+<ul>
+  <li>If you ask about something you never told them, they nearly always say they don't know, also when your question takes it for granted.</li>
+  <li>Lumi finds what you told her when you ask in different words.</li>
+  <li>When two memories disagree, the newer one counts.</li>
+  <li>If you ask about something you had her delete, she says it was deleted.</li>
+</ul>
+<h3 id="v1.10.2-removed">Removed</h3>
+<ul>
+  <li>The job tracker with its page, search and form filler. Saved files stay in <code>data/tasks/jobs/</code> until you delete them.</li>
+</ul>
+<h3 id="v1.10.2-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Part of Lumi's description was included in Lux's instructions.</li>
+  <li>Something one sister said could count as something you had said.</li>
+</ul>
+<h3 id="v1.10.2-known-issues">Known issues</h3>
+<ul>
+  <li>Questions about you take about a second longer, because she looks the answer up first.</li>
+  <li>While a game is running she writes about half as fast as before.</li>
+  <li>A Raspberry Pi can't run this model at talking speed and keeps the small one.</li>
+  <li><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/known-limitations.md">All known limitations</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/quality-review-1.10.2.md">test results</a></li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.10.1">
+<h2>Lumi 1.10.1</h2>
+<p class="date"><time datetime="2026-12-25">December 25, 2026</time></p>
+<p>This update fixes long conversations between Lumi and Lux, makes talking over them more reliable and improves the app on phones and with screen readers. It was released together with 1.10.2.</p>
+<details class="rest">
+<summary>All changes in 1.10.1</summary>
+<h3 id="v1.10.1-conversations">Conversations</h3>
+<ul>
+  <li><strong>Talk to each other</strong> is a new switch in the chat. When it's off, they only answer you. <code>!duo off</code> and <code>!duo on</code> do the same.</li>
+  <li>Long talks no longer go silent for minutes or end early. In a half-hour test the longest pause fell from over three minutes to 12 seconds.</li>
+  <li>A subject you ask them to drop stays dropped.</li>
+  <li>What you say stays the subject for a few lines.</li>
+  <li>Lumi no longer repeats an idle remark, and stops after two that you didn't answer.</li>
+</ul>
+<h3 id="v1.10.1-voice">Voice</h3>
+<ul>
+  <li>Talking over her on speakers works better: your words are kept and hers are removed.</li>
+  <li>A short "wait" or "stop" gets through louder speakers.</li>
+  <li>Stopping a reply also stops the other sister's follow-up.</li>
+</ul>
+<h3 id="v1.10.1-web-app">Web app</h3>
+<ul>
+  <li>Every page, field and icon button has a name for screen readers.</li>
+  <li>Buttons are larger on phones, and the memory search fits the screen.</li>
+  <li>Status colours are readable in light themes.</li>
+  <li>The wake-up screen says so when Lumi doesn't answer.</li>
+  <li>The sticker picker has separate groups for Lumi and Lux.</li>
+  <li>The Island's agent tab is now called <strong>Office</strong>.</li>
+</ul>
+<h3 id="v1.10.1-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Lumi could give one answer, word for word, to several different questions.</li>
+  <li>Made-up answers about your own life are caught more often.</li>
+  <li>The Island's Claude tab showed an error instead of an answer.</li>
+  <li>PC control typed garbled text into apps it had just opened.</li>
+  <li>Stopping PC control now removes its approval card at once, and pressing Escape twice works.</li>
+  <li>Words between asterisks could be cut from a line.</li>
+  <li>Streamed replies were saved to the chat archive twice.</li>
+  <li>The sisters could start a new line while Lumi was shutting down.</li>
+</ul>
+<h3 id="v1.10.1-known-issues">Known issues</h3>
+<ul>
+  <li>On loud speakers a short "wait" can still be missed. Headphones avoid this.</li>
+  <li><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/known-limitations.md">All known limitations</a> and <a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/quality-review-1.10.1.md">test results</a></li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.10.0">
+<h2>Lumi 1.10.0</h2>
+<p class="date"><time datetime="2026-12-24">December 24, 2026</time></p>
+<p>The holiday update adds a snowy theme, a new wake-up screen, a personal Home page and a way to watch YouTube, Twitch and Holodex inside Lumi.</p>
+<details class="rest">
+<summary>All changes in 1.10.0</summary>
+<div class="pair"><img src="../art/app/home-snow-1200.webp" srcset="../art/app/home-snow-720.webp 720w, ../art/app/home-snow-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in Snowy Christmas, dark mode"><img src="../art/app/home-snow-day-1200.webp" srcset="../art/app/home-snow-day-720.webp 720w, ../art/app/home-snow-day-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in Snowy Christmas, light mode"></div>
+<h3 id="v1.10.0-themes">Themes</h3>
+<ul>
+  <li><strong>Snowy Christmas</strong> is the eleventh theme, for the web app and the Island. Light mode is a winter morning and dark mode is Christmas Eve.</li>
+  <li>Turn the snow off under <strong>Settings, Appearance</strong>. It also holds still when your system asks for less motion.</li>
+  <li><strong>Seasonal looks</strong> add winter art for both sisters from December 15 to 26, on top of any theme.</li>
+</ul>
+<h3 id="v1.10.0-wake-up-screen">Wake-up screen</h3>
+<ul>
+  <li>Lux chases Lumi for her tablet while everything starts, then both climb out through your screen.</li>
+  <li>Press <strong>Skip</strong> to jump to the ending, or twice to go straight in.</li>
+</ul>
+<div class="pair"><img src="../art/app/chase-1200.webp" srcset="../art/app/chase-720.webp 720w, ../art/app/chase-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Chibi Lux chases a laughing Lumi, who hugs her tablet"><img src="../art/app/wake-1200.webp" srcset="../art/app/wake-720.webp 720w, ../art/app/wake-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Lumi and Lux pull themselves up over the edge of the screen"></div>
+<h3 id="v1.10.0-home">Home</h3>
+<ul>
+  <li>Home shows what needs your answer first, then agent progress, notifications, recent chats and today's schedule.</li>
+  <li>Lumi opens on Home, and every page has a way back to it.</li>
+</ul>
+<h3 id="v1.10.0-videos-and-streams">Videos and streams</h3>
+<ul>
+  <li><strong>YouTube, Twitch and Holodex</strong> share one row of who is live. Sign in once to see new videos from the channels you follow. Lumi can only read your accounts.</li>
+  <li>Browse, search and watch inside Lumi. The player moves to the corner while you do something else.</li>
+  <li>YouTube needs your own Google client and Twitch a free Client ID (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/home-channels.md">setup</a>).</li>
+</ul>
+<img src="../art/app/watch-1200.webp" srcset="../art/app/watch-720.webp 720w, ../art/app/watch-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="The Watch part of Home, with two live streams and three suggested videos">
+<h3 id="v1.10.0-apps">Apps</h3>
+<ul>
+  <li><strong>Steam store</strong> with featured games, deals, categories and filters. Buying stays in Steam.</li>
+  <li><strong>Claude and Codex</strong> conversations from their desktop apps show live on the Code page and Home.</li>
+  <li><strong>PC control</strong> starts straight from the chat or your voice, for example "Open Notepad and write a packing list".</li>
+  <li>One <strong>Characters</strong> page replaces three separate ones.</li>
+</ul>
+<h3 id="v1.10.0-removed">Removed</h3>
+<ul>
+  <li>Robinhood, with its page, stock research and trading scanner. Your sign-in and logs stay in <code>data/</code> until you delete them.</li>
+</ul>
+<h3 id="v1.10.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>YouTube go-live alerts failed every time.</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.9.1">
+<h2>Lumi 1.9.1</h2>
+<p class="date"><time datetime="2026-12-23">December 23, 2026</time></p>
+<p>In this update Lumi and Lux stop taking turns and decide for themselves when to speak. It also adds one Code page for all assistants and switches for optional apps. 1.9.1 replaces 1.9.0, which stopped with an error on start.</p>
+<details class="rest">
+<summary>All changes in 1.9.1</summary>
+<h3 id="v1.9.1-conversations">Conversations</h3>
+<ul>
+  <li>Each sister decides when she has something to say. She prepares her answer while the other is talking, and can cut in.</li>
+  <li>They react to your screen, games and music, if you have those features on.</li>
+  <li><strong>Long talks.</strong> Press <strong>Let them talk</strong>, or type <code>!duo 30m</code> and a topic, for up to 3 hours. You can join at any time.</li>
+</ul>
+<h3 id="v1.9.1-web-app">Web app</h3>
+<ul>
+  <li><strong>Code page.</strong> Claude, Codex and Lumi's own agents in one place, with your changes, a review button and a terminal. Every command asks first.</li>
+  <li><strong>Optional apps.</strong> Steam, Minecraft, karaoke, stream chat, Holodex and others can be switched off under <strong>Settings, Connections</strong>. Apps you haven't set up stay hidden.</li>
+  <li><strong>Office.</strong> An illustrated office with a room for each agent team.</li>
+  <li><strong>Fog</strong> is the tenth theme.</li>
+  <li>The Tasks page also lists agent work started from the chat.</li>
+</ul>
+<h3 id="v1.9.1-lookups">Lookups</h3>
+<ul>
+  <li>Web, encyclopedia, weather and news lookups share one system. Web search and weather have a second source if the first one fails.</li>
+  <li>An agent team can look up two things at once.</li>
+</ul>
+<h3 id="v1.9.1-removed">Removed</h3>
+<ul>
+  <li>Placing Robinhood orders.</li>
+</ul>
+<h3 id="v1.9.1-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>The agent team no longer goes in circles, and Cancel works while a card is waiting.</li>
+  <li>The Island's chat tab keeps trying until your messages arrive.</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.8.0">
+<h2>Lumi 1.8.0</h2>
+<p class="date"><time datetime="2026-12-23">December 23, 2026</time></p>
+<p>This update lets Lumi and her agent team edit code and run commands, and shows you every change before it happens.</p>
+<details class="rest">
+<summary>All changes in 1.8.0</summary>
+<h3 id="v1.8.0-coding">Coding</h3>
+<ul>
+  <li><strong>Lumi can edit code.</strong> Ask for a change in her folder and she reads the files, edits them and runs the tests. Changes to her own code always ask first and show exactly what will change.</li>
+  <li><strong>Agent team.</strong> The Coder changes files and runs commands, and the Checker reviews the result. Each change asks you first, and the list of changed files comes from what was really written.</li>
+  <li><strong>Agent thoughts</strong> show in the chat while they work, on this PC only.</li>
+  <li>Any program can run with your approval. Before, only a fixed list was possible.</li>
+  <li>Coding uses <code>qwen3.5:9b</code>, which can read four times as much at once.</li>
+</ul>
+<h3 id="v1.8.0-island">Island</h3>
+<ul>
+  <li>Claude and Codex share one tab.</li>
+</ul>
+<h3 id="v1.8.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Lumi's file tools can no longer open saved keys, tokens, her memories or browser profiles.</li>
+  <li>Approval cards show the whole command. One that is too long to show is refused.</li>
+  <li>The team no longer repeats a search, makes up results or counts unfinished work as done.</li>
+</ul>
+<h3 id="v1.8.0-known-issues">Known issues</h3>
+<ul>
+  <li>Small edits work best: 10 of 10 short jobs succeeded in our tests. A full new theme took about 15 minutes and still needed fixes by hand.</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.7.0">
+<h2>Lumi 1.7.0</h2>
+<p class="date"><time datetime="2026-12-22">December 22, 2026</time></p>
+<p>This update makes Lumi answer sooner, use less memory and leave more of the graphics card to your games. The numbers come from one PC with an RTX 2080 Ti.</p>
+<details class="rest">
+<summary>All changes in 1.7.0</summary>
+<h3 id="v1.7.0-performance">Performance</h3>
+<ul>
+  <li><strong>First word.</strong> In a long chat it takes 0.6 seconds instead of 2.8.</li>
+  <li><strong>Memory at rest.</strong> Lumi uses about 1 GB instead of 2.5 GB.</li>
+  <li><strong>Games.</strong> In a full-screen game her idle models leave the graphics card. Master Duel ran at 107 frames per second instead of 92. Lumi's replies are slower while you play.</li>
+  <li>She starts preparing while you type or talk. Nothing is sent until you send it.</li>
+  <li>Models leave the graphics card after 15 minutes away and come back by themselves.</li>
+  <li><code>!perf</code> shows the processor, memory and models in use.</li>
+  <li><a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/performance.md">How this was measured, and how to turn it off</a></li>
+</ul>
+<h3 id="v1.7.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Lumi makes up fewer answers about your own life.</li>
+  <li>Hard questions no longer come back as just "...".</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.6.0">
+<h2>Lumi 1.6.0</h2>
+<p class="date"><time datetime="2026-12-22">December 22, 2026</time></p>
+<p>This update adds PC control, your Steam library and live English subtitles for Japanese streams.</p>
+<details class="rest">
+<summary>All changes in 1.6.0</summary>
+<div class="pair"><img src="../art/app/pc-1200.webp" srcset="../art/app/pc-720.webp 720w, ../art/app/pc-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Lumi working in an app on the PC while the steps are listed"><img src="../art/app/steam-1200.webp" srcset="../art/app/steam-720.webp 720w, ../art/app/steam-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The Steam page with a game library"></div>
+<h3 id="v1.6.0-pc-control">PC control</h3>
+<ul>
+  <li>Press Ctrl+Alt+C in any app and type or say what you need. Lumi clicks and types while you watch, and you can correct or stop her at any time.</li>
+  <li>She asks before sending, saving or deleting. Passwords, sign-ins and payments are always left to you.</li>
+  <li>Windows only (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/pc-control.md">guide</a>).</li>
+</ul>
+<h3 id="v1.6.0-steam">Steam</h3>
+<ul>
+  <li>Every game you've played, with hours, achievements, news and screenshots.</li>
+  <li>The store with trailers, reviews and a price watch. Buying stays in Steam.</li>
+  <li>No key or sign-in needed (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/steam.md">guide</a>).</li>
+</ul>
+<h3 id="v1.6.0-live-subtitles">Live subtitles</h3>
+<ul>
+  <li>Japanese streams and other sound on your PC get live English subtitles, made on your own graphics card.</li>
+</ul>
+<h3 id="v1.6.0-web-app">Web app</h3>
+<ul>
+  <li>The sidebar shows your chats and projects first, with <strong>Search chats</strong>, <strong>Apps</strong> and <strong>Settings</strong> on top.</li>
+  <li>Screenshots, Files, Clipboard and Connections moved from the Quick tools button to Apps.</li>
+</ul>
+<h3 id="v1.6.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>The push-to-talk switch now controls the mic, and changing another shortcut no longer turns it off.</li>
+  <li>Clicks on the Holodex card no longer get lost.</li>
+  <li>The menu opens correctly on phones.</li>
+  <li>A game overlay or the empty desktop no longer counts as a full-screen app.</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.5.0">
+<h2>Lumi 1.5.0</h2>
+<p class="date"><time datetime="2026-12-21">December 21, 2026</time></p>
+<p>This update redesigns the web app and the Island, and adds separate chats, projects, instant commands and your own hotkeys.</p>
+<details class="rest">
+<summary>All changes in 1.5.0</summary>
+<div class="pair"><img src="../art/app/themes-1200.webp" srcset="../art/app/themes-720.webp 720w, ../art/app/themes-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The themes of the web app"><img src="../art/app/hotkeys-1200.webp" srcset="../art/app/hotkeys-720.webp 720w, ../art/app/hotkeys-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The Hotkeys page with a keyboard that marks Lumi&#x27;s keys"></div>
+<h3 id="v1.5.0-chats">Chats</h3>
+<ul>
+  <li><strong>Separate chats</strong>, groups of two to five characters, and projects with their own instructions.</li>
+  <li>A project can have an agent team: one agent plans, the others look things up, and the answer is posted in the chat.</li>
+</ul>
+<h3 id="v1.5.0-controls">Controls</h3>
+<ul>
+  <li><strong>Instant control.</strong> "Pause" or "scroll down" goes straight to the video or page in Firefox without an AI model (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/instant-control.md">guide</a>).</li>
+  <li><strong>Firefox.</strong> Lumi can search, read and scroll in your own Firefox. Clicks and typing ask each time.</li>
+  <li><strong>Hotkeys.</strong> Change any shortcut under Settings. Lumi tells you when keys are already taken.</li>
+  <li><strong>Sound mixer</strong> for Lumi, Lux, songs and your other apps, and a mic button in the web app and Island.</li>
+</ul>
+<h3 id="v1.5.0-voices">Voices</h3>
+<ul>
+  <li>Lux and your own characters can each have a Fish Audio voice.</li>
+</ul>
+<h3 id="v1.5.0-look">Look</h3>
+<ul>
+  <li>Nine themes for the web app and the Island.</li>
+  <li>Six main pages, and a compact sidebar with your chats.</li>
+</ul>
+<h3 id="v1.5.0-agent-safety">Agent safety</h3>
+<ul>
+  <li>File changes can be undone with <code>!undo</code>, a declined action stays declined, and Ctrl+Alt+M stops Lumi at any time.</li>
+</ul>
+<h3 id="v1.5.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>The mic shortcut works with any keys. Before, only <code>\</code> worked.</li>
+  <li>The section list in Settings no longer covers the page on phones.</li>
+  <li>The Live2D avatar moves again.</li>
+</ul>
+</details>
+</article>
+<article class="entry" id="v1.4.0">
+<h2>Lumi 1.4.0</h2>
+<p class="date"><time datetime="2026-12-18">December 18, 2026</time></p>
+<p>This update adds Codex to the web app and fixes problems in calls, the wake word and memory.</p>
+<details class="rest">
+<summary>All changes in 1.4.0</summary>
+<h3 id="v1.4.0-assistants">Assistants</h3>
+<ul>
+  <li><strong>Codex.</strong> Chat with Codex on your ChatGPT plan. The page shows your plan's usage and your threads. Codex can only read here.</li>
+  <li>Claude and Codex have their own section in the sidebar. Ctrl+Shift+K opens Claude.</li>
+</ul>
+<h3 id="v1.4.0-calls">Calls</h3>
+<ul>
+  <li>Starting or answering a call from a phone is off until you allow it, because it opens the PC's mic.</li>
+</ul>
+<h3 id="v1.4.0-website">Website</h3>
+<ul>
+  <li>Redesigned, with real screenshots and an installation guide for each system.</li>
+</ul>
+<h3 id="v1.4.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Speech without the wake word no longer interrupts Lumi.</li>
+  <li>Her own echo can no longer end a call.</li>
+  <li>Code such as <code>arr[0]</code> is no longer cut from replies.</li>
+  <li>If the nightly memory pass fails for one sister, only hers is repeated.</li>
+  <li>Lumi's avatar no longer squints when idle.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.4.0/RELEASE_NOTES_v1.4.0.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.3.0">
+<h2>Lumi 1.3.0</h2>
+<p class="date"><time datetime="2026-12-17">December 17, 2026</time></p>
+<p>This update adds a nightly diary, a wake word, call mode, a live view of Lumi's browser and overlays for OBS.</p>
+<details class="rest">
+<summary>All changes in 1.3.0</summary>
+<div class="pair"><img src="../art/app/diary-1200.webp" srcset="../art/app/diary-720.webp 720w, ../art/app/diary-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="933" loading="lazy" decoding="async" alt="Lumi&#x27;s diary on the Memory page"><img src="../art/app/call-1200.webp" srcset="../art/app/call-720.webp 720w, ../art/app/call-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="932" loading="lazy" decoding="async" alt="A call with Lumi"></div>
+<h3 id="v1.3.0-memory">Memory</h3>
+<ul>
+  <li><strong>Diary.</strong> Once a day, while you're away, each sister writes a short diary entry and keeps up to five lasting facts. Facts both would share ask you first (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/memory-consolidation.md">guide</a>).</li>
+</ul>
+<h3 id="v1.3.0-voice">Voice</h3>
+<ul>
+  <li><strong>Wake word.</strong> Lumi can listen only after "Hey Lumi" or "Hey Lux". Off by default (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/voice.md#wake-word">guide</a>).</li>
+  <li><strong>Call mode.</strong> <code>!call</code> or the Call button opens a full-screen call with captions, mute and hang up. A phone can control it (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/voice.md#call-mode">guide</a>).</li>
+</ul>
+<h3 id="v1.3.0-browser">Browser</h3>
+<ul>
+  <li><strong>Live view.</strong> Watch Lumi use her browser in the chat and take over at any time. Off by default (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/duet.md#live-browser-card">guide</a>).</li>
+</ul>
+<h3 id="v1.3.0-streaming">Streaming</h3>
+<ul>
+  <li><strong>OBS overlays</strong> for her avatar, captions and the current song (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/obs-overlay.md">setup</a>).</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.3.0/RELEASE_NOTES_v1.3.0.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.2.0">
+<h2>Lumi 1.2.0</h2>
+<p class="date"><time datetime="2026-12-17">December 17, 2026</time></p>
+<p>This update adds cards to the chat, approval for shared memories and a Minecraft goal of Lumi's own.</p>
+<details class="rest">
+<summary>All changes in 1.2.0</summary>
+<img src="../art/app/approve-1200.webp" srcset="../art/app/approve-720.webp 720w, ../art/app/approve-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="933" loading="lazy" decoding="async" alt="An approval card in the chat">
+<h3 id="v1.2.0-chat">Chat</h3>
+<ul>
+  <li><strong>Cards.</strong> Approvals, tasks, timers and screen looks show as cards you can answer in the chat.</li>
+</ul>
+<h3 id="v1.2.0-memory">Memory</h3>
+<ul>
+  <li>A memory that both sisters can read is saved only after you approve it.</li>
+  <li>Lumi no longer sees her own reply without the message it answered.</li>
+</ul>
+<h3 id="v1.2.0-minecraft">Minecraft</h3>
+<ul>
+  <li><strong>Co-op.</strong> <code>!coop on iron pickaxe</code> gives Lumi her own goal beside you. Your orders come first. Off until you turn it on.</li>
+</ul>
+<h3 id="v1.2.0-avatar">Avatar</h3>
+<ul>
+  <li>Her eyes settle on you while she talks.</li>
+  <li>Rapid taps on her avatar give one reaction every 20 seconds.</li>
+</ul>
+<h3 id="v1.2.0-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>The agent's file tools refuse Windows paths outside Lumi's folder.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.2.0/RELEASE_NOTES_v1.2.0.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.1.2">
+<h2>Lumi 1.1.2</h2>
+<p class="date"><time datetime="2026-12-15">December 15, 2026</time></p>
+<p>This patch shows Lux's own avatar in the web chat while VTube Studio is closed.</p>
+<details class="rest">
+<summary>All changes in 1.1.2</summary>
+<h3 id="v1.1.2-avatar">Avatar</h3>
+<ul>
+  <li>Lumi and Lux each have a place in the chat's avatar panel, and each mouth moves on her own lines.</li>
+  <li>Lux needs her model folder set once (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/lux.md">guide</a>).</li>
+</ul>
+<h3 id="v1.1.2-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>A second Live2D model drew nothing.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.1.2/RELEASE_NOTES_v1.1.2.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.1.1">
+<h2>Lumi 1.1.1</h2>
+<p class="date"><time datetime="2026-12-15">December 15, 2026</time></p>
+<p>This patch fixes who answers in Duo and how long Lumi waits after a question.</p>
+<details class="rest">
+<summary>All changes in 1.1.1</summary>
+<h3 id="v1.1.1-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>In Duo, the sister you name is the one who answers.</li>
+  <li>Lumi no longer reads out her own instructions.</li>
+  <li>She no longer waits after a finished question.</li>
+  <li>The typing bubble shows Lux when Lux is writing.</li>
+  <li>Lumi remembers something between the sisters right after it was saved.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.1.1/RELEASE_NOTES_v1.1.1.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.1.0">
+<h2>Lumi 1.1.0</h2>
+<p class="date"><time datetime="2026-12-15">December 15, 2026</time></p>
+<p>This update gives Lux her own avatar and memory, and stops pauses in your sentence from cutting a reply off.</p>
+<details class="rest">
+<summary>All changes in 1.1.0</summary>
+<h3 id="v1.1.0-lumi-and-lux">Lumi and Lux</h3>
+<ul>
+  <li><strong>Lux's avatar.</strong> Lux can have her own model in a second VTube Studio (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/lux.md">setup</a>).</li>
+  <li><strong>Lux's memory.</strong> She searches only her own memories.</li>
+  <li><strong>Shared history.</strong> The sisters remember jokes, promises and arguments between them, each from her own point of view.</li>
+  <li>Each keeps track of how she feels about the other, and it affects how she answers.</li>
+</ul>
+<h3 id="v1.1.0-voice">Voice</h3>
+<ul>
+  <li>If you pause and go on within 2.5 seconds, it counts as one message.</li>
+  <li>A sentence that trails off gets 1.5 seconds more before Lumi answers.</li>
+  <li>Only words like "wait" and "stop" interrupt her during that time.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.1.0/RELEASE_NOTES_v1.1.0.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.0.1">
+<h2>Lumi 1.0.1</h2>
+<p class="date"><time datetime="2026-12-14">December 14, 2026</time></p>
+<p>This update closes a security hole in the Minecraft bot, fixes Discord voice and adds Lite Mode for smaller PCs.</p>
+<details class="rest">
+<summary>All changes in 1.0.1</summary>
+<h3 id="v1.0.1-security">Security</h3>
+<ul>
+  <li>The Minecraft bot only accepts commands from Lumi.</li>
+</ul>
+<h3 id="v1.0.1-chat">Chat</h3>
+<ul>
+  <li>Every message is kept, and <strong>Load older messages</strong> brings them back.</li>
+  <li>Lumi reads the last 30 messages instead of 10.</li>
+</ul>
+<h3 id="v1.0.1-voice">Voice</h3>
+<ul>
+  <li>A cough or short noise no longer cuts her off. She stops after 1.2 seconds of speech, or at once on "wait" or "stop".</li>
+  <li>She starts speaking as soon as the first part of a sentence is ready.</li>
+</ul>
+<h3 id="v1.0.1-avatar">Avatar</h3>
+<ul>
+  <li>Her web avatar appears in the chat while VTube Studio is closed.</li>
+</ul>
+<h3 id="v1.0.1-lite-mode">Lite Mode</h3>
+<ul>
+  <li>One small model for everything, for graphics cards under 6 GB and the Raspberry Pi (<a href="https://github.com/SteveJaman/lumi-ai/blob/main/docs/lite-mode.md">guide</a>).</li>
+</ul>
+<h3 id="v1.0.1-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>Discord voice stopped hearing you after a reconnect.</li>
+  <li>Lumi saved her own words as memories about you.</li>
+  <li>Messages could appear twice in the web chat.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.0.1/RELEASE_NOTES_v1.0.1.md">Technical details</a></p>
+</details>
+</article>
+<article class="entry" id="v1.0.0">
+<h2>Lumi 1.0.0</h2>
+<p class="date"><time datetime="2026-12-14">December 14, 2026</time></p>
+<p>The first full release: an AI companion that runs on your own PC, talks out loud, moves an avatar, remembers what matters and helps with real work.</p>
+<details class="rest">
+<summary>All changes in 1.0.0</summary>
+<h3 id="v1.0.0-included-in-1-0">Included in 1.0</h3>
+<ul>
+  <li><strong>Conversation</strong> with a local model for each kind of question, and lookups for news, weather and facts.</li>
+  <li><strong>Lumi and Lux</strong>, one at a time or together in Duo.</li>
+  <li><strong>Voice and avatar</strong> with speech recognition on your PC, Fish Audio voices, VTube Studio, Live2D and karaoke.</li>
+  <li><strong>Agent mode</strong> for longer tasks. Every file change, command, message and calendar entry asks first.</li>
+  <li><strong>Connections</strong> to Spotify, Google Calendar and Gmail, Discord, Twitch, YouTube and Minecraft.</li>
+  <li><strong>Lumi Island</strong>, a floating bar and desktop pet.</li>
+  <li>Installers for Windows, macOS and Linux, with automatic updates.</li>
+</ul>
+<h3 id="v1.0.0-phones">Phones</h3>
+<ul>
+  <li>The web app fits a phone and can be added to the Home Screen.</li>
+  <li>Tap to speak, and tap again to send.</li>
+</ul>
+<h3 id="v1.0.0-reliability">Reliability</h3>
+<ul>
+  <li>A tool that hangs is stopped after two minutes instead of freezing agent mode.</li>
+  <li>If the model stops in the middle of a reply, Lumi says that it was cut short.</li>
+</ul>
+<p><a href="https://github.com/SteveJaman/lumi-ai/blob/v1.0.0/RELEASE_NOTES_v1.0.md">Technical details</a></p>
+</details>
+</article>
+    <p class="small all"><a href="https://github.com/SteveJaman/lumi-ai/blob/main/CHANGELOG.md" rel="noopener">Technical changelog on GitHub</a></p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><img class="foot-mark" src="../icon-brand-96.png" alt="" width="32" height="32" loading="lazy">Project Lumi, made by <a href="https://stevejaman.github.io" rel="author noopener">Anthony Nguyen</a>. The code is open source under the MIT license.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/SteveJaman/lumi-ai" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/by3EZ8uAdx" rel="noopener">Discord</a>
+      <a href="https://github.com/SteveJaman/lumi-ai/blob/main/SECURITY.md" rel="noopener">Security</a>
+    </nav>
+  </div>
+</footer>
+
+<script type="module" src="../nav.js"></script>
+<script type="module" src="../patch-notes.js"></script>
+</body>
+</html>

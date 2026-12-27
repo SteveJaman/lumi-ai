@@ -1,62 +1,49 @@
-# Lumi v1.10.5 (draft, not released)
+# Lumi 1.10.5
+Not released yet
 
-Lumi and Lux pay attention: to you, to each other, and to who else is in the room.
+This update makes conversations with Lumi and Lux more attentive, adds live subtitles to videos and lets friends on Discord talk to them safely. There are no new models to download.
 
-It uses the same models as 1.10.4, so there is nothing new to download.
+## Conversations
+- **Attention.** Lumi and Lux look at whoever is talking: at you while you speak, and at each other when one of them does.
+- **Endings.** They drop a subject once it has been said, and wait while you are still telling a story.
+- **Reactions.** Laughs and groans now depend on what was said, not on punctuation.
+- **Comfort.** When one sister comforts you, the other no longer answers as if it were said to her.
+- **Games.** Trouble in a game, such as nearly dying in Minecraft, no longer counts as bad news.
 
-## They notice
+## Voice
+- Sad lines are slightly slower and softer, and excited lines slightly quicker. The voices themselves are the same.
+- Lux speaks a little faster than Lumi.
 
-- **They look at whoever is talking.** While you speak they watch you, tilt their heads and stay awake. While one sister talks, the other
-  turns to her.
-- **They stop when it's said.** Two short yeses in a row close a subject, one reaction each is enough for something in your game, and
-  nobody wanders off while your story is still going.
-- **Laughs that fit.** A laugh or a groan over the other one's line now depends on what she said, not on an exclamation mark.
+## Discord
+- Friends can talk to Lumi and Lux in a server. They get no access to your memories, chats, files, tools or PC.
+- The sisters keep track of who said what, and stay out of conversations between friends.
+- What you type on your PC is answered on your PC, not in the channel.
+- `!who` lists the people they have met.
 
-## They sound more like what they mean
+## Live subtitles
+- **Subtitles** under any video on the YouTube, Twitch and Holodex pages turns live English subtitles on or off while it plays. Your choice is remembered.
+- **Large** fills the window with the video and shows bigger subtitles.
+- English streams now get subtitles too, not only Japanese ones.
 
-- Sad lines are a little slower and softer, excited ones a little quicker. The voice stays the same voice.
-- Lux talks a touch faster than Lumi.
-
-## Friends on Discord
-
-- Your friends can talk to them, and nothing about you goes with it: no memories, no chats, no files, no tools, no control of
-  this PC. Until now a friend's message was treated like yours.
-- They know who said what, answer when they're meant, and stay out of it when friends talk to each other.
-- With friends listening, answers to what you type on the PC stay on the PC. `!who` lists the people they've met.
-
-## In the Game Room
-
-- They learn from their own past matches, counted by the game: where you like to hide your ships, which trivia they're bad at.
-
-## Live subtitles while you watch
-
-- **Subtitles** under any video on the YouTube, Twitch and Holodex pages turns live English subtitles on or off while it plays, and
-  Lumi remembers it for the next livestream. They stay with the video when it shrinks to the corner.
-- **Large** fills the window with the video and bigger subtitles.
-- English streams get subtitles too, not only Japanese ones.
-
-## The Island
-
-- The Claude tab is now **Assistants**: Claude, Codex, and room for more.
+## Game Room
+- Lumi and Lux learn from their past matches, for example where you tend to hide your ships.
 
 ## Singing
+- Songs can be duets, with a second voice in the chorus. Every part is also saved as a file for FL Studio ([guide](../karaoke.md)).
+- Songs follow the loud and quiet parts of the original singer.
 
-- Duets, a second voice in the chorus, and every part as a file for FL Studio ([how](../karaoke.md)). Songs follow the original singer's
-  louds and softs.
+## Island
+- The Claude tab is now called **Assistants** and holds both Claude and Codex.
 
-## Fixed
+## Privacy fixes
+- A signed-in phone can no longer read or delete Lumi's memories.
+- Text from e-mails and streams can no longer start tools or be saved as memories.
+- Agent mode no longer answers into a shared Discord channel.
 
-- **Privacy:** a signed-in phone could read and delete her memories, words from an e-mail or a stream could start tools or become memories,
-  and agent mode could answer into a shared Discord channel. All closed ([the whole list](../natural-presence-evaluation.md)).
-- **Memory:** what Lumi and Lux like or think was often saved as if you had said it. Now a memory about you needs your own words. Older wrong
-  ones stay until you delete them on the Memory page.
-- When one sister comforts you, the other no longer thanks her for it.
-- Nearly dying in a game isn't treated as bad news any more; they used to go quiet for ten minutes.
-- The nightly diary was lost on about a third of the nights. Now a broken answer is asked for again or rescued, and the next night makes up
-  for one that fails anyway.
-- Seven places that should have kept quiet while you talk never knew you were talking.
+## Bug fixes
+- Opinions of Lumi and Lux were often saved as facts about you. New memories about you now need your own words. Older wrong ones can be deleted on the Memory page.
+- The nightly diary was lost on about a third of nights. A broken entry is now repaired or written again.
+- Lumi could talk over you in seven places that did not know you were speaking.
 
-## Good to know
-
-- `python scripts/mic_guide.py` tests hearing, echo and "stop" with your own voice in about six minutes.
-- Nobody has judged the voice changes, the duets or a full Discord channel yet.
+## Known issues
+- The new voice delivery, the duets and a busy Discord channel have not been judged by a listener yet.

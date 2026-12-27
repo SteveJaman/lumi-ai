@@ -10,7 +10,7 @@ and gets real work done, all on your own PC, with your own models.
 
 [Try her in your browser](https://stevejaman.github.io/lumi-ai/try/) ·
 [Website](https://stevejaman.github.io/lumi-ai/) ·
-[Dev log](https://stevejaman.github.io/lumi-ai/devlog/) ·
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/) ·
 [Download](https://github.com/SteveJaman/lumi-ai/releases/latest) ·
 [Documentation](docs/README.md) ·
 [Discord](https://discord.gg/by3EZ8uAdx) ·
@@ -44,7 +44,7 @@ and gets real work done, all on your own PC, with your own models.
 - **They can see your drawings.** In Wonky Lines they used to guess blind. They also know 264 things to draw.
 - **A calmer Game Room** that fills the window, and no more long waits when the graphics card is full.
 
-[Release notes](docs/releases/RELEASE_NOTES_v1.10.4.md)
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.4)
 
 ## New in 1.10.3
 
@@ -65,7 +65,7 @@ and gets real work done, all on your own PC, with your own models.
 </tr>
 </table>
 
-[Release notes](docs/releases/RELEASE_NOTES_v1.10.3.md) · [Dev log with pictures](https://stevejaman.github.io/lumi-ai/devlog/) · [Every earlier version](CHANGELOG.md)
+[Patch notes for every version](https://stevejaman.github.io/lumi-ai/patch-notes/)
 
 ## What she is
 

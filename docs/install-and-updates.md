@@ -13,7 +13,7 @@ One-time setup: on GitHub, open the repo's **Settings > Pages** and set **Source
 | Page | What it is |
 |---|---|
 | `site/index.html` + `site.css` | Project Lumi: what she does, screens from the app, privacy, install cards for Windows, iPhone, macOS and Linux. Reads the latest release from the GitHub API and shows the **Download LumiSetup.exe** button once a release carries it. |
-| `site/devlog/` | The dev log: what each release changed and why. Add the new release at the top when you cut one. |
+| `site/patch-notes/` | Patch notes for every version, built from `docs/releases/` by `python scripts/build_patch_notes.py`. Write the release note there, give it its date, then build; never edit the page. `site/devlog/` only forwards old links. |
 | `site/try/` | **Try Lumi**: a browser-only demo (it replaced the old Vercel `playground/`). The visitor picks her brain: a WebGPU model from `@mlc-ai/web-llm` that runs on their GPU, their own Ollama, or their own OpenAI-compatible API key (kept in their browser, sent only to that service). Her persona, mood tags (colour, halo, mood chip), browser speech out and, where the browser has it, speech in. No memory, tools or avatar rig. |
 
 To test locally: serve `site/` (`python -m http.server -d site 5104`). Ollama only answers a

@@ -563,6 +563,7 @@ Before pushing a version bump:
 - [ ] Boot Lumi and send one message end-to-end
 - [ ] `LUMI_VERSION` in `constants.py` bumped
 - [ ] `CHANGELOG.md` entry added
+- [ ] The release note in `docs/releases/` has its date, and `python scripts\build_patch_notes.py` has been run
 - [ ] Git tag matches the version
 
 ## Related docs
