@@ -225,7 +225,7 @@ class Match:
             self.status = "playing"
             self._run_clock(True)
             self.facts = {p: store.facts(p, self.game.id, limit=2) for p in SISTERS if self.seat_of(p) is not None}
-            self.lessons = {p: lessons.of(p, self.game.id) for p in SISTERS if self.seat_of(p) is not None}
+            self.lessons = {p: lessons.of(p, self.game.id, [s["pid"] for s in self.seats if s["pid"] != p]) for p in SISTERS if self.seat_of(p) is not None}
             self.save()
             self.changed()
             self._thread()

@@ -210,7 +210,9 @@ def decide(match, seat: int, try_it: Callable[[Dict[str, Any]], None], may_talk:
     parts = [f"What's happened lately:\n{_lately(match, seat)}" if match.lines else "", f"What you see now:\n{g.brief(view, seat)}"]
     learned = getattr(match, "lessons", {}).get(who)
     if learned:
-        parts.append(f"What you know from your past matches (counted, so it's true): {' '.join(learned)} Play with that in mind.")
+        from modules.gameroom import lessons
+        parts.append(f"From your past matches, counted: {' '.join(learned)} {lessons.now(match, seat)}".rstrip()
+                     + " That's how it went before, no more: it may help you choose, but people change their ways, so what you see in this match counts for more.")
     if helped:
         parts.append(f"From {g.assist}: {g.hint(view, seat, rng)}")
     if match.plans.get(seat) and g.keeps_plan:

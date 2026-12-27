@@ -200,6 +200,7 @@ class LiarsDice(Game):
             lost = {i: 1 for i, n in enumerate(s["left"]) if n and i != seat} if right else {seat: cost}
         else:
             right = count < q
+            s.setdefault("calls", [0] * len(s["left"]))[seat] += 1
             lost = {by if right else seat: cost}
         s["spots" if kind == "spot" else "caught"][seat] += right
         before = list(s["left"])

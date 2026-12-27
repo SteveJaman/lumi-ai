@@ -79,3 +79,31 @@ edge" in front of her, none of her 18 shots went there: she ignored it. Now it s
 each: 0 of 16 on the edge without the lesson, 16 of 16 with it. That shows she uses it, not that she wins more, which wasn't measured. A
 lesson from an opponent who changes habits will mislead her for a while, as it would anyone.
 
+## Compared with Neuro-sama and Evil Neuro
+
+From public material only: videos, interviews, the public SDK and a survey of 334 fans. Nobody outside knows her code, and clips show her best
+moments. "Ahead" and "behind" are judgements, not scores. I can't hear the videos the way a viewer does, so nothing here compares voices.
+
+**Observed:** strong arguments between the twins and repairs after a fight ([clip](https://www.youtube.com/watch?v=o9kn-U0NRHA)); stopping when told to
+([clip](https://www.youtube.com/watch?v=Im_J3ZP0TyQ)); better but still failing memory on stream ([test, June 2025](https://www.youtube.com/watch?v=Z11Bf1DtGfo));
+games through a [public SDK](https://github.com/VedalAI/neuro-sdk); a [concert](https://vtubernewsdrop.com/neurosama-evil-concert-happens-december-19/) on 19 December 2026.
+Fans name unpredictability and shaping her together as what they value ([study](https://arxiv.org/html/2509.10427v1)).
+**Not known:** her models, her delays, her error rate, and whether her wants last from day to day.
+
+| Area | Gap in December's audit | Now | Standing |
+|---|---|---|---|
+| Lasting opinions, interests, shared past | Large | Closed in 1.10.3 (`inner_life.py`), carried on here | Level or ahead; hers isn't documented |
+| Context in a long talk | Large | Closed in 1.10.3 (80 lines and more) | Can't be compared |
+| Talking over each other, no turns | Large | Closed after 1.10.4; reactions that fit are new here | Level by features; no listener has judged it |
+| Range of the voice | Medium | Partly: the voice service hardly does moods, so tempo and loudness are shaped here | Behind: she has a voice of her own |
+| Humour, surprise | Medium | A little: fewer dead ends, fitting laughs | **Behind.** The new scenes read much like the old ones |
+| Playing games well | Medium | Closed in 1.10.4 with a game brain; learning from past matches is new | Ahead in board games, behind in big games on their own |
+| Several people | Medium | Closed on paper: who is who, who is meant, nothing private | Behind until tried with real people |
+| Duets and harmony | Large | Built, for songs you own | Far behind concert production |
+| 3D world | Large | Not touched, by your choice | Behind |
+| Stop when told | Proof missing | A guided test with your own microphone | Unproven in a real room |
+| Privacy, memories kept apart, admitting "I don't know" | None | The hole with Discord guests is closed | Ahead by design |
+
+What still sets Neuro and Evil apart most is being funny in ways nobody expects, in front of thousands of people who shape
+her with every message. Nothing measured here shows that gap closing much.
+
