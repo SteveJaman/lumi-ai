@@ -74,6 +74,20 @@ So the moods are shaped on this PC now. On real clips the length came out within
 about 0.01 s of processor time a clip. **Whether it sounds better isn't known**: that is what the listening pairs on the rating page are
 for. Lux's voice wasn't measured cue by cue.
 
+## Singing
+
+One minute of a song you own, four ways: solo in 1.10.4 and 1.10.5, a duet, and a solo with harmony in the chorus (28.9 to 48 s).
+
+| | Duet | Harmony |
+|---|---|---|
+| Parts saved | backing, voice 1, voice 2 | backing, voice, harmony |
+| Shift between the parts put together and the finished song | 0.00 ms, in every quarter | 0.00 ms, in every quarter |
+| What is left when one is taken from the other | -85 dB | -88 dB |
+
+So the parts can be laid into FL Studio at bar one and stay in step. FL Studio itself wasn't opened. The singing voice comes from the same
+model as before; what is new is arranging and mixing (a second voice, harmony notes, the louds and softs of the original singer).
+Nobody has listened yet, so nothing here says it sounds good.
+
 ## The faces
 
 Eight seeds of 30 s per case, from the numbers sent to the avatar (the same for VTube Studio and the web faces):

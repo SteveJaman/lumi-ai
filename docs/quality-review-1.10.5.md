@@ -1,6 +1,6 @@
 # Lumi 1.10.5: quality review
 
-**Draft.** Rows marked "running" get their numbers when the last tests finish. Nothing has been merged, pushed or published.
+Finished December 27, 2026. Everything is on the local branch `v1.10.5-natural-presence`; nothing has been merged, pushed or published.
 Details and tables: [how it was measured](natural-presence-evaluation.md), [how it fits together](natural-presence-architecture.md),
 [patch notes](releases/RELEASE_NOTES_v1.10.5.md).
 
