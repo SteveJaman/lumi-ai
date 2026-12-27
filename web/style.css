@@ -3027,6 +3027,9 @@ select.routing-input { font-family: var(--font-sans); }
    ============================================================ */
 
 body.lumi-booting #app-shell { visibility: hidden; }
+/* Wake-up screen off (Settings, Appearance): the app shows once its theme is in; the screen only if Lumi can't be reached. */
+html[data-no-intro] .lumi-boot:not([data-phase="offline"]) { display: none; }
+html[data-no-intro][data-theme-ready] body.lumi-booting #app-shell { visibility: visible; }
 
 .lumi-boot {
   --boot-fg:     #ECFFFF;

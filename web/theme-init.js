@@ -15,6 +15,9 @@
   }
   document.documentElement.setAttribute('data-theme', theme);
 
+  // Settings, Appearance, Wake-up screen: off means the app is there from the start (style.css).
+  try { if (localStorage.getItem('lumi-intro') === '0') document.documentElement.setAttribute('data-no-intro', ''); } catch (e) {}
+
   // Watchdog for the web app's wake-up screen (.lumi-boot): app.js marks
   // <html data-boot-js> as soon as it runs. If it never does (the module
   // failed to load or threw), don't leave the page behind the loader.

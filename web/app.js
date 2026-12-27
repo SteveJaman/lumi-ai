@@ -556,8 +556,12 @@ const BOOT_THEME_WAIT_MS = 1500;
 const BOOT_CHASE_WAIT_MS = 500;
 const BOOT_EXIT_MS = 320;              // .lumi-boot--exit's fade in style.css
 
+// Settings, Appearance, Wake-up screen (on unless you turn it off; this browser only). theme-init.js reads it before the first paint.
+const INTRO_KEY = 'lumi-intro';
+const introOn = () => !document.documentElement.hasAttribute('data-no-intro');
+
 // The picture on the wake-up screen. Imported on the side: if it can't load, the app still starts.
-const chase = import('./chase/chase.js').catch(() => null);
+const chase = introOn() ? import('./chase/chase.js').catch(() => null) : Promise.resolve(null);
 
 const _bootState = {
   ready: false,
@@ -828,7 +832,7 @@ function finishBootLoader({ crash = false } = {}) {
   // Populate pills right away so they aren't blank once the
   // loader finishes.
   updateStatusPills(state.status?.boot || null);
-  handOffFromBoot(crash);
+  handOffFromBoot(crash && introOn());
 }
 
 async function handOffFromBoot(crash) {
@@ -854,10 +858,10 @@ async function handOffFromBoot(crash) {
   await nextPaint();
   if (root) {
     root.classList.add('lumi-boot--exit');
-    if (!still && !broke) await bootWait(BOOT_EXIT_MS);
+    if (!still && !broke && introOn()) await bootWait(BOOT_EXIT_MS);
     root.remove();
   }
-  focusSpa();
+  if (introOn() || document.activeElement === document.body) focusSpa();      // without the screen you may already be typing
   const failed = _bootState.failed.map(k => BOOT_LABELS[k] + (state.status?.boot?.[k]?.detail ? ` (${state.status.boot[k].detail})` : ''));
   if (failed.length) lumiUi.toast(`Started without: ${failed.join(', ')}`, { kind: 'error', ms: 9000 });
 }
@@ -7482,10 +7486,29 @@ function settingsSaveRow(note) {
   return actions;
 }
 
+/* The wake-up screen's switch: kept in this browser, read at the next start. */
+function buildIntroField() {
+  const wrap = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span'), help = document.createElement('span');
+  wrap.className = 'season-check';
+  text.className = 'season-check__text';
+  help.className = 'settings-field-help';
+  input.type = 'checkbox';
+  input.checked = localStorage.getItem(INTRO_KEY) !== '0';
+  input.addEventListener('change', () => {
+    try { localStorage.setItem(INTRO_KEY, input.checked ? '1' : '0'); } catch { /* storage is off: it stays on */ }
+    lumiUi.toast(input.checked ? 'The wake-up screen plays the next time you open Lumi.' : 'Lumi opens straight into the app from now on.');
+  });
+  help.textContent = 'Lux chases Lumi while everything loads. Off opens the app straight away; the sidebar shows what is still starting.';
+  text.append('Show the wake-up screen', help);
+  wrap.append(input, text);
+  return wrap;
+}
+
 function renderAppearanceTab(panel, data) {
   panel.replaceChildren(
     settingsGroup('Theme', null, [lumiUi.buildAppearanceCard()]),
     settingsGroup('Seasonal looks', 'Holiday art and colours on top of your theme, on this browser only. Everything else stays where it is.', [buildSeasonalCard()]),
+    settingsGroup('Wake-up screen', 'On this browser only.', [buildIntroField()]),
     settingsGroup('Clock, units and weather', null, [display.buildDisplayCard()]),
     settingsGroup('Region', null, [
       buildSettingsField({

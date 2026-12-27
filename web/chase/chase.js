@@ -16,7 +16,8 @@ const MAX_PIXELS = 1920 * 1080;      // the art is 1600 wide; more canvas only c
 const root = document.querySelector('.lumi-boot');
 const canvas = root?.querySelector('.lumi-boot__scene');
 const panel = root?.querySelector('.lumi-boot__panel');
-const ctx = canvas?.getContext?.('2d');
+const off = document.documentElement.hasAttribute('data-no-intro');      // Settings, Appearance: no scene, so its pictures aren't fetched
+const ctx = off ? null : canvas?.getContext?.('2d');
 const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const images = {}, coming = {};
 let ready = false, failed = !ctx;

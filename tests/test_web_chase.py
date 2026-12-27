@@ -53,3 +53,11 @@ def test_skip_plays_the_ending_and_a_second_press_goes_straight_in():
     app = read("app.js")
     assert "bootEl('skip').addEventListener('click', () => finishBootLoader({ crash: true }))" in app
     assert "scene?.hurry()" in app and "export function hurry()" in read("chase/chase.js")
+
+
+def test_the_wake_up_screen_can_be_turned_off_and_is_on_by_default():
+    app, init, css = read("app.js"), read("theme-init.js"), read("style.css")
+    assert "localStorage.getItem('lumi-intro') === '0'" in init                     # only an explicit off
+    assert "input.checked = localStorage.getItem(INTRO_KEY) !== '0'" in app and "buildIntroField()" in app
+    assert "const ctx = off ? null" in read("chase/chase.js")                        # off: its pictures aren't fetched
+    assert 'html[data-no-intro] .lumi-boot:not([data-phase="offline"])' in css      # "Can't reach Lumi" still shows
