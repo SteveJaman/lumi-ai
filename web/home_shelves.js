@@ -5,6 +5,7 @@
  * written with textContent. */
 
 import { kept, lists, player, setKept, watch } from './media_player.js';
+import { subs } from './subtitles.js';
 import { appOn } from './optional_apps.js';
 import { openSteam } from './steam_page.js';
 
@@ -495,10 +496,10 @@ export function liveRows(d, h) {
   return [...seen.values()].sort((a, b) => pins.includes(b.cid) - pins.includes(a.cid) || b.viewers - a.viewers);
 }
 
-/* ── For you ── three videos at a time from the newest of your channels and of channels yours recommend (Discover's list).
+/* ── For you ── a few videos at a time from the newest of your channels and of channels yours recommend (Discover's list).
    What Refresh passes over, or you play, doesn't come back until everything has had its turn. */
 const PASSED = 'lumi-home-passed';
-function forYou(api) {
+export function forYou(api, count = 3) {
   let own = null, near = [], set = [], at = 0, passed;
   try { passed = new Set(JSON.parse(localStorage.getItem(PASSED)) || []); } catch { passed = new Set(); }
   const pass = (rows) => {
@@ -509,7 +510,7 @@ function forYou(api) {
   const ok = (r) => !r.soon && !lists.get().mutes.includes(r.cid);
   function pick() {                                          // two of yours and one you don't follow yet, no channel twice
     const out = [], left = (l) => l.filter((r) => ok(r) && !passed.has(r.id) && !out.some((x) => x.id === r.id || (x.cid && x.cid === r.cid)));
-    for (const from of [own, own, near, own, near]) { const r = out.length < 3 && left(from || [])[0]; if (r) out.push(r); }
+    for (let n = 0; n < count * 2; n += 1) { const r = out.length < count && left((n % 5 === 2 || n % 5 === 4 ? near : own) || [])[0]; if (r) out.push(r); }
     return out;
   }
   async function read() {
@@ -568,9 +569,7 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
     manage.setAttribute('aria-expanded', String(show));
   });
   const browse = btn('Browse', 'home-link', () => {
-    let to = tab;
-    if (to === 'all') try { to = localStorage.getItem('lumi-watch-site'); } catch { /* the first */ }
-    navigate(!SITES.length ? 'holodex' : ['twitch', 'holodex'].includes(to) ? to : 'youtube');
+    navigate(tab === 'all' ? 'watch' : tab);
   });
   card.head.append(tabs, manage, browse);
   card.body.append(panel.box, rail.box, later, media, notes, foot);
@@ -592,7 +591,7 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
   const rest = () => (tab === 'holodex' ? holoRows(holodex).upcoming : tab === 'twitch' || !pool ? [] : pool.ready() ? pool.rows() : poolFailed ? siteRows(last).youtube.filter((r) => !r.live) : []);
   function item(r) {
     const under = [];
-    if (r.live) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => watch({ ...r, subs: true })));
+    if (r.live && !subs.always()) under.push(btn('Watch with subtitles', 'btn btn-sm hs-watch', () => watch({ ...r, subs: true })));
     else if (!r.live && !r.soon && r.kind === 'yt') {
       const on = kept('saved', r), b = btn(on ? 'Saved' : 'Save for later', 'home-link', async () => { b.disabled = true; try { await setKept('save', r, !on); } catch (e) { failed = e.message; draw(); } b.disabled = false; });
       b.setAttribute('aria-pressed', String(on));

@@ -136,7 +136,7 @@ def test_one_row_of_everyone_live_on_home_and_the_watch_pages():
 
 def test_home_has_videos_for_you_with_a_refresh():
     shelves = read("web", "home_shelves.js")
-    block = shelves[shelves.index("function forYou(api)"):shelves.index("export function mountFeeds(")]
+    block = shelves[shelves.index("function forYou(api, count = 3)"):shelves.index("export function mountFeeds(")]
     assert "what=suggested" in block and "what=search" not in block          # searches are limited to 90 a day
     assert "mutes" in block and "'For you'" in shelves and "'New videos'" not in shelves
     assert "pool.next()" in shelves and "btn('Refresh'" in shelves
@@ -358,14 +358,38 @@ console.log(JSON.stringify([foot([469, 621], [629, 827]), foot([665, 757], [765,
 
 
 def test_subtitles_are_part_of_the_one_player():
-    """On and off while a video plays, wherever it shows; remembered for livestreams; they stop with the video."""
+    """On and off while a video plays, wherever it shows; every mode but Off comes on by itself; they stop with the video."""
     player, pages, subs = read("web", "media_player.js"), read("web", "watch_browse.js"), read("web", "subtitles.js")
-    assert "player.subtitles(!subs.isOn())" in pages and "player.subtitles(!subs.isOn())" in player
-    assert "isLive(item) && subs.always()" in player and "if (isLive(now)) subs.remember(v);" in player
+    assert "player.subtitles(!subs.isOn())" in player and "!!item.subs || subs.always()" in player
     stop = player[player.index("  stop(keepSubs"):][:700]
     assert "subs.set(false)" in stop and "if (!keepSubs)" in stop
     assert "innerHTML" not in subs and "textContent" in subs
     assert "openWatch({ api, socket, video" not in pages + read("web", "home_shelves.js")
+
+
+def test_only_for_you_mixes_the_platforms():
+    pages, player = read("web", "watch_browse.js"), read("web", "media_player.js")
+    assert "r.site === site" not in pages                                     # rows are picked per platform, not filtered out of a mix
+    here = pages[pages.index("  const liveHere = ()"):].splitlines()[0]
+    assert "mixed ? liveRows(" in here and "siteRows(feed)[site]" in here
+    assert "platformOf(playing) === site ? playing : null" in pages           # another platform's video plays in the corner
+    assert "form.hidden = mixed" in pages and "platformOf(x) === site" in pages
+    tabs = pages[pages.index("const TABS = {"):pages.index("const TITLE")]
+    for site, names in {"youtube": ("Home", "Subscriptions", "Videos", "Live", "Playlists", "History", "Watch later"), "twitch": ("Following", "Live channels", "Browse", "Categories", "Clips", "Past broadcasts"),
+                        "holodex": ("Live", "Upcoming", "Agencies", "Talents", "Clips", "Favorites")}.items():
+        row = next(x for x in tabs.splitlines() if x.strip().startswith(site))
+        assert all(f"'{n}'" in row for n in names), site
+    assert "=== 'holodex' ? 'holodex' : siteOf(item)" in player.replace("|| item.site === 'holodex' ", "")
+
+
+def test_the_five_sizes_move_the_box_and_never_the_frame():
+    player = read("web", "media_player.js")
+    view = player[player.index("  view(v) {"):player.index("  toggle() {")]
+    assert "frame" not in view.replace("frame stays where it is", "") and "append" not in view
+    assert "box.requestFullscreen" in player and "frame.requestFullscreen" not in player        # Lumi's own keeps the subtitles
+    assert ".mp iframe { display:block; order:2;" in player and "position:absolute" not in player[player.index("const CSS"):player.index("const ICON")]     # nothing on top of the sites' players
+    keys = player[player.index("function onKey(e)"):player.index("function make()")]
+    assert "textarea" in keys and "dialog[open]" in keys and "e.ctrlKey" in keys
 
 
 def test_the_islands_assistants_come_from_one_list():

@@ -1,0 +1,91 @@
+# Live subtitles: how they work (v1.10.6)
+
+Subtitles for what plays on this PC, in eight languages (English, Japanese, Vietnamese, Chinese, Korean, Spanish, French,
+German), translated into any of them. Everything runs on the processor; nothing that is heard leaves the PC.
+Which models were tried and why these were chosen: [subtitle-model-comparison.md](subtitle-model-comparison.md).
+Every number: [subtitle-benchmarks-1.10.6.md](subtitle-benchmarks-1.10.6.md).
+
+## The path of a sentence
+
+```
+this PC's sound, without Lumi's own process     modules/app_audio.py       Windows process loopback, 16 kHz
+  -> louder than silence?                        live_translate.Segmenter   costs nothing while it is quiet
+  -> speech? (Silero VAD)                        in steps, so nothing is heard twice; music and noise stop here
+  -> which language? (Whisper base)              at 2 s of speech, then ever less often; or at once when a phrase sounds odd
+  -> words                                       one of two models, never both working on the same phrase
+       SenseVoice      English Japanese Chinese Korean      hears the growing phrase again and again
+       Nemotron 3.5    Vietnamese Spanish French German     a streaming model: every piece of sound once
+  -> translation (Hy-MT3 1.8B in Ollama)          the earlier lines stay in its cache, so only the new one is read
+  -> the page                                    translate_line {id, lang, text, out, done, unsure}
+```
+
+A line has one `id` for its life. The page updates that line's own element, so nothing flickers and nothing appears twice.
+
+## Which language
+
+- The first answer needs 1.8 s of speech at 70% certainty. After that a change needs 6 s, or one phrase of at least 2.5 s
+  that already *sounded* wrong and that the language model is at least 85% sure of. One foreign word changes nothing.
+- "Sounded wrong": the quick model answers in another language, or one line mixes two scripts. It knows four languages and
+  forces everything else into them, so Vietnamese first showed up as Chinese nonsense. Such a phrase is asked about alone, heard
+  again by the right model, and the wrong line is taken away.
+- The Vietnamese/Spanish/French/German model writes whatever it hears in the language it was told and gives nothing away.
+  While it works, the language is asked about every ten seconds of speech.
+- A language that isn't in the list is named ("This sounds like Italian, which Lumi can't subtitle yet"), never guessed at.
+
+## Modes
+
+| Mode | What you see |
+|---|---|
+| Automatic | Nothing while a language you understand is spoken; subtitles when another one starts. The button says which language and "not needed" |
+| Always on | Every line, translated unless you understand it |
+| Original | What was said, in its own language. The translator isn't loaded |
+| Translated / Bilingual | The translation alone, or with the original under it |
+| Off | Nothing is captured and nothing is loaded |
+
+Mode, languages, what to listen to and what to keep are in `data/tasks/subtitles.json`; size, darkness and place are kept by
+each browser. Subtitles stand below or above the picture, never on it: YouTube's and Twitch's rules don't allow anything over their
+players. The sites' own full-screen button shows their player alone; Lumi's Full screen keeps the subtitles.
+
+## Staying out of the way
+
+- In Gaming Mode or a full-screen game: fewer threads, whole phrases instead of growing ones, translation on the processor even if
+  you chose the graphics card. The button says "light". They are never switched off without saying so.
+- When translation falls behind, lines that are too old are shown in the original, and the button says "Catching up". There is no
+  growing queue.
+- 3 minutes without speech: the speech model leaves memory. 20 minutes: they stop, and say so. The video ends: they stop.
+- One translator in Ollama of its own (`lumi-subtitles`, `num_gpu 0`), so Lumi's talk model is never pushed off the card.
+- No extra Python process.
+
+## What the words can't do
+
+- They are other people's words. `modules/live_translate.py` hands them to the page and to nothing else: not to the chat, tools,
+  agents, PC control or memory. The one exception is Watch together, which you switch on, and which you allow to read subtitles separately.
+- No transcript unless you turn on **Keep a transcript** (a text file a day in `data/tasks/subtitles/`, with a delete button).
+- Lumi's and Lux's voices are left out by leaving out Lumi's own process. Where Windows can't do that (before Windows 10 2004),
+  listening pauses while they talk. "Also subtitle Lumi and Lux" turns that off.
+- **Listen to** can be one program, such as your browser, so a call in Discord isn't heard. A call has other people in it: ask them first.
+- The page is `/api/translate`: this PC only, signed in, with the CSRF token. It isn't reachable from the phone address.
+
+## Watch together (`modules/watch_together.py`)
+
+Off by default. Lumi, Lux or both know the title and, if you allow it, the last two minutes of subtitles. They speak when there is a
+reason: it starts or ends, a line people react to (laughter, "no way", やばい, trời ơi), or a lot was said since their last remark,
+and then only in a pause. A finished line wakes the module and a one-shot timer waits for the pause; nothing polls.
+
+The model call has no tools and runs on this PC only. The words stand in a `<video>` block they can't close. Remarks and answers carry
+`source: "watch"`, which `modules/company.py` keeps from every tool, the memory reflection, the diary and what the sisters keep about
+themselves. **Remember this** is the only way into memory: one sentence made by code (what, by whom, when), on your click.
+They hear and don't see the video, and are told not to claim otherwise.
+
+## Setting up
+
+**Set up subtitles** in the settings downloads up to 2.4 GB once, after you press Download: the speech models to
+`~/.cache/lumi-subtitles` (fixed versions, checked against their SHA-256) and the translator into Ollama.
+
+`LUMI_TRANSLATE=0` and `LUMI_WATCH_TOGETHER=0` turn the parts off. `LUMI_SUBTITLE_MODELS` moves the folder,
+`LUMI_TRANSLATE_MODEL` names another Ollama model.
+
+## Measuring
+
+`python scripts/subtitle_bench.py <folder>` plays recorded clips into the real engine at real speed. `--set held` is for the final
+check only: never tune on it.

@@ -94,7 +94,7 @@ def test_the_language_check_runs_less_and_less_often():
         assert len(c.take()) <= 8 * lt.RATE
         c.result(True)
         gaps.append(n)
-    assert gaps == [2, 8, 16, 32, 60, 60]
+    assert gaps == [2, 8, 16, 30, 30, 30]
     c.soon()
     assert c.need == 4
     c.result(False)
@@ -184,11 +184,11 @@ def test_a_line_is_written_while_it_is_said_and_stays_one_line(tr):
 def test_in_automatic_mode_a_language_you_know_gets_no_lines(tr):
     tr.set = lt._clean({"mode": "auto", "understand": ["en"]})
     tr.lang = lt.Language("en")
-    h, said = _hearing(tr, None, type("W", (), {"tell": lambda s, a: ("ja", .99)})())      # asking the speech model would fail
+    h, said = _hearing(tr, _Light(("hello there", "en", "speech")), type("W", (), {"tell": lambda s, a: ("ja", .99)})())
     talk = np.concatenate([_tone(.4, 0), _tone(3, .9), _tone(.8, 0)])
     _play(h, talk)
     assert not tr.lines and tr.note == "waiting"
-    h2, said = _hearing(tr, _Light(("こんにちは", "ja", "speech")), type("W", (), {"tell": lambda s, a: ("ja", .99)})())
+    h2, said = _hearing(tr, _Light(("こんにちは", "ja", "speech"), ("こんにちは", "ja", "speech")), type("W", (), {"tell": lambda s, a: ("ja", .99)})())
     for _ in range(5):
         _play(h2, talk)
     assert tr.lang.now == "ja" and said.qsize() >= 1 and tr.note == ""
@@ -347,3 +347,29 @@ def test_off_and_on_again_waits_for_the_last_one_and_the_newest_wish_wins(tr, mo
     going.set()
     late.join(5)
     assert t.state == "off" and len(runs) == 2
+
+
+def test_a_phrase_that_sounds_like_another_language_is_asked_about_and_heard_again(tr):
+    """The quick model forced Vietnamese into Chinese; the right model hears the same phrase again, and the wrong line goes."""
+    class Wide:
+        def begin(self, lang): self.lang = lang
+        def feed(self, a): return ""
+        def end(self): return "Chăng này đã giúp đội tuyển"
+    tr.lang = lt.Language("en")
+    tells = [("vi", .97)]
+    h, said = _hearing(tr, _Light(("话无力果说的", "zh", "speech")))
+    model = tr._model
+    tr._model = lambda n: Wide() if n == "wide" else type("W", (), {"tell": lambda s, a: tells[0]})() if n == "which" else model(n)
+    _play(h, np.concatenate([_tone(.4, 0), _tone(3.5, .9), _tone(1, 0)]))
+    assert tr.lang.now == "vi" and [r["text"] for r in tr.lines] == ["Chăng này đã giúp đội tuyển"]
+    tells[0] = ("ko", .97)                                   # and out again, though that model would write anything
+    h.looked = 0.0
+    tr._model = lambda n, m=tr._model: _Light(("해당 다리의", "ko", "speech")) if n == "light" else m(n)
+    _play(h, np.concatenate([_tone(3.5, .9), _tone(1, 0)]))
+    assert tr.lang.now == "ko" and tr.lines[-1]["text"] == "해당 다리의" and len(tr.lines) == 2
+
+
+def test_one_foreign_word_changes_nothing():
+    lang = lt.Language("en")
+    assert lang.phrase("ja", .99, 1.0) == "en" and lang.phrase("ja", .6, 5.0) == "en"
+    assert lt.odd("Let's go to the すし place", "en", "en") and not lt.odd("Let's go to the sushi place", "en", "en")

@@ -4,8 +4,8 @@ reports what a viewer would see and what it cost.
 
     python scripts/subtitle_bench.py <folder> [--set tune|held] [--mix ja,vi] [--clips 6] [--mode bilingual] [--minutes 0] [--noise wav --snr 10] [--game]
 
-<folder> holds fleurs/<language>/index.json as scripts/subtitle_bench.py --help-data describes (Google FLEURS, CC BY 4.0): clips
-with a file name, a sentence id and the written sentence. `tune` is each language's first 20 sentences, `held` the rest: change
+<folder> holds fleurs/<language>/index.json (Google FLEURS, CC BY 4.0): clips with a file
+name, a sentence id and the written sentence. `tune` is each language's first 20 sentences, `held` the rest: change
 settings against the first, report the second.
 """
 import argparse
@@ -20,7 +20,7 @@ import psutil
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.stdout.reconfigure(encoding="utf-8")
-CODES = {"en": "en_us", "ja": "ja_jp", "vi": "vi_vn", "zh": "cmn_hans_cn", "ko": "ko_kr", "es": "es_419", "fr": "fr_fr", "de": "de_de"}
+CODES = {"en": "en_us", "ja": "ja_jp", "vi": "vi_vn", "zh": "cmn_hans_cn", "ko": "ko_kr", "es": "es_419", "fr": "fr_fr", "de": "de_de", "anime": "anime"}
 RATE = 16000
 
 
@@ -75,9 +75,6 @@ def used(procs):
 
 
 def main():
-    import faulthandler
-    if os.environ.get("BENCH_DUMP"):
-        faulthandler.dump_traceback_later(int(os.environ["BENCH_DUMP"]))
     a = argparse.ArgumentParser()
     a.add_argument("folder")
     a.add_argument("--set", default="tune")
@@ -165,7 +162,7 @@ def main():
 
     def norm(s, l):
         s = "".join(c if unicodedata.category(c)[0] in "LNM" else " " for c in unicodedata.normalize("NFKC", s).lower())
-        return list("".join(s.split())) if l in ("ja", "zh", "ko") else s.split()
+        return list("".join(s.split())) if l in ("ja", "zh", "ko", "anime") else s.split()
     score, said = {}, {}
     if not o.minutes:
         for now, p in done:                                                  # each line belongs to the sentence it was said in
@@ -179,7 +176,7 @@ def main():
             d = score.setdefault(lang, [0, 0, 0, 0])
             d[0] += Levenshtein.distance(r, h)
             d[1] += len(r)
-            d[2] += sum(p["lang"] == lang for p in ps)
+            d[2] += sum(p["lang"] == (lang if lang != "anime" else "ja") for p in ps)
             d[3] += len(ps)
     mid = lambda v: sorted(v)[len(v) // 2] if v else None
     high = lambda v: sorted(v)[int(len(v) * 0.9)] if v else None

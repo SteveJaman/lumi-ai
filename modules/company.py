@@ -91,13 +91,13 @@ def in_company(entry: Any) -> bool:
 
 def reply_fields(entry: Any) -> Dict[str, Any]:
     """Her answer belongs to the place it was given in; an answer to a guest teaches her nothing about you."""
-    if not in_company(entry):
-        return {}
+    if not in_company(entry):                         # with a video's words at hand (modules/watch_together.py) it isn't kept either
+        return {"source": "watch"} if isinstance(entry, dict) and entry.get("watched") else {}
     return {"place": entry.get("place") or "", **({"source": "to_guest"} if entry.get("guest") else {})}
 
 
 # Words that reach the chat without being yours: other people's, a stream's, an e-mail's, a game's, the app's own.
-NOT_YOURS = frozenset({"guest", "to_guest", "stream", "email", "sdk_event", "watchdog_event", "announce_event"})
+NOT_YOURS = frozenset({"guest", "to_guest", "stream", "email", "sdk_event", "watchdog_event", "announce_event", "watch"})
 
 
 def about_you(entry: Any) -> bool:

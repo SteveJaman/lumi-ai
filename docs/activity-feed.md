@@ -279,13 +279,7 @@ only shows its site, and errors never include the link. `LUMI_ICS_URLS` (comma-s
 **Groups** are added and removed under *Channels and groups*; names are checked against Holodex's own list,
 so "vspo" becomes "VSpo" and an unknown name is refused. **↻** always asks Holodex again.
 
-**Watch with subtitles** (under a live stream) plays it in Lumi with live English subtitles; **Subtitles** beside any
-video that plays turns them on or off, and **Subtitles for any sound** on the Holodex page covers the rest of this PC. Japanese is
-translated, English is shown as it was heard; it takes three clear phrases in a row to change language. It runs locally
-(`modules/live_translate.py`): the speakers' own sound -> Silero VAD -> Whisper large-v3-turbo -> one
-Ollama model. A line lands about 1.5 to 2.5 s after the phrase ends; it can't be faster than the phrase
-itself. Audio stays in memory. Refused in Gaming Mode, stops after 20 minutes without speech.
-`LUMI_TRANSLATE=0` removes it, `LUMI_TRANSLATE_MODEL` picks the model.
+Subtitles for what plays: [subtitle-architecture.md](subtitle-architecture.md).
 
 The **Holodex** page (Apps, or Browse on Home) shows who you follow on Holodex: who is live now, with viewer counts, and
 who goes live in the next 24 hours, each with a **Watch** link. When someone you follow goes live,

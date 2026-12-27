@@ -1,11 +1,13 @@
-/* The YouTube, Twitch and Holodex pages (this PC only), under one row of everyone you follow who is live: Discover, who you follow, search, channels, playlists or categories, and your
- * own lists, with the player on top (web/media_player.js). One layout for both sites, each with its own sections.
- * Data: /api/home/channels (who is live, newest videos) and /api/watch (modules/watch.py); Holodex: /api/holodex. Each page comes back as
+/* Watch (this PC only): For you, YouTube, Twitch and Holodex, four pages with one switch. Only For you mixes the platforms;
+ * on the others the sections, the search, the lists, who is live and what plays are that platform's and nobody else's. What
+ * plays from one platform moves to the corner when you open another one's page (web/media_player.js).
+ * Data: /api/home/channels (who is live, newest videos), /api/watch (modules/watch.py), /api/holodex. Each page comes back as
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
 
-import { btn, channelPanel, clock, el, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
-import { kept, linkOf, lists, openOutside, player, same, setKept, siteOf, SUBS, SUBS_TIP } from './media_player.js';
+import { btn, channelPanel, clock, el, forYou, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
+import { mountTogether, togetherReady } from './watch_together.js';
 import { subs } from './subtitles.js';
+import { kept, linkOf, lists, openOutside, platformOf, player, same, setKept, siteOf, watch } from './media_player.js';
 import { appOn } from './optional_apps.js';
 import { openWatch } from './watch_page.js';
 
@@ -19,15 +21,22 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { disp
 @media (max-width:1300px) { .wb .page-sub { display:none; } }
 .wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; } .wb-find input { height:40px; } #app-shell .wb-find .btn { min-height:40px; }
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
-.wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:0 16px; padding:0 var(--page-side) 12px; }
-.wb-stage[hidden] { display:none; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
-.wb-slot { width:100%; height:calc(clamp(300px, 46vh, 620px) + var(--wb-subs, 0px)); border-radius:12px; background:#07090d; }
-.wb-stage.wide .wb-slot { height:calc(clamp(300px, 54vh, 760px) + var(--wb-subs, 0px)); }
-.wb-info { grid-column:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding-top:10px; min-width:0; }
+.wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 12px var(--wb-side, 340px); gap:0 4px; padding:0 var(--page-side) 12px; }
+.wb-stage[hidden], .wb-find[hidden], .wb .hs-tabs[hidden] { display:none !important; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
+.wb-slot { width:100%; height:calc(clamp(300px, 46vh, 620px) + var(--wb-extra, 48px)); border-radius:12px; background:#07090d; }
+.wb-stage.wide .wb-slot { height:calc(clamp(300px, 54vh, 760px) + var(--wb-extra, 48px)); }
+.wb-grip { grid-column:2; grid-row:1; align-self:stretch; display:grid; place-items:center; border:0; border-radius:6px; cursor:col-resize; touch-action:none; } .wb-grip::before { content:''; width:4px; height:44px; border-radius:4px; background:var(--border); }
+.wb-grip:hover::before, .wb-grip:focus-visible::before { background:var(--accent); } .wb-grip:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; } .wb-stage.wide .wb-grip { display:none; } .wb.dragging iframe, body.wb-drag .mp iframe { pointer-events:none; }
+/* Theater: the picture and the chat, nothing else. */
+body.mp-theater :is(.sidebar, .section-strip, .topbar) { display:none !important; } body.mp-theater .app { grid-template-columns:minmax(0, 1fr) !important; }
+body.mp-theater .wb :is(.wb-top, .wb-bar, .page-scroll) { display:none !important; }
+body.mp-theater .wb-stage { flex:1 1 auto; min-height:0; grid-template-rows:minmax(0, 1fr) auto; padding:10px 12px; } body.mp-theater .wb-stage .wb-slot { height:100%; min-height:0; }
+body.mp-theater .wb { position:fixed; inset:0; z-index:60; background:var(--bg); } body.mp-theater .mp { z-index:91; }
+.wb-info { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding-top:10px; min-width:0; }
 .wb-info > div { flex:1 1 260px; min-width:0; }
 .wb-info strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:650; color:var(--text); }
 html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { background:var(--accent-bg) !important; box-shadow:inset 0 0 0 1px var(--accent) !important; color:var(--accent-hi, var(--accent)) !important; }
-.wb-side { grid-column:2; grid-row:1 / span 2; display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0; } .wb-stage.wide .wb-side { display:none; }
+.wb-side { grid-column:3; grid-row:1; display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0; } .wb-stage.wide .wb-side { display:none; }
 .wb-side .wb-in { flex:1 1 0; min-height:0; overflow-y:auto; scrollbar-width:thin; } .wb-side .wb-in[hidden] { display:none; }
 .wb-chat { display:block; width:100%; height:100%; border:0; border-radius:10px; background:#18181b; }
 .wb-live { display:grid; grid-template-columns:84px minmax(0, 1fr); align-items:center; gap:10px; width:100%; padding:6px; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
@@ -64,10 +73,11 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
 .wb-pick { display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--text-dim); } .wb-pick select { min-height:36px; max-width:190px; padding:0 10px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:13.5px; } .wb-pick select:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .wb-tools { display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; }
 .wb-line > .push { margin-left:auto; }
-@media (max-width:1100px) { .wb-stage { grid-template-columns:minmax(0, 1fr) 300px; } }
+@media (max-width:1100px) { .wb-stage { --wb-side:300px; } }
 @media (max-width:860px) {
   .wb-stage, .wb-stage.wide { grid-template-columns:minmax(0, 1fr); padding-inline:0; }
-  .wb-slot, .wb-stage.wide .wb-slot { height:calc(clamp(200px, 56.25vw, 44vh) + var(--wb-subs, 0px)); border-radius:0; }
+  .wb-slot, .wb-stage.wide .wb-slot { height:calc(clamp(200px, 56.25vw, 44vh) + var(--wb-extra, 48px)); border-radius:0; }
+  .wb-grip { display:none; }
   .wb-info { padding-inline:var(--page-side); } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
 }
 @media (max-width:760px) {
@@ -80,14 +90,16 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
 }
 `;
 const TABS = {
-  youtube: [['discover', 'Discover'], ['latest', 'Latest'], ['live', 'Live'], ['channels', 'Channels'], ['playlists', 'Playlists'], ['mine', 'Your lists']],
-  twitch: [['discover', 'Discover'], ['live', 'Live'], ['categories', 'Categories'], ['channels', 'Channels'], ['mine', 'Your lists']],
-  holodex: [['onair', 'Live'], ['upcoming', 'Upcoming'], ['setup', 'Channels and groups']],
+  watch: [['you', 'For you']],
+  youtube: [['discover', 'Home'], ['channels', 'Subscriptions'], ['latest', 'Videos'], ['live', 'Live'], ['playlists', 'Playlists'], ['history', 'History'], ['later', 'Watch later']],
+  twitch: [['channels', 'Following'], ['live', 'Live channels'], ['discover', 'Browse'], ['categories', 'Categories'], ['clips', 'Clips'], ['vods', 'Past broadcasts'], ['history', 'History'], ['later', 'Saved']],
+  holodex: [['onair', 'Live'], ['upcoming', 'Upcoming'], ['agencies', 'Agencies'], ['talents', 'Talents'], ['clips', 'Clips'], ['favorites', 'Favorites'], ['later', 'Saved']],
 };
-const ABOUT = { youtube: 'Find something new, or see what your channels made.', twitch: 'Find someone new, or see who you follow live.', holodex: 'VTubers you follow, live and coming up.' };
-const FIND = { youtube: 'Search YouTube', twitch: 'Channels and categories', holodex: 'Filter by title, name or topic' };
+const TITLE = { watch: 'For you', youtube: 'YouTube', twitch: 'Twitch', holodex: 'Holodex' };
+const ABOUT = { watch: 'The best of everything you follow, from every platform.', youtube: 'Find something new, or see what your channels made.', twitch: 'Who is live, what they play, and what you missed.', holodex: 'VTubers you follow, live and coming up.' };
+const FIND = { youtube: 'Search YouTube', twitch: 'Search Twitch', holodex: 'Filter by title, name or topic' };
 /* YouTube's own sections (their numbers are the API's); '' is made from your subscriptions. */
-const SECTIONS = [['', 'For you'], ['0', 'Popular'], ['10', 'Music'], ['20', 'Gaming'], ['28', 'Science & tech'], ['27', 'Learning'], ['1', 'Film'], ['23', 'Comedy'], ['24', 'Entertainment'], ['26', 'How-to'], ['17', 'Sports'], ['25', 'News'], ['19', 'Travel'], ['15', 'Animals'], ['2', 'Cars']];
+const SECTIONS = [['', 'Suggested'], ['0', 'Popular'], ['10', 'Music'], ['20', 'Gaming'], ['28', 'Science & tech'], ['27', 'Learning'], ['1', 'Film'], ['23', 'Comedy'], ['24', 'Entertainment'], ['26', 'How-to'], ['17', 'Sports'], ['25', 'News'], ['19', 'Travel'], ['15', 'Animals'], ['2', 'Cars']];
 const LANGS = ['en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'zh', 'th', 'vi', 'id', 'tr', 'pl', 'ar'];
 const LANDS = ['US', 'GB', 'CA', 'AU', 'JP', 'KR', 'DE', 'FR', 'ES', 'MX', 'BR', 'IT', 'IN', 'ID', 'TH', 'VN', 'PH', 'TW'];
 const nameOf = (type, code) => { try { return new Intl.DisplayNames(undefined, { type }).of(code); } catch { return code; } };
@@ -97,30 +109,31 @@ const here = (navigator.language || 'en-US').split('-');
 const PERIODS = [['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['month', 'Last 30 days']];
 const own = (site) => { const t = stored(`lumi-watch-tab-${site}`, ''); return TABS[site].some(([id]) => id === t) ? t : TABS[site][0][0]; };
 const fresh = (site) => ({ tab: own(site), topic: '', got: {}, wide: {}, stack: [], group: '', at: 0, find: '', all: false });
-const memory = { youtube: fresh('youtube'), twitch: fresh('twitch'), holodex: fresh('holodex') };
+const memory = { watch: fresh('watch'), youtube: fresh('youtube'), twitch: fresh('twitch'), holodex: fresh('holodex') };
 let holo = null, setup = null;                            // Holodex: who is live, and your channels and groups
 let feed = null, sideTab = 'live', wide = false;          // the last answer and the player's side, kept between visits
 try { sideTab = localStorage.getItem('lumi-watch-side') || 'chat'; wide = sideTab === 'none'; } catch { /* fine */ }
-const row2item = (r) => ({ kind: r.kind, id: r.id, title: r.title, who: r.who, cid: r.cid, secs: r.secs, embed: r.embed, live: r.live });
-const fromKept = (x) => ({ ...x, site: siteOf(x), key: `${x.kind}:${x.id}`, live: false, soon: false, at: x.kind === 'tw' ? 'channel' : x.kind === 'clip' ? 'clip' : '',
+const row2item = (r) => ({ kind: r.kind, id: r.id, title: r.title, who: r.who, cid: r.cid, secs: r.secs, embed: r.embed, live: r.live, ...(r.site === 'holodex' ? { page: 'holodex' } : {}) });
+const fromKept = (x) => ({ ...x, site: platformOf(x), key: `${x.kind}:${x.id}`, live: false, soon: false, at: x.kind === 'tw' ? 'channel' : x.kind === 'clip' ? 'clip' : '',
   img: x.kind === 'yt' ? `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` : '' });
 
 export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardown }) {
   needCss();
   if (!document.getElementById('wb-style')) { const s = el('style'); s.id = 'wb-style'; s.textContent = CSS; document.head.append(s); }
-  try { localStorage.setItem('lumi-watch-site', site); } catch { /* fine */ }
-  const name = SITE[site].name, m = memory[site], t = clock();
+  store('lumi-watch-site', site);
+  const mixed = site === 'watch', name = TITLE[site], m = memory[site], t = clock();
   let gone = false, failed = '', drawn = '', said = '', turn = 0, onView = [];      // onView: what Surprise me picks from
   const page = el('div', 'page wb'), head = el('div', 'page-header wb-top'), titles = el('div');
   titles.append(el('h1', 'page-title', name), el('div', 'page-sub', ABOUT[site]));
-  const holoSite = site === 'holodex', videos = appOn('videos'), sites = tabBar('Site', [...(videos ? ['youtube', 'twitch'] : []), ...(appOn('holodex') ? ['holodex'] : [])].map((s) => [s, SITE[s].name]), (id) => navigate(id));
+  const holoSite = site === 'holodex', videos = appOn('videos'), sites = tabBar('Platform', ['watch', ...(videos ? ['youtube', 'twitch'] : []), ...(appOn('holodex') ? ['holodex'] : [])].map((s) => [s, TITLE[s]]), (id) => navigate(id));
   sites.mark(site);
 
   // ── search ──
   const form = el('form', 'wb-find'), q = el('input'), go = el('button', 'btn', 'Search');
   q.type = 'search';
   q.maxLength = 100;
-  q.placeholder = FIND[site];
+  q.placeholder = FIND[site] || '';
+  form.hidden = mixed;                                      // a search belongs to one platform
   q.setAttribute('aria-label', holoSite ? FIND[site] : `Search ${name}`);
   if (holoSite) { q.value = m.find; q.addEventListener('input', () => { m.find = q.value; draw(); }); }
   go.type = 'submit';
@@ -130,15 +143,31 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   head.append(titles, sites, form);
 
   // ── the player's place ──
-  const stage = el('div', 'wb-stage'), slot = el('div', 'wb-slot'), info = el('div', 'wb-info'), side = el('div', 'wb-side');
-  const sideHead = el('div', 'hs-tabs'), sideList = el('div', 'wb-in'), sideChat = el('div', 'wb-in');
+  const stage = el('div', 'wb-stage'), grip = el('div', 'wb-grip'), slot = el('div', 'wb-slot'), info = el('div', 'wb-info'), side = el('div', 'wb-side');
+  const sideHead = el('div', 'hs-tabs'), sideList = el('div', 'wb-in'), sideChat = el('div', 'wb-in'), sideWith = el('div', 'wb-in');
+  let withOff = null;
   stage.hidden = true;
-  side.append(sideHead, sideChat, sideList);
-  stage.append(slot, side, info);
+  side.append(sideHead, sideChat, sideList, sideWith);
+  stage.append(slot, grip, side, info);
+  // The chat's width: drag, or the arrow keys.
+  const SIDE = [260, 560], width = (n) => { const w = Math.max(SIDE[0], Math.min(SIDE[1], innerWidth * 0.5, n)); stage.style.setProperty('--wb-side', `${Math.round(w)}px`); grip.setAttribute('aria-valuenow', String(Math.round(w))); player.place(); return Math.round(w); };
+  let sideW = Number(stored('lumi-watch-side-w', '')) || 0;
+  grip.tabIndex = 0;
+  for (const [k, v] of [['role', 'separator'], ['aria-orientation', 'vertical'], ['aria-label', 'Width of the chat'], ['aria-valuemin', SIDE[0]], ['aria-valuemax', SIDE[1]]]) grip.setAttribute(k, String(v));
+  if (sideW) width(sideW);
+  grip.addEventListener('pointerdown', (e) => {
+    grip.setPointerCapture(e.pointerId);
+    document.body.classList.add('wb-drag'); page.classList.add('dragging');         // the frames would swallow the pointer
+    const from = e.clientX, start = side.offsetWidth, move = (x) => { sideW = width(start + from - x.clientX); };
+    const done = () => { grip.removeEventListener('pointermove', move); document.body.classList.remove('wb-drag'); page.classList.remove('dragging'); store('lumi-watch-side-w', String(sideW)); };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('lostpointercapture', done, { once: true });
+  });
+  grip.addEventListener('keydown', (e) => { const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (step) { e.preventDefault(); sideW = width(side.offsetWidth + step); store('lumi-watch-side-w', String(sideW)); } });
 
   const bar = el('div', 'wb-bar'), scroll = el('div', 'page-scroll'), body = el('div', 'wb-body');
   const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = 0; said = ''; draw(true); });
-  const panel = channelPanel({ api, navigate, sites: holoSite ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
+  const panel = channelPanel({ api, navigate, sites: holoSite || mixed ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
   const manage = btn('Sign-in and channels', 'btn btn-sm', () => {
     const show = !panel.isOpen();
     panel.show(show ? [site] : []);
@@ -147,7 +176,8 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   });
   manage.setAttribute('aria-expanded', 'false');
   const acts = el('div', 'push'), again = btn('Refresh', 'btn btn-sm', () => refresh());
-  if (holoSite) acts.append(btn('Subtitles for any sound', 'btn btn-sm', () => openWatch({ api, socket })), again); else acts.append(manage);
+  if (mixed) acts.append(btn('Subtitles for any sound', 'btn btn-sm', () => openWatch({ api, socket }))); else acts.append(holoSite ? again : manage);
+  tabs.hidden = mixed;
   bar.append(tabs, acts);
   const rail = liveRail();
   const notes = el('div', 'hs-notes');
@@ -161,7 +191,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   const look = (o) => api(`/api/watch/look?${new URLSearchParams({ site, ...o })}`);
   const tell = (text) => { said = text; draw(); };
   async function mark(what, bodyOf) { try { await lists.change(what, bodyOf); said = ''; draw(); } catch (e) { tell(e.message); } }
-  const start = (r, at = 0, withSubs = false) => { said = ''; player.open({ ...row2item(r), page: site, subs: withSubs }, at); };
+  const start = (r, at = 0, withSubs = false) => { said = ''; if (mixed) watch({ ...r, subs: withSubs }, at); else player.open({ ...row2item(r), page: site, subs: withSubs }, at); };
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
@@ -233,13 +263,14 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
   function card(r, extra = [], showSite = false, at = 0, inRail = false) {
     if (!inRail) onView.push(r);
-    const withSubs = r.live ? [btn('Watch with subtitles', 'btn btn-sm hs-watch', () => start(r, 0, true))] : [];
+    const withSubs = r.live && !subs.always() ? [btn('Watch with subtitles', 'btn btn-sm hs-watch', () => start(r, 0, true))] : [];
     const item = row2item(r), c = mediaCard(r, { onPlay: () => start(r, at), site: showSite, more: withSubs });
     c.lastChild.append(more(r.title, () => [
       ...extra,
       r.live || r.soon ? null : [kept('queue', r) ? 'Remove from up next' : 'Play next', () => setKept('queue', item, !kept('queue', r)).catch((e) => tell(e.message))],
-      [kept('saved', r) ? 'Remove from saved' : 'Save', () => setKept('save', item, !kept('saved', r)).catch((e) => tell(e.message))],
-      ...(r.cid && videos ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)], ...channelItems(r.cid, r.who)] : []),
+      [kept('saved', r) ? 'Remove from saved' : siteOf(r) === 'youtube' && !r.live ? 'Watch later' : 'Save', () => setKept('save', item, !kept('saved', r)).catch((e) => tell(e.message))],
+      ...(holoSite && r.cid ? [[`Open ${r.who || 'talent'}`, () => push({ view: 'talent', id: r.cid.split(':')[1], name: r.who })]] : r.cid && videos ? [[`Open ${r.who || 'channel'}`, () => openChannel(r.cid, r.who)]] : []),
+      ...(r.cid && videos ? channelItems(r.cid, r.who) : []),
       r.kind === 'yt' && site === 'youtube' ? ['More like this', () => push({ view: 'search', q: likeThis(r.title), f: {} })] : null,
       r.gid && site === 'twitch' ? [`More ${r.game || 'like this'}`, () => push({ view: 'category', id: r.gid, name: r.game })] : null,
       [`Open on ${SITE[siteOf(r)].name}`, () => openOutside(linkOf(r))],
@@ -384,7 +415,9 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
 
   // ── what a section shows ──
-  const following = () => (feed ? feed.accounts[site] : null);
+  const following = () => (feed && !mixed ? feed.accounts[site] || null : null);
+  /** Who you follow that is live on this page's platform; on For you, on all of them. */
+  const liveHere = () => (mixed ? liveRows(feed, holo && holo.now) : holoSite ? (holo?.now && holo.now.source !== 'orgs' ? holoRows(holo.now).live : []) : siteRows(feed)[site].filter((r) => r.live));
   function inGroup(r) {
     const l = lists.get();
     return !m.group || (m.group === '*' ? l.pins.includes(r.cid) : l.groups[r.cid] === m.group);
@@ -401,7 +434,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   function feedView(live) {
     if (!feed) return [failed ? el('span') : grid(Array.from({ length: 8 }, ghostCard))];
     const all = siteRows(feed)[site], list = all.filter((r) => (live ? r.live : !r.live) && inGroup(r)), out = groupBar(), x = feed[site], who = following();
-    const going = !live && lists.get().history ? lists.get().seen.filter((s) => siteOf(s) === site).slice(0, 4) : [];
+    const going = !live && lists.get().history ? mineOf('seen').slice(0, 4) : [];
     if (going.length) out.push(part('Continue watching', grid(going.map(seenCard))));
     if (list.length) out.push(going.length ? part('Newest from your channels', grid(list.map((r) => card(r)))) : grid(list.map((r) => card(r))));
     else out.push(say(m.group ? 'Nothing here from this group right now.' : live ? 'Nobody you follow is live right now.' : who.connected || x.channels.length ? 'No new videos from your channels.' : `This fills with the channels you follow on ${name}.`));
@@ -410,7 +443,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
   function seenCard(s) {
     const r = fromKept(s), left = s.secs && s.pos ? `${clockTime(s.pos)} of ${clockTime(s.secs)}` : when(new Date(s.at * 1000).toISOString());
-    return card({ ...r, secs: 0, at: left }, [['Remove from continue watching', () => mark('forget', { item: s })]], false, s.pos);
+    return card({ ...r, secs: 0, at: left }, [['Remove from continue watching', () => mark('forget', { item: s })]], mixed, s.pos);
   }
   function channelsView() {
     if (!feed) return [failed ? el('span') : say('Loading…')];
@@ -432,21 +465,71 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     box.append(...list.slice(0, m.all ? undefined : 90).map(channelRow));
     return [...groupBar(), line, list.length ? box : say('No channel matches that.'), ...(list.length > 90 && !m.all ? [btn(`Show all ${list.length}`, 'btn btn-sm', () => { m.all = true; draw(); })] : [])];
   }
-  function mineView() {
-    const l = lists.get(), box = el('label', 'hs-tell'), on = el('input');
+  /** One of your lists, this platform's part of it. */
+  const mineOf = (key) => lists.get()[key].filter((x) => mixed || platformOf(x) === site);
+  function historyView() {
+    const l = lists.get(), box = el('label', 'hs-tell'), on = el('input'), seen = mineOf('seen').map(seenCard);
     on.type = 'checkbox';
     on.checked = l.history;
     on.dataset.k = 'history';
     on.addEventListener('change', () => mark('history', { on: on.checked }));
     box.append(on, 'Remember what I watch here');
-    const seen = l.seen.map(seenCard);
+    return [part('Watched in Lumi', seen.length ? grid(seen) : el('p', 'hs-sub', l.history ? 'What you start here shows up with where you stopped.' : 'Off. Turn it on to pick things up where you stopped. Only what plays in Lumi, kept on this PC.'),
+      box, ...(seen.length ? [btn('Clear', 'btn btn-sm', () => mark('clear', { list: 'seen', site }))] : [])),
+      ...(site === 'youtube' ? [say('YouTube doesn’t share your account’s own history with other apps.', '', outLink('Open it on YouTube', 'https://www.youtube.com/feed/history'))] : [])];
+  }
+  function laterView() {
+    const queue = mineOf('queue'), saved = mineOf('saved');
     return [
-      part('Up next', l.queue.length ? grid(l.queue.map((x) => card(fromKept(x), [], true))) : el('p', 'hs-sub', 'Pick Play next on a video. When a YouTube video ends, the next one starts.'),
-        ...(l.queue.length ? [btn('Play', 'btn btn-sm', () => player.next()), btn('Clear', 'btn btn-sm', () => mark('clear', { list: 'queue' }))] : [])),
-      part('Continue watching', seen.length ? grid(seen) : el('p', 'hs-sub', l.history ? 'What you start here shows up with where you stopped.' : 'Off. Turn it on to pick videos up where you stopped. Only what plays in Lumi, kept on this PC.'),
-        box, ...(l.seen.length ? [btn('Clear', 'btn btn-sm', () => mark('clear', { list: 'seen' }))] : [])),
-      part('Saved', l.saved.length ? grid(l.saved.map((x) => card(fromKept(x), [], true))) : el('p', 'hs-sub', 'Videos, streams and clips you save are kept here, not on your account.')),
+      part('Up next', queue.length ? grid(queue.map((x) => card(fromKept(x)))) : el('p', 'hs-sub', site === 'twitch' ? 'Pick Play next on a past broadcast or clip.' : 'Pick Play next on a video. When one ends, the next one starts.'),
+        ...(queue.length ? [btn('Play', 'btn btn-sm', () => start(fromKept(queue[0]))), btn('Clear', 'btn btn-sm', () => mark('clear', { list: 'queue', site }))] : [])),
+      part(site === 'youtube' ? 'Watch later' : 'Saved', saved.length ? grid(saved.map((x) => card(fromKept(x)))) : el('p', 'hs-sub', `What you save from ${name} is kept here, not on your account.`)),
+      ...(site === 'youtube' ? [say('YouTube doesn’t share your account’s own Watch later with other apps.', '', outLink('Open it on YouTube', 'https://www.youtube.com/playlist?list=WL'))] : []),
     ];
+  }
+  function outLink(text, href) {
+    const a = el('a', 'btn btn-sm', text);
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  // ── Twitch: clips and past broadcasts by category ──
+  function byCategory(kind) {
+    const pins = lists.get().cats, all = m.categories ||= {};
+    return asked(all, { what: 'categories' }, (d) => {
+      const list = [...pins, ...d.categories.filter((c) => !pins.some((p) => p.id === c.id))].slice(0, 24), at = list.find((c) => c.id === m.cat) || list[0];
+      if (!at) return [say('Twitch has no categories to show right now.')];
+      const tools = el('div', 'wb-tools'), line = el('div', 'wb-line'), chips = tabBar('Category', list.map((c) => [c.id, c.name]), (id) => { m.at = 0; m.cat = id; turn += 1; draw(true); });
+      chips.mark(at.id);
+      chips.dataset.strip = 'cat';
+      line.append(langPick(), pick('From', PERIODS, m.when || 'week', (v) => { m.when = v; }), surprise());
+      tools.append(sideways(chips, 'categories'), line);
+      const query = { what: kind === 'clip' ? 'clips' : 'past', id: at.id, when: m.when || 'week', ...(lang() ? { lang: lang() } : {}) }, o = slotOf(JSON.stringify(query));
+      return [tools, ...asked(o, query, (got) => {
+        const rows = got[query.what].map((v) => recorded(kind, v)).filter(heard);
+        return [rows.length ? grid(rows.map((r) => card(r))) : say('Nothing here for this language and time.'), ...(kind === 'clip' ? moreButton(o, query, 'clips') : [])];
+      }, true)];
+    });
+  }
+
+  // ── For you: every platform ──
+  let pool = null;
+  function youView() {
+    if (videos && !pool) { pool = forYou(api, 6); pool.start().catch(() => { pool.bad = true; }).finally(() => { turn += 1; draw(); }); }
+    const seen = lists.get().history ? lists.get().seen.slice(0, rowsOf(3)) : [], picks = pool ? pool.rows() : [], soon = holo && holo.now ? holoRows(holo.now).upcoming.slice(0, rowsOf(3)) : [];
+    const cats = lists.get().cats, tw = { what: 'foryou', ...(cats.length ? { id: cats.slice(-6).map((c) => c.id).join(',') } : {}) }, out = [];
+    if (seen.length) out.push(part('Continue watching', grid(seen.map((s) => seenCard(s)))));
+    if (pool) out.push(part('Videos picked for you', pool.ready() || pool.bad ? (picks.length ? grid(picks.map((r) => card(r, [], true))) : say(pool.bad ? 'YouTube didn’t answer.' : 'Follow a few channels on the YouTube page and this fills up.')) : grid(Array.from({ length: rowsOf(6) }, ghostCard)),
+      btn('Show others', 'btn btn-sm', async () => { try { await pool.next(); } catch (e) { said = e.message; } turn += 1; draw(); })));
+    if (feed && feed.accounts.twitch.connected) {
+      out.push(part('Live on Twitch, in what you follow', el('span')));
+      out.push(...asked(slotOf(JSON.stringify(tw)), () => api(`/api/watch/look?${new URLSearchParams({ site: 'twitch', ...tw })}`), (d) => {
+        const rows = (d.groups || []).flatMap((g) => g.streams.slice(0, 2)).map(twRow).filter(heard).slice(0, rowsOf(5));
+        return [rows.length ? grid(rows.map((r) => card(r, [], true))) : say('Nothing new in the categories your channels stream.')];
+      }, true));
+    }
+    if (soon.length) out.push(part('Coming up on Holodex', grid(soon.map((r) => card(r, [], true)))));
+    return out.length ? out : [say('Sign in on the YouTube or Twitch page, or add favorites on the Holodex page, and this page fills with them.')];
   }
 
   /* A section or view that asks the site: `o` keeps its answer, so coming back needs no new request. */
@@ -455,7 +538,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (o.error) return [say(o.error, 'err', o.login ? signIn() : btn('Try again', 'btn btn-sm', () => { o.error = ''; turn += 1; draw(!some); }), ...(o.view === 'search' ? [outside(o.q)] : []))];
     if (!o.busy) {
       o.busy = true;
-      (typeof query === 'function' ? query() : look(query)).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !holoSite && !following()?.connected; }).finally(() => { o.busy = false; turn += 1; draw(!some); });
+      (typeof query === 'function' ? query() : look(query)).then((d) => { o.data = d; o.got = Date.now(); }, (e) => { o.error = e.message; o.login = !holoSite && !mixed && !following()?.connected; }).finally(() => { o.busy = false; turn += 1; draw(!some); });
     }
     return [grid(Array.from({ length: 8 }, ghostCard))];
   }
@@ -525,7 +608,65 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (!now.checked) return [tools, say('Checking who is live…')];
     return [tools, ...(now.error ? [say(now.error, 'err')] : []), ...(now.source === 'orgs' ? [say('You have no Holodex favorites yet, so this shows your groups. Favorite someone on holodex.net, or add a channel under Channels and groups.')] : []), ...show(now)];
   }
-  function setupView() {
+  /** Pick one of your groups: for Talents and Clips. */
+  function groupChips(names, at) {
+    const chips = tabBar('Group', names.map((n) => [n, n]), (id) => { store('lumi-holo-agency', id); m.at = 0; turn += 1; draw(true); });
+    chips.mark(at);
+    chips.dataset.strip = 'agency';
+    return sideways(chips, 'groups');
+  }
+  const holoLook = (query) => () => api(`/api/holodex/browse?${new URLSearchParams(query)}`);
+  const recordedHolo = (v, who = v.channel, id = v.cid) => ({ kind: 'yt', site: 'holodex', id: v.id, key: `yt:${v.id}`, title: v.title, who, cid: id ? `youtube:${id}` : '', live: false, soon: false, secs: v.secs, at: when(v.at), img: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, embed: true });
+  function moreHolo(o, query, into) {
+    if (!o.data.next) return [];
+    const b = btn('Load more', 'btn', async () => {
+      b.disabled = true;
+      try { const d = await holoLook({ ...query, offset: o.data.next })(); o.data = { ...d, [into]: [...o.data[into], ...d[into].filter((x) => !o.data[into].some((y) => y.id === x.id))] }; turn += 1; draw(); }
+      catch (e) { tell(e.message); b.disabled = false; }
+    });
+    return [b];
+  }
+  function talentRow(c) {
+    const r = el('div', 'wb-chan'), d = el('div');
+    d.append(btn(c.name, 'wb-name', () => push({ view: 'talent', id: c.id, name: c.name })), el('p', 'hs-sub', [c.group, c.fans ? `${c.fans.toLocaleString()} subscribers` : ''].filter(Boolean).join(' · ')));
+    r.append(face({ name: c.name, img: c.photo }), d, more(c.name, () => [['Add to your channels', () => saveSetup({ action: 'add', channel: c.id })], ['Open on YouTube', () => openOutside(`https://www.youtube.com/channel/${c.id}`)]]));
+    return r;
+  }
+  function byAgency(what) {
+    if (!holo) return [failed ? el('span') : grid(Array.from({ length: 8 }, ghostCard))];
+    if (!holo.key) return [noKey()];
+    const names = holo.shown || [], kept = stored('lumi-holo-agency', ''), org = names.includes(kept) ? kept : names[0];
+    if (!org) return [say('Add a group under Agencies first.')];
+    const query = { what, org, ...(what === 'clips' ? { lang: lang() || 'en' } : {}) }, o = slotOf(JSON.stringify(query)), tools = el('div', 'wb-tools'), text = m.find.trim().toLowerCase();
+    tools.append(groupChips(names, org));
+    if (what === 'clips') { const line = el('div', 'wb-line'); line.append(langPick(), surprise()); tools.append(line); }
+    return [tools, ...asked(o, holoLook(query), (d) => {
+      if (what === 'clips') { const rows = d.clips.filter((c) => `${c.title} ${c.channel}`.toLowerCase().includes(text)).map((c) => recordedHolo(c)); return [rows.length ? grid(rows.map((r) => card(r))) : say('No clips in this language.'), ...moreHolo(o, query, 'clips')]; }
+      const rows = d.talents.filter((c) => `${c.name} ${c.group}`.toLowerCase().includes(text)), box = el('div', 'wb-chans');
+      box.append(...rows.map(talentRow));
+      return [rows.length ? box : say('Nobody here matches that.'), ...moreHolo(o, query, 'talents')];
+    }, true)];
+  }
+  function agenciesView() {
+    if (holo && !holo.key) return [noKey()];
+    if (!holo) return [say('Loading…')];
+    const box = el('div', 'wb-chans');
+    box.append(...(holo.shown || []).map((n) => {
+      const r = el('div', 'wb-chan'), d = el('div');
+      d.append(btn(n, 'wb-name', () => { store('lumi-holo-group', n); m.tab = 'onair'; m.at = 0; draw(true); }), el('p', 'hs-sub', 'Who is live now'));
+      r.append(face({ name: n }), d, more(n, () => [['Talents', () => { store('lumi-holo-agency', n); m.tab = 'talents'; draw(true); }], ['Clips', () => { store('lumi-holo-agency', n); m.tab = 'clips'; draw(true); }]]));
+      return r;
+    }));
+    return [box, ...setupView('groups')];
+  }
+  function favoritesView() {
+    if (holo && !holo.key) return [noKey()];
+    if (!holo) return [failed ? el('span') : grid(Array.from({ length: 4 }, ghostCard))];
+    const now = holo.now || {}, r = now.source === 'orgs' ? { live: [], upcoming: [] } : holoRows(now), text = m.find.trim().toLowerCase(), fit = (x) => `${x.title} ${x.who}`.toLowerCase().includes(text);
+    return [...(r.live.length ? [part('Live now', grid(r.live.filter(fit).map((x) => card(x))))] : []), ...(r.upcoming.length ? [part('Coming up', grid(r.upcoming.filter(fit).map((x) => card(x))))] : []),
+      ...(!r.live.length && !r.upcoming.length ? [say(now.source === 'orgs' ? 'You have no Holodex favorites yet. Favorite someone on holodex.net, or add a channel here.' : 'None of your favorites are live or scheduled.')] : []), ...setupView('channels')];
+  }
+  function setupView(which) {
     if (holo && !holo.key) return [noKey()];
     if (!setup) return [say('Loading…')];
     const block = (title, about, list, hint, add, remove, names) => {
@@ -542,20 +683,36 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
       box.append(el('h3', '', title), el('p', 'hs-sub', about), f, chips);
       return box;
     };
-    return [
-      block('Channels', 'Your Holodex favorites are always here. Add anyone else by link.', setup.channels || [], 'YouTube channel link or UC… id', (v) => ({ action: 'add', channel: v }), (v) => ({ action: 'remove', channel: v })),
-      block('Groups', 'Each one becomes a button above the streams and shows everyone in it.', setup.shown || [], 'Group name, such as Hololive', (v) => ({ action: 'group_add', group: v }), (v) => { if (holoGroup() === v) store('lumi-holo-group', ''); return { action: 'group_remove', group: v }; }, setup.all_groups || []),
-    ];
+    return [which === 'channels'
+      ? block('Channels', 'Your Holodex favorites are always here. Add anyone else by link.', setup.channels || [], 'YouTube channel link or UC… id', (v) => ({ action: 'add', channel: v }), (v) => ({ action: 'remove', channel: v }))
+      : block('Your groups', 'Each one becomes a button on Live, Upcoming, Talents and Clips.', setup.shown || [], 'Group name, such as Hololive', (v) => ({ action: 'group_add', group: v }), (v) => { if (holoGroup() === v) store('lumi-holo-group', ''); return { action: 'group_remove', group: v }; }, setup.all_groups || [])];
   }
   const VIEWS = {
     onair: () => holoView(true),
     upcoming: () => holoView(false),
-    setup: setupView,
+    agencies: agenciesView,
+    talents: () => byAgency('talents'),
+    favorites: favoritesView,
+    clips: () => (holoSite ? byAgency('clips') : byCategory('clip')),
+    vods: () => byCategory('vod'),
+    you: youView,
+    talent(o) {
+      const query = { what: 'talent', id: o.id, lang: lang() || 'en' };
+      return asked(o, holoLook(query), (d) => {
+        const c = d.talent, line = el('div', 'wb-line'), text = el('div'), now = holo && holo.now ? holoRows(holo.now) : { live: [], upcoming: [] }, own = [...now.live, ...now.upcoming].filter((r) => r.cid === `youtube:${o.id}`);
+        text.append(el('h2', '', c.name), el('p', 'hs-sub', [c.org, c.group, c.fans ? `${c.fans.toLocaleString()} subscribers` : ''].filter(Boolean).join(' · ')));
+        line.append(face({ name: c.name, img: c.photo }, true), text, btn('Add to your channels', 'btn btn-sm', () => saveSetup({ action: 'add', channel: c.id })), outLink('Open on YouTube', `https://www.youtube.com/channel/${c.id}`));
+        return [line, ...(own.length ? [part('Live and coming up', grid(own.map((r) => card(r))))] : []),
+          part('Past streams', d.past.length ? grid(d.past.map((v) => card(recordedHolo(v, c.name, c.id)))) : say('Nothing to show.')),
+          ...(d.clips.length ? [part('Clips by fans', grid(d.clips.map((v) => card(recordedHolo(v)))))] : [])];
+      });
+    },
     discover: site === 'youtube' ? discoverYouTube : discoverTwitch,
     latest: () => feedView(false),
     live: () => feedView(true),
     channels: channelsView,
-    mine: mineView,
+    history: historyView,
+    later: laterView,
     playlists: () => asked(m.playlists ||= {}, { what: 'playlists' }, (d) => (d.playlists.length ? [playlistGrid(d.playlists)] : [say('You have no playlists on YouTube.')])),
     categories: () => asked(m.categories ||= {}, { what: 'categories' }, (d) => {
       const pinned = lists.get().cats;
@@ -657,11 +814,11 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   /* moved: another section or view, so its own place in the list; otherwise yours stays. */
   function draw(moved = false) {
     if (gone) return;
-    // On a Live tab this site's streams are the page itself, so the row has the other sites'.
-    const onLive = ['live', 'onair'].includes(m.tab), going = top() ? [] : liveRows(feed, holo && holo.now).filter((r) => !onLive || !(r.site === site || (holoSite && r.row)));
-    rail.draw(going, (r) => card(r, [], true, 0, true), lists.get(), onLive ? 'Also live' : 'Live now');
+    // For you shows everyone who is live; a platform's page only its own, and not on the tab that is that list already.
+    const going = top() || !['you', 'channels', 'discover'].includes(m.tab) ? [] : liveHere();
+    rail.draw(going, (r) => card(r, [], mixed, 0, true), lists.get());
     const o = top(), l = lists.get(), busy = o || m[m.tab];
-    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, (holoSite || m.tab === 'channels') && [m.find, m.all], holo, feed && [feed[site], feed.accounts[site]], failed, said, l]);
+    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, (holoSite || m.tab === 'channels') && [m.find, m.all], m.cat, m.when, holo, feed && (mixed ? feed : [feed[site], feed.accounts[site]]), failed, said, l]);
     if (key === drawn && !moved) return;
     drawn = key;
     tabs.mark(o ? '' : m.tab);
@@ -685,41 +842,32 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   // ── what's playing ──
   let shown = null, chatOf = '';
   function drawStage() {
-    const now = player.now();
-    stage.hidden = !now;
-    if (!now) { shown = null; chatOf = ''; sideChat.replaceChildren(); player.slot(null); return; }
+    const playing = player.now(), now = playing && !mixed && platformOf(playing) === site ? playing : null;      // another platform's plays in the corner
+    stage.hidden = !now || player.corner();
+    if (!now) { shown = null; chatOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
     const chat = now.kind === 'tw', l = lists.get();
+    stage.classList.toggle('wide', wide);
+    stage.style.setProperty('--wb-extra', `${player.extra()}px`);
     if (!same(shown, now)) player.slot(slot);
     shown = now;
-    stage.classList.toggle('wide', wide);
-    const error = player.error(), text = el('div'), who = now.cid ? btn(now.who || 'Channel', 'home-link', () => openChannel(now.cid, now.who)) : el('p', 'hs-sub', now.who);
+    const error = player.error(), text = el('div'), who = now.cid ? btn(now.who || 'Channel', 'home-link', () => (holoSite ? push({ view: 'talent', id: now.cid.split(':')[1], name: now.who }) : openChannel(now.cid, now.who))) : el('p', 'hs-sub', now.who);
     text.append(el('strong', '', now.title), who);
     text.firstChild.title = now.title;
     if (error) text.append(el('p', 'hs-sub err', error));
-    const saved = kept('saved', now), save = btn(saved ? 'Saved' : 'Save', 'btn btn-sm', () => setKept('save', now, !saved).catch((e) => tell(e.message)));
-    save.setAttribute('aria-pressed', String(saved));
-    // English subtitles: on or off for this video, and remembered for every livestream after it
-    const sub = btn('Subtitles', 'btn btn-sm', () => player.subtitles(!subs.isOn())), ja = btn('Japanese text', 'btn btn-sm', () => subs.setJa(!subs.ja())), big = btn('Large', 'btn btn-sm', () => player.large(true));
-    sub.setAttribute('aria-pressed', String(subs.isOn()));
-    sub.title = SUBS_TIP;
-    ja.setAttribute('aria-pressed', String(subs.ja()));
-    stage.style.setProperty('--wb-subs', subs.shows() ? `${SUBS}px` : '0px');
-    const on = document.activeElement?.closest?.('.wb-info') && document.activeElement.textContent;
-    const open = el('a', 'btn btn-sm', `Open on ${SITE[siteOf(now)].name}`);
-    open.href = linkOf(now);
-    open.target = '_blank';
-    open.rel = 'noopener noreferrer';
-    const fold = btn(wide ? (chat ? 'Show chat' : 'Show list') : (chat && sideTab === 'chat' ? 'Hide chat' : 'Hide list'), 'btn btn-sm', () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); });
-    fold.setAttribute('aria-expanded', String(!wide));
-    info.replaceChildren(text, ...(l.queue.length ? [btn('Next', 'btn btn-sm', () => player.next())] : []), sub, ...(subs.isOn() ? [ja] : []), big, save, open, fold, btn('Stop', 'btn btn-sm', () => player.stop()));
+    const what = chat && sideTab === 'chat' ? 'chat' : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
+    player.side({ what, open: !wide, toggle: fold });
+    const on = document.activeElement?.closest?.('.wb-info') && document.activeElement.textContent, queue = mineOf('queue');
+    info.replaceChildren(text, ...(chat ? [btn('Open chat in Firefox', 'btn btn-sm', () => openOutside(`https://www.twitch.tv/popout/${now.id}/chat?popout=`))] : []), ...(queue.length ? [btn('Next', 'btn btn-sm', () => player.next())] : []));
     if (on) [...info.querySelectorAll('.btn')].find((x) => x.textContent === on)?.focus({ preventScroll: true });
     // the side: Twitch's own chat, who else is live, what's next
-    const choices = [...(chat ? [['chat', 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next']], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
+    const choices = [...(chat ? [['chat', 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
     sideHead.replaceChildren(...choices.map(([id, label]) => { const b = btn(label, '', () => { sideTab = id; saveSide(); drawStage(); }); b.setAttribute('aria-pressed', String(id === at)); return b; }));
     sideHead.setAttribute('role', 'group');
     sideHead.setAttribute('aria-label', 'Beside the player');
     sideChat.hidden = at !== 'chat';
-    sideList.hidden = at === 'chat';
+    sideList.hidden = at === 'chat' || at === 'together';
+    sideWith.hidden = at !== 'together';
+    if (at === 'together' && !withOff) withOff = mountTogether(sideWith);
     if (!chat) { chatOf = ''; sideChat.replaceChildren(); }
     else if (at === 'chat' && !wide && chatOf !== now.id) {
       chatOf = now.id;
@@ -728,7 +876,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
       f.title = `${now.who} chat on Twitch`;
       sideChat.replaceChildren(f);
     }
-    const rows = at === 'next' ? l.queue.map(fromKept) : liveRows(feed, holo && holo.now);
+    const rows = at === 'next' ? queue.map(fromKept) : liveHere();
     const y = sideList.scrollTop;
     sideList.replaceChildren(...(rows.length ? rows.map((r) => {
       const b = btn('', 'wb-live', () => start(r)), i = el('i'), d = el('span');
@@ -757,6 +905,17 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (player.now()) drawStage();
   }
   const off = player.on(() => { if (!gone) { drawStage(); draw(); } });
+  setTeardown(() => {
+    const o = top();
+    if (o) o.at = scroll.scrollTop; else m.at = scroll.scrollTop;
+    gone = true;
+    off();
+    if (withOff) withOff();
+    panel.stop();
+    t.stop();
+    player.side(null);
+    player.slot(null);
+  });
   if (innerWidth <= 860) wide = true;                       // a phone starts with the player alone; chat is a drawer
   drawStage();
   if (feed) panel.take(feed);
@@ -765,13 +924,4 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   load();
   if (holoSite) api('/api/holodex').then((d) => { setup = d; turn += 1; draw(); }).catch(() => {});
   t.every(120000, load);
-  setTeardown(() => {
-    const o = top();
-    if (o) o.at = scroll.scrollTop; else m.at = scroll.scrollTop;
-    gone = true;
-    off();
-    panel.stop();
-    t.stop();
-    player.slot(null);
-  });
 }

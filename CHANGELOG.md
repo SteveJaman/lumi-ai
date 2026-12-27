@@ -6,7 +6,20 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- Live subtitles in eight languages, translated into any of them, on the processor, with automatic language detection, six modes and settings
+  for languages, size, place and sound source ([subtitle-architecture.md](docs/subtitle-architecture.md)). Needs a download of up to 2.4 GB, once, from the page.
+- Watch: a For you page for every platform, and YouTube, Twitch and Holodex pages that hold only their own ([home-channels.md](docs/home-channels.md)).
+- Theater, cinema, mini and full screen for the player with one control bar and keys; a chat you can resize or open in its own window.
+- Watch together: Lumi, Lux or both watch with you (`modules/watch_together.py`), off by default.
+- A switch for the wake-up screen in Settings, Appearance.
+
+### Changed
+- Subtitles no longer use the graphics card, Whisper large-v3-turbo or `qwen3:8b`. New dependency: `sherpa-onnx`.
+
 ### Fixed
+- A page opened while the app was still starting could stay behind and push the player into the corner.
+- The Island's task menus: readable in every theme, and no longer taller than the panel.
 - The draft written while you talk used the old chat model, which pushed the talk model off the graphics card: an answer to a longer
   sentence could take 40 seconds. It now uses the model that answers (`Prompter.draft_request`), and there is none in Duo.
 - The talk model is no longer unloaded while you speak, and comes back at once when it had to make room.

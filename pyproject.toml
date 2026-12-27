@@ -74,6 +74,7 @@ voice = [
     "RealtimeSTT==0.3.7",
     "faster-whisper>=1.0.0",
     "SoundCard>=0.4.3",
+    "sherpa-onnx>=1.13",
     "pyaudio>=0.2.14",
     "simpleaudio>=1.0.4",
 ]

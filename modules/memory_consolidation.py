@@ -358,7 +358,7 @@ def _gather(mem, persona: str, since: datetime.datetime) -> dict:
     chat_lines, own, user = [], [], []
     for m in part[-MAX_ROOM_LINES:]:
         text = str(m.get("content") or "").strip()
-        if not text or m.get("source") in ("command", "brief", "guest", "to_guest"):
+        if not text or m.get("source") in ("command", "brief", "guest", "to_guest", "watch"):
             continue
         if m.get("role") == "user":
             who = m.get("speaker") or host

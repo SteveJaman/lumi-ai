@@ -319,6 +319,8 @@ sentence-transformers==6.0.1
 sentencepiece==0.2.2
 sentry-sdk==2.68.1
 shellingham==1.5.4
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4
 simple-websocket==1.1.0
 simpleaudio==1.0.4
 six==1.17.0

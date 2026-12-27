@@ -2430,6 +2430,17 @@ class Prompter:
                     extra = f"{extra}\n\n{season}" if extra else season
             except Exception:
                 pass
+        # What you're watching together, only while that is on, and only for a model on this PC (modules/watch_together.py).
+        entry = getattr(self, "_turn_entry", None)
+        if pending_user is None and not quiet and label not in ("cloud", "professor") and isinstance(entry, dict) and not entry.get("via"):
+            try:
+                from modules import company, watch_together
+                video = "" if company.no_tools(entry) else watch_together.block()
+                if video:
+                    entry["watched"] = True                  # her answer teaches her nothing (company.reply_fields)
+                    extra = f"{extra}\n\n{video}" if extra else video
+            except Exception:
+                pass
         if extra:
             context_injections = f"{context_injections}\n\n{extra}" if context_injections else extra
         # Local models: the changing part goes right before your newest message (_CLOCK_MARK).

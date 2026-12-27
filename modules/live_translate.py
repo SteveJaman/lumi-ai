@@ -43,6 +43,7 @@ SILENT = 3e-4                   # quieter than this is not worth a look
 GROW_S = 0.6                    # a line is heard again after this much more speech
 IDLE_STOP_S = 20 * 60
 REST_S = 180                    # nobody spoke this long: the speech model leaves memory until someone does
+CLUE_S, LOOK_GAP_S, WIDE_LOOK_S = 2.5, 6.0, 10.0           # a phrase that sounds like another language: how long it must be, and how often to ask
 KEPT_S = 60                     # after a stop the models stay this long, for a quick restart
 MAX_WAITING = 3                 # further behind than this, the oldest line stays untranslated
 CONTEXT_LINES, CONTEXT_GAP_S = 6, 20       # full: the older half goes, so the rest stays what Ollama has already read
@@ -135,10 +136,16 @@ class Language:
             self.now, self.rival, self.seconds = lang, "", 0.0
         return self.now
 
+    def phrase(self, lang: str, sure: float, seconds: float) -> str:
+        """The same for one phrase that already looked like another language: 2.5 seconds of it are enough when it's very sure."""
+        if sure >= 0.85 and seconds >= CLUE_S:
+            self.now, self.rival, self.seconds = lang, "", 0.0
+        return self.now
+
 
 class Checks:
-    """When to look at the language again: soon while it's unclear, then after 8, 16, 32 and 60 seconds of speech."""
-    FIRST, SOON, LONGEST = 2.0, 4.0, 60.0
+    """When to look at the language again: soon while it's unclear, then after 8, 16 and 30 seconds of speech."""
+    FIRST, SOON, LONGEST = 2.0, 4.0, 30.0
 
     def __init__(self):
         self.gap, self.need = 8.0, self.FIRST
@@ -235,6 +242,14 @@ def wrong_script(text: str, to: str) -> bool:
     if to in ("ja", "zh", "ko"):
         return bool(text) and not _CJK.search(text) and len(text) > 12
     return len(_CJK.findall(str(text or ""))) >= 2
+
+
+def odd(text: str, lang: str, now: str) -> bool:
+    """The quick model knows four languages and forces the rest into them: another language than so far, or one line in two scripts."""
+    if now == "vi":                                          # hardly a Vietnamese sentence goes without its marks
+        return len(text) >= 25 and not re.search(r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]", text.lower())
+    letters = len(re.findall(r"[A-Za-z]", text))
+    return lang != now or (len(_CJK.findall(text)) >= 2 and letters >= 6 and lang == "en")
 
 
 def too_long(text: str, source: str) -> bool:
@@ -540,6 +555,7 @@ class Hearing:
     def __init__(self, tr: Translator, seg: Segmenter, said: "queue.Queue"):
         self.tr, self.seg, self.said = tr, seg, said
         self.checks = Checks()
+        self.looked = 0.0
         self.next()
 
     def next(self) -> None:
@@ -554,11 +570,27 @@ class Hearing:
         lang, sure = tr._model("which").tell(audio)
         old, now = tr.lang.now, tr.lang.heard(lang, sure, min(4.0, len(audio) / RATE))
         self.checks.result(bool(now) and lang == now and sure >= Language.SURE)
-        if self.checks.need >= 16:                           # settled: 200 MB the next check can load again
+        if self.checks.need >= 16 and now in models.LIGHT:   # settled: 200 MB the next check can load again
             tr._models.pop("which", None)
         if now != old:
             tr._cache.clear()
             tr._tell()
+
+    def _look(self, clip: np.ndarray) -> bool:
+        """This phrase didn't sound like the language so far: ask about it alone, now. True when the language changed."""
+        tr, seconds = self.tr, len(clip) / RATE
+        if tr.set["spoken"] != "auto" or seconds < CLUE_S or time.time() - self.looked < LOOK_GAP_S:
+            return False
+        old = tr.lang.now
+        now = tr.lang.phrase(*tr._model("which").tell(clip[:8 * RATE]), seconds)
+        if now == old:
+            self.looked = time.time()                        # a talk that mixes languages doesn't ask at every phrase
+            return False
+        self.checks = Checks()
+        self.checks.need = Checks.SOON * 2
+        tr._cache.clear()
+        tr._tell()
+        return True
 
     def _engine(self) -> str:
         """light, wide, or "" for nothing to write right now."""
@@ -638,6 +670,12 @@ class Hearing:
         event = "speech"
         if not kind:
             text = ""
+            if tr.note == "waiting" and tr.lang.now in models.LIGHT and len(clip) >= CLUE_S * RATE:       # you know this language; is it still that one?
+                heard, lang, _ = tr._model("light").hear(clip[:4 * RATE])
+                if odd(heard, lang, tr.lang.now) and self._look(clip):
+                    self.next()
+                    self._finish(at, clip, sure)
+                    return
         elif kind == "wide":
             m, lang = tr._model("wide"), tr.lang.now
             if not self.streaming:
@@ -645,9 +683,22 @@ class Hearing:
             if self.fed < len(clip):
                 m.feed(clip[self.fed:])
             text = m.end()
+            # this model writes whatever it hears in the language it was told, so its words give little away: ask every ten seconds
+            if (time.time() - self.looked >= WIDE_LOOK_S or odd(text, lang, lang)) and self._look(clip):
+                if row:
+                    tr.drop_row(row)
+                self.next()
+                self._finish(at, clip, sure)
+                return
         else:
             text, lang, event = tr._model("light").hear(clip)
-            if lang != tr.lang.now:                          # another language, or one the quick model doesn't know
+            if odd(text, lang, tr.lang.now):                 # another language, or one the quick model doesn't know
+                if self._look(clip) and self._engine() != "light":
+                    if row:
+                        tr.drop_row(row)
+                    self.next()
+                    self._finish(at, clip, sure)
+                    return
                 self.checks.soon()
             lang = lang if lang in models.LIGHT else tr.lang.now
         self.next()

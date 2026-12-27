@@ -164,3 +164,17 @@ def test_refresh_skips_the_group_cache(monkeypatch):
     monkeypatch.setattr(holodex, "_org_cache", {"Hololive": {"at": holodex.time.time() - 30, "data": {"old": 1}}})
     assert holodex.org_streams("Hololive") == {"old": 1} and not calls
     assert "old" not in holodex.org_streams("Hololive", fresh=True) and calls
+
+
+def test_talents_and_clips_are_checked_before_they_reach_the_page(monkeypatch):
+    uc, asked = "UC" + "a" * 22, []
+    answers = {"/channels": [{"id": uc, "english_name": "Ada", "org": "Hololive", "subscriber_count": "1200"}, {"id": "../../etc", "name": "bad"}, "junk"],
+               "/videos": [{"id": "a" * 11, "title": "Clip", "duration": 90, "channel": {"id": uc, "name": "Ada"}}, {"id": "javascript:x"}]}
+    monkeypatch.setattr(holodex, "_get", lambda path, params, http=None: asked.append((path, params)) or answers[path])
+    got = holodex.browse("talents", "Hololive", http=object())
+    assert [t["name"] for t in got["talents"]] == ["Ada"] and got["talents"][0]["fans"] == 1200 and got["next"] == 0
+    got = holodex.browse("clips", "Hololive", lang="en&x=1", http=object())
+    assert [c["id"] for c in got["clips"]] == ["a" * 11] and asked[-1][1]["lang"] == "en"
+    for bad in (("talents", ""), ("talent", "", "../me"), ("other", "Hololive")):
+        with pytest.raises(ValueError):
+            holodex.browse(*bad, http=object())

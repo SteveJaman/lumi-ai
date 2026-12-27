@@ -91,7 +91,7 @@ Cloud models are optional.
 | **Plays** | Twelve games in the Game Room, her own Minecraft bot, and comments on the games you play. |
 | **Works** | Files, code, web search, calendar, mail, background tasks and a team of agents. On Windows she can use your apps while you watch. |
 | **Shows up** | VTube Studio, Live2D and VRM avatars, a desktop pet, OBS overlays, eleven themes, your phone. |
-| **Watches along** | YouTube, Twitch, Holodex and Steam on one Home page, and live English subtitles for Japanese sound. |
+| **Watches along** | YouTube, Twitch, Holodex and Steam on one Home page, and live subtitles in eight languages. |
 
 <p align="center"><img src="site/art/scene-duo.webp" alt="Lumi and Lux at one desk, sharing a monitor while Lux points at the screen" width="70%"></p>
 

@@ -216,3 +216,14 @@ def test_the_routes_need_login_csrf_and_this_pc(live_lumi):
         assert (await live.local.post("/api/watch", json={"do": "wipe"}, headers=head)).status == 400
         assert (await live.local.get("/api/watch/look?site=twitch&what=categories")).status == 409     # not signed in: says so
     live_lumi(go)
+
+
+def test_a_platform_page_clears_only_its_own_part():
+    holo = {**VIDEO, "id": "b" * 11, "page": "holodex"}
+    for item in (VIDEO, holo, {"kind": "tw", "id": "bee", "title": "Live", "who": "Bee"}):
+        W.change("ann", "queue", {"item": item, "on": True})
+    assert [W.platform(x) for x in W.lists("ann")["queue"]] and {W.platform(x) for x in W.lists("ann")["queue"]} == {"youtube", "holodex", "twitch"}
+    W.change("ann", "clear", {"list": "queue", "site": "youtube"})
+    assert {W.platform(x) for x in W.lists("ann")["queue"]} == {"holodex", "twitch"}
+    W.change("ann", "clear", {"list": "queue"})
+    assert W.lists("ann")["queue"] == []

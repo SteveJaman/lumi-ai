@@ -11,25 +11,45 @@ is remembered in this browser only. Refresh uses no YouTube searches.
 
 ## The pages
 
-- **Live now**, on Home and on top of every page, is one row of everyone you follow who is live on YouTube, Twitch and
-  Holodex: pinned channels first, then by viewers. Scroll it sideways or use its arrows. A stream that is on both YouTube
-  and Holodex shows once. On a page's Live tab the row holds the other sites (**Also live**).
-- **YouTube**: Discover, Latest, Live, Channels, Playlists and Your lists, plus search with filters (90 a day: Google limits them).
-- **Twitch**: Discover, who's live, categories, channels and search. A channel shows past broadcasts and its most watched clips of
-  the last 30 days. Twitch's own chat opens beside the player; signing in to chat happens on Twitch.
-- **What plays keeps playing** while you browse. On other pages it shrinks to the corner with a **Stop** button. Only one
-  thing plays at a time, in all of Lumi's tabs. On a phone-sized window Twitch stops when you leave its page: its
-  player may not be smaller than 400 by 300.
-- **Subtitles** under whatever plays turns live English subtitles on or off, for Japanese or English speech. With a livestream
-  Lumi remembers it: on, and the next livestream starts with them. **Watch with subtitles** on a live stream does both at once,
-  **Japanese text** shows or hides the original, **Large** fills the window (Escape goes back). They sit under the picture, so
-  YouTube's or Twitch's own full screen hides them: use Large. They run on this PC (`docs/activity-feed.md`).
+Four pages with one switch: **For you**, **YouTube**, **Twitch** and **Holodex**. Only For you mixes them. On the others the
+sections, the search, who is live and your lists are that platform's, and each page comes back as you left it.
+
+| Page | Sections |
+|---|---|
+| For you | Live now everywhere, Continue watching, picked videos, live streams in the categories you follow, coming up on Holodex |
+| YouTube | Home, Subscriptions, Videos, Live, Playlists, History, Watch later, and search with filters (90 a day: Google limits them) |
+| Twitch | Following, Live channels, Browse, Categories, Clips, Past broadcasts, History, Saved |
+| Holodex | Live, Upcoming, Agencies, Talents, Clips, Favorites, Saved |
+
+**History**, **Watch later** and **Saved** are Lumi's own lists: YouTube shares neither your history nor your Watch Later list with
+other apps, and Twitch has no such lists to read. History is off until you turn it on. Clips and past broadcasts are per category, since Twitch only gives them that way.
+
+## The player
+
+There is one player. It keeps playing while you browse, in the corner, with the name of the platform it came from. Changing its size
+never reloads it.
+
+| Size | Key | |
+|---|---|---|
+| Standard | | On its platform's page, with chat, who else is live and what's next beside it. Drag the edge, or use the arrow keys, to resize that side |
+| Theater | T | The picture as large as the window allows, the chat beside it, nothing else |
+| Cinema | D | The picture alone, everything else dimmed |
+| Mini | I | In the corner, on any page |
+| Full screen | F | The whole screen. This one keeps the subtitles; the sites' own full-screen button shows only their player |
+
+Standard, theater and cinema are remembered. Escape leaves theater and cinema. More keys: **C** subtitles, **H** chat, and for YouTube **K** or play/pause in
+the bar, **M** mute, **J** and **L** ten seconds back and forward. They work only while you aren't typing.
+
+What the sites decide: the picture quality is set in their own gear menu; Twitch's play and volume buttons are inside its picture; Twitch's player may not
+be smaller than 400 by 300, so on a phone it stops when you leave its page; some videos play only on YouTube and open there.
+
+- **Twitch chat** is Twitch's own, beside the player; you sign in to it at Twitch. **Open chat in Firefox** gives it its own window.
+- **Subtitles**: the first button in the bar; the one beside it opens the settings ([how they work](subtitle-architecture.md)).
+- **Together**, beside the chat: Lumi, Lux or both watch with you. Off until you turn it on ([details](subtitle-architecture.md#watch-together-moduleswatch_togetherpy)).
 - **⋯ on a video or channel**: play next, save, pin, mute (hidden from your lists, no alerts) or put the channel in a group.
   Pins and groups become filters. They are Lumi's own and change nothing on YouTube or Twitch.
-- **Continue watching** is off until you turn it on under Your lists. It holds only what you played in Lumi.
-- Some videos can't play outside YouTube. Those open there.
-- **Holodex**: your favorites live and coming up, whole groups such as Hololive, a filter, **Subtitles for any sound** on this PC, and
-  under **Channels and groups** what you add or remove (it was a card at the bottom of Home). The key: `docs/activity-feed.md`.
+- **Up next** plays the next video of the same platform first.
+- **Subtitles for any sound**, on For you, is for everything else this PC plays: a video file, another browser.
 
 ## YouTube
 
