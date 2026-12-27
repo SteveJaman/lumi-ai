@@ -412,7 +412,7 @@ class LocalAudioSink(voice_recv.AudioSink):
         if not speaking:
             return
         if rms >= self.rms_stop:
-            self.signals.discord_voice_at = time.time()          # signals.human_speaking
+            self.signals.discord_voice_at = _time.time()          # signals.human_speaking
 
         # Append the current frame (both speech and trailing silence).
         self.user_buffers[user_id].extend(mono_bytes)

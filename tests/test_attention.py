@@ -88,3 +88,23 @@ def test_somebody_talking_in_the_voice_channel_counts_too(monkeypatch):
     assert s.human_speaking is True
     now[0] += 1.0                                            # let go of the key: no more frames come
     assert s.human_speaking is False
+
+
+def test_a_friends_voice_frames_set_it_and_silence_does_not():
+    import types
+    import numpy as np
+    import signals as S
+    from modules import discordClient as dc
+    sink = next(c for c in vars(dc).values() if isinstance(c, type) and "user_buffers" in getattr(c.__init__, "__code__", types.SimpleNamespace(co_names=())).co_names)
+    s = S.Signals()
+    x = sink(s, types.SimpleNamespace(call_soon_threadsafe=lambda *a: None))
+    x._ensure_decryptor = lambda: None
+    loud = [0.0]
+    x.decoders = types.SimpleNamespace(decode=lambda ssrc, data: b"x")
+    x._pcm_to_mono_float = lambda b: (b"\0\0" * 960, np.full(960, loud[0], np.float32))
+    who, frame = types.SimpleNamespace(id=5), types.SimpleNamespace(opus=b"o", packet=None)
+    x.write(who, frame)
+    assert s.human_speaking is False
+    loud[0] = 0.1
+    x.write(who, frame)
+    assert s.human_speaking is True
