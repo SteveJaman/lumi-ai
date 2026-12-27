@@ -176,6 +176,36 @@ now says it is about earlier matches only, with what this match shows beside it.
 against 5%), from the bids alone; with notes it was 19% against 4%. She doesn't win more. Twenty matches a cell can only show a
 large effect, so a small one isn't ruled out.
 
+**Sea Battle, 16 shots a match**, eight sets of boards, the same boards for every row. Here the note was written for the test
+("Kit had 22 of 25 ships lying along the edge"), so this shows whether she can use such a note, not how often a real one is that clear.
+
+| Where the opponent's ships really are | Note | Hits a match | Ships sunk, all 8 |
+|---|---|---|---|
+| Edge | none | 3.1 | 5 |
+| Edge | about this opponent | **5.9** | 14 |
+| Edge | about everybody so far, against somebody new | 4.9 | 11 |
+| Middle (the opponent changed) | none | 5.5 | 11 |
+| Middle | about this opponent, now wrong | 4.1 | 5 |
+| Middle | the same, in the first wording that read like an order | 1.8 | 4 |
+
+- **Uses a habit:** 2.8 more hits a match (paired test, p = 0.047, one of five comparisons, so a good sign and not proof).
+- **Against somebody new:** 1.8 more, which may be chance (p = 0.14).
+- **When the opponent has changed:** she lets go. Shots at the edge fell from 3.4 of the first six to 0.6 of the last six. With the
+  first wording it was 6.0 to 4.1. The wrong note still costs her about 1.4 hits (p = 0.23).
+
+**Dice duels with a note written for the test**, 20 matches a row, wins:
+
+| Opponent | No note | Right note | Note from others | Wrong note | Wrong note, first wording |
+|---|---|---|---|---|---|
+| Bluffs a lot | 6 | 7 | 5 | | |
+| Honest | 2 | 6 | | 7 | 5 |
+
+None of these differences is larger than chance (smallest p = 0.13). A wrong note did as well as a right one, which says the
+wins against the honest opponent aren't from the notes. With the wrong note in its first wording she called 20 bids and was right once;
+in today's wording 13, right 4 times.
+
+**So:** she can use, and drop, a clear habit in Sea Battle. In the dice duel nothing was gained. The other games weren't tested for it.
+
 ## Compared with Neuro-sama and Evil Neuro
 
 From public material only: videos, interviews, the public SDK and a survey of 334 fans. Nobody outside knows her code, and clips show her best

@@ -11,7 +11,8 @@ Details and tables: [how it was measured](natural-presence-evaluation.md), [how 
 - **A little better or level:** their talks. A model grader finds less nonsense (5.7% to 2.8% of lines). Read by hand, the two versions
   can't be told apart.
 - **Built but not judged by anyone's ears:** moods in the voice, duets and harmony, a Discord channel with several people.
-- **Didn't work:** remembering past matches doesn't make them win more.
+- **Mostly didn't work:** remembering past matches. A clear habit helped her in Sea Battle (3.1 to 5.9 hits in 16 shots, a small test);
+  in the dice duel she doesn't win more.
 
 ## What was built, and how far it is tested
 
@@ -29,7 +30,7 @@ Tested: the behaviour was measured with the real model or on real output. Partly
 | Several people | Who is who, who is meant, `!who` | Partly: no real channel yet |
 | Singing | Duets, harmony, louds and softs of the original singer, stems | Partly: in step and complete, not judged |
 | Subtitles | On and off under the player, English too, larger view | Tested on 11 clips |
-| Lessons from matches | Counted by code, about the opponent at the table | Tested: **no gain in wins shown** |
+| Lessons from matches | Counted by code, about the opponent at the table | Tested: more hits in Sea Battle, **no gain in wins shown** in the dice duel |
 | Island | The Claude tab is now Assistants | Tested |
 | Website | One Patch notes page | Tested; not published |
 

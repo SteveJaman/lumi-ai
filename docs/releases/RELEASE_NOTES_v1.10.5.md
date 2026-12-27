@@ -26,7 +26,7 @@ This update makes conversations with Lumi and Lux more attentive, adds live subt
 - English streams now get subtitles too, not only Japanese ones.
 
 ## Game Room
-- Lumi and Lux learn from their past matches, for example where you tend to hide your ships.
+- Lumi and Lux remember how you played in past matches, for example where you tend to hide your ships. It applies when they play by themselves, without the game brain.
 
 ## Singing
 - Songs can be duets, with a second voice in the chorus. Every part is also saved as a file for FL Studio ([guide](../karaoke.md)).
