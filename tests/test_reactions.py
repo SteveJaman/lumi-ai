@@ -59,7 +59,7 @@ def test_no_sound_over_you_over_short_lines_or_when_it_hurts(heard, monkeypatch)
     sig = types.SimpleNamespace(human_speaking=True)
     assert not duo._react(sig, "lumi", _Line(), "gemma4:12b-it-qat", _says("J"))
     assert not duo._react(types.SimpleNamespace(), "lumi", _Line("Too short."), "gemma4:12b-it-qat", _says("J"))
-    monkeypatch.setattr(director.Scene, "gentle", lambda self: True)
+    monkeypatch.setattr(director.SCENE, "gentle", lambda: True)
     assert not duo._react(types.SimpleNamespace(), "lumi", _Line(), "gemma4:12b-it-qat", _says("J"))
     assert heard == []
 

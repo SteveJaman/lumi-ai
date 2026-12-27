@@ -46,14 +46,17 @@ def test_stop_over_her_voice(tmp_path, monkeypatch, you_speak):
             m = room[int(at * 16000 / rate):int((at + n) * 16000 / rate)].copy()
             if you_speak and at / rate > 1.6:
                 m = m + rng.normal(0, 2500, len(m))
-            mic.q.put((time.time(), m.astype("<i2").tobytes()))
+            mic.q.put((now[0], m.astype("<i2").tobytes()))
 
         def stop_stream(self):
             pass
         close = stop_stream
     now = [1000.0]
-    monkeypatch.setattr(mic_guide.time, "time", lambda: now[0])
-    monkeypatch.setattr(mic_guide.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    # A clock for these two modules only: on the shared one, a thread left over from another test would push it on by sleeping.
+    clock = types.SimpleNamespace(time=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s), monotonic=time.monotonic,
+                                  perf_counter=time.perf_counter)
+    monkeypatch.setattr(mic_guide, "time", clock)
+    monkeypatch.setattr(duplex, "time", clock)
     mic.pa = types.SimpleNamespace(open=lambda **k: (played.__setitem__(0, 0), Out())[1])
     monkeypatch.setattr("builtins.input", lambda *a: "")
     small = types.SimpleNamespace(transcribe=lambda *a, **k: ([types.SimpleNamespace(text="stop")], None))
