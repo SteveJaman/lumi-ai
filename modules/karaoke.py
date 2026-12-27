@@ -213,13 +213,17 @@ def stop(signals, modules) -> bool:
 
 
 def command(arg: str, signals, modules) -> str:
-    """!karaoke (list), <song>, stop, voice <audio file>, add <audio file>."""
+    """!karaoke (list), <song>, stop, voice [lux] <audio file>, add [duet] [harmony] [stems] <audio file>."""
     arg = (arg or "").strip()
     head, _, rest = arg.partition(" ")
     if head.lower() in ("add", "voice") and rest.strip():
         from modules import singing
         try:
-            return singing.add(rest) if head.lower() == "add" else singing.set_voice(rest)
+            if head.lower() == "add":
+                ways, path = singing.ways_in(rest)
+                return singing.add(path, ways=ways)
+            who, _, path = rest.strip().partition(" ")
+            return singing.set_voice(path, "lux") if who.lower() == "lux" and path.strip() else singing.set_voice(rest)
         except ValueError as e:
             return str(e)
     songs = list_songs()

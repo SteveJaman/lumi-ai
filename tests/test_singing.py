@@ -149,3 +149,61 @@ def test_web_upload_routes(env, live_lumi, monkeypatch):
         assert r.status == 200 and added[0][0] == "My Tune"
         assert os.path.dirname(added[0][1]) == singing.inbox()
     live_lumi(scenario)
+
+
+# ── v1.10.5: duets, a harmony, the singer's louds and softs, stems ──
+def test_ways_are_read_and_a_file_is_never_one(tmp_path):
+    assert singing.ways_in("duet stems C:/My songs/a b.mp3") == (["duet", "stems"], "C:/My songs/a b.mp3")
+    assert singing.ways_in("C:/duet harmony.mp3") == ([], "C:/duet harmony.mp3")
+
+
+def test_a_duet_needs_lux_to_have_a_voice_and_passes_it_on(env, monkeypatch):
+    tmp, song = env
+    monkeypatch.setitem(singing._worker, "t", types.SimpleNamespace(is_alive=lambda: True))      # nothing runs by itself
+    monkeypatch.setattr(singing, "_queue", singing.queue.Queue())
+    with pytest.raises(ValueError, match="Lux needs a voice sample"):
+        singing.add(str(song), ways=["duet"])
+    Path(singing.voice_path("lux")).write_bytes(b"v")
+    singing.add(str(song), ways=["stems", "duet"])
+    j = singing._jobs[-1]
+    assert j["ways"] == ["duet", "stems"]
+    popen, seen = fake_popen(["STAGE: done"])
+
+    def with_stems(cmd, **k):
+        d = Path(cmd[cmd.index("--stems") + 1])
+        d.mkdir()
+        (d / "voice 1.wav").write_bytes(b"w")
+        return popen(cmd, **k)
+    singing.convert(j, popen=with_stems)
+    assert seen["cmd"][seen["cmd"].index("--voice2") + 1] == singing.voice_path("lux") and "--harmony" not in seen["cmd"]
+    assert (tmp / "songs" / "My Song (Lumi voice) stems" / "voice 1.wav").exists()
+
+
+def test_who_sings_what():
+    lines = [(1, 2, "a b"), (3, 4, "c d"), (5, 6, "Here we go"), (7, 8, "e"), (9, 10, "f"), (11, 12, "here we go!")]
+    one, two, both = sing_convert.parts(lines, 14)
+    assert len(one) == len(two) == len(both) == 2 and both[0][0] == pytest.approx(4.95) and both[1][1] == 14
+    whole = sorted(one + two + both)
+    assert whole[0][0] == 0 and all(a[1] == pytest.approx(b[0]) for a, b in zip(whole, whole[1:]))      # nobody's breath is cut
+
+
+def test_the_harmony_stays_in_the_key():
+    assert [sing_convert.third_above(60 + d, 0, "major") for d in (0, 2, 4, 5, 7, 9, 11)] == [4, 3, 3, 4, 4, 3, 3]
+    assert [sing_convert.third_above(57 + d, 9, "minor") for d in (0, 2, 3, 5, 7, 8, 10)] == [3, 3, 4, 3, 3, 4, 4]
+    assert sing_convert.key_of([5, .2, 3, .2, 4, 3, .2, 5, .2, 3, .2, 2]) == (0, "major")
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    f0 = np.array([261.6] * 40 + [293.7] * 40 + [329.6] * 3 + [349.2] * 40)          # C, D, a slide over E, F
+    assert [t for _, t in sing_convert.third_plan(f0, f0 > 0, 0.016, 0, "major")] == [4, 3, 4]
+
+
+def test_the_new_voice_gets_loud_and_soft_where_the_singer_did():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    t = np.arange(44100 * 6) / 44100
+    singer = (np.sin(2 * np.pi * 300 * t) * np.where(t < 3, .25, .5)).astype("f")
+    flat = (np.sin(2 * np.pi * 300 * t) * .3).astype("f")
+    out = sing_convert.follow(flat, singer)
+    level = lambda x, a: float(np.sqrt(np.mean(x[a * 44100:(a + 1) * 44100] ** 2)))      # noqa: E731
+    assert level(out, 1) / level(out, 4) == pytest.approx(0.5, abs=0.06)
+    assert np.abs(sing_convert.follow(flat, singer * 0)).max() < 1e-3                     # silence stays silent

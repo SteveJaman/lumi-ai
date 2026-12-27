@@ -529,7 +529,7 @@ def quiet_bid(scene: Scene, room, roll: Optional[float] = None) -> float:
         q += 0.05
     if scene.topic_lines >= scene.topic_len:
         q += 0.10
-    if settled(scene.recent):
+    if settled(scene.recent) and not scene.pauses:
         q += 0.25
     return max(0.0, q - 0.2 * scene.pauses)               # one pause, not a fade-out
 
@@ -584,6 +584,8 @@ def choose(speaker: str, scene: Scene, room, host: str) -> Move:
     col = 0 if speaker == "lumi" else 1
     pool = []
     for kind, row in KINDS.items():
+        if scene.yours and kind in ("tangent", "scheme"):      # your story is still going: no "anyway, we need a rule"
+            continue
         w = row[col] * (0.15 if kind in recent else 1.0)
         if kind == "callback":
             fill["callback"] = scene.callback()

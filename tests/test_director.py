@@ -430,3 +430,38 @@ def test_what_you_said_holds_the_floor(monkeypatch, room):
         s.note(who, "One exam is one bad morning, not a verdict.")
         rm.ROOM.note_line(who, "One exam is one bad morning, not a verdict.", rm.REPLY, target=other)
     assert director.choose("lumi", s, rm.ROOM, "Sam").kind == "topic"
+
+
+# ── v1.10.5: a subject that's been said, and your story while it's still going ──
+def test_two_short_yeses_in_a_row_mean_it_has_been_said():
+    done = [("shadow", "I named him Gerald! Obviously."), ("lumi", "[laughing] It's a solid name.")]
+    assert director.settled(done)
+    assert not director.settled(done[:1])
+    assert not director.settled([("shadow", "It's the best one."), ("lumi", "No, it isn't.")])               # that's an argument
+    assert not director.settled([("shadow", "It's the best one."), ("lumi", "Is it?")])
+    assert not director.settled([("lumi", "It's fine."), ("lumi", "Good enough.")])                          # one sister, twice
+    assert not director.settled([("user", "I like it."), ("lumi", "Good name.")])
+    assert not director.settled([("shadow", "I named him that because he waved at us from the glass."), ("lumi", "Good name.")])
+
+
+def test_a_spent_subject_moves_on_or_leaves_you_the_floor(room, monkeypatch):
+    s = director.SCENE
+    s.reset()
+    s.recent.extend([("lumi", "Good name."), ("shadow", "Hard to beat.")])
+    room.last_speaker, room.last_text = "shadow", "Hard to beat."
+    s.topic, s.lines, s.topic_len = "names", 4, 99
+    assert director.choose("lumi", s, room, "Sam").kind == "topic"
+    s.yours = 2
+    assert director.next_move(s, room, "Sam") is None                      # still your subject: they wait for you
+    s.pauses = 1
+    assert any(director.next_move(s, room, "Sam") for _ in range(20))       # once, not for ever
+
+
+def test_nobody_wanders_off_while_your_story_is_going(room, monkeypatch):
+    s = director.SCENE
+    s.reset()
+    s.recent.append(("shadow", "The dragon hid in a cave full of socks and mushrooms, obviously."))
+    room.last_speaker, room.last_text = "shadow", "The dragon hid in a cave full of socks and mushrooms, obviously."
+    s.lines, s.topic_len = 3, 99
+    s.yours = 3
+    assert not {director.choose("lumi", s, room, "Sam").kind for _ in range(300)} & {"tangent", "scheme", "topic"}

@@ -51,8 +51,21 @@ def seedvc_dir() -> str:
     return os.path.join(home(), "seed-vc")
 
 
-def voice_path() -> str:
-    return os.path.join(home(), "voice", "sample.wav")
+def voice_path(who: str = "lumi") -> str:
+    """Her voice sample; Lux has her own, for duets."""
+    return os.path.join(home(), "voice", "lux.wav" if who == "lux" else "sample.wav")
+
+
+WAYS = ("duet", "harmony", "stems")
+
+
+def ways_in(text: str):
+    """"duet stems C:/song.mp3" -> (["duet", "stems"], "C:/song.mp3"). A file is never taken for a way."""
+    ways, rest = [], (text or "").strip()
+    while (head := rest.partition(" "))[0].lower() in WAYS and head[2].strip() and not os.path.isfile(rest.strip('"')):
+        ways.append(head[0].lower())
+        rest = head[2].strip()
+    return ways, rest
 
 
 def inbox() -> str:
@@ -80,14 +93,14 @@ def _check_audio(path: str) -> str:
     return path
 
 
-def set_voice(source: str) -> str:
+def set_voice(source: str, who: str = "lumi") -> str:
     """Keep the first 25 seconds (all Seed-VC listens to) as mono 44.1 kHz."""
     source = _check_audio(source)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise ValueError("ffmpeg isn't installed, so I can't read the sample.")
-    os.makedirs(os.path.dirname(voice_path()), exist_ok=True)
-    tmp = voice_path() + ".new.wav"
+    os.makedirs(os.path.dirname(voice_path(who)), exist_ok=True)
+    tmp = voice_path(who) + ".new.wav"
     proc = subprocess.run([ffmpeg, "-y", "-v", "error", "-i", source, "-t", "25", "-ac", "1",
                            "-ar", "44100", "-c:a", "pcm_s16le", tmp], capture_output=True, text=True)
     if proc.returncode or not os.path.isfile(tmp):
@@ -96,8 +109,8 @@ def set_voice(source: str) -> str:
     if seconds < 3:
         os.remove(tmp)
         raise ValueError("That sample is too short. Use 10 to 30 seconds of one voice.")
-    os.replace(tmp, voice_path())
-    return f"Got the voice sample ({seconds:.0f} seconds)."
+    os.replace(tmp, voice_path(who))
+    return f"Got {'Lux' + chr(39) + 's' if who == 'lux' else 'the'} voice sample ({seconds:.0f} seconds)."
 
 
 def clean_title(name: str) -> str:
@@ -107,14 +120,17 @@ def clean_title(name: str) -> str:
     return " ".join(title.split())[:80] or "song"
 
 
-def add(source: str, title: str = "", remove_source: bool = False) -> str:
+def add(source: str, title: str = "", remove_source: bool = False, ways=()) -> str:
+    """ways: any of WAYS (Lux takes half the lines; a third above in the chorus; every part as its own file)."""
     source = _check_audio(source)
     if not installed():
         raise ValueError(f"The singing tools aren't installed in {home()} (see docs/karaoke.md).")
     if not os.path.isfile(voice_path()):
         raise ValueError("Give me a voice sample first.")
+    if "duet" in ways and not os.path.isfile(voice_path("lux")):
+        raise ValueError("For a duet Lux needs a voice sample too: !karaoke voice lux <audio file>.")
     title = clean_title(title or os.path.splitext(os.path.basename(source))[0])
-    job = {"title": title, "source": source, "remove": remove_source, "stage": "queued",
+    job = {"title": title, "source": source, "remove": remove_source, "ways": [w for w in WAYS if w in ways], "stage": "queued",
            "message": STAGES["queued"], "created": time.time()}
     with _lock:
         if any(j["title"] == title and j["stage"] not in ("done", "failed") for j in _jobs):
@@ -190,6 +206,9 @@ def convert(job: Dict[str, Any], popen: Callable = subprocess.Popen) -> None:
                "--voice", voice_path(), "--out-audio", audio, "--work", work]
         if not given:
             cmd += ["--out-lrc", lrc]
+        ways, stems = job.get("ways") or [], os.path.join(work, "stems")
+        cmd += (["--voice2", voice_path("lux")] if "duet" in ways else []) + (["--harmony"] if "harmony" in ways else []) + \
+               (["--stems", stems] if "stems" in ways else [])
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
         proc = popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -210,6 +229,10 @@ def convert(job: Dict[str, Any], popen: Callable = subprocess.Popen) -> None:
             _set(job, "failed", _friendly("".join(output)))
             return
         shutil.move(audio, base + ".flac")
+        if os.path.isdir(stems):                         # the parts, for FL Studio: over an earlier take's, nothing else touched
+            os.makedirs(base + " stems", exist_ok=True)
+            for name in os.listdir(stems):
+                shutil.move(os.path.join(stems, name), os.path.join(base + " stems", name))
         for ext in (".lrc", ".json"):                    # drop words left from an earlier take
             if os.path.isfile(base + ext):
                 os.remove(base + ext)
