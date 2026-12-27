@@ -31,6 +31,17 @@ def mem(monkeypatch, tmp_path):
     return M.Memory(types.SimpleNamespace(history=[], terminate=False), enabled=False)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def one_embedder():
+    """Chroma loads its small text model again for every single save; here one copy serves the file. Same vectors, a tenth of the time."""
+    from chromadb.api import types as ct
+    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+    kept, before = ONNXMiniLM_L6_V2(), ct.DefaultEmbeddingFunction.__call__
+    ct.DefaultEmbeddingFunction.__call__ = lambda self, input: kept(input)
+    yield
+    ct.DefaultEmbeddingFunction.__call__ = before
+
+
 @pytest.fixture(autouse=True)
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("LUMI_MEMORY_CONSOLIDATION", "1")
