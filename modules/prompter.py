@@ -2592,7 +2592,7 @@ class Prompter:
 
     async def run_in_company(self, entry, hers=""):
         """An answer other people read or hear: the short request of modules/company.py, no memories, no tools."""
-        from modules import company, persona_registry
+        from modules import company
         from modules.speech_filter import strip_slurs
         mouth = self._casual_model() if roster_router.enabled() else None
         model = mouth.model if mouth is not None else MODEL_NAME
@@ -2608,8 +2608,7 @@ class Prompter:
             options={**conversation.options(), "num_predict": CASUAL_REPLY_CAP}))
         self.signals.answered_in_voice = {"id": str(entry.get("by_id") or ""), "at": time.time()} \
             if entry.get("place") == company.VOICE else getattr(self.signals, "answered_in_voice", None)
-        text = re.sub(rf"^\s*(?:{re.escape(persona_registry.display(hers))})\s*:\s*", "", resp.content or "")
-        return strip_slurs(limit_sentences(_clean_reply(text), 3)).strip() or "..."
+        return strip_slurs(limit_sentences(_clean_reply(company.bare(resp.content, entry, hers)), 3)).strip() or "..."
 
     async def _guest_turn(self, entry):
         """Somebody else on Discord said something: an answer, and nothing else."""

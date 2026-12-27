@@ -42,7 +42,7 @@ def test_the_request_holds_only_what_was_said_in_that_place():
     got = company.request(history, entry, "You are Lumi.", "lumi", "Sam", s)
     text = str(got)
     assert "bank" not in text and "Kai" not in text and got[-1]["content"].startswith("Robin:")
-    assert "first time Robin talks" in got[0]["content"]
+    assert "have just met" in got[0]["content"]
 
 
 def test_a_note_about_somebody_is_used_with_them_and_only_yours_to_write():
@@ -117,3 +117,16 @@ def test_a_guest_never_reaches_commands_tools_or_the_screen(monkeypatch, said):
     asyncio.run(p._guest_turn(entry))
     assert asked and asked[0][1] is None
     assert s.history[-1] == {"role": "assistant", "content": "Not my call, Robin.", "place": "discord:text:5", "source": "to_guest"}
+
+
+def test_no_name_label_and_no_talks_that_never_were(tmp_path, monkeypatch):
+    monkeypatch.setattr(company, "_path", lambda: str(tmp_path / "people.json"))
+    e = {"role": "user", "content": "Dan: hi", "by": "Dan", "by_id": "2", "guest": True, "place": company.VOICE}
+    assert company.bare("Dan: I won't.", e) == "I won't." and company.bare(" Lux: Ha!", e, "shadow") == "Ha!"
+    assert company.bare("Dan's right: it's late.", e) == "Dan's right: it's late."
+    for _ in range(2):                              # the second message of the same talk doesn't make them old friends
+        assert "have just met" in company.request([e], e, "card", "lumi", "Sam")[0]["content"]
+    people = company._load()
+    people["2"]["last"] -= 2 * company.TALK_GAP_S
+    company._save(people)
+    assert "1 time before" in company.request([e], e, "card", "lumi", "Sam")[0]["content"]
