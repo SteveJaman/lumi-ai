@@ -76,7 +76,7 @@ sisters should know (the user's name, a big life fact): then "shared".
 Answer with ONLY one JSON object, no prose, no markdown fences:
 {{"diary": "...", "facts": [{{"text": "...", "confidence": 0.0-1.0, "scope": "private" or "shared", "source_ids": ["m1", "r1"]}}]}}
 "text" is a plain sentence about the user. "source_ids" are the labels (m1, r1, c1...) it came from.
-
+{day}
 YOUR MEMORY NOTES:
 {notes}
 
@@ -86,6 +86,23 @@ BETWEEN YOU AND YOUR SISTER:
 THE CHAT:
 {chat}
 """
+
+
+# The last try asks for the diary alone, as plain text: with no form to break there's nothing to lose but the facts.
+PLAIN = """You are {name}, going to sleep. Write your diary entry for today: 3 to 6 sentences in the first person, in your own
+voice, about what mattered. Only what is below happened; invent nothing. Write only the entry itself, no title, no list.
+{day}
+YOUR MEMORY NOTES:
+{notes}
+
+BETWEEN YOU AND YOUR SISTER:
+{relations}
+
+THE CHAT:
+{chat}
+"""
+CATCH_UP_DAYS = 7            # a night that failed is made up by the next one that works, this far back
+MIN_LOOSE = 40               # a diary saved out of a broken answer has to be at least this long
 
 
 class ConsolidationError(Exception):
@@ -152,11 +169,17 @@ def log_path() -> str:
     return _tasks("memory_consolidation.jsonl")
 
 
+def unsaved_path() -> str:
+    """Rows on their way into her memory. Gone once they're there and read back; still here after a crash."""
+    return _tasks("consolidation_unsaved.json")
+
+
 def error_log_path() -> str:
     return os.path.join(DATA_ROOT, "logs", "memory_consolidation.log")
 
 
 _file_lock = threading.RLock()
+_running = threading.Lock()
 
 
 def _read_json(path: str, default):
@@ -172,7 +195,15 @@ def _write_json(path: str, data) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+        f.flush()
+        os.fsync(f.fileno())
+    for wait in (0.05, 0.2, 0.5, 0):                       # OneDrive or a virus scanner has it for a moment
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
 
 
 def _now_iso() -> str:
@@ -343,53 +374,187 @@ def _gather(mem, persona: str, since: datetime.datetime) -> dict:
 
 # ── the model call ───────────────────────────────────────────────────
 
-def _call_model(persona: str, g: dict) -> str:
+def _call_model(persona: str, g: dict) -> dict:
+    """{"diary", "facts", "how"} from the model, or ConsolidationError. Up to three tries: the form, the form with more room, and
+    the diary alone as plain text. `how`: "form", "rescued" (out of a broken answer) or "plain". A whole answer always wins."""
     from modules import resource_governor, router as roster_router
-    prompt = PROMPT.format(
-        name=_display(persona), hours=int(window_h()), host=_host(), max_facts=max_facts(),
-        notes="\n".join(g["note_lines"]) or "(none)", relations="\n".join(g["rel_lines"]) or "(none)",
-        chat=g["chat"] or "(none)")
+    days = g.get("days") or 1
+    fill = dict(name=_display(persona), hours=int(g.get("hours") or window_h()), host=_host(), max_facts=max_facts(),
+                day=f"(Nothing was written for the last {days} days: this entry covers all of them.)\n" if days > 1 else "",
+                notes="\n".join(g["note_lines"]) or "(none)", relations="\n".join(g["rel_lines"]) or "(none)", chat=g["chat"] or "(none)")
     model, keep_alive = roster_router.for_background("RESEARCH", FAST_MODEL_NAME, "30s")
-    raw = ""
-    for tokens, temperature in ((1400, 0.3), (2400, 0.1)):     # a full day used to run out of room halfway through the JSON
-        resp = resource_governor.in_background(chat_sync)(
-                         model, [{"role": "user", "content": prompt}], think=False, keep_alive=keep_alive,
-                         options={"temperature": temperature, "num_predict": tokens, "num_ctx": 8192, "format": ANSWER_FORMAT})
-        raw = (getattr(resp, "content", "") or "").strip()
-        try:
-            parse_answer(raw)
+    loose, last = None, ConsolidationError("The model gave an empty answer.")
+    for tokens, temperature, form in ((1400, 0.3, True), (2400, 0.1, True), (700, 0.4, False)):   # a full day used to run out of room halfway through the JSON
+        if not form and loose:                             # a rescued entry comes with its facts and is hers already
             break
-        except ConsolidationError:
-            continue
-    return raw
+        try:
+            resp = resource_governor.in_background(chat_sync)(
+                model, [{"role": "user", "content": (PROMPT if form else PLAIN).format(**fill)}], think=False, keep_alive=keep_alive,
+                options={"temperature": temperature, "num_predict": tokens, "num_ctx": 8192, **({"format": ANSWER_FORMAT} if form else {})})
+            raw = (getattr(resp, "content", "") or "").strip()
+            if form:
+                try:
+                    return {**parse_answer(raw), "how": "form"}
+                except ConsolidationError as e:
+                    last, got = e, rescue(raw)
+                    if got and len(got["diary"]) > len((loose or {"diary": ""})["diary"]):
+                        loose = {**got, "how": "rescued"}
+            else:
+                diary = _entry(raw, loose=True)
+                if diary:
+                    return {"diary": diary, "facts": [], "how": "plain"}
+        except ConsolidationError as e:
+            last = e
+        except Exception as e:                             # Ollama restarting, a time-out: the next try may work
+            last = ConsolidationError(f"{type(e).__name__}: {e}")
+    if loose:
+        return loose
+    raise last
+
+
+_NOT_AN_ENTRY = re.compile(r"^\W*(?:\.\.\.|first person entry|string|diary|none|null|n/?a|sorry|i can(?:'|no)t|i(?:'m| am) (?:unable|sorry)|as an ai|here(?:'s| is)|sure|okay|certainly)\b", re.I)
+
+
+def _entry(text: Any, loose: bool = False) -> str:
+    """A diary entry fit to keep, or "". loose: it comes from a broken or free answer, so it has to look like an entry, and it
+    ends with its last whole sentence."""
+    if not isinstance(text, str):
+        return ""
+    text = re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.S)
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]", "", text).strip()
+    if len(re.findall(r"[^\W\d_]", text)) < 2:
+        return ""
+    if loose:
+        text = re.sub(r"^```\w*|```$", "", text, flags=re.M).strip().strip('"\u201c\u201d').strip()
+        end = max((m.end() for m in re.finditer(r"[.!?\u2026][\"\u201d')]*(?=\s|$)", text)), default=0)
+        text = text[:end].strip()
+        words = re.findall(r"\w+", text.lower())
+        if (len(text) < MIN_LOOSE or _NOT_AN_ENTRY.match(text) or text[:1] in "{[<" or '":' in text or not re.search(r"\b(?:i|i'm|i've|me|my|we)\b", text, re.I)
+                or len(set(words)) < len(words) * 0.3):    # going round in circles
+            return ""
+    if len(text) > 2000:
+        cut = text[:2000]
+        text = cut[:max(cut.rfind(x) for x in (". ", "! ", "? ")) + 1].strip() or cut
+    return text
+
+
+def _loads(text: str) -> Any:
+    try:
+        return json.loads(text, strict=False)              # a real line break inside a string is fine
+    except (ValueError, RecursionError):
+        return None
 
 
 def parse_answer(raw: str) -> dict:
-    """The model's JSON object, or ConsolidationError. Fences and chatter around it are fine."""
+    """The model's JSON object, or ConsolidationError. Fences, thinking and chatter around it are fine."""
     if not raw:
         raise ConsolidationError("The model gave an empty answer.")
-    text = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
-    obj = None
-    try:
-        obj = json.loads(text)
-    except ValueError:
+    text = re.sub(r"<think>.*?</think>", "", raw, flags=re.S)
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    obj = _loads(text)
+    if obj is None:
         match = re.search(r"\{.*\}", text, re.S)
         if match:
-            try:
-                obj = json.loads(match.group(0))
-            except ValueError:
-                obj = None
+            obj = _loads(match.group(0)) or _loads(re.sub(r",\s*([}\]])", r"\1", match.group(0)))      # a comma too many
     if not isinstance(obj, dict):
         raise ConsolidationError("The model's answer was not valid JSON.")
-    diary = obj.get("diary")
-    if not isinstance(diary, str) or not diary.strip():
+    diary = _entry(obj.get("diary"))
+    if not diary or re.fullmatch(r"\W*|string", diary, re.I):
         raise ConsolidationError("The model's answer had no diary entry.")
     facts = obj.get("facts", [])
     if facts is None:
         facts = []
     if not isinstance(facts, list):
         raise ConsolidationError("The model's facts were not a list.")
-    return {"diary": diary.strip()[:2000], "facts": facts}
+    return {"diary": diary, "facts": facts[:40]}
+
+
+_STRING = r'"((?:[^"\\]|\\.)*)'
+
+
+def rescue(raw: str) -> Optional[dict]:
+    """What is whole in an answer that stopped halfway or broke: the diary up to its last finished sentence, and every
+    fact that is complete. None when there's no entry in it."""
+    m = re.search(r'"diary"\s*:\s*' + _STRING, raw or "", re.S)
+    if not m:
+        return None
+    body = re.sub(r"\\(?:u[0-9a-fA-F]{0,3})?$", "", m.group(1))          # cut inside an escape
+    text = _loads(f'"{body}"')
+    diary = _entry(text if isinstance(text, str) else "", loose=True)
+    if not diary:
+        return None
+    facts = []
+    for f in re.findall(r"\{[^{}]*\}", raw[m.end():], re.S):
+        f = _loads(f)
+        if isinstance(f, dict) and isinstance(f.get("text"), str):
+            facts.append(f)
+    return {"diary": diary, "facts": facts}
+
+
+# ── writing it down ──────────────────────────────────────────────────
+
+_IDS = uuid.UUID("6b1f6c1e-2f0c-4f4e-9f0b-1c8b5e6d7a10")
+
+
+def entry_id(persona: str, day: str, text: str = "") -> str:
+    """The same night, the same id: a second run, or one after a crash, writes over its own entry instead of adding another."""
+    return str(uuid.uuid5(_IDS, f"{persona}|{day}|{' '.join(text.lower().split())}"))
+
+
+def _there(col, ids: List[str]) -> Dict[str, str]:
+    got = col.get(ids=ids, include=["documents"])
+    return dict(zip(got.get("ids") or [], got.get("documents") or []))
+
+
+def _store(mem, persona: str, ids: List[str], docs: List[str], metas: List[dict]) -> None:
+    """Into her memory for good: noted on disk first, written in one call, read back, tried again when it isn't there."""
+    with _file_lock:
+        waiting = [w for w in (_read_json(unsaved_path(), []) or []) if isinstance(w, dict) and w.get("persona") != persona]
+        _write_json(unsaved_path(), waiting + [{"persona": persona, "ids": ids, "docs": docs, "metas": metas}])
+    col, last = mem.collection_for(persona), None
+    for wait in (0.2, 1.0, 0):
+        try:
+            col.upsert(ids=ids, documents=docs, metadatas=metas)
+            if _there(col, ids) == dict(zip(ids, docs)):
+                break
+            last = "it wasn't there when read back"
+        except Exception as e:
+            last = f"{type(e).__name__}: {e}"
+        if not wait:
+            raise ConsolidationError(f"The entry couldn't be saved: {last}. It's kept and goes in with the next run.")
+        time.sleep(wait)
+    idx = mem.index_for(persona)
+    if idx is not None:
+        idx.mark_dirty()
+    with _file_lock:
+        left = [w for w in (_read_json(unsaved_path(), []) or []) if isinstance(w, dict) and w.get("persona") != persona]
+        if left:
+            _write_json(unsaved_path(), left)
+        elif os.path.exists(unsaved_path()):
+            os.remove(unsaved_path())
+
+
+def finish_unsaved(mem, persona: str) -> bool:
+    """An entry that was written but never reached her memory (a crash, a locked database) goes in now."""
+    for w in _read_json(unsaved_path(), []) or []:
+        try:
+            if w["persona"] == persona and w["ids"] and len(w["ids"]) == len(w["docs"]) == len(w["metas"]):
+                _store(mem, persona, w["ids"], w["docs"], w["metas"])
+                return True
+        except (TypeError, KeyError):
+            continue
+    return False
+
+
+def last_entry(mem, persona: str) -> Optional[datetime.datetime]:
+    """When her newest diary entry was written."""
+    from modules import memory as M
+    for r in reversed(mem.episodic_since(persona, None, types=(M.DIARY_TYPE,))):
+        try:
+            return datetime.datetime.fromisoformat(r["meta"].get("timestamp"))
+        except (TypeError, ValueError):
+            continue
+    return None
 
 
 def _screen_facts(mem, persona: str, facts: list, g: dict) -> List[dict]:
@@ -549,16 +714,26 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
         return res
     now = now or datetime.datetime.now()
     since = now - datetime.timedelta(hours=window_h())
+    _running.acquire()                        # !consolidate during the nightly run waits for it
     try:
+        if not dry_run:
+            finish_unsaved(mem, persona)
+        mem.collection_for(persona).count()   # a memory that can't be read is a failed night, not a quiet one
+        before = last_entry(mem, persona)
+        if before and before < since:         # nights that failed since then: this entry makes up for them
+            since = max(before, now - datetime.timedelta(days=CATCH_UP_DAYS))
         _card(card_id, persona, dry_run, "running", "Reading the last day")
         g = _gather(mem, persona, since)
+        g["hours"] = (now - since).total_seconds() / 3600
+        g["days"] = round(g["hours"] / 24)
         if g["empty"]:
             res.update(status="empty")
             _card(card_id, persona, dry_run, "done", "", "Nothing new in the last day.", empty=True)
             _log({"persona": persona, "dry_run": dry_run, "status": "empty", "window_h": window_h()})
             return res
         _card(card_id, persona, dry_run, "running", "Writing the diary")
-        answer = parse_answer(_call_model(persona, g))
+        answer = _call_model(persona, g)
+        res["how"] = answer["how"]
         _card(card_id, persona, dry_run, "running", "Choosing what to keep")
         screened = _screen_facts(mem, persona, answer["facts"], g)
         cap, taken = max_facts(), 0
@@ -584,16 +759,18 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
 
         stamp = now.isoformat(timespec="seconds")
         if not dry_run:
-            col, idx = mem.collection_for(persona), mem.index_for(persona)
             ids, docs, metas = [], [], []
-            diary_id = str(uuid.uuid4())
+            day = now.strftime("%Y-%m-%d")
+            diary_id = entry_id(persona, day)
+            if answer["how"] != "form":           # today's whole entry isn't written over by a rescued one
+                answer["diary"] = res["diary"] = _there(mem.collection_for(persona), [diary_id]).get(diary_id) or answer["diary"]
             ids.append(diary_id)
             docs.append(answer["diary"])
             metas.append({"type": M.DIARY_TYPE, "timestamp": stamp, "importance": 0.5, "valence": "",
                           "session_id": getattr(mem, "session_id", ""), "user_id": M._current_user_id(),
-                          "persona": persona, "date": now.strftime("%Y-%m-%d")})
+                          "persona": persona, "date": day, "since": since.isoformat(timespec="seconds"), "how": answer["how"]})
             for f in keep_private:
-                fid = str(uuid.uuid4())
+                fid = entry_id(persona, day, f["text"])
                 f["id"] = fid
                 ids.append(fid)
                 docs.append(f["text"])
@@ -602,9 +779,7 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
                               "session_id": getattr(mem, "session_id", ""), "user_id": M._current_user_id(),
                               "persona": persona, "confidence": f["confidence"],
                               "source_ids": ",".join(f["source_ids"])})   # Chroma metadata must be scalars
-            col.upsert(ids=ids, documents=docs, metadatas=metas)
-            if idx is not None:
-                idx.mark_dirty()
+            _store(mem, persona, ids, docs, metas)
             res["diary_id"] = diary_id
             for f in keep_shared:
                 if _queue_shared(persona, f, card_id):
@@ -631,8 +806,10 @@ def run_once(persona: str, dry_run: bool = False, mem=None, signals=None, now=No
         res.update(status="failed", error=f"{type(e).__name__}: {e}" if not isinstance(e, ConsolidationError) else str(e))
         _log_error(persona, res["error"], signals)
         _card(card_id, persona, dry_run, "failed", "", res["error"], error=res["error"])
+    finally:
+        _running.release()
     _log({"persona": persona, "dry_run": bool(dry_run), "status": res["status"], "error": res["error"],
-          "prune_preview": bool(prune_preview), "window_h": window_h(), "diary_saved": bool(res["diary_id"]),
+          "prune_preview": bool(prune_preview), "window_h": window_h(), "diary_saved": bool(res["diary_id"]), "how": res.get("how", ""),
           "kept": [{"id": f.get("id"), "text": f["text"][:200]} for f in res["kept"]],
           "queued": [f["text"][:200] for f in res["queued"]], "skipped_shared": res["skipped_shared"],
           "pruned_ids": [p["id"] for p in res["pruned"]], "decisions": res["decisions"],

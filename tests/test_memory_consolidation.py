@@ -4,6 +4,7 @@ A diary entry and a few durable facts per sister, shared facts only after your O
 never touches protected rows, dry runs that change nothing, and every switch that stops it."""
 import datetime
 import json
+import os
 import types
 
 import pytest
@@ -575,7 +576,7 @@ def test_a_broken_answer_is_asked_for_again_with_more_room(monkeypatch):
         return types.SimpleNamespace(content='{"diary": "Today we' if len(asked) == 1 else '{"diary": "Today.", "facts": []}')
     monkeypatch.setattr(MC, "chat_sync", model)
     g = {"note_lines": ["[m1] x"], "rel_lines": [], "chat": ""}
-    assert MC.parse_answer(MC._call_model("lumi", g))["diary"] == "Today."
+    assert MC._call_model("lumi", g)["diary"] == "Today."
     assert len(asked) == 2 and asked[1]["num_predict"] > asked[0]["num_predict"]
     assert asked[0]["format"]["required"] == ["diary", "facts"]
 
@@ -595,3 +596,138 @@ def test_the_schema_travels_as_ollamas_format_not_as_an_option(monkeypatch):
     c.base_url, c.timeout, c._caps_cache = "http://x", 5, {}
     c.chat([{"role": "user", "content": "hi"}], options={"temperature": 0, "format": {"type": "object"}}, model="m")
     assert sent["format"] == {"type": "object"} and "format" not in sent["options"]
+
+
+# ── no night is lost, whatever the model answers ─────────────────────
+
+DIARY = ("Sam finally got the cello to stop squeaking today, and I pretended not to be proud. We talked about Mira's visit in March; \"bring earplugs\", I said. "
+         "Lux kept humming the same four notes until I threatened to delete her playlist. I liked today, though I won't say it twice.")
+GOOD = json.dumps({"diary": DIARY, "facts": [{"text": "The user is learning to play the cello.", "confidence": 0.9, "scope": "private", "source_ids": ["m1"]},
+                                             {"text": "The user's sister Mira visits in March.", "confidence": 0.9, "scope": "private", "source_ids": ["m2"]}]})
+BROKEN = ([GOOD[: max(1, len(GOOD) * i // 60)] for i in range(1, 60)]                                         # cut off anywhere
+          + ["", " ", "\n", None, "null", "{}", "[]", "[1, 2]", "0", "true", '""', "{", '{"diary"', '{"diary":', "```json", "```json\n```", "no json here",
+             '{"diary": "", "facts": []}', '{"diary": null, "facts": []}', '{"diary": 5, "facts": []}', '{"diary": ["a"], "facts": []}', '{"diary": "...", "facts": []}', '{"diary": "string", "facts": []}',
+             '{"facts": []}', '{"diary": {"text": "x"}, "facts": []}', '{"type": "object", "required": ["diary", "facts"]}', "I'm sorry, but I can't write a diary entry for you.",
+             "As an AI, I don't have a diary, but here is what I could say about my day if I had one.", "Here is the JSON you asked for:", "<think>I should write a diary. I will.</think>",
+             "I was, I was, " * 200, '{"diary": "' + "I was here. " * 300, "\ufffd" * 50, "\x00\x01\x02", GOOD.replace('"', "'"), GOOD.replace("{", "(").replace("}", ")"), GOOD[::-1],
+             GOOD.replace('"facts": [', '"facts": "none" ['), '{"diary": "x", "facts": "no"}', '{"diary": "Too short', "[" * 5000, GOOD.replace('", "facts"', ' "facts"')])
+FINE = [GOOD, f"```json\n{GOOD}\n```", f"Sure!\n{GOOD}\nSleep well!", f"<think>Let me see {{}}</think>{GOOD}", GOOD.replace("}]", "},]"), GOOD.replace("I liked", "\nI liked"),
+        json.dumps({"diary": DIARY, "facts": None}), json.dumps({"diary": DIARY}), json.dumps({"facts": [], "diary": DIARY}), json.dumps(json.loads(GOOD), indent=2)]
+
+
+def _flat(text):
+    return " ".join(str(text).split())
+
+
+def _diaries(mem, persona="lumi"):
+    return mem.episodic_since(persona, None, types=("diary",))
+
+
+def _whole(text):
+    """An entry as she meant it: her words, up to a finished sentence, no form around it."""
+    text = _flat(text)
+    return _flat(DIARY).startswith(text) and text[-1] in ".!?" and len(text) >= 40
+
+
+def test_there_are_well_over_a_hundred_broken_and_whole_answers():
+    assert len(BROKEN) + len(FINE) >= 105 and len(set(map(str, BROKEN))) > 95
+
+
+@pytest.mark.parametrize("part", range(4))
+@pytest.mark.parametrize("then", ["form", "plain"])
+def test_a_broken_answer_costs_no_entry_and_leaves_no_broken_one(mem, monkeypatch, part, then):
+    """Every broken answer, first on the first try and then on both tries with the form. One night each: one whole entry each."""
+    from modules import router
+    monkeypatch.setattr(router, "for_background", lambda c, f, keep=None: (f, keep))
+    monkeypatch.setattr(MC, "_screen_facts", lambda mem, persona, facts, g: [])
+    cases = (BROKEN + FINE)[part::4]
+    for n, bad in enumerate(cases):
+        now, tries = NOW + datetime.timedelta(days=n), []
+        put(mem, "lumi", f"The user practised piece number {n}.", rid=f"{part}-{n}", hours=0)
+        mem.collection.update(ids=[f"{part}-{n}"], metadatas=[{**mem.collection.get(ids=[f"{part}-{n}"])["metadatas"][0], "timestamp": (now - datetime.timedelta(hours=2)).isoformat()}])
+
+        def model(name, msgs, **kw):
+            tries.append("format" in kw["options"])
+            if len(tries) <= (1 if then == "form" else 2):
+                return types.SimpleNamespace(content=bad)
+            return types.SimpleNamespace(content=GOOD if tries[-1] else DIARY)
+        monkeypatch.setattr(MC, "chat_sync", model)
+        res = MC.run_once("lumi", mem=mem, now=now)
+        assert res["status"] == "done" and _whole(res["diary"]), (bad, res["error"], res["diary"])
+        rows = _diaries(mem)
+        assert len(rows) == n + 1 and rows[-1]["text"] == res["diary"], bad            # one entry a night, read back whole
+        assert not os.path.exists(MC.unsaved_path())
+
+
+def test_when_nothing_works_the_next_night_makes_up_for_it(mem, model):
+    seeded(mem)
+    put(mem, "lumi", "The user's cat ate a cable on the lost night.", rid="lost", hours=1)
+    model.reply = "no"
+    assert run(mem)["status"] == "failed" and not _diaries(mem)
+    put(mem, "lumi", "first entry", rid="old", hours=30)
+    mem.collection.update(ids=["old"], metadatas=[{**mem.collection.get(ids=["old"])["metadatas"][0], "type": "diary", "timestamp": (NOW - datetime.timedelta(hours=20)).isoformat()}])
+    model.reply = GOOD
+    res = MC.run_once("lumi", mem=mem, now=NOW + datetime.timedelta(days=2))
+    asked = model.calls[-1][1][0]["content"]
+    assert res["status"] == "done" and "cat ate a cable" in asked and "last 3 days" in asked
+
+
+def test_the_same_night_twice_is_one_entry_and_a_worse_answer_never_replaces_it(mem, model):
+    seeded(mem)
+    model.reply = GOOD
+    first = run(mem)
+    again = run(mem)
+    assert again["diary_id"] == first["diary_id"] and len(_diaries(mem)) == 1
+    facts = mem.episodic_since("lumi", None, types=("semantic",))
+    assert len({f["text"] for f in facts}) == len(facts) == 2
+    model.reply = GOOD[:220]
+    third = run(mem)
+    assert third["status"] == "done" and _diaries(mem)[0]["text"] == first["diary"] and len(_diaries(mem)) == 1
+
+
+def test_a_crash_or_a_locked_database_loses_nothing(mem, model, monkeypatch):
+    seeded(mem)
+    model.reply = GOOD
+    monkeypatch.setattr(MC.time, "sleep", lambda s: None)
+    monkeypatch.setattr(type(mem.collection), "upsert", lambda self, **k: (_ for _ in ()).throw(RuntimeError("database is locked")))
+    res = run(mem)
+    assert res["status"] == "failed" and "locked" in res["error"] and os.path.exists(MC.unsaved_path())
+
+
+def test_what_a_crash_left_behind_goes_in_first(mem, model):
+    MC._write_json(MC.unsaved_path(), [{"persona": "lumi", "ids": ["d1"], "docs": [DIARY], "metas": [{"type": "diary", "timestamp": NOW.isoformat(), "persona": "lumi", "user_id": MC_user()}]},
+                                       {"persona": "lux", "ids": ["d2"], "docs": ["mine"], "metas": [{"type": "diary"}]}, "junk"])
+    assert MC.finish_unsaved(mem, "lumi") and _diaries(mem)[0]["text"] == DIARY
+    assert [w["persona"] for w in json.load(open(MC.unsaved_path(), encoding="utf-8"))] == ["lux"]
+    assert MC.finish_unsaved(mem, "lux") and not os.path.exists(MC.unsaved_path())
+
+
+def MC_user():
+    from modules import memory as M
+    return M._current_user_id()
+
+
+def test_a_write_that_only_seems_to_work_is_noticed(mem, model, monkeypatch):
+    seeded(mem)
+    model.reply = GOOD
+    monkeypatch.setattr(MC.time, "sleep", lambda s: None)
+    monkeypatch.setattr(MC, "_there", lambda col, ids: {})
+    res = run(mem)
+    assert res["status"] == "failed" and "read back" in res["error"] and os.path.exists(MC.unsaved_path())
+
+
+def test_a_memory_that_cant_be_read_is_a_failed_night_not_a_quiet_one(mem, model, monkeypatch):
+    seeded(mem)
+    monkeypatch.setattr(type(mem.collection), "count", lambda self: (_ for _ in ()).throw(RuntimeError("disk")))
+    assert run(mem)["status"] == "failed"
+
+
+def test_two_runs_at_once_write_one_entry(mem, model):
+    import threading
+    seeded(mem)
+    model.reply = GOOD
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(run(mem)["status"])) for _ in range(3)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert got == ["done"] * 3 and len(_diaries(mem)) == 1
