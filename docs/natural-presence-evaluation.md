@@ -137,6 +137,12 @@ Now each fact has to come with your own words, and code checks that you said the
 this count one rule was added, so that a name you asked them for is kept ("Lux named the user's project The Red Fortress").
 **Facts saved before stay as they are.** The Memory page shows them, and wrong ones can be deleted there.
 
+**Five days, then six questions to each sister.** The same made-up week went through the real reflection and memory of both versions (one run
+of 1.10.4, two of the new code). Facts kept after day four: 22 before, at least 7 of them wrong ("Name is Lux", "Dislikes sparrows"); 12 now, none
+wrong. Both versions know the birdhouse, its colour and the bad day; only the new one knows that the boss apologized, and says "your boss" instead
+of "my boss". Still weak: only Lux remembers the name she gave the birdhouse, neither remembers the wren that sat on it, and in the last run Lumi
+made up a sparrow instead of saying she didn't know.
+
 ## Found by listening to the long talks
 
 Three faults came out of reading the 30-minute and 1-hour talks, all fixed and tested on the real model:
