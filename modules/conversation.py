@@ -464,6 +464,43 @@ def _yours(history: List[Dict[str, Any]], host: str, sisters: tuple) -> List[str
             for x in (" ".join(re.sub(rf"^{re.escape(host)}: ", "", m["content"]).split()),) if x]
 
 
+LOOK_WAIT_S = 30             # a check before the answer that hears nothing for this long is given up: she answers without it
+
+
+def all_yours(history: List[Dict[str, Any]], host: str, sisters: tuple, asked: str) -> List[str]:
+    """What you said in this chat, also before the messages she still holds (modules/chat_archive.py): after three hours of
+    talking she said "you never mentioned that". Earlier lines about what you ask come last, where they are read first.
+    Nothing from before you asked to forget something, and nothing extra while anybody else is in the chat."""
+    now = _yours(history, host, sisters)
+    first = next((m.get("archive_id") for m in history if m.get("archive_id")), None)
+    if not first or any(m.get("guest") or m.get("from_host") is False for m in history):
+        return now
+    try:
+        from modules import chat_archive, reply_check
+        old, before = [], first
+        for _ in range(5):
+            page = chat_archive.older(before, chat_archive.MAX_PAGE)
+            old = page["history"] + old
+            if not page["has_more"] or not page["history"]:
+                break
+            before = page["history"][0]["archive_id"]
+        if any(m.get("guest") or m.get("from_host") is False for m in old):
+            return now
+        said = _yours(old, host, sisters)
+        if any(_FORGET.search(x) for x in now):
+            return now
+        said = said[max((i + 1 for i, x in enumerate(said) if _FORGET.search(x)), default=0):]
+        about = reply_check.asked_words(asked)
+        hits = [x for x in said if about & reply_check.asked_words(x)]
+        return [x for x in said if x not in hits] + now + hits[-6:]
+    except Exception as e:
+        print(f"[Earlier messages not read: {type(e).__name__}: {e}]")
+        return now
+
+
+_FORGET = re.compile(r"\b(?:forget|delete|erase|don'?t remember|never happened)\b", re.I)
+
+
 def _named(asked: str, note: str) -> bool:
     """Do your own words in this chat have most of what you ask about in them?"""
     from modules import reply_check
@@ -475,7 +512,7 @@ def look_up(model: str, look: Dict[str, Any], chat, keep_alive, opts: Dict[str, 
     """The note for this turn from a look-up of its own; the note there was, if it fails."""
     try:
         resp = chat(model, look_request(look["asked"], look["known"], look["history"], look["host"], look["me"], look["other"], look.get("yours")), think=False,
-                    keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on())
+                    keep_alive=keep_alive, options={**opts, "temperature": 0.0, "num_predict": 160}, on_text=lambda piece: go_on(), timeout=LOOK_WAIT_S)
         note = plain_note = looked(resp.content, look["host"], look["other"], look["note"], look["asked"])
         if "In this chat" in (look["note"] or "") and re.search(r"\bRESULT\W*MISSING\b", resp.content or "", re.I) and _named(look["asked"], look["note"]):
             note = look["note"]                    # your own words about it are right there: it isn't missing
@@ -599,7 +636,7 @@ def work_out(req: Dict[str, Any], chat, host: str, go_on=lambda: True) -> None:
     req["think"] = False
     try:
         resp = chat(req["model"], work_request(req["messages"], host), think=False, keep_alive=req["keep_alive"],
-                    options={**req["options"], "temperature": 0.3, "num_predict": WORK_TOKENS}, on_text=lambda piece: go_on())
+                    options={**req["options"], "temperature": 0.3, "num_predict": WORK_TOKENS}, on_text=lambda piece: go_on(), timeout=LOOK_WAIT_S)
         req["messages"] = with_working(req["messages"], resp.content, host)
     except Exception as e:
         print(f"[Working it out failed: {type(e).__name__}: {e}]")

@@ -68,10 +68,25 @@ These ran on the code from before the last fixes to memory and comfort.
 | 15 min | 75 | 0 | 0 | 2.6 | Graphics card free |
 | 31 min | 28 | 0 | 0 | 10.5 | Card shared with other tests |
 | 61 min | 126 | 0 | 0 | 14.5 (slowest 206) | Card shared; remembered the interview after 36 minutes |
-| 4 hours | running | | | | |
+| 4 hours | 700 | 10, all of one to three words ("Exactly.") | 1 | 16 to 21 by hour | Card shared; four answers took over 3 minutes |
 
 The delays of the longer talks say little about normal use, because other tests used the same card. Memory of the test process rose from 87
-to 119 MB and then stayed level for the rest of the hour.
+to 119 MB and then stayed level for the rest of the hour. In the 4-hour talk it moved between 47 and 120 MB and ended at 50: no leak.
+
+**What the 4-hour talk showed**
+
+- They didn't wear out: 4 of 700 lines were close to an earlier one, and vocabulary and line length in the last hour were like the first.
+- **She forgot.** After 3 hours she was asked who had the bowl cut, told to her at minute 12, and said "You never mentioned that to me".
+  She only looked through the newest 150 messages. Fixed afterwards: she now also reads your own earlier words from the saved chat.
+  On five such questions from this talk the look-up found 0 before and 4 now; three things never said are still not claimed.
+  "What did I find first?" still fails, because she sees the words and not the order.
+- **Stuck answers.** Four of 22 answers took over 3 minutes: a check before the answer hung until its 180 seconds were up. Why the model
+  server hung isn't known; it never happened in the talk that had the card to itself. The check is now given up after 30 seconds.
+- **Not fixed:** she once answered "I was a tree" about your school play, took the lake photo for the first one, and Lux brought up photo booths a minute
+  after being asked to leave photos alone.
+- Two silences of 10 minutes came after something sad was said. That is the careful mood, on purpose.
+
+The two fixes were tested on questions from this talk, not in another 4-hour talk.
 
 ## Performance
 

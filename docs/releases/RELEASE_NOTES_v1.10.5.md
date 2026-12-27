@@ -42,6 +42,8 @@ This update makes conversations with Lumi and Lux more attentive, adds live subt
 
 ## Bug fixes
 - Opinions of Lumi and Lux were often saved as facts about you. New memories about you now need your own words. Older wrong ones can be deleted on the Memory page.
+- In talks of several hours, Lumi and Lux could say you never told them something you had. They now look through the whole chat.
+- An answer could hang for three minutes on a check she makes first. She now gives up on it after 30 seconds.
 - The nightly diary was lost on about a third of nights. A broken entry is now repaired or written again.
 - Lumi could talk over you in seven places that did not know you were speaking.
 

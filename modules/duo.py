@@ -707,7 +707,7 @@ def _looked_up(speaker: str, signals, model: str, messages: list, host: str) -> 
     epoch, me = getattr(signals, "speech_epoch", 0), NAMES[speaker]
     before = [{"role": "assistant" if a["by"] == speaker else "user", "content": a["text"] if a["by"] == speaker else f"{_name(a['by'], host)}: {a['text']}"}
               for a in attributed(history)[:-1]]
-    new = conversation.look_up(model, {"note": note, "asked": asked, "known": known, "history": before, "yours": conversation._yours(history[:-1], host, ("Lumi", "Lux")), "host": host, "me": me, "other": NAMES[_other(speaker)]},
+    new = conversation.look_up(model, {"note": note, "asked": asked, "known": known, "history": before, "yours": conversation.all_yours(history[:-1], host, ("Lumi", "Lux"), asked), "host": host, "me": me, "other": NAMES[_other(speaker)]},
                                chat_sync, "5m", conversation.options(), lambda: getattr(signals, "speech_epoch", 0) == epoch)
     last = messages[-1]
     text = str(last.get("content") or "")

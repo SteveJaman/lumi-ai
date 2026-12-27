@@ -558,3 +558,38 @@ def test_her_sister_isnt_told_it_isnt_so_when_it_was_there():
     look = {"note": "", "asked": "what did i say broke?", "known": "", "history": h, "host": "Sam", "me": "Lumi", "other": "Lux"}
     note = C.look_up("m", look, lambda *a, **k: types.SimpleNamespace(content="NEEDS: what broke\nFOUND: nothing\nRESULT: MISSING"), 0, {})
     assert "my guitar string snapped" in note and not C.doubted("what did i say broke?")
+
+
+def test_she_still_has_what_you_said_hours_ago(tmp_path, monkeypatch):
+    """Past the messages she holds, your own words come from the chat archive, never a guest's and never what you asked to forget."""
+    from modules import chat_archive as A, conversation as C
+    monkeypatch.setenv("LUMI_CHAT_ARCHIVE", "1")
+    monkeypatch.setattr(A, "_channel", lambda: "general")
+    ask, two = "do you remember who had the bowl cut?", ("Lumi", "Lux")
+
+    def talk(name, *more):
+        A.use_path(str(tmp_path / f"{name}.db"))
+        msgs = [{"role": "user", "content": "found one of Priya with a bowl cut", "from_host": True}, *more,
+                *({"role": "assistant", "content": f"line {i}"} for i in range(450)), {"role": "user", "content": "pasta was mid", "from_host": True}]
+        A.record(msgs)
+        return msgs[-150:]
+    try:
+        held = talk("plain")
+        assert C._yours(held, "Sam", two) == ["pasta was mid"]
+        assert C.all_yours(held, "Sam", two, ask) == ["pasta was mid", "found one of Priya with a bowl cut"]
+        assert C.all_yours(talk("forgot", {"role": "user", "content": "forget that photo please"}), "Sam", two, ask) == ["pasta was mid"]
+        assert C.all_yours(talk("guest", {"role": "user", "content": "hi all", "guest": True, "from_host": False}), "Sam", two, ask) == ["pasta was mid"]
+        assert C.all_yours([{"role": "user", "content": "hello"}], "Sam", two, ask) == ["hello"]        # nothing archived
+    finally:
+        A.use_path(None)
+
+
+def test_a_stuck_check_is_given_up_after_half_a_minute():
+    from modules import conversation as C
+    seen = {}
+
+    def stuck(*a, **k):
+        seen.update(k)
+        raise TimeoutError
+    look = {"note": "old note", "asked": "what did i say?", "known": "", "history": [], "host": "Sam", "me": "Lumi", "other": "Lux"}
+    assert C.look_up("m", look, stuck, 0, {}) == "old note" and seen["timeout"] == C.LOOK_WAIT_S <= 30
