@@ -80,10 +80,12 @@ CARE = '''Someone types messages to two friends in a chat. Rate only the last me
 3 = something terrible: a death, a serious illness, a breakup, no hope left
 
 People often say 2 and 3 lightly or in passing; rate what happened, not the tone. Strong words in fun ("i'm dead", "killing me") are 0.
+What happens to them in a video game (dying, losing, being lost, attacked or robbed there) is 0, unless they say it really gets to them.
 Answer with the number only.
 
 {before}Last message: "{text}"'''
 CARE_BEFORE = 'Message before: "{}"\n'
+CARE_GAME = "They have been playing {} in the last few minutes.\n"
 # After hard news: "slept on the sofa" says nothing by itself, and two sisters joked about a divorce over it.
 STILL = '''Someone told two friends something painful: "{news}"
 After that they wrote: "{before}"

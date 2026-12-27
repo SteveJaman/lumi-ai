@@ -50,6 +50,8 @@ It uses the same models as 1.10.4, so there is nothing new to download.
   and agent mode could answer into a shared Discord channel. All closed ([the whole list](../natural-presence-evaluation.md)).
 - **Memory:** what Lumi and Lux like or think was often saved as if you had said it. Now a memory about you needs your own words. Older wrong
   ones stay until you delete them on the Memory page.
+- When one sister comforts you, the other no longer thanks her for it.
+- Nearly dying in a game isn't treated as bad news any more; they used to go quiet for ten minutes.
 - The nightly diary was lost on about a third of the nights. Now a broken answer is asked for again or rescued, and the next night makes up
   for one that fails anyway.
 - Seven places that should have kept quiet while you talk never knew you were talking.

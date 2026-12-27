@@ -399,6 +399,15 @@ def _not_said(said: str, user_lines) -> str:
     return "" if want in flat(_tells(line)) or any(p and p in want for p in told) else "only a question the user asked"
 
 
+_DID_FOR_YOU = re.compile(r"^(?:lumi|lux)\s+(?:named|chose|picked|promised)\b.*\b(?:the|user|user's|their)\b", re.I)
+_ASKED_HER = re.compile(r"\b(?:you|lumi|lux)\b.*\b(?:name|call|choose|pick|decide|promise)\b|\b(?:name|choose|pick|decide|promise)\b.*\b(?:lumi|lux|you)\b", re.I)
+
+
+def _asked_for(fact: str, said: str) -> bool:
+    """"Lux named the birdhouse The Red Fortress", after your "Lux, you can name it": only her line has the name, and that's fine."""
+    return bool(_DID_FOR_YOU.search(fact or "") and _ASKED_HER.search(said or ""))
+
+
 def _self_echo(fact: str, own_lines, user_lines, relational: bool = False) -> str:
     """Why a reflected fact is her own words or about her own personality rather than the
     user, or "". A fact about her that's tied to the user ("Lumi promised the user a
@@ -1365,7 +1374,8 @@ class Memory(Module):
             # Phase 9.8 — reject poisoned or unfit facts; v1.0.1 — and her own words
             reason = _is_poisoned_fact(fact)
             self_reason = _not_said(obj["said"], user_lines) if user_lines and "said" in obj else ""
-            self_reason = self_reason or _self_echo(fact, own_lines, user_lines)
+            if not self_reason and not (user_lines and _asked_for(fact, obj.get("said"))):
+                self_reason = _self_echo(fact, own_lines, user_lines)
             if self_reason or reason == "subject is the assistant, not the user":
                 _log_discarded(fact, self_reason or reason, persona)
                 reason = f"{DISCARD_TAG}: {self_reason or reason}"

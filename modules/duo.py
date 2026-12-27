@@ -215,6 +215,33 @@ def said_to(msg: Dict[str, Any]) -> str:
     return "user"                                   # her replies to you, unless stored otherwise
 
 
+_ABOUT_ME = re.compile(r"\b(?:i|i'm|i've|i'd|i'll|my|me|myself)\b", re.I)
+_YOU = re.compile(r"\b(?:you|you're|you've|you'd|you'll|your|yours|yourself|'em)\b", re.I)
+_TO_HER = re.compile(r"\b(?:big sis|sis|sister|old lady|kiddo|princess|brat|thanks|thank you|shut up)\b", re.I)
+TO_HOST_LINES = 4            # how many lines after yours can still be meant for you
+
+
+def with_listener(lines: List[Dict[str, str]], host: str, me: str = "") -> List[Dict[str, str]]:
+    """The same lines, a sister's marked "Lux (to Sam)" where she's comforting or advising you. Unmarked, the other one took
+    "they'd be lucky to have you" for herself and said thanks. Only after you said something about yourself, up to the first line
+    that is for her sister. me: whoever reads them; her own lines stay as they are."""
+    out, left = [], 0
+    for x in lines:
+        text = str(x["text"]).replace("\u2019", "'")
+        if x["by"] == host:
+            left = TO_HOST_LINES if _ABOUT_ME.search(text) else 0
+        elif x["by"] in NAMES.values() and left:
+            other = NAMES["lumi" if x["by"] == NAMES["shadow"] else "shadow"]
+            if re.search(rf"\b{re.escape(other)}\b", text) or _TO_HER.search(text):
+                left = 0
+            else:
+                left -= 1
+                if _YOU.search(text) and x["by"] != me:
+                    x = {**x, "by": f"{x['by']} (to {host})"}
+        out.append(x)
+    return out
+
+
 def _name(key: str, host: str, viewer: str = "") -> str:
     if viewer and key == viewer:
         return "you"
@@ -552,6 +579,9 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         recall = f"{recall} {conversation.NOT_SO.format(host=host, other=other)}".strip()
     theirs = conversation.THEIRS.format(host=host, other=other, me=me) \
         if lines and lines[-1]["by"] == other and "?" in lines[-1]["text"] and 1 <= after <= 5 else ""
+    marked = with_listener(lines, host, me)
+    if not theirs and marked and marked[-1]["by"] == f"{other} (to {host})":
+        theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
     if not theirs and after == 2 and lines[-1]["by"] == other and (director.SCENE.gentle() or host in lines[-1]["text"]) and re.search(r"\byou(?:'re|r|'ll|'d)?\b", lines[-1]["text"], re.I) and not re.search(rf"\b{me}\b", lines[-1]["text"]):
         theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
     if after < 2 and _EACH.search(asked):
@@ -560,7 +590,7 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, known,
                                                               "\n\n".join(x for x in extra if x))},
-            *conversation.turns(lines, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
+            *conversation.turns(marked, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
 
 
 def _own_side(speaker: str, lines: list, move, host: str, asked: bool = False) -> str:
@@ -1461,6 +1491,9 @@ def _notice(signals, model: str) -> None:
     _noticed["text"] = text
     quoted = lambda t: " ".join(t.split())[:400].replace('"', "'")                        # noqa: E731
     before = conversation.CARE_BEFORE.format(quoted(yours[0])) if len(yours) > 1 else ""
+    game = perception.FIELD.playing()
+    if game:
+        before = conversation.CARE_GAME.format(quoted(game)) + before
     try:
         from modules.llm_providers import chat_sync
         raw = getattr(chat_sync(model, [{"role": "user", "content": conversation.CARE.format(text=quoted(text), before=before)}], think=False, keep_alive="5m",
@@ -1473,7 +1506,7 @@ def _notice(signals, model: str) -> None:
                 word = getattr(chat_sync(model, [{"role": "user", "content": ask}], think=False, keep_alive="5m",
                                          options={**conversation.options(), "temperature": 0.0, "num_predict": 4}), "content", "") or ""
                 still = True if re.search(r"\bstill\b", word, re.I) else False if re.search(r"\belse\b", word, re.I) else None
-            scene.felt(text, care, still)
+            scene.felt(text, care, still, in_game=bool(game) and said.group() == "0")
     except Exception as e:                             # the word list still knows the plainest ones
         print(f"\033[90m[Duo] couldn't tell how serious that was: {type(e).__name__}\033[0m")
 

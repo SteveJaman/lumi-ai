@@ -137,6 +137,19 @@ Now each fact has to come with your own words, and code checks that you said the
 this count one rule was added, so that a name you asked them for is kept ("Lux named the user's project The Red Fortress").
 **Facts saved before stay as they are.** The Memory page shows them, and wrong ones can be deleted there.
 
+## Found by listening to the long talks
+
+Three faults came out of reading the 30-minute and 1-hour talks, all fixed and tested on the real model:
+
+| What went wrong | Before | After |
+|---|---|---|
+| Lux comforts you ("they'd be lucky to have you") and Lumi thanks her, as if it were said to her | 11 of 24 replays | 0 of 24 |
+| "A creeper killed my dog" counted as real bad news; "I almost died" in Minecraft kept both quiet for ten minutes | 3 of 17 messages rated wrong | 0 of 17, real bad news while playing still counts |
+| A memory without a name read as her own ("**My** boss shouted at me") | seen in both versions | every memory in her notes starts with whose it is |
+
+The replays are the moments where it happened, asked again with other seeds; they show the fault is gone there, not how often it comes up in a
+whole evening. These long talks ran on the code from before these fixes.
+
 ## Learning from past matches
 
 The first version put the lesson beside her records, "in case it comes up". In three Battleship openings with "21 of 25 ships lay along the

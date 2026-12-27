@@ -76,3 +76,11 @@ def test_a_recalled_memory_carries_its_owner(mem, monkeypatch):
     monkeypatch.setattr(M, "HOST", types.SimpleNamespace(name="Sam", user_id="1"))
     mem.save_memory("Had a bad day at work.")
     assert "- Sam: Had a bad day at work." in mem.recall_block("lumi", "how was work the other day?")
+
+
+def test_a_name_you_asked_her_for_is_kept_though_only_she_said_it():
+    said = "Lux, you can name it."
+    assert M._asked_for("Lux named the birdhouse The Red Fortress.", said)
+    assert not M._asked_for("Lux named the birdhouse The Red Fortress.", "I started building a birdhouse.")
+    assert not M._asked_for("Lux thinks orange is loud.", said)
+    assert not M._asked_for("Likes neon colors.", said)

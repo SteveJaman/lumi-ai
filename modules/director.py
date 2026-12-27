@@ -258,9 +258,10 @@ class Scene:
             self.deadline = self.started + max(1.0, float(minutes)) * 60
             self.topic = (topic or "").strip()[:200]
 
-    def felt(self, text: str, care: bool, still: bool | None = None) -> None:
+    def felt(self, text: str, care: bool, still: bool | None = None, in_game: bool = False) -> None:
         """What the model made of your last message (modules/duo.py `_notice`); it reads better than the words do.
-        `still`: is it still about the hard news from before? None when nobody asked."""
+        `still`: is it still about the hard news from before? None when nobody asked. `in_game`: a game is running and the model
+        rated it 0, so "I almost died" was Minecraft, whatever the word list says (they went quiet for ten minutes)."""
         with self.lock:
             if care or still:
                 if care and not (self.was_gentle and self.hard):
@@ -268,7 +269,7 @@ class Scene:
                 self.gentle_until, self.gentle_yours = self.clock() + GENTLE_S, GENTLE_YOURS
                 if care:
                     HARD.append(text)
-            elif not PAINFUL.search(_LOOSE.sub(" ", text)):
+            elif in_game or not PAINFUL.search(_LOOSE.sub(" ", text)):
                 # "i'm dead, that was so funny" never was serious. After something that was, one plain message still belongs to it
                 # ("eight years. the slide had a little sunset on it") unless it says you're moving on; the second one ends it.
                 if still is None and self.was_gentle and self.gentle_yours >= GENTLE_YOURS - 1 and not MOVES_ON.search(text) and not CHEERFUL.search(text):

@@ -91,6 +91,16 @@ class Field:
             return [e for e in self._events
                     if now - e.ts <= min(TTL_S.get(e.source, 120.0), max_age or 1e9)]
 
+    def playing(self, within: float = 600.0) -> str:
+        """The game that reported something in the last few minutes ("Minecraft"), or "". Its moments are old news after a minute;
+        that you're playing isn't."""
+        now = self.clock()
+        with self._lock:
+            for e in reversed(self._events):
+                if e.source == "game" and ":" in e.text and now - e.ts <= within:   # game_events writes "Minecraft: found iron"
+                    return e.text.split(":", 1)[0].strip()[:40]
+        return ""
+
     def news_for(self, pid: str) -> Optional[tuple]:
         """(event, how much it matters to her 0-1) she hasn't reacted to yet, or None."""
         best = None
