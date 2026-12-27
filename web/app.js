@@ -6970,6 +6970,9 @@ function mountPixelPipeline() {
     },
   });
   office.attach(pl);
+  const roomArt = () => pl.setRoomArt(seasonal.scene('office-room.webp'));
+  const stopSeason = seasonal.on(roomArt);
+  roomArt();
   function draw() {
     const view = {};
     const owner = (r) => (agents[LEGACY[r.agent] || r.agent] ? (LEGACY[r.agent] || r.agent) : 'chat');
@@ -7007,6 +7010,7 @@ function mountPixelPipeline() {
   draw();
   _pageTeardown = () => {
     clearInterval(castTimer);
+    stopSeason();
     try { sock.emit('pipeline_leave'); } catch (_) {}
     for (const [ev, fn] of handlers) sock.off(ev, fn);  // keep the socket, drop this page's listeners
     office.destroy();

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "bundles": [
-    "christmas"
+    "christmas",
+    "new-year"
   ]
 }

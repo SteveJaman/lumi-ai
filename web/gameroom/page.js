@@ -2,6 +2,7 @@
  * switches. The table itself is table.js. Everything comes from /api/gameroom*; what a seat may not see never gets here. */
 import { el, svg, button, face, mountTable, needSheet } from './table.js';
 import { art } from './art.js';
+import { sceneImage } from '../seasonal_manager.js';
 
 const S = { tab: 'play', open: null, category: 'All', world: false };          // world: Minecraft's own screen is open
 const WHO = [['me', 'You'], ['lumi', 'Lumi'], ['lux', 'Lux'], ['easy', 'Computer, easy'], ['medium', 'Computer, medium'], ['hard', 'Computer, hard'], ['open', 'Free seat for a guest']];
@@ -52,7 +53,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     }
     if (lobby.live.length) { const ul = el('ul', 'gr-lives gr-tables'); const all = S.tables || lobby.live.length <= 6; ul.append(...(all ? lobby.live : lobby.live.slice(0, 6)).map(liveRow)); box.append(el('h3', '', lobby.live.length > 1 ? 'Tables' : 'On the table'), ul);
       if (!all) { const more = button('btn btn-sm btn-ghost', `Show all ${lobby.live.length} tables`, () => { S.tables = true; draw(); }); more.style.justifySelf = 'start'; box.append(more); } }
-    if (!lobby.live.length && !lobby.asked) { const h = el('section', 'gr-hello'), i = el('img'), t = el('div'); i.src = '/web/art/hero-duo.webp'; i.alt = 'Lumi and Lux'; i.onerror = () => i.remove(); t.append(el('h3', '', 'What are we playing?'), el('p', '', 'Pick a game, or just say it: “Lux, play chess with me.”')); h.append(t, i); box.append(h); }
+    if (!lobby.live.length && !lobby.asked) { const h = el('section', 'gr-hello'), i = el('img'), t = el('div'); i.alt = 'Lumi and Lux'; i.onerror = () => i.remove(); sceneImage(i, 'hero-duo.webp'); t.append(el('h3', '', 'What are we playing?'), el('p', '', 'Pick a game, or just say it: “Lux, play chess with me.”')); h.append(t, i); box.append(h); }
     const cats = ['All', ...new Set(lobby.games.map((g) => g.category))], bar = el('div', 'gr-cats'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Kind of game');
     if (!cats.includes(S.category)) S.category = 'All';
     for (const c of cats) { const b = button('gr-chip', c, () => { S.category = c; draw(); }); b.setAttribute('aria-pressed', String(c === S.category)); bar.append(b); }

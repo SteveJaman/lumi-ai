@@ -69,7 +69,7 @@ export function mountHero(wrap, { hostName }) {
   const hero = el('section', 'chat-hero');
   hero.setAttribute('aria-label', 'Welcome');
   const img = el('img', 'chat-hero-art');
-  img.src = ART + 'hero-duo.webp';
+  seasonal.sceneImage(img, 'hero-duo.webp');
   img.alt = '';
   img.decoding = 'async';
   const card = el('div', 'chat-hero-card');
@@ -119,7 +119,7 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
     b.type = 'button';
     b.dataset.mode = mode;
     const img = el('img');
-    img.src = ART + p.art;
+    seasonal.sceneImage(img, p.art);
     img.alt = '';
     b.append(img, el('span', 'rail-persona-name', p.name));
     b.setAttribute('aria-label', `Talk to ${p.name}`);
@@ -165,9 +165,9 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
     const b = el('button', 'rail-tile');
     b.type = 'button';
     const img = el('img');
-    img.src = ART + t.art;
     img.alt = '';
     img.loading = 'lazy';
+    seasonal.sceneImage(img, t.art);
     b.append(img, el('span', '', t.label));
     b.addEventListener('click', () => { if (t.app === 'minecraft') showMinecraft(); navigate(t.view); });
     tiles.appendChild(b);

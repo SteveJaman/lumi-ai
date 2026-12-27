@@ -43,6 +43,13 @@
   let lux = false, faceName = 'happy';
   let chatLux = false, voiceLux = false;   // chatLux: what pet-shadow last said; voiceLux: Duo speaker override
   const LUX_FACES = { wave: 'greeting' };   // her greeting sticker is the wave
+  const SEASON_FACES = { happy: '', wave: 'chibi', thinking: 'thinking', curious: 'curious', laughing: 'laughing', smug: 'smug', annoyed: 'annoyed' };
+  const noFile = new Set();
+  window.addEventListener('island-season', () => setFace(faceName));
+  $('face').addEventListener('error', () => {
+    const src = $('face').getAttribute('src');
+    if (src.startsWith('seasonal/') && !noFile.has(src)) { noFile.add(src); setFace(faceName); }
+  });
   function setFace(name) {
     faceName = name;
     const img = $('face');
@@ -51,7 +58,10 @@
       && (voice === 'listening' || voice === 'user_speaking')
       && !pet.classList.contains('busy');
     const fallback = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
-    const src = listening ? `stickers/pet-${lux ? 'lux' : 'lumi'}-listening.webp` : fallback;
+    const usual = listening ? `stickers/pet-${lux ? 'lux' : 'lumi'}-listening.webp` : fallback;
+    // A seasonal look has its own picture for a few of these (seasonal_island.js); the others stay her stickers.
+    const season = window.IslandSeason && window.IslandSeason.figure(lux ? 'lux' : 'lumi', listening ? 'listening' : SEASON_FACES[name]);
+    const src = (season && !noFile.has(season) && (listening || name in SEASON_FACES)) ? season : usual;
     if (img.getAttribute('src') !== src) img.src = src;
     img.alt = lux ? 'Lux' : 'Lumi';
   }

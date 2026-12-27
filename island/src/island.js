@@ -1023,6 +1023,12 @@
       + `<text x="20" y="26" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">${ch || '?'}</text></svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
+  // Lumi's or Lux's picture; a seasonal look may have its own (seasonal_island.js).
+  function sisterFace(img, isLux) {
+    const usual = isLux ? 'lux.png' : 'lumi-avatar.png';
+    if (window.IslandSeason) window.IslandSeason.face(img, isLux ? 'lux' : 'lumi', usual);
+    else { img.src = usual; img.dataset.seasonWho = isLux ? 'lux' : 'lumi'; img.dataset.seasonUsual = usual; }   // it catches up when the look loads
+  }
   function bubble(m) {
     const row = document.createElement('div');
     row.className = `m ${m.role}`;
@@ -1033,7 +1039,8 @@
     if (m.role === 'assistant') {
       const own = m.speaker && m.speaker !== 'shadow' && m.speaker_name;
       const img = document.createElement('img');
-      img.src = own ? personaFace(m.speaker_name, m.speaker_color) : m.speaker === 'shadow' ? 'lux.png' : 'lumi-avatar.png';
+      if (own) img.src = personaFace(m.speaker_name, m.speaker_color);
+      else sisterFace(img, m.speaker === 'shadow');
       img.alt = ''; img.draggable = false;
       row.append(img);
       const name = document.createElement('div');
@@ -1188,15 +1195,19 @@
     const el = $('msgs');
     const has = el.querySelector('.typing');
     const want = (lumiState === 'thinking' || lumiState === 'tool_use') && conn === 'online';
-    const face = thinkerFace ? personaFace(thinkerFace.name, thinkerFace.color)
-      : (thinker ? thinker === 'shadow' : document.documentElement.classList.contains('shadow'))
-        ? 'lux.png' : 'lumi-avatar.png';
-    if (want && has) { const im = has.querySelector('img'); if (im && !im.src.endsWith(face)) im.src = face; }
+    const isLux = thinker ? thinker === 'shadow' : document.documentElement.classList.contains('shadow');
+    const setFace = (im) => {
+      if (!thinkerFace) { sisterFace(im, isLux); return; }
+      delete im.dataset.seasonWho; im.classList.remove('is-season');
+      const face = personaFace(thinkerFace.name, thinkerFace.color);
+      if (im.getAttribute('src') !== face) im.src = face;
+    };
+    if (want && has) { const im = has.querySelector('img'); if (im) setFace(im); }
     if (want && !has) {
       const row = document.createElement('div');
       row.className = 'm assistant typing pop';
       const img = document.createElement('img'); img.alt = '';
-      img.src = face;
+      setFace(img);
       const body = document.createElement('div'); body.className = 'mb';
       const b = document.createElement('div'); b.className = 'bub';
       b.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
@@ -2031,6 +2042,9 @@
       office = window.LumiOffice.mount({ strip: $('of-strip'), now: $('of-now'), list: $('pipe-tasks'), openChat: openTeamChat });
       office.set(rooms);
       office.attach(pixel);
+      const roomArt = () => pixel.setRoomArt(window.IslandSeason ? window.IslandSeason.scene('office-room.webp') : '');
+      window.addEventListener('island-season', roomArt);
+      roomArt();
     }
     const view = {};
     for (const [id] of AGENTS) {

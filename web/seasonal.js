@@ -84,7 +84,13 @@ export function readLunar(raw) {
 
 const TOKENS = ['accent', 'secondary', 'background', 'panel', 'border', 'shadow'];
 export const ROLES = ['homeDuo', 'skyDark', 'skyLight', 'lumi', 'lux', 'lumiChibi', 'luxChibi', 'mark', 'frost'];
-const SHARED = { 'shared/holiday-duo.webp': '/web/art/holiday-duo.webp' };             // art the app already ships
+const SHARED = {
+  'shared/face-lumi.webp': '/web/art/face-lumi.webp',
+  'shared/face-lux.webp': '/web/art/face-lux.webp',
+  'shared/card-lumi.webp': '/web/art/card-lumi.webp',
+  'shared/card-lux.webp': '/web/art/card-lux.webp',
+  'shared/holiday-duo.webp': '/web/art/holiday-duo.webp',
+};
 const FILE = /^(?:[a-z0-9][a-z0-9-]*\/)*[a-z0-9][a-z0-9-]*\.(?:webp|svg)$/;
 const SHADOW = /^0 \d{1,2}px \d{1,2}px #[0-9a-f]{3,8}$/i;
 /** A bundle's theme.json as { id, tokens, motion, assets: role -> address }. A bad colour refuses the bundle; a bad or
@@ -111,20 +117,23 @@ export function readManifest(raw, id, base = '/web/art/seasonal/') {
     if (Object.hasOwn(SHARED, p)) assets[role] = SHARED[p];
     else if (FILE.test(p) && !p.startsWith('shared/')) assets[role] = `${base}${id}/${p}`;
   }
-  return { id, tokens, motion, assets };
+  // A look may also bring its own version of a scene the app shows (by its usual file name) and a small figure for a page's header.
+  const named = (o, key) => Object.fromEntries(Object.entries(plain(o) ? o : {}).slice(0, 60)
+    .filter(([k, p]) => key.test(k) && typeof p === 'string' && FILE.test(p) && !p.startsWith('shared/')).map(([k, p]) => [k, `${base}${id}/${p}`]));
+  return { id, tokens, motion, assets, scenes: named(raw.scenes, /^[a-z0-9-]{1,40}\.webp$/), pages: named(raw.pages, /^[a-z]{1,20}$/) };
 }
 
 // ── what you chose ───────────────────────────────────────────────
 export const DEFAULT_PREFS = Object.freeze({
   version: PREFS_VERSION, enabled: true, mode: 'auto', manualId: 'default', regionIds: [], ranges: {},
-  characterArt: true, motion: true, birthdayMD: '', excludedIds: [], suppressed: '', migrated: false,
+  characterArt: true, motion: true, celebration: false, celebrationGreeting: false, birthdayMD: '', excludedIds: [], suppressed: '', migrated: false,
 });
 export const freshPrefs = () => ({ ...DEFAULT_PREFS, regionIds: [], ranges: {}, excludedIds: [] });
 /** Saved settings, made safe: anything unknown or damaged falls back to its default. */
 export function readPrefs(raw) {
   const p = freshPrefs();
   if (!plain(raw) || raw.version !== PREFS_VERSION) return p;
-  for (const k of ['enabled', 'characterArt', 'motion', 'migrated']) if (typeof raw[k] === 'boolean') p[k] = raw[k];
+  for (const k of ['enabled', 'characterArt', 'motion', 'celebration', 'celebrationGreeting', 'migrated']) if (typeof raw[k] === 'boolean') p[k] = raw[k];
   if (raw.mode === 'manual') p.mode = 'manual';
   if (ID.test(raw.manualId || '')) p.manualId = raw.manualId;
   if (Array.isArray(raw.regionIds)) p.regionIds = REGION_IDS.filter((r) => raw.regionIds.includes(r));

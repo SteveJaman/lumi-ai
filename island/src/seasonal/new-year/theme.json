@@ -1,0 +1,71 @@
+{
+  "id": "new-year",
+  "version": 1,
+  "dark": {
+    "accent": "#92efde",
+    "secondary": "#ffda96",
+    "background": "#0d142c",
+    "panel": "#18213d",
+    "border": "#405272",
+    "shadow": "0 5px 16px #070b1826"
+  },
+  "light": {
+    "accent": "#075f61",
+    "secondary": "#8b4426",
+    "background": "#fff7ef",
+    "panel": "#fffcf9",
+    "border": "#d9b9ab",
+    "shadow": "0 5px 16px #86462e12"
+  },
+  "motion": {
+    "durationMs": 240,
+    "iterations": 1
+  },
+  "assets": {
+    "homeDuo": "sparklers.webp",
+    "skyDark": "midnight.svg",
+    "skyLight": "sunrise.svg",
+    "lumi": "figures/lumi.webp",
+    "lux": "figures/lux.webp",
+    "lumiChibi": "figures/lumi-chibi.webp",
+    "luxChibi": "figures/lux-chibi.webp",
+    "frost": "spark.svg"
+  },
+  "scenes": {
+    "banner-agents.webp": "scenes/banner-agents.webp",
+    "banner-home.webp": "scenes/banner-home.webp",
+    "banner-studio.webp": "scenes/banner-studio.webp",
+    "banner-workspace.webp": "scenes/banner-workspace.webp",
+    "hero-duo.webp": "scenes/hero-duo.webp",
+    "block-world-duo.webp": "scenes/block-world-duo.webp",
+    "block-world-duo-thumb.webp": "scenes/block-world-duo-thumb.webp",
+    "karaoke-duo.webp": "scenes/karaoke-duo.webp",
+    "launch-karaoke.webp": "scenes/launch-karaoke.webp",
+    "tile-karaoke.webp": "scenes/tile-karaoke.webp",
+    "tile-memory.webp": "scenes/tile-memory.webp",
+    "tile-office.webp": "scenes/tile-office.webp",
+    "card-lumi.webp": "scenes/card-lumi.webp",
+    "card-lux.webp": "scenes/card-lux.webp",
+    "office-room.webp": "scenes/office-room.webp"
+  },
+  "pages": {
+    "projects": "figures/lumi-working.webp",
+    "tasks": "figures/lumi-list.webp",
+    "pipeline": "figures/lux-working.webp",
+    "browser": "figures/lumi-curious.webp",
+    "pc": "figures/lux-list.webp",
+    "memory": "figures/lumi-resting.webp",
+    "code": "figures/lux-working.webp",
+    "steam": "figures/lux-gaming.webp",
+    "watch": "figures/lumi-listening.webp",
+    "youtube": "figures/lumi-listening.webp",
+    "twitch": "figures/lux-laughing.webp",
+    "holodex": "figures/lumi-love.webp",
+    "personas": "figures/lumi-chibi.webp",
+    "stream": "figures/lux-listening.webp",
+    "models": "figures/lumi-thinking.webp",
+    "integrations": "figures/lumi-map.webp",
+    "hotkeys": "figures/lux-curious.webp",
+    "instant": "figures/lux-thinking.webp"
+  }
+}

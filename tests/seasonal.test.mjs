@@ -1,6 +1,7 @@
 // The seasonal calendar's rules (web/seasonal.js), with injected dates. Run by tests/test_seasonal.py, or: node tests/seasonal.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { busy, celebrationTime, claimMidnight } from '../web/new_year.js';
 import * as S from '../web/seasonal.js';
 
 const file = (p) => JSON.parse(readFileSync(new URL(`../web/art/seasonal/${p}`, import.meta.url), 'utf8'));
@@ -10,12 +11,29 @@ const every = { themes, lunar, available: themes.map((t) => t.id) };
 const D = S.dayOf, prefs = (p = {}) => S.readPrefs({ ...S.DEFAULT_PREFS, ...p });
 const on = (y, m, d, p = {}, data = every) => S.resolve(D(y, m, d), prefs(p), data).id;
 const tests = {
-  'Christmas alone: Dec 15 to 26, both days included'() {
-    assert.deepEqual([14, 15, 26, 27].map((d) => on(2026, 12, d, {}, shipped)), ['default', 'christmas', 'christmas', 'default']);
+  'New Year repeats on local dates with an independent celebration preference'() {
+    for (const tz of ['America/New_York', 'Pacific/Kiritimati', 'Asia/Ho_Chi_Minh', 'Pacific/Pago_Pago']) {
+      process.env.TZ = tz;
+      for (const year of [2026, 2027, 2032]) {
+        assert.equal(on(year, 12, 30, {}, shipped), 'christmas');
+        assert.equal(on(year, 12, 31, {}, shipped), 'new-year');
+        assert.equal(on(year + 1, 1, 2, {}, shipped), 'new-year');
+        assert.equal(on(year + 1, 1, 3, {}, shipped), 'default');
+        assert.deepEqual(celebrationTime(new Date(year, 11, 31, 23, 59, 59)), { year: year + 1, remaining: 1000 });
+        assert.deepEqual(celebrationTime(new Date(year + 1, 0, 1)), { year: year + 1, remaining: 0 });
+      }
+    }
+    assert.equal(prefs().celebration, false);
+    assert.equal(prefs({ celebration: true }).celebration, true);
+    assert.equal(on(2026, 12, 31, { mode: 'manual', manualId: 'christmas' }, shipped), 'christmas');
+    assert.equal(on(2027, 1, 1, { enabled: false }, shipped), 'default');
+  },
+  'Christmas and New Year: Dec 15 to 30, both days included'() {
+    assert.deepEqual([14, 15, 30, 31].map((d) => on(2026, 12, d, {}, shipped)), ['default', 'christmas', 'christmas', 'new-year']);
   },
   'priorities around the holidays'() {
     assert.deepEqual([[2026, 12, 14], [2026, 12, 15], [2026, 12, 26], [2026, 12, 27], [2026, 12, 31], [2027, 1, 2], [2027, 1, 3]].map((x) => on(...x)),
-      ['winter', 'christmas', 'christmas', 'new-year', 'new-year', 'new-year', 'winter']);
+      ['winter', 'christmas', 'christmas', 'christmas', 'new-year', 'new-year', 'winter']);
     assert.equal(S.eventOn(D(2027, 1, 2), prefs(), every).key, 'new-year:2026');      // one occurrence across the year
   },
   'winter keeps leap day'() {
@@ -77,10 +95,10 @@ const tests = {
   'what comes next: covered days, hidden ones, the next year'() {
     const next = (y, m, d, p = {}, data = shipped) => { const n = S.nextEvent(D(y, m, d), prefs(p), data); return n && [n.id, S.partsOf(n.day).y, S.partsOf(n.day).m, S.partsOf(n.day).d]; };
     assert.deepEqual(next(2026, 12, 1), ['christmas', 2026, 12, 15]);
-    assert.deepEqual(next(2026, 12, 20), ['christmas', 2027, 12, 15]);
-    assert.equal(next(2026, 12, 1, { excludedIds: ['christmas'] }), null);
-    assert.deepEqual(next(2026, 12, 20, {}, every), ['new-year', 2026, 12, 27]);
-    assert.deepEqual(next(2026, 12, 28, {}, every), ['winter', 2027, 1, 3]);          // it began on Dec 1, hidden until the 3rd
+    assert.deepEqual(next(2026, 12, 20), ['new-year', 2026, 12, 31]);
+    assert.deepEqual(next(2026, 12, 1, { excludedIds: ['christmas'] }), ['new-year', 2026, 12, 31]);
+    assert.deepEqual(next(2026, 12, 20, {}, every), ['new-year', 2026, 12, 31]);
+    assert.deepEqual(next(2026, 12, 31, {}, every), ['winter', 2027, 1, 3]);          // it began on Dec 1, hidden until the 3rd
     assert.deepEqual(next(2026, 12, 14, {}, every), ['christmas', 2026, 12, 15]);
   },
   'clock changes and time zones: a day is a date'() {
@@ -103,6 +121,11 @@ const tests = {
   },
   'bundles: only our own files and plain colours'() {
     const raw = file('christmas/theme.json'), ok = S.readManifest(raw, 'christmas');
+    assert.deepEqual([ok.scenes, ok.pages], [{}, {}]);                              // Christmas keeps the usual scenes
+    const ny = S.readManifest(file('new-year/theme.json'), 'new-year');
+    assert.equal(ny.scenes['hero-duo.webp'], '/web/art/seasonal/new-year/scenes/hero-duo.webp'); assert.ok(ny.pages.memory);
+    const odd = S.readManifest({ ...raw, scenes: { '../x.webp': 'a.webp', 'a.webp': 'https://x/y.webp', 'b.webp': '../b.webp', 'c.webp': 'c.webp' }, pages: { 'A b': 'a.webp', memory: 'shared/a.webp' } }, 'christmas');
+    assert.deepEqual([Object.keys(odd.scenes), Object.keys(odd.pages)], [['c.webp'], []]);
     assert.equal(ok.assets.homeDuo, '/web/art/holiday-duo.webp'); assert.equal(Object.keys(ok.assets).length, S.ROLES.length);
     for (const bad of ['https://x.test/a.webp', '//x/a.webp', '../a.webp', 'a/../../b.webp', '/etc/a.webp', 'a.png', 'a.webp?x', 'shared/other.webp', 'data:image/svg+xml,x'])
       assert.equal(S.readManifest({ ...raw, assets: { lumi: bad } }, 'christmas').assets.lumi, undefined, bad);
@@ -122,6 +145,12 @@ const tests = {
     assert.equal(g(2026, 12, 20, { mode: 'manual', manualId: 'christmas' }), 'christmas');
     assert.equal(g(2026, 12, 20, {}, shipped, 'christmas'), ''); assert.equal(g(2026, 12, 20, { enabled: false }), '');
     assert.equal(g(2026, 12, 20, { suppressed: 'christmas:2026' }), ''); assert.equal(g(2026, 5, 5, { birthdayMD: '05-05' }, every), '');
+  },
+  'only something visible or playing keeps the celebration away'() {
+    const doc = (media, boxes) => ({ querySelectorAll: (q) => (q.startsWith('video') ? media : boxes) });
+    const box = (n) => ({ getClientRects: () => Array(n) });
+    assert.equal(busy(doc([{ paused: true, ended: false }], [box(0), box(0)])), false);     // the call panel, hidden, is always on the page
+    assert.equal(busy(doc([], [box(0), box(1)])), true); assert.equal(busy(doc([{ paused: false, ended: false }], [])), true);
   },
 };
 let bad = 0;

@@ -1,7 +1,19 @@
 # Seasonal looks
 
-Holiday art and colours on top of the theme you use, in the web app only. Christmas is the first one: December 15 to 26.
-The Island, the desktop pet and the website never change.
+Holiday art and colours on top of the theme you use, in the web app; New Year is on the Island and the desktop pet too. Christmas runs December 15 through 30. New Year runs December 31 through January 2 in local time. January 3 restores the usual look unless overridden.
+The website never changes, and Christmas stays off the Island.
+
+## New Year
+
+Midnight Celebration follows dark mode. First Sunrise follows light mode. Both use the same New Year selection, with a shared character illustration and a different sky. The calendar and manual selection use the existing seasonal engine.
+
+The optional countdown is visible on Home during the final minute of December 31. The greeting is a separate preference. The browser checks the local status endpoint before the countdown and again at midnight. A browser lock and a per-user, per-year marker prevent repeated celebrations across tabs. The celebration is skipped when those safeguards are unavailable. It also waits while something plays, a dialog is open or you're in a call.
+
+On the web every page has something small: a New Year version of the scene it already shows (`scenes` in `theme.json`), or a
+figure at the end of a plain header (`pages`). They go away while a video plays. On the Island, `island/src/seasonal_island.js`
+uses the same calendar and pictures, copied to `island/src/seasonal/` by `scripts/sync_themes.py`, with its own choice under
+Settings, Seasonal look: on its days, now, or off. `docs/new-year-artwork.md` lists every page and state, and
+`scripts/build_new_year_art.py` makes the pictures.
 
 ## What you see
 
@@ -73,7 +85,8 @@ chance is used (`data/tasks/seasonal_greetings.json`). In Duo, the exchange the 
 
 1. Make `web/art/seasonal/<id>/theme.json` like `christmas/theme.json`: `version`, `id`, `light` and `dark` colours (`accent`,
    `secondary`, `background`, `panel`, `border`, `shadow`), `motion`, and `assets` by role (`homeDuo`, `skyDark`, `skyLight`,
-   `lumi`, `lux`, `lumiChibi`, `luxChibi`, `mark`, `frost`). Leave a role out and the usual art stays there. Paths are
+   `lumi`, `lux`, `lumiChibi`, `luxChibi`, `mark`, `frost`). Leave a role out and the usual art stays there. Optional: `scenes` (a file name in
+   `web/art/` to this look's version of it) and `pages` (a page's id to a small figure). Paths are
    relative `.webp` or `.svg` files in that folder; `shared/holiday-duo.webp` is the one shared file.
 2. Its entry in `calendar.json` is probably there already; set `"stage": "ready"` and check the dates.
 3. Add the id to `registry.json`, and a tile picture to `FACES` in `web/seasonal_settings.js`.

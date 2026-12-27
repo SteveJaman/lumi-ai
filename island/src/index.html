@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="island.css">
   <link rel="stylesheet" href="office_rooms.css">
   <link rel="stylesheet" href="themes/engine.css">
+  <link rel="stylesheet" href="seasonal_island.css">
 </head>
 <body>
   <div id="island" class="island hidden" data-status="connecting">
@@ -385,6 +386,10 @@
             <span>Theme<small><label class="brain-sync"><input id="theme-sync" type="checkbox"> Sync with Desktop</label></small></span>
             <select id="theme-pick" aria-label="Theme"></select>
           </div>
+          <div class="brain-row">
+            <span>Seasonal look<small>New Year, December 31 to January 2</small></span>
+            <select id="season-pick" aria-label="Seasonal look"><option value="auto">On its days</option><option value="new-year">New Year now</option><option value="off">Off</option></select>
+          </div>
         <h4 class="set-h">Connection</h4>
         <p class="set-help">Leave Host empty to use Lumi on this PC. On another device, enter your desktop's
           Tailscale address and the pairing code from Lumi's web app (Settings, General, Remote island).</p>
@@ -443,5 +448,6 @@
   <script src="office_rooms.js"></script>
   <script src="island_state.js"></script>
   <script src="island.js"></script>
+  <script type="module" src="seasonal_island.js"></script>
 </body>
 </html>

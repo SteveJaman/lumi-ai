@@ -1,0 +1,56 @@
+/* New Year on the Island: pictures and small lights only (seasonal_island.js). Sizes, words and controls are never changed here,
+   and an approval stays exactly as it is apart from one spark by its heading. */
+html[data-season="new-year"] {
+  --season-sky: url(seasonal/new-year/midnight.svg); --season-spark: url(seasonal/new-year/spark.svg); --season-gold: #ffda96;
+  --fig: url(seasonal/new-year/figures/lumi.webp); --fig-chibi: url(seasonal/new-year/figures/lumi-chibi.webp);
+  --fig-work: url(seasonal/new-year/figures/lumi-working.webp); --fig-listen: url(seasonal/new-year/figures/lumi-listening.webp); --fig-look: url(seasonal/new-year/figures/lumi-curious.webp);
+}
+html[data-season="new-year"][data-theme="light"] { --season-sky: url(seasonal/new-year/sunrise.svg); --season-gold: #8b4426; }
+html[data-season="new-year"].shadow {
+  --fig: url(seasonal/new-year/figures/lux.webp); --fig-chibi: url(seasonal/new-year/figures/lux-chibi.webp);
+  --fig-work: url(seasonal/new-year/figures/lux-working.webp); --fig-listen: url(seasonal/new-year/figures/lux-listening.webp); --fig-look: url(seasonal/new-year/figures/lux-curious.webp);
+}
+
+/* the header, small or open: her holiday face, and a corner of the sky */
+.season-face { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); border-radius: 50%; object-fit: contain; }
+.season-face[hidden] { display: none; }
+.avatar.has-season video { visibility: hidden; }
+[data-status="offline"] .season-face, [data-status="connecting"] .season-face { filter: grayscale(1) brightness(0.8); }
+html[data-season] .hdr { isolation: isolate; }
+html[data-season] .hdr::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0.5;
+  background: var(--season-sky) 0 40% / 330px auto no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 20%, transparent 230px); mask-image: linear-gradient(90deg, #000 20%, transparent 230px);
+}
+/* tucked away: a warm light in the line */
+html[data-season] .island.hidden::after { content: ""; position: absolute; left: 50%; top: 1px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #ffda96; box-shadow: 0 0 6px 1px #ffda9688; }
+
+/* chat pictures */
+img.is-season { object-fit: contain !important; }
+
+/* a figure where a page has room for one */
+html[data-season] .hub-head::before, html[data-season] #brief-title::before, html[data-season] #app-pipeline .pipe-head .label::before,
+html[data-season] #dt-empty::before, html[data-season] .empty-chat::before, html[data-season] #set-title::before { content: ""; background: var(--fig) center / contain no-repeat; pointer-events: none; }
+html[data-season] .hub-head::before { flex: none; width: 46px; height: 46px; margin: -4px 10px -4px 0; }
+html[data-season] .hub-head > div { flex: 1; min-width: 0; }
+html[data-season] :is(#brief-title, #app-pipeline .pipe-head .label, #set-title)::before { display: inline-block; width: 24px; height: 24px; margin: -4px 7px -2px 0; vertical-align: middle; }
+html[data-season] #app-pipeline .pipe-head .label::before { background-image: var(--fig-work); }
+html[data-season] #set-title::before { background-image: var(--fig-look); }
+html[data-season] #dt-empty::before { display: block; width: 58px; height: 58px; margin: 0 auto 6px; background-image: var(--fig-work); }
+html[data-season] .empty-chat::before { display: block; width: 92px; height: 92px; margin: 0 auto 8px; background-image: var(--fig-chibi); }
+html[data-season] .cal-title::after, html[data-season] #eyebrow::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; background: var(--season-spark) center / contain no-repeat; vertical-align: -1px;
+}
+html[data-season] .cal-title::after { margin-left: 6px; }
+html[data-season] #eyebrow::before { margin-right: 6px; }
+html[data-season] .notice:not(:empty) { display: flex; align-items: center; justify-content: center; }
+html[data-season] .notice:not(:empty)::before { content: ""; flex: none; width: 26px; height: 26px; margin: -4px 7px -4px 0; background: var(--fig) center / contain no-repeat; }
+
+/* karaoke: she listens at the end of the line, never over the words */
+html[data-season] .island.karaoke .kara { padding-right: 88px; }
+html[data-season] .island.karaoke .kara::after { content: ""; position: absolute; right: 16px; bottom: 14px; width: 62px; height: 72px; background: var(--fig-listen) center bottom / contain no-repeat; }
+
+/* the pet's own window */
+html[data-season] .pet .face[src^="seasonal/"] { width: 150px; margin: 0 -15px; }        /* as tall as her sticker, the lights beside her */
+
+@media (forced-colors: active) { html[data-season] .hdr::before { display: none; } }

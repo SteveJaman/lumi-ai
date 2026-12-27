@@ -8,6 +8,8 @@ Copy the shared front-end files from web/ into the island so both ship the same:
     web/pixel-office/lumi-sprites.js, chars/*-sheet.png  -> island/src/pixel-office/ (Lumi's
                            sprite layout and her sheets; the room files are kept the same by hand)
     web/office/            -> island/src/office/ (the illustrated office: room, poses, props, room.js)
+    web/seasonal.js, art/seasonal/ -> island/src/seasonal/ (the date rules, the calendar and the New Year pictures it uses;
+                           the Island's own part is island/src/seasonal_island.js and .css)
     web/stickers/*.webp    -> island/src/stickers/ (the chat's stickers; the island can only show its own images)
 
 web/ is the source of truth. Run after editing a theme, the engine or the Pipeline:
@@ -15,11 +17,27 @@ web/ is the source of truth. Run after editing a theme, the engine or the Pipeli
 tests/test_themes.py fails while the copies differ.
 """
 
+import glob
 import os
 import shutil
 
+# The Island ships only what it shows: no web banners.
+SEASON_DATA = ("calendar.json", "registry.json", "lunar-new-year.json")
+SEASON_ART = {"new-year": ("theme.json", "midnight.svg", "sunrise.svg", "spark.svg", "scenes/office-room.webp", "figures/*.webp")}
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB, ISLAND = os.path.join(ROOT, "web"), os.path.join(ROOT, "island", "src")
+
+
+def season_files():
+    """[(file in web/, its copy in island/src/)] for the seasonal looks the Island has."""
+    art = os.path.join(WEB, "art", "seasonal")
+    out = [(os.path.join(WEB, "seasonal.js"), "seasonal.js")] + [(os.path.join(art, f), f) for f in SEASON_DATA]
+    for look, names in SEASON_ART.items():
+        for n in names:
+            for p in sorted(glob.glob(os.path.join(art, look, *n.split("/")))):
+                out.append((p, f"{look}/{n.split('/')[0]}/{os.path.basename(p)}" if "/" in n else f"{look}/{n}"))
+    return [(src, os.path.join(ISLAND, "seasonal", *rel.split("/"))) for src, rel in out]
 
 
 def main():
@@ -46,7 +64,12 @@ def main():
     for f in os.listdir(st_src):
         if f.endswith(".webp"):
             shutil.copyfile(os.path.join(st_src, f), os.path.join(st_dst, f))
-    print("synced web/themes, theme-engine.js, pipeline.js, office_rooms, the sprite manifest, the illustrated office and the stickers into island/src")
+    if os.path.isdir(os.path.join(ISLAND, "seasonal")):
+        shutil.rmtree(os.path.join(ISLAND, "seasonal"))
+    for src, dst in season_files():
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+    print("synced web/themes, theme-engine.js, pipeline.js, office_rooms, the sprite manifest, the illustrated office, the stickers and the seasonal looks into island/src")
 
 
 if __name__ == "__main__":

@@ -79,9 +79,34 @@ export function holidayButton(b, changed) {
 export function decorateHeader(main, view) {
   const art = BANNERS[view];
   const head = main.querySelector('.page > .page-header, .page-header');
+  shown = { main, view };
+  if (head && !art) pageFigure(head, view);
   if (art && head && !(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
 }
-function dress(head, art, value = `url("${ART}${art}")`) {
+// The season may change while a page is open: its header follows. Home follows by itself (setHomeArt).
+let shown = null;
+seasonal.on(() => { if (shown && shown.main.isConnected) decorateHeader(shown.main, shown.view); });
+/* A small seasonal figure at the end of a plain page's header: decoration, so nothing for a screen reader and no clicks. */
+function pageFigure(head, view) {
+  const src = seasonal.pageFigure(view);
+  let img = head.querySelector(':scope > .season-page');
+  head.classList.toggle('has-season-page', !!src);
+  if (!src) { if (img) img.remove(); return; }
+  if (!img) {
+    img = el('img', 'season-page');
+    img.alt = ''; img.decoding = 'async'; img.setAttribute('aria-hidden', 'true');
+    img.onerror = () => seasonal.broken(img.getAttribute('src'));
+    head.append(img);
+  }
+  if (img.getAttribute('src') !== src) img.src = src;
+}
+function dress(head, art, value) {
+  if (!value) {                                   // one of the app's own scenes, or this season's version of it
+    const own = seasonal.scene(art);
+    if (own) check(own);
+    value = `url("${own || ART + art}")`;
+    art = own || art;
+  }
   if (head.dataset.banner === art) return;
   head.dataset.banner = art;
   head.classList.add('has-banner');
@@ -115,9 +140,9 @@ function card(t, onGo) {
   c.dataset.launch = t.id || t.view;
   if (t.who) c.dataset.who = t.who;
   const img = el('img');
-  img.src = ART + t.art;
   img.alt = '';
   img.loading = 'lazy';
+  seasonal.sceneImage(img, t.art);
   const body = el('div', 'shell-launch-body');
   const state = el('p', 'shell-launch-state');
   state.setAttribute('aria-live', 'polite');
@@ -194,7 +219,7 @@ export function decoratePage(main, view, { navigate, canSee, api }) {
         const b = el('button', 'shell-more-card');
         b.type = 'button';
         const img = el('img');
-        img.src = ART + t.art; img.alt = ''; img.loading = 'lazy';
+        img.alt = ''; img.loading = 'lazy'; seasonal.sceneImage(img, t.art);
         const txt = el('span', 'shell-more-text');
         txt.append(el('b', '', t.label), el('span', '', t.blurb));
         b.append(img, txt, el('span', 'shell-more-go', '→'));

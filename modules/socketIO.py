@@ -1245,7 +1245,17 @@ class SocketIOServer:
         if not user:
             return _json_error(401, "Not logged in.")
         signals = self.signals
+        from modules import activity_feed, gaming_mode, seasonal
         return web.json_response({
+            "seasonal_quiet": bool(
+                not seasonal.enabled() or gaming_mode.is_enabled()
+                or activity_feed.snapshot().get("current")
+                or getattr(signals, "call_active", False)
+                or getattr(signals, "do_not_disturb", False)
+                or getattr(signals, "human_speaking", False)
+                or getattr(signals, "AI_thinking", False)
+                or getattr(signals, "AI_speaking", False)
+            ),
             "host":         {"name": HOST.name, "user_id": HOST.user_id},
             "ai_thinking":  bool(getattr(signals, "AI_thinking", False)
                                  or getattr(signals, "duo_thinking", "")),
