@@ -148,9 +148,10 @@ def test_recent_chat_falls_back_only_when_the_route_is_missing():
     assert "e.status === 404" in line and "throw e;" in line
 
 
-def test_the_holiday_art_can_be_swapped_for_the_usual_art():
-    shell = read("web", "shell_revamp.js")
-    assert "export function holidayButton(" in shell and "Usual art" in shell and "holidayButton($('#dash-art')" in read("web", "app.js")
+def test_home_has_no_button_to_swap_its_art():
+    app = read("web", "app.js")
+    assert "dash-art" not in app and "holidayButton" not in app + read("web", "shell_revamp.js")
+    assert "seasonal.on(() => shell.setHomeArt(" in app          # Home still follows the season by itself
 
 
 def test_every_page_but_home_has_a_way_back_to_it():

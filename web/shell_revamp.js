@@ -71,19 +71,6 @@ function check(src) {
   img.src = src;
 }
 
-/** Home's button that swaps the seasonal art and the usual art for this occurrence; hidden when nothing is on.
- *  `changed` runs whenever the look changes. Returns the way to stop. */
-export function holidayButton(b, changed) {
-  const label = () => {
-    const s = seasonal.shortcut();
-    b.hidden = s.hidden;
-    b.textContent = s.on ? 'Usual art' : 'Holiday art';
-  };
-  label();
-  b.addEventListener('click', () => { seasonal.toggleUsual(); });
-  return seasonal.on(() => { label(); changed(); });
-}
-
 /** Give the page header an art banner. Safe to call again: it only adds once per header. */
 export function decorateHeader(main, view) {
   const art = BANNERS[view];
