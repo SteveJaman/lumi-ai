@@ -1,73 +1,131 @@
-/* Pixel: a cartridge from 1989. Stepped corners drawn with hard blocks, solid drop shadows,
-   buttons that sink when pressed, a ► cursor in the menu, and the art behind an LCD grid.
-   Sizes come from themes/shell.css; this file is only the look. */
+/* Pixel: a handheld from 1989. Four shades of LCD green, dialogue windows with solid title bars, a menu with a
+   cursor on the right, and the art seen on the same little screen.
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="pixel"][data-surface="web"],
 html[data-lumi-theme="pixel"][data-surface="web"][data-theme] {
-  --bg: #1B1E3B;
-  --bg-elev: #2A2F5A;
-  --bg-inset: #22264A;
-  --bg-hover: #353B70;
-  --border: #4A5199;
-  --border-hi: #6A72C0;
-  --text: #F4F1FF;
-  --text-dim: #DAD6F5;
-  --text-mute: #B9B6E0;
-  --accent: #7EE787;
-  --accent-hi: #A5F3AC;
-  --accent-bg: rgba(126, 231, 135, .16);
-  --on-accent: #0B2210;
-  --live: #FF6B6B;
-  --accent-2: #A5F3AC;
-  --accent-2-hi: #A5F3AC;
-  --accent-2-bg: rgba(126, 231, 135, .16);
+  --bg: #C5D09F;
+  --bg-elev: #E3EBC6;
+  --bg-inset: #D3DDB2;
+  --bg-hover: #BBC792;
+  --border: #8C9A68;
+  --border-hi: #5F6E43;
+  --text: #1B2614;
+  --text-dim: #2E3B22;
+  --text-mute: #3D4B2D;
+  --accent: #2C4A1E;
+  --accent-hi: #1E3514;
+  --accent-bg: #C2D09A;
+  --on-accent: #EDF4D3;
+  --live: #8E1F14;
+  --accent-2: #1E3514;
+  --accent-2-hi: #1E3514;
+  --accent-2-bg: #C2D09A;
 }
 
-html[data-lumi-theme="pixel"][data-surface="web"] { color-scheme: dark; }
+html[data-lumi-theme="pixel"][data-surface="web"] { color-scheme: light; }
 
 html[data-lumi-theme="pixel"][data-surface="web"] {
   --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --ds-bubble: 0px;
   --shape-card: 0px; --shape-nav: 0px; --shape-tab: 0px; --shape-btn: 0px; --shape-input: 0px;
   --shape-composer: 0px; --shape-send: 0px; --shape-modal: 0px; --shape-panel: 0px; --shape-nav-round: 0px; --shape-logo: 0px; --shape-dot: 0px;
-  --ink: #0B0D20;
-  --step: 3px 0 0 #6A72C0, -3px 0 0 #6A72C0, 0 3px 0 #6A72C0, 0 -3px 0 #6A72C0;
-  --ds-shadow: var(--step); --ds-glow: 3px 3px 0 var(--ink); --ds-overlay: var(--step), 8px 8px 0 var(--ink);
+  --ink: #1B2614;
+  --step: 0 0 0 0 transparent;
+  --ds-shadow: var(--step); --ds-glow: 3px 3px 0 var(--ink); --ds-overlay: 8px 8px 0 rgba(27, 38, 20, .55);
   --ds-head-weight: 700; --ds-head-case: uppercase; --ds-head-track: 0; --label-case: uppercase;
-  --font-display: "Cascadia Mono", Consolas, monospace;
-  --ds-pattern: linear-gradient(45deg, rgba(255, 255, 255, .025) 25%, transparent 25% 75%, rgba(255, 255, 255, .025) 75%); --ds-pattern-size: 16px 16px; --sky: 1;
-  --card-bg: #2A2F5A; --card-edge: transparent; --card-shadow: var(--step), 6px 6px 0 3px var(--ink);
-  --side-bg: #22264A; --side-blur: none; --side-edge: #6A72C0; --side-foot: #22264A;
-  --nav-on-bg: var(--accent); --nav-on-ink: var(--on-accent); --nav-on-icon: var(--on-accent); --nav-on-shadow: 3px 3px 0 var(--ink);
-  --tab-bg: #2A2F5A; --tab-edge: #6A72C0; --tab-on-bg: #FFD166; --tab-on-edge: #FFD166; --tab-on-ink: #2B1D00; --tab-on-shadow: inset 0 -4px 0 #C98F1D;
-  --panel-bg: #2A2F5A; --panel-edge: transparent; --panel-shadow: var(--step);
-  --lumi-veil: rgba(27, 30, 59, .5); --lumi-veil-chat: rgba(27, 30, 59, .5); --lumi-float: var(--ds-overlay); --lumi-glass-edge: transparent;
-  --hero-base: #4A56C8; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(3.2) brightness(.8); --hero-shadow: 3px 3px 0 var(--ink); --hero-track: -.02em; --hero-ink: #FFFFFF; --hero-sub: #E4E0FF;
-  --hero-shade: linear-gradient(rgba(11, 13, 32, .3) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(90deg, rgba(11, 13, 32, .3) 1px, transparent 1px) 0 0 / 4px 4px,
-    linear-gradient(90deg, #1B1E3B 0 22%, rgba(27, 30, 59, .86) 22% 34%, rgba(27, 30, 59, .62) 34% 46%, rgba(27, 30, 59, .3) 46% 58%, transparent 58%);
-  --lumi-msg: #2A2F5A; --lumi-msg-user: #25543F; --brand-weight: 700; --brand-track: -.04em;
+  --font-display: "Lucida Console", "Cascadia Mono", Monaco, monospace;
+  --ds-pattern: linear-gradient(rgba(27, 38, 20, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(27, 38, 20, .055) 1px, transparent 1px); --ds-pattern-size: 4px 4px; --sky: 1;
+  --card-bg: #E3EBC6; --card-edge: transparent; --card-shadow: 5px 5px 0 rgba(27, 38, 20, .38);
+  --side-bg: #D3DDB2; --side-blur: none; --side-edge: #1B2614; --side-foot: transparent;
+  --nav-on-bg: var(--accent); --nav-on-ink: var(--on-accent); --nav-on-icon: var(--on-accent); --nav-on-shadow: none;
+  --tab-bg: #C5D09F; --tab-edge: #1B2614; --tab-on-bg: #1B2614; --tab-on-edge: #1B2614; --tab-on-ink: #E3EBC6; --tab-on-shadow: none;
+  --panel-bg: #E3EBC6; --panel-edge: transparent; --panel-shadow: 5px 5px 0 rgba(27, 38, 20, .38);
+  --lumi-veil: transparent; --lumi-veil-chat: transparent; --lumi-float: var(--ds-overlay); --lumi-glass-edge: transparent;
+  --hero-base: #8FA35C; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(42deg) saturate(1.5) contrast(1.15); --hero-shadow: none; --hero-track: -.02em; --hero-ink: #1B2614; --hero-sub: #2E3B22;
+  --hero-shade: linear-gradient(rgba(27, 38, 20, .34) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(90deg, rgba(27, 38, 20, .34) 1px, transparent 1px) 0 0 / 4px 4px;
+  --lumi-msg: #E3EBC6; --lumi-msg-user: #B7C78A; --brand-weight: 700; --brand-track: -.04em;
 }
 
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .section-strip-item, .settings-nav-item),
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { font-family: var(--font-display) !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .settings-nav-item) { letter-spacing: -.04em; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .brand-name { text-transform: uppercase !important; }
-html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .settings-nav-item.active::before { content: "►"; margin-right: -4px; font-size: 10px; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { letter-spacing: -.06em !important; }
-html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { box-shadow: inset 0 -3px 0 rgba(11, 13, 32, .45) !important; }
-html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(11, 13, 32, .45) !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { box-shadow: inset 0 -3px 0 rgba(27, 38, 20, .3) !important; }
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(27, 38, 20, .3) !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .page-header.has-banner { image-rendering: pixelated; }
-html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: 3px 0 0 #7EE787, -3px 0 0 #7EE787, 0 3px 0 #7EE787, 0 -3px 0 #7EE787 !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.system .msg-bubble { box-shadow: none !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell img { image-rendering: pixelated; }
 
+/* Layout: a handheld from 1989. Four shades of LCD green, the menu on the right like a role-playing game's,
+   every card a dialogue window with a solid title bar, and the greeting in the text box at the bottom. */
+html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .page-header { image-rendering: pixelated; }
+  .page.page.page.page > .page-header.page-header.has-banner { -webkit-mask: none; mask: none; flex-direction: column; justify-content: flex-end; align-items: stretch !important; gap: 0 !important; padding: 168px var(--page-side) 18px !important; background-position: 60% 12% !important; border-bottom: 4px solid var(--ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner > div:first-of-type { padding: 14px 20px 12px; background: var(--bg-elev); border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--bg-elev), inset 0 0 0 5px var(--ink); }
+  .page.page.page.page > .page-header.page-header.has-banner > div:first-of-type .page-title { font-size: clamp(20px, 2.1vw, 30px) !important; max-width: none !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { margin-top: 10px; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
+  .section-strip { gap: 0; padding-top: 14px; }
+  .section-strip-item { margin-right: -4px; border-width: 4px !important; }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-more-card, .settings-sidebar) { border: 4px solid var(--ink) !important; }
+  .home-tile.home-tile { padding: 0 16px 16px !important; }
+  .home-tile.home-tile > .home-head { margin: 0 -16px 2px; padding: 5px 12px; background: var(--ink); }
+  .home-tile.home-tile > .home-head :is(.home-tile-h, .home-link, .hs-tabs button, span) { color: var(--bg-elev) !important; }
+  .home-tile.home-tile > .home-head .hs-tabs button { background: none !important; box-shadow: none !important; }
+  .home-tile.home-tile > .home-head .hs-tabs button:is(.active, .on, [aria-pressed="true"], [aria-selected="true"]) { background: var(--bg-elev) !important; color: var(--ink) !important; }
+  .home-tile.home-tile > .home-head .home-tile-h { font-size: 15px !important; }
+  .home-hub.home-hub .cast-card, .cast-card { border: 2px solid var(--ink) !important; border-radius: 0 !important; }
+  .msg-tail { display: none !important; }
+  .chat-hero { border-radius: 0; border: 4px solid var(--ink); box-shadow: none; }
+  .chat-hero::after { display: none; }
+  .chat-hero-card { left: 10px; right: 10px; bottom: 10px; max-width: none; padding: 12px 16px; border-radius: 0; background: var(--bg-elev); color: var(--text); border: 4px solid var(--ink); }
+  .chat-hero-line { color: var(--text-dim); }
+  .chat-scroll .msg { max-width: none; width: 100%; }
+  .chat-scroll .msg-body { flex: 1; max-width: none; }
+  .chat-scroll .msg:not(.system) .msg-bubble { max-width: none; width: 100%; box-sizing: border-box; border: 4px solid var(--ink) !important; box-shadow: none !important; }
+  .chat-scroll .msg:not(.system) .msg-name { align-self: flex-start; padding: 2px 10px; background: var(--ink); color: var(--bg-elev) !important; }
+  .chat-input { border: 4px solid var(--ink) !important; }
+  @media (min-width: 761px) {
+    & { grid-template-columns: minmax(0, 1fr) var(--ds-side-w) !important; }
+    .sidebar { grid-column: 2; border-left: 4px solid var(--ink) !important; box-shadow: inset 0 0 0 4px var(--side-bg), inset 0 0 0 6px var(--ink) !important; padding: 20px 18px !important; }
+    .main { grid-column: 1; }
+    .ds-collapse { transform: scaleX(-1); }
+  }
+  .nav-item.active::before { content: "►" !important; display: block !important; position: static; width: auto; height: auto; margin-right: -4px; background: none; font-size: 10px; box-shadow: none; }
+  @media (min-width: 901px) {
+    .settings-wrap { grid-template-columns: minmax(0, 1fr) 252px; }
+    .settings-sidebar { grid-column: 2; grid-row: 1; }
+    .settings-main { grid-column: 1; grid-row: 1; }
+  }
+  @media (min-width: 1001px) { .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container home (min-width: 860.02px) { .page.page.page.page > .page-header.page-header.has-banner[data-art="season-solo"] > div:first-child { max-width: 64%; } }
+}
+
+/* what is pinned to the window's right edge steps aside for the menu */
+@media (min-width: 761px) {
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .spx { left: 0; right: var(--ds-side-w); }
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] body:not(.qa-open) .notices-toggle { right: calc(var(--ds-side-w) + var(--ds-fab-gap)); }
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] :is(.notices, .qc-panel) { right: calc(var(--ds-side-w) + var(--ds-fab-gap) + 50px); }
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .lumi-toasts { right: calc(var(--ds-side-w) + 18px); }
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .mp.mini { right: calc(var(--ds-side-w) + 64px); }
+  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] body.qa-open .main { margin-right: max(0px, calc(var(--ds-qa-w) - var(--ds-side-w))); }
+}
+
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="pixel"][data-surface="island"] {
-  --bg: rgba(27, 30, 59, .98); --text: #F4F1FF; --dim: #D2CFF0; --mute: #B9B6E0; --teal: #7EE787; --ice: #FFD166; --pink: #FF8FA3; --violet: #A5A0FF; --amber: #FFD166; --ink: #0B1D10;
-  --line: #4A51A0; --line-hi: #6A72C0; --display: "Cascadia Mono", Consolas, monospace;
-  --halo: var(--teal); --isl-bg: linear-gradient(#6A72C0, #6A72C0) 0 100% / 100% 4px no-repeat, #1B1E3B;
-  --isl-shape: 0; --isl-card: #2A2F5A; --isl-card-edge: #6A72C0; --isl-card-r: 0px; --isl-page: #1B1E3B; --isl-pop: #2A2F5A; --isl-pop-r: 0px;
-  --isl-tab-r: 0px; --isl-tab-on: #FFD166; --isl-tab-ink: #2B1D00; --isl-bub: 0px; --isl-bar: 0px; --isl-send: 0px;
+  --bg: rgba(27, 38, 20, .98); --text: #E3EBC6; --dim: #CBD6A8; --mute: #AEBB86; --teal: #C5D09F; --ice: #E3EBC6; --pink: #D9B98A; --violet: #A9C08A; --amber: #E3EBC6; --ink: #1B2614;
+  --line: #4A5A35; --line-hi: #8C9A68; --display: "Lucida Console", "Cascadia Mono", monospace;
+  --halo: var(--teal); --isl-bg: linear-gradient(#8C9A68, #8C9A68) 0 100% / 100% 4px no-repeat, #1B2614;
+  --isl-shape: 0; --isl-card: #2A3820; --isl-card-edge: #8C9A68; --isl-card-r: 0px; --isl-page: #1B2614; --isl-pop: #2A3820; --isl-pop-r: 0px;
+  --isl-tab-r: 0px; --isl-tab-on: #E3EBC6; --isl-tab-ink: #1B2614; --isl-bub: 0px; --isl-bar: 0px; --isl-send: 0px;
 }
 html[data-lumi-theme="pixel"][data-surface="island"] body .island.open::before { display: none; }
 html[data-lumi-theme="pixel"][data-surface="island"] :is(.m img, .avatar img) { image-rendering: pixelated; }

@@ -1,9 +1,9 @@
 {
   "id": "christmas",
   "name": "Snowy Christmas",
-  "description": "Falling snow over a pine forest, snow resting on the cards: a bright morning in light mode, Christmas Eve in dark.",
+  "description": "Presents under the lights: parcels with bows, a paned window, a candy-cane edge and falling snow. Light or dark.",
   "author": "Lumi",
-  "version": "1.0.0",
+  "version": "5.0.0",
   "dark": false,
   "ds": true,
   "palette": {
@@ -18,7 +18,7 @@
     "snow": "#FFFFFF"
   },
   "fonts": {
-    "display": "\"Sitka Heading\", Constantia, Georgia, serif",
+    "display": "\"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },

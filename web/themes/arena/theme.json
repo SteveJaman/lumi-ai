@@ -1,9 +1,9 @@
 {
   "id": "arena",
   "name": "Arena",
-  "description": "Match point: black glass with cut corners lit red, slanted tabs, capitals and the art burned to one red.",
+  "description": "The scoreboard: a tall banner cut on the slant, your cards joined in one line-up, big red type.",
   "author": "Lumi",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "dark": true,
   "ds": true,
   "mode": "dark",
@@ -18,7 +18,7 @@
     "muted": "#B8A8BE"
   },
   "fonts": {
-    "display": "\"Bahnschrift SemiBold\", Bahnschrift, \"Segoe UI\", sans-serif",
+    "display": "\"Bahnschrift Condensed\", Bahnschrift, \"Arial Narrow\", Impact, sans-serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },

@@ -1,25 +1,25 @@
 {
   "id": "cafe",
   "name": "Lo-fi Café",
-  "description": "The menu on the table: ruled cards, folder tabs, a serif for titles and the art in sepia.",
+  "description": "A notebook, a photo print and taped index cards on a dark wooden table.",
   "author": "Lumi",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "dark": false,
   "ds": true,
   "mode": "light",
   "palette": {
     "primary": "#7A4A26",
     "secondary": "#C9A27A",
-    "accent": "#C9A27A",
+    "accent": "#4A2F1C",
     "glow": "#F0E2CF",
-    "bg": "#F5EFE6",
+    "bg": "#F9F4EA",
     "surface": "#FFFCF7",
     "text": "#2B2118",
     "muted": "#6B5A48"
   },
   "fonts": {
-    "display": "\"Sitka Heading\", \"Sitka Text\", Georgia, \"Times New Roman\", serif",
-    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "display": "\"Segoe Print\", \"Bradley Hand\", \"Ink Free\", \"Sitka Heading\", Georgia, serif",
+    "body": "\"Sitka Text\", Constantia, Georgia, serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",

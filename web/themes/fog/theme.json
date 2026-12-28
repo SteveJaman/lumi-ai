@@ -1,9 +1,9 @@
 {
   "id": "fog",
   "name": "Fog",
-  "description": "A quiet, misty morning in soft grey-blue. Pinned to light mode.",
+  "description": "Walking into mist: the picture dissolves, and one column of frosted glass floats over it. Light only.",
   "author": "Lumi",
-  "version": "1.0.0",
+  "version": "5.0.0",
   "dark": false,
   "ds": true,
   "mode": "light",
@@ -11,18 +11,23 @@
     "primary": "#6B7C8F",
     "secondary": "#8A9AB5",
     "accent": "#7D8FA3",
-    "bg": "#F0F2F5",
-    "surface": "#E8EAF0",
+    "bg": "#E4E9EF",
+    "surface": "#F6F8FA",
     "text": "#1A202C",
     "muted": "#4A5568"
   },
   "fonts": {
-    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "display": "\"Candara Light\", Candara, \"Gill Sans\", \"Segoe UI Light\", sans-serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": null,
+  "background": {
+    "script": "background.js",
+    "fps": 24,
+    "maxDpr": 1,
+    "options": {}
+  },
   "cursor": null,
   "room": {
     "tint": "#6B7C8F",

@@ -1,26 +1,26 @@
-/* Midnight: moonlight on true black. Nothing is filled: thin outlines, thin large type, pills,
-   and the page art in one moonlit blue. For 2 AM and OLED screens.
-   Sizes come from themes/shell.css; this file is only the look. */
+/* Midnight: under a full moon. True black, thin type and one colour of light, the moon's own ivory. Everything
+   stands on one centre line. For 2 AM and OLED screens.
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="midnight"][data-surface="web"],
 html[data-lumi-theme="midnight"][data-surface="web"][data-theme] {
   --bg: #000000;
-  --bg-elev: #0A0C14;
-  --bg-inset: #11141F;
-  --bg-hover: #1A1F2E;
-  --border: #232A3D;
-  --border-hi: #3A4460;
-  --text: #E9EDFA;
-  --text-dim: #C2CAE0;
-  --text-mute: #97A1BD;
-  --accent: #A6B8FF;
-  --accent-hi: #CBD6FF;
-  --accent-bg: rgba(166, 184, 255, .12);
-  --on-accent: #0A1130;
+  --bg-elev: #0B0A09;
+  --bg-inset: #15130F;
+  --bg-hover: #211E18;
+  --border: #2C2820;
+  --border-hi: #574F40;
+  --text: #F4EFE4;
+  --text-dim: #D6CFBF;
+  --text-mute: #A9A18F;
+  --accent: #F3E6C4;
+  --accent-hi: #FFF6DE;
+  --accent-bg: rgba(243, 230, 196, .12);
+  --on-accent: #1C170B;
   --live: #EF4444;
-  --accent-2: #CBD6FF;
-  --accent-2-hi: #CBD6FF;
-  --accent-2-bg: rgba(166, 184, 255, .12);
+  --accent-2: #FFF6DE;
+  --accent-2-hi: #FFF6DE;
+  --accent-2-bg: rgba(243, 230, 196, .12);
 }
 
 html[data-lumi-theme="midnight"][data-surface="web"] { color-scheme: dark; }
@@ -29,26 +29,72 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
   --r-sm: 12px; --r-md: 999px; --r-lg: 22px; --ds-bubble: 22px;
   --shape-card: 22px; --shape-nav: 999px; --shape-tab: 999px; --shape-btn: 999px; --shape-input: 12px;
   --shape-composer: 30px; --shape-send: 999px; --shape-modal: 24px; --shape-panel: 22px; --shape-logo: 50%;
-  --ds-shadow: none; --ds-overlay: 0 0 0 1px rgba(166, 184, 255, .10), 0 24px 60px rgba(0, 0, 0, .9);
-  --ds-head-weight: 400; --ds-pattern: none; --sky: 1;
-  --card-bg: rgba(166, 184, 255, .035); --card-edge: rgba(166, 184, 255, .17);
-  --side-bg: rgba(0, 0, 0, .55); --side-foot: #000000; --side-blur: none; --side-edge: rgba(166, 184, 255, .12);
-  --nav-on-bg: transparent; --nav-on-shadow: inset 0 0 0 1px rgba(166, 184, 255, .6);
-  --tab-bg: transparent; --tab-edge: rgba(166, 184, 255, .2); --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: var(--on-accent);
-  --panel-bg: rgba(0, 0, 0, .5); --panel-edge: rgba(166, 184, 255, .17);
+  --ds-shadow: none; --ds-overlay: 0 0 0 1px rgba(243, 230, 196, .10), 0 24px 60px rgba(0, 0, 0, .9);
+  --ds-head-weight: 300; --ds-pattern: none; --font-display: "Segoe UI Light", "Segoe UI Variable Display", "Segoe UI", sans-serif; --sky: 1;
+  --card-bg: rgba(243, 230, 196, .035); --card-edge: rgba(243, 230, 196, .17);
+  --side-bg: rgba(0, 0, 0, .55); --side-foot: #000000; --side-blur: none; --side-edge: rgba(243, 230, 196, .12);
+  --nav-on-bg: transparent; --nav-on-shadow: inset 0 0 0 1px rgba(243, 230, 196, .6);
+  --tab-bg: transparent; --tab-edge: rgba(243, 230, 196, .2); --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: var(--on-accent);
+  --panel-bg: rgba(0, 0, 0, .5); --panel-edge: rgba(243, 230, 196, .17);
   --lumi-veil: rgba(0, 0, 0, .28); --lumi-veil-chat: rgba(0, 0, 0, .28);
-  --hero-base: #33427F; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.7) brightness(.85); --hero-weight: 300; --hero-track: -.03em;
-  --lumi-msg: rgba(166, 184, 255, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(166, 184, 255, .55);
+  --hero-base: #000; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(.42) brightness(1.05); --hero-weight: 200; --hero-track: -.03em;
+  --lumi-msg: rgba(243, 230, 196, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(243, 230, 196, .55);
   --brand-weight: 300; --brand-track: .01em;
 }
 
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
+/* Layout: under the moon. The art is the full moon in the middle of the sky, the greeting stands below it, and
+   everything lines up on that one axis. The sidebar floats free; nothing on the page has a box. */
+html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .dashboard-page { --focus: 76%; }
+  .home-head { justify-content: center; }
+  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner { padding-top: 158px !important; }
+  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner::before { width: 132px; height: 132px; margin-left: -66px; top: 16px !important; }
+  .page.page.page.page > .page-header.page-header.has-banner { background: none !important; -webkit-mask: none; mask: none; overflow: visible; flex-direction: column; align-items: center !important; justify-content: flex-end; text-align: center;
+    padding: 250px var(--page-side) 22px !important; min-height: 0 !important; }
+  .page.page.page.page > .page-header.page-header.has-banner::before { inset: auto !important; top: 24px !important; left: 50% !important; width: 212px; height: 212px; margin-left: -106px; border-radius: 50%; z-index: 0 !important;
+    background: radial-gradient(circle at 34% 30%, transparent 40%, rgba(0, 0, 0, .5) 78%), var(--banner) var(--focus, 47%) 6% / auto 128% !important;
+    filter: grayscale(1) sepia(.42) brightness(1.12); box-shadow: 0 0 0 1px rgba(255, 243, 214, .5), 0 0 90px 10px rgba(255, 236, 190, .2); }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { max-width: none !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { margin-inline: auto; }
+  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { justify-content: center; }
+  .section-strip { justify-content: center; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section) { background: none !important; border-color: transparent !important; }
+  :is(.act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section) { background: radial-gradient(120% 90px at 50% 0, rgba(243, 230, 196, .08), transparent) !important; }
+  .home-tile.home-tile::before { content: ""; position: absolute; top: 0; left: 50%; width: min(320px, 70%); height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(243, 230, 196, .75), transparent); }
+  .home-tile-h { margin: 0; font-weight: 300 !important; font-size: 22px !important; }
+  .msg-tail { display: none !important; }
+  .chat-hero { width: 248px; height: 248px; margin: 20px auto 6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 243, 214, .5), 0 0 90px 10px rgba(255, 236, 190, .18); }
+  .chat-hero-art { filter: grayscale(1) sepia(.42) brightness(1.1); }
+  .chat-hero-card { left: 0; right: 0; bottom: 0; max-width: none; padding: 34px 46px 28px; text-align: center; border: 0; border-radius: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .88) 55%); }
+  .chat-hero-line { font-size: 12px; }
+  .chat-scroll .msg.assistant .msg-bubble { background: none !important; border-color: transparent !important; }
+  .chat-input { background: rgba(0, 0, 0, .7) !important; }
+  @media (min-width: 761px) {
+    .sidebar { margin: 16px 0 16px 16px; border-radius: 34px; box-shadow: inset 0 0 0 1px rgba(243, 230, 196, .22) !important; }
+    .sidebar .sidebar-footer { background: none !important; }
+  }
+  @media (min-width: 1001px) {
+    .dashboard-page { --lumi-col: 980px; }
+    .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 44px; }
+    :is(.home-col, .home-hub) { gap: 30px; }
+  }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { top: 24px; right: auto; bottom: auto; left: 50%; width: 212px; height: 212px; max-width: none; margin-left: -106px; border-radius: 50%; object-fit: cover; object-position: 50% 0; filter: sepia(.25); -webkit-mask: none; mask: none; }
+}
+
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="midnight"][data-surface="island"] {
-  --bg: rgba(0, 0, 0, .97); --text: #E9EDFA; --dim: #C2CAE0; --mute: #97A1BD; --teal: #A6B8FF; --ice: #E4EAFF; --pink: #CBD6FF; --violet: #A6B8FF; --ink: #0A1130;
-  --line: rgba(166, 184, 255, .14); --line-hi: rgba(166, 184, 255, .28);
-  --isl-bg: radial-gradient(90% 40% at 85% 0%, rgba(166, 184, 255, .13), transparent 70%), #000; --isl-card: transparent; --isl-card-edge: rgba(166, 184, 255, .2); --isl-card-r: 20px;
-  --isl-page: #000; --isl-pop: #0A0C14; --isl-pop-r: 18px; --isl-tab-r: 999px; --isl-tab-on: rgba(166, 184, 255, .2); --isl-bub: 18px; --isl-bar: 24px; --isl-send: 999px;
+  --bg: rgba(0, 0, 0, .97); --text: #F4EFE4; --dim: #D6CFBF; --mute: #A9A18F; --teal: #F3E6C4; --ice: #FFF6DE; --pink: #E3D3A8; --violet: #D9CBE8; --ink: #1C170B;
+  --line: rgba(243, 230, 196, .14); --line-hi: rgba(243, 230, 196, .28);
+  --isl-bg: radial-gradient(90% 40% at 85% 0%, rgba(243, 230, 196, .13), transparent 70%), #000; --isl-card: transparent; --isl-card-edge: rgba(243, 230, 196, .2); --isl-card-r: 20px;
+  --isl-page: #000; --isl-pop: #0B0A09; --isl-pop-r: 18px; --isl-tab-r: 999px; --isl-tab-on: rgba(243, 230, 196, .2); --isl-bub: 18px; --isl-bar: 24px; --isl-send: 999px;
 }

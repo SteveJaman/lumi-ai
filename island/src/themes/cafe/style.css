@@ -1,6 +1,6 @@
 /* Lo-fi Café: the menu on the table. Cards ruled with an inner line like a printed menu, Sitka
    titles, folder tabs, a bookmark for where you are, and the art in sepia.
-   Sizes come from themes/shell.css; this file is only the look. */
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="cafe"][data-surface="web"],
 html[data-lumi-theme="cafe"][data-surface="web"][data-theme] {
@@ -29,22 +29,72 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
   --r-sm: 4px; --r-md: 5px; --r-lg: 6px; --ds-bubble: 8px;
   --shape-card: 5px; --shape-nav: 4px; --shape-tab: 6px; --shape-btn: 5px; --shape-input: 4px;
   --shape-composer: 10px; --shape-send: 6px; --shape-modal: 8px; --shape-panel: 5px; --shape-nav-round: 8px; --shape-logo: 50%;
-  --ds-head-weight: 700; --font-display: "Sitka Heading", "Sitka Text", Georgia, "Times New Roman", serif;
-  --rule: inset 0 0 0 5px var(--bg-elev), inset 0 0 0 6px #DCC9AE;
+  --ds-head-weight: 700; --font-sans: "Sitka Text", Constantia, Georgia, serif; --font-display: "Segoe Print", "Bradley Hand", "Ink Free", "Sitka Heading", Georgia, serif;
+  --rule: none;
   --ds-shadow: 0 1px 0 rgba(43, 33, 24, .08); --ds-overlay: 0 16px 36px -14px rgba(70, 40, 15, .4);
-  --ds-pattern: repeating-linear-gradient(0deg, rgba(122, 74, 38, .05) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(122, 74, 38, .035) 0 1px, transparent 1px 5px); --sky: .8;
-  --card-bg: #FFFCF7; --card-edge: #CDB797; --card-shadow: var(--rule), 0 2px 0 rgba(90, 58, 28, .1);
+  --ds-pattern: repeating-linear-gradient(0deg, rgba(122, 74, 38, .05) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(122, 74, 38, .035) 0 1px, transparent 1px 5px); --sky: .55;
+  --card-bg: #FFFCF7; --card-edge: #E6D9C4; --card-shadow: 0 6px 14px -8px rgba(60, 34, 12, .5), 0 1px 0 rgba(90, 58, 28, .1);
   --side-bg: #EADCC6; --side-foot: #EADCC6; --side-blur: none; --side-edge: #CDB797;
   --nav-on-bg: #FFFCF7; --nav-on-shadow: inset 4px 0 0 #B4441F, 0 1px 3px rgba(90, 58, 28, .2);
   --tab-bg: #EADCC6; --tab-edge: #CDB797; --tab-on-bg: #FFFCF7; --tab-on-edge: #CDB797; --tab-on-ink: #5E3519; --tab-on-shadow: inset 0 3px 0 #B4441F;
-  --panel-bg: #FFFCF7; --panel-edge: #CDB797; --panel-shadow: var(--rule);
-  --lumi-veil: rgba(245, 239, 230, .4); --lumi-veil-chat: rgba(245, 239, 230, .35);
+  --panel-bg: #FFFCF7; --panel-edge: #CDB797; --panel-shadow: 0 6px 14px -8px rgba(60, 34, 12, .5);
+  --lumi-veil: #F9F4EA; --lumi-veil-chat: #F9F4EA;
   --hero-base: #A9733F; --hero-blend: luminosity; --art-filter: grayscale(.6) sepia(.75); --hero-track: -.01em;
   --hero-shade: linear-gradient(90deg, rgba(245, 239, 230, .97) 0%, rgba(245, 236, 222, .86) 34%, rgba(240, 222, 194, .32) 66%, rgba(230, 200, 160, .12));
   --lumi-msg: #FFFCF7; --msg-edge: #E2D5C2; --lumi-msg-user: #E8D3B5; --brand-weight: 700; --brand-track: -.01em;
 }
 
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: 8px 8px 0 0 !important; font-family: var(--font-display) !important; line-height: 20px; }
+
+/* Layout: a table by the window. The page is a sheet of paper lying on dark wood, the menu is a spiral notebook
+   beside it, the art is a photo print, and the cards are index cards held by tape. */
+html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .page.page.page.page > .page-header.page-header.has-banner { background: none !important; -webkit-mask: none; mask: none; overflow: visible; min-height: 0 !important; }
+  .page.page.page.page > .page-header.page-header.has-banner::before { display: none; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { font-size: clamp(28px, 3.6vw, 50px) !important; }
+  .home-tile-h, .settings-head__title { color: var(--accent) !important; }
+  .section-strip { gap: 4px; border-bottom: 1px solid #CDB797; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; padding-bottom: 0; }
+  .section-strip-item { margin-bottom: -1px; border-bottom-color: transparent !important; }
+  .home-tile.home-tile { overflow: visible; background: repeating-linear-gradient(transparent 0 31px, rgba(74, 112, 150, .17) 31px 32px) 0 52px no-repeat, linear-gradient(transparent 50px, rgba(196, 72, 48, .5) 50px 51px, transparent 51px), #FFFCF7 !important; }
+  .home-tile.home-tile::before { content: ""; position: absolute; z-index: 2; top: -11px; left: 50%; width: 92px; height: 24px; margin-left: -46px; transform: rotate(-2deg); background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .3) 0 4px, transparent 4px 9px), rgba(214, 160, 96, .72); }
+  .home-col:last-child .home-tile.home-tile::before { transform: rotate(2.5deg); background-color: rgba(134, 160, 118, .72); }
+  .msg-tail { display: none !important; }
+  .chat-hero { overflow: visible; border-radius: 2px; border: 12px solid #FFFDF8; border-bottom-width: 54px; box-shadow: 0 10px 26px -10px rgba(50, 26, 8, .55); transform: rotate(-.8deg); }
+  .chat-hero-art { filter: sepia(.28); }
+  .chat-hero::after { display: none; }
+  .chat-hero-card { left: 4px; right: 4px; bottom: -48px; max-width: none; padding: 0; background: none; border: 0; color: var(--text); display: flex; gap: 14px; align-items: baseline; }
+  .chat-hero-line { color: var(--text-dim); }
+  .chat-scroll .msg:not(.system) .msg-bubble { border-radius: 1px !important; box-shadow: 0 5px 12px -7px rgba(60, 34, 12, .5) !important; }
+  .chat-scroll .msg.user .msg-bubble { background: #FBE7A6 !important; border-color: transparent !important; }
+  @media (min-width: 761px) {
+    & { background: repeating-linear-gradient(92deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 7px, rgba(255, 214, 160, .035) 7px 9px, transparent 9px 23px), repeating-linear-gradient(90deg, #4A2F1C 0 178px, #2E1B0F 178px 180px, #523520 180px 420px, #2E1B0F 420px 422px); }
+    .main { margin: 16px 18px 16px 0; border-radius: 4px; background: #F9F4EA !important; box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 1px 0 #FFFFFF inset; }
+    .sidebar { margin: 16px 0 16px 16px; border-radius: 10px 4px 4px 10px; box-shadow: 0 14px 30px -8px rgba(0, 0, 0, .55) !important; padding-right: 34px !important;
+      background: radial-gradient(circle, #3A2415 0 4.5px, #CDB797 5px 6px, transparent 6.5px) calc(100% - 2px) 0 / 24px 26px repeat-y, #EADCC6 !important; }
+
+    .sidebar .sidebar-footer { background: none !important; }
+  }
+  @media (min-width: 901px) {
+    .page.page.page.page > .page-header.page-header.has-banner { padding: 52px calc(var(--page-side) + 400px) 40px var(--page-side) !important; min-height: 236px !important; }
+    .page.page.page.page > .page-header.page-header.has-banner::after { content: ""; position: absolute; z-index: 1; right: calc(var(--page-side) + 14px); top: 26px; width: 316px; height: 164px; transform: rotate(2.2deg);
+      border: 11px solid #FFFDF8; border-bottom-width: 34px; background: var(--banner) 74% 24% / cover padding-box; box-shadow: 0 10px 24px -8px rgba(50, 26, 8, .6); filter: sepia(.28); }
+  }
+  @media (min-width: 1001px) {
+    .home-grid { gap: 30px 26px; }
+    :is(.home-col, .home-hub) { gap: 30px; }
+    .home-col:first-child .home-tile.home-tile:nth-child(odd) { transform: rotate(-.35deg); }
+    .home-col:last-child .home-tile.home-tile:nth-child(odd) { transform: rotate(.4deg); }
+  }
+  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner:not([data-art="season-solo"]) { padding-top: 18px !important; } .page.page.page.page > .page-header.page-header.has-banner:not([data-art="season-solo"]) .dash-tools { position: static; } }
+}
+@media (min-width: 761px) { html[data-lumi-theme="cafe"][data-ds][data-surface="web"] body:not(.ds-collapsed) { --ds-side-w: 284px; } }
 
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="cafe"][data-surface="island"] {

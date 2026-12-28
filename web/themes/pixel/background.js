@@ -1,43 +1,16 @@
-/* Pixel: an 8-bit starfield scrolling sideways in three layers, square stars snapped
-   to a pixel grid, a few blinking in yellow and green, and now and then a shooting star. */
+/* Pixel: blocky clouds crossing the little screen, three sizes, each moving one whole pixel at a time. */
 LumiThemes.registerBackground('pixel', (canvas, ctx, { palette, surface }) => {
-  const P = palette;
   const small = surface === 'island';
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const layers = [0.006, 0.014, 0.03].map((v, i) => ({
-    v, size: i + 1,
-    stars: Array.from({ length: small ? 8 + i * 3 : 30 + i * 12 }, () => ({
-      x: Math.random(), y: Math.random(), blink: Math.random() < 0.15, ph: rnd(0, 6.283),
-      c: Math.random() < 0.15 ? P.secondary : (Math.random() < 0.15 ? P.primary : '#F4F1FF'),
-    })),
-  }));
-  let shoot = null, next = rnd(4, 10);
+  const CLOUD = ['    ####      ', '  ########    ', ' ###########  ', '##############'];
+  const clouds = Array.from({ length: small ? 3 : 9 }, (_, i) => ({ x: (i * 0.37) % 1.2, y: (i * 0.29 + 0.06) % 0.96, k: 1 + (i % 3), v: 0.004 + 0.003 * (i % 3) }));
   return {
     frame(t, dt, W, H) {
       ctx.clearRect(0, 0, W, H);
-      const px = Math.max(2, Math.round(W / 640));          // one "pixel" of the grid
-      const snap = (v) => Math.round(v / px) * px;
-      ctx.globalAlpha = 1;
-      layers.forEach((L, li) => {
-        for (const s of L.stars) {
-          s.x -= L.v * dt; if (s.x < 0) { s.x += 1; s.y = Math.random(); }
-          if (s.blink && Math.sin(t * 2 + s.ph) < 0) continue;
-          ctx.globalAlpha = 0.45 + li * 0.2;
-          ctx.fillStyle = s.c;
-          ctx.fillRect(snap(s.x * W), snap(s.y * H), px * L.size, px * L.size);
-        }
-      });
-      // a shooting star: a short stepped trail
-      next -= dt;
-      if (!shoot && next <= 0) shoot = { x: rnd(0.3, 1), y: rnd(0, 0.4), age: 0 };
-      if (shoot) {
-        shoot.age += dt;
-        for (let i = 0; i < 8; i++) {
-          ctx.globalAlpha = 0.6 * (1 - i / 8) * (1 - shoot.age);
-          ctx.fillStyle = P.secondary;
-          ctx.fillRect(snap((shoot.x - shoot.age * 0.35) * W + i * px * 2), snap((shoot.y + shoot.age * 0.2) * H - i * px), px * 2, px * 2);
-        }
-        if (shoot.age >= 1) { shoot = null; next = rnd(6, 14); }
+      const px = Math.max(3, Math.round(W / 420));
+      ctx.fillStyle = palette.glow || '#E3EBC6'; ctx.globalAlpha = small ? 0.12 : 0.5;
+      for (const c of clouds) {
+        const w = px * c.k, x0 = Math.round(((((c.x + t * c.v) % 1.3) - 0.15) * W) / w) * w, y0 = Math.round((c.y * H) / px) * px;
+        CLOUD.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') ctx.fillRect(x0 + i * w, y0 + j * w, w, w); });
       }
       ctx.globalAlpha = 1;
     },

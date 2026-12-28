@@ -55,8 +55,9 @@ def test_theme_css_is_scoped_to_its_theme():
         assert all(f'data-lumi-theme="{tid}"' in r for r in rules), tid
 
 
-def test_every_theme_shares_one_layout():
-    """Sizes live in themes/shell.css (web) and island.css (Island); a theme only sets its look."""
+def test_every_theme_has_its_own_layout():
+    """themes/shell.css (web) and island.css (Island) hold the shared base, and Lumi's own theme uses it as it is.
+    Every other theme lays the web app out its own way, in one nested Layout block, and leaves the Island's sizes alone."""
     html = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     assert "/web/themes/shell.css" in html
     shell = open(os.path.join(THEMES, "shell.css"), encoding="utf-8").read()
@@ -64,11 +65,20 @@ def test_every_theme_shares_one_layout():
     assert not re.search(r'data-lumi-theme="', re.sub(r"/\*.*?\*/", "", shell, flags=re.S))
     assert not re.search(r'data-lumi-theme[=\]]', re.sub(r"/\*.*?\*/", "", island, flags=re.S))
     size = re.compile(r"(?<![\w-])(?:width|height|min-height|max-width|grid-template-columns|gap|margin|padding)\s*:")
+    layouts = {}
     for tid in theme_ids():
         css = open(os.path.join(THEMES, tid, "style.css"), encoding="utf-8").read()
-        assert not size.search(re.sub(r"/\*.*?\*/", "", css, flags=re.S)), tid
-        if tid != "default":
+        if tid == "default":
+            assert not size.search(re.sub(r"/\*.*?\*/", "", css, flags=re.S))
+        else:
+            start, end = css.index("/* Layout:"), css.index("/* On the Island")
+            layouts[tid] = re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", css[start:end], flags=re.S))
+            assert start < end and size.search(layouts[tid]), tid
+            assert not size.search(re.sub(r"/\*.*?\*/", "", css[end:], flags=re.S)), tid
+            assert ".page-header" in layouts[tid] and ".home-" in layouts[tid], tid
+            assert os.path.exists(os.path.join(THEMES, tid, "preview.webp")), tid       # what the picker shows
             assert f'html[data-lumi-theme="{tid}"][data-surface="island"]' in css and "--isl-bg" in css, tid
+    assert len(set(layouts.values())) == len(layouts) == 10
 
 
 def test_sakura_has_the_requested_effects():

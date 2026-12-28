@@ -1,23 +1,23 @@
 {
   "id": "midnight",
   "name": "Midnight",
-  "description": "Moonlight on true black: thin outlines, thin type, a crescent moon and slow stars. For 2 AM.",
+  "description": "A full moon in the middle of a black sky, and everything lined up under it. For 2 AM.",
   "author": "Lumi",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "dark": true,
   "ds": true,
   "mode": "dark",
   "palette": {
-    "primary": "#A6B8FF",
-    "secondary": "#CBD6FF",
-    "accent": "#A6B8FF",
+    "primary": "#F3E6C4",
+    "secondary": "#FFF6DE",
+    "accent": "#A9A18F",
     "bg": "#000000",
-    "surface": "#0A0C14",
-    "text": "#E9EDFA",
-    "muted": "#97A1BD"
+    "surface": "#0B0A09",
+    "text": "#F4EFE4",
+    "muted": "#A9A18F"
   },
   "fonts": {
-    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "display": "\"Segoe UI Light\", \"Segoe UI Variable Display\", \"Segoe UI\", sans-serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
@@ -30,9 +30,9 @@
   },
   "cursor": null,
   "room": {
-    "tint": "#A6B8FF",
+    "tint": "#6E6650",
     "alpha": 0.08,
     "blend": "soft-light",
-    "glow": "#CBD6FF"
+    "glow": "#F3E6C4"
   }
 }

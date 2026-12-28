@@ -182,7 +182,11 @@ export function buildAppearanceCard() {
       b.dataset.theme = t.id;
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(t.id === ui.theme));
-      b.innerHTML = '<span class="theme-swatches"></span><span class="theme-name"></span><span class="theme-desc"></span>';
+      b.innerHTML = '<img class="theme-pic" alt="" loading="lazy" width="480" height="300"><span class="theme-swatches"></span><span class="theme-name"></span><span class="theme-desc"></span>';
+      // Home as it looks in that theme; without a picture, only its colours
+      const pic = b.querySelector('.theme-pic');
+      pic.addEventListener('error', () => pic.remove());
+      pic.src = `/web/themes/${encodeURIComponent(t.id)}/preview.webp`;
       b.querySelector('.theme-name').textContent = t.name;
       b.querySelector('.theme-desc').textContent = t.description || '';
       try {

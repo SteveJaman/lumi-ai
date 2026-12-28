@@ -442,7 +442,7 @@ def test_every_theme_has_an_animated_background():
     assert len(ids) == 11
     for tid in ids:
         m = _json.loads((themes / tid / "theme.json").read_text(encoding="utf-8"))
-        if tid == "fog":                                  # the one still theme, on purpose
+        if tid == "minimal":                              # the one still theme, on purpose
             assert m["background"] is None
             continue
         assert m["background"] and m["background"]["script"] == "background.js", tid

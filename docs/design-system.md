@@ -8,8 +8,9 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 | File | Job |
 |---|---|
 | `web/themes/ds.css` | The design system: shell grid, sidebar, the notices bell, cards, buttons, inputs, badges, tables, chat bubbles, code blocks, modals. Every rule is scoped to `html[data-ds][data-surface="web"]`, so it does nothing unless the theme opts in. |
-| `web/themes/shell.css` | The layout every theme shares: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
-| `web/themes/<id>/style.css` | The look only: tokens for the web (colours, radii, shadows, fonts, background pattern), plus a few theme touches, then the theme's Island colours. No sizes or spacing here. |
+| `web/themes/shell.css` | The base layout, which Lumi's own theme uses as it is: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
+| `web/themes/<id>/style.css` | The look: tokens for the web (colours, radii, shadows, fonts, background pattern) and, in every theme but Lumi, one `Layout` block that arranges the web app its own way; then the theme's Island colours, without sizes. |
+| `web/themes/<id>/preview.webp` | Home in that theme, shown in Settings > Appearance. |
 | `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
 | `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button. |
@@ -34,17 +35,17 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 
 | id | name | mode | idea |
 |---|---|---|---|
-| `minimal` | Clean | light or dark | paper and ink: hairlines, no shadows, black and white art, underlined tabs, her replies as plain text |
-| `midnight` | Midnight | dark | moonlight on true black: outlines only, thin type, pills, a crescent moon |
+| `minimal` | Clean | light or dark | A printed page in black and white: no boxes, headings in the margin, one small picture. Light or dark. |
+| `midnight` | Midnight | dark | A full moon in the middle of a black sky, and everything lined up under it. For 2 AM. |
 | `default` | Lumi | light or dark | mint and ice, her aurora canvas behind the panels |
-| `christmas` | Snowy Christmas | light or dark | snow falling over pines and resting on every card; a bright morning, or Christmas Eve with lit trees |
-| `idol` | Idol Stage | light | white cards with a ribbon on top, sky blue into stage pink, stars |
-| `arena` | Arena | dark | cut corners lit red, slanted tabs, Bahnschrift capitals, art in one red |
-| `cyberpunk` | Neon City | dark | cyan and magenta corner brackets, scanlines, monospace labels |
-| `sakura` | Sakura | light | petal-cut panels and buttons, Mincho titles, art fading into blush paper |
-| `cafe` | Lo-fi Café | light | ruled menu cards, folder tabs, a bookmark for the current page, sepia art |
-| `pixel` | Pixel | dark | stepped corners, hard shadows, buttons that sink, art behind an LCD grid |
-| `fog` | Fog | light | a quiet, misty morning in soft grey-blue |
+| `christmas` | Snowy Christmas | light or dark | Presents under the lights: parcels with bows, a paned window, a candy-cane edge and falling snow. Light or dark. |
+| `idol` | Idol Stage | light | Opening night: a curved stage under spotlights, and your day handed to you as concert tickets. |
+| `arena` | Arena | dark | The scoreboard: a tall banner cut on the slant, your cards joined in one line-up, big red type. |
+| `cyberpunk` | Neon City | dark | A tiled terminal over a neon skyline: hot pink, cyan lines, titles set into the window borders. |
+| `sakura` | Sakura | light | A folding screen read from the right: five painted panels, Mincho titles and falling petals. |
+| `cafe` | Lo-fi Café | light | A notebook, a photo print and taped index cards on a dark wooden table. |
+| `pixel` | Pixel | light | A handheld from 1989: four shades of LCD green, dialogue boxes, and the menu on the right. |
+| `fog` | Fog | light | Walking into mist: the picture dissolves, and one column of frosted glass floats over it. Light only. |
 
 ## Shell
 

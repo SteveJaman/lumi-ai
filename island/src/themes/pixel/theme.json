@@ -1,24 +1,24 @@
 {
   "id": "pixel",
   "name": "Pixel",
-  "description": "A cartridge from 1989: stepped corners, hard shadows, buttons that sink and art behind an LCD grid.",
+  "description": "A handheld from 1989: four shades of LCD green, dialogue boxes, and the menu on the right.",
   "author": "Lumi",
-  "version": "4.0.0",
-  "dark": true,
+  "version": "5.0.0",
+  "dark": false,
   "ds": true,
-  "mode": "dark",
+  "mode": "light",
   "palette": {
-    "primary": "#7EE787",
-    "secondary": "#FFD166",
-    "accent": "#FFD166",
-    "glow": "#A5F3AC",
-    "bg": "#1B1E3B",
-    "surface": "#2A2F5A",
-    "text": "#F4F1FF",
-    "muted": "#B9B6E0"
+    "primary": "#2C4A1E",
+    "secondary": "#8C9A68",
+    "accent": "#5F6E43",
+    "glow": "#E3EBC6",
+    "bg": "#C5D09F",
+    "surface": "#E3EBC6",
+    "text": "#1B2614",
+    "muted": "#3D4B2D"
   },
   "fonts": {
-    "display": "\"Cascadia Mono\", Consolas, monospace",
+    "display": "\"Lucida Console\", \"Cascadia Mono\", Monaco, monospace",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
@@ -31,9 +31,9 @@
   },
   "cursor": null,
   "room": {
-    "tint": "#7EE787",
+    "tint": "#8FA35C",
     "alpha": 0.1,
     "blend": "soft-light",
-    "glow": "#FFD166"
+    "glow": "#E3EBC6"
   }
 }

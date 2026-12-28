@@ -1,6 +1,6 @@
 /* Arena: match point. Black glass cut at the corners with the cut edges lit red, slanted tabs,
    all-caps Bahnschrift, and the page art burned to one red.
-   Sizes come from themes/shell.css; this file is only the look. */
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="arena"][data-surface="web"],
 html[data-lumi-theme="arena"][data-surface="web"][data-theme] {
@@ -33,8 +33,8 @@ html[data-lumi-theme="arena"][data-surface="web"] {
   --ds-clip-card: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
   --cut: linear-gradient(135deg, var(--accent) 0 13px, transparent 13.5px), linear-gradient(-45deg, var(--accent) 0 13px, transparent 13.5px);
   --ds-glow: 0 0 18px rgba(255, 46, 91, .45); --ds-shadow: none; --ds-overlay: 0 0 0 1px #5A2A3B, 0 18px 40px rgba(0, 0, 0, .7);
-  --ds-head-weight: 700; --ds-head-case: uppercase; --ds-head-track: .05em; --card-track: .05em; --label-case: uppercase; --label-track: .1em;
-  --font-display: "Bahnschrift SemiBold", Bahnschrift, "Segoe UI", sans-serif;
+  --ds-head-weight: 700; --ds-head-case: uppercase; --ds-head-track: .02em; --card-track: .02em; --label-case: uppercase; --label-track: .1em;
+  --font-display: "Bahnschrift Condensed", Bahnschrift, "Arial Narrow", Impact, sans-serif;
   --ds-pattern: repeating-linear-gradient(-55deg, rgba(255, 46, 91, .05) 0 2px, transparent 2px 14px); --sky: .85;
   --card-bg: var(--cut), linear-gradient(180deg, rgba(38, 20, 29, .94), rgba(18, 13, 20, .94)); --card-edge: #46202F;
   --side-bg: linear-gradient(180deg, #1A0E15, #0B090D 60%); --side-blur: none; --side-edge: var(--accent); --side-foot: #0D0A0F;
@@ -42,7 +42,7 @@ html[data-lumi-theme="arena"][data-surface="web"] {
   --tab-bg: #211720; --tab-edge: transparent; --tab-on-bg: var(--accent); --tab-on-edge: transparent; --tab-on-ink: #14060A;
   --panel-bg: var(--cut), #140E15; --panel-edge: #46202F;
   --hero-base: #B3123C; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(300deg) saturate(5) brightness(.8); --hero-weight: 700; --hero-track: .03em; --hero-ink: #FFFFFF; --hero-sub: #F0D5DD;
-  --hero-shade: linear-gradient(112deg, #0B090D 0 26%, rgba(11, 9, 13, .82) 26.2% 40%, rgba(11, 9, 13, .28) 40.2% 58%, transparent 58.2%);
+  --hero-shade: linear-gradient(100deg, rgba(11, 9, 13, .94) 0 24%, rgba(11, 9, 13, .5) 46%, transparent 62%);
   --lumi-msg: #1B141E; --lumi-msg-user: #43172A; --brand-weight: 700; --brand-track: .06em;
 }
 
@@ -54,6 +54,47 @@ html[data-lumi-theme="arena"][data-ds][data-surface="web"] .btn-primary { text-t
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .brand-name { text-transform: uppercase !important; }
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: inset -3px 0 0 var(--accent) !important; }
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; clip-path: polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%); }
+
+/* Layout: the scoreboard. The art fills a tall banner cut on the slant, the first cards join into one strip across
+   its lower edge like a line-up, and the tabs share the whole width. */
+html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .page.page.page.page > .page-header.page-header.has-banner { -webkit-mask: none !important; mask: none !important; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), 0 100%); min-height: clamp(300px, 42vh, 420px) !important; padding: 30px var(--page-side) 108px !important; }
+  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner { min-height: 240px !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { font-size: clamp(38px, 5.6vw, 84px) !important; line-height: .88 !important; font-stretch: 75%; font-style: italic; letter-spacing: -.01em !important; max-width: 9em !important; }
+  .section-strip { gap: 4px; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: -74px; }
+  .section-strip-item { flex: 1 1 0; text-align: center; justify-content: center; text-transform: uppercase; font-size: 15px; }
+  .home-tile-h { font-style: italic; font-stretch: 75%; font-size: 22px !important; }
+  .settings-head__title { font-style: italic; font-stretch: 75%; font-size: 40px !important; }
+  .nav-item { transform: skewX(-9deg); }
+  .nav-item > * { transform: skewX(9deg); }
+  .cx-new > * { clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); border-radius: 0 !important; }
+  .msg-tail { display: none !important; }
+  .chat-hero { border-radius: 0; margin-inline: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 34px), 0 100%); }
+  .chat-hero-art { filter: var(--art-filter); }
+  .chat-hero-card { border-radius: 0; background: var(--accent); color: #14060A; border: 0; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-inline: 30px; bottom: 40px; }
+  .chat-hero-title { font-style: italic; font-stretch: 75%; }
+  .chat-hero-line { color: #14060A; }
+  .chat-scroll .msg.assistant .msg-bubble { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); border-left: 3px solid var(--accent) !important; }
+  @media (max-width: 760px) { .page.page.page.page > .page-header.page-header.has-banner { min-height: 200px !important; padding-bottom: 60px !important; } .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: -40px; } }
+  @media (min-width: 1001px) {
+    .dashboard-page { --lumi-col: 1520px; --lumi-gutter: 26px; }
+    .page.page.page.page > .page-header.page-header.has-banner { padding-left: 44px !important; }
+    .home-hub { margin-top: -96px; position: relative; z-index: 3; }
+    .home-grid { grid-template-columns: 1fr 1.15fr 1.25fr 1fr; gap: 0; border-top: 4px solid var(--accent); }
+    .home-grid > .home-col { display: contents; }
+    .home-grid .home-tile.home-tile { clip-path: none; border-left-width: 0 !important; border-top: 0 !important; background: linear-gradient(180deg, #2A1420, #120D14) !important; }
+    .home-grid .home-tile.home-tile:first-child { border-left-width: 1px !important; }
+  }
+  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner .dash-tools { position: static; } }
+  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner .season-figure { display: none; } }
+}
 
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="arena"][data-surface="island"] {

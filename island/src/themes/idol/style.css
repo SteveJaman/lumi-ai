@@ -1,6 +1,6 @@
 /* Idol Stage: opening night. White cards with a ribbon across the top, sky blue into stage pink
    on everything you press, round shapes and stars, the art in full colour.
-   Sizes come from themes/shell.css; this file is only the look. */
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="idol"][data-surface="web"],
 html[data-lumi-theme="idol"][data-surface="web"][data-theme] {
@@ -31,8 +31,8 @@ html[data-lumi-theme="idol"][data-surface="web"] {
   --shape-composer: 30px; --shape-send: 999px; --shape-modal: 28px; --shape-panel: 26px; --shape-logo: 50%;
   --stage: linear-gradient(90deg, #0A74AF, #7A4BB8 55%, #C21F6A);
   --ribbon: linear-gradient(90deg, #62C6F2, #FFD55E 50%, #FF7EB6);
-  --font-display: "Segoe UI Variable Display", "Yu Gothic UI", "Segoe UI", sans-serif;
-  --ds-head-weight: 800; --ds-shadow: 0 10px 24px -12px rgba(10, 116, 175, .28); --ds-overlay: 0 18px 44px -12px rgba(10, 60, 100, .35);
+  --font-display: "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", Nunito, "Segoe UI Black", "Segoe UI", sans-serif;
+  --ds-head-weight: 400; --ds-shadow: 0 10px 24px -12px rgba(10, 116, 175, .28); --ds-overlay: 0 18px 44px -12px rgba(10, 60, 100, .35);
   --ds-pattern: radial-gradient(circle, rgba(10, 116, 175, .16) 1.5px, transparent 2px), radial-gradient(circle, rgba(255, 126, 182, .24) 1px, transparent 1.5px);
   --ds-pattern-size: 28px 28px, 19px 19px; --sky: .75;
   --card-bg: var(--ribbon) 0 0 / 100% 5px no-repeat #FFFFFF; --card-edge: transparent; --launch-bg: #FFFFFF;
@@ -41,8 +41,8 @@ html[data-lumi-theme="idol"][data-surface="web"] {
   --tab-bg: #FFFFFF; --tab-edge: #BFE0F2; --tab-on-bg: #FFE0EE; --tab-on-edge: #F39BC4; --tab-on-ink: #9A1452;
   --panel-bg: #FFFFFF; --panel-edge: transparent; --panel-shadow: var(--ds-shadow);
   --lumi-veil: rgba(242, 250, 255, .5); --lumi-veil-chat: rgba(242, 250, 255, .4);
-  --hero-weight: 800; --hero-sub: #274C66;
-  --hero-shade: linear-gradient(90deg, rgba(255, 255, 255, .95) 0%, rgba(255, 240, 248, .82) 34%, rgba(255, 226, 241, .2) 66%, transparent 84%);
+  --hero-weight: 400; --hero-ink: #FFFFFF; --hero-sub: #EAF4FF;
+  --hero-shade: radial-gradient(60% 90% at 22% -10%, rgba(255, 255, 255, .5), transparent 60%), radial-gradient(60% 90% at 78% -10%, rgba(255, 214, 236, .5), transparent 60%), linear-gradient(0deg, rgba(24, 22, 84, .84), rgba(24, 22, 84, .1) 64%);
   --hero-cta: var(--stage); --hero-cta-ink: #FFFFFF;
   --lumi-msg-user: #C21F6A; --lumi-msg-user-ink: #FFFFFF; --brand-weight: 800;
 }
@@ -52,6 +52,51 @@ html[data-lumi-theme="idol"][data-ds][data-surface="web"] .btn-primary:hover,
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .duo-seg button[aria-pressed="true"] { background: var(--stage) !important; color: #FFFFFF !important; }
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title::after { content: " ★"; color: #E0528F; font-size: .62em; vertical-align: .22em; }
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .brand-name { background: var(--stage) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; }
+
+/* Layout: opening night. The art stands on a curved stage under two spotlights with the greeting in the middle,
+   and every card on Home is a concert ticket: a coloured stub, a perforated line, two notches. */
+html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .page.page.page.page > .page-header.page-header.has-banner { -webkit-mask: none !important; mask: none !important; clip-path: ellipse(74% 100% at 50% 0); min-height: clamp(250px, 36vh, 340px) !important; padding: 26px var(--page-side) 62px !important;
+    flex-direction: column; align-items: center !important; justify-content: flex-end; text-align: center; background-position: 50% 20% !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { max-width: none !important; font-size: clamp(28px, 3.4vw, 46px) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title::after { display: none; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { margin-inline: auto; }
+  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { justify-content: center; }
+  .section-strip { justify-content: center; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 6px; }
+  .section-strip-item { padding-inline: 26px !important; }
+  .chat-hero { border-radius: 0; margin-inline: 0; clip-path: ellipse(74% 100% at 50% 0); box-shadow: none; }
+  .chat-hero::after { background: linear-gradient(0deg, rgba(20, 20, 70, .72), transparent 62%); }
+  .chat-hero-card { left: 50%; bottom: 26px; transform: translateX(-50%); max-width: 80%; padding: 0; text-align: center; background: none; border: 0; color: #FFFFFF; }
+  .chat-hero-title { font-size: 28px; }
+  .chat-hero-line { color: #E9F4FF; }
+  .chat-scroll .msg.assistant .msg-bubble { border-radius: 4px 24px 24px 24px !important; }
+  .chat-scroll .msg.user .msg-bubble { border-radius: 24px 24px 4px 24px !important; }
+  @media (min-width: 761px) { .sidebar { border-radius: 0 44px 44px 0; } .sidebar .sidebar-footer { border-radius: 0 0 40px 0; } }
+  @media (min-width: 1001px) {
+    .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-grid .home-tile.home-tile:not([hidden]) { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 0 26px; padding: 0 20px 0 0 !important; min-height: 150px; border-radius: 16px !important; background: #FFFFFF !important;
+      -webkit-mask: radial-gradient(circle 11px at 128px 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 11px at 128px 100%, transparent 97%, #000) 0 100% / 100% 51% no-repeat;
+      mask: radial-gradient(circle 11px at 128px 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 11px at 128px 100%, transparent 97%, #000) 0 100% / 100% 51% no-repeat; }
+    .home-grid .home-tile.home-tile > .home-head { flex-direction: column; align-items: flex-start; justify-content: center; padding: 16px 12px 16px 16px; background: linear-gradient(160deg, #0A74AF, #7A4BB8 60%, #C21F6A); border-right: 3px dotted #FFFFFF; }
+    .home-grid .home-tile.home-tile:nth-child(even) > .home-head { background: linear-gradient(160deg, #C21F6A, #7A4BB8 70%, #0A74AF); }
+    .home-grid .home-tile.home-tile > .home-head :is(.home-tile-h, .home-link) { color: #FFFFFF !important; margin: 0; }
+    .home-grid .home-tile.home-tile > :not(.home-head) { grid-column: 2; }
+    .home-grid .home-tile.home-tile > .home-body { padding: 18px 0; align-content: center; }
+    .home-grid .home-tile.home-tile > .home-link { justify-self: start; margin-bottom: 14px; }
+    .home-grid .home-tile.home-tile > .home-head { grid-row: 1 / span 4; }
+  }
+  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner .dash-tools { position: static; } }
+  .page.page.page.page > .page-header.page-header.has-banner { background-size: cover !important; }
+  .page.page.page.page > .page-header.page-header.has-banner::before { background: linear-gradient(0deg, rgba(20, 20, 70, .86), rgba(20, 20, 70, .1) 80%) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner[data-art^="season"]::before { background: linear-gradient(0deg, #14144A, rgba(20, 20, 70, .74)) !important; }
+}
 
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="idol"][data-surface="island"] {

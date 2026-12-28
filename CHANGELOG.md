@@ -13,6 +13,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Both: who is watching now and how long a stream has been live ([home-channels.md](docs/home-channels.md)).
 
 ### Changed
+- Every theme but Lumi is redesigned with its own layout, type and shapes instead of only its own colours: Clean, Midnight, Pixel, Arena, Neon City,
+  Idol Stage, Sakura, Lo-fi Café, Fog and Snowy Christmas. Settings > Appearance shows a picture of each ([themes](web/themes/README.md)).
 - For you, YouTube, Twitch and Holodex scroll as one page instead of only the cards under a fixed top. A playing video scrolls along and goes
   on in the corner once it is out of sight.
 

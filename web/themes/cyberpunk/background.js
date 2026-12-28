@@ -45,7 +45,7 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
     const fx = w / W, fy = h / H;
     W = w; H = h;
     sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#02030a'); sky.addColorStop(0.6, '#0a0b22'); sky.addColorStop(1, '#2a0b33');
+    sky.addColorStop(0, '#08010F'); sky.addColorStop(0.6, '#1B0730'); sky.addColorStop(1, '#4A0D4F');
     if (!layers.length) {
       build();
       cars = Array.from({ length: small ? 3 : (options.cars || 8) }, car);
@@ -70,7 +70,7 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
       ctx.scale(W / bw, H / bh);                       // the skyline was built at bw x bh
       const H0 = H; H = bh;
       layers.forEach((bs, li) => {
-        const fill = li === 0 ? '#0b1026' : '#05070f';
+        const fill = li === 0 ? '#1D0B33' : '#0C0317';
         for (const b of bs) {
           ctx.fillStyle = fill;
           ctx.fillRect(b.x, H - b.h, b.w, b.h);

@@ -1,6 +1,6 @@
 /* Sakura: petals on washi. Every panel and button is cut like a petal (two round corners, two
    sharp), Mincho titles, plum ink, and the art fading into blush paper.
-   Sizes come from themes/shell.css; this file is only the look. */
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="sakura"][data-surface="web"],
 html[data-lumi-theme="sakura"][data-surface="web"][data-theme] {
@@ -38,8 +38,8 @@ html[data-lumi-theme="sakura"][data-surface="web"] {
   --tab-bg: rgba(255, 255, 255, .8); --tab-edge: #F3CBD8; --tab-on-bg: #BE3A6B; --tab-on-edge: #BE3A6B; --tab-on-ink: #FFFFFF;
   --panel-bg: rgba(255, 255, 255, .85); --panel-edge: #F3CBD8;
   --lumi-veil: rgba(255, 247, 249, .4); --lumi-veil-chat: rgba(255, 247, 249, .35);
-  --hero-base: #F4B6CB; --hero-blend: soft-light; --art-filter: grayscale(1) sepia(1) hue-rotate(285deg) saturate(1.5) brightness(1.15); --hero-weight: 600; --hero-track: .01em;
-  --hero-shade: linear-gradient(90deg, rgba(255, 244, 247, .97) 0%, rgba(255, 236, 242, .86) 34%, rgba(255, 214, 226, .34) 66%, rgba(255, 200, 218, .12));
+  --hero-base: #F4B6CB; --hero-blend: normal; --art-filter: grayscale(1) sepia(1) hue-rotate(285deg) saturate(1.5) brightness(1.15); --hero-weight: 600; --hero-track: .01em;
+  --hero-shade: linear-gradient(90deg, rgba(255, 244, 247, .96) 0%, rgba(255, 240, 245, .84) 30%, rgba(255, 226, 235, .2) 58%, transparent);
   --lumi-msg: rgba(255, 255, 255, .92); --lumi-msg-user: #FBDCE6; --msg-edge: #F6DCE5; --brand-weight: 600; --brand-track: .02em;
 }
 
@@ -60,6 +60,56 @@ html[data-lumi-theme="sakura"] {
   --lt-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 122, 200, 0.05) 45%, rgba(182, 156, 255, 0.06));
   --lt-holo: linear-gradient(115deg, rgba(255, 255, 255, 0.16), rgba(255, 122, 200, 0.14) 30%, rgba(143, 233, 216, 0.14) 55%, rgba(182, 156, 255, 0.16) 80%, rgba(255, 255, 255, 0.16));
   --lt-ring: conic-gradient(from var(--lt-angle), var(--lt-primary), var(--lt-secondary), var(--lt-accent), var(--lt-glow), var(--lt-primary));
+}
+
+/* Layout: a folding screen. The page reads from the right, so the menu stands there; the art is painted across five
+   panels with a fold between each, and the two columns of cards hang at different heights. */
+html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .page.page.page.page > .page-header.page-header.has-banner { background: none !important; -webkit-mask: none; mask: none; min-height: clamp(230px, 34vh, 330px) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner::after { content: ""; position: absolute; z-index: -2; inset: 18px var(--page-side) 10px;
+    background: repeating-linear-gradient(90deg, rgba(90, 20, 50, .2) 0, transparent 7%, transparent 13%, rgba(255, 255, 255, .34) 19.2%, rgba(255, 255, 255, 0) 20%), var(--banner) 50% 22% / cover;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(20% - 7px), transparent calc(20% - 7px) 20%); mask: repeating-linear-gradient(90deg, #000 0 calc(20% - 7px), transparent calc(20% - 7px) 20%); }
+  .page.page.page.page > .page-header.page-header.has-banner::before { inset: 18px var(--page-side) 10px !important; }
+  .page.page.page.page > .page-header.page-header.has-banner > * { margin-left: 30px; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
+  .home-tile-h::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 100% 0; background: var(--accent); }
+  .settings-nav-group::before { border-radius: 100% 0 !important; width: 9px; height: 9px; }
+  .chat-hero { border-radius: 0; box-shadow: none; background: none;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(20% - 7px), transparent calc(20% - 7px) 20%); mask: repeating-linear-gradient(90deg, #000 0 calc(20% - 7px), transparent calc(20% - 7px) 20%); }
+  .chat-hero::after { background: repeating-linear-gradient(90deg, rgba(40, 6, 24, .4) 0, transparent 7%, transparent 13%, rgba(255, 255, 255, .2) 19.4%, transparent 20%), linear-gradient(0deg, rgba(58, 16, 34, .7), transparent 60%); }
+  .chat-hero-card { background: none; border: 0; padding: 0; color: #FFFFFF; }
+  .chat-hero-line { color: #FFE9F0; }
+  @media (min-width: 761px) {
+    & { grid-template-columns: minmax(0, 1fr) var(--ds-side-w) !important; }
+    .sidebar { grid-column: 2; box-shadow: inset 5px 0 0 var(--accent), inset 8px 0 0 #FFFFFF, inset 9px 0 0 var(--side-edge) !important; padding-left: 24px !important; }
+    .main { grid-column: 1; }
+    .ds-collapse { transform: scaleX(-1); }
+  }
+  @media (min-width: 901px) {
+    .settings-wrap { grid-template-columns: minmax(0, 1fr) 252px; }
+    .settings-sidebar { grid-column: 2; grid-row: 1; }
+    .settings-main { grid-column: 1; grid-row: 1; }
+  }
+  @media (min-width: 1001px) {
+    .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+    .home-grid > .home-col:first-child { order: 2; margin-top: 46px; }
+    .home-grid > .home-col:last-child { margin-bottom: 46px; }
+  }
+}
+/* what is pinned to the window's right edge steps aside for the menu */
+@media (min-width: 761px) {
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] .spx { left: 0; right: var(--ds-side-w); }
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] body:not(.qa-open) .notices-toggle { right: calc(var(--ds-side-w) + var(--ds-fab-gap)); }
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] :is(.notices, .qc-panel) { right: calc(var(--ds-side-w) + var(--ds-fab-gap) + 50px); }
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] .lumi-toasts { right: calc(var(--ds-side-w) + 18px); }
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] .mp.mini { right: calc(var(--ds-side-w) + 64px); }
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] body.qa-open .main { margin-right: max(0px, calc(var(--ds-qa-w) - var(--ds-side-w))); }
 }
 
 /* On the Island (island.css has the layout). */

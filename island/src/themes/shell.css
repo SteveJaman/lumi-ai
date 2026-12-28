@@ -1,7 +1,7 @@
-/* The app's layout, one for every theme: column widths, type sizes, spacing, the sidebar, page
-   headers with art, tabs, cards, the chat and Settings. Lumi's own theme was the only one that
-   had it; now a theme only says what it looks like, through the values below, and can add its
-   own touches in themes/<id>/style.css, which loads after this and wins at equal strength.
+/* The app's base layout, which Lumi's own theme uses as it is: column widths, type sizes, spacing, the sidebar, page
+   headers with art, tabs, cards, the chat and Settings. A theme sets its look through the values
+   below and arranges the page its own way in the Layout block of themes/<id>/style.css, which
+   loads after this and wins at equal strength.
 
    shape    --shape-card --shape-nav --shape-tab --shape-btn --shape-input --shape-composer
             --shape-send --shape-modal --shape-panel   (corner radii)   --line (border width)
@@ -11,7 +11,7 @@
    header   --hero-shade --hero-base --hero-blend --hero-ink --hero-sub --hero-shadow --hero-weight
             --hero-track --hero-btn --hero-btn-ink --hero-cta --hero-cta-ink   --art-filter (scenes on tiles)
    ground   --sky (how strong the animated background is) --lumi-veil --lumi-veil-chat
-   Sizes stay here: a theme that needs its own spacing breaks the others' alignment. */
+   No theme is named in this file. */
 
 html[data-ds][data-surface="web"] {
   /* spacing, motion, type scale, columns */

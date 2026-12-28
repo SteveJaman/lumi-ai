@@ -1,72 +1,121 @@
-/* Clean: paper and ink. White sheets with hairlines and no shadows, the page art in black and
-   white, underlined tabs, her replies as plain text on the page. Teal is the only colour.
-   Light or dark. Sizes come from themes/shell.css; this file is only the look. */
+/* Clean: a printed page. Black ink on white paper, or white ink on black, and no other colour: headings in the
+   margin, one heavy rule over each section, and the page art as a small black and white picture.
+   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
 
 html[data-lumi-theme="minimal"][data-surface="web"],
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="light"] {
   --bg: #FFFFFF;
   --bg-elev: #FFFFFF;
-  --bg-inset: #F7F8F9;
-  --bg-hover: #EBEEF1;
-  --border: #E3E6EA;
-  --border-hi: #CBD1D8;
-  --text: #0F1419;
-  --text-dim: #3F4752;
-  --text-mute: #5B6470;
-  --accent: #0F766E;
-  --accent-hi: #115E59;
-  --accent-bg: #E6F4F2;
+  --bg-inset: #F4F4F2;
+  --bg-hover: #EAEAE7;
+  --border: #D8D8D4;
+  --border-hi: #9C9C97;
+  --text: #0B0B0B;
+  --text-dim: #3A3A38;
+  --text-mute: #5E5E5A;
+  --accent: #0B0B0B;
+  --accent-hi: #000000;
+  --accent-bg: #EDEDEA;
   --on-accent: #FFFFFF;
   --live: #B91C1C;
-  --accent-2: #115E59;
-  --accent-2-hi: #115E59;
-  --accent-2-bg: #E6F4F2;
+  --accent-2: #0B0B0B;
+  --accent-2-hi: #000000;
+  --accent-2-bg: #EDEDEA;
 }
 
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] {
-  --bg: #121316;
-  --bg-elev: #17191D;
-  --bg-inset: #1C1F24;
-  --bg-hover: #1F242C;
-  --border: #262B33;
-  --border-hi: #363D47;
-  --text: #E8EBEF;
-  --text-dim: #C3CAD2;
-  --text-mute: #9AA3AE;
-  --accent: #2DD4BF;
-  --accent-hi: #5EEAD4;
-  --accent-bg: rgba(45, 212, 191, .12);
-  --on-accent: #04201B;
-  --live: #EF4444;
-  --accent-2: #5EEAD4;
-  --accent-2-hi: #5EEAD4;
-  --accent-2-bg: rgba(45, 212, 191, .12);
+  --bg: #0E0E0E;
+  --bg-elev: #0E0E0E;
+  --bg-inset: #1A1A1A;
+  --bg-hover: #242424;
+  --border: #343434;
+  --border-hi: #5A5A5A;
+  --text: #F5F5F3;
+  --text-dim: #D0D0CC;
+  --text-mute: #A3A39E;
+  --accent: #F5F5F3;
+  --accent-hi: #FFFFFF;
+  --accent-bg: rgba(255, 255, 255, .1);
+  --on-accent: #0E0E0E;
+  --live: #FF6257;
+  --accent-2: #FFFFFF;
+  --accent-2-hi: #FFFFFF;
+  --accent-2-bg: rgba(255, 255, 255, .1);
 }
 
 html[data-lumi-theme="minimal"][data-surface="web"] { color-scheme: light; }
 html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] { color-scheme: dark; }
 
 html[data-lumi-theme="minimal"][data-surface="web"] {
-  --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --ds-bubble: 18px;
-  --shape-card: 10px; --shape-nav: 8px; --shape-tab: 0px; --shape-btn: 8px; --shape-input: 8px;
-  --shape-composer: 14px; --shape-send: 9px; --shape-modal: 14px; --shape-panel: 10px;
+  --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --ds-bubble: 0px;
+  --shape-card: 0px; --shape-nav: 0px; --shape-tab: 0px; --shape-btn: 0px; --shape-input: 0px;
+  --shape-composer: 0px; --shape-send: 0px; --shape-modal: 0px; --shape-panel: 0px;
   --ds-shadow: none; --ds-overlay: 0 12px 32px -12px rgba(15, 20, 25, .22);
-  --ds-pattern: none; --sky: .22;
+  --ds-pattern: none; --ds-head-weight: 750; --shape-nav-round: 0px; --shape-logo: 0px; --font-display: "Helvetica Neue", "Arial Nova", Arial, sans-serif; --sky: .22;
   --side-bg: var(--bg-elev); --side-blur: none;
-  --nav-on-bg: var(--bg-hover); --nav-on-shadow: none;
+  --nav-on-bg: transparent; --nav-on-shadow: none;
   --tab-bg: transparent; --tab-edge: transparent; --tab-on-bg: transparent; --tab-on-edge: transparent;
-  --tab-on-shadow: inset 0 -2px 0 var(--accent);
+  --tab-on-shadow: inset 0 -3px 0 var(--text);
   --panel-bg: var(--bg-elev); --panel-edge: var(--border);
-  --hero-base: #8C939B; --hero-blend: luminosity; --art-filter: grayscale(1); --hero-weight: 600; --hero-track: -.035em;
+  --hero-base: #8C939B; --hero-blend: luminosity; --art-filter: grayscale(1); --hero-weight: 800; --hero-track: -.055em;
   --hero-shade: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 84%, transparent) 34%, color-mix(in srgb, var(--bg) 18%, transparent) 68%, transparent);
-  --lumi-msg: transparent; --lumi-msg-user: var(--bg-hover);
-  --brand-weight: 650; --brand-track: -.03em;
+  --lumi-msg: transparent; --lumi-msg-user: transparent;
+  --brand-weight: 800; --brand-track: -.05em;
 }
 
 /* her replies are text on the page, not a bubble */
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant .msg-bubble { background: transparent !important; box-shadow: none !important; padding-left: 4px !important; }
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item:hover { background: transparent; border-color: transparent; box-shadow: inset 0 -2px 0 var(--border-hi); }
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item.active:hover { box-shadow: var(--tab-on-shadow); }
+
+/* Layout: a printed page. No boxes anywhere: a heavy rule on top, the heading in the left margin, the text
+   beside it, and the art as one small black and white picture set into the page. */
+html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell {
+  /* the greeting keeps this theme's ink whatever picture the season puts here */
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
+  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
+  .main { background: var(--bg) !important; }
+  .sidebar { box-shadow: none !important; }
+  :is(.nav-item, .settings-nav-item, .cx-open):is(.active, [aria-current]) { font-weight: 750 !important; }
+  .nav-item.active { box-shadow: inset 3px 0 0 var(--text) !important; }
+  .brand-logo { filter: grayscale(1); }
+  .page.page.page.page > .page-header.page-header.has-banner { background: none !important; -webkit-mask: none; mask: none; min-height: 0 !important; overflow: visible; }
+  .page.page.page.page > .page-header.page-header.has-banner::before { display: none; }
+  .page.page.page.page > .page-header.page-header.has-banner .page-title { font-size: clamp(34px, 5vw, 68px) !important; line-height: 1 !important; max-width: 11em !important; }
+  .section-strip { gap: 26px; }
+  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
+  .section-strip-item { padding: 8px 0 10px !important; }
+  :is(.card, .act-card, .home-tile.home-tile, .rail-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-more-card, .stat-card, .diag) {
+    border-width: 1px 0 0 !important; border-color: var(--text) !important; border-radius: 0 !important;
+  }
+  .home-hub.home-hub .cast-card { border-color: transparent !important; border-radius: 0 !important; }
+  .msg-tail { display: none !important; }
+  .settings-sidebar { border: 0 !important; background: none !important; padding: 0 !important; }
+  .settings-nav-group::before { display: none; }
+  .settings-nav-item { padding-left: 14px !important; }
+  .settings-group__card { padding: 18px 0 !important; }
+  .chat-hero { border-radius: 0; box-shadow: none; }
+  .chat-hero-art { filter: grayscale(1) contrast(1.05); }
+  .chat-scroll .msg { max-width: none; width: 100%; margin: 0; flex-direction: row; }
+  .chat-scroll .msg.user .msg-body { border-left: 3px solid var(--text); align-items: flex-start; }
+  .chat-scroll .msg.user .msg-avatar { display: none; }
+  .chat-scroll .msg .msg-bubble { background: none !important; padding: 2px 14px !important; }
+  .chat-input { border-width: 1px 0 !important; border-color: var(--text) !important; background: var(--bg) !important; }
+  @media (min-width: 901px) {
+    .page.page.page.page > .page-header.page-header.has-banner { padding: 56px calc(var(--page-side) + 330px) 34px var(--page-side) !important; }
+    .page.page.page.page > .page-header.page-header.has-banner::after { content: ""; position: absolute; z-index: 0; right: var(--page-side); top: 32px; bottom: 26px; width: 290px; background: var(--banner) 74% 30% / cover; filter: grayscale(1) contrast(1.06); }
+    .home-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    :is(.home-col, .home-hub) { gap: 0; }
+    .home-tile.home-tile:not([hidden]) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px 40px; padding: 24px 0 34px !important; }
+    .home-tile.home-tile .home-head { flex-direction: column; align-items: flex-start; align-self: start; }
+    .home-tile.home-tile > :not(.home-head) { grid-column: 2; }
+    .home-tile.home-tile .home-tile-h { font-size: 21px !important; margin: 0; letter-spacing: -.02em !important; }
+  }
+  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner:not([data-art="season-solo"]) { padding-top: 18px !important; } .page.page.page.page > .page-header.page-header.has-banner:not([data-art="season-solo"]) .dash-tools { position: static; } }
+}
 
 /* On the Island (island.css has the layout). */
 html[data-lumi-theme="minimal"][data-surface="island"] {

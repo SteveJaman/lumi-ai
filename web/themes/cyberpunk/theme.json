@@ -1,27 +1,27 @@
 {
   "id": "cyberpunk",
   "name": "Neon City",
-  "description": "A terminal over the skyline: cyan and magenta corner brackets, scanlines and monospace labels.",
+  "description": "A tiled terminal over a neon skyline: hot pink, cyan lines, titles set into the window borders.",
   "author": "Lumi",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "dark": true,
   "ds": true,
   "mode": "dark",
   "palette": {
-    "primary": "#22D3EE",
-    "secondary": "#F0ABFC",
-    "accent": "#F0ABFC",
+    "primary": "#00E5FF",
+    "secondary": "#FF4FA3",
+    "accent": "#B14BFF",
     "glow": "#67E8F9",
-    "bg": "#070B1A",
-    "surface": "#0E1530",
-    "text": "#E6F1FF",
-    "muted": "#93A4CF",
+    "bg": "#12041F",
+    "surface": "#1C0A2E",
+    "text": "#F7EDFF",
+    "muted": "#B79CD0",
     "danger": "#F43F9E",
     "car": "#F0ABFC"
   },
   "fonts": {
     "display": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace",
-    "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "body": "\"Cascadia Mono\", Consolas, ui-monospace, monospace",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
@@ -36,9 +36,9 @@
   },
   "cursor": null,
   "room": {
-    "tint": "#22D3EE",
+    "tint": "#B14BFF",
     "alpha": 0.12,
     "blend": "overlay",
-    "glow": "#F0ABFC"
+    "glow": "#FF4FA3"
   }
 }

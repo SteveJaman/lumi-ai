@@ -1,37 +1,32 @@
 {
   "id": "minimal",
   "name": "Clean",
-  "description": "Paper and ink: white sheets, hairlines, black and white art, one teal accent. Light or dark.",
+  "description": "A printed page in black and white: no boxes, headings in the margin, one small picture. Light or dark.",
   "author": "Lumi",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "dark": false,
   "ds": true,
   "palette": {
-    "primary": "#0F766E",
-    "secondary": "#5EEAD4",
-    "accent": "#0F766E",
+    "primary": "#0B0B0B",
+    "secondary": "#8C8C87",
+    "accent": "#D8D8D4",
     "bg": "#FFFFFF",
     "surface": "#FFFFFF",
-    "text": "#0F1419",
-    "muted": "#5B6470"
+    "text": "#0B0B0B",
+    "muted": "#5E5E5A"
   },
   "fonts": {
-    "display": "\"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
+    "display": "\"Helvetica Neue\", \"Arial Nova\", Arial, sans-serif",
     "body": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, sans-serif",
     "mono": "\"Cascadia Code\", \"Cascadia Mono\", Consolas, ui-monospace, monospace"
   },
   "style": "style.css",
-  "background": {
-    "script": "background.js",
-    "fps": 30,
-    "maxDpr": 1.25,
-    "options": {}
-  },
+  "background": null,
   "cursor": null,
   "room": {
-    "tint": "#0F766E",
+    "tint": "#8C8C87",
     "alpha": 0.04,
     "blend": "soft-light",
-    "glow": "#9ED9CF"
+    "glow": "#FFFFFF"
   }
 }
