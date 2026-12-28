@@ -37,6 +37,14 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.10.8
+
+- **Search in Settings.** Type a setting's name or an everyday word for it, and Lumi opens the right page and marks the setting.
+
+<p align="center"><img src="site/art/app/settings-search-1200.webp" alt="Settings with the word game in the search box and eight results, each with the page it is on" width="100%"><br><sub>Search in Settings</sub></p>
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.8)
+
 ## New in 1.10.7
 
 - **Every theme has a new look,** in light and dark, on one shared layout. Each has its own art of Lumi, Lux and the two of them.

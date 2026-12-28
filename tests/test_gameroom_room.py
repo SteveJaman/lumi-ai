@@ -91,7 +91,7 @@ def test_a_move_that_cannot_be_played_is_explained_then_drawn_openly(table, monk
     wait(lambda: store.moves(m.id))
     assert store.moves(m.id)[0]["how"] == "fumble"
     assert len(asked) == mind.TRIES and "can't be played" in asked[1]
-    assert any("drawn at random" in x["text"] for x in m.lines)
+    wait(lambda: any("drawn at random" in x["text"] for x in list(m.lines)))      # written just after the move is stored
 
 
 def test_assisted_play_is_marked(table, monkeypatch):

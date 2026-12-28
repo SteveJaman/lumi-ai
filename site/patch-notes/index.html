@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.7.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.8.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.10.7</span></summary>
+    <summary>Jump to: <span id="toc-now">1.10.8</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.10.8">1.10.8<span>Dec 28</span></a><ul><li><a href="#v1.10.8-settings">Settings</a></li></ul></li>
 <li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.6">1.10.6<span>Dec 28</span></a><ul><li><a href="#v1.10.6-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.6-watch">Watch</a></li><li><a href="#v1.10.6-player">Player</a></li><li><a href="#v1.10.6-watch-together">Watch together</a></li><li><a href="#v1.10.6-fixes">Fixes</a></li><li><a href="#v1.10.6-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.1">1.10.1<span>Dec 25</span></a><ul><li><a href="#v1.10.1-conversations">Conversations</a></li><li><a href="#v1.10.1-voice">Voice</a></li><li><a href="#v1.10.1-web-app">Web app</a></li><li><a href="#v1.10.1-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.1-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.0">1.10.0<span>Dec 24</span></a><ul><li><a href="#v1.10.0-themes">Themes</a></li><li><a href="#v1.10.0-wake-up-screen">Wake-up screen</a></li><li><a href="#v1.10.0-home">Home</a></li><li><a href="#v1.10.0-videos-and-streams">Videos and streams</a></li><li><a href="#v1.10.0-apps">Apps</a></li><li><a href="#v1.10.0-removed">Removed</a></li><li><a href="#v1.10.0-bug-fixes">Bug fixes</a></li></ul></li>
@@ -74,10 +75,25 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.10.8">
+<h2>Lumi 1.10.8</h2>
+<p class="date"><time datetime="2026-12-28">December 28, 2026</time></p>
+<p>Settings now has a search box. Type what you want to change, and Lumi takes you there.</p>
+<h3 id="v1.10.8-settings">Settings</h3>
+<ul>
+  <li><strong>Search by name or by everyday word.</strong> "Dark mode", "password" and "game" all find the right setting, and small typos are fine.</li>
+  <li><strong>It shows you the spot.</strong> Pick a result, and the right section or page opens with the setting marked.</li>
+  <li><strong>It looks beyond Settings.</strong> Switches on Characters, Connections, Models and Activities are in the results too.</li>
+  <li><strong>It stays on your PC.</strong> The search only knows the names of settings, never what you have set, and nothing is sent anywhere.</li>
+</ul>
+<div class="pair"><img src="../art/app/settings-search-1200.webp" srcset="../art/app/settings-search-720.webp 720w, ../art/app/settings-search-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="675" loading="lazy" decoding="async" alt="Settings with &quot;game&quot; in the search box and eight results, each with the page it is on"><img src="../art/app/settings-found-1200.webp" srcset="../art/app/settings-found-720.webp 720w, ../art/app/settings-found-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="675" loading="lazy" decoding="async" alt="The Security section after a search for &quot;password&quot;, with the Change password card outlined"></div>
+</article>
 <article class="entry" id="v1.10.7">
 <h2>Lumi 1.10.7</h2>
 <p class="date"><time datetime="2026-12-28">December 28, 2026</time></p>
 <p>Every theme has a new look, in light and dark, with its own art of Lumi, Lux and the two of them. YouTube and Twitch now bring their chat, comments and likes along, and the Lumi theme is brighter.</p>
+<details class="rest">
+<summary>All changes in 1.10.7</summary>
 <img src="../art/app/home-rooftop-1200.webp" srcset="../art/app/home-rooftop-720.webp 720w, ../art/app/home-rooftop-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in the Lumi theme: Lumi and Lux on a rooftop above cards for agents, chats, notifications and the day">
 <h3 id="v1.10.7-themes">Themes</h3>
 <ul>
@@ -133,6 +149,7 @@
   <li>YouTube makes clips only on its own page, so that button opens the video there.</li>
   <li>The pictures on this page use sample channels, chats and comments.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.10.6">
 <h2>Lumi 1.10.6</h2>
