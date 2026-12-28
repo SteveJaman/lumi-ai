@@ -93,7 +93,8 @@ Each theme has one moving touch on the page banner, drawn by `shell.css` behind 
 
 ## Painted scenes
 
-Pictures are in `web/art/`. `--home-scene` (`theme-<id>.webp`) is Home's picture while both sisters are in the chat; Lumi alone and Lux
-alone keep their own banners, and a season's picture comes first. `--scene-w` is its width at the right edge of the banner (the rest stays plain
+Pictures are in `web/art/`. `--home-scene` (`theme-<id>.webp`) is Home's picture while both sisters are in the chat, `--home-scene-lumi` and
+`--home-scene-lux` (`theme-<id>-lumi.webp`, `theme-<id>-lux.webp`) while one of them is alone, all three from the same place; a season's picture comes first.
+The solo pictures are 3.2 to 1 with her face about 71% across, so they share one size in `shell.css`; `--solo-*` changes it for one theme. `--scene-w` is its width at the right edge of the banner (the rest stays plain
 for the greeting), `--scene-phone` and `--scene-phone-at` its size and place on a phone. `--page-art` (`bg-<id>.webp`) is the
 sky behind the pages, at strength `--page-art-on` and under `--lumi-veil`, which keeps text readable: check contrast after changing either.

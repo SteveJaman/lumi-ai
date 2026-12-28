@@ -40,6 +40,7 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
   --lumi-msg: rgba(243, 230, 196, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(243, 230, 196, .55);
   --brand-weight: 300; --brand-track: .01em;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-midnight-lumi.webp"); --home-scene-lux: url("/web/art/theme-midnight-lux.webp"); --solo-size: auto 86%; --solo-at: 100% 26%; --solo-phone: auto 31cqw; --solo-phone-at: -22cqw 1cqw; --solo-shade: none;
   --home-scene: url("/web/art/theme-midnight.webp"); --scene-at: 94% 100%; --scene-size: auto 104%; --scene-ground: #000; --scene-blend: normal;
   --scene-shade: none;
   --scene-phone: auto 37cqw; --scene-phone-at: 50% -1cqw;

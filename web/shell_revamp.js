@@ -18,6 +18,7 @@ const ART = '/web/art/';
 // Full-bleed on the destinations' own pages (the concept boards); sub-pages stay plain.
 // Home shows who is in the chat.
 const HOME = { duo: 'hero-duo.webp', lumi: 'banner-home.webp', shadow: 'banner-lux.webp' };
+const SCENE = { duo: '--home-scene', lumi: '--home-scene-lumi', shadow: '--home-scene-lux' };
 const BANNERS = {
   dashboard: 'home-night.webp',
   workspace: 'banner-workspace.webp',
@@ -34,11 +35,11 @@ export function setHomeArt(head, mode) {
   const duo = mode === 'duo' ? seasonal.art('homeDuo') : '';
   const solo = mode === 'lumi' ? seasonal.art('lumi') : mode === 'shadow' ? seasonal.art('lux') : '';
   figure(head, solo);
-  head.dataset.art = duo ? 'season-duo' : solo ? 'season-solo' : HOME[mode] ? mode : 'lumi';
+  head.dataset.art = duo ? 'season-duo' : solo ? 'season-solo' : HOME[mode] ? mode : 'own';
   if (duo) { dress(head, duo, `url("${duo}")`); check(duo); }
   else if (solo) dress(head, solo, 'var(--season-sky)');
-  // both sisters: a theme's own scene of them (--home-scene in its style.css), else the usual one
-  else if (mode === 'duo') dress(head, 'home-duo', `var(--home-scene, url("${ART}${HOME.duo}"))`);
+  // a theme's own scene of who is here (--home-scene, --home-scene-lumi, --home-scene-lux in its style.css), else the usual one
+  else if (HOME[mode]) dress(head, `home-${mode}`, `var(${SCENE[mode]}, url("${ART}${HOME[mode]}"))`);
   else dress(head, BANNERS.dashboard);
 }
 /* Her picture on the season's sky: decoration beside her name, so it says nothing to a screen reader and takes no clicks. */

@@ -45,6 +45,7 @@ html[data-lumi-theme="idol"][data-surface="web"] {
   --hero-cta: var(--stage); --hero-cta-ink: #FFFFFF;
   --lumi-msg-user: #C21F6A; --lumi-msg-user-ink: #FFFFFF; --brand-weight: 800;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-idol-lumi.webp"); --home-scene-lux: url("/web/art/theme-idol-lux.webp"); --scene-side: #12153F;
   --home-scene: url("/web/art/theme-idol.webp"); --scene-at: 100% 4%; --scene-w: min(62%, 760px); --scene-ground: #12153F; --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 130% auto; --scene-phone-at: 50% 0;

@@ -83,6 +83,7 @@ html[data-lumi-theme="christmas"][data-surface="web"] {
   --ds-pattern: none; --ds-glow: none; --sky: 1; --side-blur: none;
   --ds-head-weight: 600; --hero-weight: 600; --hero-track: 0; --font-display: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-christmas-lumi.webp"); --home-scene-lux: url("/web/art/theme-christmas-lux.webp");
   --home-scene: url("/web/art/theme-christmas.webp"); --scene-at: 100% 6%; --scene-w: min(62%, 760px); --scene-ground: var(--bg); --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 130% auto; --scene-phone-at: 50% 0;

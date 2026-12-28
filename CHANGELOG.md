@@ -25,7 +25,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - Art belongs to the main tabs: Activities and Studio each have their own banner, and single activities (Minecraft, Karaoke, Voices) are rows with an
   icon, their state and one button instead of scenes. The chat's side panel lists them as icons too. "More activities" is gone; those pages are in Apps.
 - New art: sharper banners and portraits of both sisters, a scene of the two of them for each theme on Home in Duo, and painted skies behind seven
-  themes. On a phone every main tab shows its picture first and the words under it. On wide windows nobody loses her chin.
+  themes. Lumi alone and Lux alone have their own picture in each theme too. On a phone every main tab shows its picture first and the words under it. On wide windows nobody loses her chin.
 - For you, YouTube, Twitch and Holodex have their tabs in the same place, in the middle at the top, and cards that read like YouTube's: its typeface,
   a larger title, the channel on its own line, then the details.
 

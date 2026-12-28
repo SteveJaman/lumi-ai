@@ -113,6 +113,21 @@ def test_every_theme_has_light_dark_and_its_own_motion():
         assert re.search(r"prefers-reduced-motion: reduce\) \{[^{}]*has-banner::after \{ display: none", f.read())
 
 
+def test_every_theme_has_its_own_picture_of_lumi_lux_and_both():
+    art = os.path.join(ROOT, "web", "art")
+    for tid in theme_ids():
+        if tid == "default":
+            continue                                                               # Lumi's theme uses the usual three (web/shell_revamp.js HOME)
+        with open(os.path.join(THEMES, tid, "style.css"), encoding="utf-8") as f:
+            css = f.read()
+        for name, pic in (("--home-scene", f"theme-{tid}.webp"), ("--home-scene-lumi", f"theme-{tid}-lumi.webp"),
+                          ("--home-scene-lux", f"theme-{tid}-lux.webp")):
+            assert f'{name}: url("/web/art/{pic}")' in css, (tid, name)
+            assert os.path.isfile(os.path.join(art, pic)), pic
+    with open(os.path.join(ROOT, "web", "shell_revamp.js"), encoding="utf-8") as f:
+        assert "duo: '--home-scene', lumi: '--home-scene-lumi', shadow: '--home-scene-lux'" in f.read()
+
+
 def test_christmas_snows_in_light_and_dark():
     m = json.load(open(os.path.join(THEMES, "christmas", "theme.json"), encoding="utf-8"))
     assert "mode" not in m and m["background"]["options"]["snow"] is True      # the light/dark button stays

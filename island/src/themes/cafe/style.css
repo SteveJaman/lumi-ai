@@ -42,6 +42,7 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
   --hero-shade: linear-gradient(90deg, rgba(245, 239, 230, .97) 0%, rgba(245, 236, 222, .86) 34%, rgba(240, 222, 194, .32) 66%, rgba(230, 200, 160, .12));
   --lumi-msg: #FFFCF7; --msg-edge: #E2D5C2; --lumi-msg-user: #E8D3B5; --brand-weight: 700; --brand-track: -.01em;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-cafe-lumi.webp"); --home-scene-lux: url("/web/art/theme-cafe-lux.webp");
   --home-scene: url("/web/art/theme-cafe.webp"); --scene-at: 100% 7%; --scene-w: min(56%, 600px); --scene-ground: var(--bg); --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 75% auto; --scene-phone-at: 100% 0; --scene-phone-side: linear-gradient(90deg, var(--bg) 25cqw, transparent 42cqw);
@@ -89,6 +90,8 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
   --fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='160' viewBox='0 0 150 160'%3E%3Cfilter id='b' x='-50%' width='200%'%3E%3CfeGaussianBlur stdDeviation='3.5'/%3E%3C/filter%3E%3Cg filter='url(%23b)'%3E%3Cpath d='M40 150C18 118 64 96 40 64S56 24 42 6' fill='none' stroke='%23FFF3E0' stroke-width='9' stroke-linecap='round' opacity='.85'/%3E%3Cpath d='M74 150C52 118 98 96 74 64S90 24 76 6' fill='none' stroke='%23FFF3E0' stroke-width='12' stroke-linecap='round' opacity='1'/%3E%3Cpath d='M110 150C88 118 134 96 110 64S126 24 112 6' fill='none' stroke='%23FFF3E0' stroke-width='8' stroke-linecap='round' opacity='.85'/%3E%3C/g%3E%3C/svg%3E") 50% 100% / contain no-repeat; --fx-at: auto 3% 14% auto; --fx-w: 46px; --fx-h: 50px; --fx-on: 0; --fx-move: fx-steam 7s ease-out infinite;
 }
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .page-header[data-art="duo"] { --fx-at: auto calc(min(56%, 600px) * .61 - 23px) 20% auto; }          /* over Lumi's cup */
+html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .page-header[data-art="lumi"] { --fx-at: auto calc(min(66%, 780px) * .185 - 23px) 14% auto; }
+html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .page-header[data-art="shadow"] { --fx-at: auto calc(min(66%, 780px) * .39 - 23px) 18% auto; }          /* over Lux's */
 @media (max-width: 860px) { html[data-lumi-theme="cafe"][data-surface="web"] { --fx: none; } }          /* the cup is out of the picture */
 @keyframes fx-steam { from { transform: translateY(8px) scaleX(.8); opacity: 0; } 35% { opacity: .6; } to { transform: translateY(-20px) scaleX(1.2); opacity: 0; } }
 

@@ -61,12 +61,13 @@ html[data-lumi-theme="minimal"][data-surface="web"] {
   --lumi-msg: transparent; --lumi-msg-user: transparent;
   --brand-weight: 800; --brand-track: -.05em;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-minimal-lumi.webp"); --home-scene-lux: url("/web/art/theme-minimal-lux.webp");
   --home-scene: url("/web/art/theme-minimal.webp"); --scene-at: 100% 26%; --scene-w: min(50%, 600px); --scene-ground: #FFFFFF; --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--bg) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--bg) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 75% auto; --scene-phone-at: 100% -7cqw; --scene-phone-side: linear-gradient(90deg, var(--bg) 25cqw, transparent 42cqw);
 }
 
-html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] { --scene-ground: #FFFFFF; --scene-blend: difference; }          /* white ink on black */
+html[data-lumi-theme="minimal"][data-surface="web"][data-theme="dark"] { --scene-ground: #F1F1F1; --scene-blend: difference; }          /* white ink on the page's own black (#F1 is #FF less its #0E) */
 
 /* her replies are text on the page, not a bubble */
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant .msg-bubble { background: transparent !important; box-shadow: none !important; padding-left: 4px !important; }

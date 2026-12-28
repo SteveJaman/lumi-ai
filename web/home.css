@@ -9,6 +9,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .p
   position: relative; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px;
   min-height: clamp(164px, 21vh, 200px) !important; padding: 16px var(--page-side) 18px !important; background-position: 60% 17% !important;
 }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { min-height: clamp(180px, 25vh, 240px) !important; }          /* room for whole faces */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-title {
   max-width: 15em; font-size: clamp(25px, 2.6vw, 38px) !important; overflow-wrap: anywhere;
 }
@@ -128,8 +129,8 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
     background-size: 130% auto !important; background-position: 100% 0 !important; -webkit-mask-image: none; mask-image: none;
   }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner::before { background: linear-gradient(to bottom, transparent 22cqw, var(--bg) 33.3cqw) !important; background-size: auto !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"] { background-size: var(--scene-phone, 130% auto) !important; background-position: var(--scene-phone-at, 100% 0) !important; }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"]::before {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { min-height: 0 !important; background-size: var(--scene-phone, 130% auto) !important; background-position: var(--scene-phone-at, 100% 0) !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"])::before {
     background: var(--scene-cuts, linear-gradient(transparent, transparent)) 0 0 / 100% 100% no-repeat, var(--scene-phone-side, linear-gradient(transparent, transparent)), linear-gradient(to bottom, transparent 22cqw, var(--bg) 33.3cqw) !important;
   }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-title { color: var(--text) !important; text-shadow: none !important; font-size: 25px !important; }

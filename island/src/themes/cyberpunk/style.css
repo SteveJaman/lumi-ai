@@ -46,6 +46,7 @@ html[data-lumi-theme="cyberpunk"][data-surface="web"] {
     linear-gradient(90deg, rgba(18, 4, 31, .94) 0%, rgba(20, 12, 60, .68) 36%, rgba(120, 20, 130, .18) 70%, rgba(0, 229, 255, .12));
   --lumi-msg: transparent; --lumi-msg-user: transparent; --brand-weight: 700; --brand-track: -.02em;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-cyberpunk-lumi.webp"); --home-scene-lux: url("/web/art/theme-cyberpunk-lux.webp");
   --home-scene: url("/web/art/theme-cyberpunk.webp"); --scene-at: 100% 3%; --scene-w: min(56%, 600px); --scene-ground: var(--bg); --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 75% auto; --scene-phone-at: 100% 0; --scene-phone-side: linear-gradient(90deg, var(--bg) 25cqw, transparent 42cqw);

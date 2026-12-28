@@ -174,19 +174,32 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-b
 @media (prefers-reduced-motion: reduce) { html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::after { display: none; } }
 /* a wide window: the art keeps its size at the right, so nobody loses her chin, and the title's side is plain */
 @media (min-width: 1500px) {
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page > .page-header.page-header.has-banner:not([data-art="duo"]) { background-size: 1240px auto !important; background-position: 100% 16% !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page > .page-header.page-header.has-banner:not([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { background-size: 1240px auto !important; background-position: 100% 16% !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { background-position: 100% 25% !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page > .page-header.has-banner::before {
     background: linear-gradient(90deg, var(--hero-side, var(--bg)) calc(100% - 1236px), transparent calc(100% - 860px)), var(--hero-shade) !important;
   }
 }
-/* Home with both sisters: a theme's own scene of them stands at the right, the greeting's side stays plain */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"] {
+/* Settings has both sisters too, in a lower banner: smaller, so their faces are whole */
+@media (min-width: 1000px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page.page:has(> .settings-wrap) > .page-header.page-header.has-banner { background-size: 760px auto !important; background-position: 100% 8% !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page.page:has(> .settings-wrap) > .page-header.page-header.has-banner::before {
+    background: linear-gradient(90deg, var(--hero-side, var(--bg)) calc(100% - 756px), transparent calc(100% - 480px)) !important;
+  }
+}
+/* Home: a theme's own scene of who is in the chat stands at the right, the greeting's side stays plain */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) {
   background: var(--scene-ground, var(--hero-base)) var(--banner) var(--scene-at, 70% 16%) / var(--scene-size, var(--scene-w, 100%) auto) no-repeat !important;
   background-blend-mode: var(--scene-blend, var(--hero-blend)) !important;
 }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"]::before {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"])::before {
   background: var(--scene-cuts, linear-gradient(transparent, transparent)) 100% 0 / var(--scene-w, 62%) 100% no-repeat, var(--scene-shade, var(--hero-shade)) !important;
+}
+/* one sister alone: every theme's two pictures have the same shape and her face in the same place, so they share one size (a theme may set --solo-*) */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="lumi"], [data-art="shadow"]) {
+  --scene-w: var(--solo-w, min(66%, 780px)); --scene-size: var(--solo-size, var(--scene-w) auto); --scene-at: var(--solo-at, 100% 3%); --scene-cuts: var(--solo-cuts, linear-gradient(transparent, transparent));
+  --scene-shade: var(--solo-shade, linear-gradient(90deg, var(--scene-side, var(--bg)) calc(100% - var(--scene-w) * .7), color-mix(in srgb, var(--scene-side, var(--bg)) 60%, transparent) calc(100% - var(--scene-w) * .62), transparent calc(100% - var(--scene-w) * .5)));
+  --scene-phone: var(--solo-phone, 120% auto); --scene-phone-at: var(--solo-phone-at, 100% 0); --scene-phone-side: linear-gradient(transparent, transparent);
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title {
   font-size: clamp(30px, 3.4vw, 46px) !important; line-height: 1.08 !important; font-weight: var(--hero-weight) !important;

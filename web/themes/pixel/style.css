@@ -44,6 +44,7 @@ html[data-lumi-theme="pixel"][data-surface="web"] {
   --hero-shade: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 86%, transparent) 34%, color-mix(in srgb, var(--bg) 18%, transparent) 66%, transparent);
   --lumi-msg: #E3EBC6; --lumi-msg-user: #B7C78A; --brand-weight: 700; --brand-track: -.04em;
   /* painted scenes */
+  --home-scene-lumi: url("/web/art/theme-pixel-lumi.webp"); --home-scene-lux: url("/web/art/theme-pixel-lux.webp"); --scene-side: #1B2614; --solo-w: min(100%, 640px); --solo-at: 100% 0; --solo-phone: 533px auto;
   --home-scene: url("/web/art/theme-pixel.webp"); --scene-at: 100% 0; --scene-w: min(62%, 640px); --scene-ground: #1B2614; --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
   --scene-phone: 533px auto; --scene-phone-at: 62% 0;          /* sizes that keep its 5 px squares square */
@@ -106,8 +107,8 @@ html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell {
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
   :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { border-color: var(--ink) !important; }
-  @container home (min-width: 860.02px) { .page-header[data-art="duo"] { --hero-ink: #E3EBC6; --hero-sub: #E3EBC6; } }          /* light words on its night sky */
-  .page-header[data-art="duo"] { image-rendering: pixelated; }
+  @container home (min-width: 860.02px) { .page-header:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { --hero-ink: #E3EBC6; --hero-sub: #E3EBC6; } }          /* light words on its night sky */
+  .page-header:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { image-rendering: pixelated; }
   .nav-item.active { box-shadow: inset 4px 0 0 var(--live) !important; }
 }
 
