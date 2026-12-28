@@ -182,7 +182,7 @@ export function buildAppearanceCard() {
       b.dataset.theme = t.id;
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(t.id === ui.theme));
-      b.innerHTML = '<img class="theme-pic" alt="" loading="lazy" width="480" height="300"><span class="theme-swatches"></span><span class="theme-name"></span><span class="theme-desc"></span>';
+      b.innerHTML = '<img class="theme-pic" alt="" loading="lazy" width="480" height="300"><span class="theme-swatches"></span><span class="theme-line"><span class="theme-name"></span><span class="theme-mode"></span></span><span class="theme-desc"></span>';
       // Home as it looks in that theme; without a picture, only its colours
       const pic = b.querySelector('.theme-pic');
       pic.addEventListener('error', () => pic.remove());
@@ -191,6 +191,7 @@ export function buildAppearanceCard() {
       b.querySelector('.theme-desc').textContent = t.description || '';
       try {
         const m = await window.LumiThemes.manifestOf(t.id);
+        b.querySelector('.theme-mode').textContent = m.mode === 'light' ? 'Light' : m.mode === 'dark' ? 'Dark' : 'Light or dark';
         for (const k of ['bg', 'primary', 'secondary', 'accent']) {
           const s = document.createElement('i');
           s.style.background = (m.palette || {})[k] || 'transparent';

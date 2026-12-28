@@ -1,6 +1,5 @@
-/* Midnight: under a full moon. True black, thin type and one colour of light, the moon's own ivory. Everything
-   stands on one centre line. For 2 AM and OLED screens.
-   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
+/* Midnight: true black with thin type and moonlight along the edge of every card. For 2 AM.
+   Sizes and places come from themes/shell.css; what makes this theme its own is under Signature. */
 
 html[data-lumi-theme="midnight"][data-surface="web"],
 html[data-lumi-theme="midnight"][data-surface="web"][data-theme] {
@@ -45,50 +44,15 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
-/* Layout: under the moon. The art is the full moon in the middle of the sky, the greeting stands below it, and
-   everything lines up on that one axis. The sidebar floats free; nothing on the page has a box. */
+/* Signature: a thin line of moonlight along the top of every card. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell {
   /* the greeting keeps this theme's ink whatever picture the season puts here */
   .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
-  .dashboard-page { --focus: 76%; }
-  .home-head { justify-content: center; }
-  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner { padding-top: 158px !important; }
-  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner::before { width: 132px; height: 132px; margin-left: -66px; top: 16px !important; }
-  .page.page.page.page > .page-header.page-header.has-banner { background: none !important; -webkit-mask: none; mask: none; overflow: visible; flex-direction: column; align-items: center !important; justify-content: flex-end; text-align: center;
-    padding: 250px var(--page-side) 22px !important; min-height: 0 !important; }
-  .page.page.page.page > .page-header.page-header.has-banner::before { inset: auto !important; top: 24px !important; left: 50% !important; width: 212px; height: 212px; margin-left: -106px; border-radius: 50%; z-index: 0 !important;
-    background: radial-gradient(circle at 34% 30%, transparent 40%, rgba(0, 0, 0, .5) 78%), var(--banner) var(--focus, 47%) 6% / auto 128% !important;
-    filter: grayscale(1) sepia(.42) brightness(1.12); box-shadow: 0 0 0 1px rgba(255, 243, 214, .5), 0 0 90px 10px rgba(255, 236, 190, .2); }
-  .page.page.page.page > .page-header.page-header.has-banner .page-title { max-width: none !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .page-sub { margin-inline: auto; }
-  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { justify-content: center; }
-  .section-strip { justify-content: center; }
-  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
-  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section) { background: none !important; border-color: transparent !important; }
-  :is(.act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section) { background: radial-gradient(120% 90px at 50% 0, rgba(243, 230, 196, .08), transparent) !important; }
-  .home-tile.home-tile::before { content: ""; position: absolute; top: 0; left: 50%; width: min(320px, 70%); height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(243, 230, 196, .75), transparent); }
-  .home-tile-h { margin: 0; font-weight: 300 !important; font-size: 22px !important; }
-  .msg-tail { display: none !important; }
-  .chat-hero { width: 248px; height: 248px; margin: 20px auto 6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 243, 214, .5), 0 0 90px 10px rgba(255, 236, 190, .18); }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { background-image: linear-gradient(90deg, transparent, rgba(243, 230, 196, .7), transparent) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
   .chat-hero-art { filter: grayscale(1) sepia(.42) brightness(1.1); }
-  .chat-hero-card { left: 0; right: 0; bottom: 0; max-width: none; padding: 34px 46px 28px; text-align: center; border: 0; border-radius: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .88) 55%); }
-  .chat-hero-line { font-size: 12px; }
-  .chat-scroll .msg.assistant .msg-bubble { background: none !important; border-color: transparent !important; }
-  .chat-input { background: rgba(0, 0, 0, .7) !important; }
-  @media (min-width: 761px) {
-    .sidebar { margin: 16px 0 16px 16px; border-radius: 34px; box-shadow: inset 0 0 0 1px rgba(243, 230, 196, .22) !important; }
-    .sidebar .sidebar-footer { background: none !important; }
-  }
-  @media (min-width: 1001px) {
-    .dashboard-page { --lumi-col: 980px; }
-    .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 44px; }
-    :is(.home-col, .home-hub) { gap: 30px; }
-  }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { top: 24px; right: auto; bottom: auto; left: 50%; width: 212px; height: 212px; max-width: none; margin-left: -106px; border-radius: 50%; object-fit: cover; object-position: 50% 0; filter: sepia(.25); -webkit-mask: none; mask: none; }
 }
 
 /* On the Island (island.css has the layout). */

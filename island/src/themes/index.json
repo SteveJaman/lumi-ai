@@ -1,59 +1,59 @@
 {
   "themes": [
     {
-      "id": "minimal",
-      "name": "Clean",
-      "description": "A printed page in black and white: no boxes, headings in the margin, one small picture. Light or dark."
-    },
-    {
-      "id": "midnight",
-      "name": "Midnight",
-      "description": "A full moon in the middle of a black sky, and everything lined up under it. For 2 AM."
-    },
-    {
       "id": "default",
       "name": "Lumi",
       "description": "Her own mint-and-ice colours, with the aurora and lilies drifting softly behind."
     },
     {
+      "id": "minimal",
+      "name": "Clean",
+      "description": "Black ink on white, hairlines and square corners, pictures in black and white."
+    },
+    {
+      "id": "midnight",
+      "name": "Midnight",
+      "description": "True black with thin type and moonlight along the edge of every card. For 2 AM."
+    },
+    {
       "id": "christmas",
       "name": "Snowy Christmas",
-      "description": "Presents under the lights: parcels with bows, a paned window, a candy-cane edge and falling snow. Light or dark."
+      "description": "Snow on every card and falling over the pines, candle gold and a candy-cane edge."
     },
     {
       "id": "idol",
       "name": "Idol Stage",
-      "description": "Opening night: a curved stage under spotlights, and your day handed to you as concert tickets."
+      "description": "White cards with a band of stage light, sky blue into pink, round shapes and stars."
     },
     {
       "id": "arena",
       "name": "Arena",
-      "description": "The scoreboard: a tall banner cut on the slant, your cards joined in one line-up, big red type."
+      "description": "Near black with corners cut and lit red, slanted tabs and condensed capitals."
     },
     {
       "id": "cyberpunk",
       "name": "Neon City",
-      "description": "A tiled terminal over a neon skyline: hot pink, cyan lines, titles set into the window borders."
+      "description": "Violet night over a neon skyline: hot pink buttons, cyan outlines and monospace type."
     },
     {
       "id": "sakura",
       "name": "Sakura",
-      "description": "A folding screen read from the right: five painted panels, Mincho titles and falling petals."
+      "description": "Blush paper, petal-cut cards, Mincho titles, a petal before each heading and petals falling."
     },
     {
       "id": "cafe",
       "name": "Lo-fi Café",
-      "description": "A notebook, a photo print and taped index cards on a dark wooden table."
+      "description": "Warm paper, handwritten titles in coffee brown, folder tabs and pictures in sepia."
     },
     {
       "id": "pixel",
       "name": "Pixel",
-      "description": "A handheld from 1989: four shades of LCD green, dialogue boxes, and the menu on the right."
+      "description": "Four shades of LCD green, square ink outlines and a hard shadow, like a handheld from 1989."
     },
     {
       "id": "fog",
       "name": "Fog",
-      "description": "Walking into mist: the picture dissolves, and one column of frosted glass floats over it. Light only."
+      "description": "Soft grey-blue mist, light type and frosted cards without outlines."
     }
   ]
 }

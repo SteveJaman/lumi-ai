@@ -21,9 +21,9 @@ const HOME = { duo: 'hero-duo.webp', lumi: 'banner-home.webp', shadow: 'banner-l
 const BANNERS = {
   dashboard: 'home-night.webp',
   workspace: 'banner-workspace.webp',
-  games:     'hero-duo.webp',
+  games:     'banner-activities.webp',
   stage:     'banner-studio.webp',
-  settings:  'banner-agents.webp',
+  settings:  'banner-settings.webp',
 };
 
 /** Home's art follows the chat's Lumi / Duo / Lux switch, and the season while one shows (web/seasonal_manager.js):

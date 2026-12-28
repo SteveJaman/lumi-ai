@@ -1,6 +1,5 @@
-/* Pixel: a handheld from 1989. Four shades of LCD green, dialogue windows with solid title bars, a menu with a
-   cursor on the right, and the art seen on the same little screen.
-   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
+/* Pixel: Four shades of LCD green, square ink outlines and a hard shadow, like a handheld from 1989.
+   Sizes and places come from themes/shell.css; what makes this theme its own is under Signature. */
 
 html[data-lumi-theme="pixel"][data-surface="web"],
 html[data-lumi-theme="pixel"][data-surface="web"][data-theme] {
@@ -42,7 +41,7 @@ html[data-lumi-theme="pixel"][data-surface="web"] {
   --panel-bg: #E3EBC6; --panel-edge: transparent; --panel-shadow: 5px 5px 0 rgba(27, 38, 20, .38);
   --lumi-veil: transparent; --lumi-veil-chat: transparent; --lumi-float: var(--ds-overlay); --lumi-glass-edge: transparent;
   --hero-base: #8FA35C; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(42deg) saturate(1.5) contrast(1.15); --hero-shadow: none; --hero-track: -.02em; --hero-ink: #1B2614; --hero-sub: #2E3B22;
-  --hero-shade: linear-gradient(rgba(27, 38, 20, .34) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(90deg, rgba(27, 38, 20, .34) 1px, transparent 1px) 0 0 / 4px 4px;
+  --hero-shade: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 86%, transparent) 34%, color-mix(in srgb, var(--bg) 18%, transparent) 66%, transparent);
   --lumi-msg: #E3EBC6; --lumi-msg-user: #B7C78A; --brand-weight: 700; --brand-track: -.04em;
 }
 
@@ -58,65 +57,15 @@ html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scro
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell img { image-rendering: pixelated; }
 
-/* Layout: a handheld from 1989. Four shades of LCD green, the menu on the right like a role-playing game's,
-   every card a dialogue window with a solid title bar, and the greeting in the text box at the bottom. */
+/* Signature: solid ink outlines with a hard shadow, and a cursor beside the page you are on. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell {
   /* the greeting keeps this theme's ink whatever picture the season puts here */
   .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
-  .page-header { image-rendering: pixelated; }
-  .page.page.page.page > .page-header.page-header.has-banner { -webkit-mask: none; mask: none; flex-direction: column; justify-content: flex-end; align-items: stretch !important; gap: 0 !important; padding: 168px var(--page-side) 18px !important; background-position: 60% 12% !important; border-bottom: 4px solid var(--ink) !important; }
-  .page.page.page.page > .page-header.page-header.has-banner > div:first-of-type { padding: 14px 20px 12px; background: var(--bg-elev); border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--bg-elev), inset 0 0 0 5px var(--ink); }
-  .page.page.page.page > .page-header.page-header.has-banner > div:first-of-type .page-title { font-size: clamp(20px, 2.1vw, 30px) !important; max-width: none !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { margin-top: 10px; }
-  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
-  .section-strip { gap: 0; padding-top: 14px; }
-  .section-strip-item { margin-right: -4px; border-width: 4px !important; }
-  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { border: 4px solid var(--ink) !important; }
-  .home-tile.home-tile { padding: 0 16px 16px !important; }
-  .home-tile.home-tile > .home-head { margin: 0 -16px 2px; padding: 5px 12px; background: var(--ink); }
-  .home-tile.home-tile > .home-head :is(.home-tile-h, .home-link, .hs-tabs button, span) { color: var(--bg-elev) !important; }
-  .home-tile.home-tile > .home-head .hs-tabs button { background: none !important; box-shadow: none !important; }
-  .home-tile.home-tile > .home-head .hs-tabs button:is(.active, .on, [aria-pressed="true"], [aria-selected="true"]) { background: var(--bg-elev) !important; color: var(--ink) !important; }
-  .home-tile.home-tile > .home-head .home-tile-h { font-size: 15px !important; }
-  .home-hub.home-hub .cast-card, .cast-card { border: 2px solid var(--ink) !important; border-radius: 0 !important; }
-  .msg-tail { display: none !important; }
-  .chat-hero { border-radius: 0; border: 4px solid var(--ink); box-shadow: none; }
-  .chat-hero::after { display: none; }
-  .chat-hero-card { left: 10px; right: 10px; bottom: 10px; max-width: none; padding: 12px 16px; border-radius: 0; background: var(--bg-elev); color: var(--text); border: 4px solid var(--ink); }
-  .chat-hero-line { color: var(--text-dim); }
-  .chat-scroll .msg { max-width: none; width: 100%; }
-  .chat-scroll .msg-body { flex: 1; max-width: none; }
-  .chat-scroll .msg:not(.system) .msg-bubble { max-width: none; width: 100%; box-sizing: border-box; border: 4px solid var(--ink) !important; box-shadow: none !important; }
-  .chat-scroll .msg:not(.system) .msg-name { align-self: flex-start; padding: 2px 10px; background: var(--ink); color: var(--bg-elev) !important; }
-  .chat-input { border: 4px solid var(--ink) !important; }
-  @media (min-width: 761px) {
-    & { grid-template-columns: minmax(0, 1fr) var(--ds-side-w) !important; }
-    .sidebar { grid-column: 2; border-left: 4px solid var(--ink) !important; box-shadow: inset 0 0 0 4px var(--side-bg), inset 0 0 0 6px var(--ink) !important; padding: 20px 18px !important; }
-    .main { grid-column: 1; }
-    .ds-collapse { transform: scaleX(-1); }
-  }
-  .nav-item.active::before { content: "►" !important; display: block !important; position: static; width: auto; height: auto; margin-right: -4px; background: none; font-size: 10px; box-shadow: none; }
-  @media (min-width: 901px) {
-    .settings-wrap { grid-template-columns: minmax(0, 1fr) 252px; }
-    .settings-sidebar { grid-column: 2; grid-row: 1; }
-    .settings-main { grid-column: 1; grid-row: 1; }
-  }
-  @media (min-width: 1001px) { .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @container home (min-width: 860.02px) { .page.page.page.page > .page-header.page-header.has-banner[data-art="season-solo"] > div:first-child { max-width: 64%; } }
-}
-
-/* what is pinned to the window's right edge steps aside for the menu */
-@media (min-width: 761px) {
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .spx { left: 0; right: var(--ds-side-w); }
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] body:not(.qa-open) .notices-toggle { right: calc(var(--ds-side-w) + var(--ds-fab-gap)); }
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] :is(.notices, .qc-panel) { right: calc(var(--ds-side-w) + var(--ds-fab-gap) + 50px); }
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .lumi-toasts { right: calc(var(--ds-side-w) + 18px); }
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .mp.mini { right: calc(var(--ds-side-w) + 64px); }
-  html[data-lumi-theme="pixel"][data-ds][data-surface="web"] body.qa-open .main { margin-right: max(0px, calc(var(--ds-qa-w) - var(--ds-side-w))); }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { border-color: var(--ink) !important; }
+  .nav-item.active { box-shadow: inset 4px 0 0 var(--live) !important; }
 }
 
 /* On the Island (island.css has the layout). */

@@ -69,7 +69,7 @@ export function mountHero(wrap, { hostName }) {
   const hero = el('section', 'chat-hero');
   hero.setAttribute('aria-label', 'Welcome');
   const img = el('img', 'chat-hero-art');
-  img.src = ART + 'hero-duo.webp';
+  img.src = ART + 'banner-chat.webp';
   img.alt = '';
   img.decoding = 'async';
   const card = el('div', 'chat-hero-card');

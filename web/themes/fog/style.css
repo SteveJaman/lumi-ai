@@ -1,6 +1,5 @@
-/* Fog: a quiet, misty morning in soft grey-blue. Pinned to light mode.
-   Body text uses #1A202C on #F0F2F5 for 4.5:1+ contrast ratio.
-   Shared sizes come from themes/shell.css; what this theme lays out differently is under Layout. */
+/* Fog: soft grey-blue mist, light type and frosted cards without outlines. Light only.
+   Sizes and places come from themes/shell.css; what makes this theme its own is under Signature. */
 
 html[data-lumi-theme="fog"][data-surface="web"],
 html[data-lumi-theme="fog"][data-surface="web"][data-theme] {
@@ -31,7 +30,7 @@ html[data-lumi-theme="fog"][data-surface="web"] {
   --shape-composer: 30px; --shape-send: 999px; --shape-modal: 24px; --shape-panel: 22px; --shape-logo: 50%;
   --ds-shadow: 0 26px 60px -34px rgba(52, 72, 96, .5); --ds-overlay: 0 0 0 1px rgba(125, 143, 163, .10), 0 24px 60px rgba(0, 0, 0, .08);
   --ds-head-weight: 400; --card-blur: blur(22px) saturate(1.1); --font-display: "Candara Light", Candara, "Gill Sans", "Segoe UI Light", sans-serif; --ds-pattern: none;
-  --hero-shade: linear-gradient(0deg, rgba(228, 233, 239, .82), rgba(228, 233, 239, .28) 58%, rgba(228, 233, 239, .05)); --sky: 1;
+  --hero-shade: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 86%, transparent) 34%, color-mix(in srgb, var(--bg) 18%, transparent) 66%, transparent); --sky: 1;
   --card-bg: rgba(255, 255, 255, .62); --card-edge: rgba(125, 143, 163, .17);
   --side-bg: rgba(240, 242, 245, .8); --side-foot: #F0F2F5; --side-blur: none; --side-edge: rgba(125, 143, 163, .12);
   --nav-on-bg: transparent; --nav-on-shadow: inset 0 0 0 1px rgba(125, 143, 163, .6);
@@ -46,46 +45,15 @@ html[data-lumi-theme="fog"][data-surface="web"] {
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
-/* Layout: walking into mist. The art fills the top half of the window and dissolves; the menu has no edge at all;
-   everything you read floats in one narrow column of frosted glass that rises over the picture. */
+/* Signature: frosted cards without an outline, light headings. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] #app-shell {
   /* the greeting keeps this theme's ink whatever picture the season puts here */
   .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
-  .sidebar { background: none !important; box-shadow: none !important; }
-  .sidebar .sidebar-footer { background: none !important; box-shadow: none !important; }
-  .page.page.page.page > .page-header.page-header.has-banner { min-height: clamp(300px, 54vh, 520px) !important; padding: 30px var(--page-side) 132px !important; background: none !important; -webkit-mask: none; mask: none; overflow: visible; flex-direction: column; align-items: center !important; justify-content: flex-end; text-align: center; }
-  .page.page.page.page > .page-header.page-header.has-banner::before { display: none; }
-  .page.page.page.page > .page-header.page-header.has-banner::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(60% 50% at 50% 74%, rgba(228, 233, 239, .9), transparent), linear-gradient(rgba(214, 224, 234, .3), rgba(214, 224, 234, .3)), var(--banner) 62% 18% / cover; filter: saturate(.34) brightness(1.16);
-    -webkit-mask: linear-gradient(#000 30%, transparent 96%), linear-gradient(90deg, transparent, #000 16%); -webkit-mask-composite: source-in; mask: linear-gradient(#000 30%, transparent 96%), linear-gradient(90deg, transparent, #000 16%); mask-composite: intersect; }
-  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner { min-height: 270px !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .page-title { max-width: none !important; font-size: clamp(34px, 5vw, 70px) !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .page-sub { margin-inline: auto; }
-  .page.page.page.page > .page-header.page-header.has-banner .dashboard-actions { justify-content: center; }
-  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: -96px; justify-content: center; }
-  .page > .section-strip + .settings-wrap { margin-top: 10px; }
-  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card) { border: 0 !important; }
-  .home-tile-h { font-size: 21px !important; font-weight: 300 !important; }
-  .home-row + .home-row { border-top-color: rgba(79, 102, 128, .14); }
-  .chat-hero { height: clamp(220px, 46vh, 440px); margin: 0 0 -70px; border-radius: 0; box-shadow: none; background: none; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
-  .chat-hero-art { filter: var(--art-filter) opacity(.75); }
-  .chat-hero::after { display: none; }
-  .chat-hero-card { left: 0; right: 0; bottom: 74px; max-width: none; padding: 0; text-align: center; background: none; border: 0; color: var(--text); }
-  .chat-hero-title { font-size: 34px; font-weight: 300; }
-  .chat-hero-line { color: var(--text); }
-  @media (max-width: 760px) { .page.page.page.page > .page-header.page-header.has-banner { min-height: 220px !important; padding-bottom: 60px !important; } .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: -40px; } .chat-hero { height: 180px; margin-bottom: -30px; } .chat-hero-card { bottom: 40px; } }
-  @media (min-width: 761px) {
-    .dashboard-page { --lumi-col: 800px; }
-    .home-grid { grid-template-columns: minmax(0, 1fr); }
-    .home-hub { margin-top: -84px; position: relative; z-index: 3; }
-  }
-  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner .dash-tools { position: static; } }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { right: 0; bottom: 96px; height: 60%; max-width: 27%; -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
-  @container home (max-width: 860px) { .page.page.page.page > .page-header.page-header.has-banner .season-figure { display: none; } }
-  .page:has(> .settings-wrap) > .page-header.page-header.page-header.page-header.has-banner::after { background: radial-gradient(46% 60% at 50% 42%, rgba(228, 233, 239, .95) 30%, transparent), linear-gradient(rgba(214, 224, 234, .4), rgba(214, 224, 234, .4)), var(--banner) 62% 18% / cover; }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { border-color: transparent !important; }
+  .home-tile-h { font-weight: 400 !important; }
 }
 
 /* On the Island (island.css has the layout). */

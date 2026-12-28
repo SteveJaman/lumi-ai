@@ -3676,12 +3676,14 @@ html[data-no-intro][data-theme-ready] body.lumi-booting #app-shell { visibility:
 .theme-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; image-rendering: auto !important; }
 .theme-snow { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; cursor: pointer; } .theme-snow[hidden] { display: none; }
 .theme-snow input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-.theme-card { display: grid; gap: 6px; text-align: left; padding: 10px; border-radius: 10px; cursor: pointer;
+.theme-card { display: grid; align-content: start; gap: 6px; text-align: left; padding: 10px; border-radius: 10px; cursor: pointer;
               border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); }
 .theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 .theme-swatches { display: flex; gap: 4px; }
 .theme-swatches i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.15); }
+.theme-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .theme-name { font-weight: 700; }
+.theme-mode { font-size: 12px; color: var(--text-mute); white-space: nowrap; }
 .theme-desc { font-size: 12px; color: var(--text-mute); line-height: 1.35; }
 
 .lumi-toasts { position: fixed; right: 18px; bottom: 18px; z-index: 2147482000; display: grid; gap: 8px; width: min(380px, calc(100vw - 36px)); }

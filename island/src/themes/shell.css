@@ -1,6 +1,6 @@
 /* The app's base layout, which Lumi's own theme uses as it is: column widths, type sizes, spacing, the sidebar, page
    headers with art, tabs, cards, the chat and Settings. A theme sets its look through the values
-   below and arranges the page its own way in the Layout block of themes/<id>/style.css, which
+   below and adds small touches in the Signature block of themes/<id>/style.css, never a layout of its own, which
    loads after this and wins at equal strength.
 
    shape    --shape-card --shape-nav --shape-tab --shape-btn --shape-input --shape-composer
@@ -355,7 +355,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #chat-send { borde
 
 /* ── Settings: the sections in a floating card, the form beside it ─ */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-page .page-header.has-banner,
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 38% !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 25% !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 252px minmax(0, 1fr); gap: 22px; padding: 10px var(--page-side) 0; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar {
   align-self: start; max-height: calc(100% - 16px); margin-bottom: 16px; padding: 12px !important;

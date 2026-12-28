@@ -1,19 +1,22 @@
 # Lumi themes
 
-Lumi is the base look. Every other theme arranges the web app its own way, not only in other colours:
+Every theme has the same layout: the menu, the banner, the tabs, the columns and their order come from
+`shell.css`, so switching a theme never moves a button. A theme is its colours, type, corner and border style,
+background, how it tints the page art, and one small signature:
 
-| Theme | Its idea |
+| Theme | Its look |
 |---|---|
-| Clean | a printed page: black and white, no boxes, headings in the margin |
-| Midnight | a full moon in the middle and everything on that one axis; true black |
-| Pixel | a handheld from 1989: LCD green, dialogue boxes, menu on the right |
-| Arena | a scoreboard: tall slanted banner, the cards joined in one line-up |
-| Neon City | a tiled terminal: titles set in window borders, monospace |
-| Idol Stage | a curved stage, cards as concert tickets |
-| Sakura | a folding screen of five panels, menu on the right |
-| Lo-fi Café | a notebook, a photo print and taped index cards on a table |
-| Fog | the picture dissolves and one column of frosted glass floats over it |
-| Snowy Christmas | parcels with bows, a paned window, a string of lights |
+| Lumi | mint and ice, with her aurora behind the panels |
+| Clean | Black ink on white, hairlines and square corners, pictures in black and white. Light or dark. |
+| Midnight | True black with thin type and moonlight along the edge of every card. For 2 AM. |
+| Pixel | Four shades of LCD green, square ink outlines and a hard shadow, like a handheld from 1989. |
+| Arena | Near black with corners cut and lit red, slanted tabs and condensed capitals. |
+| Neon City | Violet night over a neon skyline: hot pink buttons, cyan outlines and monospace type. |
+| Idol Stage | White cards with a band of stage light, sky blue into pink, round shapes and stars. |
+| Sakura | Blush paper, petal-cut cards, Mincho titles, a petal before each heading and petals falling. |
+| Lo-fi Café | Warm paper, handwritten titles in coffee brown, folder tabs and pictures in sepia. |
+| Fog | Soft grey-blue mist, light type and frosted cards without outlines. Light only. |
+| Snowy Christmas | Snow on every card and falling over the pines, candle gold and a candy-cane edge. Light or dark. |
 
 Every theme but Clean has an animated background (`background.js`). Each draws translucent layers
 only, at 30 fps at most, and holds one still frame with reduced motion.
@@ -57,8 +60,8 @@ The engine sets `data-lumi-theme="<id>"` and `data-surface="web" | "island"` on 
 so scope every rule, e.g. `html[data-lumi-theme="sakura"][data-surface="web"] .card { ... }`.
 The web app's colours are CSS variables (`--bg`, `--bg-elev`, `--accent`, `--text`, ... in
 `web/style.css`), and the rest of the look is the list at the top of `shell.css`. After those comes one
-`/* Layout: ... */` block of nested rules with the theme's own arrangement (put a sidebar's place inside
-`@media (min-width: 761px)`: phones have a drawer), then the Island's colours, without sizes; the island's are `--bg`, `--panel`, `--line`, `--teal`, `--pink`, ... in
+`/* Signature: ... */` block for small touches that take no room (a line on a card, a mark before a heading):
+no widths, margins, padding, columns or order there, which `tests/test_themes_hybrid_knowledge.py` checks; then the Island's colours, without sizes; the island's are `--bg`, `--panel`, `--line`, `--teal`, `--pink`, ... in
 `island/src/island.css`. Map `--lt-*` onto those and most of the UI follows.
 
 ## background.js

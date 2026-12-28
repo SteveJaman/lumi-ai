@@ -282,7 +282,7 @@ def test_settings_are_grouped():
 def test_activities_and_studio_use_real_state_and_ship_their_art():
     shell = read("web", "shell_revamp.js")
     assert "/api/game/status?game=minecraft" in shell and "'/api/stage'" in shell
-    for art in ("block-world-duo.webp", "karaoke-duo.webp", "card-lumi.webp", "card-lux.webp", "hero-duo.webp"):
+    for art in ("banner-activities.webp", "banner-studio.webp", "banner-settings.webp", "card-lumi.webp", "card-lux.webp", "hero-duo.webp"):
         assert art in shell and os.path.exists(os.path.join(ROOT, "web", "art", art)), art
 
 

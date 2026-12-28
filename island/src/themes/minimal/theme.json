@@ -1,7 +1,7 @@
 {
   "id": "minimal",
   "name": "Clean",
-  "description": "A printed page in black and white: no boxes, headings in the margin, one small picture. Light or dark.",
+  "description": "Black ink on white, hairlines and square corners, pictures in black and white.",
   "author": "Lumi",
   "version": "5.0.0",
   "dark": false,

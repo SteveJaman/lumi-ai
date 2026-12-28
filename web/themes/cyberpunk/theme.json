@@ -1,7 +1,7 @@
 {
   "id": "cyberpunk",
   "name": "Neon City",
-  "description": "A tiled terminal over a neon skyline: hot pink, cyan lines, titles set into the window borders.",
+  "description": "Violet night over a neon skyline: hot pink buttons, cyan outlines and monospace type.",
   "author": "Lumi",
   "version": "5.0.0",
   "dark": true,

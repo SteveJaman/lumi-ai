@@ -1,6 +1,5 @@
-/* Snowy Christmas: snow falling over a pine forest (background.js), and snow resting on the top edge of
-   every card. Light mode is a bright winter morning in pine green, dark mode is Christmas Eve in candle gold; the
-   app's light/dark button switches between them. Shared sizes come from themes/shell.css. */
+/* Snowy Christmas: snow on every card and falling over the pines, candle gold and a candy-cane edge. Light or dark.
+   Sizes and places come from themes/shell.css; what makes this theme its own is under Signature. */
 
 /* ── Light: the morning ── */
 html[data-lumi-theme="christmas"][data-surface="web"],
@@ -90,40 +89,14 @@ html[data-lumi-theme="christmas"][data-ds][data-surface="web"][data-theme="light
 html[data-lumi-theme="christmas"][data-ds][data-surface="web"] #app-shell .chat-status { background: linear-gradient(180deg, transparent, var(--status-bank) 9%) !important; }
 html[data-lumi-theme="christmas"][data-ds][data-surface="web"] #app-shell .settings-field-help { color: var(--text-dim) !important; }
 
-/* Layout: presents under the lights. The art is seen through a paned window, a string of bulbs hangs below it,
-   the menu has a candy-cane edge, and every card is a parcel with a ribbon and a bow. */
+/* Signature: snow lying on every card and a candy-cane edge on the menu. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="christmas"][data-ds][data-surface="web"] #app-shell {
   /* the greeting keeps this theme's ink whatever picture the season puts here */
   .page.page.page.page > .page-header.page-header.has-banner .page-title { color: var(--hero-ink) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
-  .page.page.page.page > .page-header.page-header.has-banner .season-figure { z-index: 2; }
-  .page.page.page.page > .page-header.page-header.has-banner { -webkit-mask: none !important; mask: none !important; overflow: visible; min-height: clamp(220px, 32vh, 310px) !important; }
-  .page.page.page.page > .page-header.page-header.has-banner::after { content: ""; position: absolute; z-index: 1; inset: auto 0 -17px; height: 34px; pointer-events: none; background: var(--lights) 0 0 / 300px 34px repeat-x; }
-  .page.page.page.page > .page-header.page-header.has-banner .page-title { font-style: italic; font-size: clamp(30px, 4vw, 54px) !important; }
-  .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 12px; }
-  .section-strip-item { padding-left: 32px !important; clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); border-radius: 0 !important;
-    background-image: radial-gradient(circle at 18px 50%, var(--bg) 0 3.5px, transparent 4px) !important; }
-  .chat-hero { border-radius: 4px; border: 10px solid var(--frame); }
-  .chat-hero::after { background: linear-gradient(90deg, transparent calc(33.3% - 4px), var(--frame) 0 calc(33.3% + 4px), transparent 0 calc(66.6% - 4px), var(--frame) 0 calc(66.6% + 4px), transparent 0), linear-gradient(0deg, rgba(7, 21, 26, .75), transparent 55%); }
-  .home-tile.home-tile { padding-left: 62px !important; overflow: visible; }
-  .home-tile.home-tile::before { content: ""; position: absolute; z-index: 1; left: 24px; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, var(--ribbon-lo), var(--ribbon) 30% 70%, var(--ribbon-lo)); }
-  .home-tile.home-tile::after { content: ""; position: absolute; z-index: 2; left: 5px; top: -14px; width: 52px; height: 36px; background: var(--bow) center / contain no-repeat; }
-  .home-col:last-child .home-tile.home-tile { --ribbon: var(--ribbon-2); --ribbon-lo: var(--ribbon-2-lo); --bow: var(--bow-2); }
-  @media (min-width: 761px) {
-    .sidebar { padding-right: 24px !important; background: repeating-linear-gradient(135deg, #C8283C 0 9px, #FFFFFF 9px 18px) 100% 0 / 9px 100% no-repeat, var(--side-bg) !important; }
-    .sidebar .sidebar-footer { background: none !important; }
-  }
-  @media (min-width: 901px) {
-    .page.page.page.page > .page-header.page-header.has-banner { border-bottom: 12px solid var(--frame) !important; }
-    .page.page.page.page > .page-header.page-header.has-banner { background: linear-gradient(var(--frame), var(--frame)) 74% 0 / 9px 100% no-repeat, linear-gradient(var(--frame), var(--frame)) 100% 52% / 52% 9px no-repeat, linear-gradient(var(--frame), var(--frame)) 48% 0 / 9px 100% no-repeat, var(--hero-base) var(--banner) 60% 20% / cover no-repeat !important; }
-  }
-  @media (min-width: 1001px) {
-    .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 20px; }
-    .home-grid > .home-col:last-child { display: contents; }
-    :is(.home-col, .home-hub) { gap: 30px; }
-  }
+  .sidebar { background: repeating-linear-gradient(135deg, #C8283C 0 5px, #FFFFFF 5px 10px) 100% 0 / 5px 100% no-repeat, var(--side-bg) !important; }
 }
 
 /* On the Island (island.css has the layout): always the evening, since it sits over your desktop. */
