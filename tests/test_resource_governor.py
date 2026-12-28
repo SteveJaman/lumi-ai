@@ -159,8 +159,10 @@ def test_keep_alive_follows_the_mode(monkeypatch):
     monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", False)
     monkeypatch.setattr(rg, "_current", None)
     assert gaming_mode.keep_alive("10m") == "10m"
-    monkeypatch.setattr(rg, "_current", SimpleNamespace(mode="game"))
+    monkeypatch.setattr(rg, "_current", SimpleNamespace(mode="game", talking=lambda: False))
     assert gaming_mode.keep_alive("10m") == rg.GAME_KEEP_ALIVE and gaming_mode.keep_alive(-1) == rg.GAME_KEEP_ALIVE and gaming_mode.keep_alive(0) == 0
+    monkeypatch.setattr(rg, "_current", SimpleNamespace(mode="game", talking=lambda: True))
+    assert gaming_mode.keep_alive("10m") == rg.TALK_KEEP_ALIVE and gaming_mode.keep_alive(0) == 0        # in the middle of a talk
     monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", True)
     assert gaming_mode.keep_alive("10m") == 0
 
@@ -197,7 +199,7 @@ def desk(monkeypatch):
 
 def test_a_game_gets_part_of_the_card_back_and_the_model_returns_whole_afterwards(desk, monkeypatch):
     assert "num_gpu" not in rg.options("qwen3.5:9b", {"temperature": 0})
-    desk.full = True
+    desk.full, desk.free = True, 3.0                                     # a game that leaves no room for all of it
     desk.ticks(2)
     assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20                 # 70% of 28 layers and the output
     assert "num_gpu" not in rg.options("small:1b", {}) and rg.options("qwen3.5:9b", {"num_gpu": 0})["num_gpu"] == 0
@@ -207,13 +209,16 @@ def test_a_game_gets_part_of_the_card_back_and_the_model_returns_whole_afterward
     assert desk.g.mode == "active" and not desk.gone                     # never under an answer
     desk.signals.AI_thinking = False
     desk.ticks(2)
+    assert not desk.gone                                                 # nor in the middle of a talk
+    desk.ticks(int(rg.TALK_S / rg.TICK_S) + 1)
     assert desk.gone == ["qwen3.5:9b"] and not desk.g.shared
+    desk.models = []
     monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", True)      # the switch does the same without a full-screen app
     assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20
 
 
 def test_the_processor_only_helps_when_it_can(desk, monkeypatch):
-    desk.g.mode = "game"
+    desk.g.mode, desk.free = "game", 3.0
     monkeypatch.setattr(rg, "_cores", lambda: 4)
     assert "num_gpu" not in rg.options("qwen3.5:9b", {})
     monkeypatch.setattr(rg, "_cores", lambda: 8)
@@ -288,7 +293,7 @@ def test_background_work_is_never_put_off_for_good(desk, monkeypatch):
 def test_the_client_sends_what_the_governor_says(desk, monkeypatch):
     from modules import llm_providers as L
     sent = {}
-    desk.g.mode = "game"
+    desk.g.mode, desk.free = "game", 3.0
     monkeypatch.setattr(L.requests, "post", lambda url, json=None, **k: sent.update(json) or SimpleNamespace(
         raise_for_status=lambda: None, json=lambda: {"message": {"content": "hi"}}))
     L.OllamaClient("http://x").chat([{"role": "user", "content": "hi"}], model="qwen3.5:9b", options={"num_predict": 9})
@@ -448,3 +453,59 @@ def test_the_talk_model_isnt_taken_away_while_you_speak_and_comes_back_lighter(m
     d.ticks(2)
     rg.time.sleep(0.05)
     assert d.gone == ["qwen3.5:9b"] and held == ["qwen3.5:9b"]      # loaded again at once, not at your next sentence
+
+
+# ── switching between a game and her in the middle of a talk (16 reloads in one evening, 34 to 49 s to her first word) ──
+@pytest.fixture
+def talk(desk, monkeypatch):
+    monkeypatch.setattr(rg.Governor, "talk_model", lambda self: "qwen3.5:9b")
+    desk.models = [{"name": "qwen3.5:9b", "size_vram": 5e9, "size": 5e9}, {"name": "nomic-embed-text:latest", "size_vram": 3e8}]
+    desk.signals.AI_thinking = True
+    desk.ticks(1)
+    desk.signals.AI_thinking = False
+    return desk
+
+
+def test_switching_windows_during_a_talk_never_unloads_or_reloads_her_model(talk):
+    for full in (True, False, True, False, True):
+        talk.full = full
+        talk.ticks(4)
+        assert talk.g.mode == ("game" if full else "active")
+        assert "num_gpu" not in rg.options("qwen3.5:9b", {})             # any number here makes Ollama load it again
+    assert not talk.gone
+
+
+def test_a_talk_that_ended_or_a_full_card_gives_the_game_everything(talk):
+    talk.t += rg.TALK_S
+    talk.full = True
+    talk.ticks(2)
+    assert talk.gone == ["qwen3.5:9b", "nomic-embed-text:latest"]
+    talk.gone.clear()
+    talk.g.mode, talk.free = "active", 0.2
+    talk.signals.AI_thinking = True
+    talk.g.tick()
+    talk.signals.AI_thinking = False
+    talk.ticks(2)
+    assert "qwen3.5:9b" in talk.gone
+
+
+def test_a_light_game_leaves_room_for_all_of_her_model_and_a_heavy_one_shares(desk):
+    desk.g.mode, desk.free = "game", 8.0
+    assert "num_gpu" not in rg.options("qwen3.5:9b", {}) and not desk.g.shared
+    desk.free = 3.0
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20
+    desk.free = None                                                     # can't tell: careful
+    assert rg.options("qwen3.5:9b", {})["num_gpu"] == 20
+
+
+def test_the_routing_model_isnt_loaded_on_top_of_a_game(desk, monkeypatch):
+    asked = []
+    monkeypatch.setattr(router.requests, "post", lambda *a, **k: asked.append(1) or SimpleNamespace(status_code=500))
+    monkeypatch.setattr(router, "classifier_options", lambda m: {"num_ctx": 2048})
+    desk.g.mode = "game"
+    assert router.ask_classifier("hm") is None and not asked
+    desk.models = [{"name": "tiny:1b"}]
+    router.ask_classifier("hm")
+    desk.g.mode, desk.models = "active", []
+    router.ask_classifier("hm")
+    assert len(asked) == 2                                               # there already, or no game: asked as always

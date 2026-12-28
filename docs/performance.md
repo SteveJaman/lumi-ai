@@ -39,7 +39,7 @@ Resident memory counts pages shared between processes once per process, so the t
   next to what other programs hold is loaded that way from the start.
 - **Resource governor** (`modules/resource_governor.py`). A full-screen app in front for about 10 seconds, or 15
   minutes without input, takes Lumi's idle models off the graphics card. Replies still work in a game; their model
-  leaves after 30 s. The routing model comes back when you do, if there is room. It never touches a model that is
+  leaves after 30 s, or 3 minutes after your last words with her. The routing model comes back when you do, if there is room. It never touches a model that is
   answering, or one that isn't in Lumi's settings. `!perf` and `GET /api/performance` show what she uses.
 - **Thinking has its own room** (`THINK_ROOM` in `modules/llm_providers.py`). Ollama counts thinking against the reply
   limit, so a hard question could end in the middle of a thought and come back as "...". The limit is now for the

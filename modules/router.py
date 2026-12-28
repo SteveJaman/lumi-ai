@@ -268,8 +268,10 @@ def ask_classifier(prompt: str, *, timeout_s: float = CLASSIFY_TIMEOUT_S,
                    model: Optional[str] = None) -> Optional[str]:
     """One word from the classifier model, or None on timeout / error / nonsense."""
     message = " ".join(str(prompt or "").split())[:MAX_PROMPT_CHARS].replace('"', "'")
-    from modules import gaming_mode
+    from modules import gaming_mode, resource_governor
     body_model = model or classifier_model()
+    if model is None and classifier_options(body_model) and resource_governor.crowded():
+        return None                                      # it would push her talk model off the card, and be too late anyway
     body = {
         "model": body_model,
         "prompt": CLASSIFY_PROMPT.replace("{message}", message),

@@ -140,6 +140,14 @@ def facts(block: str, host: str) -> str:
     return "\n".join([x if x.startswith("-") else f"- {x}" for x in lines] + [ALL_FACTS.format(host=host)])
 
 
+ALSO = "What else you know that fits here, from before this talk"
+
+
+def also_known(block: str, host: str) -> str:
+    """Memories looked up after the ones at the top of her prompt, for the notes of one line."""
+    return f"{ALSO}:\n" + "\n".join(facts(block, host).splitlines()[:-1])
+
+
 _cards: Dict[tuple, str] = {}
 
 

@@ -593,3 +593,56 @@ def test_a_stuck_check_is_given_up_after_half_a_minute():
         raise TimeoutError
     look = {"note": "old note", "asked": "what did i say?", "known": "", "history": [], "host": "Sam", "me": "Lumi", "other": "Lux"}
     assert C.look_up("m", look, stuck, 0, {}) == "old note" and seen["timeout"] == C.LOOK_WAIT_S <= 30
+
+
+# ── the top of her prompt stays as it is, or the model reads the whole talk again (docs/performance.md) ──
+def _mem(answers):
+    return types.SimpleNamespace(version=0, recall_block=lambda who, q: "Lumi remembers these relevant details:\n" + "\n".join(
+        f"- {x}" for x in answers[min(q.count("?"), len(answers) - 1)]) + "\nEnd of memory recall.")
+
+
+def _line(sig):
+    m = duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN)
+    return m[0]["content"], m[-1]["content"]
+
+
+def test_new_memories_and_what_she_sees_go_below_the_talk(sig, monkeypatch):
+    from modules import perception
+    monkeypatch.setattr(perception, "FIELD", perception.Field())
+    sig.memory = _mem([["Sam's plant is Gerald."], ["Sam's plant is Gerald.", "Sam plays the cello."]])
+    sig.history = [said("Sam", "hi"), said("Lux", "Hey.")]
+    top, last = _line(sig)
+    assert "Gerald" in top and "Gerald" not in last
+    sig.history += [said("Sam", "what do I play?")]
+    perception.FIELD.note("game", "moment", "Sam won a match", 0.7)
+    director.SCENE.done.append("trains")
+    again, last = _line(sig)
+    assert again == top
+    assert "cello" in last and "won a match" in last and "done with: trains" in last and "Gerald" not in last
+    assert "cello" in duo._notes(duo._messages("lumi", sig, "", rm.REPLY, "Lux", model=PLAIN))      # she may talk about it
+    assert "cello" in duo._known("lumi", sig, sig.history)
+
+
+@pytest.mark.parametrize("why", ["a memory was deleted", "somebody else can hear", "too much is new", "a long time"])
+def test_when_the_top_is_written_anew(sig, monkeypatch, why):
+    from modules import company
+    sig.memory = _mem([["Sam's plant is Gerald."], [f"Fact {i}." for i in range(12)] if why == "too much is new" else ["Sam plays the cello."]])
+    sig.history = [said("Sam", "hi"), said("Lux", "Hey.")]
+    _line(sig)
+    sig.history += [said("Sam", "and now?")]
+    if why == "a memory was deleted":
+        sig.memory.version += 1
+    elif why == "somebody else can hear":
+        monkeypatch.setattr(company, "audience", lambda s: True)
+    elif why == "a long time":
+        monkeypatch.setattr(duo, "KNOWN_FOR_S", 0.0)
+    top, last = _line(sig)
+    assert "Gerald" not in top + last
+
+
+def test_changing_or_deleting_a_memory_is_noticed():
+    import inspect
+    from modules.memory import Memory
+    api = Memory.API
+    for f in (Memory.delete_memories, api.delete_memory, api.wipe, api.update_memory):
+        assert "version += 1" in inspect.getsource(f)

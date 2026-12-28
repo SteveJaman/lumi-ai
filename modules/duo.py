@@ -505,12 +505,33 @@ _ABOUT_PAST = re.compile(r"(?<!in )\b(backstory|lore|your (?:past|history|origin
 
 
 def _known(speaker: str, signals, history: list) -> str:
-    """Her memories for the short prompt. It tells her this is all she knows, so they have to be there on every
+    """All her memories for the short prompt. It tells her this is all she knows, so they have to be there on every
     line; looked up again only when you've spoken or the subject changed, which also keeps her prompt the same."""
-    key = (_users(signals), director.SCENE.topic, company.audience(signals))
-    if _facts.get(speaker, (None,))[0] != key:
-        _facts[speaker] = (key, _recall(speaker, signals, history, True))
-    return _facts[speaker][1]
+    return "\n".join(x for x in _known_parts(speaker, signals, history) if x)
+
+
+KNOWN_FOR_S, NEW_FACTS = 1800.0, 8                 # how long the memories at the top of her prompt stay as they are, and how many newer ones fit below
+
+
+def _known_parts(speaker: str, signals, history: list) -> tuple:
+    """(the memories at the top of her prompt, the ones looked up since). The model keeps what it has read up to the first
+    change: with other memories at the top it read the whole talk again, 4 s before she could answer (docs/performance.md).
+    So the top stays, and what's new goes into the notes of this line. Not when somebody else can hear, or when a memory
+    was changed or deleted: then the top is written anew at once."""
+    heard = (company.audience(signals), getattr(getattr(signals, "memory", None), "version", 0))
+    key = (_users(signals), director.SCENE.topic, *heard)
+    was = _facts.get(speaker)
+    if was and was[0] == key:
+        return was[1], was[2]
+    now = _recall(speaker, signals, history, True)
+    if was and was[0][2:] == heard and was[1] and time.monotonic() - was[3] < KNOWN_FOR_S:
+        there = {x.strip() for x in was[1].splitlines()}
+        new = [x for x in now.splitlines() if x.strip() and x.strip() not in there]
+        if len(new) <= NEW_FACTS:
+            _facts[speaker] = (key, was[1], "\n".join(new), was[3])
+            return was[1], _facts[speaker][2]
+    _facts[speaker] = (key, now, "", time.monotonic())
+    return now, ""
 
 
 def _move_note(speaker: str, instruction: str, move, host: str) -> str:
@@ -552,20 +573,23 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         history[-1] = {**history[-1], "content": " ".join(heard_only) + " (you cut her off here)"}
     card = conversation.lumi_card(host) if speaker == "lumi" else shadow.persona_prompt(host, plain=True)
     from modules import autonomy
-    extra = [conversation.feeling(autonomy.prompt_lines(speaker), other)]
+    extra, passing = [], [conversation.feeling(autonomy.prompt_lines(speaker), other)]      # what passes goes below the talk: at the top it makes the model read all of it again
     asked = _last_user_text(signals)
     if _ABOUT_PAST.search(asked) and any(m.get("role") == "user" for m in history[-4:]):
         extra.append(_reg.persona_transform(speaker, "pre_prompt", {"host": host, "system": "", "want_lore": True}).get("lore_block") or "")
     if director.SCENE.done:
-        extra.append("Already talked about, and done with: " + " / ".join(director.SCENE.done[-8:]))
+        passing.append("Already talked about, and done with: " + " / ".join(director.SCENE.done[-8:]))
     seen = "" if others else perception.FIELD.prompt_block(_reg.persona_of(speaker))
     if others:
         extra.append(f"You're in a Discord voice channel and {', '.join(others[:8])} can hear every word. Nothing about {host}'s private life.")
     if seen:
-        extra.append(conversation.in_their_hands(seen, host))
+        passing.append(conversation.in_their_hands(seen, host))
     lines = [{"by": _name(a["by"], host), "text": a["text"][:600]} for a in attributed(history)]
     note = _move_note(speaker, instruction, move, host)
-    known = _known(speaker, signals, history)
+    top, new = _known_parts(speaker, signals, history)
+    known = "\n".join(x for x in (top, new) if x)
+    if new:
+        passing.append(conversation.also_known(new, host))
     after = next((i for i, x in enumerate(reversed(lines)) if x["by"] == host), 99)      # her lines since you spoke
     from modules import inner_life
     mine = _own_side(speaker, lines, move, host, after == 0)
@@ -588,9 +612,9 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         theirs = "\n".join(x for x in (theirs, conversation.EACH.format(host=host, other=other)) if x)
     short = "" if turn == room_manager.MONOLOGUE or target == "User" or note or director.SCENE.gentle() or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
-    return [{"role": "system", "content": conversation.system(card, host, other, known,
+    return [{"role": "system", "content": conversation.system(card, host, other, top,
                                                               "\n\n".join(x for x in extra if x))},
-            *conversation.turns(marked, me, [x for x in (note, mine, recall, theirs, _around(host, other, move), short) if x])]
+            *conversation.turns(marked, me, [x for x in (*passing, note, mine, recall, theirs, _around(host, other, move), short) if x])]
 
 
 def _own_side(speaker: str, lines: list, move, host: str, asked: bool = False) -> str:
@@ -817,7 +841,9 @@ def _notes(messages: list) -> str:
     """The memories in this line's prompt."""
     system = str(messages[0].get("content") or "") if messages else ""
     at = max(system.find("remembers these relevant details"), system.find("What you know: only what's written here."))
-    return system[at:] if at >= 0 else ""
+    last = str(messages[-1].get("content") or "") if len(messages) > 1 else ""
+    new = last.find(conversation.ALSO[:30])
+    return "\n".join(x for x in (system[at:] if at >= 0 else "", last[new:] if new >= 0 else "") if x)
 
 
 def _given(signals, speaker: str, messages: list = (), about: str = ""):

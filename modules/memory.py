@@ -499,6 +499,7 @@ def _current_user_id():
 
 
 class Memory(Module):
+    version = 0                 # goes up when a memory is changed or deleted: a prompt that still holds it is written anew
 
     def __init__(self, signals, enabled=True):
         super().__init__(signals, enabled)
@@ -765,6 +766,7 @@ class Memory(Module):
         if not ids:
             return 0
         self.collection_for(persona).delete(ids=ids)
+        self.version += 1
         idx = self.index_for(persona)
         if idx is not None:
             idx.mark_dirty()
@@ -1484,6 +1486,7 @@ class Memory(Module):
                 return False
             try:
                 self.outer.collection.delete(ids=[mem_id])
+                self.outer.version += 1
                 return True
             except Exception as e:
                 print(f"\033[91mMEMORY: delete failed: {e}\033[0m")
@@ -1516,6 +1519,8 @@ class Memory(Module):
                       f"for '{user_id}'.")
             except Exception as e:
                 print(f"\033[91mMEMORY: wipe failed: {e}\033[0m")
+            finally:
+                self.outer.version += 1
 
         def update_memory(self, mem_id, document=None,
                           importance=None, valence=None):
@@ -1557,6 +1562,7 @@ class Memory(Module):
                 )
             except Exception as e:
                 return False, f"Update failed: {e}"
+            self.outer.version += 1
             self._index_changed()
             return True, None
 

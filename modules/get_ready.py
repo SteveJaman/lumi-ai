@@ -4,7 +4,7 @@ A local model has to be in memory and has to read the conversation before it can
 so far is already known when you start your sentence, so it is read then: the same prompt her reply will have, up to but
 not including your new message, with one token asked for and thrown away. Nothing is said, shown, remembered or done.
 
-Not in a game, in agent mode, while she answers, while a team or background task has the card, or in a team chat (another
+Not in Gaming Mode, not in a game that leaves no room for her model, not in agent mode, while she answers, while a team or background task has the card, or in a team chat (another
 model does those), and at most once per message. LUMI_GET_READY=0 turns it off."""
 from __future__ import annotations
 
@@ -25,8 +25,9 @@ def enabled() -> bool:
 def nudge(signals) -> bool:
     """You started talking or typing. Returns at once; True when it began to read."""
     from modules import resource_governor as gov
+    from modules import gaming_mode
     prompter = getattr(signals, "prompter", None)
-    if prompter is None or gov._current is None or not enabled() or gov.in_game() or getattr(prompter, "agent_mode_enabled", False):
+    if prompter is None or gov._current is None or not enabled() or gaming_mode.is_enabled() or getattr(prompter, "agent_mode_enabled", False):
         return False
     if gov._current.answering() or getattr(signals, "automation_active", False):
         return False
@@ -46,7 +47,8 @@ def nudge(signals) -> bool:
 def _read(prompter) -> None:
     try:
         req = prompter.prefix_request()
-        if req is not None:
+        from modules import resource_governor as gov
+        if req is not None and not (gov.in_game() and not gov.is_loaded(req["model"]) and not gov._current.fits(req["model"])):
             from modules.llm_providers import chat_sync
             chat_sync(req["model"], req["messages"], think=False, keep_alive=req["keep_alive"],
                       options={**req["options"], "num_predict": 1})

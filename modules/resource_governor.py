@@ -3,14 +3,16 @@
 One thread looks every few seconds (well under a millisecond) at what you're doing:
 
     game     a full-screen app has been in front for a few seconds: Lumi's idle models leave the graphics card
-             and later replies hold theirs for GAME_KEEP_ALIVE only. Voice and chat keep working.
+             and later replies hold theirs for GAME_KEEP_ALIVE only. Voice and chat keep working. While you are talking with
+             her (TALK_S) the model she talks with stays where it is: loading it again costs 6 s and a rereading of the talk.
     away     no mouse or keyboard for AWAY_MIN: her idle models leave the graphics card
     active   anything else. The small routing model comes back if a bigger one had pushed it out, once
              there is room for it; without it every unclear message waits out its 200 ms budget for nothing.
 
-While a game is in front (or Gaming Mode is on) a reply also shares the work differently: `options()` keeps about
-70% of a model's layers on the graphics card and gives the rest to the processor, so the game gets the card back
-between them. And work nobody is waiting for (`in_background`) steps aside for a reply.
+While a game is in front and the model doesn't fit beside it (or Gaming Mode is on) a reply also shares the work differently:
+`options()` keeps about 70% of a model's layers on the graphics card and gives the rest to the processor, so the game gets
+the card back between them. It writes at a third of the speed then, so with room for all of it, all of it is on the card.
+A model that is loaded is never loaded again for another share. And work nobody is waiting for (`in_background`) steps aside for a reply.
 
 And the card is never left overfull (`make_room`). With no graphics memory to spare Windows moves the model in and out
 of normal memory all the time, and a reply that takes 2 s takes minutes. Lumi's small models leave first, also while she
@@ -31,6 +33,7 @@ TICK_S = 5.0
 ENTER, LEAVE = 2, 3                 # looks in a row before the mode changes, so an alt-tab doesn't reload models
 AWAY_MIN = 15.0
 GAME_KEEP_ALIVE = "30s"
+TALK_S, TALK_KEEP_ALIVE = 180.0, "3m"      # you're talking with her until this long after her last answer; how long her model stays then, in a game too
 GAME_SHARE = 0.7                    # of a model's layers on the card during a game (docs/performance.md); LUMI_GAME_SHARE
 SHARE_FROM_GB = 3.0                 # smaller models are done too soon to matter
 MIN_CORES = 6                       # with fewer real cores the processor's part would slow the reply down
@@ -56,7 +59,9 @@ def mode() -> str:
 
 def keep_alive(default):
     """How long a model stays after a reply right now. gaming_mode.keep_alive asks this for every chat call."""
-    return GAME_KEEP_ALIVE if mode() == "game" and default != 0 else default
+    if mode() != "game" or default == 0:
+        return default
+    return TALK_KEEP_ALIVE if _current.talking() else GAME_KEEP_ALIVE
 
 
 def lumis_models() -> Set[str]:
@@ -124,6 +129,12 @@ def in_game() -> bool:
     return mode() == "game" or bool(constants.GAMING_MODE)
 
 
+def crowded() -> bool:
+    """A game is in front and the small routing model isn't loaded: loading it now would push the talk model off the card."""
+    from modules import router
+    return _current is not None and mode() == "game" and not is_loaded(router.classifier_model())
+
+
 _own_page_until = 0.0
 
 
@@ -139,18 +150,19 @@ def options(model: str, opts: Optional[dict]) -> Optional[dict]:
 
     num_ctx: at least what the model is already loaded with (another number makes Ollama load it all over again), and
     chat's own size when the caller named none, instead of Ollama's default, which reserves graphics memory for nothing.
-    num_gpu: during a game, about GAME_SHARE of the layers."""
+    num_gpu: during a game that leaves no room for all of it, about GAME_SHARE of the layers. Never for a model that is loaded:
+    a call that names none keeps it as it is, another number loads it again (6 s, and the whole talk is read again)."""
     if _current is None:
         return opts
     import constants
     from modules import router
-    out = dict(opts or {})
+    out, there = dict(opts or {}), None
     if _full(model) != _full(router.classifier_model()):
         there = next((m for m in _current._ps() if _full(m.get("name", "")) == _full(model)), None)
         out["num_ctx"] = max(int(out.get("num_ctx") or 0), int((there or {}).get("context_length") or 0)) or constants.MAIN_NUM_CTX
         if there is None and "num_gpu" not in out and not in_game() and _current.no_room_for(model):
             out["num_gpu"] = round((_shape(model)[0] + 1) * TIGHT_SHARE)
-    if in_game() and "num_gpu" not in out:
+    if in_game() and "num_gpu" not in out and there is None and (constants.GAMING_MODE or not _current.fits(model)):
         try:
             share = float(os.environ.get("LUMI_GAME_SHARE", GAME_SHARE))
         except ValueError:
@@ -286,6 +298,7 @@ class Governor:
         self._wake, self._touch = wake, touch
         self.mode, self.freed = "active", []
         self.shared: Set[str] = set()                            # loaded partly on the processor, for a game
+        self._talked_at = float("-inf")
         self._seen = 0
         self._due = False
         self._low = 0
@@ -300,6 +313,16 @@ class Governor:
 
     def answering(self) -> bool:
         return any(bool(getattr(self.signals, k, False)) for k in ("AI_thinking", "duo_thinking"))
+
+    def talking(self) -> bool:
+        """You two are in the middle of a talk: she's answering, you're speaking, or either was a moment ago."""
+        if self.answering() or getattr(self.signals, "human_speaking", False):
+            self._talked_at = self._clock()
+        return self._clock() - self._talked_at < TALK_S
+
+    def fits(self, model: str) -> bool:
+        """Is there room for all of a model that isn't loaded, beside what's on the card now? Not known: no."""
+        return self._free() is not None and not self.no_room_for(model)
 
     def wanted(self) -> str:
         if self._full() and time.monotonic() >= _own_page_until:
@@ -346,6 +369,7 @@ class Governor:
 
     def tick(self) -> str:
         self.make_room()
+        talking = self.talking()
         want = self.wanted()
         self._seen = 0 if want == self.mode else self._seen + 1
         if self._seen >= (LEAVE if self.mode == "game" else ENTER):
@@ -357,8 +381,9 @@ class Governor:
             self._say(want)
         if self._due and self.mode in ("game", "away") and not self.busy():
             self._due = False                                    # an answer under way finishes first
-            self.freed = self.release()
-        if self.shared and not in_game() and not self.busy():    # the game is over: whole on the card again next time
+            keep = self.staying() if talking and self.mode == "game" else set()
+            self.freed = self.release(self._models() - keep) if keep else self.release()
+        if self.shared and not in_game() and not self.busy() and not talking:      # the game is over: whole on the card again next time
             self.release(self.shared)
             self.shared = set()
         if self.mode == "active" and self._clock() - self._classifier_at >= CLASSIFIER_EVERY_S:
@@ -368,6 +393,13 @@ class Governor:
             self._talk_at = self._clock()
             self.stay_ready()
         return self.mode
+
+    def staying(self) -> Set[str]:
+        """What stays loaded when a game comes to the front during a talk: her talk model and the one that looks up memories,
+        unless the card is about full."""
+        from modules import researcher
+        free = self._free()
+        return {_full(n) for n in (self.talk_model(), researcher.EMBED_MODEL) if n} if free is not None and free >= LOW_GB else set()
 
     def talk_model(self) -> str:
         """The local model she answers you with, or "" for a cloud one."""

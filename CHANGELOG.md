@@ -6,6 +6,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Fixed
+- Lumi and Lux answered after half a minute or more while a full-screen game was open. Every switch between the game and another window
+  unloaded the model they talk with and loaded it again. During a talk it now stays, and it is only split with the processor when it
+  doesn't fit beside the game ([performance.md](docs/performance.md)).
+- They read the whole talk again for most lines. New memories, what they can see and finished subjects now go below the talk, so only the
+  newest lines are read.
+
 ## [1.10.8] - 2026-12-28
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.8.md)

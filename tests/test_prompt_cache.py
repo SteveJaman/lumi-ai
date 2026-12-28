@@ -128,7 +128,8 @@ def test_it_reads_once_per_message_and_writes_nothing(desk):
 def test_when_it_leaves_the_card_alone(desk, monkeypatch, why):
     sig, calls, _ = desk
     if why == "game":
-        monkeypatch.setattr(rg, "in_game", lambda: True)
+        from modules import gaming_mode
+        monkeypatch.setattr(gaming_mode.constants, "GAMING_MODE", True)
     elif why == "answering":
         rg._current.answering = lambda: True
     elif why == "agent":
@@ -200,3 +201,14 @@ def test_any_other_template_is_left_alone(ollama, template):
 def test_only_notes_right_before_your_message_after_a_talk(ollama, messages):
     client, _ = ollama
     assert client.notes_in_place("m", messages) is messages
+
+
+@pytest.mark.parametrize("there, fits, reads", [(True, False, True), (False, True, True), (False, False, False)])
+def test_beside_a_game_she_reads_ahead_only_with_room_for_her_model(desk, monkeypatch, there, fits, reads):
+    sig, calls, done = desk
+    monkeypatch.setattr(rg, "in_game", lambda: True)
+    monkeypatch.setattr(rg, "is_loaded", lambda m: there)
+    rg._current.fits = lambda m: fits
+    assert get_ready.nudge(sig)
+    assert done.wait(5 if reads else 0.3) is reads
+    _idle()
