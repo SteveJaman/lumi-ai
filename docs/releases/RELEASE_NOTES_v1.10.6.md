@@ -1,13 +1,14 @@
 # Lumi 1.10.6
 Not released yet
 
-This update gives videos live subtitles in eight languages and turns the YouTube, Twitch and Holodex pages into a proper place to watch. Subtitles run on the processor, so the graphics card stays free. They need one download of up to 2.4 GB, which starts only when you press the button.
+This update gives videos live subtitles in eight languages and turns the YouTube, Twitch and Holodex pages into a proper place to watch. Subtitles run on the processor unless you choose otherwise, so the graphics card stays free. They need one download of up to 2.4 GB, which starts only when you press the button.
 
 ## Live subtitles
 - **Languages.** English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of them.
 - **Automatic.** Subtitles appear when a language you don't understand is spoken, and stay away otherwise. Lumi notices when the language changes.
 - **Modes.** Automatic, always on, original, translated, both at once, or off.
 - **Look.** Choose the size, the background and whether they stand below or above the picture.
+- **Hear more exactly.** Off by default. The graphics card hears every finished line once more: fewer mistakes, a second or two later, for 1.6 GB of its memory. It rests during games.
 - **Sound.** Lumi's and Lux's own voices are left out. You can pick one program to listen to, such as your browser.
 - **Games.** Subtitles use less of the processor while you play, and say so.
 - **Privacy.** Sound and text stay on this PC. A transcript is kept only if you ask for one.

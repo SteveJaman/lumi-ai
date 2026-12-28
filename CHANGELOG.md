@@ -15,7 +15,7 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - A switch for the wake-up screen in Settings, Appearance.
 
 ### Changed
-- Subtitles no longer use the graphics card, Whisper large-v3-turbo or `qwen3:8b`. New dependency: `sherpa-onnx`.
+- Subtitles no longer use the graphics card or `qwen3:8b` by default. Whisper large-v3-turbo stays as an option, **Hear more exactly**. New dependency: `sherpa-onnx`.
 
 ### Fixed
 - A page opened while the app was still starting could stay behind and push the player into the corner.
