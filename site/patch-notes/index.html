@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.6.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.7.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.10.6</span></summary>
+    <summary>Jump to: <span id="toc-now">1.10.7</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.6">1.10.6<span>Dec 28</span></a><ul><li><a href="#v1.10.6-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.6-watch">Watch</a></li><li><a href="#v1.10.6-player">Player</a></li><li><a href="#v1.10.6-watch-together">Watch together</a></li><li><a href="#v1.10.6-fixes">Fixes</a></li><li><a href="#v1.10.6-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.1">1.10.1<span>Dec 25</span></a><ul><li><a href="#v1.10.1-conversations">Conversations</a></li><li><a href="#v1.10.1-voice">Voice</a></li><li><a href="#v1.10.1-web-app">Web app</a></li><li><a href="#v1.10.1-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.1-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.0">1.10.0<span>Dec 24</span></a><ul><li><a href="#v1.10.0-themes">Themes</a></li><li><a href="#v1.10.0-wake-up-screen">Wake-up screen</a></li><li><a href="#v1.10.0-home">Home</a></li><li><a href="#v1.10.0-videos-and-streams">Videos and streams</a></li><li><a href="#v1.10.0-apps">Apps</a></li><li><a href="#v1.10.0-removed">Removed</a></li><li><a href="#v1.10.0-bug-fixes">Bug fixes</a></li></ul></li>
 <li><a class="ver" href="#v1.9.1">1.9.1<span>Dec 23</span></a><ul><li><a href="#v1.9.1-conversations">Conversations</a></li><li><a href="#v1.9.1-web-app">Web app</a></li><li><a href="#v1.9.1-lookups">Lookups</a></li><li><a href="#v1.9.1-removed">Removed</a></li><li><a href="#v1.9.1-bug-fixes">Bug fixes</a></li></ul></li>
@@ -73,10 +74,72 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.10.7">
+<h2>Lumi 1.10.7</h2>
+<p class="date"><time datetime="2026-12-28">December 28, 2026</time></p>
+<p>Every theme has a new look, in light and dark, with its own art of Lumi, Lux and the two of them. YouTube and Twitch now bring their chat, comments and likes along, and the Lumi theme is brighter.</p>
+<img src="../art/app/home-rooftop-1200.webp" srcset="../art/app/home-rooftop-720.webp 720w, ../art/app/home-rooftop-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="Home in the Lumi theme: Lumi and Lux on a rooftop above cards for agents, chats, notifications and the day">
+<h3 id="v1.10.7-themes">Themes</h3>
+<ul>
+  <li><strong>Eleven looks.</strong> Each theme has its own colours, type, corners, background and one small signature. They share one layout, so switching never moves a button.</li>
+  <li><strong>Light and dark.</strong> Every theme has both. Use the button at the bottom of the menu; each theme remembers your choice.</li>
+  <li><strong>Pictures in the picker.</strong> Settings, Appearance shows what each theme looks like, Lumi first.</li>
+  <li><strong>A little movement.</strong> Each theme has its own small animation on the banners, such as petals, steam or a falling star. They stop when Windows asks for less motion.</li>
+</ul>
+<img src="../art/app/theme-grid-1200.webp" srcset="../art/app/theme-grid-720.webp 720w, ../art/app/theme-grid-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="637" loading="lazy" decoding="async" alt="All eleven themes on Home, each cut in half to show light on the left and dark on the right">
+<img src="../art/app/theme-picker-1200.webp" srcset="../art/app/theme-picker-720.webp 720w, ../art/app/theme-picker-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="Settings, Appearance: a grid of themes, each with a picture, its colours and a short description">
+<h3 id="v1.10.7-lumi-and-lux">Lumi and Lux</h3>
+<ul>
+  <li><strong>Art that follows the chat.</strong> Home shows Lumi, Lux or both, depending on who you talk to, with a different scene for each theme.</li>
+  <li><strong>One rooftop.</strong> In the Lumi theme all three pictures share the same rooftop, so only the company changes.</li>
+  <li><strong>A brighter night.</strong> The painted sky now shows through behind the pages and the chat of the Lumi theme.</li>
+</ul>
+<img src="../art/app/rooftop-three-1200.webp" srcset="../art/app/rooftop-three-720.webp 720w, ../art/app/rooftop-three-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="699" loading="lazy" decoding="async" alt="The same rooftop three times: Lumi and Lux together, Lumi with a mint star, Lux with a red star">
+<img src="../art/app/chat-night-1200.webp" srcset="../art/app/chat-night-720.webp 720w, ../art/app/chat-night-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="A chat with Lumi and Lux over dark hills and a starry sky">
+<h3 id="v1.10.7-youtube">YouTube</h3>
+<ul>
+  <li><strong>Chat and comments.</strong> A live stream has its chat beside it, a finished video its comments, Top or Newest.</li>
+  <li><strong>Like and Dislike</strong>, with counts. YouTube hides dislikes, so that number is an estimate by Return YouTube Dislike.</li>
+  <li><strong>Speed, the description, and a line to move through the video</strong>, also back through a live stream.</li>
+  <li>Likes and comments need one more permission from Google. Lumi asks when you first press the button.</li>
+</ul>
+<img src="../art/app/youtube-video-1200.webp" srcset="../art/app/youtube-video-720.webp 720w, ../art/app/youtube-video-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="A video playing on the YouTube page with comments beside it and Like, Dislike and Speed below">
+<h3 id="v1.10.7-twitch">Twitch</h3>
+<ul>
+  <li><strong>Chat with emotes</strong> from 7TV, BetterTTV and FrankerFaceZ. Press Tab to finish an emote's name, or pick one from the list.</li>
+  <li><strong>Write in the chat and make clips.</strong> Both need one more permission from Twitch, and happen only when you press the button.</li>
+  <li><strong>Viewers and running time</strong> of a stream, on YouTube too.</li>
+</ul>
+<img src="../art/app/twitch-emotes-1200.webp" srcset="../art/app/twitch-emotes-720.webp 720w, ../art/app/twitch-emotes-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="800" loading="lazy" decoding="async" alt="A stream on the Twitch page, with the chat beside it and the emote list open">
+<h3 id="v1.10.7-pages">Pages</h3>
+<ul>
+  <li><strong>Activities and Studio</strong> have their own banner, with a short list of what you can do instead of large pictures.</li>
+  <li><strong>For you, YouTube, Twitch and Holodex</strong> scroll as one page. A video you scroll past goes on in the corner.</li>
+  <li><strong>Their tabs stand in one place</strong>, and the cards read like YouTube's.</li>
+  <li><strong>On a phone</strong> every main page starts with its picture, with the words below it.</li>
+</ul>
+<div class="pair"><img src="../art/app/activities-1200.webp" srcset="../art/app/activities-720.webp 720w, ../art/app/activities-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="Activities: Lumi and Lux at a chess board above a grid of games"><img src="../art/app/studio-1200.webp" srcset="../art/app/studio-720.webp 720w, ../art/app/studio-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="604" loading="lazy" decoding="async" alt="Studio: a card each for Lumi and Lux, and their voices"></div>
+<div class="pair"><img src="../art/app/youtube-home-1200.webp" srcset="../art/app/youtube-home-720.webp 720w, ../art/app/youtube-home-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="800" loading="lazy" decoding="async" alt="The YouTube page: who is live, topics, and new videos from recommended channels"><img src="../art/app/phone-tabs-1200.webp" srcset="../art/app/phone-tabs-720.webp 720w, ../art/app/phone-tabs-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="639" loading="lazy" decoding="async" alt="Home, Activities, YouTube and a chat on a phone"></div>
+<h3 id="v1.10.7-bug-fixes">Bug fixes</h3>
+<ul>
+  <li>The greeting on Home could not be read over the Christmas scene in light mode.</li>
+  <li>On a phone, the notices button covered Close on the corner player.</li>
+  <li>Faces in the Home pictures are no longer cut off on wide windows.</li>
+  <li>Twitch chat stays on the newest message while emotes load.</li>
+</ul>
+<h3 id="v1.10.7-known-issues">Known issues</h3>
+<ul>
+  <li>Twitch does not let Lumi move back through a live stream.</li>
+  <li>YouTube makes clips only on its own page, so that button opens the video there.</li>
+  <li>The pictures on this page use sample channels, chats and comments.</li>
+</ul>
+</article>
 <article class="entry" id="v1.10.6">
 <h2>Lumi 1.10.6</h2>
 <p class="date"><time datetime="2026-12-28">December 28, 2026</time></p>
 <p>This update gives videos live subtitles in eight languages and turns the YouTube, Twitch and Holodex pages into a proper place to watch. Subtitles run on the processor unless you choose otherwise, so the graphics card stays free. They need one download of up to 2.4 GB, which starts only when you press the button.</p>
+<details class="rest">
+<summary>All changes in 1.10.6</summary>
 <h3 id="v1.10.6-live-subtitles">Live subtitles</h3>
 <ul>
   <li><strong>Languages.</strong> English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of them.</li>
@@ -122,6 +185,7 @@
   <li>Subtitles do not say who is speaking.</li>
   <li>The full-screen button inside YouTube's and Twitch's own player hides the subtitles. Use Lumi's <strong>Full screen</strong>.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.10.5">
 <h2>Lumi 1.10.5</h2>

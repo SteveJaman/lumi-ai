@@ -33,19 +33,21 @@ it); `setAccentForMood` puts the mood colour in `--mood-accent` instead.
 
 ## Themes
 
+![All eleven themes on Home, light on the left and dark on the right](../site/art/app/theme-grid-1200.webp)
+
 | id | name | mode | idea |
 |---|---|---|---|
-| `minimal` | Clean | light or dark | Black ink on white, hairlines and square corners, pictures in black and white. Light or dark. |
-| `midnight` | Midnight | dark | True black with thin type and moonlight along the edge of every card. For 2 AM. |
-| `default` | Lumi | light or dark | mint and ice, her aurora canvas behind the panels |
-| `christmas` | Snowy Christmas | light or dark | Snow on every card and falling over the pines, candle gold and a candy-cane edge. Light or dark. |
-| `idol` | Idol Stage | light | White cards with a band of stage light, sky blue into pink, round shapes and stars. |
-| `arena` | Arena | dark | Near black with corners cut and lit red, slanted tabs and condensed capitals. |
-| `cyberpunk` | Neon City | dark | Violet night over a neon skyline: hot pink buttons, cyan outlines and monospace type. |
-| `sakura` | Sakura | light | Blush paper, petal-cut cards, Mincho titles, a petal before each heading and petals falling. |
-| `cafe` | Lo-fi Café | light | Warm paper, handwritten titles in coffee brown, folder tabs and pictures in sepia. |
-| `pixel` | Pixel | light | Four shades of LCD green, square ink outlines and a hard shadow, like a handheld from 1989. |
-| `fog` | Fog | light | Soft grey-blue mist, light type and frosted cards without outlines. Light only. |
+| `minimal` | Clean | light and dark | Black ink on white, hairlines and square corners, pictures in black and white. Light or dark. |
+| `midnight` | Midnight | light and dark | True black with thin type and moonlight along the edge of every card. For 2 AM. |
+| `default` | Lumi | light and dark | mint and ice, her aurora canvas behind the panels |
+| `christmas` | Snowy Christmas | light and dark | Snow on every card and falling over the pines, candle gold and a candy-cane edge. Light or dark. |
+| `idol` | Idol Stage | light and dark | White cards with a band of stage light, sky blue into pink, round shapes and stars. |
+| `arena` | Arena | light and dark | Near black with corners cut and lit red, slanted tabs and condensed capitals. |
+| `cyberpunk` | Neon City | light and dark | Violet night over a neon skyline: hot pink buttons, cyan outlines and monospace type. |
+| `sakura` | Sakura | light and dark | Blush paper, petal-cut cards, Mincho titles, a petal before each heading and petals falling. |
+| `cafe` | Lo-fi Café | light and dark | Warm paper, handwritten titles in coffee brown, folder tabs and pictures in sepia. |
+| `pixel` | Pixel | light and dark | Four shades of LCD green, square ink outlines and a hard shadow, like a handheld from 1989. |
+| `fog` | Fog | light and dark | Soft grey-blue mist, light type and frosted cards without outlines. |
 
 ## Shell
 

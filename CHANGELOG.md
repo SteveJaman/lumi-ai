@@ -6,6 +6,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.10.7] - 2026-12-28
+
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.7.md)
+
 ### Added
 - YouTube: the live chat beside a stream, comments beside a finished video, Like and Dislike with counts (dislikes estimated by Return YouTube Dislike),
   speed, the description and a line to move through a video or back through a live stream. Likes and comments need one more yes at Google.
@@ -26,10 +30,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   icon, their state and one button instead of scenes. The chat's side panel lists them as icons too. "More activities" is gone; those pages are in Apps.
 - New art: sharper banners and portraits of both sisters, a scene of the two of them for each theme on Home in Duo, and painted skies behind seven
   themes. Lumi alone and Lux alone have their own picture in each theme too. On a phone every main tab shows its picture first and the words under it. On wide windows nobody loses her chin.
+- The Lumi theme is brighter: its painted sky shows through behind the pages and the chat. Lumi alone and Lux alone are on the same rooftop as the two of them.
 - For you, YouTube, Twitch and Holodex have their tabs in the same place, in the middle at the top, and cards that read like YouTube's: its typeface,
   a larger title, the channel on its own line, then the details.
 
 ### Fixed
+- Twitch chat stays on the newest message while emotes load.
 - Home's greeting could not be read over the Christmas scene in the light themes.
 - The corner player on a phone: the notices button no longer covers Close, and the platform's name no longer covers the title.
 

@@ -37,6 +37,28 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.10.7
+
+- **Every theme has a new look,** in light and dark, on one shared layout. Each has its own art of Lumi, Lux and the two of them.
+- **YouTube with everything around it.** Live chat, comments, likes, speed, and a line to move through the video.
+- **Twitch chat with your emotes.** 7TV, BetterTTV and FrankerFaceZ, plus writing in the chat and clips.
+- **A brighter Lumi theme.** The night sky shows through behind every page.
+
+<p align="center"><img src="site/art/app/theme-grid-1200.webp" alt="All eleven themes on Home, each cut in half to show light on the left and dark on the right" width="100%"><br><sub>All eleven themes, light and dark</sub></p>
+
+<table>
+<tr>
+<td width="50%"><img src="site/art/app/home-rooftop-1200.webp" alt="Home in the Lumi theme: Lumi and Lux on a rooftop above cards for agents, chats and the day"><br><sub>Home in the Lumi theme</sub></td>
+<td width="50%"><img src="site/art/app/theme-picker-1200.webp" alt="Settings, Appearance: a grid of themes, each with a picture"><br><sub>Pick a theme in Settings, Appearance</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="site/art/app/youtube-video-1200.webp" alt="A video on the YouTube page with comments beside it and Like, Dislike and Speed below"><br><sub>YouTube with comments and likes (sample data)</sub></td>
+<td width="50%"><img src="site/art/app/twitch-emotes-1200.webp" alt="A stream on the Twitch page with the chat beside it and the emote list open"><br><sub>Twitch chat with emotes (sample data)</sub></td>
+</tr>
+</table>
+
+[Patch notes with all pictures](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.7)
+
 ## New in 1.10.6
 
 - **Subtitles in eight languages.** English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of
@@ -100,8 +122,8 @@ Cloud models are optional.
 | **Remembers** | Each sister has her own memories and a nightly diary. What both may know waits for your yes. |
 | **Plays** | Twelve games in the Game Room, her own Minecraft bot, and comments on the games you play. |
 | **Works** | Files, code, web search, calendar, mail, background tasks and a team of agents. On Windows she can use your apps while you watch. |
-| **Shows up** | VTube Studio, Live2D and VRM avatars, a desktop pet, OBS overlays, eleven themes, your phone. |
-| **Watches along** | YouTube, Twitch, Holodex and Steam on one Home page, and live subtitles in eight languages. |
+| **Shows up** | VTube Studio, Live2D and VRM avatars, a desktop pet, OBS overlays, eleven themes in light and dark, your phone. |
+| **Watches along** | YouTube, Twitch, Holodex and Steam on one Home page, with chat, comments and emotes, and live subtitles in eight languages. |
 
 <p align="center"><img src="site/art/scene-duo.webp" alt="Lumi and Lux at one desk, sharing a monitor while Lux points at the screen" width="70%"></p>
 

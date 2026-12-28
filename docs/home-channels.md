@@ -3,6 +3,8 @@
 **Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
 the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi reads your lists; she can't subscribe or follow. A like, a clip or a Twitch chat message happens only when you press the button, after you allowed it once ([below](#under-the-player)).
 
+![The YouTube page: who is live, topics, and new videos from recommended channels](../site/art/app/youtube-home-1200.webp)
+
 ## For you, on Home
 
 Three videos at a time: the newest from your channels, and one from a channel yours recommend that you don't follow (marked
@@ -46,7 +48,7 @@ the bar, **M** mute, **J** and **L** ten seconds back and forward. They work onl
 What the sites decide: the picture quality is set in their own gear menu; Twitch's play and volume buttons are inside its picture; Twitch's player may not
 be smaller than 400 by 300, so on a phone it stops when you leave its page; some videos play only on YouTube and open there.
 
-- **Twitch chat** is Twitch's own, beside the player; you sign in to it at Twitch. **Open chat in Firefox** gives it its own window.
+- **Twitch chat** stands beside the player, drawn by Lumi with your emotes ([below](#under-the-player)); **Twitch's own** is one choice away. **Open chat in Firefox** gives it its own window.
 - **Subtitles**: the first button in the bar; the one beside it opens the settings ([how they work](subtitle-architecture.md)).
 - **Together**, beside the chat: Lumi, Lux or both watch with you. Off until you turn it on ([details](subtitle-architecture.md#watch-together-moduleswatch_togetherpy)).
 - **⋯ on a video or channel**: play next, save, pin, mute (hidden from your lists, no alerts) or put the channel in a group.
@@ -55,6 +57,8 @@ be smaller than 400 by 300, so on a phone it stops when you leave its page; some
 - **Subtitles for any sound**, on For you, is for everything else this PC plays: a video file, another browser.
 
 ## Under the player
+
+![A video with comments beside it and Like, Dislike and Speed below](../site/art/app/youtube-video-1200.webp)
 
 - **Watching now, the running time, views, likes**: from the site's own data, once a minute while you look (needs your sign-in).
 - **Like and Dislike** (YouTube): the first press explains and offers **Continue at Google**. Google describes that permission as managing your
@@ -71,6 +75,10 @@ be smaller than 400 by 300, so on a phone it stops when you leave its page; some
 - **Twitch chat** with 7TV, BetterTTV and FrankerFaceZ emotes: the 7TV extension doesn't work in an embedded chat, so Lumi draws it
   (`web/twitch_chat.js`): read without an account from Twitch's chat server, emotes from the three services. Tab finishes an emote's name, **Emotes** lists them.
   Writing needs **Continue at Twitch** once (`user:write:chat`, `clips:edit`). **Twitch's own** in the same menu shows the site's chat instead.
+
+![A Twitch stream with the chat beside it and the emote list open](../site/art/app/twitch-emotes-1200.webp)
+
+The pictures use sample channels, comments and chat.
 
 ### Your browser extensions
 

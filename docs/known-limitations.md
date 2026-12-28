@@ -325,6 +325,13 @@ Everything else here is architectural.
 * **Needs socket.io from its CDN** (or `npm install` in `web\vendor`), like the web app.
 * **Real OBS not tested here.** The screenshots come from headless Chromium; check the three
   sources once in OBS (see [obs-overlay.md](obs-overlay.md)).
+## v1.10.7: YouTube and Twitch
+
+* **Likes, comments, writing in Twitch chat and clips** each need one more permission, asked when you first press the button.
+* **The dislike count is an estimate** by Return YouTube Dislike. YouTube shows the real number only to the video's owner.
+* **Twitch doesn't let another page move a live stream.** Past broadcasts have Twitch's own bar.
+* **YouTube makes clips only on its own page,** so the button opens the video there.
+
 ## v1.10.6: subtitles and Watch
 
 * **Eight languages.** Any other language is named, not subtitled.

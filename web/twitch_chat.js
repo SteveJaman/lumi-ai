@@ -11,7 +11,7 @@ const CSS = `
 .tc-rows { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:2px 4px; }
 .tc-row { padding:3px 6px; line-height:1.55; overflow-wrap:anywhere; color:var(--text); border-radius:6px; } .tc-row.me { background:var(--accent-bg); } .tc-row.note { color:var(--text-dim); font-size:13px; } .tc-row.gone { opacity:.5; }
 .tc-row b { font-weight:650; } .tc-row small { margin-right:5px; font-size:11.5px; font-weight:600; color:var(--text-dim); }
-.tc-e { position:relative; display:inline-block; vertical-align:middle; } .tc-e img { display:block; height:28px; width:auto; max-width:130px; } .tc-e img + img { position:absolute; inset:0; margin:auto; }
+.tc-e { position:relative; display:inline-block; vertical-align:middle; min-height:28px; } .tc-e img { display:block; height:28px; width:auto; max-width:130px; } .tc-e img + img { position:absolute; inset:0; margin:auto; }
 .tc-new { position:absolute; left:50%; bottom:62px; transform:translateX(-50%); }
 .tc-say { flex:none; display:flex; gap:6px; padding:8px 0 0; } .tc-say input { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; }
 .tc-err { margin:6px 0 0; font-size:13px; }

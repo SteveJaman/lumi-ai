@@ -15,8 +15,12 @@ background, how it tints the page art, and one small signature:
 | Idol Stage | White cards with a band of stage light, sky blue into pink, round shapes and stars. |
 | Sakura | Blush paper, petal-cut cards, Mincho titles, a petal before each heading and petals falling. |
 | Lo-fi Café | Warm paper, handwritten titles in coffee brown, folder tabs and pictures in sepia. |
-| Fog | Soft grey-blue mist, light type and frosted cards without outlines. Light only. |
+| Fog | Soft grey-blue mist, light type and frosted cards without outlines. Light or dark. |
 | Snowy Christmas | Snow on every card and falling over the pines, candle gold and a candy-cane edge. Light or dark. |
+
+![All eleven themes on Home, light on the left and dark on the right](https://stevejaman.github.io/lumi-ai/art/app/theme-grid-1200.webp)
+
+Every theme has a light and a dark mode.
 
 Every theme but Clean has an animated background (`background.js`). Each draws translucent layers
 only, at 30 fps at most, and holds one still frame with reduced motion.

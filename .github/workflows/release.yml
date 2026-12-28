@@ -52,6 +52,13 @@ jobs:
           git fetch --force origin "+refs/tags/$($env:GITHUB_REF_NAME):refs/tags/$($env:GITHUB_REF_NAME)"
           $notes = (git tag -l --format='%(contents)' $env:GITHUB_REF_NAME) -join "`n"
           if (-not $notes) { $notes = "Lumi $env:GITHUB_REF_NAME" }
+          # The full notes with their pictures, when this version has them; links and pictures get whole addresses.
+          $file = "docs/releases/RELEASE_NOTES_$($env:GITHUB_REF_NAME).md"
+          if (Test-Path $file) {
+            $repo = "SteveJaman/lumi-ai/"
+            $notes = (Get-Content $file -Raw -Encoding utf8) -replace '\A# [^\n]*\n[^\n]*\n\s*', ''
+            $notes = $notes.Replace('](../../site/', "](https://raw.githubusercontent.com/$repo$($env:GITHUB_REF_NAME)/site/").Replace('](../', "](https://github.com/$($repo)blob/main/docs/")
+          }
           @"
           $notes
 
