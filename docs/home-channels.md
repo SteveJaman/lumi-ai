@@ -1,7 +1,7 @@
 # YouTube, Twitch and Holodex
 
 **Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
-the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi can only read your lists: she can't post, subscribe, follow or like.
+the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi reads your lists; she can't subscribe or follow. A like, a clip or a Twitch chat message happens only when you press the button, after you allowed it once ([below](#under-the-player)).
 
 ## For you, on Home
 
@@ -25,6 +25,9 @@ sections, the search, who is live and your lists are that platform's, and each p
 other apps, and Twitch has no such lists to read. History is off until you turn it on. Clips and past broadcasts are per category, since Twitch only gives them that way.
 
 ## The player
+
+The For you, YouTube, Twitch and Holodex pages scroll as one page: title, sections, player and cards together. When a playing video is
+mostly scrolled out of sight it goes on in the corner; scroll up, or press Bigger, and it is back in its place.
 
 There is one player. It keeps playing while you browse, in the corner, with the name of the platform it came from. Changing its size
 never reloads it.
@@ -50,6 +53,34 @@ be smaller than 400 by 300, so on a phone it stops when you leave its page; some
   Pins and groups become filters. They are Lumi's own and change nothing on YouTube or Twitch.
 - **Up next** plays the next video of the same platform first.
 - **Subtitles for any sound**, on For you, is for everything else this PC plays: a video file, another browser.
+
+## Under the player
+
+- **Watching now, the running time, views, likes**: from the site's own data, once a minute while you look (needs your sign-in).
+- **Like and Dislike** (YouTube): the first press explains and offers **Continue at Google**. Google describes that permission as managing your
+  YouTube account; Lumi uses it only to set your like or dislike when you click, and to read comments.
+- **Dislike count**: YouTube shows it only to a video's owner. The number here is the estimate of
+  [Return YouTube Dislike](https://returnyoutubedislike.com), the service behind the browser extension. It is sent the video's id, nothing about you
+  and none of your votes. `LUMI_YT_DISLIKES=0` turns it off.
+- **Chat and comments** (YouTube): a live stream has YouTube's own chat beside it; a finished video its comments, Top or Newest. Comments need the same
+  permission, or your own `YOUTUBE_API_KEY`.
+- **Moving through a video**: the line above the buttons, also back through a live stream as far as YouTube keeps it; **Live** goes back to now.
+  Twitch doesn't let another page move a live stream; past broadcasts have Twitch's own bar in the picture.
+- **Clip** (Twitch): the last 90 seconds, as a clip on your account; its page opens in Firefox, where you trim and publish it. YouTube makes clips
+  only on its own page, so there the button opens the video at that moment.
+- **Twitch chat** with 7TV, BetterTTV and FrankerFaceZ emotes: the 7TV extension doesn't work in an embedded chat, so Lumi draws it
+  (`web/twitch_chat.js`): read without an account from Twitch's chat server, emotes from the three services. Tab finishes an emote's name, **Emotes** lists them.
+  Writing needs **Continue at Twitch** once (`user:write:chat`, `clips:edit`). **Twitch's own** in the same menu shows the site's chat instead.
+
+### Your browser extensions
+
+Lumi's pages run in the browser you open them with, so its extensions are already there; nothing has to be installed in Lumi. Whether one works on a
+video or chat inside the page is the extension's own choice (checked in their manifests, December 2026, Firefox): SponsorBlock, uBlock Origin,
+Privacy Badger, Control Panel for YouTube and Better Volume Booster include YouTube's embedded player; BetterTTV and LiveTL include Twitch's own
+embedded chat (choose **Twitch's own**); 7TV, Return YouTube Dislike and TTV LOL PRO don't list the embedded pages. Lumi's own browser (the Browser page)
+is a separate Chromium that can't run Firefox extensions.
+
+Nothing of a chat, a comment or a title reaches Lumi's chat, tools or memory, and none of it is saved.
 
 ## YouTube
 

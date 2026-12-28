@@ -1,11 +1,13 @@
 """Your YouTube subscriptions and Twitch follows, for Home (modules/home_channels.py) and go-live alerts.
 
-Both sign-ins are read only and yours to start (web Home, this PC):
+Both sign-ins are read only, unless you allow likes on YouTube, and yours to start (web Home, this PC):
 - YouTube: Google's own sign-in page with the one scope youtube.readonly, through the OAuth client you already
   use for Calendar and Gmail (modules/workspace_hub.py). Its token is a file of its own, so neither sign-in can
-  break the other.
+  break the other. **Allow likes and comments** (under a playing video) asks Google for youtube.force-ssl too: the only
+  permission that can set a like or read comments. Lumi's code uses it for videos.rate, on your click, and for reading.
 - Twitch: a code you enter on twitch.tv (device flow, scope user:read:follows) for an application you registered;
-  only its Client ID is needed, no secret.
+  only its Client ID is needed, no secret. **Allow clips and chatting** asks for clips:edit and user:write:chat too:
+  used when you press Clip or send a message you typed, never by Lumi on her own.
 Tokens live in data/credentials (never committed, closed to her file tools) and are never sent to the page.
 Neither site lets an app read your notification bell: the alerts are Lumi's own, made when someone you follow
 goes live. Titles from the sites are shown as text and never reach the chat, the tools or memory.
@@ -30,7 +32,12 @@ TW, TW_ID = "https://api.twitch.tv/helix/", "https://id.twitch.tv/oauth2/"
 POLL_S, YT_LIVE_S, SUBS_S = 120.0, 300.0, 6 * 3600.0
 UPLOADS_MIN_S, UNITS_A_DAY = 900.0, 7000      # one request per channel, and Google allows 10,000 a day
 MAX_SUBS, MAX_FOLLOWS = 500, 500
+TW_READ, TW_ACT = "user:read:follows", "user:read:follows clips:edit user:write:chat"
+WRITE = "https://www.googleapis.com/auth/youtube.force-ssl"
 _CLIENT = re.compile(r"[a-z0-9]{20,40}")
+REFUSED = {"commentsDisabled": "Comments are turned off for this video.", "videoRatingDisabled": "Likes are turned off for this video.",
+           "emailNotVerified": "YouTube wants you to verify your e-mail address before you can like videos.",
+           "insufficientPermissions": "Allow likes and comments first."}
 
 
 # ═══════════════ YouTube ═══════════════
@@ -58,13 +65,32 @@ class YouTubeAccount(GoogleAccount):
         else:
             super().disconnect()
 
+    def can_rate(self) -> bool:
+        return self.connected() and WRITE in ((self._info() or {}).get("granted") or [])
+
+    def begin(self, redirect_uri: str, likes: bool = False) -> str:
+        """Read only, unless you asked for likes and comments now or before."""
+        return super().begin(redirect_uri, self.scopes + ([WRITE] if likes or self.can_rate() else []))
+
+    def rate(self, video: str, rating: str) -> None:
+        """Your like, your dislike or neither: the one thing Lumi changes on your YouTube account, on your click."""
+        if not self.can_rate():
+            raise ProviderError("Allow likes and comments first.")
+        self._ask("POST", "videos/rate", {"id": video, "rating": rating})
+
     def get(self, what: str, **params) -> Dict[str, Any]:
+        return self._ask("GET", what, params)
+
+    def _ask(self, method: str, what: str, params: Dict[str, Any]) -> Dict[str, Any]:
         try:
             token = self.credentials().token
         except NotConnected:
             raise NotConnected("Your YouTube sign-in ended. Sign in again.")
         try:
-            r = requests.get(YT + what, params=params, headers={"Authorization": f"Bearer {token}"}, timeout=15)
+            send = requests.post if method == "POST" else requests.get
+            r = send(YT + what, params=params, headers={"Authorization": f"Bearer {token}"}, timeout=15)
+            if r.status_code == 204:
+                return {}
             data = r.json()
         except (requests.RequestException, ValueError):
             raise ProviderError("YouTube didn't answer.")
@@ -79,6 +105,8 @@ class YouTubeAccount(GoogleAccount):
                                 "Library), then press Refresh here.")
         if reason in ("quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"):
             raise ProviderError("Today's YouTube limit is used up. It starts again at midnight Pacific time.")
+        if reason in REFUSED:
+            raise ProviderError(REFUSED[reason])
         if r.status_code in (401, 403):
             raise NotConnected("YouTube refused the sign-in. Sign in again and allow YouTube.")
         raise ProviderError(f"YouTube returned an error ({r.status_code}).")
@@ -177,7 +205,7 @@ class YouTube:
     def status(self) -> Dict[str, Any]:
         on = self.account.connected()
         return {"ready": self.account.client_configured(), "connected": on, "name": self.name if on else "",
-                "following": self.subs if on else [], "error": self.error if on else ""}
+                "following": self.subs if on else [], "error": self.error if on else "", "likes": on and self.account.can_rate()}
 
 
 # ═══════════════ Twitch ═══════════════
@@ -224,27 +252,32 @@ class Twitch:
             raise ProviderError("Twitch didn't answer. Try again in a moment.")
         return r.status_code, body if isinstance(body, dict) else {}
 
-    def begin(self) -> Dict[str, str]:
+    def can_act(self) -> bool:
+        have = self._info().get("scopes")
+        return self.connected() and isinstance(have, list) and set(TW_ACT.split()) <= set(have)
+
+    def begin(self, act: bool = False) -> Dict[str, str]:
         """Start a sign-in: the code to enter on twitch.tv. A thread waits for you to finish there."""
         cid = self.client_id()
         if not cid:
             raise ProviderError("Add your Twitch Client ID first.")
-        status, d = self._post("device", client_id=cid, scopes="user:read:follows")
+        scopes = TW_ACT if act or self.can_act() else TW_READ
+        status, d = self._post("device", client_id=cid, scopes=scopes)
         url = str(d.get("verification_uri") or "")
         if status != 200 or not d.get("device_code") or not url.startswith("https://www.twitch.tv/"):
             raise ProviderError("Twitch refused that Client ID. Check it, and that the application's Client Type is Public.")
         mine = {"code": str(d.get("user_code") or "")[:20], "url": url, "error": "",
                 "until": time.time() + min(1800, int(d.get("expires_in") or 1800))}
         self.pending = mine
-        threading.Thread(target=self._wait, args=(mine, cid, d["device_code"], max(3, int(d.get("interval") or 5))),
+        threading.Thread(target=self._wait, args=(mine, cid, d["device_code"], max(3, int(d.get("interval") or 5)), scopes),
                          name="twitch-sign-in", daemon=True).start()
         return {"code": mine["code"], "url": url}
 
-    def _wait(self, mine: Dict[str, Any], cid: str, device: str, every: float) -> None:
+    def _wait(self, mine: Dict[str, Any], cid: str, device: str, every: float, scopes: str = TW_READ) -> None:
         while self.pending is mine and time.time() < mine["until"]:
             time.sleep(every)
             try:
-                status, d = self._post("token", client_id=cid, scopes="user:read:follows", device_code=device,
+                status, d = self._post("token", client_id=cid, scopes=scopes, device_code=device,
                                        grant_type="urn:ietf:params:oauth:grant-type:device_code")
                 if status == 200 and d.get("access_token"):
                     if self.pending is mine:
@@ -268,7 +301,7 @@ class Twitch:
             self.clear()
             self._save({"client_id": cid, "access_token": d["access_token"], "refresh_token": d.get("refresh_token"),
                         "expires_at": time.time() + int(d.get("expires_in") or 0), "user_id": str(who.get("user_id") or ""),
-                        "login": str(who.get("login") or "")[:40]})
+                        "login": str(who.get("login") or "")[:40], "scopes": [str(s) for s in who.get("scopes") or []]})
 
     def _token(self, renew: bool = False) -> Dict[str, Any]:
         with self._lock:
@@ -286,6 +319,41 @@ class Twitch:
                             expires_at=time.time() + int(d.get("expires_in") or 0))
                 self._save(info)
             return info
+
+    def clip(self, login: str) -> str:
+        """The last moments of a live stream as a clip on your Twitch account; returns the page to trim and publish it."""
+        d = self._act("clips", login, lambda who, me: {"params": {"broadcaster_id": who}},
+                      {403: "This channel doesn't let you make clips.", 404: "Twitch can only clip a stream that is live."})
+        url = str((d[0] if d else {}).get("edit_url") or "")
+        if not re.fullmatch(r"https://(clips|www)\.twitch\.tv/[\w/-]{5,200}", url):
+            raise ProviderError("Twitch made no clip. Try again in a moment.")
+        return url
+
+    def say(self, login: str, text: str) -> None:
+        """One chat message you typed, sent as you."""
+        d = self._act("chat/messages", login, lambda who, me: {"json": {"broadcaster_id": who, "sender_id": me, "message": text}},
+                      {403: "Twitch doesn't let you write in this chat."})
+        sent = d[0] if d else {}
+        if sent.get("is_sent") is not True:
+            raise ProviderError(str((sent.get("drop_reason") or {}).get("message") or "Twitch didn't accept that message.")[:200])
+
+    def _act(self, what: str, login: str, make, refused: Dict[int, str]) -> List[Dict[str, Any]]:
+        if not self.can_act():
+            raise ProviderError("Allow clips and chatting first.")
+        u = next(iter(self.get("users", user_id=None, login=login).get("data") or []), None)
+        if u is None:
+            raise ProviderError("Twitch has no channel with that name.")
+        info = self._token()
+        try:
+            r = requests.post(TW + what, timeout=15, headers={"Authorization": f"Bearer {info['access_token']}", "Client-Id": info["client_id"]}, **make(str(u["id"]), info["user_id"]))
+            body = r.json()
+        except (requests.RequestException, ValueError):
+            raise ProviderError("Twitch didn't answer.")
+        if r.status_code in (200, 202):
+            return body.get("data") or []
+        if r.status_code == 429:
+            raise ProviderError("Twitch is limiting requests. Try again in a minute.")
+        raise ProviderError(refused.get(r.status_code) or f"Twitch returned an error ({r.status_code}).")
 
     def get(self, what: str, **params) -> Dict[str, Any]:
         for again in (False, True):

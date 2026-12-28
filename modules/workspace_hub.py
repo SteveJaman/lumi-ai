@@ -246,12 +246,12 @@ class GoogleAccount:
         return scope in ((self._info() or {}).get("granted") or [])
 
     # sign-in ----------------------------------------------------------
-    def begin(self, redirect_uri: str) -> str:
+    def begin(self, redirect_uri: str, scopes: Optional[List[str]] = None) -> str:
         from google_auth_oauthlib.flow import Flow
         cfg = _read_json(self.client_path)
         if not cfg or not self._client_block(cfg):
             raise NotConnected("Add your Google OAuth client first (see Integrations).")
-        flow = Flow.from_client_config(cfg, scopes=self.scopes, redirect_uri=redirect_uri,
+        flow = Flow.from_client_config(cfg, scopes=scopes or self.scopes, redirect_uri=redirect_uri,
                                        autogenerate_code_verifier=True)
         url, state = flow.authorization_url(access_type="offline", prompt="consent",
                                             include_granted_scopes="true" if self.merge_scopes else "false")

@@ -399,3 +399,39 @@ def test_the_islands_assistants_come_from_one_list():
     listed = set(re.findall(r"^    (\w+): \{ name:", code[code.index("const ASSISTANTS = {"):][:600], re.M))
     behind = set(re.findall(r'"(\w+)": \(\w+_chat\.send', read("modules", "island_bridge.py")))
     assert listed == behind == {"claude", "codex"}
+
+
+def test_watch_pages_scroll_as_one_page_and_the_player_goes_along():
+    pages, player = read("web", "watch_browse.js"), read("web", "media_player.js")
+    assert "#main-content:has(> .wb) { overflow-x:hidden; overflow-y:auto;" in pages
+    assert ".wb .page-scroll { display:block; overflow:visible; }" in pages          # the cards don't scroll on their own
+    assert "player.slot(slot, scroll)" in pages and "addEventListener('scroll', follow" in player
+    assert "scroll.scrollTop = 0;                                   // the next page" in pages
+    assert "box.style.clipPath = `inset(" in player                                  # never drawn over what is above the page
+
+
+def test_twitch_chat_is_drawn_as_text_with_checked_pictures():
+    chat, pages, player = read("web", "twitch_chat.js"), read("web", "watch_browse.js"), read("web", "media_player.js")
+    assert "innerHTML" not in chat and "insertAdjacentHTML" not in chat and "justinfan" in chat      # read without an account
+    assert "PASS " not in chat and "oauth" not in chat.lower()
+    assert all(h in chat for h in ("cdn.7tv.app", "cdn.betterttv.net", "cdn.frankerfacez.com"))
+    assert "live_chat?v=${now.id}&embed_domain=" in pages and "Return YouTube Dislike" in pages
+    assert "canSeek() ? SEEK : 0" in player and "max-content minmax(0, 1fr)" in player
+
+
+def test_twitch_chat_lines_and_emotes():
+    """Emote places count whole characters, and an overlay is told apart."""
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        return
+    src = read("web", "twitch_chat.js").replace("import { btn, el } from './home_shelves.js';", "")
+    js = "globalThis.matchMedia = () => ({ matches: false });\n" + src + """
+const m = parse('@emotes=25:2-6;display-name=Ada\\\\sB :ada!a@b PRIVMSG #bee :\\u{1F600} Kappa hi Wide');
+const e = new Map([['Wide', { src: 'w', over: true }]]);
+console.log(JSON.stringify([m.what, m.to, m.who, m.tags['display-name'], pieces(m.text, m.tags.emotes, e), parse('PING :x').what]));
+"""
+    got = json.loads(subprocess.run(["node", "--input-type=module", "-"], input=js, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert got[:4] == ["PRIVMSG", "#bee", "ada", "Ada B"] and got[5] == "PING"
+    assert [p.get("text", p.get("name")) for p in got[4]] == ["\U0001F600 ", "Kappa", " hi ", "Wide"] and got[4][3]["over"]

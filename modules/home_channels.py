@@ -346,13 +346,13 @@ def register(router, server) -> None:
             elif do == "client" and site == "twitch":
                 await asyncio.to_thread(account.set_client, channel)
             elif do == "sign_in" and site == "twitch":
-                return web.json_response(await asyncio.to_thread(account.begin))
+                return web.json_response(await asyncio.to_thread(account.begin, body.get("act") is True))
             elif do == "sign_in" and site == "youtube":
                 if (urlparse(f"//{request.host}").hostname or "") not in ("127.0.0.1", "localhost", "::1"):
                     return _json_error(403, "Sign in from the PC that runs Lumi, at 127.0.0.1:5000.")
                 back = f"http://{request.host}/api/home/youtube/callback"
                 from modules import firefox_links
-                url = await asyncio.to_thread(account.account.begin, back)
+                url = await asyncio.to_thread(account.account.begin, back, body.get("likes") is True)
                 if await asyncio.to_thread(firefox_links.open_url, url, True):
                     return web.json_response({"opened": True})
                 return web.json_response({"url": url})
@@ -364,7 +364,7 @@ def register(router, server) -> None:
 
     async def signed_in(request):
         """Google sends the browser back here with ?code=&state=; the state must be one a sign-in here made."""
-        from modules import follows
+        from modules import follows, watch
 
         def page(title, message, status=200):
             return web.Response(status=status, content_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
@@ -384,6 +384,9 @@ def register(router, server) -> None:
             await asyncio.to_thread(follows.youtube.account.disconnect)
             return page("YouTube isn't connected", "The YouTube permission was left unticked. Sign in again and tick it.", 400)
         follows.youtube.clear()
+        watch.clear()
+        if follows.WRITE in info["granted"]:
+            return page("YouTube connected", "Likes and comments work in Lumi now. You can close this tab.")
         return page("YouTube connected", "Your subscriptions are on Lumi's Home page now. You can close this tab.")
 
     router.add_get("/api/home/channels", show)

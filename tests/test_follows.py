@@ -56,6 +56,7 @@ def test_subscriptions_live_first_without_shorts_or_planned_streams(tmp_path):
     class Account:
         def connected(self): return True
         def client_configured(self): return True
+        def can_rate(self): return False
 
         def get(self, what, **p):
             if what == "channels":
@@ -150,3 +151,40 @@ def test_the_monitor_checks_both_real_feeds(monkeypatch):
     yt.videos = [{"id": "v1", "channel": "Ado", "title": "Song night", "live": True}]
     F.check()
     assert told == ["Ado is live on YouTube"]
+
+
+def test_likes_need_their_own_yes_and_nothing_is_sent_without_it(tmp_path, monkeypatch):
+    y = F.YouTubeAccount(str(tmp_path))
+    monkeypatch.setattr(F.GoogleAccount, "begin", lambda self, redirect, scopes=None: scopes)
+    monkeypatch.setattr(y, "connected", lambda: True)
+    monkeypatch.setattr(y, "_info", lambda: {"granted": list(y.scopes)})
+    monkeypatch.setattr(F.requests, "post", lambda *a, **k: pytest.fail("sent"))
+    assert F.WRITE not in y.begin("x") and F.WRITE in y.begin("x", likes=True) and not y.can_rate()
+    with pytest.raises(F.ProviderError, match="Allow likes"):
+        y.rate("a" * 11, "like")
+    monkeypatch.setattr(y, "_info", lambda: {"granted": [F.WRITE]})
+    monkeypatch.setattr(y, "credentials", lambda: type("C", (), {"token": "t"})())
+    sent = []
+    monkeypatch.setattr(F.requests, "post", lambda url, **k: sent.append((url, k["params"])) or Reply(status_code=204))
+    y.rate("a" * 11, "like")
+    assert sent == [(F.YT + "videos/rate", {"id": "a" * 11, "rating": "like"})] and F.WRITE in y.begin("x")      # signing in again keeps it
+
+
+def test_twitch_clips_and_messages_need_their_own_yes(twitch, monkeypatch):
+    signed_in(twitch)
+    monkeypatch.setattr(F.requests, "post", lambda *a, **k: pytest.fail("sent"))
+    for go in (lambda: twitch.clip("bee"), lambda: twitch.say("bee", "hi")):
+        with pytest.raises(F.ProviderError, match="Allow clips"):
+            go()
+    signed_in(twitch, scopes=F.TW_ACT.split())
+    monkeypatch.setattr(F.requests, "get", lambda url, **k: Reply(status_code=200, body={"data": [{"id": "42"}]}))
+    sent, answer = [], {"data": [{"edit_url": "https://clips.twitch.tv/Nice-1/edit"}]}
+    monkeypatch.setattr(F.requests, "post", lambda url, **k: sent.append((url, k.get("params") or k.get("json"))) or Reply(status_code=202, body=answer))
+    assert twitch.clip("bee").endswith("/Nice-1/edit") and sent[0] == (F.TW + "clips", {"broadcaster_id": "42"})
+    answer["data"] = [{"edit_url": "https://evil.example/edit"}]
+    with pytest.raises(F.ProviderError, match="no clip"):
+        twitch.clip("bee")
+    answer["data"] = [{"is_sent": False, "drop_reason": {"message": "Followers only."}}]
+    with pytest.raises(F.ProviderError, match="Followers only"):
+        twitch.say("bee", "hi")
+    assert sent[-1][1]["message"] == "hi" and sent[-1][1]["broadcaster_id"] == "42"
