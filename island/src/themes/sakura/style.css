@@ -36,10 +36,16 @@ html[data-lumi-theme="sakura"][data-surface="web"] {
   --nav-on-bg: linear-gradient(120deg, #FBD3E0, #FDEAF0); --nav-on-ink: #8A1C49;
   --tab-bg: rgba(255, 255, 255, .8); --tab-edge: #F3CBD8; --tab-on-bg: #BE3A6B; --tab-on-edge: #BE3A6B; --tab-on-ink: #FFFFFF;
   --panel-bg: rgba(255, 255, 255, .85); --panel-edge: #F3CBD8;
-  --lumi-veil: rgba(255, 247, 249, .4); --lumi-veil-chat: rgba(255, 247, 249, .35);
+  --lumi-veil: rgba(255, 247, 249, .4); --lumi-veil-chat: rgba(255, 247, 249, .76);
   --hero-base: #F4B6CB; --hero-blend: normal; --art-filter: grayscale(1) sepia(1) hue-rotate(285deg) saturate(1.5) brightness(1.15); --hero-weight: 600; --hero-track: .01em;
   --hero-shade: linear-gradient(90deg, rgba(255, 244, 247, .96) 0%, rgba(255, 240, 245, .84) 30%, rgba(255, 226, 235, .2) 58%, transparent);
   --lumi-msg: rgba(255, 255, 255, .92); --lumi-msg-user: #FBDCE6; --msg-edge: #F6DCE5; --brand-weight: 600; --brand-track: .02em;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-sakura.webp"); --scene-at: 100% 5%; --scene-w: min(62%, 760px); --scene-ground: var(--bg); --scene-blend: normal;
+  --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --scene-phone: 100% auto; --scene-phone-at: 50% 0;
+  --scene-cuts: repeating-linear-gradient(90deg, transparent 0 calc(20% - 5px), var(--bg) calc(20% - 5px) 20%);
+  --page-art: url("/web/art/bg-sakura.webp"); --page-art-on: .8;
 }
 
 html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: var(--shape-btn) !important; }

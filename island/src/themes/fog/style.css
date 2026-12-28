@@ -40,6 +40,11 @@ html[data-lumi-theme="fog"][data-surface="web"] {
   --hero-base: #C9D4DF; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(1) hue-rotate(200deg) saturate(1.3) brightness(.95); --hero-weight: 300; --hero-track: -.03em;
   --lumi-msg: rgba(255, 255, 255, .66); --lumi-msg-user: transparent; --msg-user-edge: rgba(125, 143, 163, .55);
   --brand-weight: 300; --brand-track: .01em;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-fog.webp"); --scene-at: 100% 3%; --scene-w: min(62%, 700px); --scene-ground: var(--bg); --scene-blend: normal;
+  --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --scene-phone: 115% auto; --scene-phone-at: 50% 0;
+  --page-art: url("/web/art/bg-fog.webp"); --page-art-on: .6;
 }
 
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }

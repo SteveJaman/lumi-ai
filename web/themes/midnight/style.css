@@ -39,6 +39,10 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
   --hero-base: #000; --hero-blend: luminosity; --art-filter: grayscale(1) sepia(.42) brightness(1.05); --hero-weight: 200; --hero-track: -.03em;
   --lumi-msg: rgba(243, 230, 196, .07); --lumi-msg-user: transparent; --msg-user-edge: rgba(243, 230, 196, .55);
   --brand-weight: 300; --brand-track: .01em;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-midnight.webp"); --scene-at: 94% 100%; --scene-size: auto 104%; --scene-ground: #000; --scene-blend: normal;
+  --scene-shade: none;
+  --scene-phone: auto 37cqw; --scene-phone-at: 50% -1cqw;
 }
 
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }

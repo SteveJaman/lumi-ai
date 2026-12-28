@@ -76,3 +76,10 @@ LumiThemes.registerBackground('<id>', (canvas, ctx, { palette, options, surface 
 
 The engine calls `frame` at most 30 times a second, never while the window is hidden
 or minimised, and once only for `prefers-reduced-motion`.
+
+## Painted scenes
+
+Pictures are in `web/art/`. `--home-scene` (`theme-<id>.webp`) is Home's picture while both sisters are in the chat; Lumi alone and Lux
+alone keep their own banners, and a season's picture comes first. `--scene-w` is its width at the right edge of the banner (the rest stays plain
+for the greeting), `--scene-phone` and `--scene-phone-at` its size and place on a phone. `--page-art` (`bg-<id>.webp`) is the
+sky behind the pages, at strength `--page-art-on` and under `--lumi-veil`, which keeps text readable: check contrast after changing either.

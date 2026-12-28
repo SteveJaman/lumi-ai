@@ -37,6 +37,8 @@ export function setHomeArt(head, mode) {
   head.dataset.art = duo ? 'season-duo' : solo ? 'season-solo' : HOME[mode] ? mode : 'lumi';
   if (duo) { dress(head, duo, `url("${duo}")`); check(duo); }
   else if (solo) dress(head, solo, 'var(--season-sky)');
+  // both sisters: a theme's own scene of them (--home-scene in its style.css), else the usual one
+  else if (mode === 'duo') dress(head, 'home-duo', `var(--home-scene, url("${ART}${HOME.duo}"))`);
   else dress(head, BANNERS.dashboard);
 }
 /* Her picture on the season's sky: decoration beside her name, so it says nothing to a screen reader and takes no clicks. */

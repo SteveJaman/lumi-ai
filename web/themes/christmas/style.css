@@ -4,6 +4,7 @@
 /* ── Light: the morning ── */
 html[data-lumi-theme="christmas"][data-surface="web"],
 html[data-lumi-theme="christmas"][data-surface="web"][data-theme="light"] {
+  --page-art: none;          /* the painted hills are an evening */
   color-scheme: light;
   --bg: #DDE9EF;
   --bg-elev: #FBFDFE;
@@ -81,6 +82,11 @@ html[data-lumi-theme="christmas"][data-surface="web"] {
   --shape-card: 6px; --shape-panel: 6px; --shape-btn: 10px; --shape-nav: 11px; --shape-tab: 11px;
   --ds-pattern: none; --ds-glow: none; --sky: 1; --side-blur: none;
   --ds-head-weight: 600; --hero-weight: 600; --hero-track: 0; --font-display: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-christmas.webp"); --scene-at: 100% 6%; --scene-w: min(62%, 760px); --scene-ground: var(--bg); --scene-blend: normal;
+  --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --scene-phone: 130% auto; --scene-phone-at: 50% 0;
+  --page-art: url("/web/art/bg-christmas.webp");
 }
 
 html[data-lumi-theme="christmas"][data-ds][data-surface="web"][data-theme="light"] #app-shell .chat-scroll .msg.from-shadow .msg-name { color: #981A2C; }

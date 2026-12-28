@@ -39,11 +39,16 @@ html[data-lumi-theme="idol"][data-surface="web"] {
   --nav-on-bg: var(--stage); --nav-on-ink: #FFFFFF; --nav-on-icon: #FFFFFF; --nav-on-shadow: 0 6px 16px -8px rgba(194, 31, 106, .8);
   --tab-bg: #FFFFFF; --tab-edge: #BFE0F2; --tab-on-bg: #FFE0EE; --tab-on-edge: #F39BC4; --tab-on-ink: #9A1452;
   --panel-bg: #FFFFFF; --panel-edge: transparent; --panel-shadow: var(--ds-shadow);
-  --lumi-veil: rgba(242, 250, 255, .5); --lumi-veil-chat: rgba(242, 250, 255, .4);
-  --hero-weight: 400; --hero-ink: #FFFFFF; --hero-sub: #EAF4FF;
+  --lumi-veil: rgba(242, 250, 255, .7); --lumi-veil-chat: rgba(242, 250, 255, .84);
+  --hero-side: #14144A; --hero-weight: 400; --hero-ink: #FFFFFF; --hero-sub: #EAF4FF;
   --hero-shade: radial-gradient(60% 90% at 22% -10%, rgba(255, 255, 255, .5), transparent 60%), radial-gradient(60% 90% at 78% -10%, rgba(255, 214, 236, .5), transparent 60%), linear-gradient(0deg, rgba(24, 22, 84, .84), rgba(24, 22, 84, .1) 64%);
   --hero-cta: var(--stage); --hero-cta-ink: #FFFFFF;
   --lumi-msg-user: #C21F6A; --lumi-msg-user-ink: #FFFFFF; --brand-weight: 800;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-idol.webp"); --scene-at: 100% 4%; --scene-w: min(62%, 760px); --scene-ground: #12153F; --scene-blend: normal;
+  --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --scene-phone: 130% auto; --scene-phone-at: 50% 0;
+  --page-art: url("/web/art/bg-idol.webp"); --page-art-on: .7;
 }
 
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] .btn-primary,

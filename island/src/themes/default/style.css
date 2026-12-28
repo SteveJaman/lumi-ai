@@ -81,6 +81,7 @@ html[data-lumi-theme="default"][data-surface="web"][data-theme="dark"] {
   --lumi-card-lift: none;
 
   --sky: .66;
+  --page-art: url("/web/art/bg-lumi.webp"); --page-art-on: .6;
   --card-edge: rgba(92, 242, 210, .16);
   --card-bg: linear-gradient(180deg, rgba(92, 242, 210, .05), transparent 38%) rgba(13, 21, 37, .74);
   --card-shadow: inset 0 1px 0 rgba(185, 241, 250, .05), 0 14px 34px -24px rgba(92, 242, 210, .45);
@@ -128,7 +129,7 @@ html[data-lumi-theme="default"][data-surface="web"] {
   --tab-on-bg: linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 6%, transparent));
   --dot-glow: 0 0 8px var(--accent);
   --hero-shade: linear-gradient(90deg, rgba(6, 10, 21, .92) 0%, rgba(6, 10, 21, .62) 32%, rgba(6, 10, 21, .08) 62%, transparent 80%);
-  --hero-ink: #F4F9FF; --hero-sub: #D3DEEA;
+  --hero-side: #060A15; --hero-ink: #F4F9FF; --hero-sub: #D3DEEA;
   --hero-btn: rgba(10, 16, 30, .55); --hero-btn-ink: #E6EEF8;
   --hero-cta: #5CF2D2; --hero-cta-ink: #06362F;
 }

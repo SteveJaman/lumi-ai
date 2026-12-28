@@ -8,8 +8,10 @@
    cards    --card-bg --card-edge --inner-edge --card-shadow --card-blur --launch-bg
    sidebar  --side-bg --side-blur --side-edge  --nav-on-bg --nav-on-edge --nav-on-ink --nav-on-shadow
    tabs     --tab-bg --tab-edge --tab-on-bg --tab-on-edge --tab-on-ink --tab-on-shadow
-   header   --hero-shade --hero-base --hero-blend --hero-ink --hero-sub --hero-shadow --hero-weight
+   header   --hero-side (the plain colour on the title's side) --hero-shade --hero-base --hero-blend --hero-ink --hero-sub --hero-shadow --hero-weight
             --hero-track --hero-btn --hero-btn-ink --hero-cta --hero-cta-ink   --art-filter (scenes on tiles)
+   scenes   --page-art --page-art-on (painted sky and its strength) --home-scene (Home with both sisters) --scene-at
+            --scene-w (its width) --scene-size --scene-ground --scene-blend --scene-shade --scene-cuts --scene-phone --scene-phone-at --scene-phone-side
    ground   --sky (how strong the animated background is) --lumi-veil --lumi-veil-chat
    No theme is named in this file. */
 
@@ -65,6 +67,11 @@ html[data-ds][data-surface="web"] {
 
 /* ── Ground ────────────────────────────────────────────────────── */
 html[data-lumi-theme][data-ds][data-surface="web"] body { background-color: var(--bg); font-size: var(--fs-3); }
+/* a theme's painted sky behind everything, under its moving layer */
+html[data-lumi-theme][data-ds][data-surface="web"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--page-art, none) 50% 50% / cover no-repeat; opacity: var(--page-art-on, 1);
+}
 html[data-lumi-theme][data-ds][data-surface="web"] #lumi-bg { opacity: var(--sky) !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .main { background: var(--lumi-veil) !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] body.view-chat #app-shell .main { background: var(--lumi-veil-chat) !important; }
@@ -153,10 +160,26 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-scroll > * +
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner {
   margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; align-items: flex-end;
   min-height: clamp(190px, 30vh, 300px) !important; padding: 28px var(--page-side) 30px !important;
-  background: var(--hero-base) var(--banner) 70% 32% / cover no-repeat !important; background-blend-mode: var(--hero-blend) !important;
+  background: var(--hero-base) var(--banner) 70% 16% / cover no-repeat !important; background-blend-mode: var(--hero-blend) !important;
   -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent); mask-image: linear-gradient(to bottom, #000 84%, transparent);
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before { background: var(--hero-shade) !important; }
+/* a wide window: the art keeps its size at the right, so nobody loses her chin, and the title's side is plain */
+@media (min-width: 1500px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page > .page-header.page-header.has-banner:not([data-art="duo"]) { background-size: 1240px auto !important; background-position: 100% 16% !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { background-position: 100% 25% !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page > .page-header.has-banner::before {
+    background: linear-gradient(90deg, var(--hero-side, var(--bg)) calc(100% - 1236px), transparent calc(100% - 860px)), var(--hero-shade) !important;
+  }
+}
+/* Home with both sisters: a theme's own scene of them stands at the right, the greeting's side stays plain */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"] {
+  background: var(--scene-ground, var(--hero-base)) var(--banner) var(--scene-at, 70% 16%) / var(--scene-size, var(--scene-w, 100%) auto) no-repeat !important;
+  background-blend-mode: var(--scene-blend, var(--hero-blend)) !important;
+}
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"]::before {
+  background: var(--scene-cuts, linear-gradient(transparent, transparent)) 100% 0 / var(--scene-w, 62%) 100% no-repeat, var(--scene-shade, var(--hero-shade)) !important;
+}
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title {
   font-size: clamp(30px, 3.4vw, 46px) !important; line-height: 1.08 !important; font-weight: var(--hero-weight) !important;
   letter-spacing: var(--hero-track) !important; color: var(--hero-ink) !important; text-shadow: var(--hero-shadow) !important;
@@ -355,7 +378,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell #chat-send { borde
 
 /* ── Settings: the sections in a floating card, the form beside it ─ */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-page .page-header.has-banner,
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 25% !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page:has(> .settings-wrap) > .page-header.has-banner { min-height: clamp(150px, 20vh, 200px) !important; background-position: 70% 25%; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-wrap { grid-template-columns: 252px minmax(0, 1fr); gap: 22px; padding: 10px var(--page-side) 0; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .settings-sidebar {
   align-self: start; max-height: calc(100% - 16px); margin-bottom: 16px; padding: 12px !important;
@@ -430,4 +453,17 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .cast-card div.ps-
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-scroll .msg { animation: none; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.nav-item, .btn, .chat-input, .section-strip-item, .cast-card, .duo-seg button, .mode-chip, .shell-launch-card, .chat-hero-art, .home-tile) { transition: none !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] .btn:active:not(:disabled) { transform: none; }
+}
+
+/* A phone: every main tab like Home, its picture first and the words under it, so no words cover a face. */
+@media (max-width: 760px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page:not(.dashboard-page) > .page-header.page-header.has-banner {
+    justify-content: flex-start !important; min-height: 0 !important; padding: calc(30vw + 4px) var(--page-side) 16px !important;
+    background-size: 130% auto !important; background-position: 100% 0 !important; -webkit-mask-image: none !important; mask-image: none !important;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page:not(.dashboard-page) > .page-header.page-header.has-banner::before {
+    background: linear-gradient(to bottom, transparent 24vw, var(--bg) 33vw) !important; background-size: auto !important;
+  }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page.page.page:not(.dashboard-page) > .page-header.page-header.has-banner .page-title { color: var(--text) !important; text-shadow: none !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page.page.page.page:not(.dashboard-page) > .page-header.page-header.has-banner .page-sub { color: var(--text-dim) !important; }
 }

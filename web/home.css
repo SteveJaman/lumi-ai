@@ -125,9 +125,13 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
 @container home (max-width: 860px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
     justify-content: flex-start; min-height: 0 !important; padding: calc(33.3cqw + 8px) var(--page-side) 6px !important; gap: 12px;
-    background-size: 100% auto !important; background-position: top center !important; -webkit-mask-image: none; mask-image: none;
+    background-size: 130% auto !important; background-position: 100% 0 !important; -webkit-mask-image: none; mask-image: none;
   }
-  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner::before { background: linear-gradient(to bottom, transparent 18cqw, var(--bg) 33.3cqw) !important; background-size: auto !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner::before { background: linear-gradient(to bottom, transparent 22cqw, var(--bg) 33.3cqw) !important; background-size: auto !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"] { background-size: var(--scene-phone, 130% auto) !important; background-position: var(--scene-phone-at, 100% 0) !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art="duo"]::before {
+    background: var(--scene-cuts, linear-gradient(transparent, transparent)) 0 0 / 100% 100% no-repeat, var(--scene-phone-side, linear-gradient(transparent, transparent)), linear-gradient(to bottom, transparent 22cqw, var(--bg) 33.3cqw) !important;
+  }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-title { color: var(--text) !important; text-shadow: none !important; font-size: 25px !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-sub { color: var(--text-dim) !important; }
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .dashboard-actions .btn:not(.dashboard-chat) { background: var(--bg-hover) !important; color: var(--text) !important; }

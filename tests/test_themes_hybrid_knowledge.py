@@ -348,3 +348,19 @@ def test_island_dropdown_lists_have_the_themes_own_solid_colours():
     css = open(os.path.join(ROOT, "island", "src", "island.css"), encoding="utf-8").read()
     assert "html .island select option { background-color: var(--isl-pop); color: var(--text); }" in css
     assert "::picker(select)" in css and "max-height: min(232px, 50vh)" in css
+
+
+def test_every_theme_scene_and_sky_ships():
+    """Home with both sisters shows the theme's own scene; seven themes also have a painted sky. Only pictures that ship are named."""
+    from PIL import Image
+    skies = set()
+    for theme in sorted(d for d in os.listdir(os.path.join(ROOT, "web", "themes")) if os.path.isfile(os.path.join(ROOT, "web", "themes", d, "style.css"))):
+        css = open(os.path.join(ROOT, "web", "themes", theme, "style.css"), encoding="utf-8").read()
+        named = re.findall(r'url\("/web/art/([\w-]+\.webp)"\)', css)
+        for art in named:
+            with Image.open(os.path.join(ROOT, "web", "art", art)) as im:
+                assert im.width >= 1200, art
+        if theme != "default":                                  # Lumi's own theme keeps hero-duo.webp
+            assert f"theme-{theme}.webp" in named, theme
+        skies |= {a for a in named if a.startswith("bg-")}
+    assert skies == {f"bg-{n}.webp" for n in ("lumi", "cafe", "cyberpunk", "sakura", "fog", "christmas", "idol")}

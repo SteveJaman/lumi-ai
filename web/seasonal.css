@@ -138,3 +138,7 @@ html[data-surface="web"][data-lumi-theme] :is(#app-shell .season-card :is(.seaso
   .season-tile:has(input:checked) { outline: 3px solid Highlight; }
   .season-tile__check { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
+/* the duo's winter night is dark in every theme, so the greeting on it is light */
+@container home (min-width: 860.02px) {
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page.page.page > .page-header.page-header.has-banner[data-art="season-duo"] :is(.page-title, .page-sub) { color: #F4F9FF !important; }
+}

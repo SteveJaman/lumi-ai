@@ -37,10 +37,15 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
   --nav-on-bg: #FFFCF7; --nav-on-shadow: inset 4px 0 0 #B4441F, 0 1px 3px rgba(90, 58, 28, .2);
   --tab-bg: #EADCC6; --tab-edge: #CDB797; --tab-on-bg: #FFFCF7; --tab-on-edge: #CDB797; --tab-on-ink: #5E3519; --tab-on-shadow: inset 0 3px 0 #B4441F;
   --panel-bg: #FFFCF7; --panel-edge: #CDB797; --panel-shadow: 0 6px 14px -8px rgba(60, 34, 12, .5);
-  --lumi-veil: #F9F4EA; --lumi-veil-chat: #F9F4EA;
+  --lumi-veil: rgba(249, 244, 234, .93); --lumi-veil-chat: rgba(249, 244, 234, .93);
   --hero-base: #A9733F; --hero-blend: luminosity; --art-filter: grayscale(.6) sepia(.75); --hero-track: -.01em;
   --hero-shade: linear-gradient(90deg, rgba(245, 239, 230, .97) 0%, rgba(245, 236, 222, .86) 34%, rgba(240, 222, 194, .32) 66%, rgba(230, 200, 160, .12));
   --lumi-msg: #FFFCF7; --msg-edge: #E2D5C2; --lumi-msg-user: #E8D3B5; --brand-weight: 700; --brand-track: -.01em;
+  /* painted scenes */
+  --home-scene: url("/web/art/theme-cafe.webp"); --scene-at: 100% 7%; --scene-w: min(56%, 600px); --scene-ground: var(--bg); --scene-blend: normal;
+  --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --scene-phone: 75% auto; --scene-phone-at: 100% 0; --scene-phone-side: linear-gradient(90deg, var(--bg) 25cqw, transparent 42cqw);
+  --page-art: url("/web/art/bg-cafe.webp");
 }
 
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: 8px 8px 0 0 !important; font-family: var(--font-display) !important; line-height: 20px; }
