@@ -5,7 +5,8 @@ channels featured by the ones you follow, what is popular by topic and country, 
 categories your channels stream, minus the channels you already follow.
 
 Browsing asks the sites' official APIs through the two read-only sign-ins Home already has (modules/follows.py);
-no scope is added and nothing on either account is changed. Without a sign-in, a YouTube channel still opens from
+nothing on either account is changed, except by your own click once you allowed it: your like or dislike
+on a video, a Twitch clip, and a Twitch chat message you typed. Without a sign-in, a YouTube channel still opens from
 its public feed. Your lists (pinned, muted and grouped channels, up next, saved, continue watching) are Lumi's own:
 data/tasks/watch.json, one part per Lumi account, this PC only. Continue watching is off until you turn it on and
 holds only what played in Lumi. Titles are shown as text and never reach the chat, the tools or memory.
@@ -29,6 +30,7 @@ from modules.workspace_hub import ProviderError
 
 STATE = os.path.join("data", "tasks", "watch.json")
 KEEP_S = 600.0
+NOW_S = 50.0                              # what plays: asked once a minute while its page is open
 SEARCHES_A_DAY = 90                       # Google allows 100 a day, counted apart from everything else (2026-06)
 SUGGEST_S = 12 * 3600.0                   # channels your channels feature: about 90 requests, twice a day at most
 TOPICS, CATS = 30, 60
@@ -501,6 +503,126 @@ def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: b
     return _cached((site, what, q.lower(), i, page, live, tuple(f.items()), account.connected()), make, keep)
 
 
+# ═══════════════ what plays now ═══════════════
+def playing(kind: str, i: str) -> Dict[str, Any]:
+    """The facts under the player. What a site doesn't share, or needs a sign-in for, is left out."""
+    if kind not in _KIND or not _KIND[kind].fullmatch(i):
+        raise home_channels.ChannelError("Unknown video.")
+    if kind == "yt" and follows.youtube.connected():
+        return {"dislikes": _cached(("dislikes", i), lambda: _dislikes(i)), **_cached(("now", i), lambda: _yt_now(i), NOW_S), "rating": _cached(("rating", i), lambda: _my_rating(i)),
+                "can_rate": follows.youtube.account.can_rate(), "comments": _may_read_comments()}
+    if kind == "yt":
+        return {"dislikes": _cached(("dislikes", i), lambda: _dislikes(i)), "can_rate": False, "comments": _may_read_comments()}
+    if kind == "tw" and follows.twitch.connected():
+        return {**_cached(("now", i), lambda: _tw_now(i), NOW_S), "can_act": follows.twitch.can_act(), "me": follows.twitch.status()["name"]}
+    if kind == "tw":
+        return {"can_act": False}
+    return {}
+
+
+def _yt_now(i: str) -> Dict[str, Any]:
+    v = next(iter(follows.youtube.account.get("videos", part="snippet,statistics,liveStreamingDetails", id=i).get("items") or []), None)
+    if v is None:
+        return {}
+    s, n, on = v.get("snippet") or {}, v.get("statistics") or {}, v.get("liveStreamingDetails") or {}
+    state = str(s.get("liveBroadcastContent") or "none")
+    some = lambda d, k: _num(d[k], 10 ** 12) if d.get(k) is not None else None      # hidden by its owner: not a zero
+    return {"live": state == "live", "soon": state == "upcoming", "viewers": some(on, "concurrentViewers"), "since": str(on.get("actualStartTime") or "")[:25],
+            "views": some(n, "viewCount"), "likes": some(n, "likeCount"), "said": some(n, "commentCount"),
+            "at": str(s.get("publishedAt") or "")[:25], "about": str(s.get("description") or "")[:5000]}
+
+
+def _dislikes(i: str) -> Optional[int]:
+    """The estimate of Return YouTube Dislike (returnyoutubedislike.com): YouTube shows the real number only to the owner.
+    It gets the video's number and nothing else, and no votes of yours. LUMI_YT_DISLIKES=0 stops asking."""
+    import requests
+    if os.environ.get("LUMI_YT_DISLIKES", "1").strip() == "0":
+        return None
+    try:
+        r = requests.get("https://returnyoutubedislikeapi.com/votes", params={"videoId": i}, timeout=5)
+        got = r.json() if r.status_code == 200 else {}
+        return _num(got["dislikes"], 10 ** 12) if isinstance(got, dict) and got.get("dislikes") is not None else None
+    except (requests.RequestException, ValueError):
+        return None                                         # the rest of the facts matter more
+
+
+def _my_rating(i: str) -> str:
+    got = next(iter(follows.youtube.account.get("videos/getRating", id=i).get("items") or []), {})
+    return got.get("rating") if got.get("rating") in ("like", "dislike") else "none"
+
+
+def _tw_now(login: str) -> Dict[str, Any]:
+    s = next(iter(_streams(_tw("streams", user_login=login).get("data") or [])), None)
+    return {"live": True, "viewers": s["viewers"], "since": s["since"], "game": s["game"], "title": s["title"]} if s else {"live": False}
+
+
+def rate(i: str, rating: str) -> Dict[str, Any]:
+    if not _KIND["yt"].fullmatch(i) or rating not in ("like", "dislike", "none"):
+        raise home_channels.ChannelError("Unknown video.")
+    follows.youtube.account.rate(i, rating)
+    _kept[("rating", i)] = (time.time(), rating)
+    return {"rating": rating}
+
+
+def act(do: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    """What you clicked under the player: a rating, a clip, a chat message."""
+    i = str(body.get("id") or "")
+    if do == "rate":
+        return rate(i, str(body.get("rating") or ""))
+    if not _KIND["tw"].fullmatch(i):
+        raise home_channels.ChannelError("Unknown channel.")
+    if do == "clip":
+        return {"url": follows.twitch.clip(i)}
+    text = " ".join(str(body.get("text") or "").split())
+    if not 0 < len(text) <= 500:
+        raise home_channels.ChannelError("A message has 1 to 500 characters.")
+    follows.twitch.say(i, text)
+    return {"sent": True}
+
+
+def _key() -> str:
+    return (os.environ.get("YOUTUBE_API_KEY") or "").strip()
+
+
+def _may_read_comments() -> bool:
+    return follows.youtube.account.can_rate() or bool(_key())
+
+
+def comments(i: str, order: str = "", page: str = "") -> Dict[str, Any]:
+    """A video's comments, as plain text for the page. They never reach the chat, the tools or memory."""
+    if not _KIND["yt"].fullmatch(i):
+        raise home_channels.ChannelError("Unknown video.")
+    ask = {"part": "snippet", "videoId": i, "maxResults": 30, "textFormat": "plainText", "order": "time" if order == "time" else "relevance",
+           **({"pageToken": page} if _NEXT.fullmatch(page or "") else {})}
+
+    def make() -> Dict[str, Any]:
+        got = follows.youtube.account.get("commentThreads", **ask) if follows.youtube.account.can_rate() else _with_key("commentThreads", ask)
+        out = []
+        for t in got.get("items") or []:
+            about = t.get("snippet") or {}
+            s = (about.get("topLevelComment") or {}).get("snippet") or {}
+            out.append({"id": str(t.get("id") or "")[:80], "who": str(s.get("authorDisplayName") or "")[:80], "img": _pic(s.get("authorProfileImageUrl")),
+                        "text": str(s.get("textDisplay") or "")[:4000], "at": str(s.get("publishedAt") or "")[:25], "likes": _num(s.get("likeCount")), "replies": _num(about.get("totalReplyCount"))})
+        return {"comments": out, "next": str(got.get("nextPageToken") or "")}
+    return _cached(("said", i, ask["order"], ask.get("pageToken", "")), make, 120.0)
+
+
+def _with_key(what: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    """With your own API key (the one Streamer Mode uses). Its errors never quote the address: the key is in it."""
+    import requests
+    if not _key():
+        raise ProviderError("Allow likes and comments first.")
+    try:
+        r = requests.get(follows.YT + what, params={**params, "key": _key()}, timeout=15)
+        data = r.json()
+    except (requests.RequestException, ValueError):
+        raise ProviderError("YouTube didn't answer.") from None
+    if r.status_code == 200:
+        return data
+    reason = str((((data.get("error") or {}).get("errors") or [{}])[0]).get("reason") or "") if isinstance(data, dict) else ""
+    raise ProviderError(follows.REFUSED.get(reason) or f"YouTube returned an error ({r.status_code}).")
+
+
 def register(router, server) -> None:
     """/api/watch: your lists (changes need the CSRF token) and browsing. Logged in, on this PC only."""
     import asyncio
@@ -532,6 +654,20 @@ def register(router, server) -> None:
             return _json_error(409, str(e) if isinstance(e, ProviderError) else "The site didn't answer. Try again in a moment.")
         return web.json_response(got, headers={"Cache-Control": "no-store"})
 
+    def asking(make):
+        async def handler(request):
+            err = gate(request)
+            if err:
+                return err
+            try:
+                got = await asyncio.to_thread(make, request.query)
+            except home_channels.ChannelError as e:
+                return _json_error(400, str(e))
+            except (ProviderError, OSError) as e:
+                return _json_error(409, str(e) if isinstance(e, ProviderError) else "The site didn't answer. Try again in a moment.")
+            return web.json_response(got, headers={"Cache-Control": "no-store"})
+        return handler
+
     async def edit(request):
         err = gate(request)
         if err:
@@ -549,6 +685,11 @@ def register(router, server) -> None:
         if body.get("do") == "open":                        # in your own Firefox (modules/firefox_links.py)
             from modules import firefox_links
             return web.json_response({"opened": await asyncio.to_thread(firefox_links.open_url, body.get("url"))})
+        if body.get("do") in ("rate", "clip", "say"):
+            try:
+                return web.json_response(await asyncio.to_thread(act, body["do"], body))
+            except (home_channels.ChannelError, ProviderError) as e:
+                return _json_error(400 if isinstance(e, home_channels.ChannelError) else 409, str(e))
         try:
             return web.json_response(await asyncio.to_thread(change, me(request), str(body.get("do") or ""), body))
         except home_channels.ChannelError as e:
@@ -556,4 +697,6 @@ def register(router, server) -> None:
 
     router.add_get("/api/watch", show)
     router.add_get("/api/watch/look", browse)
+    router.add_get("/api/watch/now", asking(lambda q: playing(q.get("kind", ""), q.get("id", ""))))
+    router.add_get("/api/watch/comments", asking(lambda q: comments(q.get("id", ""), q.get("order", ""), q.get("page", ""))))
     router.add_post("/api/watch", edit)

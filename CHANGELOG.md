@@ -6,6 +6,12 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- YouTube: the live chat beside a stream, comments beside a finished video, Like and Dislike with counts (dislikes estimated by Return YouTube Dislike),
+  speed, the description and a line to move through a video or back through a live stream. Likes and comments need one more yes at Google.
+- Twitch: chat with 7TV, BetterTTV and FrankerFaceZ emotes, writing in it, and clips. Writing and clips need one more yes at Twitch.
+- Both: who is watching now and how long a stream has been live ([home-channels.md](docs/home-channels.md)).
+
 ### Changed
 - For you, YouTube, Twitch and Holodex scroll as one page instead of only the cards under a fixed top. A playing video scrolls along and goes
   on in the corner once it is out of sight.

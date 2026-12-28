@@ -21,6 +21,12 @@ class Account:
     def connected(self):
         return self.on
 
+    def can_rate(self):
+        return False
+
+    def can_act(self):
+        return False
+
     def get(self, what, **p):
         self.asked.append((what, p))
         return self.answers.get(what, {})
@@ -205,11 +211,13 @@ def test_the_routes_need_login_csrf_and_this_pc(live_lumi):
     async def go(live):
         from modules import socketIO
         assert not any(p.startswith("/api/watch") for _, p in socketIO._REMOTE_API_ALLOW)
-        for path in ("/api/watch", "/api/watch/look?site=twitch&what=categories"):
+        for path in ("/api/watch", "/api/watch/look?site=twitch&what=categories", "/api/watch/now?kind=tw&id=bee", "/api/watch/comments?id=" + "a" * 11):
             assert (await live.local.get(path)).status == 401
         csrf = await live.register()
         body = {"do": "pin", "channel": TW, "on": True}
         assert (await live.local.post("/api/watch", json=body)).status == 403
+        for do in ("rate", "clip", "say"):
+            assert (await live.local.post("/api/watch", json={"do": do, "id": "bee", "text": "hi", "rating": "like"})).status == 403
         head = {"X-CSRF-Token": csrf, "Origin": "http://127.0.0.1:5000"}
         r = await live.local.post("/api/watch", json=body, headers=head)
         assert r.status == 200 and (await r.json())["pins"] == [TW]
@@ -227,3 +235,59 @@ def test_a_platform_page_clears_only_its_own_part():
     assert {W.platform(x) for x in W.lists("ann")["queue"]} == {"holodex", "twitch"}
     W.change("ann", "clear", {"list": "queue"})
     assert W.lists("ann")["queue"] == []
+
+
+def test_the_facts_under_the_player(monkeypatch):
+    monkeypatch.setattr(W, "_dislikes", lambda i: 12)
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    assert W.playing("yt", "a" * 11) == {"dislikes": 12, "can_rate": False, "comments": False}
+    v = {"snippet": {"liveBroadcastContent": "live"}, "statistics": {"viewCount": "9"}, "liveStreamingDetails": {"actualStartTime": "2026-01-01T00:00:00Z"}}
+    a = Account({"videos": {"items": [v]}, "videos/getRating": {"items": [{"rating": "like"}]}})
+    a.can_rate = lambda: True
+    monkeypatch.setattr(follows, "youtube", a)
+    d = W.playing("yt", "b" * 11)
+    assert d["live"] and d["viewers"] is None and d["likes"] is None and d["views"] == 9 and d["rating"] == "like" and d["dislikes"] == 12
+    with pytest.raises(H.ChannelError):
+        W.playing("yt", "../x")
+
+
+def test_dislikes_send_only_the_video_and_a_silent_service_is_no_error(monkeypatch):
+    import requests
+    asked = []
+
+    class R:
+        status_code = 200
+        def json(self): return {"dislikes": 5, "likes": 1}
+    monkeypatch.setattr(requests, "get", lambda url, **k: asked.append(k["params"]) or R())
+    assert W._dislikes("a" * 11) == 5 and asked == [{"videoId": "a" * 11}]
+
+    def down(*a, **k):
+        raise requests.ConnectionError()
+    monkeypatch.setattr(requests, "get", down)
+    assert W._dislikes("a" * 11) is None
+    monkeypatch.setenv("LUMI_YT_DISLIKES", "0")
+    monkeypatch.setattr(requests, "get", lambda *a, **k: pytest.fail("asked"))
+    assert W._dislikes("a" * 11) is None
+
+
+def test_comments_with_a_key_never_show_it(monkeypatch):
+    import requests
+    monkeypatch.setenv("YOUTUBE_API_KEY", "SECRETKEY")
+
+    def down(url, **k):
+        raise requests.ConnectionError(f"{url}?key={k['params']['key']}")
+    monkeypatch.setattr(requests, "get", down)
+    with pytest.raises(ProviderError) as e:
+        W.comments("a" * 11)
+    assert "SECRETKEY" not in str(e.value) and e.value.__suppress_context__
+
+
+def test_what_you_send_is_checked_first(monkeypatch):
+    said = []
+    follows.twitch.say = lambda i, text: said.append((i, text))
+    assert W.act("say", {"id": "bee", "text": "  hi \n there "}) == {"sent": True} and said == [("bee", "hi there")]
+    for bad in ({"id": "bee", "text": " "}, {"id": "bee", "text": "x" * 501}, {"id": "../x", "text": "hi"}):
+        with pytest.raises(H.ChannelError):
+            W.act("say", bad)
+    with pytest.raises(H.ChannelError):
+        W.act("rate", {"id": "a" * 11, "rating": "love"})

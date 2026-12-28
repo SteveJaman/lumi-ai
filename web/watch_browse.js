@@ -7,6 +7,7 @@
 import { btn, channelPanel, clock, el, forYou, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
 import { mountTogether, togetherReady } from './watch_together.js';
 import { subs } from './subtitles.js';
+import { mountTwitchChat } from './twitch_chat.js';
 import { kept, linkOf, lists, openOutside, platformOf, player, same, setKept, siteOf, watch } from './media_player.js';
 import { appOn } from './optional_apps.js';
 import { openWatch } from './watch_page.js';
@@ -37,6 +38,12 @@ body.mp-theater #main-content > .page.wb { display:flex; flex-direction:column; 
 .wb-info > div { flex:1 1 260px; min-width:0; }
 .wb-info strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:650; color:var(--text); }
 html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { background:var(--accent-bg) !important; box-shadow:inset 0 0 0 1px var(--accent) !important; color:var(--accent-hi, var(--accent)) !important; }
+.wb-facts { margin:2px 0 0; font-size:13.5px; color:var(--text-dim); font-variant-numeric:tabular-nums; } .wb-facts a { color:inherit; } .wb-facts b { color:var(--text); font-weight:600; }
+.wb-info .wb-more-about { flex:1 0 100%; font-size:14px; color:var(--text-dim); } .wb-more-about summary { width:max-content; min-height:28px; cursor:pointer; color:var(--text); font-weight:600; } .wb-more-about p { max-width:80ch; max-height:240px; overflow-y:auto; margin:4px 0 0; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.wb-tw { display:flex; flex-direction:column; gap:6px; height:100%; min-height:0; } .wb .wb-tw .wb-pick select { max-width:none; flex:1; min-width:0; } .wb-tw > :last-child { flex:1; min-height:0; }
+.wb-ask { flex:1 0 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 14px; border:1px solid var(--border); border-radius:10px; font-size:14px; line-height:1.45; } .wb-ask p { flex:1 1 300px; max-width:75ch; margin:0; }
+.wb-said { display:grid; grid-template-columns:32px minmax(0, 1fr); gap:2px 10px; padding:10px 4px; font-size:14px; line-height:1.45; } .wb-said .wb-face { grid-row:1 / 4; width:32px; height:32px; font-size:13px; }
+.wb-said b { font-size:13px; font-weight:600; color:var(--text); } .wb-said b span, .wb-said small { font-size:12.5px; font-weight:400; color:var(--text-dim); } .wb-said p { margin:0; color:var(--text); white-space:pre-line; overflow-wrap:anywhere; }
 .wb-side { grid-column:3; grid-row:1; display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0; } .wb-stage.wide .wb-side { display:none; }
 .wb-side .wb-in { flex:1 1 0; min-height:0; overflow-y:auto; scrollbar-width:thin; } .wb-side .wb-in[hidden] { display:none; }
 .wb-chat { display:block; width:100%; height:100%; border:0; border-radius:10px; background:#18181b; }
@@ -79,7 +86,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
   .wb-stage, .wb-stage.wide { grid-template-columns:minmax(0, 1fr); padding-inline:0; }
   .wb-slot, .wb-stage.wide .wb-slot { height:calc(clamp(200px, 56.25vw, 44vh) + var(--wb-extra, 48px)); border-radius:0; }
   .wb-grip { display:none; }
-  .wb-info { padding-inline:var(--page-side); } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
+  .wb-info { padding-inline:var(--page-side); } .wb-info > div:first-child { flex:1 0 100%; } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
 }
 @media (max-width:760px) {
   .wb .page-header { padding-bottom:8px !important; } .wb .page-sub { display:none; }
@@ -145,6 +152,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
 
   // ── the player's place ──
   const stage = el('div', 'wb-stage'), grip = el('div', 'wb-grip'), slot = el('div', 'wb-slot'), info = el('div', 'wb-info'), side = el('div', 'wb-side');
+  const facts = { of: '', d: {}, error: '', ask: false, open: false }, talk = { of: '', order: '', rows: null, next: '', error: '', busy: false };      // what the site says about it, and its comments
   const sideHead = el('div', 'hs-tabs'), sideList = el('div', 'wb-in'), sideChat = el('div', 'wb-in'), sideWith = el('div', 'wb-in');
   let withOff = null;
   stage.hidden = true;
@@ -841,27 +849,183 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
 
   // ── what's playing ──
-  let shown = null, chatOf = '';
+  let shown = null, chatOf = '', infoOf = '';
+  const many = (n) => n.toLocaleString(), short = (n) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  const isLive = (now) => now.kind === 'tw' || (now.kind === 'yt' && (facts.of === keyOf(now) && facts.d.live !== undefined ? facts.d.live || facts.d.soon : !!now.live));
+  const keyOf = (x) => `${x.kind}:${x.id}`;
+  /* Who watches, likes and your own like: asked when it starts, and once a minute while you look. */
+  async function readFacts() {
+    const now = shown;
+    if (gone || !now || document.hidden || !['yt', 'tw'].includes(now.kind)) return;
+    const of = keyOf(now);
+    try { const d = await api(`/api/watch/now?${new URLSearchParams({ kind: now.kind, id: now.id })}`); if (shown && keyOf(shown) === of) { facts.d = d; facts.error = ''; } } catch (e) { if (shown && keyOf(shown) === of) facts.error = e.message; }
+    if (!gone && shown && keyOf(shown) === of) drawStage();
+  }
+  async function rate(want) {
+    const now = shown, of = keyOf(now), before = facts.d;
+    if (!before.can_rate) { facts.ask = !facts.ask; drawStage(); return; }
+    const rating = before.rating === want ? 'none' : want, step = (rating === 'like') - (before.rating === 'like');
+    facts.d = { ...before, rating, ...(before.likes == null ? {} : { likes: Math.max(0, before.likes + step) }) };
+    drawStage();
+    try { await api('/api/watch', { method: 'POST', csrf: true, body: { do: 'rate', id: now.id, rating } }); facts.error = ''; }
+    catch (e) { if (facts.of === of) { facts.d = before; facts.error = e.message; } }
+    if (!gone && facts.of === of) drawStage();
+  }
+  async function clip(b) {
+    const now = shown;
+    if (now.kind === 'yt') { openOutside(`${linkOf(now)}${now.live ? '' : `&t=${Math.floor(player.position())}s`}`); return; }
+    if (!facts.d.can_act) { facts.ask = !facts.ask; drawStage(); return; }
+    b.disabled = true; b.textContent = 'Clipping…';
+    try { const r = await api('/api/watch', { method: 'POST', csrf: true, body: { do: 'clip', id: now.id } }); openOutside(r.url); b.textContent = 'Finish it on Twitch'; } catch (e) { b.textContent = 'Clip'; facts.error = e.message; drawStage(); }
+    b.disabled = false;
+    setTimeout(() => { b.textContent = 'Clip'; }, 6000);
+  }
+  /* Twitch: a code to enter on twitch.tv, as for its sign-in. */
+  function askTwitch() {
+    const box = el('div', 'wb-ask'), text = el('p', '', 'To make clips and write in the chat here, Twitch needs two more permissions. Lumi uses them only when you press Clip or send a message you typed.');
+    const go = btn('Continue at Twitch', 'btn btn-sm btn-primary', async () => {
+      go.disabled = true;
+      try {
+        const r = await api('/api/home/channels', { method: 'POST', csrf: true, body: { do: 'sign_in', site: 'twitch', act: true } });
+        text.replaceChildren('Enter ', el('b', 'hs-code', r.code), ' on Twitch’s page, then come back here.');
+        openOutside(r.url);
+        const until = Date.now() + 1500000, look = setInterval(async () => { await readFacts(); if (gone || facts.d.can_act || !facts.ask || Date.now() > until) { clearInterval(look); if (facts.d.can_act) { facts.ask = false; if (!gone) drawStage(); } } }, 5000);
+      } catch (e) { text.textContent = e.message; go.disabled = false; }
+    });
+    box.append(text, go, btn('Not now', 'btn btn-sm', () => { facts.ask = false; drawStage(); }));
+    return box;
+  }
+  /* The Twitch chat beside the player: Lumi's, with the emotes of your extensions, or Twitch's own. */
+  let tw = null;
+  function twitchChat(now, dark, host) {
+    const box = el('div', 'wb-tw'), pick = el('label', 'wb-pick', 'Chat'), s = el('select'), body = el('div');
+    for (const [v, label] of [['emotes', '7TV and BetterTTV emotes'], ['own', 'Twitch’s own']]) { const o = el('option', '', label); o.value = v; o.selected = v === stored('lumi-tw-chat', 'emotes'); s.append(o); }
+    const fill = () => {
+      tw?.stop(); tw = null;
+      if (s.value === 'own') { body.replaceChildren(frameOf(`https://www.twitch.tv/embed/${now.id}/chat?parent=${host}${dark ? '&darkpopout' : ''}`, now)); return; }
+      tw = mountTwitchChat(body, { login: now.id, me: () => facts.d.me || '', canSay: () => !!facts.d.can_act, ask: () => { facts.ask = true; drawStage(); info.scrollIntoView({ block: 'nearest' }); },
+        send: (text) => api('/api/watch', { method: 'POST', csrf: true, body: { do: 'say', id: now.id, text } }) });
+    };
+    s.addEventListener('change', () => { store('lumi-tw-chat', s.value); fill(); });
+    pick.append(s); box.append(pick, body);
+    sideChat.replaceChildren(box);
+    fill();
+  }
+  const frameOf = (src, now) => { const f = el('iframe', 'wb-chat'); f.src = src; f.title = `${now.who} chat on ${SITE[siteOf(now)].name}`; return f; };
+  /* How long it has been live, as on Twitch and YouTube. */
+  const clockLine = el('span');
+  function tick() {
+    const s = Math.floor((Date.now() - Date.parse(facts.d.since || '')) / 1000);
+    if (s >= 0) clockLine.textContent = clockTime(s);
+  }
+  /* One more yes from Google, on its own page; what it is for is said first. */
+  function askLikes() {
+    const box = el('div', 'wb-ask'), go = btn('Continue at Google', 'btn btn-sm btn-primary', async () => {
+      go.disabled = true;
+      try {
+        const r = await api('/api/home/channels', { method: 'POST', csrf: true, body: { do: 'sign_in', site: 'youtube', likes: true } });
+        if (!r.opened) { if (!/^https:\/\/accounts\.google\.com\//.test(r.url)) throw new Error('Google’s page didn’t open.'); window.open(r.url, '_blank', 'noopener'); }
+        text.textContent = 'Finish on Google’s page, then come back here.';
+        addEventListener('focus', () => { chatOf = ''; readFacts(); }, { once: true });
+      } catch (e) { text.textContent = e.message; go.disabled = false; }
+    }), text = el('p', '', 'To like videos and read comments here, YouTube needs one more permission. Google will describe it as managing your YouTube account. Lumi uses it only to set your like or dislike when you click, and to read comments.');
+    box.append(text, go, btn('Not now', 'btn btn-sm', () => { facts.ask = false; drawStage(); }));
+    return box;
+  }
+  function drawInfo(now, queue) {
+    const d = facts.of === keyOf(now) ? facts.d : {}, error = player.error() || facts.error, yt = now.kind === 'yt', live = isLive(now);
+    const key = JSON.stringify([keyOf(now), now.title, now.who, now.cid, d, error, facts.ask, !!queue.length, live]);
+    if (key === infoOf && info.firstChild) return;               // nothing new: a list you opened stays open
+    infoOf = key;
+    const text = el('div'), who = now.cid ? btn(now.who || 'Channel', 'home-link', () => (holoSite ? push({ view: 'talent', id: now.cid.split(':')[1], name: now.who }) : openChannel(now.cid, now.who))) : el('p', 'hs-sub', now.who);
+    text.append(el('strong', '', now.title), who);
+    text.firstChild.title = now.title;
+    const line = el('p', 'wb-facts'), say1 = (n, word) => { if (line.childNodes.length) line.append(' · '); if (n) line.append(el('b', '', n), ' '); line.append(word); };
+    if (live && d.viewers != null) say1(many(d.viewers), 'watching now');
+    if (live && d.since && Date.parse(d.since) < Date.now()) { tick(); say1('', 'live for '); line.append(clockLine); }
+    if (d.game) say1('', d.game);
+    if (yt && !live && d.views != null) say1(many(d.views), 'views');
+    if (yt && !live && d.at) say1('', when(d.at));
+    if (yt && d.dislikes != null) { say1('', 'dislike estimate by '); const a = el('a', '', 'Return YouTube Dislike'); a.href = 'https://returnyoutubedislike.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; line.append(a); }
+    if (line.childNodes.length) text.append(line);
+    if (error) text.append(el('p', 'hs-sub err', error));
+    const acts = [];
+    if (yt && d.can_rate !== undefined) {
+      const like = btn(d.likes == null ? 'Like' : `Like ${short(d.likes)}`, 'btn btn-sm', () => rate('like')), no = btn(d.dislikes == null ? 'Dislike' : `Dislike ${short(d.dislikes)}`, 'btn btn-sm', () => rate('dislike'));
+      like.setAttribute('aria-pressed', String(d.rating === 'like'));
+      no.setAttribute('aria-pressed', String(d.rating === 'dislike'));
+      if (d.likes != null) like.title = `${many(d.likes)} likes`;
+      no.title = d.dislikes == null ? 'YouTube shows the number of dislikes only to the video’s owner' : `About ${many(d.dislikes)} dislikes, estimated by Return YouTube Dislike`;
+      acts.push(like, no);
+    }
+    if (yt && !live) {
+      const pick = el('label', 'wb-pick', 'Speed'), s = el('select');
+      for (const v of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]) { const o = el('option', '', v === 1 ? 'Normal' : `${v}×`); o.value = String(v); o.selected = v === player.pace(); s.append(o); }
+      s.addEventListener('change', () => player.speed(Number(s.value)));
+      pick.append(s);
+      acts.push(pick);
+    }
+    const copy = btn('Copy link', 'btn btn-sm', async () => { try { await navigator.clipboard.writeText(linkOf(now)); copy.textContent = 'Copied'; } catch { copy.textContent = 'Couldn’t copy'; } setTimeout(() => { copy.textContent = 'Copy link'; }, 1800); });
+    acts.push(copy);
+    if (['yt', 'tw'].includes(now.kind)) { const c = btn(yt ? 'Clip on YouTube' : 'Clip', 'btn btn-sm', () => clip(c)); c.title = yt ? 'YouTube makes clips only on its own page: this opens it here' : 'The last 90 seconds; you trim and publish it on Twitch'; if (yt || d.can_act !== undefined) acts.push(c); }
+    if (live) acts.push(btn('Open chat in Firefox', 'btn btn-sm', () => openOutside(yt ? `https://www.youtube.com/live_chat?is_popout=1&v=${now.id}` : `https://www.twitch.tv/popout/${now.id}/chat?popout=`)));
+    if (queue.length) acts.push(btn('Next', 'btn btn-sm', () => player.next()));
+    if (facts.ask && yt && !d.can_rate) acts.push(askLikes());
+    if (facts.ask && now.kind === 'tw' && !d.can_act) acts.push(askTwitch());
+    if (d.about) { const more = el('details', 'wb-more-about'); more.open = facts.open; more.append(el('summary', '', 'About this video'), el('p', '', d.about)); more.addEventListener('toggle', () => { facts.open = more.open; }); acts.push(more); }
+    const on = info.contains(document.activeElement) ? [...info.querySelectorAll('button, select, summary')].indexOf(document.activeElement) : -1;
+    info.replaceChildren(text, ...acts);
+    if (on >= 0) [...info.querySelectorAll('button, select, summary')][on]?.focus({ preventScroll: true });
+  }
+  /* A finished video has comments where a live one has its chat. */
+  async function readTalk(more) {
+    const of = talk.of, page = more ? talk.next : '';
+    if (talk.busy) return;
+    talk.busy = true;
+    try {
+      const d = await api(`/api/watch/comments?${new URLSearchParams({ id: of.slice(3), order: talk.order, page })}`);
+      if (talk.of === of) { const had = more ? talk.rows : []; talk.rows = [...had, ...d.comments.filter((c) => !had.some((h) => h.id === c.id))]; talk.next = d.next; talk.error = ''; }
+    } catch (e) { if (talk.of === of) { talk.rows ||= []; talk.error = e.message; } }
+    talk.busy = false;
+    if (gone) return;
+    if (talk.of === of) drawTalk(); else if (talk.of) readTalk();
+  }
+  function drawTalk() {
+    const y = sideChat.scrollTop, head = el('div', 'wb-line'), pick = el('label', 'wb-pick', 'Sort by'), s = el('select');
+    for (const [v, label] of [['', 'Top'], ['time', 'Newest']]) { const o = el('option', '', label); o.value = v; o.selected = v === talk.order; s.append(o); }
+    s.addEventListener('change', () => { talk.order = s.value; talk.rows = null; talk.next = ''; drawTalk(); readTalk(); });
+    pick.append(s);
+    head.append(pick);
+    const rows = (talk.rows || []).map((c) => {
+      const r = el('div', 'wb-said'), pic = el('span', 'wb-face', c.img ? '' : c.who.replace('@', '')[0] || '?'), name = el('b', '', c.who);
+      if (c.img) pic.append(picture(c.img));
+      name.append(el('span', '', ` ${when(c.at)}`));
+      const n = [c.likes ? `${many(c.likes)} ${c.likes === 1 ? 'like' : 'likes'}` : '', c.replies ? `${many(c.replies)} ${c.replies === 1 ? 'reply' : 'replies'}` : ''].filter(Boolean).join(' · ');
+      r.append(pic, name, el('p', '', c.text), ...(n ? [el('small', '', n)] : []));
+      return r;
+    });
+    sideChat.replaceChildren(head, ...rows, ...(talk.error ? [el('p', 'hs-sub err', talk.error)] : !talk.rows ? [el('p', 'hs-sub', 'Reading the comments…')] : rows.length ? [] : [el('p', 'hs-sub', 'No comments yet.')]),
+      ...(talk.next ? [btn('More comments', 'btn btn-sm', (e) => { e.currentTarget.disabled = true; readTalk(true); })] : []), btn('Write one on YouTube', 'btn btn-sm', () => openOutside(linkOf(shown))));
+    sideChat.scrollTop = y;
+  }
   function drawStage() {
     const playing = player.now(), now = playing && !mixed && platformOf(playing) === site ? playing : null;      // another platform's plays in the corner
     stage.hidden = !now || player.corner();
-    if (!now) { shown = null; chatOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
-    const chat = now.kind === 'tw', l = lists.get();
+    if (!now || now.kind !== 'tw' || keyOf(now) !== facts.of) { tw?.stop(); tw = null; }
+    if (!now) { shown = null; chatOf = infoOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
+    if (facts.of !== keyOf(now)) { Object.assign(facts, { of: keyOf(now), d: {}, error: '', ask: false, open: false }); setTimeout(readFacts); }
+    const live = isLive(now), notes = now.kind === 'yt' && !live, chat = live || notes;      // its chat, or its comments
     stage.classList.toggle('wide', wide);
     stage.style.setProperty('--wb-extra', `${player.extra()}px`);
     if (!same(shown, now)) player.slot(slot, scroll);
     shown = now;
-    const error = player.error(), text = el('div'), who = now.cid ? btn(now.who || 'Channel', 'home-link', () => (holoSite ? push({ view: 'talent', id: now.cid.split(':')[1], name: now.who }) : openChannel(now.cid, now.who))) : el('p', 'hs-sub', now.who);
-    text.append(el('strong', '', now.title), who);
-    text.firstChild.title = now.title;
-    if (error) text.append(el('p', 'hs-sub err', error));
-    const what = chat && sideTab === 'chat' ? 'chat' : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
+    const what = chat && sideTab === 'chat' ? (notes ? 'comments' : 'chat') : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
     player.side({ what, open: !wide, toggle: fold });
-    const on = document.activeElement?.closest?.('.wb-info') && document.activeElement.textContent, queue = mineOf('queue');
-    info.replaceChildren(text, ...(chat ? [btn('Open chat in Firefox', 'btn btn-sm', () => openOutside(`https://www.twitch.tv/popout/${now.id}/chat?popout=`))] : []), ...(queue.length ? [btn('Next', 'btn btn-sm', () => player.next())] : []));
-    if (on) [...info.querySelectorAll('.btn')].find((x) => x.textContent === on)?.focus({ preventScroll: true });
-    // the side: Twitch's own chat, who else is live, what's next
-    const choices = [...(chat ? [['chat', 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
+    const queue = mineOf('queue');
+    drawInfo(now, queue);
+    tw?.draw();
+    // the side: the site's own chat or the comments, who else is live, what's next
+    const choices = [...(chat ? [['chat', notes ? 'Comments' : 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
     sideHead.replaceChildren(...choices.map(([id, label]) => { const b = btn(label, '', () => { sideTab = id; saveSide(); drawStage(); }); b.setAttribute('aria-pressed', String(id === at)); return b; }));
     sideHead.setAttribute('role', 'group');
     sideHead.setAttribute('aria-label', 'Beside the player');
@@ -870,12 +1034,17 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     sideWith.hidden = at !== 'together';
     if (at === 'together' && !withOff) withOff = mountTogether(sideWith);
     if (!chat) { chatOf = ''; sideChat.replaceChildren(); }
-    else if (at === 'chat' && !wide && chatOf !== now.id) {
-      chatOf = now.id;
-      const f = el('iframe', 'wb-chat'), dark = getComputedStyle(document.documentElement).colorScheme.includes('dark') || document.documentElement.dataset.mode === 'dark';
-      f.src = `https://www.twitch.tv/embed/${now.id}/chat?parent=${encodeURIComponent(location.hostname)}${dark ? '&darkpopout' : ''}`;
-      f.title = `${now.who} chat on Twitch`;
-      sideChat.replaceChildren(f);
+    else if (at === 'chat' && !wide && chatOf !== `${live}:${keyOf(now)}`) {
+      if (notes && facts.d.comments === undefined) sideChat.replaceChildren(el('p', 'hs-sub', facts.error || 'Reading the comments…'));
+      else if (notes && !facts.d.comments) sideChat.replaceChildren(el('p', 'hs-sub', 'Comments need one more permission from YouTube.'), btn('Allow likes and comments', 'btn btn-sm', () => { facts.ask = true; drawStage(); }));
+      else {
+        chatOf = `${live}:${keyOf(now)}`;
+        if (notes) { Object.assign(talk, { of: keyOf(now), rows: null, next: '', error: '' }); drawTalk(); readTalk(); } else {
+          const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark') || document.documentElement.dataset.mode === 'dark', host = encodeURIComponent(location.hostname);
+          talk.of = '';
+          if (now.kind === 'tw') twitchChat(now, dark, host); else { tw?.stop(); tw = null; sideChat.replaceChildren(frameOf(`https://www.youtube.com/live_chat?v=${now.id}&embed_domain=${host}${dark ? '&dark_theme=1' : ''}`, now)); }
+        }
+      }
     }
     const rows = at === 'next' ? queue.map(fromKept) : liveHere();
     const y = sideList.scrollTop;
@@ -913,6 +1082,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     scroll.scrollTop = 0;                                   // the next page starts at its top
     off();
     if (withOff) withOff();
+    tw?.stop();
     panel.stop();
     t.stop();
     player.side(null);
@@ -926,4 +1096,6 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   load();
   if (holoSite) api('/api/holodex').then((d) => { setup = d; turn += 1; draw(); }).catch(() => {});
   t.every(120000, load);
+  t.every(60000, readFacts);
+  t.every(1000, tick);
 }

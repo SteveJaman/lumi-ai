@@ -18,19 +18,21 @@ const CSS = `
 .mp[hidden], .mp-dim[hidden] { display:none; }
 .mp iframe { display:block; order:2; flex:1; width:100%; min-height:0; border:0; }
 .mp .subs { order:3; flex:none; height:var(--mp-subs); } .mp.above .subs { order:1; } .mp .subs[hidden] { display:none; }
-.mp-bar { order:4; flex:none; display:flex; align-items:center; gap:2px; height:48px; box-sizing:border-box; padding:0 6px; }
+.mp-bar { order:5; flex:none; display:flex; align-items:center; gap:2px; height:48px; box-sizing:border-box; padding:0 6px; }
 .mp-bar button { flex:none; display:inline-grid; grid-auto-flow:column; place-items:center; gap:7px; min-width:40px; height:40px; padding:0 9px; border:0; border-radius:9px; background:none; color:#fff; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
 .mp-bar button[hidden], .mp-bar [hidden] { display:none; }
 .mp-bar button:hover { background:rgba(255,255,255,.14); } .mp-bar button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 .mp-bar button[aria-pressed=true] { background:rgba(255,255,255,.92); color:#07090d; }
 .mp-bar svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
 .mp-bar input[type=range] { flex:none; width:84px; accent-color:#fff; cursor:pointer; }
-.mp-bar .mp-name { justify-content:start; grid-template-columns:auto minmax(0, 1fr); min-width:0 !important; flex:1 1 auto !important; overflow:hidden; } .mp-name span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; text-align:left; }
+.mp-bar .mp-name { justify-content:start; grid-template-columns:max-content minmax(0, 1fr); min-width:0 !important; flex:1 1 auto !important; overflow:hidden; } .mp-name span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; text-align:left; }
 .mp-bar .mp-name .mp-site { overflow:visible; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.16); font-size:12px; font-weight:650; }
-.mp-lang { max-width:190px; } .mp-lang span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
-.mp-gap { flex:1; }
+.mp-bar .mp-lang { flex:0 1 auto; max-width:190px; grid-template-columns:auto minmax(0, auto); overflow:hidden; } .mp-lang span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+.mp-gap { flex:1; } .mp-seek { order:4; flex:none; box-sizing:border-box; width:calc(100% - 24px); height:18px; margin:0 12px; accent-color:#fff; cursor:pointer; } .mp-seek[hidden] { display:none; } .mp-seek:focus-visible { outline:2px solid #fff; outline-offset:-1px; border-radius:6px; }
+.mp-time { flex:none; padding:0 6px; font-size:13px; font-variant-numeric:tabular-nums; } .mp-time:empty { display:none; }
+.mp-bar .mp-live svg { width:10px; height:10px; } .mp-bar .mp-live[aria-pressed=true] { background:none; color:#fff; } .mp-bar .mp-live[aria-pressed=true] svg { color:#ff4e45; }
 .mp.mini { box-sizing:content-box; right:64px; bottom:16px; width:var(--mp-w); height:calc(var(--mp-h) + 48px + var(--mp-subs)); border:1px solid rgba(255,255,255,.22); box-shadow:0 10px 34px rgba(0,0,0,.45); }
-.mp:not(.mini) .mp-name, .mp:not(.mini) .mp-back { display:none; } .mp.mini :is(.mp-play, .mp-mute, .mp-vol, .mp-lang, .mp-gap, .mp-chat, .mp-save, .mp-out, .mp-theater, .mp-cinema, .mp-mini, .mp-full) { display:none; }
+.mp:not(.mini) .mp-name, .mp:not(.mini) .mp-back { display:none; } .mp.mini :is(.mp-play, .mp-mute, .mp-vol, .mp-lang, .mp-gap, .mp-seek, .mp-time, .mp-live, .mp-chat, .mp-save, .mp-out, .mp-theater, .mp-cinema, .mp-mini, .mp-full) { display:none; }
 .mp.mini .subs { --subs-size:calc(var(--subs-base) * .8) !important; padding:6px 10px; }
 .mp.cinema, .mp:fullscreen { z-index:1200; } .mp:fullscreen { inset:0 !important; width:auto !important; height:auto !important; border-radius:0; }
 .mp:is(.cinema, .theater, :fullscreen) .subs { --subs-size:calc(var(--subs-base) * 1.3) !important; }
@@ -50,6 +52,7 @@ body.nav-open .mp { visibility:hidden; } body:is(.mp-theater, .mp-cinema) .notic
 }
 `;
 const ICON = {
+  live: '<circle cx="12" cy="12" r="9" fill="currentColor"/>',
   play: '<path d="M8 5.5l10.5 6.5L8 18.5z"/>', pause: '<path d="M8.5 6v12M15.5 6v12"/>',
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/>', muted: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>',
   subs: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h5M15 11h2M7 15h2M12 15h5"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -109,6 +112,8 @@ const phone = () => innerWidth <= 760;
 /* Twitch wants 400 by 300 at least, YouTube 200 by 200. */
 const small = () => (siteOf(now) === 'youtube' ? (phone() ? [innerWidth - 16, Math.max(200, Math.round((innerWidth - 16) * 9 / 16))] : [360, 203]) : [400, 300]);
 export const BAR = 48;
+const SEEK = 18;                                           // the line above the buttons, where a video can be moved
+const bars = (at) => BAR + (at !== 'mini' && canSeek() ? SEEK : 0);
 const full = () => !!document.fullscreenElement && document.fullscreenElement === box;
 /** Where it is now: standard, theater, cinema, mini or full. Scrolled out of sight on its page, it goes on in the corner. */
 const size = () => (phone() ? 'standard' : view);
@@ -138,7 +143,7 @@ function place() {
   box.style.clipPath = '';
   const to = (l, t, w, h) => Object.assign(box.style, { left: l, top: t, width: w, height: h });
   if (at === 'cinema') {
-    const h = Math.min(innerHeight * 0.96 - BAR - extra, innerWidth * 0.94 * 9 / 16), w = h * 16 / 9, all = h + BAR + extra;
+    const h = Math.min(innerHeight * 0.96 - bars(at) - extra, innerWidth * 0.94 * 9 / 16), w = h * 16 / 9, all = h + bars(at) + extra;
     to(`${Math.round((innerWidth - w) / 2)}px`, `${Math.round((innerHeight - all) / 2)}px`, `${Math.round(w)}px`, `${Math.round(all)}px`);
   } else if (at === 'mini') {
     const [w, h] = small();
@@ -181,6 +186,8 @@ function drawBar() {
   ui.name.querySelector('.mp-site').textContent = NAME[platformOf(now)];
   b('name', `Back to the ${NAME[platformOf(now)]} page: ${now.title || now.id}`);
   b('back', 'Bigger', 'I'); b('stop', 'Stop');
+  ui.live.querySelector('span').textContent = 'Live'; b('live', 'Go to live');
+  drawTime();
 }
 function drawSubs() {
   if (!box) return;
@@ -188,6 +195,23 @@ function drawSubs() {
   drawBar();
   const key = `${subs.isOn()}${subs.shows()}${subs.tall()}${subs.look().place}${subs.look().size}`;
   if (key !== had) { had = key; place(); if (now) tell(); }
+}
+const canSeek = () => now?.kind === 'yt' && state.to > state.from && state.seek !== false;
+const clockOf = (s) => { const v = Math.max(0, Math.floor(s)), h = Math.floor(v / 3600), m = Math.floor(v / 60) % 60, x = String(v % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+/* YouTube says how far back a video or a live stream goes. Twitch's own controls, in its picture, do this for past broadcasts. */
+let hadSeek = false;
+function drawTime() {
+  const on = canSeek(), live = !!now?.live, at = state.drag ?? state.pos ?? 0, late = (state.to || 0) - at;
+  ui.seek.hidden = ui.time.hidden = !on;
+  ui.live.hidden = !on || !live;
+  if (on !== hadSeek) { hadSeek = on; place(); tell(); }      // the page keeps room for one line more
+  if (!on) return;
+  ui.seek.min = Math.floor(state.from); ui.seek.max = Math.ceil(state.to);
+  if (state.drag == null) ui.seek.value = at;
+  const text = live ? (late < 20 ? '' : `-${clockOf(late)}`) : `${clockOf(at)} / ${clockOf(state.to)}`;
+  if (ui.time.textContent !== text) ui.time.textContent = text;
+  ui.seek.setAttribute('aria-valuetext', live ? (late < 20 ? 'Live' : `${clockOf(late)} behind live`) : `${clockOf(at)} of ${clockOf(state.to)}`);
+  ui.live.setAttribute('aria-pressed', String(late < 20));
 }
 const say = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 'lumi', channel: 'widget' }), YT);
 function onMessage(e) {
@@ -199,6 +223,8 @@ function onMessage(e) {
   const i = d.info;
   if (!i || typeof i !== 'object') return;
   if (Number.isFinite(i.currentTime)) state.pos = i.currentTime;
+  const p = i.progressState;                                  // how far back it goes, live too
+  if (p && Number.isFinite(p.seekableEnd)) Object.assign(state, { from: p.seekableStart || 0, to: p.seekableEnd, seek: p.allowSeeking !== false, head: !!p.isAtLiveHead });
   if (i.duration > 0 && !now.live) now.secs = Math.round(i.duration);
   if (Number.isFinite(i.volume)) volume = i.volume;
   if (typeof i.muted === 'boolean') state.muted = i.muted;
@@ -209,7 +235,7 @@ function onMessage(e) {
 /* Continue watching: only while you keep it on. */
 function note() {
   if (!now || !mine.history || state.error || !api) return;
-  lists.change('seen', { item: keep(now), pos: Math.round(state.pos || 0) }).catch(() => {});
+  lists.change('seen', { item: keep(now), pos: now.live ? 0 : Math.round(state.pos || 0) }).catch(() => {});
 }
 function next() {
   const n = mine.queue.find((x) => now && platformOf(x) === platformOf(now)) || mine.queue[0];
@@ -224,7 +250,7 @@ function onKey(e) {
   if (at === 'mini' && !box.contains(t)) return;                // on another page the letters are that page's
   const yt = now.kind === 'yt', step = { j: -10, l: 10 }[e.key.toLowerCase()];
   const fn = { k: yt && player.toggle, m: yt && player.mute, c: () => player.subtitles(!subs.isOn()), t: () => player.view('theater'), d: () => player.view('cinema'), i: () => player.mini(at !== 'mini'), f: () => player.full(), h: state.chat && state.chat.toggle,
-    ...(yt && step && !now.live ? { [e.key.toLowerCase()]: () => { state.pos = Math.max(0, (state.pos || 0) + step); say('seekTo', [state.pos, true]); } } : {}) }[e.key.toLowerCase()];
+    ...(yt && step && canSeek() ? { [e.key.toLowerCase()]: () => player.seek((state.pos || 0) + step) } : {}) }[e.key.toLowerCase()];
   if (fn) { e.preventDefault(); fn(); }
 }
 function make() {
@@ -247,6 +273,12 @@ function make() {
   };
   const gap = document.createElement('span'), site = document.createElement('span'), vol = ui.vol = document.createElement('input');
   gap.className = 'mp-gap';
+  const seek = ui.seek = document.createElement('input'), time = ui.time = document.createElement('span');
+  Object.assign(seek, { type: 'range', step: 1, className: 'mp-seek' });
+  seek.setAttribute('aria-label', 'Position');
+  seek.addEventListener('input', () => { state.drag = Number(seek.value); drawTime(); });
+  seek.addEventListener('change', () => { const to = Number(seek.value); state.drag = null; player.seek(to); });
+  time.className = 'mp-time';
   Object.assign(vol, { type: 'range', min: 0, max: 100, className: 'mp-vol' });
   vol.setAttribute('aria-label', 'Volume');
   vol.addEventListener('input', () => player.volume(Number(vol.value)));
@@ -254,7 +286,7 @@ function make() {
   bar.append(
     button('name', 'back', () => navigate(platformOf(now)), true),
     button('play', 'pause', () => player.toggle()), button('mute', 'sound', () => player.mute()), vol,
-    button('subs', 'subs', () => player.subtitles(!subs.isOn())), button('lang', 'gear', () => subs.settings(ui.lang), true), gap,
+    button('subs', 'subs', () => player.subtitles(!subs.isOn())), button('lang', 'gear', () => subs.settings(ui.lang), true), gap, time, button('live', 'live', () => player.seek(state.to), true),
     button('chat', 'chat', () => state.chat?.toggle()), button('save', 'save', () => setKept('save', now, !kept('saved', now)).catch(() => {})),
     button('out', 'out', () => openOutside(linkOf(now))),
     button('theater', 'theater', () => player.view('theater')), button('cinema', 'cinema', () => player.view('cinema')),
@@ -269,7 +301,7 @@ function make() {
   text = document.createElement('div');
   text.className = 'subs';
   text.setAttribute('aria-live', 'polite');
-  box.append(text, bar);
+  box.append(text, seek, bar);
   subs.on(drawSubs);
   addEventListener('keydown', onKey);
   document.addEventListener('fullscreenchange', () => { place(); drawBar(); tell(); });
@@ -318,15 +350,19 @@ export const player = {
     if (full()) document.exitFullscreen(); else box.requestFullscreen?.().catch(() => {});
   },
   toggle() { if (now?.kind !== 'yt') return; say(state.play === 2 ? 'playVideo' : 'pauseVideo'); state.play = state.play === 2 ? 1 : 2; drawBar(); },
+  /** YouTube's own speeds; a new video starts at the usual one. */
+  speed(v) { if (now?.kind !== 'yt') return; say('setPlaybackRate', [v]); state.speed = v; },
+  pace: () => state.speed || 1,
   mute() { if (now?.kind !== 'yt') return; say(state.muted ? 'unMute' : 'mute'); state.muted = !state.muted; drawBar(); },
   volume(v) { volume = v; if (state.muted && v) { say('unMute'); state.muted = false; } say('setVolume', [v]); drawBar(); },
   position: () => state.pos || 0,
+  seek(v) { if (!canSeek()) return; state.pos = Math.max(state.from, Math.min(state.to, v)); say('seekTo', [state.pos, true]); drawBar(); },
   /** What played last ran to its end. */
   ended: () => (now ? !!state.ended : over),
   /** What the page has beside the player: { what, open, toggle } or null. */
   side(x) { state.chat = x; drawBar(); },
   /** The room under or above the picture that the page keeps free. */
-  extra: () => BAR + (subs.shows() ? subs.tall(MORE[mini || !slot ? 'mini' : full() ? 'full' : size()] || 1) : 0),
+  extra() { const at = mini || !slot ? 'mini' : full() ? 'full' : size(); return bars(at) + (subs.shows() ? subs.tall(MORE[at] || 1) : 0); },
   /** fn runs when what plays, or your lists, change; returns how to stop that. */
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   open(item, at = 0) {
