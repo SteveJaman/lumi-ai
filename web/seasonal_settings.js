@@ -127,9 +127,11 @@ export function buildSeasonalCard() {
 
     const cal = el('fieldset', 'season-set');
     cal.append(el('legend', 'settings-label', 'Dates'));
+    // Home once had a button that put a season aside for one year: it shows as off here, and ticking it brings it back.
+    const out = seasonal.outlook(draft), aside = out && out.now.source === 'usual' && out.now.event ? out.now.event.id : '';
     for (const t of ready) {
       const row = el('div', 'season-range');
-      row.append(check(`${t.title} in the calendar`, !draft.excludedIds.includes(t.id),
+      row.append(check(`${t.title} in the calendar`, !draft.excludedIds.includes(t.id) && t.id !== aside,
         (v) => set({ excludedIds: v ? draft.excludedIds.filter((x) => x !== t.id) : [...draft.excludedIds, t.id], ...(v ? { suppressed: '' } : {}) })));
       if (Array.isArray(t.window)) {
         const w = draft.ranges[t.id] || t.window;

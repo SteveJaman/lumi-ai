@@ -3040,7 +3040,7 @@ async function renderDashboard(main) {
           <button class="btn dashboard-chat" type="button" id="dash-chat">Open chat</button>
           <button class="btn" type="button" id="dash-task">New task</button>
           <button class="btn" type="button" id="dash-office">Office</button>
-        <div class="dash-tools"><button class="btn btn-sm" type="button" id="dash-art" hidden></button><button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button></div>
+        <div class="dash-tools"><button class="btn btn-sm" type="button" id="dash-refresh">Refresh</button></div>
         </div>
       </div>
       <div class="page-scroll" id="dash-scroll">
@@ -3064,7 +3064,7 @@ async function renderDashboard(main) {
   }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));
   if (_stopSeason) _stopSeason();          // the Refresh button re-renders without a teardown
-  const stopSeason = shell.holidayButton($('#dash-art'), () => shell.setHomeArt(main.querySelector('.dashboard-page > .page-header'), state.status?.chat_mode));
+  const stopSeason = seasonal.on(() => shell.setHomeArt(main.querySelector('.dashboard-page > .page-header'), state.status?.chat_mode));
   _stopSeason = stopSeason;
   drawCast();
   // Home's cards (web/home_summary.js); #dash-cast and #dash-activity move into them

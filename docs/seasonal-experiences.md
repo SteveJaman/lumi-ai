@@ -26,8 +26,8 @@ Messages, colours of buttons and states, layout, your theme, and your own charac
 - Regions and a birthday can be set already, but nothing with art uses them yet, and the page says so. A birthday is a month
   and a day, and stays in this browser. February 29 counts as February 28 in other years.
 
-On Home, **Usual art** puts this year's occurrence aside and **Holiday art** brings it back. If you had turned the holiday
-art off before this update, Christmas stays off until you press **Holiday art** or turn it on in Settings.
+The switches are all here; Home has none of its own. If you had turned the holiday art off before this update, Christmas stays off
+until you tick **Christmas in the calendar**.
 
 Settings are kept in this browser for each person who signs in (`localStorage`, `lumi-seasonal:v1:<name>`). Another browser or
 your phone has its own.

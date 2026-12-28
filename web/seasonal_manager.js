@@ -201,19 +201,7 @@ export function chibi(mode) {
   return who === 'lumi' ? art('lumiChibi') : who === 'shadow' ? art('luxChibi') : '';
 }
 
-// ── Home's button, previews, greetings ───────────────────────────
-/** Home's shortcut: { hidden, on } while an event is on today (or one you turned off would be). */
-export function shortcut() {
-  if (!M.data || !M.prefs.enabled || M.preview) return { hidden: true, on: false };
-  const today = S.eventOn(M.day, M.prefs, M.data, { ignoreExcluded: true });
-  return { hidden: !today && !(M.prefs.mode === 'manual' && current().id !== 'default'), on: current().id !== 'default', key: today && today.key, id: today && today.id };
-}
-/** Usual art for this occurrence only, or the seasonal art back (which also lifts an opt-out). */
-export function toggleUsual() {
-  const s = shortcut();
-  if (s.on) return save({ mode: 'auto', suppressed: s.key || '', ...(s.key ? {} : { manualId: 'default' }) });
-  return save({ mode: 'auto', suppressed: '', excludedIds: M.prefs.excludedIds.filter((x) => x !== s.id) });
-}
+// ── previews, greetings ─────────────────────────────────────────
 /** Look at a season without saving anything; null ends it. */
 export function preview(id) { M.preview = id || null; refresh(); }
 export const previewing = () => M.preview;
