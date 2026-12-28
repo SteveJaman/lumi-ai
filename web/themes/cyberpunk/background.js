@@ -3,6 +3,8 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
   const P = palette;
   const small = surface === 'island';
   let W = 1, H = 1, layers = [], cars = [], drops = [], sky = null;
+  const day = () => surface !== 'island' && document.documentElement.dataset.theme === 'light';
+  let light = false;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function skyline(depth) {
@@ -45,7 +47,9 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
     const fx = w / W, fy = h / H;
     W = w; H = h;
     sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#08010F'); sky.addColorStop(0.6, '#1B0730'); sky.addColorStop(1, '#4A0D4F');
+    light = day();
+    const c = light ? ['#CFEFFF', '#EFE2FF', '#FFD3EA'] : ['#08010F', '#1B0730', '#4A0D4F'];
+    sky.addColorStop(0, c[0]); sky.addColorStop(0.6, c[1]); sky.addColorStop(1, c[2]);
     if (!layers.length) {
       build();
       cars = Array.from({ length: small ? 3 : (options.cars || 8) }, car);
@@ -64,13 +68,13 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
     resize,
     destroy() { clearTimeout(settle); },
     frame(t, dt, w, h) {
-      if (w !== W || h !== H || !sky) resize(w, h);
+      if (w !== W || h !== H || !sky || day() !== light) resize(w, h);
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.scale(W / bw, H / bh);                       // the skyline was built at bw x bh
       const H0 = H; H = bh;
       layers.forEach((bs, li) => {
-        const fill = li === 0 ? '#1D0B33' : '#0C0317';
+        const fill = li === 0 ? (light ? '#DCCBF3' : '#1D0B33') : (light ? '#C3ABE4' : '#0C0317');
         for (const b of bs) {
           ctx.fillStyle = fill;
           ctx.fillRect(b.x, H - b.h, b.w, b.h);
@@ -89,7 +93,7 @@ LumiThemes.registerBackground('cyberpunk', (canvas, ctx, { palette, options, sur
       });
       H = H0;
       ctx.restore();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
       for (const c of cars) {
         c.x += c.v * dt;
         if ((c.v > 0 && c.x > W + 80) || (c.v < 0 && c.x < -80)) Object.assign(c, car());

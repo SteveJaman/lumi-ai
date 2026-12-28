@@ -49,6 +49,36 @@ html[data-lumi-theme="pixel"][data-surface="web"] {
   --scene-phone: 533px auto; --scene-phone-at: 62% 0;          /* sizes that keep its 5 px squares square */
 }
 
+/* Dark: the handheld with its light off. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="pixel"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141D0E;
+  --bg-elev: #1F2C16;
+  --bg-inset: #283820;
+  --bg-hover: #33472A;
+  --border: #46603A;
+  --border-hi: #7C9A5C;
+  --text: #DCE8B8;
+  --text-dim: #C6D5A0;
+  --text-mute: #A8BA83;
+  --accent: #B7D07A;
+  --accent-hi: #D3E79E;
+  --accent-bg: rgba(183, 208, 122, .16);
+  --on-accent: #141D0E;
+  --live: #F08A6A;
+  --accent-2: #D3E79E;
+  --accent-2-hi: #D3E79E;
+  --accent-2-bg: rgba(183, 208, 122, .16);
+  --ink: #7C9A5C; --ds-overlay: 8px 8px 0 rgba(0, 0, 0, .6);
+  --ds-pattern: linear-gradient(rgba(0, 0, 0, .18) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 0, .18) 1px, transparent 1px);
+  --card-bg: #1F2C16; --card-shadow: 5px 5px 0 rgba(0, 0, 0, .5);
+  --side-bg: #1A2612; --side-edge: #7C9A5C;
+  --tab-bg: #1A2612; --tab-edge: #7C9A5C; --tab-on-bg: #B7D07A; --tab-on-edge: #B7D07A; --tab-on-ink: #141D0E;
+  --panel-bg: #1F2C16; --panel-shadow: 5px 5px 0 rgba(0, 0, 0, .5);
+  --hero-base: #4C6334; --hero-ink: #E3EBC6; --hero-sub: #C6D5A0;
+  --lumi-msg: #1F2C16; --lumi-msg-user: #3A4F2A;
+}
+
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .section-strip-item, .settings-nav-item),
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] .btn { font-family: var(--font-display) !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .settings-nav-item) { letter-spacing: -.04em; }
@@ -60,6 +90,13 @@ html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .page-head
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.system .msg-bubble { box-shadow: none !important; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; }
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell img { image-rendering: pixelated; }
+
+/* Motion: a little bird flaps across the banner, whole pixels at a time (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="pixel"][data-surface="web"] {
+  --fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='32' shape-rendering='crispEdges'%3E%3Cpath d='M12 0h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 0h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M12 4h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 4h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M20 4h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M12 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 8h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M20 8h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M24 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M32 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M36 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M0 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M12 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M20 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M24 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M28 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M32 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M36 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M40 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M0 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M4 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M8 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M12 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M20 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M24 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M28 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M32 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M36 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M40 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M4 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M8 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M12 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M16 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M20 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M24 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M28 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M32 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M36 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M8 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M12 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M16 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M20 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M24 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M28 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M76 4h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M80 4h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M72 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M76 8h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M80 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M84 8h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M44 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M56 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M60 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M64 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M68 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M72 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M76 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M80 12h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M84 12h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M44 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M48 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M52 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M56 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M60 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M64 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M68 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M72 16h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M76 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M80 16h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M48 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M52 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M56 20h4v4h-4z' fill='%238FA35C'/%3E%3Cpath d='M60 20h4v4h-4z' fill='%238FA35C'/%3E%3Cpath d='M64 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M68 20h4v4h-4z' fill='%23E3EBC6'/%3E%3Cpath d='M72 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M76 20h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M52 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M56 24h4v4h-4z' fill='%238FA35C'/%3E%3Cpath d='M60 24h4v4h-4z' fill='%238FA35C'/%3E%3Cpath d='M64 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M68 24h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M56 28h4v4h-4z' fill='%231B2614'/%3E%3Cpath d='M60 28h4v4h-4z' fill='%231B2614'/%3E%3C/svg%3E") 0 0 / 88px 32px no-repeat; --fx-at: 4px auto auto -48px; --fx-w: 44px; --fx-h: 32px; --fx-move: fx-fly 22s steps(260) infinite, fx-flap .56s steps(2) infinite;
+}
+@keyframes fx-fly { to { transform: translateX(calc(100vw + 60px)); } }
+@keyframes fx-flap { to { background-position: -88px 0; } }
 
 /* Signature: solid ink outlines with a hard shadow, and a cursor beside the page you are on. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell {

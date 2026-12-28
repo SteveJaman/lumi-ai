@@ -49,6 +49,37 @@ html[data-lumi-theme="arena"][data-surface="web"] {
   --scene-phone: 130% auto; --scene-phone-at: 50% 0;
 }
 
+/* Light: match day, floodlit white and red. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="arena"][data-surface="web"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F3F0F2;
+  --bg-elev: #FFFFFF;
+  --bg-inset: #EAE4E8;
+  --bg-hover: #E0D7DD;
+  --border: #DCCDD4;
+  --border-hi: #B495A2;
+  --text: #1B1118;
+  --text-dim: #42323B;
+  --text-mute: #604B56;
+  --accent: #C50F3A;
+  --accent-hi: #970A2B;
+  --accent-bg: rgba(197, 15, 58, .1);
+  --on-accent: #FFFFFF;
+  --live: #C50F3A;
+  --accent-2: #970A2B;
+  --accent-2-hi: #970A2B;
+  --accent-2-bg: rgba(197, 15, 58, .1);
+  --ds-glow: 0 0 14px rgba(197, 15, 58, .25); --ds-overlay: 0 0 0 1px #DDB5C1, 0 18px 40px rgba(60, 10, 30, .28);
+  --ds-pattern: repeating-linear-gradient(-55deg, rgba(197, 15, 58, .045) 0 2px, transparent 2px 14px);
+  --card-bg: var(--cut), linear-gradient(180deg, #FFFFFF, #FAF5F7); --card-edge: #DDB5C1;
+  --side-bg: linear-gradient(180deg, #FFFFFF, #F3F0F2 60%); --side-foot: #ECE6EA;
+  --nav-on-bg: linear-gradient(90deg, var(--accent), #8F0C2C);
+  --tab-bg: #E6DEE3; --tab-on-ink: #FFFFFF; --panel-bg: var(--cut), #FFFFFF; --panel-edge: #DDB5C1;
+  --hero-base: #E0607F; --hero-ink: #1B1118; --hero-sub: #42323B; --art-filter: grayscale(1) sepia(1) hue-rotate(300deg) saturate(3) brightness(1.05);
+  --hero-shade: linear-gradient(100deg, rgba(243, 240, 242, .97) 0 24%, rgba(243, 240, 242, .66) 46%, transparent 64%);
+  --lumi-msg: #FFFFFF; --lumi-msg-user: #F6D5DD;
+}
+
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .section-strip-item { clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .section-strip-item,
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .nav-item,
@@ -57,6 +88,12 @@ html[data-lumi-theme="arena"][data-ds][data-surface="web"] .btn-primary { text-t
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .brand-name { text-transform: uppercase !important; }
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: inset -3px 0 0 var(--accent) !important; }
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 0; clip-path: polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%); }
+
+/* Motion: a slash of red light cuts across the banner every few seconds (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="arena"][data-surface="web"] {
+  --fx: linear-gradient(90deg, transparent, rgba(255, 46, 91, .38) 62%, rgba(255, 225, 232, .75) 64%, transparent 66%); --fx-at: 0 auto 0 -34%; --fx-w: 26%; --fx-move: fx-slash 8s cubic-bezier(.6, 0, .2, 1) infinite;
+}
+@keyframes fx-slash { 0%, 30% { transform: translateX(0) skewX(-24deg); } 48%, 100% { transform: translateX(540%) skewX(-24deg); } }
 
 /* Signature: cut corners lit red, slanted tabs and capitals. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="arena"][data-ds][data-surface="web"] #app-shell {

@@ -93,6 +93,26 @@ def test_sakura_has_the_requested_effects():
     assert json.load(open(os.path.join(THEMES, "sakura", "theme.json"), encoding="utf-8"))["cursor"] == "sparkle"
 
 
+def test_every_theme_has_light_dark_and_its_own_motion():
+    motions = set()
+    for tid in theme_ids():
+        with open(os.path.join(THEMES, tid, "theme.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        with open(os.path.join(THEMES, tid, "style.css"), encoding="utf-8") as f:
+            css = f.read()
+        assert "mode" not in m and m.get("defaultMode") in (None, "light", "dark"), tid          # nobody is stuck in one mode
+        other = {"light": "dark", "dark": "light"}.get(m.get("defaultMode"), "dark")
+        assert f'html[data-lumi-theme="{tid}"][data-surface="web"][data-theme="{other}"]' in css, tid
+        assert "color-scheme: light" in css and "color-scheme: dark" in css, tid
+        motions.add(re.search(r"--fx-move: (fx-[a-z]+)", css).group(1))
+        for name, body in re.findall(r"@keyframes (fx-[a-z]+) \{((?:[^{}]*\{[^{}]*\})*)", css):
+            props = set(re.findall(r"([a-z-]+):", body))
+            assert props <= {"transform", "opacity", "background-position"}, (tid, name, props)    # never the layout
+    assert len(motions) == len(theme_ids())
+    with open(os.path.join(THEMES, "shell.css"), encoding="utf-8") as f:
+        assert re.search(r"prefers-reduced-motion: reduce\) \{[^{}]*has-banner::after \{ display: none", f.read())
+
+
 def test_christmas_snows_in_light_and_dark():
     m = json.load(open(os.path.join(THEMES, "christmas", "theme.json"), encoding="utf-8"))
     assert "mode" not in m and m["background"]["options"]["snow"] is True      # the light/dark button stays

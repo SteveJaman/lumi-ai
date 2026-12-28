@@ -83,14 +83,17 @@ function initTheme() {
 
   const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
   mq?.addEventListener?.('change', (e) => {
-    if (!savedTheme()) applyTheme(e.matches ? 'dark' : 'light');
+    if (!savedTheme() && !window.LumiThemes?.manifest()?.defaultMode) applyTheme(e.matches ? 'dark' : 'light');
   });
+  // another theme can bring another mode: keep the button right
+  window.addEventListener('lumi-theme', () => applyTheme(document.documentElement.getAttribute('data-theme')));
 }
 
 function applyTheme(theme, { persist = false } = {}) {
   document.documentElement.setAttribute('data-theme', theme);
   if (persist) {
-    try { localStorage.setItem('lumi-theme', theme); } catch {}
+    if (window.LumiThemes?.saveMode) window.LumiThemes.saveMode(theme);
+    else try { localStorage.setItem('lumi-theme', theme); } catch {}
   }
   // Mood accents are tuned per theme; re-derive for the new one.
   if (_currentMood) setAccentForMood(_currentMood);

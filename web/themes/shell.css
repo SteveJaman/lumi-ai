@@ -12,6 +12,7 @@
             --hero-track --hero-btn --hero-btn-ink --hero-cta --hero-cta-ink   --art-filter (scenes on tiles)
    scenes   --page-art --page-art-on (painted sky and its strength) --home-scene (Home with both sisters) --scene-at
             --scene-w (its width) --scene-size --scene-ground --scene-blend --scene-shade --scene-cuts --scene-phone --scene-phone-at --scene-phone-side
+   motion   --fx (what moves over the banner) --fx-move (its animation) --fx-at --fx-w --fx-h --fx-on --fx-origin   --page-art-tint (darkens a light sky)
    ground   --sky (how strong the animated background is) --lumi-veil --lumi-veil-chat
    No theme is named in this file. */
 
@@ -70,7 +71,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] body { background-color: var(
 /* a theme's painted sky behind everything, under its moving layer */
 html[data-lumi-theme][data-ds][data-surface="web"] body::before {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: var(--page-art, none) 50% 50% / cover no-repeat; opacity: var(--page-art-on, 1);
+  background: var(--page-art-tint, transparent) var(--page-art, none) 50% 50% / cover no-repeat; background-blend-mode: multiply; opacity: var(--page-art-on, 1);
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #lumi-bg { opacity: var(--sky) !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .main { background: var(--lumi-veil) !important; }
@@ -164,6 +165,13 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-b
   -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent); mask-image: linear-gradient(to bottom, #000 84%, transparent);
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::before { background: var(--hero-shade) !important; }
+/* a theme's moving touch: over the art, behind the words. Only transform and opacity move, so nothing is laid out again */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: var(--fx-at, 0); width: var(--fx-w, auto); height: var(--fx-h, auto);
+  background: var(--fx, none); opacity: var(--fx-on, 1); transform-origin: var(--fx-origin, 50% 50%); animation: var(--fx-move, none);
+}
+@media (prefers-reduced-motion: reduce) { html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner::after { display: none; } }
 /* a wide window: the art keeps its size at the right, so nobody loses her chin, and the title's side is plain */
 @media (min-width: 1500px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.page > .page-header.page-header.has-banner:not([data-art="duo"]) { background-size: 1240px auto !important; background-position: 100% 16% !important; }

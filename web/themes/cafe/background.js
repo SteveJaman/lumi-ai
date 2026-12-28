@@ -3,6 +3,7 @@
 LumiThemes.registerBackground('cafe', (canvas, ctx, { palette, surface }) => {
   const P = palette;
   const small = surface === 'island';
+  const night = () => surface !== 'island' && document.documentElement.dataset.theme === 'dark';
   const rgba = (hex, a) => {
     const n = parseInt(String(hex || '#7A4A26').slice(1), 16);
     return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
@@ -37,7 +38,7 @@ LumiThemes.registerBackground('cafe', (canvas, ctx, { palette, surface }) => {
         w.age += dt;
         if (w.age > w.life) Object.assign(w, wisp());
         const k = w.age / w.life, a = 0.17 * Math.sin(k * Math.PI);
-        ctx.strokeStyle = rgba(P.primary, a); ctx.lineWidth = 10 * s;
+        ctx.strokeStyle = rgba(night() ? P.secondary : P.primary, a); ctx.lineWidth = 10 * s;
         ctx.beginPath();
         const x0 = w.x * W, y0 = H * (1.05 - 0.6 * k);
         for (let i = 0; i <= 12; i++) {

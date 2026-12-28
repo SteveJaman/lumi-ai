@@ -191,7 +191,7 @@ export function buildAppearanceCard() {
       b.querySelector('.theme-desc').textContent = t.description || '';
       try {
         const m = await window.LumiThemes.manifestOf(t.id);
-        b.querySelector('.theme-mode').textContent = m.mode === 'light' ? 'Light' : m.mode === 'dark' ? 'Dark' : 'Light or dark';
+        b.querySelector('.theme-mode').textContent = m.mode === 'light' ? 'Light only' : m.mode === 'dark' ? 'Dark only' : '';
         for (const k of ['bg', 'primary', 'secondary', 'accent']) {
           const s = document.createElement('i');
           s.style.background = (m.palette || {})[k] || 'transparent';

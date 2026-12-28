@@ -73,6 +73,13 @@ html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .chat-sc
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item:hover { background: transparent; border-color: transparent; box-shadow: inset 0 -2px 0 var(--border-hi); }
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell .section-strip-item.active:hover { box-shadow: var(--tab-on-shadow); }
 
+/* Motion: one ink line is drawn under the banner, rests, and leaves (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="minimal"][data-surface="web"] {
+  --fx: var(--text); --fx-at: calc(100% - 22px) 0 auto 0; --fx-h: 1px; --fx-move: fx-ink 18s cubic-bezier(.65, 0, .35, 1) infinite;
+}
+@media (max-width: 860px) { html[data-lumi-theme="minimal"][data-surface="web"] { --fx-at: calc(100% - 3px) 0 auto 0; } }          /* clear of the buttons */
+@keyframes fx-ink { 0% { transform: translateX(-100%); } 22%, 60% { transform: none; } 82%, 100% { transform: translateX(100%); } }
+
 /* Signature: black ink and hairlines, bold for where you are, pictures in black and white. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell {
   /* the greeting keeps this theme's ink whatever picture the season puts here */

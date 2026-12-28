@@ -77,6 +77,20 @@ LumiThemes.registerBackground('<id>', (canvas, ctx, { palette, options, surface 
 The engine calls `frame` at most 30 times a second, never while the window is hidden
 or minimised, and once only for `prefers-reduced-motion`.
 
+## Light and dark
+
+Every theme has both. `"defaultMode"` in theme.json is how a theme looks until the light/dark button is used; that choice is kept for that
+theme alone (`localStorage 'lumi-modes'`). Themes without it (Lumi, Clean, Snowy Christmas) share one choice (`'lumi-theme'`). The other mode is one block
+of colours after the theme's own values, `html[data-lumi-theme="<id>"][data-surface="web"][data-theme="dark"]`: colours only, no shapes or sizes.
+A light sky is darkened with `--page-art-tint`, a light scene with `--scene-blend: multiply`. `"mode"` still pins a theme to one mode. The Island keeps its own look.
+
+## Motion
+
+Each theme has one moving touch on the page banner, drawn by `shell.css` behind the words: `--fx` (the picture), `--fx-move` (the animation) and
+`--fx-at`, `--fx-w`, `--fx-h`, `--fx-on`, `--fx-origin`. Keyframes are named `fx-*` and change only `transform` and `opacity`, so nothing on the page is laid out again
+(Pixel's bird also flips its picture). With `prefers-reduced-motion` nothing moves; anything a theme animates besides the banner goes inside
+`@media (prefers-reduced-motion: no-preference)`.
+
 ## Painted scenes
 
 Pictures are in `web/art/`. `--home-scene` (`theme-<id>.webp`) is Home's picture while both sisters are in the chat; Lumi alone and Lux

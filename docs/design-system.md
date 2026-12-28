@@ -11,7 +11,7 @@ interactive mockups were made on a Claude artifact ("Lumi 2026 design system and
 | `web/themes/shell.css` | The layout of every theme: columns, type sizes, spacing, page headers, tabs, cards, chat, message box, Settings, phone sizes. Loaded before the theme's sheet; its header lists what a theme may set. |
 | `web/themes/<id>/style.css` | The look: tokens for the web (colours, radii, shadows, fonts, background pattern) and, in every theme but Lumi, one `Signature` block of small touches that never move or resize anything; then the theme's Island colours, without sizes. |
 | `web/themes/<id>/preview.webp` | Home in that theme, shown in Settings > Appearance. |
-| `web/themes/<id>/theme.json` | `"ds": true` opts in. `"mode": "light"` or `"dark"` pins the theme to one mode and hides the light/dark switch. |
+| `web/themes/<id>/theme.json` | `"ds": true` opts in. `"defaultMode": "light"` or `"dark"` is the mode a theme starts in (every theme has both). `"mode"` pins it to one and hides the light/dark switch. |
 | `web/theme-engine.js` | Sets `data-ds` and `data-mode-fixed` on `<html>` from the manifest. |
 | `web/ds_shell.js` | The shell pieces built in the DOM: the sidebar collapse button. |
 

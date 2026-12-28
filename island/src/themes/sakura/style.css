@@ -48,6 +48,41 @@ html[data-lumi-theme="sakura"][data-surface="web"] {
   --page-art: url("/web/art/bg-sakura.webp"); --page-art-on: .8;
 }
 
+/* Dark: blossoms by lantern light. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="sakura"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1F1220;
+  --bg-elev: #2C1A2D;
+  --bg-inset: #362137;
+  --bg-hover: #442A45;
+  --border: #553452;
+  --border-hi: #85537A;
+  --text: #FCEBF2;
+  --text-dim: #E8CAD8;
+  --text-mute: #C9A7B9;
+  --accent: #FF9DBF;
+  --accent-hi: #FFC1D7;
+  --accent-bg: rgba(255, 157, 191, .15);
+  --on-accent: #3A0D22;
+  --live: #FF9DBF;
+  --accent-2: #FFC1D7;
+  --accent-2-hi: #FFC1D7;
+  --accent-2-bg: rgba(255, 157, 191, .15);
+  --ds-shadow: 0 8px 20px -14px rgba(0, 0, 0, .8); --ds-overlay: 0 18px 44px -14px rgba(0, 0, 0, .8);
+  --ds-pattern: radial-gradient(ellipse 6px 3px at 50% 50%, rgba(255, 157, 191, .1), transparent 70%);
+  --card-bg: radial-gradient(120px 90px at 100% 100%, rgba(255, 157, 191, .16), transparent 70%) rgba(44, 26, 45, .88); --card-edge: #553452;
+  --side-bg: linear-gradient(180deg, #2A1629, #1F1220 55%, #331A30); --side-edge: #553452; --side-foot: #301A2E;
+  --nav-on-bg: linear-gradient(120deg, #5C2C4B, #3D2239); --nav-on-ink: #FFD3E3;
+  --tab-bg: rgba(44, 26, 45, .85); --tab-edge: #553452; --tab-on-bg: #FF9DBF; --tab-on-edge: #FF9DBF; --tab-on-ink: #3A0D22;
+  --panel-bg: rgba(44, 26, 45, .88); --panel-edge: #553452;
+  --lumi-veil: rgba(31, 18, 32, .5); --lumi-veil-chat: rgba(31, 18, 32, .74);
+  --hero-base: #6B3A57; --hero-shade: linear-gradient(90deg, rgba(31, 18, 32, .96) 0%, rgba(31, 18, 32, .82) 30%, rgba(48, 24, 44, .24) 58%, transparent);
+  --lumi-msg: rgba(44, 26, 45, .94); --lumi-msg-user: #55294A; --msg-edge: #553452;
+  --scene-ground: #B08CAA; --scene-blend: multiply;
+  --scene-shade: linear-gradient(90deg, var(--bg) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--bg) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --page-art-tint: #5A3A62;
+}
+
 html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: var(--shape-btn) !important; }
 html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { border-radius: 5px 18px 5px 18px !important; }
 html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell .settings-nav-item { border-radius: var(--shape-nav) !important; }
@@ -65,6 +100,16 @@ html[data-lumi-theme="sakura"] {
   --lt-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 122, 200, 0.05) 45%, rgba(182, 156, 255, 0.06));
   --lt-holo: linear-gradient(115deg, rgba(255, 255, 255, 0.16), rgba(255, 122, 200, 0.14) 30%, rgba(143, 233, 216, 0.14) 55%, rgba(182, 156, 255, 0.16) 80%, rgba(255, 255, 255, 0.16));
   --lt-ring: conic-gradient(from var(--lt-angle), var(--lt-primary), var(--lt-secondary), var(--lt-accent), var(--lt-glow), var(--lt-primary));
+}
+
+/* Motion: petals blow across the banner and the flower before each heading sways (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="sakura"][data-surface="web"] {
+  --fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240'%3E%3Cpath transform='translate(40 30) rotate(30) scale(0.9)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23F9A8C3' opacity='0.9'/%3E%3Cpath transform='translate(150 90) rotate(-40) scale(0.6)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23FFD3E1' opacity='0.85'/%3E%3Cpath transform='translate(255 40) rotate(70) scale(0.75)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23F58FB3' opacity='0.8'/%3E%3Cpath transform='translate(310 160) rotate(10) scale(1)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23FBBFD2' opacity='0.9'/%3E%3Cpath transform='translate(95 180) rotate(-70) scale(0.7)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23F9A8C3' opacity='0.8'/%3E%3Cpath transform='translate(205 205) rotate(45) scale(0.5)' d='M0-8C7-7 6 5 0 8C-6 5-7-7 0-8Z' fill='%23FFE3EC' opacity='0.9'/%3E%3C/svg%3E"); --fx-at: -240px -360px 0 0; --fx-move: fx-petals 24s linear infinite;
+}
+@keyframes fx-petals { to { transform: translate(-360px, 240px); } }
+@keyframes fx-sway { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lumi-theme="sakura"][data-ds][data-surface="web"] #app-shell .home-tile-h::before { display: inline-block; animation: fx-sway 3.8s ease-in-out infinite alternate; }
 }
 
 /* Signature: a petal before every heading. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */

@@ -48,7 +48,49 @@ html[data-lumi-theme="cafe"][data-surface="web"] {
   --page-art: url("/web/art/bg-cafe.webp");
 }
 
+/* Dark: the café after closing, lamplight on dark wood. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="cafe"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1C140E;
+  --bg-elev: #281D15;
+  --bg-inset: #33261B;
+  --bg-hover: #3F3023;
+  --border: #4A3828;
+  --border-hi: #7A5F45;
+  --text: #F6EAD9;
+  --text-dim: #DCCAB3;
+  --text-mute: #BCA68C;
+  --accent: #E9A964;
+  --accent-hi: #F6C68C;
+  --accent-bg: rgba(233, 169, 100, .15);
+  --on-accent: #2A1708;
+  --live: #F0855A;
+  --accent-2: #F6C68C;
+  --accent-2-hi: #F6C68C;
+  --accent-2-bg: rgba(233, 169, 100, .15);
+  --ds-shadow: 0 1px 0 rgba(0, 0, 0, .3); --ds-overlay: 0 16px 36px -14px rgba(0, 0, 0, .8);
+  --ds-pattern: repeating-linear-gradient(0deg, rgba(233, 169, 100, .035) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(233, 169, 100, .025) 0 1px, transparent 1px 5px);
+  --card-bg: #281D15; --card-edge: #4A3828; --card-shadow: 0 6px 14px -8px rgba(0, 0, 0, .7);
+  --side-bg: #17100B; --side-foot: #17100B; --side-edge: #4A3828;
+  --nav-on-bg: #33261B; --nav-on-shadow: inset 4px 0 0 #E9A964;
+  --tab-bg: #17100B; --tab-edge: #4A3828; --tab-on-bg: #33261B; --tab-on-edge: #7A5F45; --tab-on-ink: #F6C68C; --tab-on-shadow: inset 0 3px 0 #E9A964;
+  --panel-bg: #281D15; --panel-edge: #4A3828; --panel-shadow: 0 6px 14px -8px rgba(0, 0, 0, .7);
+  --lumi-veil: rgba(28, 20, 14, .74); --lumi-veil-chat: rgba(28, 20, 14, .8);
+  --hero-base: #6B4423; --hero-shade: linear-gradient(90deg, rgba(28, 20, 14, .97) 0%, rgba(28, 20, 14, .84) 34%, rgba(48, 30, 16, .4) 66%, rgba(60, 36, 18, .2));
+  --lumi-msg: #281D15; --msg-edge: #4A3828; --lumi-msg-user: #4A331F;
+  --scene-ground: #B99A7C; --scene-blend: multiply;
+  --scene-shade: linear-gradient(90deg, var(--bg) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--bg) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+}
+
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .section-strip-item { border-radius: 8px 8px 0 0 !important; font-family: var(--font-display) !important; line-height: 20px; }
+
+/* Motion: steam curls up from the cups (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="cafe"][data-surface="web"] {
+  --fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='160' viewBox='0 0 150 160'%3E%3Cfilter id='b' x='-50%' width='200%'%3E%3CfeGaussianBlur stdDeviation='3.5'/%3E%3C/filter%3E%3Cg filter='url(%23b)'%3E%3Cpath d='M40 150C18 118 64 96 40 64S56 24 42 6' fill='none' stroke='%23FFF3E0' stroke-width='9' stroke-linecap='round' opacity='.85'/%3E%3Cpath d='M74 150C52 118 98 96 74 64S90 24 76 6' fill='none' stroke='%23FFF3E0' stroke-width='12' stroke-linecap='round' opacity='1'/%3E%3Cpath d='M110 150C88 118 134 96 110 64S126 24 112 6' fill='none' stroke='%23FFF3E0' stroke-width='8' stroke-linecap='round' opacity='.85'/%3E%3C/g%3E%3C/svg%3E") 50% 100% / contain no-repeat; --fx-at: auto 3% 14% auto; --fx-w: 46px; --fx-h: 50px; --fx-on: 0; --fx-move: fx-steam 7s ease-out infinite;
+}
+html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell .page-header[data-art="duo"] { --fx-at: auto calc(min(56%, 600px) * .61 - 23px) 20% auto; }          /* over Lumi's cup */
+@media (max-width: 860px) { html[data-lumi-theme="cafe"][data-surface="web"] { --fx: none; } }          /* the cup is out of the picture */
+@keyframes fx-steam { from { transform: translateY(8px) scaleX(.8); opacity: 0; } 35% { opacity: .6; } to { transform: translateY(-20px) scaleX(1.2); opacity: 0; } }
 
 /* Signature: warm paper, serif headings in coffee brown, a stitched line under each. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="cafe"][data-ds][data-surface="web"] #app-shell {

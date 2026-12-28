@@ -23,6 +23,8 @@
 
   const MAX_FPS = 30;
   const LAST_KEY = 'lumi-theme-last';
+  const MODES_KEY = 'lumi-modes';                    // { themeId: 'light' | 'dark' }
+  const MODE_KEY = 'lumi-mode-now';                   // what theme-init.js paints first
   const S = {
     base: 'themes/', surface: 'web', host: null, current: null, manifest: null,
     manifests: new Map(), scripts: new Map(), factories: new Map(),
@@ -69,6 +71,7 @@
     if (S.bg.instance && S.bg.instance.destroy) { try { S.bg.instance.destroy(); } catch (_) {} }
     S.bg.canvas.remove();
     window.removeEventListener('resize', S.bg.onResize);
+    S.bg.modes.disconnect();
     S.bg = null;
   }
 
@@ -93,7 +96,9 @@
     const loop = makeLoop(draw, spec.fps);
     const onResize = () => { if (!loop.running) draw(0, 0); };
     window.addEventListener('resize', onResize);
-    S.bg = { canvas, loop, instance, onResize };
+    const modes = new MutationObserver(onResize);     // light/dark repaints a still picture too
+    modes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    S.bg = { canvas, loop, instance, onResize, modes };
     loop.start();
   }
 
@@ -205,6 +210,26 @@
     for (const [k, v] of Object.entries(palette || {})) root.style.setProperty(`--lt-${k}`, v);
   }
 
+  // ── light or dark ──────────────────────────────────────────────────
+  const isMode = (v) => v === 'light' || v === 'dark';
+  const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+  function savedModes() {
+    try { return JSON.parse(localStorage.getItem(MODES_KEY)) || {}; } catch (_) { return {}; }
+  }
+  function modeOf(id, m) {
+    if (isMode(m.defaultMode)) { const own = savedModes()[id]; return isMode(own) ? own : m.defaultMode; }
+    let pref = null;
+    try { pref = localStorage.getItem('lumi-theme'); } catch (_) {}
+    return isMode(pref) ? pref : 'dark';
+  }
+  // The light/dark button. A theme with a mode of its own keeps your choice to itself; the others share one.
+  function saveMode(mode) {
+    if (!isMode(mode)) return;
+    if (S.manifest && isMode(S.manifest.defaultMode)) remember(MODES_KEY, JSON.stringify({ ...savedModes(), [S.current]: mode }));
+    else remember('lumi-theme', mode);
+    remember(MODE_KEY, mode);
+  }
+
   async function apply(id) {
     id = id || 'default';
     let m;
@@ -219,17 +244,17 @@
     root.setAttribute('data-surface', S.surface);
     // "ds": true -> the shared design system (themes/ds.css) styles the app from the theme's tokens.
     if (m.ds) root.setAttribute('data-ds', ''); else root.removeAttribute('data-ds');
+    // "defaultMode": "light" | "dark" -> how the theme looks until you switch it; the choice is kept per theme.
     // "mode": "light" | "dark" -> the theme is made for one mode; the light/dark switch hides.
     if (S.surface === 'web') {
       if (m.mode === 'light' || m.mode === 'dark') {
         root.setAttribute('data-theme', m.mode);
         root.setAttribute('data-mode-fixed', m.mode);
-      } else if (root.hasAttribute('data-mode-fixed')) {
+      } else {
         root.removeAttribute('data-mode-fixed');
-        let pref = null;
-        try { pref = localStorage.getItem('lumi-theme'); } catch (_) {}
-        root.setAttribute('data-theme', pref === 'light' || pref === 'dark' ? pref : 'dark');
+        root.setAttribute('data-theme', modeOf(id, m));
       }
+      remember(MODE_KEY, root.getAttribute('data-theme'));
     }
     setPalette(m.palette);
     if (!S.link) {
@@ -259,7 +284,7 @@
   }
 
   window.LumiThemes = {
-    init, apply,
+    init, apply, saveMode,
     registerBackground(id, factory) { S.factories.set(id, factory); },
     current: () => S.current,
     manifest: () => S.manifest,

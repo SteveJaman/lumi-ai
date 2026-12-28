@@ -45,8 +45,49 @@ html[data-lumi-theme="midnight"][data-surface="web"] {
   --scene-phone: auto 37cqw; --scene-phone-at: 50% -1cqw;
 }
 
+/* Light: the sky just before dawn. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="midnight"][data-surface="web"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F1FA;
+  --bg-elev: #FFFFFF;
+  --bg-inset: #EAE5F4;
+  --bg-hover: #DFD8EE;
+  --border: #D6CEE8;
+  --border-hi: #A99DC8;
+  --text: #1D1833;
+  --text-dim: #40395E;
+  --text-mute: #5B5379;
+  --accent: #4B3F86;
+  --accent-hi: #372D6B;
+  --accent-bg: rgba(75, 63, 134, .11);
+  --on-accent: #FFFFFF;
+  --live: #C22B2B;
+  --accent-2: #372D6B;
+  --accent-2-hi: #372D6B;
+  --accent-2-bg: rgba(75, 63, 134, .11);
+  --ds-overlay: 0 0 0 1px rgba(75, 63, 134, .12), 0 24px 60px -12px rgba(50, 40, 100, .35);
+  --card-bg: rgba(255, 255, 255, .72); --card-edge: rgba(75, 63, 134, .2);
+  --side-bg: rgba(250, 248, 254, .72); --side-foot: #F4F1FA; --side-edge: rgba(75, 63, 134, .16);
+  --nav-on-shadow: inset 0 0 0 1px rgba(75, 63, 134, .6); --tab-edge: rgba(75, 63, 134, .28);
+  --panel-bg: rgba(255, 255, 255, .62); --panel-edge: rgba(75, 63, 134, .2);
+  --lumi-veil: rgba(244, 241, 250, .3); --lumi-veil-chat: rgba(244, 241, 250, .4);
+  --hero-base: #B9AEDB; --hero-shade: linear-gradient(90deg, rgba(244, 241, 250, .97) 0%, rgba(244, 241, 250, .88) 34%, rgba(244, 241, 250, .2) 64%, transparent); --art-filter: grayscale(1) sepia(.3) hue-rotate(210deg) brightness(1.15);
+  --lumi-msg: rgba(255, 255, 255, .85); --msg-user-edge: rgba(75, 63, 134, .55); --moonline: rgba(75, 63, 134, .55);
+  --scene-ground: var(--bg);
+}
+
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
+
+/* Motion: a star falls past the moon now and then, and the light runs along a card you point at (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="midnight"][data-surface="web"] {
+  --fx: linear-gradient(90deg, var(--accent), transparent); --fx-at: 12% 34% auto auto; --fx-w: 150px; --fx-h: 2px; --fx-on: 0; --fx-move: fx-star 11s ease-in infinite;
+}
+@keyframes fx-star { 0%, 6% { transform: translate(120px, -53px) rotate(-24deg); opacity: 0; } 9% { opacity: 1; } 15%, 100% { transform: translate(-420px, 187px) rotate(-24deg); opacity: 0; } }
+@keyframes fx-moonline { from { background-position: -100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell :is(.home-tile, .act-card, .shell-launch-card, .shell-row):hover { animation: fx-moonline .9s ease-out; background-repeat: repeat-x !important; }
+}
 
 /* Signature: a thin line of moonlight along the top of every card. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell {
@@ -55,7 +96,7 @@ html[data-lumi-theme="midnight"][data-ds][data-surface="web"] #app-shell {
   .page.page.page.page > .page-header.page-header.has-banner .page-sub { color: var(--hero-sub) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn { background: var(--hero-btn) !important; color: var(--hero-btn-ink) !important; border-color: var(--border-hi) !important; }
   .page.page.page.page > .page-header.page-header.has-banner .btn.dashboard-chat { background: var(--hero-cta) !important; color: var(--hero-cta-ink) !important; border-color: transparent !important; }
-  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { background-image: linear-gradient(90deg, transparent, rgba(243, 230, 196, .7), transparent) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { background-image: linear-gradient(90deg, transparent, var(--moonline, rgba(243, 230, 196, .7)), transparent) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
   .chat-hero-art { filter: grayscale(1) sepia(.42) brightness(1.1); }
 }
 

@@ -14,8 +14,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ### Changed
 - Every theme but Lumi has a new look: its own colours, type, corners, borders, background, tint on the page art and one small signature. All of
-  them share one layout, so switching never moves a button. Settings > Appearance shows a picture of each, Lumi first, and says which are light
-  or dark ([themes](web/themes/README.md)).
+  them share one layout, so switching never moves a button. Settings > Appearance shows a picture of each, Lumi first
+  ([themes](web/themes/README.md)).
+- Every theme is light or dark with the button at the bottom of the menu. Each starts the way it was made (Café light, Midnight dark) and remembers your choice.
+- Every theme has its own small animation on the page banners: aurora, an ink line, a falling star, fairy lights, stage lights, a slash of light,
+  a scan line, petals, steam, a pixel bird, mist. They stop when Windows asks for less motion.
 - For you, YouTube, Twitch and Holodex scroll as one page instead of only the cards under a fixed top. A playing video scrolls along and goes
   on in the corner once it is out of sight.
 

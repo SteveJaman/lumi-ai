@@ -52,6 +52,37 @@ html[data-lumi-theme="cyberpunk"][data-surface="web"] {
   --page-art: url("/web/art/bg-cyberpunk.webp"); --page-art-on: .6;
 }
 
+/* Light: the same city at noon. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="cyberpunk"][data-surface="web"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F5EEFF;
+  --bg-elev: #FFFFFF;
+  --bg-inset: #EADFF9;
+  --bg-hover: #DFCFF4;
+  --border: #D3BFEB;
+  --border-hi: #A583CC;
+  --text: #210C38;
+  --text-dim: #48305F;
+  --text-mute: #654B80;
+  --accent: #BC1467;
+  --accent-hi: #8E0C4C;
+  --accent-bg: rgba(188, 20, 103, .1);
+  --on-accent: #FFFFFF;
+  --live: #AD0F5C;
+  --accent-2: #00667C; --accent-2-hi: #004E60; --accent-2-bg: rgba(0, 102, 124, .1);
+  --magenta: #BC1467; --cyan: #00748C;
+  --ds-glow: 0 0 12px rgba(188, 20, 103, .25); --ds-overlay: 0 0 0 1px rgba(0, 116, 140, .45), 0 18px 40px rgba(60, 20, 100, .25);
+  --ds-pattern: repeating-linear-gradient(0deg, rgba(60, 20, 100, .03) 0 1px, transparent 1px 3px);
+  --card-bg: rgba(255, 255, 255, .92); --card-edge: rgba(0, 116, 140, .5);
+  --side-bg: rgba(250, 245, 255, .92); --side-edge: rgba(0, 116, 140, .4); --tab-on-ink: #FFFFFF;
+  --panel-bg: rgba(255, 255, 255, .92); --panel-edge: rgba(0, 116, 140, .5);
+  --lumi-veil: rgba(245, 238, 255, .55); --lumi-veil-chat: rgba(245, 238, 255, .66);
+  --hero-ink: #210C38; --hero-shadow: -2px 0 0 rgba(255, 79, 163, .4), 2px 0 0 rgba(0, 200, 230, .5);
+  --hero-shade: repeating-linear-gradient(0deg, rgba(245, 238, 255, .22) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgba(245, 238, 255, .97) 0%, rgba(245, 232, 255, .8) 36%, rgba(255, 190, 230, .2) 70%, rgba(0, 229, 255, .12));
+  --page-art: none; --outline: rgba(0, 116, 140, .45);
+}
+
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .page-title::before { content: ">"; margin-right: .4em; color: var(--magenta); }
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell :is(.nav-item, .section-strip-item, .settings-nav-item, .nav-label, .settings-nav-group),
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn { font-family: var(--font-mono) !important; }
@@ -60,7 +91,7 @@ html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn { letter-spa
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.assistant .msg-bubble { box-shadow: inset 2px 0 0 var(--accent) !important; }
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg.user .msg-bubble { box-shadow: inset -2px 0 0 var(--magenta) !important; }
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .chat-scroll .msg-avatar { border-radius: 2px; }
-html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: rgba(0, 229, 255, .38) !important; }
+html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--outline, rgba(0, 229, 255, .38)) !important; }
 html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
 /* Shapes and motion other sheets use by name. */
@@ -76,6 +107,16 @@ html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] .btn:not(.btn-pri
 html[data-lumi-theme="cyberpunk"] {
   --lt-hud: polygon(0 10px, 10px 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
   --lt-hud-sm: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+}
+
+/* Motion: a scan line runs down the banner and the page's name glitches for a moment (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="cyberpunk"][data-surface="web"] {
+  --fx: linear-gradient(transparent, rgba(0, 229, 255, .14) 90%, rgba(0, 229, 255, .6) 98%, transparent); --fx-at: 0 0 auto; --fx-h: 36%; --fx-move: fx-scan 6.5s linear infinite;
+}
+@keyframes fx-scan { from { transform: translateY(-100%); } to { transform: translateY(290%); } }
+@keyframes fx-glitch { 0%, 93%, 100% { transform: none; } 94% { transform: translate(-3px, 1px) skewX(-6deg); } 95.5% { transform: translate(3px, -1px); } 97% { transform: translate(-2px, 0) skewX(4deg); } 98.5% { transform: translate(1px, 1px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lumi-theme="cyberpunk"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { animation: fx-glitch 9s steps(1) infinite; }
 }
 
 /* Signature: cyan outlines, card titles in hot pink, and a blinking cursor after the page's name. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */

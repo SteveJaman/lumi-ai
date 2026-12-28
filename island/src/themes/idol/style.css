@@ -51,11 +51,50 @@ html[data-lumi-theme="idol"][data-surface="web"] {
   --page-art: url("/web/art/bg-idol.webp"); --page-art-on: .7;
 }
 
+/* Dark: the hall with the lights down. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="idol"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E1033;
+  --bg-elev: #191C4A;
+  --bg-inset: #20245A;
+  --bg-hover: #2A2F6E;
+  --border: #343A80;
+  --border-hi: #5D68BD;
+  --text: #F3F6FF;
+  --text-dim: #CDD6F6;
+  --text-mute: #A9B4E0;
+  --accent: #6FC8F7;
+  --accent-hi: #A5DEFF;
+  --accent-bg: rgba(111, 200, 247, .16);
+  --on-accent: #07203A;
+  --live: #FF7EB6;
+  --accent-2: #A5DEFF;
+  --accent-2-hi: #A5DEFF;
+  --accent-2-bg: rgba(111, 200, 247, .16);
+  --ds-shadow: 0 10px 24px -12px rgba(0, 0, 0, .7); --ds-overlay: 0 18px 44px -12px rgba(0, 0, 0, .8);
+  --ds-pattern: radial-gradient(circle, rgba(111, 200, 247, .14) 1.5px, transparent 2px), radial-gradient(circle, rgba(255, 126, 182, .18) 1px, transparent 1.5px);
+  --card-bg: var(--ribbon) 0 0 / 100% 5px no-repeat #191C4A; --launch-bg: #191C4A;
+  --side-bg: linear-gradient(180deg, #14184A, #0E1033 45%, #2A1240); --side-edge: #343A80; --side-foot: #251240;
+  --tab-bg: #191C4A; --tab-edge: #343A80; --tab-on-bg: #4A1E55; --tab-on-edge: #C25A95; --tab-on-ink: #FFD0E5;
+  --panel-bg: #191C4A;
+  --lumi-veil: rgba(14, 16, 51, .55); --lumi-veil-chat: rgba(14, 16, 51, .72);
+  --page-art-tint: #3B3F96; --page-art-on: .8;
+}
+
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] .btn-primary,
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] .btn-primary:hover,
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .duo-seg button[aria-pressed="true"] { background: var(--stage) !important; color: #FFFFFF !important; }
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title::after { content: " ★"; color: #E0528F; font-size: .62em; vertical-align: .22em; }
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell .brand-name { background: var(--stage) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; }
+
+html[data-lumi-theme="idol"][data-ds][data-surface="web"][data-theme="dark"] #app-shell .brand-name { background: linear-gradient(90deg, #7FD3FA, #FF9CCB) !important; -webkit-background-clip: text !important; background-clip: text !important; }
+
+/* Motion: two stage lights sweep over the banner (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="idol"][data-surface="web"] {
+  --fx: conic-gradient(from 146deg at 30% 0, transparent 0 4deg, rgba(120, 214, 255, .34) 13deg, transparent 22deg), conic-gradient(from 190deg at 74% 0, transparent 0 4deg, rgba(255, 140, 196, .36) 13deg, transparent 22deg);
+  --fx-at: -4% -10% -30%; --fx-origin: 50% 0; --fx-move: fx-stage 7s ease-in-out infinite alternate;
+}
+@keyframes fx-stage { from { transform: rotate(-9deg); opacity: .6; } to { transform: rotate(9deg); opacity: 1; } }
 
 /* Signature: round speech bubbles under the band of stage light every card has. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="idol"][data-ds][data-surface="web"] #app-shell {

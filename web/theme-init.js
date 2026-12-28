@@ -9,7 +9,7 @@
    its stylesheet has settled. Nothing here waits for it. */
 (function () {
   var theme = null;
-  try { theme = localStorage.getItem('lumi-theme'); } catch (e) {}
+  try { theme = localStorage.getItem('lumi-mode-now') || localStorage.getItem('lumi-theme'); } catch (e) {}   // the current theme's own mode first
   if (theme !== 'light' && theme !== 'dark') {
     theme = 'dark';   // the cyber look is dark-first; the sidebar toggle switches to daylight
   }

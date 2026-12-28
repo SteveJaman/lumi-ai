@@ -6,7 +6,7 @@
   "version": "5.0.0",
   "dark": false,
   "ds": true,
-  "mode": "light",
+  "defaultMode": "light",
   "palette": {
     "primary": "#0A74AF",
     "secondary": "#FF7EB6",

@@ -1,4 +1,4 @@
-/* Fog: soft grey-blue mist, light type and frosted cards without outlines. Light only.
+/* Fog: soft grey-blue mist, light type and frosted cards without outlines. Light or dark.
    Sizes and places come from themes/shell.css; what makes this theme its own is under Signature. */
 
 html[data-lumi-theme="fog"][data-surface="web"],
@@ -47,8 +47,45 @@ html[data-lumi-theme="fog"][data-surface="web"] {
   --page-art: url("/web/art/bg-fog.webp"); --page-art-on: .6;
 }
 
+/* Dark: the same mist after dark. Colours only; every shape and size is the one above. */
+html[data-lumi-theme="fog"][data-surface="web"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1A212A;
+  --bg-elev: #242D38;
+  --bg-inset: #2B3643;
+  --bg-hover: #364352;
+  --border: #38434F;
+  --border-hi: #617287;
+  --text: #E9EEF4;
+  --text-dim: #D0D9E3;
+  --text-mute: #BAC5D2;
+  --accent: #A9BFD6;
+  --accent-hi: #CBDAE9;
+  --accent-bg: rgba(169, 191, 214, .14);
+  --on-accent: #15202B;
+  --live: #FFABAB;
+  --accent-2: #CBDAE9;
+  --accent-2-hi: #CBDAE9;
+  --accent-2-bg: rgba(169, 191, 214, .14);
+  --ds-shadow: 0 26px 60px -34px rgba(0, 0, 0, .8); --ds-overlay: 0 0 0 1px rgba(169, 191, 214, .14), 0 24px 60px rgba(0, 0, 0, .5);
+  --card-bg: rgba(48, 60, 75, .62); --card-edge: rgba(169, 191, 214, .14);
+  --side-bg: rgba(26, 33, 42, .8); --side-foot: #1F2832; --side-edge: rgba(169, 191, 214, .12);
+  --hero-base: #46566A; --lumi-msg: rgba(48, 60, 75, .72); --mist: rgba(186, 203, 222, .2); --persona-lux-rose: #FFADB6;
+  --scene-ground: #8C9DB0; --scene-blend: multiply;
+  --scene-shade: linear-gradient(90deg, var(--bg) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--bg) 60%, transparent) calc(100% - var(--scene-w) * .88), transparent calc(100% - var(--scene-w) * .74));
+  --page-art-tint: #3A4757; --page-art-on: .7;
+}
+
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary) { background: transparent !important; border-color: var(--border-hi) !important; }
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] .btn:not(.btn-primary):hover { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
+
+/* Motion: a bank of mist slides over the foot of the banner (themes/shell.css draws it on the banner, behind the words; nothing moves when the PC asks for less motion). */
+html[data-lumi-theme="fog"][data-surface="web"] {
+  --mist: rgba(255, 255, 255, .62);
+  --fx: radial-gradient(38% 46% at 24% 62%, var(--mist), transparent), radial-gradient(44% 40% at 58% 74%, var(--mist), transparent), radial-gradient(34% 48% at 86% 58%, var(--mist), transparent);
+  --fx-at: 30% -45% -8%; --fx-move: fx-mist 24s ease-in-out infinite alternate;
+}
+@keyframes fx-mist { from { transform: translateX(-20%); } to { transform: translateX(20%); } }
 
 /* Signature: frosted cards without an outline, light headings. The layout is the shared one (themes/shell.css): a theme never moves, resizes or reorders anything. */
 html[data-lumi-theme="fog"][data-ds][data-surface="web"] #app-shell {
