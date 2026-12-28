@@ -6,6 +6,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+## [1.10.6] - 2026-12-28
+
+[Release notes](docs/releases/RELEASE_NOTES_v1.10.6.md), [quality review](docs/quality-review-1.10.6.md)
+
 ### Added
 - Live subtitles in eight languages, translated into any of them, on the processor, with automatic language detection, six modes and settings
   for languages, size, place and sound source ([subtitle-architecture.md](docs/subtitle-architecture.md)). Needs a download of up to 2.4 GB, once, from the page.
@@ -15,7 +19,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - A switch for the wake-up screen in Settings, Appearance.
 
 ### Changed
-- Subtitles no longer use the graphics card, Whisper large-v3-turbo or `qwen3:8b`. New dependency: `sherpa-onnx`.
+- Subtitles no longer use the graphics card or `qwen3:8b` by default. Whisper large-v3-turbo stays as an option, **Hear more exactly**. New dependency: `sherpa-onnx`.
+
+### Removed
+- Home's **Usual art** button. A season put aside with it shows as off in Settings, Appearance, and can be ticked again.
 
 ### Fixed
 - A page opened while the app was still starting could stay behind and push the player into the corner.
