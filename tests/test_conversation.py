@@ -13,6 +13,7 @@ PLAIN = "gemma4:12b-it-qat"
 def sig(monkeypatch):
     monkeypatch.delenv("LUMI_TALK_STYLE", raising=False)
     monkeypatch.setattr(duo, "_host", lambda: "Sam")
+    monkeypatch.setattr(duo.perception, "FIELD", duo.perception.Field())       # not what another test's agent job left there
     director.SCENE.reset()
     duo._facts.clear()
     s = types.SimpleNamespace(history=[], memory=None)

@@ -51,6 +51,22 @@ Resident memory counts pages shared between processes once per process, so the t
 
 ## In a game
 
+**After v1.10.8: talking while a game is open.** On 28 December 2026 she took 34 and 49 s to her first word with Master Duel open. Two causes,
+both in Lumi:
+
+- **Her model was loaded again at every switch** between the game and another window (6 to 9 s, then about 7 s to read the talk again). During a
+  talk, and for 3 minutes after, it now stays. A model that is loaded is never given another share of layers, since that loads it again too.
+- **A third of it ran on the processor though all of it fit.** She wrote 7 tokens/s that way and 20 with all of it on the card, same game open.
+  The 70% share below is now only for a game that leaves no room for the whole model, and for Gaming Mode. What all layers on the card cost
+  the game in frames wasn't measured with this model; for an older one, see "Earlier measurements".
+
+**Reading in Duo.** Her memories, what she can see and finished subjects stood above the conversation, so a change there made the model read all
+of it again. In a replay of 11 lines after 66 messages, game open: 1,960 tokens and 3.4 s a line before, 322 tokens and 0.9 s now (without the
+first line of each sister). In talks of 14 lines it makes no difference. Talks scored blind (`scripts/duo_compare.py`, five scenarios, two seeds)
+showed no measurable difference in quality, and a memory that comes up mid-talk was used 16 of 16 times on both versions.
+
+### v1.10.2 measurements
+
 **v1.10.2, `gemma4:12b-it-qat`** (Master Duel being played, uncapped at 200 to 250 fps, 25 December 2026, three rounds each). Lumi
 keeps 70% of the model's layers on the card during a game, as before:
 
