@@ -37,6 +37,16 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.10.6
+
+- **Subtitles in eight languages.** English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of
+  them on your own PC. They show up when a language you don't understand is spoken.
+- **A proper place to watch.** For you, YouTube, Twitch and Holodex each have their own page, search and lists.
+- **Five player sizes.** Standard, theater, cinema, mini and full screen, without restarting the video.
+- **Watch together.** Lumi, Lux or both can watch with you and talk about it. Off until you turn it on.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.6)
+
 ## New in 1.10.5
 
 - **Safe with friends.** People on Discord can talk to Lumi and Lux without getting at your memories, chats, files or PC. Six privacy

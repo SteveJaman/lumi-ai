@@ -1,6 +1,6 @@
 # Lumi 1.10.6: quality review
 
-Not released. Written December 27, 2026, on the branch `dev/v1.10.6-subtitles`.
+Written December 27, 2026. Released December 28, 2026 at the owner's word.
 Details: [how subtitles work](subtitle-architecture.md), [models compared](subtitle-model-comparison.md),
 [every measurement](subtitle-benchmarks-1.10.6.md), [patch notes](releases/RELEASE_NOTES_v1.10.6.md).
 
