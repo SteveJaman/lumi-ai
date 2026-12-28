@@ -124,7 +124,7 @@ const tests = {
     assert.deepEqual([ok.scenes, ok.island, ok.pet], [{}, {}, {}]);                 // Christmas keeps the usual scenes, Island and pet
     const ny = S.readManifest(file('new-year/theme.json'), 'new-year');
     assert.equal(ny.scenes['hero-duo.webp'], '/web/art/seasonal/new-year/scenes/hero-duo.webp'); assert.equal(ny.island['lux-gaming'], '/web/art/seasonal/new-year/island/lux-gaming.png');
-    assert.deepEqual(S.PAGE_SCENES.filter((k) => !ny.scenes[k]), []); assert.equal(S.PAGE_SCENES.length, 22);
+    assert.deepEqual(S.PAGE_SCENES.filter((k) => !ny.scenes[k]), []); assert.equal(S.PAGE_SCENES.length, 25);
     const odd = S.readManifest({ ...raw, scenes: { '../x.webp': 'a.webp', 'a.webp': 'https://x/y.webp', 'b.webp': '../b.webp', 'c.webp': 'c.webp' }, pet: { 'A b': 'a.webp', 'lumi-idle': 'shared/a.webp', 'lux-idle': '../a.png' } }, 'christmas');
     assert.deepEqual([Object.keys(odd.scenes), Object.keys(odd.pet)], [['c.webp'], []]);
     assert.equal(ok.assets.homeDuo, '/web/art/holiday-duo.webp'); assert.equal(Object.keys(ok.assets).length, S.ROLES.length);

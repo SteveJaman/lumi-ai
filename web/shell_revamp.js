@@ -27,10 +27,19 @@ const BANNERS = {
 };
 
 /** Home's art follows the chat's Lumi / Duo / Lux switch, and the season while one shows (web/seasonal_manager.js):
- *  Duo gets the scene of them both; one sister alone stands before a matching sky. Your own characters keep the usual art. */
+ *  a banner of who's in the chat when the season has one, else the scene of them both, or one sister before a matching sky.
+ *  Your own characters keep the usual art. */
 export function setHomeArt(head, mode) {
   BANNERS.dashboard = HOME[mode] || 'home-night.webp';
   if (!head) return;
+  const page = seasonal.pageScene('dashboard', mode);
+  if (page) {
+    figure(head, '');
+    head.dataset.art = 'season-page'; head.dataset.scene = '';
+    dress(head, page, `url("${page}")`);
+    return check(page);
+  }
+  delete head.dataset.scene;
   const duo = mode === 'duo' ? seasonal.art('homeDuo') : '';
   const solo = mode === 'lumi' ? seasonal.art('lumi') : mode === 'shadow' ? seasonal.art('lux') : '';
   figure(head, solo);
@@ -87,9 +96,10 @@ export function decorateHeader(main, view) {
     head.dataset.scene = '';
     return dress(head, own, `url("${own}")`);
   }
+  if (view === 'dashboard' && (head.dataset.art || '').startsWith('season-')) return;       // a season dresses Home itself (setHomeArt)
   delete head.dataset.scene;
   if (!art) undress(head);
-  else if (!(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
+  else dress(head, art);
 }
 const partOf = (main, view) => (view === 'memory' && main.querySelector('#memory-filter')?.value) || '';
 // The season may change while a page is open: its header follows. Home follows by itself (setHomeArt).

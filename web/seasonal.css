@@ -141,7 +141,7 @@ html[data-surface="web"][data-lumi-theme] :is(#app-shell .season-card :is(.seaso
 @media (forced-colors: active) {
   html[data-season] #app-shell .page-header[data-scene]::before { background: Canvas !important; }
   .season-figure, .chat-hero-chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
-  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) .dashboard-chat { background: ButtonFace !important; color: ButtonText !important; }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"], [data-art="season-page"]) .dashboard-chat:not(.btn-primary) { background: ButtonFace !important; color: ButtonText !important; }
   .season-preview { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
   .season-tile:has(input:checked) { outline: 3px solid Highlight; }
   .season-tile__check { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
@@ -159,6 +159,9 @@ html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page
 html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] :is(.page-sub, .page-subtitle) { max-width: 36ch; color: #D3DEEA !important; }
 html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] .btn:not(.btn-primary) {
   background: #111a38 !important; color: #F4F9FF !important; border-color: #56678c !important;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-scene] .btn.dashboard-chat:not(.btn-primary) {
+  background: #F0C070 !important; border-color: #F0C070 !important; color: #1b1405 !important;
 }
 @media (max-width: 760px) {
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] {

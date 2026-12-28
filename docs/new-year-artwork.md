@@ -4,14 +4,13 @@ Local development only, on `dev/new-year-art`. Nothing here is merged, pushed or
 12:00 AM Eastern **and** Steve's explicit approval. The startup animation isn't touched; it waits for its own review.
 
 The pictures are Steve's, from `assets/branding/new-year-banners/` (source files kept there, unchanged; `manifest.json` lists
-them). Here they are in `web/art/seasonal/new-year/`: `scenes/` (22 page banners and `scenes/manifest.json`), `island/` (24) and
-`pet/` (15). No script may write over them: `scripts/build_new_year_art.py` stops when a name is in `scenes/manifest.json`. That
+them). Here they are in `web/art/seasonal/new-year/`: `scenes/` (25 page banners and `scenes/manifest.json`), `island/` (24) and
+`pet/` (16). No script may write over them: `scripts/build_new_year_art.py` stops when a name is in `scenes/manifest.json`. That
 script still makes the 15 New Year versions of scenes the app already had, and four small figures.
 
 Eight files use the recommended review alternative under the usual name: `chat-empty`, `projects`, `workspace`, `tasks`,
-`characters`, `watch`, `island-header` and `lux-pet-smug`. **Left out:** Lumi waving as the pet. Her wing is in the wrong place,
-so she keeps her usual wave sticker. To add the corrected one: put it at `pet/lumi-pet-waving.png`, add `"lumi-waving"` to `pet`
-in `theme.json`, run `scripts/sync_themes.py`, and change the count in `tests/test_seasonal.py`.
+`characters`, `watch`, `island-header` and `lux-pet-smug`. `pet/lumi-pet-waving.png` is `lumi-pet-waving-fixed.png`, redrawn with
+her wing on the right side. The three Home banners were made with it (`MISSING_ART.md` in the source folder).
 
 ## Web
 
@@ -31,7 +30,7 @@ is missing or doesn't load gives that page its usual header back.
 | Connections, Instant control | `connections`, `instant-control` |
 | For you, YouTube, Twitch, Holodex | `watch` |
 | While something plays, Theater, Cinema, full screen | none |
-| Home | not among the supplied banners: `sparklers.webp` for Duo, `figures/lumi` or `lux` alone, over `midnight.svg` or `sunrise.svg` |
+| Home | `home-duo`, `home-lumi` or `home-lux`, by who is in the chat. If one is missing: `sparklers.webp` for Duo, `figures/lumi` or `lux` over a sky |
 
 The banners are midnight scenes in light mode too. On a computer the words stand on a dark shade at the left, in light text, and
 the picture fades into the page. On a phone the picture is on top and the words are below it in the page's own colours. On
@@ -51,7 +50,7 @@ The Island is dark in every theme. The pictures are standing figures, so small r
 | Empty chat, Hub | `waving` | nothing |
 | Brief and notices; Tasks; Settings; karaoke | `happy`; `curious`; `thinking`; `listening` | nothing |
 | Approval | one spark by the heading. Words, preview and buttons are unchanged | the same |
-| Pet | `idle`, `thinking`, `curious`, `smug`, `annoyed`, `laughing`, `listening`, and `waving` for Lux | her sticker |
+| Pet | `idle`, `thinking`, `curious`, `smug`, `annoyed`, `laughing`, `waving`, `listening` | her sticker |
 
 Your own characters keep their pictures, and chat stickers never change. Media, Assistants, Calendar and Quick Capture keep
 their own look under the seasonal header.

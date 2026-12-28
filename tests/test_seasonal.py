@@ -54,21 +54,20 @@ def page_scenes():
 
 def test_the_supplied_new_year_art_is_all_there():
     theme, supplied = new_year(), json.loads((ART / "new-year" / "scenes" / "manifest.json").read_text(encoding="utf-8"))["pages"]
-    assert len(supplied) == 22 and set(supplied) == page_scenes()
+    assert len(supplied) == 25 and set(supplied) == page_scenes()
     assert {k: v for k, v in theme["scenes"].items() if not k.endswith(".webp")} == {k: "scenes/" + v for k, v in supplied.items()}
     count = {d: len([p for p in (ART / "new-year" / d).iterdir() if p.suffix != ".json"]) for d in ("scenes", "figures", "island", "pet")}
-    assert count == {"scenes": 37, "figures": 4, "island": 24, "pet": 15}
+    assert count == {"scenes": 40, "figures": 4, "island": 24, "pet": 16}
     for kind in ("island", "pet"):
         for name, path in theme[kind].items():                          # each sister's own picture, in the mood it's named for
             assert Path(path).stem.replace("-pet-", "-").removeprefix("island-") == name
-    # Lumi's wing is misplaced in her waving pet picture: she keeps her sticker until that's redrawn
-    assert "lumi-waving" not in theme["pet"] and "lux-waving" in theme["pet"]
+    assert {"lumi-waving", "lux-waving"} <= set(theme["pet"])
 
 
 def test_the_build_script_never_writes_over_supplied_art(monkeypatch, tmp_path):
     from PIL import Image
     from scripts import build_new_year_art as build
-    assert len(build.supplied()) == 22 and not build.supplied() & {n + ".webp" for n in [*build.SCENES, "office-room", "block-world-duo-thumb"]}
+    assert len(build.supplied()) == 25 and not build.supplied() & {n + ".webp" for n in [*build.SCENES, "office-room", "block-world-duo-thumb"]}
     monkeypatch.setattr(build, "OUT", str(tmp_path))
     (tmp_path / "scenes").mkdir()
     (tmp_path / "scenes" / "manifest.json").write_text('{"pages": {"tasks": "tasks.webp"}}')

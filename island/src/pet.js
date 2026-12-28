@@ -59,7 +59,7 @@
     const fallback = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
     const usual = listening ? `stickers/pet-${lux ? 'lux' : 'lumi'}-listening.webp` : fallback;
     // A seasonal look has its own picture for a few of these (seasonal_island.js); the others stay her stickers.
-    // One that isn't there (Lumi's wave) stays her sticker too.
+    // One that's missing or doesn't load stays her sticker too.
     const pose = listening ? 'listening' : SEASON_FACES[name];
     const src = (pose && window.IslandSeason && window.IslandSeason.pet(lux ? 'lux' : 'lumi', pose)) || usual;
     if (img.getAttribute('src') !== src) img.src = src;

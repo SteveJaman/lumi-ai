@@ -126,6 +126,7 @@ export function readManifest(raw, id, base = '/web/art/seasonal/') {
 
 /** Each page's banner, by the page's address. A part of a page can have its own: 'memory/diary', 'chat/duo'. */
 const PAGE_SCENE = {
+  'dashboard/duo': 'home-duo', 'dashboard/lumi': 'home-lumi', 'dashboard/shadow': 'home-lux',
   chat: 'chat-empty', 'chat/duo': 'chat-duo', projects: 'projects', workspace: 'workspace', tasks: 'tasks', pipeline: 'office',
   browser: 'browser', pc: 'pc-control', memory: 'memory', 'memory/diary': 'diary', code: 'code', games: 'activities', stage: 'studio',
   personas: 'characters', persona: 'characters', lux: 'characters', voice: 'characters', models: 'models', integrations: 'connections',

@@ -68,7 +68,10 @@
     "settings": "scenes/settings.webp",
     "stream": "scenes/stream.webp",
     "steam": "scenes/steam.webp",
-    "watch": "scenes/watch.webp"
+    "watch": "scenes/watch.webp",
+    "home-duo": "scenes/home-duo.webp",
+    "home-lumi": "scenes/home-lumi.webp",
+    "home-lux": "scenes/home-lux.webp"
   },
   "island": {
     "header": "island/island-header.webp",
@@ -110,6 +113,7 @@
     "lux-smug": "pet/lux-pet-smug.png",
     "lux-annoyed": "pet/lux-pet-annoyed.png",
     "lux-laughing": "pet/lux-pet-laughing.png",
+    "lumi-waving": "pet/lumi-pet-waving.png",
     "lux-waving": "pet/lux-pet-waving.png",
     "lux-listening": "pet/lux-pet-listening.png"
   }

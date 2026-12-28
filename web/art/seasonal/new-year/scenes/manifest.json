@@ -21,6 +21,9 @@
     "settings": "settings.webp",
     "stream": "stream.webp",
     "steam": "steam.webp",
-    "watch": "watch.webp"
+    "watch": "watch.webp",
+    "home-duo": "home-duo.webp",
+    "home-lumi": "home-lumi.webp",
+    "home-lux": "home-lux.webp"
   }
 }
