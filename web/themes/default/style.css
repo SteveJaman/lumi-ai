@@ -132,6 +132,7 @@ html[data-lumi-theme="default"][data-surface="web"] {
   /* Home's scene: as wide as keeps their whole faces in the banner, however wide the window is */
   --scene-side: #060A15; --scene-at: 100% 5%; --scene-w: min(100%, 860px); --scene-ground: #060A15; --scene-blend: normal;
   --scene-shade: linear-gradient(90deg, var(--scene-ground) calc(100% - var(--scene-w) * .99), color-mix(in srgb, var(--scene-ground) 45%, transparent) calc(100% - var(--scene-w) * .82), transparent calc(100% - var(--scene-w) * .64));
+  --solo-w: var(--scene-w); --solo-at: var(--scene-at); --solo-shade: var(--scene-shade);          /* one rooftop, one frame for all three */
   --hero-side: #060A15; --hero-ink: #F4F9FF; --hero-sub: #D3DEEA;
   --hero-btn: rgba(10, 16, 30, .55); --hero-btn-ink: #E6EEF8;
   --hero-cta: #5CF2D2; --hero-cta-ink: #06362F;

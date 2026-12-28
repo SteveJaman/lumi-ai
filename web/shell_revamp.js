@@ -17,7 +17,7 @@ const ART = '/web/art/';
 // The banner behind each main destination's header: a scene that fits what the page is for.
 // Full-bleed on the destinations' own pages (the concept boards); sub-pages stay plain.
 // Home shows who is in the chat.
-const HOME = { duo: 'hero-duo.webp', lumi: 'banner-home.webp', shadow: 'banner-lux.webp' };
+const HOME = { duo: 'hero-duo.webp', lumi: 'hero-lumi.webp', shadow: 'hero-lux.webp' };
 const SCENE = { duo: '--home-scene', lumi: '--home-scene-lumi', shadow: '--home-scene-lux' };
 const BANNERS = {
   dashboard: 'home-night.webp',
