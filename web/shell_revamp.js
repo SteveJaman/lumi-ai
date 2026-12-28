@@ -80,26 +80,21 @@ export function decorateHeader(main, view) {
   const art = BANNERS[view];
   const head = main.querySelector('.page > .page-header, .page-header');
   shown = { main, view };
-  if (head && !art) pageFigure(head, view);
-  if (art && head && !(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
+  if (!head) return;
+  const own = view === 'dashboard' ? '' : seasonal.pageScene(view, partOf(main, view));      // a season's banner for this very page
+  if (own) {
+    check(own);
+    head.dataset.scene = '';
+    return dress(head, own, `url("${own}")`);
+  }
+  delete head.dataset.scene;
+  if (!art) undress(head);
+  else if (!(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
 }
+const partOf = (main, view) => (view === 'memory' && main.querySelector('#memory-filter')?.value) || '';
 // The season may change while a page is open: its header follows. Home follows by itself (setHomeArt).
 let shown = null;
 seasonal.on(() => { if (shown && shown.main.isConnected) decorateHeader(shown.main, shown.view); });
-/* A small seasonal figure at the end of a plain page's header: decoration, so nothing for a screen reader and no clicks. */
-function pageFigure(head, view) {
-  const src = seasonal.pageFigure(view);
-  let img = head.querySelector(':scope > .season-page');
-  head.classList.toggle('has-season-page', !!src);
-  if (!src) { if (img) img.remove(); return; }
-  if (!img) {
-    img = el('img', 'season-page');
-    img.alt = ''; img.decoding = 'async'; img.setAttribute('aria-hidden', 'true');
-    img.onerror = () => seasonal.broken(img.getAttribute('src'));
-    head.append(img);
-  }
-  if (img.getAttribute('src') !== src) img.src = src;
-}
 function dress(head, art, value) {
   if (!value) {                                   // one of the app's own scenes, or this season's version of it
     const own = seasonal.scene(art);
@@ -111,6 +106,14 @@ function dress(head, art, value) {
   head.dataset.banner = art;
   head.classList.add('has-banner');
   head.style.setProperty('--banner', value);
+}
+
+/* A plain page that borrowed a season's banner gets its plain header back. */
+function undress(head) {
+  if (!head.dataset.banner) return;
+  delete head.dataset.banner;
+  head.classList.remove('has-banner');
+  head.style.removeProperty('--banner');
 }
 
 // Activities: the two places you play with her, each opening the real controls. The state

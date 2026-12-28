@@ -43,12 +43,11 @@
   let lux = false, faceName = 'happy';
   let chatLux = false, voiceLux = false;   // chatLux: what pet-shadow last said; voiceLux: Duo speaker override
   const LUX_FACES = { wave: 'greeting' };   // her greeting sticker is the wave
-  const SEASON_FACES = { happy: '', wave: 'chibi', thinking: 'thinking', curious: 'curious', laughing: 'laughing', smug: 'smug', annoyed: 'annoyed' };
-  const noFile = new Set();
+  const SEASON_FACES = { happy: 'idle', wave: 'waving', thinking: 'thinking', curious: 'curious', laughing: 'laughing', smug: 'smug', annoyed: 'annoyed' };
   window.addEventListener('island-season', () => setFace(faceName));
   $('face').addEventListener('error', () => {
     const src = $('face').getAttribute('src');
-    if (src.startsWith('seasonal/') && !noFile.has(src)) { noFile.add(src); setFace(faceName); }
+    if (src.startsWith('seasonal/') && window.IslandSeason) window.IslandSeason.fail(src);     // her sticker again: island-season calls setFace
   });
   function setFace(name) {
     faceName = name;
@@ -60,8 +59,9 @@
     const fallback = lux ? `stickers/lux-${LUX_FACES[name] || name}.webp` : `stickers/${name}.webp`;
     const usual = listening ? `stickers/pet-${lux ? 'lux' : 'lumi'}-listening.webp` : fallback;
     // A seasonal look has its own picture for a few of these (seasonal_island.js); the others stay her stickers.
-    const season = window.IslandSeason && window.IslandSeason.figure(lux ? 'lux' : 'lumi', listening ? 'listening' : SEASON_FACES[name]);
-    const src = (season && !noFile.has(season) && (listening || name in SEASON_FACES)) ? season : usual;
+    // One that isn't there (Lumi's wave) stays her sticker too.
+    const pose = listening ? 'listening' : SEASON_FACES[name];
+    const src = (pose && window.IslandSeason && window.IslandSeason.pet(lux ? 'lux' : 'lumi', pose)) || usual;
     if (img.getAttribute('src') !== src) img.src = src;
     img.alt = lux ? 'Lux' : 'Lumi';
   }
@@ -205,7 +205,7 @@
     if (core) core.invoke('pet_hit', { rect: [r.left, r.top, r.right, r.bottom] }).catch(() => {});
   }
   window.addEventListener('resize', reportHit);
-  face.addEventListener('load', reportHit);
+  face.addEventListener('load', reportHit);        // a seasonal picture is taller than a sticker
   reportHit();
   // Dragging: past 4 px the window follows the real cursor (moved by Island
   // itself, since this page's screen coordinates go stale once the window moves);

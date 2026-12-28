@@ -449,6 +449,9 @@
       case 'theme_update':
         ui.theme = msg.theme || ui.theme; applyTheme();
         break;
+      case 'season_update':                        // the web app's seasonal choice (modules/season_sync.py)
+        applySeason(msg.season);
+        break;
       case 'hybrid_mode_update':
         ui.hybrid = msg; renderBrain();
         break;
@@ -506,6 +509,7 @@
         break;
       case 'voice_state':                          // voice_session.py: authoritative voice state
         voice.msg = msg; voiceSync();
+        if (window.IslandSeason) window.IslandSeason.voice(msg.state);
         break;
       case 'lumi_mode':
         gaming = !!msg.gaming; render();
@@ -614,6 +618,12 @@
     window.dispatchEvent(new CustomEvent('lumi-mood', { detail: window.lumiMood }));
   }
 
+  // Kept on window too, for seasonal_island.js if it loads after the answer.
+  function applySeason(choice) {
+    window.lumiSeasonChoice = choice || null;
+    if (window.IslandSeason) window.IslandSeason.web(window.lumiSeasonChoice);
+  }
+
   function wantedTheme() { return themeSync() ? ui.theme : store.get(LOCAL_KEY, ui.theme); }
   function applyTheme() {
     const id = wantedTheme();
@@ -647,6 +657,7 @@
       ui = { theme: s.theme, themes: s.themes || [], hybrid: s.hybrid };
       applyTheme();
       if ('mood' in s) applyMood(s.mood);
+      if ('season' in s) applySeason(s.season);
     } catch (_) { /* older Lumi without themes: keep the default */ }
   }
   $('theme-pick').addEventListener('change', async (e) => {

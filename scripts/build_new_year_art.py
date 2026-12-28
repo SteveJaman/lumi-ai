@@ -2,8 +2,10 @@
 
 Reads the art the app already ships (web/art, web/stickers, web/office) and writes web/art/seasonal/new-year/:
 scenes/ (the same scenes with fireworks behind the sisters and gold confetti) and figures/ (their stickers without the white
-edge, holding a sparkler). Nothing is drawn over the originals, and the same input gives the same files.
+edge, holding a sparkler), for Home, the chat and the small faces. Nothing is drawn over the originals, and the same input gives the same files.
+The page banners listed in scenes/manifest.json, island/ and pet/ are supplied art: this script never writes them.
 sparklers.webp and the svgs are the design's own and are not touched. docs/seasonal-experiences.md lists where each one shows."""
+import json
 import math
 import os
 
@@ -38,17 +40,16 @@ QUALITY = {"card-lumi": 88, "card-lux": 88}
 FIGURES = {
     "lumi": ("happy", (.93, .30, .86, .84)), "lux": ("lux-happy", (.07, .30, .15, .86)),
     "lumi-chibi": ("wave", (.055, .20, .155, .375)), "lux-chibi": ("lux-greeting", (.02, .015, .135, .17)),
-    "lumi-working": ("working", (.93, .20, .86, .62)), "lux-working": ("lux-working", (.07, .20, .14, .62)),
-    "lumi-list": ("yes-or-no", None), "lux-list": ("lux-yes-or-no", None),
-    "lumi-map": ("lost", None), "lumi-curious": ("curious", (.07, .32, .14, .86)), "lux-curious": ("lux-curious", (.06, .32, .13, .86)),
-    "lux-gaming": ("lux-gaming", (.94, .24, .88, .84)), "lumi-thinking": ("thinking", (.07, .32, .14, .86)),
-    "lux-thinking": ("lux-thinking", (.94, .52, .88, .88)), "lumi-resting": ("resting", None),
-    "lumi-love": ("love", (.94, .28, .88, .80)), "lux-laughing": ("lux-laughing", (.94, .28, .88, .84)),
-    "lumi-laughing": ("laughing", (.07, .30, .14, .86)), "lumi-smug": ("smug", (.93, .30, .86, .84)), "lux-smug": ("lux-smug", (.07, .30, .14, .86)),
-    "lumi-annoyed": ("annoyed", None), "lux-annoyed": ("lux-annoyed", None),
-    "lumi-listening": ("pet-lumi-listening", (.10, .30, .24, .70)), "lux-listening": ("pet-lux-listening", (.10, .30, .24, .70)),
 }
-NO_EDGE = {"pet-lumi-listening", "pet-lux-listening"}       # already without the white edge
+
+
+def supplied():
+    """The page banners in scenes/manifest.json: finished art this script must never write over."""
+    try:
+        with open(os.path.join(OUT, "scenes", "manifest.json"), encoding="utf-8") as f:
+            return set(json.load(f)["pages"].values())
+    except FileNotFoundError:
+        return set()
 
 
 def step(v, a, b):
@@ -158,8 +159,7 @@ def sparkler(size, hold, seed):
 
 def figure(name, sticker, hold):
     im = Image.open(os.path.join(WEB, "stickers", sticker + ".webp")).convert("RGBA")
-    if sticker not in NO_EDGE:
-        im = without_edge(im)
+    im = without_edge(im)
     pad = round(im.height * .13)                    # room for the light and the confetti
     canvas = Image.new("RGBA", (im.width + pad * 2, im.height + (pad if hold and hold[1] < .1 else pad // 2)))
     at = (pad, canvas.height - im.height)
@@ -207,6 +207,8 @@ def office():
 
 
 def save(im, folder, name, quality):
+    if folder == "scenes" and name + ".webp" in supplied():
+        raise SystemExit(f"{name}.webp is supplied art (scenes/manifest.json): nothing was written over it")
     path = os.path.join(OUT, folder, name + ".webp")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path, quality=quality, method=6)

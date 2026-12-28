@@ -1,64 +1,67 @@
-# New Year artwork: every page and Island state
+# New Year artwork: every page, Island state and pet pose
 
 Local development only, on `dev/new-year-art`. Nothing here is merged, pushed or released before December 31, 2026 at
 12:00 AM Eastern **and** Steve's explicit approval. The startup animation isn't touched; it waits for its own review.
 
-`scripts/build_new_year_art.py` makes the pictures from art already in the repository (`web/art/`, `web/stickers/`,
-`web/office/`): fireworks in the skies and windows, string lights in the office, and Lumi and Lux from their own stickers
-without the white edge, holding a sparkler. Nobody is redrawn or mirrored. Paths below are in `web/art/seasonal/new-year/`.
-Checked means looked at in a screenshot with made-up data; D is desktop, P phone, both in dark and light.
+The pictures are Steve's, from `assets/branding/new-year-banners/` (source files kept there, unchanged; `manifest.json` lists
+them). Here they are in `web/art/seasonal/new-year/`: `scenes/` (22 page banners and `scenes/manifest.json`), `island/` (24) and
+`pet/` (15). No script may write over them: `scripts/build_new_year_art.py` stops when a name is in `scenes/manifest.json`. That
+script still makes the 15 New Year versions of scenes the app already had, and four small figures.
+
+Eight files use the recommended review alternative under the usual name: `chat-empty`, `projects`, `workspace`, `tasks`,
+`characters`, `watch`, `island-header` and `lux-pet-smug`. **Left out:** Lumi waving as the pet. Her wing is in the wrong place,
+so she keeps her usual wave sticker. To add the corrected one: put it at `pet/lumi-pet-waving.png`, add `"lumi-waving"` to `pet`
+in `theme.json`, run `scripts/sync_themes.py`, and change the count in `tests/test_seasonal.py`.
 
 ## Web
 
-Every fallback is the usual picture of that place, or nothing where there usually is none.
+`PAGE_SCENE` in `web/seasonal.js` maps an address to a banner; `theme.json` `scenes` maps the banner to its file. A banner that
+is missing or doesn't load gives that page its usual header back.
 
-| Page | Source | New Year file | Checked |
-|---|---|---|---|
-| Home, Duo | greeting stickers (supplied) | `sparklers.webp` over `midnight.svg` or `sunrise.svg` | D P (dark) |
-| Home, Lumi or Lux | happy stickers | `figures/lumi.webp`, `figures/lux.webp` over the same skies | D, P for Lumi |
-| Home, Watch and Steam cards | supplied | `spark.svg` by the heading | D |
-| Chat, chats, groups, empty chat | `hero-duo.webp`, wave stickers | `scenes/hero-duo.webp`, `figures/*-chibi.webp`, small faces | D P with Lumi, D with Lux |
-| Projects | working sticker | `figures/lumi-working.webp` | D P |
-| Workspace (agenda, inbox) | `banner-workspace.webp` | `scenes/banner-workspace.webp` | D P |
-| Tasks | yes or no sticker | `figures/lumi-list.webp` | D P |
-| Office | `web/office/room.webp` | `scenes/office-room.webp`, `figures/lux-working.webp` | D P |
-| Live browser, PC control | curious, yes or no stickers | `figures/lumi-curious.webp`, `figures/lux-list.webp` | D P, PC control D |
-| Memory, Diary | resting sticker | `figures/lumi-resting.webp`; the entries stay plain | D P, with made-up entries D |
-| Code (Claude, Codex, agents) | working sticker | `figures/lux-working.webp`; editor and terminal stay clear | D P, Claude tab |
-| Studio, karaoke, launch cards | `banner-studio`, `card-*`, `karaoke-duo` | the same names in `scenes/` | D P |
-| Characters, Voices | wave sticker | `figures/lumi-chibi.webp`; profile portraits stay | D P, every tab D |
-| Stream | pet listening | `figures/lux-listening.webp` | D, header only |
-| Watch, YouTube, Twitch, Holodex | listening, laughing, love | `figures/lumi-listening`, `lux-laughing`, `lumi-love` | D P |
-| While something plays, Theater, Cinema, full screen | none | none: the figure and its sky go away | D |
-| Game Room, Activities | `banner-home`, `hero-duo`, `block-world-duo` | the same names in `scenes/`; boards and lyrics untouched | D P, lobby |
-| Steam | gaming sticker | `figures/lux-gaming.webp` | D, with Steam off |
-| Settings | `banner-agents.webp` | `scenes/banner-agents.webp`, `spark.svg` | D P, 4 tabs D |
-| Models, Connections, Hotkeys, Instant control | thinking, lost, curious stickers | `figures/lumi-thinking`, `lumi-map`, `lux-curious`, `lux-thinking` | D P |
+| Page | Banner |
+|---|---|
+| Chat, empty chat, groups; with Lux | `chat-empty` |
+| Chat, Duo | `chat-duo` |
+| Projects, Workspace, Tasks, Code, Steam, Stream, Settings, Models, Hotkeys | the same name |
+| Office | `office`; the room itself is `office-room` |
+| Live browser, PC control | `browser`, `pc-control` |
+| Memory; its Diary filter | `memory`; `diary` |
+| Activities and the Game Room | `activities`; the lobby and cards keep their own scenes |
+| Studio; Characters and all its tabs, Voices | `studio`; `characters` |
+| Connections, Instant control | `connections`, `instant-control` |
+| For you, YouTube, Twitch, Holodex | `watch` |
+| While something plays, Theater, Cinema, full screen | none |
+| Home | not among the supplied banners: `sparklers.webp` for Duo, `figures/lumi` or `lux` alone, over `midnight.svg` or `sunrise.svg` |
+
+The banners are midnight scenes in light mode too. On a computer the words stand on a dark shade at the left, in light text, and
+the picture fades into the page. On a phone the picture is on top and the words are below it in the page's own colours. On
+Watch, the tabs and the search have a solid panel under the sisters.
 
 ## Island and pet
 
-The Island is dark in every theme, so it uses the midnight sky. Each state was checked for Lumi and Lux in Clean and Lo-fi Café.
+The Island is dark in every theme. The pictures are standing figures, so small round places show head and shoulders.
 
-| State | New Year file | Usual |
+| State | New Year file | Usual, and when the file is missing |
 |---|---|---|
 | Tucked away | a small gold light | the line |
-| Collapsed, thinking, speaking, open header | `figures/lumi`, `lux`, `*-thinking` (also listening, and gaming for Lux) over `midnight.svg` | her looping clip |
-| Chat, empty chat, typing | `figures/lumi`, `lux`, `*-chibi` | `lumi-avatar.png`, `lux.png` |
-| Home, Hub, Tasks, Calendar | small figure or `spark.svg` | nothing |
-| Office | `scenes/office-room.webp` | `office/room.webp` |
-| Settings | small figure, and the Seasonal look choice | nothing |
-| Notice | small figure | text alone |
+| Header, small and open | the sky from the middle of `island-header`, and her face: `idle`, `thinking`, `curious` (using a tool), `speaking`, `listening`, `gaming` (Lux), or how she feels: `happy`, `laughing`, `curious`, `annoyed`, `smug` | her looping clip |
+| Home, Pipeline | `island-header`, `island-office` as a banner above the page | nothing |
+| The office itself | `scenes/office-room.webp`; the room and its buttons work as before | `office/room.webp` |
+| Chat | `lumi-chibi` and the head of `lux-idle` | `lumi-avatar.png`, `lux.png` |
+| Empty chat, Hub | `waving` | nothing |
+| Brief and notices; Tasks; Settings; karaoke | `happy`; `curious`; `thinking`; `listening` | nothing |
 | Approval | one spark by the heading. Words, preview and buttons are unchanged | the same |
-| Karaoke | `figures/*-listening` beside the lyrics | nothing |
-| Pet: idle, thinking, curious, smug, annoyed, laughing, waving, listening | the matching `figures/` | her sticker; any other mood keeps it |
+| Pet | `idle`, `thinking`, `curious`, `smug`, `annoyed`, `laughing`, `listening`, and `waving` for Lux | her sticker |
 
-Media, Assistants and Quick Capture keep their own look under the seasonal header. Chat stickers never change.
+Your own characters keep their pictures, and chat stickers never change. Media, Assistants, Calendar and Quick Capture keep
+their own look under the seasonal header.
 
-## Remaining gaps
+**Whose choice.** Settings, Seasonal look: *Same as the web app* (the start), *On its days*, *New Year now* or *Off*. The web app
+tells Lumi what you chose on this PC (`PUT /api/ui/season`, this PC only; `modules/season_sync.py`), and Lumi tells the Island.
+It holds the look, its days and whether to show the sisters, never a birthday or a region. The Island keeps the last
+choice, so it's right after a restart and without Lumi. Christmas has no Island look, as before.
 
-- The Island was checked in a browser with made-up data, not as the installed app. It needs a rebuild to show any of this.
-- Not looked at: a live OBS stream, a game in progress, Steam with a library, the group chat header, Island chat with your own character, and the phone installed as an app.
-- The Island keeps its own choice (Settings, Seasonal look). It doesn't follow a choice made in the web app; by the calendar
-  both change on the same days. Christmas has no Island look, as before.
-- The countdown and greeting are on the web Home page only.
-- Page scenes stay night scenes in light mode; Home and the page headers use the sunrise.
+## Not checked
+
+- The Island and pet were checked in a browser with made-up data, not as the installed app. It needs a rebuild to show any of this.
+- A live OBS stream, a game in progress, Steam with a library, a group chat's header, and the phone installed as an app.

@@ -53,7 +53,7 @@ html[data-season] .dashboard-page .page-header[data-art="season-solo"] .season-f
 
 /* ── the opening fade, once ── */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-season-opening] :is(.season-figure, .season-page, .chat-hero-chibi, img.is-season) { animation: season-in var(--season-ms, 0ms) ease-out 1 both; }
+  html[data-season-opening] :is(.season-figure, .chat-hero-chibi, img.is-season) { animation: season-in var(--season-ms, 0ms) ease-out 1 both; }
 }
 @keyframes season-in { from { opacity: .85; } to { opacity: 1; } }
 
@@ -63,6 +63,13 @@ html[data-season] .brand-logo-img.is-season { object-fit: contain; }
 
 /* ── the empty chat ── */
 .chat-hero-chibi { display: none; }
+html[data-season][data-ds][data-surface="web"] #app-shell .chat-hero.has-scene .chat-hero-art { filter: none; }
+html[data-season][data-ds][data-surface="web"] #app-shell .chat-hero.has-scene::after { background: linear-gradient(0deg, rgba(6, 10, 21, .5), transparent 45%); }
+@media (max-width: 760px) {      /* room for two faces, and the welcome under them */
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-hero.has-scene { height: 172px; }
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-hero.has-scene .chat-hero-art { object-position: 55% 0 !important; }
+  html[data-season][data-ds][data-surface="web"] #app-shell .chat-hero.has-scene .chat-hero-card { left: 10px; bottom: 10px; padding: 6px 12px; }
+}
 @media (min-width: 761px) and (min-height: 760px) {
   /* standing on the banner's top edge, over nobody's face */
   html[data-season][data-ds][data-surface="web"] #app-shell .chat-wrap.is-empty > .chat-hero.has-chibi { overflow: visible; }
@@ -132,44 +139,49 @@ html[data-surface="web"][data-lumi-theme] :is(#app-shell .season-card :is(.seaso
 /* ── contrast and forced colours ── */
 @media (prefers-contrast: more) { .season-tile, .season-sum { background: var(--bg-elev-solid, var(--bg)); } }
 @media (forced-colors: active) {
-  .season-figure, .season-page, .page-header.has-season-page::after, .chat-hero-chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
+  html[data-season] #app-shell .page-header[data-scene]::before { background: Canvas !important; }
+  .season-figure, .chat-hero-chibi, html[data-season][data-surface="web"] .settings-head::after { display: none !important; }
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header:is([data-art="season-duo"], [data-art="season-solo"]) .dashboard-chat { background: ButtonFace !important; color: ButtonText !important; }
   .season-preview { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
   .season-tile:has(input:checked) { outline: 3px solid Highlight; }
   .season-tile__check { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
-/* ── a page's small figure ── (web/shell_revamp.js pageFigure): at the end of a plain header, its buttons beside it */
-.season-page { display: none; }
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-season-page {
-  position: relative; isolation: isolate; padding-right: calc(var(--page-side) + 124px) !important;
+/* ── a page's own banner ── (web/shell_revamp.js decorateHeader, seasonal.js PAGE_SCENE): a night scene in light mode too, so its
+   words sit on its own dark side. On a phone the picture is on top and the words are below it, in the page's colours. */
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] {
+  min-height: clamp(180px, 26vh, 280px) !important; background: #0b1230 var(--banner) 50% var(--scene-y, 22%) / cover no-repeat !important; background-blend-mode: normal !important;
+  padding-bottom: 42px !important;
 }
-html[data-season] .page-header.has-season-page > .season-page {
-  display: block; position: absolute; z-index: -1; right: var(--page-side); bottom: 0; height: min(100%, 112px); width: 112px; object-fit: contain; object-position: 100% 100%;
-  pointer-events: none; user-select: none;
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene]::before {
+  background: linear-gradient(90deg, rgba(8, 13, 32, .95) 0%, rgba(8, 13, 32, .9) 27%, rgba(8, 13, 32, .5) 35%, transparent 44%) !important;
 }
-html[data-season] .page-header.has-season-page::after {
-  content: ""; position: absolute; z-index: -2; right: 0; top: 0; bottom: 0; width: min(560px, 70%); pointer-events: none;
-  background: var(--season-sky) 78% 45% / 560px auto no-repeat;
-  -webkit-mask-image: radial-gradient(ellipse 40% 50% at 78% 50%, #000 10%, transparent 100%); mask-image: radial-gradient(ellipse 40% 50% at 78% 50%, #000 10%, transparent 100%);
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] .page-title { color: #F4F9FF !important; text-shadow: none !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] :is(.page-sub, .page-subtitle) { max-width: 36ch; color: #D3DEEA !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] .btn:not(.btn-primary) {
+  background: #111a38 !important; color: #F4F9FF !important; border-color: #56678c !important;
 }
 @media (max-width: 760px) {
-  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-season-page { padding-right: calc(var(--page-side) + 78px) !important; }
-  html[data-season] .page-header.has-season-page > .season-page { height: 70px; width: 74px; bottom: auto; top: 6px; }
-  html[data-season] .page-header.has-season-page::after { width: 230px; height: 84px; bottom: auto; background-size: 330px auto; }
-}
-/* the Watch pages fill that corner with their tabs and search, so the figure sits by the name */
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.wb-top.has-season-page { padding-right: var(--page-side) !important; }
-@media (min-width: 761px) {
-  html[data-season] .page-header.wb-top.has-season-page > .season-page { left: calc(var(--page-side) + 226px); right: auto; top: 6px; bottom: auto; height: 56px; width: 62px; object-position: 50% 100%; }
-  html[data-season] .page-header.wb-top.has-season-page::after {
-    left: calc(var(--page-side) + 117px); right: auto; width: 280px; background-size: 330px auto; background-position: 78% 12%;
-    -webkit-mask-image: radial-gradient(ellipse 50% 42% at 50% 38%, #000 10%, transparent 100%); mask-image: radial-gradient(ellipse 50% 42% at 50% 38%, #000 10%, transparent 100%);
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] {
+    min-height: 0 !important; padding: 148px var(--page-side) 8px !important; -webkit-mask-image: none; mask-image: none;
+    background: var(--bg) var(--banner) var(--scene-x, 62%) 0 / auto 160px no-repeat !important;
   }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene]::before { background: linear-gradient(transparent 112px, var(--bg) 159px) !important; background-size: auto !important; }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] .page-title { color: var(--text) !important; }
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] :is(.page-sub, .page-subtitle) { max-width: none; color: var(--text-dim) !important; }
 }
-@media (max-width: 760px) { html[data-season] .page-header.wb-top.has-season-page > .season-page { height: 50px; } }
+/* Watch: the sisters are in the gallery on the right, above the tabs and the search */
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.wb-top[data-scene] { --scene-x: 100%; --scene-y: 90%; align-items: flex-end !important; }
+@media (min-width: 761px) {
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.wb-top[data-scene] > :not(:first-child) { padding: 6px 8px; border-radius: 12px; background: var(--bg-elev-solid, var(--bg)); }
+}
 /* nothing beside a video: not while it plays on the page, in Theater, in Cinema or full screen */
-body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) .page-header.has-season-page > .season-page, body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) .page-header.has-season-page::after,
-:fullscreen .season-page { display: none !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] {
+  min-height: 0 !important; padding: 28px var(--page-side) 8px !important; background: none !important; -webkit-mask-image: none; mask-image: none;
+}
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene]::before { display: none; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] .page-title { color: var(--text) !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] :is(.page-sub, .page-subtitle) { color: var(--text-dim) !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] > * { padding: 0; background: none; }
 
 /* The existing shell and all its destinations inherit the seasonal palette. */
 html[data-season="new-year"][data-surface="web"] #app-shell {

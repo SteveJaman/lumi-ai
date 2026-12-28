@@ -554,6 +554,7 @@ export function createChats(deps) {
     if (key === pageKey) { if (p && chatsBox) fillProjectChats(chatsBox, p); return; }
     pageKey = key;
     page.replaceChildren();
+    queueMicrotask(() => page.dispatchEvent(new Event('page-header', { bubbles: true })));      // its art and the strip under it (app.js)
     const h = el('div', 'page-header');
     const names = el('div');
     const body = el('div', 'page-scroll cx-page-body');

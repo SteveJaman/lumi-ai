@@ -16,7 +16,7 @@ const root = typeof document === 'undefined' ? { dataset: {} } : document.docume
 
 const M = {
   user: '', prefs: S.freshPrefs(), data: null, preview: null, day: 0, timer: 0,
-  bundles: new Map(), broken: new Set(), listeners: new Set(), sign: '', now: null, loading: null, pending: null, wired: false, enter: 0,
+  share: null, bundles: new Map(), broken: new Set(), listeners: new Set(), sign: '', now: null, loading: null, pending: null, wired: false, enter: 0,
 };
 const NONE = { id: 'default', source: 'auto', event: null };
 
@@ -41,8 +41,12 @@ export function save(patch) {
   M.prefs = S.readPrefs({ ...M.prefs, ...patch, version: S.PREFS_VERSION, migrated: true });
   const kept = put(M.prefs);
   refresh();
+  if (M.share) M.share(S.sharedPrefs(M.prefs));
   return kept;
 }
+/** Tell `fn` the shareable part of your choice whenever you change it; the Island can follow it. */
+export function shareWith(fn) { M.share = fn; }
+export function shareNow() { if (M.share) M.share(S.sharedPrefs(M.prefs)); }
 /** Back to the usual appearance: only the seasonal settings are forgotten, and the seasonal look is off. */
 export function restoreUsual() {
   M.preview = null;
@@ -155,8 +159,8 @@ const extra = (kind, name) => {
 };
 /** This look's version of a scene ('hero-duo.webp'), or '' for the usual one. */
 export const scene = (file) => extra('scenes', file);
-/** The small figure for a page's header, or ''. */
-export const pageFigure = (view) => extra('pages', view);
+/** The banner for a whole page, or '' when this look has none (or it didn't load). */
+export const pageScene = (view, part) => scene(S.pageScene(view, part));
 /** A picture that didn't load: the usual one from now on, everywhere. */
 export function broken(url) { if (url && !M.broken.has(url)) { M.broken.add(url); refresh(); } }
 
@@ -208,15 +212,17 @@ export function face(img, who, usual) {
   swap(img, art(FACE_ROLE[who]));
   return img;
 }
-/** An image of a scene from web/art/ that follows the season. Returns the element. */
-export function sceneImage(img, file) {
+const sceneOf = (img) => scene(img.dataset.seasonPage) || scene(img.dataset.seasonScene);
+/** An image of a scene from web/art/ that follows the season; with a page, that page's own banner comes first. Returns the element. */
+export function sceneImage(img, file, view = '', part = '') {
   if (!img.getAttribute('src')) img.src = `/web/art/${file}`;
   img.dataset.seasonScene = file;
-  swap(img, scene(file));
+  img.dataset.seasonPage = view ? S.pageScene(view, part) : '';
+  swap(img, sceneOf(img));
   return img;
 }
 function faces() {
-  document.querySelectorAll('img[data-season-scene]').forEach((i) => swap(i, scene(i.dataset.seasonScene)));
+  document.querySelectorAll('img[data-season-scene]').forEach((i) => swap(i, sceneOf(i)));
   document.querySelectorAll('img[data-season-face]').forEach((i) => swap(i, art(FACE_ROLE[i.dataset.seasonFace])));
 }
 

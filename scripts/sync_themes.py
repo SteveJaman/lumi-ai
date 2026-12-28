@@ -21,9 +21,9 @@ import glob
 import os
 import shutil
 
-# The Island ships only what it shows: no web banners.
+# The Island ships only what it shows: no web banners. island/ and pet/ are the supplied pictures, never made by a script.
 SEASON_DATA = ("calendar.json", "registry.json", "lunar-new-year.json")
-SEASON_ART = {"new-year": ("theme.json", "midnight.svg", "sunrise.svg", "spark.svg", "scenes/office-room.webp", "figures/*.webp")}
+SEASON_ART = {"new-year": ("theme.json", "midnight.svg", "sunrise.svg", "spark.svg", "scenes/office-room.webp", "island/*", "pet/*")}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB, ISLAND = os.path.join(ROOT, "web"), os.path.join(ROOT, "island", "src")

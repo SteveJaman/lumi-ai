@@ -9,11 +9,10 @@ Midnight Celebration follows dark mode. First Sunrise follows light mode. Both u
 
 The optional countdown is visible on Home during the final minute of December 31. The greeting is a separate preference. The browser checks the local status endpoint before the countdown and again at midnight. A browser lock and a per-user, per-year marker prevent repeated celebrations across tabs. The celebration is skipped when those safeguards are unavailable. It also waits while something plays, a dialog is open or you're in a call.
 
-On the web every page has something small: a New Year version of the scene it already shows (`scenes` in `theme.json`), or a
-figure at the end of a plain header (`pages`). They go away while a video plays. On the Island, `island/src/seasonal_island.js`
-uses the same calendar and pictures, copied to `island/src/seasonal/` by `scripts/sync_themes.py`, with its own choice under
-Settings, Seasonal look: on its days, now, or off. `docs/new-year-artwork.md` lists every page and state, and
-`scripts/build_new_year_art.py` makes the pictures.
+On the web every page but Home has its own full banner (`scenes` in `theme.json`, chosen by `PAGE_SCENE` in `web/seasonal.js`),
+which goes away while a video plays. The Island and the desktop pet have their own pictures (`island` and `pet` in `theme.json`),
+copied to `island/src/seasonal/` by `scripts/sync_themes.py`. The Island follows the web app, or its own choice under Settings,
+Seasonal look. `docs/new-year-artwork.md` lists every page, state and pose, and which files are supplied and must not be rebuilt.
 
 ## What you see
 
@@ -74,6 +73,7 @@ chance is used (`data/tasks/seasonal_greetings.json`). In Duo, the exchange the 
 | `web/seasonal.js` | The rules: dates, priorities, next occurrence, checking files and settings. No page, clock or storage, so it is tested with dates (`node tests/seasonal.test.mjs`) |
 | `web/seasonal_manager.js` | Settings, the midnight timer, `<html data-season>`, `--season-*` colours, faces, the mark, previews |
 | `web/seasonal_settings.js` | The settings card |
+| `modules/season_sync.py` | What an Island set to "Same as the web app" follows (`data/tasks/season_sync.json`) |
 | `web/seasonal.css` | Every seasonal style. Without `data-season` only the settings card uses it |
 | `web/art/seasonal/calendar.json` | Every look, finished or not: id, title, priority, dates, two swatches |
 | `web/art/seasonal/registry.json` | The finished ones. Only these can show |
@@ -86,8 +86,8 @@ chance is used (`data/tasks/seasonal_greetings.json`). In Duo, the exchange the 
 1. Make `web/art/seasonal/<id>/theme.json` like `christmas/theme.json`: `version`, `id`, `light` and `dark` colours (`accent`,
    `secondary`, `background`, `panel`, `border`, `shadow`), `motion`, and `assets` by role (`homeDuo`, `skyDark`, `skyLight`,
    `lumi`, `lux`, `lumiChibi`, `luxChibi`, `mark`, `frost`). Leave a role out and the usual art stays there. Optional: `scenes` (a file name in
-   `web/art/` to this look's version of it) and `pages` (a page's id to a small figure). Paths are
-   relative `.webp` or `.svg` files in that folder; `shared/holiday-duo.webp` is the one shared file.
+   `web/art/` to this look's version of it, or a banner's key in `PAGE_SCENE` to a whole page's banner), `island` and `pet`. Paths are
+   relative `.webp`, `.png` or `.svg` files in that folder; `shared/holiday-duo.webp` is the one shared file.
 2. Its entry in `calendar.json` is probably there already; set `"stage": "ready"` and check the dates.
 3. Add the id to `registry.json`, and a tile picture to `FACES` in `web/seasonal_settings.js`.
 4. Keep what Home loads for one mode under 400 KiB, look at every theme in light and dark, and run `tests/test_seasonal.py`.

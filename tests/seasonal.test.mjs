@@ -121,16 +121,26 @@ const tests = {
   },
   'bundles: only our own files and plain colours'() {
     const raw = file('christmas/theme.json'), ok = S.readManifest(raw, 'christmas');
-    assert.deepEqual([ok.scenes, ok.pages], [{}, {}]);                              // Christmas keeps the usual scenes
+    assert.deepEqual([ok.scenes, ok.island, ok.pet], [{}, {}, {}]);                 // Christmas keeps the usual scenes, Island and pet
     const ny = S.readManifest(file('new-year/theme.json'), 'new-year');
-    assert.equal(ny.scenes['hero-duo.webp'], '/web/art/seasonal/new-year/scenes/hero-duo.webp'); assert.ok(ny.pages.memory);
-    const odd = S.readManifest({ ...raw, scenes: { '../x.webp': 'a.webp', 'a.webp': 'https://x/y.webp', 'b.webp': '../b.webp', 'c.webp': 'c.webp' }, pages: { 'A b': 'a.webp', memory: 'shared/a.webp' } }, 'christmas');
-    assert.deepEqual([Object.keys(odd.scenes), Object.keys(odd.pages)], [['c.webp'], []]);
+    assert.equal(ny.scenes['hero-duo.webp'], '/web/art/seasonal/new-year/scenes/hero-duo.webp'); assert.equal(ny.island['lux-gaming'], '/web/art/seasonal/new-year/island/lux-gaming.png');
+    assert.deepEqual(S.PAGE_SCENES.filter((k) => !ny.scenes[k]), []); assert.equal(S.PAGE_SCENES.length, 22);
+    const odd = S.readManifest({ ...raw, scenes: { '../x.webp': 'a.webp', 'a.webp': 'https://x/y.webp', 'b.webp': '../b.webp', 'c.webp': 'c.webp' }, pet: { 'A b': 'a.webp', 'lumi-idle': 'shared/a.webp', 'lux-idle': '../a.png' } }, 'christmas');
+    assert.deepEqual([Object.keys(odd.scenes), Object.keys(odd.pet)], [['c.webp'], []]);
     assert.equal(ok.assets.homeDuo, '/web/art/holiday-duo.webp'); assert.equal(Object.keys(ok.assets).length, S.ROLES.length);
-    for (const bad of ['https://x.test/a.webp', '//x/a.webp', '../a.webp', 'a/../../b.webp', '/etc/a.webp', 'a.png', 'a.webp?x', 'shared/other.webp', 'data:image/svg+xml,x'])
+    for (const bad of ['https://x.test/a.webp', '//x/a.webp', '../a.webp', 'a/../../b.webp', '/etc/a.webp', 'a.gif', 'a.webp?x', 'shared/other.webp', 'data:image/svg+xml,x'])
       assert.equal(S.readManifest({ ...raw, assets: { lumi: bad } }, 'christmas').assets.lumi, undefined, bad);
     for (const bad of [{ version: 2 }, { id: 'x' }, { dark: null }, { light: { ...raw.light, accent: 'red;}' } }, { dark: { ...raw.dark, shadow: 'url(x)' } }])
       assert.throws(() => S.readManifest({ ...raw, ...bad }, 'christmas'));
+  },
+  'every page has its banner, and parts of a page can have their own'() {
+    assert.deepEqual(['chat', 'memory', 'pipeline', 'voice', 'twitch', 'nowhere', 'constructor'].map((v) => S.pageScene(v)), ['chat-empty', 'memory', 'office', 'characters', 'watch', '', '']);
+    assert.deepEqual([S.pageScene('chat', 'duo'), S.pageScene('memory', 'diary'), S.pageScene('memory', 'fact')], ['chat-duo', 'diary', 'memory']);
+  },
+  'what an Island is told has nothing about you'() {
+    const p = prefs({ birthdayMD: '05-05', regionIds: ['VN'], ranges: { birthday: ['05-04', '05-06'], christmas: ['12-10', '12-30'] }, mode: 'manual', manualId: 'new-year' }), out = S.sharedPrefs(p);
+    assert.ok(!/birthday|VN|05-0/.test(JSON.stringify(out))); assert.deepEqual(out.ranges, { christmas: ['12-10', '12-30'] });
+    assert.equal(S.resolve(D(2026, 7, 1), S.readPrefs(out), shipped).id, 'new-year');
   },
   'calendars: unknown versions, repeated ids and bad dates are refused'() {
     const t = calendar.themes, c = t.find((x) => x.id === 'christmas');
