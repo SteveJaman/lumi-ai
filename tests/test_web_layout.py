@@ -301,13 +301,14 @@ def test_chat_rail_is_optional():
 
 
 def test_celestial_pass_uses_real_pages_and_shipped_art():
-    """The second pass: More activities only link real routes the user can open, Studio cards
-    say whose card they are, and every art file the code names ships in web/art."""
+    """Studio's cards say whose they are and only the sisters have a portrait; a single activity has an
+    icon, never a scene (the art is the page's banner); every art file the code names ships in web/art."""
     shell = read("web", "shell_revamp.js")
     home = read("web", "home_summary.js")
-    assert "MORE.filter((t) => canSee(t.view))" in shell
-    for view in ("pipeline", "memory", "stream", "voice"):
-        assert f"view: '{view}'" in shell
+    play = shell[shell.index("const PLAY"):shell.index("const STUDIO")]
+    assert "icon: " in play and "art: " not in play and "if (canSee(t.view))" in shell
+    rail = read("web", "chat_rail.js")
+    assert "art: " not in rail[rail.index("const PLAY"):rail.index("const WORK")]
     assert "c.dataset.who = t.who" in shell
     import re
     for art in set(re.findall(r"'([\w-]+\.webp)'", shell + home)):

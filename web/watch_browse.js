@@ -17,14 +17,19 @@ const CSS = `
 #main-content:has(> .wb) { overflow-x:hidden; overflow-y:auto; scrollbar-gutter:stable; } #main-content > .page.wb { flex:none; display:block; overflow:visible; min-height:100%; }
 /* One column for the back link, title, sections, player and cards: they share their left and right edges. */
 html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .wb) { --lumi-col:1480px; --page-side:max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)); }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
 .wb-top .page-title { line-height:1.2; }
-@media (min-width:1301px) { .wb-top > div:first-child { min-width:352px; } }        /* the site tabs stay put when you switch */
+/* The site tabs are in the middle on all four pages; the search, or For you's subtitles, ends the row. */
+.wb-top > .hs-tabs { grid-column:2; flex-wrap:nowrap; } .wb-top > :is(.wb-find, .push) { grid-column:3; justify-self:end; } .wb-top > .wb-find { width:100%; }
+/* Cards read like YouTube's: its typeface, a medium 16 px title on two lines, the channel, then the details. */
+.wb { --font-sans:Roboto, Arial, sans-serif; }
+.wb .hs-item .hs-name { font-size:16px; font-weight:500; line-height:22px; } .wb .hs-item .hs-sub { font-size:14px; line-height:20px; } .wb .hs-lane .hs-name { -webkit-line-clamp:2; }
+.wb .hs-item .hs-sub > span { display:block; } .wb .hs-item .hs-sub > i { display:none; } .wb :is(.wb-part, .wb-line, .hs-rail-head) h2 { font-size:20px; font-weight:700; line-height:28px; }
 @media (max-width:1300px) { .wb .page-sub { display:none; } }
 .wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; } .wb-find input { height:40px; } #app-shell .wb-find .btn { min-height:40px; }
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
 .wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 12px var(--wb-side, 340px); gap:0 4px; padding:0 var(--page-side) 12px; }
-.wb-stage[hidden], .wb-find[hidden], .wb .hs-tabs[hidden] { display:none !important; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
+.wb-stage[hidden], .wb-find[hidden], .wb-bar[hidden], .wb .hs-tabs[hidden] { display:none !important; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
 .wb-slot { width:100%; height:calc(clamp(300px, 46vh, 620px) + var(--wb-extra, 48px)); border-radius:12px; background:#07090d; }
 .wb-stage.wide .wb-slot { height:calc(clamp(300px, 54vh, 760px) + var(--wb-extra, 48px)); }
 .wb-grip { grid-column:2; grid-row:1; align-self:stretch; display:grid; place-items:center; border:0; border-radius:6px; cursor:col-resize; touch-action:none; } .wb-grip::before { content:''; width:4px; height:44px; border-radius:4px; background:var(--border); }
@@ -53,7 +58,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { bac
 .wb-live i { position:relative; display:block; aspect-ratio:16/9; border-radius:6px; overflow:hidden; background:var(--bg-hover); } .wb-live img { width:100%; height:100%; object-fit:cover; }
 .wb-live b, .wb-live small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .wb-live b { font-size:13.5px; } .wb-live small { font-size:12.5px; color:var(--text-dim); }
 .wb-bar { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:40px; padding:0 var(--page-side) 8px; }
-.wb-bar .push { display:flex; gap:8px; margin-left:auto; }
+:is(.wb-bar, .wb-top) .push { display:flex; gap:8px; margin-left:auto; }
 .wb .page-scroll { display:block; overflow:visible; }
 html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !important; }
 .wb-body > .wb-body:empty { display:none; }
@@ -88,7 +93,9 @@ html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !im
   .wb-grip { display:none; }
   .wb-info { padding-inline:var(--page-side); } .wb-info > div:first-child { flex:1 0 100%; } .wb-side { grid-column:1; grid-row:auto; height:38vh; padding:8px var(--page-side) 0; }
 }
+@media (max-width:1180px) { html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { grid-template-columns:minmax(0, 1fr) auto; } .wb-top > .hs-tabs { grid-column:1 / -1; grid-row:2; justify-self:center; } .wb-top > :is(.wb-find, .push) { grid-column:2; } .wb-top > .wb-find { width:min(340px, 38vw); } }
 @media (max-width:760px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { grid-template-columns:minmax(0, 1fr); } .wb-top > * { grid-column:1 !important; grid-row:auto !important; } .wb-top > .wb-find { width:100%; } .wb-top > .push { justify-self:start; margin-left:0; } .wb-top > .hs-tabs { justify-self:start; }
   .wb .page-header { padding-bottom:8px !important; } .wb .page-sub { display:none; }
   .wb-find { flex-basis:100%; max-width:none; margin:0; } .wb-find input, .wb-field, .wb-menu button, #app-shell .wb .btn { min-height:44px !important; }
   .wb-bar .push { margin-left:0; } .wb-bar .hs-tabs { flex-wrap:nowrap; flex-basis:100%; min-width:0; overflow-x:auto; scrollbar-width:none; } .wb-bar .hs-tabs button { flex:none; }
@@ -187,7 +194,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   const acts = el('div', 'push'), again = btn('Refresh', 'btn btn-sm', () => refresh());
   if (mixed) acts.append(btn('Subtitles for any sound', 'btn btn-sm', () => openWatch({ api, socket }))); else acts.append(holoSite ? again : manage);
   tabs.hidden = mixed;
-  bar.append(tabs, acts);
+  if (mixed) { head.append(acts); bar.hidden = true; } else bar.append(tabs, acts);
   const rail = liveRail();
   const notes = el('div', 'hs-notes');
   notes.setAttribute('role', 'status');
@@ -292,7 +299,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   function part(title, content, ...side) {
     const s = el('section', 'wb-part');
     if (title) { const h = el('div', 'wb-line'); h.append(el('h2', '', title), ...side); s.append(h); }
-    s.append(content);
+    if (content) s.append(content);
     return s;
   }
   function face(c, big) {
@@ -531,7 +538,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (pool) out.push(part('Videos picked for you', pool.ready() || pool.bad ? (picks.length ? grid(picks.map((r) => card(r, [], true))) : say(pool.bad ? 'YouTube didn’t answer.' : 'Follow a few channels on the YouTube page and this fills up.')) : grid(Array.from({ length: rowsOf(6) }, ghostCard)),
       btn('Show others', 'btn btn-sm', async () => { try { await pool.next(); } catch (e) { said = e.message; } turn += 1; draw(); })));
     if (feed && feed.accounts.twitch.connected) {
-      out.push(part('Live on Twitch, in what you follow', el('span')));
+      out.push(part('Live on Twitch, in what you follow'));
       out.push(...asked(slotOf(JSON.stringify(tw)), () => api(`/api/watch/look?${new URLSearchParams({ site: 'twitch', ...tw })}`), (d) => {
         const rows = (d.groups || []).flatMap((g) => g.streams.slice(0, 2)).map(twRow).filter(heard).slice(0, rowsOf(5));
         return [rows.length ? grid(rows.map((r) => card(r, [], true))) : say('Nothing new in the categories your channels stream.')];

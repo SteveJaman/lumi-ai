@@ -18,6 +18,11 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - For you, YouTube, Twitch and Holodex scroll as one page instead of only the cards under a fixed top. A playing video scrolls along and goes
   on in the corner once it is out of sight.
 
+- Art belongs to the main tabs: Activities and Studio each have their own banner, and single activities (Minecraft, Karaoke, Voices) are rows with an
+  icon, their state and one button instead of scenes. The chat's side panel lists them as icons too. "More activities" is gone; those pages are in Apps.
+- For you, YouTube, Twitch and Holodex have their tabs in the same place, in the middle at the top, and cards that read like YouTube's: its typeface,
+  a larger title, the channel on its own line, then the details.
+
 ### Fixed
 - The corner player on a phone: the notices button no longer covers Close, and the platform's name no longer covers the title.
 

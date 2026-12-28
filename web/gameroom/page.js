@@ -52,7 +52,7 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     }
     if (lobby.live.length) { const ul = el('ul', 'gr-lives gr-tables'); const all = S.tables || lobby.live.length <= 6; ul.append(...(all ? lobby.live : lobby.live.slice(0, 6)).map(liveRow)); box.append(el('h3', '', lobby.live.length > 1 ? 'Tables' : 'On the table'), ul);
       if (!all) { const more = button('btn btn-sm btn-ghost', `Show all ${lobby.live.length} tables`, () => { S.tables = true; draw(); }); more.style.justifySelf = 'start'; box.append(more); } }
-    if (!lobby.live.length && !lobby.asked) { const h = el('section', 'gr-hello'), i = el('img'), t = el('div'); i.src = '/web/art/hero-duo.webp'; i.alt = 'Lumi and Lux'; i.onerror = () => i.remove(); t.append(el('h3', '', 'What are we playing?'), el('p', '', 'Pick a game, or just say it: “Lux, play chess with me.”')); h.append(t, i); box.append(h); }
+    if (!lobby.live.length && !lobby.asked) { const h = el('div', 'gr-hello'); h.append(el('h3', '', 'What are we playing?'), el('p', '', 'Pick a game, or just say it: “Lux, play chess with me.”')); box.append(h); }
     const cats = ['All', ...new Set(lobby.games.map((g) => g.category))], bar = el('div', 'gr-cats'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Kind of game');
     if (!cats.includes(S.category)) S.category = 'All';
     for (const c of cats) { const b = button('gr-chip', c, () => { S.category = c; draw(); }); b.setAttribute('aria-pressed', String(c === S.category)); bar.append(b); }
@@ -60,10 +60,6 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
     for (const g of lobby.games.filter((x) => S.category === 'All' || x.category === S.category)) {
       const li = el('li'), b = button('gr-game', null, () => { setup = { game: g }; preset('lumi'); draw(); });
       b.append(svg(art(g.id)), el('b', '', g.name), el('span', '', g.blurb), el('small', '', g.seats[0] === g.seats[1] ? `${g.seats[0]} players` : `${g.seats[0]} to ${g.seats[1]} players`)); li.append(b); shelf.append(li);
-    }
-    if (minecraft && S.category === 'All') {
-      const li = el('li'), b = button('gr-game', null, () => { S.world = true; draw(); });
-      b.append(svg(art('minecraft')), el('b', '', 'Minecraft'), el('span', '', 'Lumi joins your world, plays on her own and takes your orders.'), el('small', '', 'Your own world')); li.append(b); shelf.append(li);
     }
     box.append(bar, shelf);
   }

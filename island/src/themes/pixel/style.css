@@ -75,7 +75,7 @@ html[data-lumi-theme="pixel"][data-ds][data-surface="web"] #app-shell {
   .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
   .section-strip { gap: 0; padding-top: 14px; }
   .section-strip-item { margin-right: -4px; border-width: 4px !important; }
-  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-more-card, .settings-sidebar) { border: 4px solid var(--ink) !important; }
+  :is(.home-tile.home-tile, .act-card, .card, .settings-group__card, .cp-card, .integration-card, .models-section, .rail-card, .shell-launch-card, .shell-row, .settings-sidebar) { border: 4px solid var(--ink) !important; }
   .home-tile.home-tile { padding: 0 16px 16px !important; }
   .home-tile.home-tile > .home-head { margin: 0 -16px 2px; padding: 5px 12px; background: var(--ink); }
   .home-tile.home-tile > .home-head :is(.home-tile-h, .home-link, .hs-tabs button, span) { color: var(--bg-elev) !important; }

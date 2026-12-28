@@ -36,10 +36,10 @@ const HERO_LINE = {
 };
 
 const PLAY = [
-  { view: 'games',    app: 'minecraft', label: 'Minecraft',    art: 'block-world-duo-thumb.webp' },
-  { view: 'stage',    app: 'karaoke', label: 'Karaoke',      art: 'tile-karaoke.webp' },
-  { view: 'pipeline', label: 'Agent office', art: 'tile-office.webp' },
-  { view: 'memory',   label: 'Memories',     art: 'tile-memory.webp' },
+  { view: 'games',    app: 'minecraft', label: 'Minecraft',    icon: 'gamepad' },
+  { view: 'stage',    app: 'karaoke', label: 'Karaoke',      icon: 'voice' },
+  { view: 'pipeline', label: 'Office', icon: 'pipeline' },
+  { view: 'memory',   label: 'Memories',     icon: 'memory' },
 ];
 
 const WORK = [
@@ -159,16 +159,14 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
   // ── Places ──
   const play = el('section', 'rail-section');
   play.append(el('h3', 'rail-h', 'Play and create'));
-  const tiles = el('div', 'rail-tiles');
+  const tiles = el('div', 'rail-tools');
   for (const t of PLAY) {
     if (!canSee(t.view) || !appOn(t.app)) continue;
-    const b = el('button', 'rail-tile');
+    const b = el('button', 'rail-tool');
     b.type = 'button';
-    const img = el('img');
-    img.src = ART + t.art;
-    img.alt = '';
-    img.loading = 'lazy';
-    b.append(img, el('span', '', t.label));
+    const ic = el('span', 'rail-tool-icon');
+    ic.innerHTML = icons[t.icon] || '';
+    b.append(ic, el('span', '', t.label));
     b.addEventListener('click', () => { if (t.app === 'minecraft') showMinecraft(); navigate(t.view); });
     tiles.appendChild(b);
   }

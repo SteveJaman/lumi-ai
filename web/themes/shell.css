@@ -185,7 +185,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .section-strip-ite
 }
 
 /* ── Cards ─────────────────────────────────────────────────────── */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-more-card) {
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .home-tile, .rail-card, .cast-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-row) {
   background: var(--card-bg) !important; border: var(--line) solid var(--card-edge) !important;
   border-radius: var(--shape-card) !important; box-shadow: var(--card-shadow) !important;
   backdrop-filter: var(--card-blur) !important; -webkit-backdrop-filter: var(--card-blur) !important;
@@ -207,9 +207,9 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-go:h
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .shell-launch-card:first-child .shell-launch-go:hover { background: var(--accent); filter: brightness(.94); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.act-card, .cp-card) { padding: 22px 24px !important; }
 /* the scenes on tiles and cards take the header art's treatment; portraits keep their colours */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.shell-launch:not(.is-studio) .shell-launch-card img, .shell-more-card img, .chat-hero-art, .rail-tile img) { filter: var(--art-filter, none); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .chat-hero-art { filter: var(--art-filter, none); }
 /* cut corners, for the themes that have them */
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile, .rail-card, .cast-card, .shell-more-card, .shell-launch-card, .settings-sidebar) { clip-path: var(--ds-clip-card); }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.home-tile, .rail-card, .cast-card, .shell-row, .shell-launch-card, .settings-sidebar) { clip-path: var(--ds-clip-card); }
 /* cards inside cards drop to an inset tone instead of stacking outlines */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell :is(.card, .act-card, .cp-card, .settings-group__card) :is(.card, .act-card, .stat-card, .act-drop) {
   background: var(--bg-inset) !important; box-shadow: none !important;

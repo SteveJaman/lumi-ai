@@ -61,4 +61,4 @@ html[data-theme="dark"] :is(.gr, .gr-table) { --seat-0:#6fdcc9; --seat-1:#ff8aa6
 .gr-pagetabs { width:max-content; max-width:100%; box-sizing:border-box; padding:4px; border-radius:13px; background:var(--bg-elev); border:1px solid var(--border); }
 .gr-host:not(.at-shelf, .at-world, .at-table) .gr-body { box-sizing:border-box; margin-top:12px; padding:clamp(14px, 2vw, 26px); border-radius:18px; background:var(--bg-elev); border:1px solid var(--border); }
 .gr-host:not(.at-shelf, .at-world, .at-table) .gr-setseats li { background:var(--bg-inset); } .gr-setseats .select + .select { flex-basis:310px; } .gr-chip { background:var(--bg-elev); }
-.gr-host > .gr + .shell-launch { margin-top:34px; }
+.gr-host > .gr + .shell-more { margin-top:34px; }

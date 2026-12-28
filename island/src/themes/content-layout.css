@@ -117,14 +117,6 @@ html[data-ds][data-surface="web"] #app-shell .rail-now[data-persona="shadow"] .r
 html[data-ds][data-surface="web"] #app-shell .rail-wave[data-who="you"] span { background: linear-gradient(180deg, #E6EEF8, var(--persona-lumi-ice)); }
 
 /* places */
-html[data-ds][data-surface="web"] #app-shell .rail-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-html[data-ds][data-surface="web"] #app-shell .rail-tile {
-  position: relative; height: 78px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--bg-inset);
-}
-html[data-ds][data-surface="web"] #app-shell .rail-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--duration-slow) var(--ease-out); }
-html[data-ds][data-surface="web"] #app-shell .rail-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,10,21,.78), transparent 60%); }
-html[data-ds][data-surface="web"] #app-shell .rail-tile span { position: absolute; z-index: 1; left: 9px; bottom: 7px; font-size: 12.5px; font-weight: 600; color: #fff; }
-html[data-ds][data-surface="web"] #app-shell .rail-tile:hover img { transform: scale(1.06); }
 html[data-ds][data-surface="web"] #app-shell .rail-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 html[data-ds][data-surface="web"] #app-shell .rail-tool {
   display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px; border: 0; border-radius: 12px; cursor: pointer;
@@ -149,7 +141,7 @@ html[data-ds][data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-s
 html[data-ds][data-surface="web"] #app-shell .chat-page .chat-wrap > :is(.chat-bg, .chat-hero, .chat-scroll-wrap) { order: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ds][data-surface="web"] #app-shell :is(.chat-hero-art, .rail-tile img, .rail-persona) { transition: none; }
+  html[data-ds][data-surface="web"] #app-shell :is(.chat-hero-art, .rail-persona) { transition: none; }
 }
 
 /* With the rail showing, the bell sits at the chat column's right edge, not over the rail */
@@ -229,46 +221,29 @@ html[data-ds][data-surface="web"] #app-shell .rail-card { border-radius: 14px; b
   html[data-ds][data-surface="web"] #app-shell .chat-rail-toggle:hover { color: var(--text); }
 }
 
-/* Activities: the art fills the card, the words sit on its dark side */
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card { position: relative; min-height: 300px; justify-content: flex-end; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-position: 60% 30%; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card::before {
-  content: ""; position: absolute; inset: 0; z-index: 1;
-  background: linear-gradient(90deg, rgba(6,10,21,.9) 0%, rgba(6,10,21,.55) 42%, transparent 70%), linear-gradient(0deg, rgba(6,10,21,.7), transparent 55%);
-}
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body { position: relative; z-index: 2; max-width: 300px; background: none; padding: 22px 24px 24px; color: #EDF5FA; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body h3 { font-size: 28px; font-weight: 750; color: #F4F9FF; text-shadow: 0 2px 14px rgba(0,0,0,.5); }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-body p { color: #D3DEEA; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-state { color: #D3DEEA !important; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-go {
-  align-self: flex-start; min-width: 150px; border-radius: 12px; border: 0; font-weight: 700; font-size: 15px;
-  background: var(--accent) !important; color: var(--on-accent) !important; filter: none;
-}
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="karaoke"] { border-color: rgba(255, 107, 122, .35) !important; box-shadow: 0 14px 34px -22px rgba(255, 90, 100, .6) !important; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="karaoke"] .shell-launch-go { background: #FF6B9A !important; color: #2A0612 !important; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch:not(.is-studio) .shell-launch-card[data-launch="minecraft"] { border-color: rgba(92, 242, 210, .4) !important; }
+/* Activities that aren't table games, and Studio's Voices: a row each, with an icon, its state and one button.
+ * The art belongs to the page's banner (web/shell_revamp.js). */
 html[data-ds][data-surface="web"] #app-shell .shell-more { display: block; margin-top: 28px; }
-html[data-ds][data-surface="web"] #app-shell .shell-more-h { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: var(--text); }
-html[data-ds][data-surface="web"] #app-shell .shell-more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
-html[data-ds][data-surface="web"] #app-shell .shell-more-card {
-  display: grid; grid-template-columns: 1fr auto; grid-template-rows: 110px auto; overflow: hidden; padding: 0;
-  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+html[data-ds][data-surface="web"] #app-shell .shell-more-h { margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--text); }
+html[data-ds][data-surface="web"] #app-shell .shell-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+html[data-ds][data-surface="web"] #app-shell .shell-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 16px; padding: 14px 18px; list-style: none;
+  border: var(--line, 1px) solid var(--card-edge, var(--border)); border-radius: var(--shape-card, 14px); background: var(--bg-elev); color: var(--text);
 }
-html[data-ds][data-surface="web"] #app-shell .shell-more-card img { grid-column: 1 / -1; width: 100%; height: 110px; object-fit: cover; object-position: 50% 30%; }
-html[data-ds][data-surface="web"] #app-shell .shell-more-text { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
-html[data-ds][data-surface="web"] #app-shell .shell-more-text b { font-size: 15px; }
-html[data-ds][data-surface="web"] #app-shell .shell-more-text span { font-size: 12.5px; color: var(--text-mute); }
-html[data-ds][data-surface="web"] #app-shell .shell-more-go {
-  align-self: center; margin-right: 14px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); font-weight: 700;
+html[data-ds][data-surface="web"] #app-shell .shell-row-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-bg); color: var(--accent); }
+html[data-ds][data-surface="web"] #app-shell .shell-row-icon svg { width: 22px; height: 22px; }
+html[data-ds][data-surface="web"] #app-shell .shell-row-text h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--text); }
+html[data-ds][data-surface="web"] #app-shell .shell-row-text p { margin: 2px 0 0; max-width: 70ch; font-size: 14px; line-height: 1.45; color: var(--text-dim); }
+html[data-ds][data-surface="web"] #app-shell .shell-row-go { min-width: 118px; min-height: 40px; }
+html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-row { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  html[data-ds][data-surface="web"] #app-shell .shell-row { grid-template-columns: 44px minmax(0, 1fr); }
+  html[data-ds][data-surface="web"] #app-shell .shell-row > :is(.shell-launch-state, .shell-row-go) { grid-column: 2; justify-self: start; }
+  html[data-ds][data-surface="web"] #app-shell .shell-row-go { min-height: 44px; }
 }
-html[data-ds][data-surface="web"] #app-shell .shell-more-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
 
 /* Studio: Lumi and Lux as character cards, art on the right */
 html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio { grid-template-columns: 1fr 1fr; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] { grid-column: 1 / -1; flex-direction: row; min-height: 0; }
-html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] img { width: 40%; aspect-ratio: auto; height: auto; order: 2; object-position: 50% 40%; }
 html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:is([data-who="lumi"], [data-who="lux"]) { position: relative; min-height: 240px; justify-content: center; }
 html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card:is([data-who="lumi"], [data-who="lux"]) img {
   position: absolute; right: 0; top: 0; width: 58%; height: 100%; aspect-ratio: auto; object-position: 50% 20%;
@@ -288,13 +263,11 @@ html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-laun
 
 @media (max-width: 760px) {
   html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio { grid-template-columns: 1fr; }
-  html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] { flex-direction: column; }
-  html[data-ds][data-surface="web"] #app-shell .shell-launch.is-studio .shell-launch-card[data-who="voice"] img { width: 100%; order: 0; aspect-ratio: 2.4; }
   html[data-ds][data-surface="web"] #app-shell .page-header.has-banner { min-height: 170px !important; }
   html[data-ds][data-surface="web"] #app-shell .page-header.has-banner .page-title { font-size: 28px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-ds][data-surface="web"] #app-shell :is(.shell-more-card, .section-strip-item, .nav-item) { transition: none !important; }
+  html[data-ds][data-surface="web"] #app-shell :is(.section-strip-item, .nav-item) { transition: none !important; }
 }
 
 /* Keep the navigation and form layout consistent in every skin. */
@@ -304,7 +277,6 @@ html[data-ds][data-surface="web"] #app-shell .section-strip-item {
   padding-inline: 13px;
   border-radius: var(--r-md);
 }
-html[data-ds][data-surface="web"] #app-shell :is(.chat-rail-toggle, .rail-persona, .rail-both, .rail-tile, .rail-tool):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

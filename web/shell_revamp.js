@@ -21,8 +21,8 @@ const HOME = { duo: 'hero-duo.webp', lumi: 'banner-home.webp', shadow: 'banner-l
 const BANNERS = {
   dashboard: 'home-night.webp',
   workspace: 'banner-workspace.webp',
-  games:     'banner-studio.webp',
-  stage:     'banner-home.webp',
+  games:     'hero-duo.webp',
+  stage:     'banner-studio.webp',
   settings:  'banner-agents.webp',
 };
 
@@ -75,27 +75,37 @@ function dress(head, art, value = `url("${ART}${art}")`) {
   head.style.setProperty('--banner', value);
 }
 
-// Activities: the two places you play with her, each opening the real controls. The state
-// line is read from the same endpoints those pages use; nothing is assumed connected.
+// Activities: what isn't a table game, each opening its real controls. The state line is read from the
+// same endpoints those pages use; nothing is assumed connected. The art is the page's banner: a single
+// activity has an icon, its state and one button.
 const PLAY = [
-  { id: 'minecraft', label: 'Minecraft', art: 'block-world-duo.webp', blurb: 'Explore and build together. Her game agent plays in your own world.', go: 'Launch' },
-  { id: 'karaoke', label: 'Karaoke', art: 'karaoke-duo.webp', blurb: 'Songs in her own voice, the lyrics lit as she sings.', go: 'Pick a song' },
+  { id: 'minecraft', label: 'Minecraft', icon: 'gamepad', blurb: 'She joins your world, plays on her own and takes your orders.', go: 'Open' },
+  { id: 'karaoke', label: 'Karaoke', icon: 'voice', blurb: 'Songs in her own voice, the lyrics lit as she sings.', go: 'Pick a song' },
 ];
 
-// More activities: real pages only, shown when you can open them.
-const MORE = [
-  { view: 'pipeline', label: 'Office', art: 'tile-office.webp', blurb: 'See her agents at work.' },
-  { view: 'memory', label: 'Memories', art: 'tile-memory.webp', blurb: 'What they remember about you.' },
-  { view: 'stream', label: 'Stream', art: 'launch-karaoke.webp', blurb: 'Read your stream chat with them.' },
-  { view: 'voice', label: 'Voices', art: 'tile-karaoke.webp', blurb: 'Preview the voices they speak with.' },
-];
-
-// Studio: who she is and how she sounds; each card opens its own page.
+// Studio: who she is and how she sounds; each card opens its own page. Only the sisters have a portrait.
 const STUDIO = [
   { view: 'persona', who: 'lumi', label: 'Lumi', art: 'card-lumi.webp', blurb: 'Your older sister AI companion: her profile, personality and lore.', go: 'Edit profile' },
   { view: 'lux', who: 'lux', label: 'Lux', art: 'card-lux.webp', blurb: 'The little sister who keeps things interesting: who she is, her past and her voice.', go: 'Edit profile' },
-  { view: 'voice', who: 'voice', label: 'Voice library', art: 'hero-duo.webp', blurb: 'Preview and pick the voices they speak with.', go: 'Open voice library' },
+  { view: 'voice', who: 'voice', label: 'Voices', icon: 'voice', blurb: 'Preview and pick the voices they speak with.', go: 'Open voices' },
 ];
+
+/* One activity as a row: icon, name, what it is, its state, one button. */
+function rowOf(t, onGo, icons) {
+  const c = el('li', 'shell-row'), ic = el('span', 'shell-row-icon'), text = el('div', 'shell-row-text');
+  c.dataset.launch = t.id || t.view;
+  ic.innerHTML = icons[t.icon] || '';
+  const state = el('p', 'shell-launch-state');
+  state.setAttribute('aria-live', 'polite');
+  state.hidden = true;
+  const go = el('button', 'btn shell-row-go', t.go);
+  go.type = 'button';
+  go.setAttribute('aria-label', `${t.go}: ${t.label}`);
+  go.addEventListener('click', onGo);
+  text.append(el('h3', '', t.label), el('p', '', t.blurb));
+  c.append(ic, text, state, go);
+  return { card: c, state };
+}
 
 function card(t, onGo) {
   const c = el('article', 'shell-launch-card');
@@ -142,66 +152,46 @@ async function fillPlayState(states, api) {
 }
 
 /** Page-specific additions from the design reference. Safe to call again. */
-export function decoratePage(main, view, { navigate, canSee, api }) {
+export function decoratePage(main, view, { navigate, canSee, api, icons = {} }) {
   if (view !== 'games' && view !== 'stage') return;
   const scroll = main.querySelector('.page > .page-scroll');
-  if (!scroll || scroll.querySelector(':scope > .shell-launch')) return;
-  const row = el('section', 'shell-launch');
-  let extra = null;
-  if (view === 'games') {
-    row.setAttribute('aria-label', 'Activities');
-    const states = {};
-    for (const t of PLAY) {
-      if (!appOn(t.id) || (t.id === 'karaoke' && !canSee('stage'))) continue;
-      const { card: c, state } = card(t, () => {
-        if (t.id === 'karaoke') {
-          try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }
-          return navigate('stage');
-        }
-        showMinecraft();
-        const target = main.querySelector('#game-card');
-        if (target) {
-          const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-          const sw = target.querySelector('#game-toggle');
-          if (sw) sw.focus({ preventScroll: true });
-        }
-      });
-      states[t.id] = state;
-      row.appendChild(c);
-    }
-    fillPlayState(states, api);
-    const more = MORE.filter((t) => canSee(t.view));
-    if (more.length) {
-      const sec = el('section', 'shell-more');
-      sec.setAttribute('aria-label', 'More activities');
-      sec.append(el('h2', 'shell-more-h', 'More activities'));
-      const grid = el('div', 'shell-more-grid');
-      for (const t of more) {
-        const b = el('button', 'shell-more-card');
-        b.type = 'button';
-        const img = el('img');
-        img.src = ART + t.art; img.alt = ''; img.loading = 'lazy';
-        const txt = el('span', 'shell-more-text');
-        txt.append(el('b', '', t.label), el('span', '', t.blurb));
-        b.append(img, txt, el('span', 'shell-more-go', '→'));
-        b.addEventListener('click', () => navigate(t.view));
-        grid.appendChild(b);
-      }
-      sec.appendChild(grid);
-      extra = sec;
-    }
-  } else {
+  if (!scroll || scroll.querySelector(':scope > :is(.shell-launch, .shell-more)')) return;
+  if (view === 'stage') {
+    const row = el('section', 'shell-launch is-studio');
     row.setAttribute('aria-label', 'Characters and voices');
-    row.classList.add('is-studio');
     for (const t of STUDIO) {
-      if (!canSee(t.view)) continue;
-      row.appendChild(card(t, () => navigate(t.view)).card);
+      const open = () => navigate(t.view);
+      if (canSee(t.view)) row.appendChild(t.art ? card(t, open).card : rowOf(t, open, icons).card);
     }
+    if (row.childElementCount) scroll.prepend(row);
+    return;
   }
-  if (row.childElementCount) {
-    const room = scroll.querySelector(':scope > #game-room');      // the games come first, these after them
-    if (room) room.after(row); else scroll.prepend(row);
-    if (extra) row.after(extra);
+  const states = {}, list = el('ul', 'shell-rows'), sec = el('section', 'shell-more');
+  for (const t of PLAY) {
+    if (!appOn(t.id) || (t.id === 'karaoke' && !canSee('stage'))) continue;
+    const { card: c, state } = rowOf(t, () => {
+      if (t.id === 'karaoke') {
+        try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }
+        return navigate('stage');
+      }
+      showMinecraft();
+      const target = main.querySelector('#game-card');
+      if (target) {
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+        const sw = target.querySelector('#game-toggle');
+        if (sw) sw.focus({ preventScroll: true });
+      }
+    }, icons);
+    states[t.id] = state;
+    list.appendChild(c);
   }
+  if (!list.childElementCount) return;
+  const name = el('h2', 'shell-more-h', 'Beyond the table');
+  name.id = 'shell-more-h';
+  sec.setAttribute('aria-labelledby', name.id);
+  sec.append(name, list);
+  const room = scroll.querySelector(':scope > #game-room');      // the games come first, these after them
+  if (room) room.after(sec); else scroll.prepend(sec);
+  fillPlayState(states, api);
 }

@@ -351,7 +351,7 @@ function keepStripFirst(main) {
     const hero = main.querySelector('.page > .page-header.has-banner');
     if (_strip && hero) { if (hero.nextElementSibling !== _strip) hero.after(_strip); }
     else if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
-    shell.decoratePage(main, state.view, { navigate, api, canSee });
+    shell.decoratePage(main, state.view, { navigate, api, canSee, icons: ICONS });
   });
   _stripObserver.observe(main, { childList: true });
 }

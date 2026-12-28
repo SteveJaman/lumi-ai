@@ -16,7 +16,7 @@ const CSS = `
 .hs-pic:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .hs-name { margin:0; font-size:14px; font-weight:600; line-height:1.35; color:var(--text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
 .hs-sub { margin:0; font-size:13px; line-height:1.45; color:var(--text-dim); overflow-wrap:anywhere; } .hs-sub.err { color:var(--error-text, #e5534b); } .hs-sub:empty { display:none; }
-.hs-sub b { font-weight:650; color:color-mix(in srgb, #EF4444 60%, var(--text)); }
+.hs-sub i { font-style:normal; } .hs-sub b { font-weight:650; color:color-mix(in srgb, #EF4444 60%, var(--text)); }
 .hs-tabs { display:flex; flex-wrap:wrap; gap:4px; }
 .hs-tabs button { min-height:34px; padding:0 12px; border:0; border-radius:var(--shape-btn, 8px); background:none; color:var(--text-dim); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
 .hs-tabs button:hover { background:var(--bg-hover); color:var(--text); }
@@ -37,7 +37,7 @@ const CSS = `
 .hs-lane .hs-item { scroll-snap-align:start; } .hs-lane .hs-name { -webkit-line-clamp:1; }
 .hs-ghost .hs-pic { cursor:default; } .hs-ghost .hs-line1 { width:80%; height:14px; border-radius:6px; background:var(--bg-hover); }
 .hs-item .hs-acts { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; }
-.hs-item { display:grid; align-content:start; gap:9px; min-width:0; }
+.hs-item { --font-sans:Roboto, Arial, sans-serif; display:grid; align-content:start; gap:9px; min-width:0; }        /* as on the Watch pages */
 .hs-item .home-link, .hs-game .home-link { padding:0; }
 .hs-item > div { display:grid; align-content:start; justify-items:start; gap:3px; min-width:0; }
 .hs-watch { min-height:32px; margin-top:3px; }
@@ -453,8 +453,13 @@ export function mediaCard(r, { onPlay, site = true, more = [] }) {
   if (r.secs) p.append(el('em', '', clockTime(r.secs)));
   const name = el('p', 'hs-name', r.title), sub = el('p', 'hs-sub');
   name.title = r.title;
-  if (r.live) sub.append(el('b', '', 'Live'), ' · ');
-  sub.append([site && SITE[r.site].name, r.who, r.at, r.hint, out && 'opens on YouTube'].filter(Boolean).join(' · '));
+  // Whose it is, then the details: one line on Home, two on the Watch pages (watch_browse.js), like the sites' own.
+  const about = el('span'), rest = [site && SITE[r.site].name, r.at, r.hint, out && 'opens on YouTube'].filter(Boolean).join(' · ');
+  if (r.live) about.append(el('b', '', 'Live'), rest ? ' · ' : '');
+  about.append(rest);
+  if (r.who) sub.append(el('span', '', r.who));
+  if (r.who && about.textContent) sub.append(el('i', '', ' · '));
+  if (about.textContent) sub.append(about);
   text.append(name, sub, ...more);
   c.append(p, text);
   return c;

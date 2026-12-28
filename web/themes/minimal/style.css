@@ -88,7 +88,7 @@ html[data-lumi-theme="minimal"][data-ds][data-surface="web"] #app-shell {
   .section-strip { gap: 26px; }
   .page > .page-header.page-header.page-header.page-header.has-banner + .section-strip { margin-top: 0; }
   .section-strip-item { padding: 8px 0 10px !important; }
-  :is(.card, .act-card, .home-tile.home-tile, .rail-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-more-card, .stat-card, .diag) {
+  :is(.card, .act-card, .home-tile.home-tile, .rail-card, .settings-group__card, .cp-card, .integration-card, .models-section, .shell-row, .stat-card, .diag) {
     border-width: 1px 0 0 !important; border-color: var(--text) !important; border-radius: 0 !important;
   }
   .home-hub.home-hub .cast-card { border-color: transparent !important; border-radius: 0 !important; }
