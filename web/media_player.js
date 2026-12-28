@@ -3,6 +3,7 @@
  * There is one frame, the site's own player, on the body and never moved: moving a frame starts it again. Every size is
  * only another place for the same box, so changing it never reloads what plays:
  *   standard  exactly over the slot of its platform's page        theater  the same slot, with the rest of the page put away
+ *             (it scrolls with the page, and goes on in the corner once it is out of sight)
  *   cinema    in the middle of the window, everything else dimmed  mini     in the corner, on any page
  *   full      the whole screen, by Lumi's button; the sites' own full-screen button shows their player alone, without subtitles
  * Standard, theater and cinema are remembered. Opening something replaces what was playing, here and in Lumi's other tabs.
@@ -24,8 +25,8 @@ const CSS = `
 .mp-bar button[aria-pressed=true] { background:rgba(255,255,255,.92); color:#07090d; }
 .mp-bar svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
 .mp-bar input[type=range] { flex:none; width:84px; accent-color:#fff; cursor:pointer; }
-.mp-name { justify-content:start; min-width:0 !important; flex:1 1 auto !important; overflow:hidden; } .mp-name span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; text-align:left; }
-.mp-site { flex:none; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.16); font-size:12px; font-weight:650; }
+.mp-bar .mp-name { justify-content:start; grid-template-columns:auto minmax(0, 1fr); min-width:0 !important; flex:1 1 auto !important; overflow:hidden; } .mp-name span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; text-align:left; }
+.mp-bar .mp-name .mp-site { overflow:visible; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,.16); font-size:12px; font-weight:650; }
 .mp-lang { max-width:190px; } .mp-lang span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
 .mp-gap { flex:1; }
 .mp.mini { box-sizing:content-box; right:64px; bottom:16px; width:var(--mp-w); height:calc(var(--mp-h) + 48px + var(--mp-subs)); border:1px solid rgba(255,255,255,.22); box-shadow:0 10px 34px rgba(0,0,0,.45); }
@@ -45,7 +46,7 @@ body.nav-open .mp { visibility:hidden; } body:is(.mp-theater, .mp-cinema) .notic
 @media (max-width:760px) {
   .mp { border-radius:0; } .mp.mini { right:8px; left:8px; bottom:8px; width:auto; border-radius:12px; }
   .mp-bar button { min-width:44px; height:44px; padding:0 8px; } .mp-bar { overflow-x:auto; scrollbar-width:none; } .mp-theater, .mp-cinema { display:none !important; }
-  body.mp-mini .notices-toggle, body.mp-mini:not(.view-chat) .notices { bottom:calc(var(--mp-tall) + 16px); }
+  html[data-ds] body.mp-mini .notices-toggle, body.mp-mini:not(.view-chat) .notices { bottom:calc(var(--mp-tall) + 16px); }
 }
 `;
 const ICON = {
@@ -78,7 +79,7 @@ function source(item, at) {
 }
 
 const VIEW = 'lumi-watch-view', VIEWS = ['standard', 'theater', 'cinema'];
-let api = null, navigate = () => {}, box, dim, text, ui = {}, frame = null, slot = null, watcher = null, now = null, state = {}, view = 'standard', mini = false, volume = 100, over = false, back = null, beat = 0, hello = 0, others = null;
+let api = null, navigate = () => {}, box, dim, text, ui = {}, frame = null, slot = null, scroller = null, away = false, watcher = null, now = null, state = {}, view = 'standard', mini = false, volume = 100, over = false, back = null, beat = 0, hello = 0, others = null;
 try { const v = localStorage.getItem(VIEW); if (VIEWS.includes(v)) view = v; } catch { /* the usual size */ }
 const listeners = new Set();
 const tell = () => { for (const fn of [...listeners]) fn(); };
@@ -109,8 +110,16 @@ const phone = () => innerWidth <= 760;
 const small = () => (siteOf(now) === 'youtube' ? (phone() ? [innerWidth - 16, Math.max(200, Math.round((innerWidth - 16) * 9 / 16))] : [360, 203]) : [400, 300]);
 export const BAR = 48;
 const full = () => !!document.fullscreenElement && document.fullscreenElement === box;
-/** Where it is now: standard, theater, cinema, mini or full. */
-const where = () => (full() ? 'full' : mini || !slot?.isConnected ? 'mini' : phone() ? 'standard' : view);
+/** Where it is now: standard, theater, cinema, mini or full. Scrolled out of sight on its page, it goes on in the corner. */
+const size = () => (phone() ? 'standard' : view);
+const where = () => (full() ? 'full' : mini || !slot?.isConnected || (away && size() === 'standard') ? 'mini' : size());
+/* The page scrolls: the box goes with its slot. A phone is too narrow for Twitch's small player, so there it only scrolls away. */
+function follow() {
+  if (!now || !slot?.isConnected) return;
+  const r = slot.getBoundingClientRect(), seen = (r.bottom - scroller.getBoundingClientRect().top) / (r.height || 1), was = away;
+  away = r.height > 0 && !(phone() && siteOf(now) === 'twitch') && seen < (was ? 0.4 : 0.2);
+  if (was !== away) { place(); drawBar(); } else if (where() === 'standard') place();
+}
 const MORE = { theater: 1.3, cinema: 1.3, full: 1.3, mini: 0.8 };
 function place() {
   if (!now) { document.body.classList.remove('mp-theater', 'mp-cinema'); return; }
@@ -126,6 +135,7 @@ function place() {
   const size = { s: 15, m: 18, l: 24, xl: 32 }[look.size];
   box.style.setProperty('--subs-base', `${size}px`);
   box.style.setProperty('--subs-size', `${size}px`);
+  box.style.clipPath = '';
   const to = (l, t, w, h) => Object.assign(box.style, { left: l, top: t, width: w, height: h });
   if (at === 'cinema') {
     const h = Math.min(innerHeight * 0.96 - BAR - extra, innerWidth * 0.94 * 9 / 16), w = h * 16 / 9, all = h + BAR + extra;
@@ -139,6 +149,8 @@ function place() {
   } else if (at !== 'full') {
     const r = slot.getBoundingClientRect();
     to(`${r.left}px`, `${r.top}px`, `${r.width}px`, `${r.height}px`);
+    const over = at === 'standard' && scroller ? scroller.getBoundingClientRect().top - r.top : 0;      // never over what is above the page
+    if (over > 0) box.style.clipPath = `inset(${Math.ceil(over)}px 0 0 0)`;
   }
 }
 /* The control bar says what is true now. The page is told only when subtitles start, stop or change height. */
@@ -211,7 +223,7 @@ function onKey(e) {
   if (e.key === 'Escape') { if (at === 'cinema') player.view('cinema'); else if (at === 'theater') player.view('theater'); return; }
   if (at === 'mini' && !box.contains(t)) return;                // on another page the letters are that page's
   const yt = now.kind === 'yt', step = { j: -10, l: 10 }[e.key.toLowerCase()];
-  const fn = { k: yt && player.toggle, m: yt && player.mute, c: () => player.subtitles(!subs.isOn()), t: () => player.view('theater'), d: () => player.view('cinema'), i: () => player.mini(!mini), f: () => player.full(), h: state.chat && state.chat.toggle,
+  const fn = { k: yt && player.toggle, m: yt && player.mute, c: () => player.subtitles(!subs.isOn()), t: () => player.view('theater'), d: () => player.view('cinema'), i: () => player.mini(at !== 'mini'), f: () => player.full(), h: state.chat && state.chat.toggle,
     ...(yt && step && !now.live ? { [e.key.toLowerCase()]: () => { state.pos = Math.max(0, (state.pos || 0) + step); say('seekTo', [state.pos, true]); } } : {}) }[e.key.toLowerCase()];
   if (fn) { e.preventDefault(); fn(); }
 }
@@ -264,7 +276,7 @@ function make() {
   document.body.append(dim, box);
   subs.wanted = () => !!now;
   watcher = new ResizeObserver(place);
-  addEventListener('resize', place);
+  addEventListener('resize', () => { place(); follow(); });
   addEventListener('message', onMessage);
   addEventListener('pagehide', note);
   others = new BroadcastChannel('lumi-player');                // Lumi's other tabs: one plays at a time
@@ -281,6 +293,7 @@ export const player = {
     if (full()) document.exitFullscreen();
     mini = false;
     const from = where();
+    away = false;
     view = from === v ? 'standard' : v;
     try { localStorage.setItem(VIEW, view); } catch { /* fine */ }
     if (view === 'cinema') back = document.activeElement;
@@ -296,6 +309,7 @@ export const player = {
     if (full()) document.exitFullscreen();
     mini = v;
     if (!v && !slot) { navigate(platformOf(now)); return; }
+    if (!v && away) { scroller.scrollTop = 0; follow(); }
     place(); drawBar(); tell();
   },
   /** Lumi's own full screen keeps the subtitles and the bar. */
@@ -312,7 +326,7 @@ export const player = {
   /** What the page has beside the player: { what, open, toggle } or null. */
   side(x) { state.chat = x; drawBar(); },
   /** The room under or above the picture that the page keeps free. */
-  extra: () => BAR + (subs.shows() ? subs.tall(MORE[where()] || 1) : 0),
+  extra: () => BAR + (subs.shows() ? subs.tall(MORE[mini || !slot ? 'mini' : full() ? 'full' : size()] || 1) : 0),
   /** fn runs when what plays, or your lists, change; returns how to stop that. */
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   open(item, at = 0) {
@@ -374,12 +388,15 @@ export const player = {
   next,
   place,
   /** The page's place for the player; null when the page goes. A phone is too narrow for Twitch's small player. */
-  slot(el) {
+  slot(el, page = null) {
     if (watcher && slot) watcher.unobserve(slot);
+    if (scroller !== page) { scroller?.removeEventListener('scroll', follow); page?.addEventListener('scroll', follow, { passive: true }); scroller = page; }
     slot = el;
+    away = false;
     if (!el && now && phone() && siteOf(now) === 'twitch') { player.stop(); return; }
     if (el && watcher) watcher.observe(el);
     place();
+    follow();
     drawBar();
   },
 };

@@ -26,6 +26,9 @@ other apps, and Twitch has no such lists to read. History is off until you turn 
 
 ## The player
 
+The For you, YouTube, Twitch and Holodex pages scroll as one page: title, sections, player and cards together. When a playing video is
+mostly scrolled out of sight it goes on in the corner; scroll up, or press Bigger, and it is back in its place.
+
 There is one player. It keeps playing while you browse, in the corner, with the name of the platform it came from. Changing its size
 never reloads it.
 

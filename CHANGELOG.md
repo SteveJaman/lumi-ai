@@ -6,6 +6,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Changed
+- For you, YouTube, Twitch and Holodex scroll as one page instead of only the cards under a fixed top. A playing video scrolls along and goes
+  on in the corner once it is out of sight.
+
+### Fixed
+- The corner player on a phone: the notices button no longer covers Close, and the platform's name no longer covers the title.
+
 ## [1.10.6] - 2026-12-28
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.6.md), [quality review](docs/quality-review-1.10.6.md)

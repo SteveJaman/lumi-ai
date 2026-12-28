@@ -399,3 +399,12 @@ def test_the_islands_assistants_come_from_one_list():
     listed = set(re.findall(r"^    (\w+): \{ name:", code[code.index("const ASSISTANTS = {"):][:600], re.M))
     behind = set(re.findall(r'"(\w+)": \(\w+_chat\.send', read("modules", "island_bridge.py")))
     assert listed == behind == {"claude", "codex"}
+
+
+def test_watch_pages_scroll_as_one_page_and_the_player_goes_along():
+    pages, player = read("web", "watch_browse.js"), read("web", "media_player.js")
+    assert "#main-content:has(> .wb) { overflow-x:hidden; overflow-y:auto;" in pages
+    assert ".wb .page-scroll { display:block; overflow:visible; }" in pages          # the cards don't scroll on their own
+    assert "player.slot(slot, scroll)" in pages and "addEventListener('scroll', follow" in player
+    assert "scroll.scrollTop = 0;                                   // the next page" in pages
+    assert "box.style.clipPath = `inset(" in player                                  # never drawn over what is above the page

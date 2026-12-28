@@ -12,7 +12,8 @@ import { appOn } from './optional_apps.js';
 import { openWatch } from './watch_page.js';
 
 const CSS = `
-.wb { display:flex; flex-direction:column; min-height:0; }
+/* The whole page scrolls as one, like the sites' own: title, sections, player and cards. */
+#main-content:has(> .wb) { overflow-x:hidden; overflow-y:auto; scrollbar-gutter:stable; } #main-content > .page.wb { flex:none; display:block; overflow:visible; min-height:100%; }
 /* One column for the back link, title, sections, player and cards: they share their left and right edges. */
 html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .wb) { --lumi-col:1480px; --page-side:max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
@@ -31,7 +32,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { disp
 body.mp-theater :is(.sidebar, .section-strip, .topbar) { display:none !important; } body.mp-theater .app { grid-template-columns:minmax(0, 1fr) !important; }
 body.mp-theater .wb :is(.wb-top, .wb-bar, .page-scroll) { display:none !important; }
 body.mp-theater .wb-stage { flex:1 1 auto; min-height:0; grid-template-rows:minmax(0, 1fr) auto; padding:10px 12px; } body.mp-theater .wb-stage .wb-slot { height:100%; min-height:0; }
-body.mp-theater .wb { position:fixed; inset:0; z-index:60; background:var(--bg); } body.mp-theater .mp { z-index:91; }
+body.mp-theater #main-content > .page.wb { display:flex; flex-direction:column; min-height:0; position:fixed; inset:0; z-index:60; background:var(--bg); } body.mp-theater .mp { z-index:91; }
 .wb-info { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding-top:10px; min-width:0; }
 .wb-info > div { flex:1 1 260px; min-width:0; }
 .wb-info strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:650; color:var(--text); }
@@ -46,7 +47,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { bac
 .wb-live b, .wb-live small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .wb-live b { font-size:13.5px; } .wb-live small { font-size:12.5px; color:var(--text-dim); }
 .wb-bar { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:40px; padding:0 var(--page-side) 8px; }
 .wb-bar .push { display:flex; gap:8px; margin-left:auto; }
-.wb .page-scroll { flex:1; min-height:0; display:block; overflow-y:auto; }
+.wb .page-scroll { display:block; overflow:visible; }
 html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !important; }
 .wb-body > .wb-body:empty { display:none; }
 .wb-body { display:grid; grid-template-columns:minmax(0, 1fr); gap:22px; }
@@ -165,7 +166,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   });
   grip.addEventListener('keydown', (e) => { const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (step) { e.preventDefault(); sideW = width(side.offsetWidth + step); store('lumi-watch-side-w', String(sideW)); } });
 
-  const bar = el('div', 'wb-bar'), scroll = el('div', 'page-scroll'), body = el('div', 'wb-body');
+  const bar = el('div', 'wb-bar'), scroll = main, cards = el('div', 'page-scroll'), body = el('div', 'wb-body');
   const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = 0; said = ''; draw(true); });
   const panel = channelPanel({ api, navigate, sites: holoSite || mixed ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
   const manage = btn('Sign-in and channels', 'btn btn-sm', () => {
@@ -184,14 +185,14 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   notes.setAttribute('role', 'status');
   body.append(panel.box, notes, rail.box, el('div', 'wb-body'));
   const view = body.lastChild;
-  scroll.append(body);
-  page.append(head, stage, bar, scroll);
+  cards.append(body);
+  page.append(head, stage, bar, cards);
   main.replaceChildren(...main.querySelectorAll(':scope > .section-strip'), page);
 
   const look = (o) => api(`/api/watch/look?${new URLSearchParams({ site, ...o })}`);
   const tell = (text) => { said = text; draw(); };
   async function mark(what, bodyOf) { try { await lists.change(what, bodyOf); said = ''; draw(); } catch (e) { tell(e.message); } }
-  const start = (r, at = 0, withSubs = false) => { said = ''; if (mixed) watch({ ...r, subs: withSubs }, at); else player.open({ ...row2item(r), page: site, subs: withSubs }, at); };
+  const start = (r, at = 0, withSubs = false) => { said = ''; if (mixed) { watch({ ...r, subs: withSubs }, at); return; } player.open({ ...row2item(r), page: site, subs: withSubs }, at); scroll.scrollTop = 0; };      // up to the player
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
@@ -848,7 +849,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const chat = now.kind === 'tw', l = lists.get();
     stage.classList.toggle('wide', wide);
     stage.style.setProperty('--wb-extra', `${player.extra()}px`);
-    if (!same(shown, now)) player.slot(slot);
+    if (!same(shown, now)) player.slot(slot, scroll);
     shown = now;
     const error = player.error(), text = el('div'), who = now.cid ? btn(now.who || 'Channel', 'home-link', () => (holoSite ? push({ view: 'talent', id: now.cid.split(':')[1], name: now.who }) : openChannel(now.cid, now.who))) : el('p', 'hs-sub', now.who);
     text.append(el('strong', '', now.title), who);
@@ -909,6 +910,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const o = top();
     if (o) o.at = scroll.scrollTop; else m.at = scroll.scrollTop;
     gone = true;
+    scroll.scrollTop = 0;                                   // the next page starts at its top
     off();
     if (withOff) withOff();
     panel.stop();
