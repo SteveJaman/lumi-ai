@@ -6,6 +6,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- Search in Settings. Type a setting's name or an everyday word for it ("dark mode", "password"), and it opens the right section or page and marks the setting. It also finds switches on Characters, Connections, Models and Activities, and small typos are fine.
+
 ## [1.10.7] - 2026-12-28
 
 [Release notes](docs/releases/RELEASE_NOTES_v1.10.7.md)

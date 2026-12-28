@@ -40,6 +40,7 @@ import { renderWatchBrowse } from './watch_browse.js';
 import * as places from './places.js';
 import * as seasonal from './seasonal_manager.js';
 import { buildSeasonalCard } from './seasonal_settings.js';
+import { buildSettingsSearch, reveal } from './settings_search.js';
 import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
 import * as chatRail from './chat_rail.js';
 import { looksLikeMarkdown, renderMarkdown } from './md.js';
@@ -7324,6 +7325,8 @@ const SETTINGS_TABS = [
 ];
 const _SETTINGS_ALIASES = { general: 'appearance' };    // old links (Settings, then General, then Display)
 
+let _clearSettingsSearch = () => {};
+
 async function renderSettings(main) {
   if (_settingsState.activeTab === 'connections') {        // old link: accounts live on Integrations now
     _settingsState.activeTab = 'profile';
@@ -7340,7 +7343,9 @@ async function renderSettings(main) {
         </div>
       </div>
       <div class="settings-wrap">
-        <nav class="settings-sidebar" id="settings-sidebar" aria-label="Settings sections"></nav>
+        <div class="settings-side" id="settings-side">
+          <nav class="settings-sidebar" id="settings-sidebar" aria-label="Settings sections"></nav>
+        </div>
         <div class="settings-main">
           <header class="settings-head">
             <h2 class="settings-head__title" id="settings-head-title"></h2>
@@ -7354,8 +7359,45 @@ async function renderSettings(main) {
     </div>
   `;
 
+  const find = buildSettingsSearch({ where: _settingPlace, open: openSetting });
+  _clearSettingsSearch = find.clear;
+  $('#settings-side').prepend(find.box);
+  $('.settings-main', main).prepend(find.list);
   renderSettingsSidebar();
   await loadSettingsTab();
+}
+
+/* Where a setting is, in words, for the search results ('' when this page can't be opened here). */
+function _settingPlace(e) {
+  if (!e.place) return 'Menu';
+  if (e.name === 'Falling snow' && !window.LumiThemes?.manifest?.()?.background?.options?.snow) return '';    // only themes that snow have it
+  const tab = SETTINGS_TABS.find((t) => !t.link && t.id === e.place);
+  if (tab) return tab.label;
+  const [page, part] = e.place.split('/');
+  if (!canSee(page)) return '';
+  const label = NAV.find((n) => n.id === page).label, inner = part && characterTabs().find((t) => t.id === part);
+  return inner ? `${label}, ${inner.label}` : label;
+}
+
+/* A search result: open its section (or page), then bring the setting into view. */
+async function openSetting(e) {
+  const [page, part] = e.place.split('/');
+  if (SETTINGS_TABS.some((t) => !t.link && t.id === page)) {
+    if (_settingsState.activeTab !== page) {            // already open: keep what you typed there
+      _settingsState.activeTab = page;
+      renderSettingsSidebar();
+      await loadSettingsTab();
+    }
+  } else if (page) {
+    if (part) chooseCharactersTab(part);
+    navigate(page);
+    state.viaSettings = state.view;
+    _sidebar.mark();
+  }
+  const view = state.view, tab = _settingsState.activeTab;
+  if (!(await reveal(e, () => (state.view === view && _settingsState.activeTab === tab ? (view === page || !$('#settings-fields') ? $('#main-content') : $('.settings-main')) : null))) && !page) {
+    lumiUi.toast('Open the menu to switch between light and dark.');
+  }
 }
 
 function renderSettingsSidebar() {
@@ -7391,6 +7433,7 @@ function renderSettingsSidebar() {
       continue;
     }
     el.addEventListener('click', () => {
+      _clearSettingsSearch();
       _settingsState.activeTab = t.id;
       renderSettingsSidebar();
       loadSettingsTab();

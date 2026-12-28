@@ -4252,6 +4252,51 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 .settings-actions__note { margin-right: auto; font-size: var(--fs-xs); color: var(--text-mute); }
 .settings-group__card > .pf { padding: 20px; }
 
+/* The search box and its results (settings_search.js). While you type, the results stand where the section was. */
+.settings-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.settings-side > .settings-sidebar { min-width: 0; min-height: 0; }
+.settings-search { position: relative; flex: 0 0 auto; }
+.settings-search__input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px 8px 36px !important;      /* room for the glass, also over a theme's own inputs */
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.settings-search__input::placeholder { color: var(--text-mute); }
+.settings-search__input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings-search::before {
+  content: '';
+  position: absolute; left: 12px; top: 50%; width: 11px; height: 11px;
+  margin-top: -8px;
+  border: 2px solid var(--text-mute);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.settings-search::after {
+  content: '';
+  position: absolute; left: 22px; top: 50%; width: 6px; height: 2px;
+  margin-top: 4px;
+  background: var(--text-mute);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.settings-main.is-searching > :not(.settings-results) { display: none; }
+.settings-results { max-width: 760px; display: grid; gap: 4px; }
+.settings-results[hidden] { display: none; }
+.settings-result { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--r-md); cursor: pointer; }
+.settings-result:hover { background: var(--bg-hover); }
+.settings-result[aria-selected="true"] { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.settings-result__name { color: var(--text); font-weight: 600; font-size: 14px; }
+.settings-result__where { color: var(--text-dim); font-size: 13px; }
+.settings-results__none { margin: 0; color: var(--text-dim); line-height: 1.5; }
+/* The setting a result led to: an outline, so nothing moves. */
+.is-found { outline: 2px solid var(--accent) !important; outline-offset: -2px; border-radius: 10px; }
+
 /* Connections: the cards keep their own boxes, laid out evenly. */
 .settings-wrap .ws-conn { display: grid; gap: var(--s-4); }
 .settings-wrap .ws-conn .integration-card { margin: 0; border-radius: 12px; }
@@ -4261,6 +4306,7 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
   .settings-sidebar { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); }
   .settings-nav-group { display: none; }
   .settings-nav-item { width: auto; }
+  .settings-search__input { font-size: 16px !important; }              /* smaller, and an iPhone zooms in */
 }
 
 /* ============================================================
