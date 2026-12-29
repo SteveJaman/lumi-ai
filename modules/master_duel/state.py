@@ -30,6 +30,9 @@ class Card:
     attached_to: Optional[int] = None   # overlay materials
     used: frozenset = frozenset()   # once-per-turn effects of this copy, gone when it moves
     proper: bool = False            # Extra Deck monster that was properly summoned
+    fresh: bool = False             # Set this turn
+    negated: bool = False           # effects negated while it stays on the field, this turn
+    banish_on_leave: bool = False   # banished when it leaves the field
 
 
 @dataclass(frozen=True)
@@ -111,8 +114,8 @@ class GameState:
         self.opt = frozenset()
         self.restrictions = self.special_log = self.chain = self.ready = self.queued = ()
         for uid, card in list(self.cards.items()):
-            if card.used:
-                self.cards[uid] = replace(card, used=frozenset())
+            if card.used or card.fresh or card.negated:
+                self.cards[uid] = replace(card, used=frozenset(), fresh=False, negated=False)
         self.note(f"turn {self.turn}")
 
     def key(self) -> tuple:
@@ -120,7 +123,7 @@ class GameState:
         def one(c: Card) -> tuple:
             under = tuple(sorted(m.card_id or "" for m in self.cards.values() if m.attached_to == c.uid))
             return (c.card_id or "", c.zone, c.player, c.slot, c.position, c.confidence,
-                    tuple(sorted(c.used)), c.proper, under)
+                    tuple(sorted(c.used)), c.proper, c.fresh, c.negated, c.banish_on_leave, under)
 
         def who(uid) -> tuple:
             return one(self.cards[uid]) if uid in self.cards else ()

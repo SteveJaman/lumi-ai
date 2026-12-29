@@ -1,0 +1,49 @@
+{
+  "status": "UNVERIFIED",
+  "source": "UNVERIFIED: reconstructed from masterduelmeta card statuses (MALISS_KNOWLEDGE.md section 4); no Konami notice was read",
+  "retrieved": "2026-12-29",
+  "coverage": "only the cards defined in cards.py",
+  "banlists": [
+    {
+      "effective": "2026-12-04",
+      "limits": {
+        "maliss_white_rabbit": 1,
+        "maliss_dormouse": 1,
+        "maliss_chessy_cat": 1,
+        "maliss_red_ransom": 0,
+        "maliss_underground": 1,
+        "maxx_c": 1,
+        "gold_sarcophagus": 1,
+        "allure_of_darkness": 1,
+        "bystial_magnamhut": 1,
+        "crossout_designator": 1,
+        "perfectron": 1,
+        "radiant_vision": 1,
+        "reinforcement_of_the_army": 1,
+        "droll_and_lock_bird": 2,
+        "radiant_chant": 2,
+        "eldam": 2
+      }
+    },
+    {
+      "effective": "2027-01-08",
+      "limits": {
+        "maliss_white_rabbit": 1,
+        "maliss_dormouse": 1,
+        "maliss_chessy_cat": 1,
+        "maliss_red_ransom": 0,
+        "maliss_underground": 1,
+        "maxx_c": 1,
+        "gold_sarcophagus": 1,
+        "allure_of_darkness": 1,
+        "bystial_magnamhut": 1,
+        "crossout_designator": 1,
+        "perfectron": 1,
+        "radiant_vision": 1,
+        "reinforcement_of_the_army": 1,
+        "droll_and_lock_bird": 2,
+        "radiant_chant": 2
+      }
+    }
+  ]
+}

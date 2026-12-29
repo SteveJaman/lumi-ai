@@ -156,3 +156,37 @@ def test_deck_validation_uses_the_list_in_effect():
     assert late["errors"] == ["pebble: 2 copies, limit 1"]
     assert not formats.validate_deck(main, [], cards, lists, date(2025, 1, 1))["ok"]
     assert not formats.validate_deck(main[:39], ["c0"], cards, lists, date(2026, 6, 1))["ok"]
+
+
+def banished_trigger(cid, **extra_keys):
+    return mon(cid, effects=[{"id": "back", "type": "trigger", "when": "banished",
+                              "actions": [{"kind": "damage", "amount": 100}], **extra_keys}])
+
+
+def test_mandatory_triggers_are_chained_first_and_cannot_be_skipped():
+    cards = {c["id"]: c for c in [
+        banished_trigger("must", mandatory=True), banished_trigger("may"),
+        spell("purge", [{"kind": "banish"}, {"kind": "banish"}])]}
+    s = GameState()
+    s.add("purge", "hand")
+    s.add("may", "deck")
+    s.add("must", "deck")
+    purge = next(a for a in rules.legal_actions(cards, s) if len({u for g in a.picks for u in g}) == 2)
+    after = rules.resolve_chain(cards, rules.perform(cards, s, purge))
+    assert [a.card_id for a in rules.legal_actions(cards, after)] == ["must"]
+    first = rules.perform(cards, after, rules.legal_actions(cards, after)[0])
+    assert [a.card_id for a in rules.legal_actions(cards, first)] == ["may"]      # optional joins after
+    assert rules.resolve_chain(cards, first).lp[1] == 7900
+    waiting = rules.perform(cards, s, purge)                                      # before it resolves
+    assert rules.resolve_chain(cards, waiting).ready
+    with pytest.raises(ValueError):
+        rules.resolve_chain(cards, after)
+
+
+def test_a_response_on_an_empty_chain_keeps_waiting_triggers():
+    cards = {c["id"]: c for c in [banished_trigger("may"), spell("purge", [{"kind": "banish"}])]}
+    s = GameState()
+    s.add("purge", "hand")
+    s.add("may", "deck")
+    after = rules.resolve_chain(cards, rules.perform(cards, s, rules.legal_actions(cards, s)[0]))
+    assert rules.interrupt(cards, after, "droll").ready == after.ready != ()

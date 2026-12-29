@@ -15,7 +15,7 @@ from itertools import count
 from . import rules
 from .state import GameState
 
-DEADLINE_S = 2.0
+DEADLINE_S = 1.7            # leaves room to write the lines out inside 2 s
 RESOLVE = "resolve"
 
 
@@ -43,7 +43,7 @@ def score(cards, s: GameState, goals=()) -> float:
 def _children(cards, s: GameState):
     """(step, new state). A chain resolves at once unless another trigger can still join it."""
     actions = rules.legal_actions(cards, s)
-    if s.chain:
+    if s.chain and not rules.pending_mandatory(cards, s):
         yield RESOLVE, rules.resolve_chain(cards, s)
         actions = [a for a in actions if a.kind == "effect"]
     for action in actions:
@@ -59,6 +59,12 @@ def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
     unsupported = sorted({c.card_id for c in mine if c.card_id and not rules.supported(cards, c.card_id)})
     if unsupported:
         out.append("unsupported cards, not used: " + ", ".join(unsupported))
+    played = {start.cards[a.uid].card_id for a in steps if a != RESOLVE and a.uid in start.cards}
+    if any(cards.get(i, {}).get("confirmed_in_game") is False for i in played):
+        out.append("card rules are unconfirmed in the game")
+    partial = sorted(i for i in played if i and cards.get(i, {}).get("unmodelled"))
+    if partial:
+        out.append("some effects are not modelled for: " + ", ".join(partial))
     if any(c.card_id is None for c in mine):
         out.append("some of your cards are unknown and are not used")
     if any(c.player == 1 for c in start.cards.values()):

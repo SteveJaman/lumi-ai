@@ -11,7 +11,7 @@ allows more than is modelled, this offers less, never more.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from itertools import combinations
+from itertools import chain, combinations
 from typing import Optional
 
 from .state import FIELD_ZONES, MAIN_PHASES, GameState, Link
@@ -20,26 +20,39 @@ MAX_CHOICES = 64            # per effect or summon; more is reported as truncate
 EXTRA_KINDS = ("link", "xyz", "synchro", "fusion")
 
 FILTER_KEYS = {"id", "ids", "not_id", "kind", "subtype", "level", "level_min", "level_max",
-               "attribute", "race", "archetype", "tuner"}
+               "attribute", "attributes", "race", "archetype", "tuner",
+               "atk", "atk_min", "atk_max", "link_max"}
 CARD_KEYS = {"id", "name", "kind", "subtype", "level", "rank", "link", "arrows", "tuner", "attribute",
              "race", "archetypes", "atk", "def", "text", "verified", "effects", "summon",
-             "no_normal_summon", "no_special_summon"}
+             "no_normal_summon", "no_special_summon",
+             "confirmed_in_game", "unmodelled"}      # notes for the reader; no rule reads them
 EFFECT_KEYS = {"id", "type", "spell_speed", "location", "when", "conditions", "cost", "target",
-               "actions", "opt", "locks", "phases"}
+               "actions", "opt", "locks", "phases",
+               "mandatory",                 # a trigger that must be chained
+               "early",                     # extra cost that lets a Trap be used the turn it is Set
+               "material_for"}              # link_material: what was summoned with this card
 EFFECT_TYPES = {"activate", "ignition", "quick", "trigger"}
-EVENTS = {"normal_summoned", "special_summoned", "summoned", "sent_to_gy"}
+EVENTS = {"normal_summoned", "special_summoned", "summoned", "sent_to_gy", "banished",
+          "pointed_summoned",               # a monster was Special Summoned to a zone this points to
+          "link_material",                  # in the GY after being used for a Link Summon
+          "link_summoned"}
 CONDITION_KEYS = {"controls": {"filter", "min", "owner"}, "controls_no_monsters": set(),
                   "gy_has": {"filter", "min"}, "lp_min": {"amount"}}
 COST_KEYS = {"discard": {"count", "filter"}, "send": {"count", "filter", "from"},
              "tribute": {"count", "filter"}, "detach": {"count"}, "pay_lp": {"amount"},
-             "discard_self": set(), "send_self": set(), "banish_self": set()}
-ACTION_KEYS = {"search": {"filter"}, "special_summon": {"from", "filter", "target", "self"},
-               "send_to_gy": {"from", "filter", "target"}, "banish": {"from", "filter", "target"},
-               "destroy": {"target"}, "add_to_hand": {"target"}, "draw": {"count"},
+             "discard_self": set(), "send_self": set(), "banish_self": set(),
+             "banish": {"count", "filter", "from"}}
+ACTION_KEYS = {"search": {"filter"},
+               "special_summon": {"from", "filter", "target", "self", "negated", "banish_on_leave", "pointed"},
+               "send_to_gy": {"from", "filter", "target"}, "banish": {"from", "filter", "target", "owner"},
+               "destroy": {"target"}, "add_to_hand": {"target"}, "to_deck": {"target"},
+               "set": {"from", "filter", "not_in_gy"}, "draw": {"count"},
                "damage": {"amount"}, "restrict": {"restriction"},
-               "negate_activation": set(), "negate_effect": set()}
-RESTRICTION_KINDS = {"special_summon", "extra_deck", "no_normal_summon"}
-SUMMON_KEYS = {"min", "max", "filter", "require", "tuners"}
+               "negate_activation": set(), "negate_effect": set(),
+               "none": set()}       # the rest of a real effect that is not modelled
+ACTION_FLAGS = {"optional", "if"}   # "you may", and conditions checked as it resolves
+RESTRICTION_KINDS = {"special_summon", "extra_deck", "no_normal_summon", "no_deck_add"}
+SUMMON_KEYS = {"min", "max", "filter", "require", "tuners", "different_names"}
 
 
 def validate_card(card: dict) -> list:
@@ -59,8 +72,11 @@ def validate_card(card: dict) -> list:
         if kind not in table:
             bad.append(f"{where}: unknown kind {kind!r}")
             return
-        keys(obj, table[kind] | {"kind"}, f"{where} {kind}")
+        keys(obj, table[kind] | {"kind"} | (ACTION_FLAGS if table is ACTION_KEYS else set()),
+             f"{where} {kind}")
         flt(obj.get("filter"), where)
+        for c in obj.get("if", ()) if table is ACTION_KEYS else ():
+            typed(c, CONDITION_KEYS, "condition")
 
     def restriction(obj):
         if obj.get("kind") not in RESTRICTION_KINDS:
@@ -93,10 +109,11 @@ def validate_card(card: dict) -> list:
                 bad.append("effect: spell speed must be 1, 2 or 3")
             for c in e.get("conditions", ()):
                 typed(c, CONDITION_KEYS, "condition")
-            for c in e.get("cost", ()):
+            for c in chain(e.get("cost", ()), e.get("early", ())):
                 typed(c, COST_KEYS, "cost")
+            flt(e.get("material_for"), "material_for")
             if "target" in e:
-                keys(e["target"], {"zone", "owner", "filter", "count"}, "target")
+                keys(e["target"], {"zone", "owner", "filter", "count", "max", "self_ok"}, "target")
                 flt(e["target"].get("filter"), "target")
             if not e.get("actions") and e.get("type") != "activate":
                 bad.append("effect: no actions")
@@ -149,12 +166,22 @@ def matches(cards, card_id, flt) -> bool:
             return False
         if k == "tuner" and bool(d.get("tuner")) != v:
             return False
+        if k == "attributes" and d.get("attribute") not in v:
+            return False
+        if k == "atk" and d.get("atk") != v:
+            return False
+        if k == "atk_min" and (d.get("atk") is None or d["atk"] < v):
+            return False
+        if k == "atk_max" and (d.get("atk") is None or d["atk"] > v):
+            return False
+        if k == "link_max" and (d.get("link") is None or d["link"] > v):
+            return False
     return True
 
 
 @dataclass(frozen=True)
 class Action:
-    """One thing the player does. `kind` is normal_summon, extra_summon or effect."""
+    """One thing the player does. `kind` is normal_summon, extra_summon, set or effect."""
     kind: str
     uid: int
     card_id: str
@@ -175,6 +202,8 @@ def describe(cards, state: GameState, a: Action) -> str:
     text = cards.get(a.card_id, {}).get("name", a.card_id)
     if a.kind == "normal_summon":
         text = f"Normal Summon {text}"
+    elif a.kind == "set":
+        text = f"Set {text}"
     elif a.kind == "extra_summon":
         text = f"{cards[a.card_id]['subtype'].title()} Summon {text}"
     else:
@@ -194,21 +223,25 @@ def describe(cards, state: GameState, a: Action) -> str:
 
 # ── Moving cards and restrictions ────────────────────────────────────
 
-def _event(cards, s: GameState, uid: int, events: tuple) -> None:
+def _event(cards, s: GameState, uid: int, events: tuple, summoned: Optional[str] = None) -> None:
     card = s.cards[uid]
-    if not supported(cards, card.card_id):
+    if card.negated or card.player != 0 or not supported(cards, card.card_id):
         return
     for e in cards[card.card_id].get("effects", ()):
-        if e["type"] == "trigger" and e["when"] in events and card.player == 0:
+        if e["type"] == "trigger" and e["when"] in events and (
+                summoned is None or matches(cards, summoned, e.get("material_for"))):
             s.queued = s.queued + ((uid, e["id"]),)
 
 
 def move(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) -> None:
     card = s.cards[uid]
+    if card.banish_on_leave and card.zone in FIELD_ZONES and zone not in FIELD_ZONES:
+        zone = "banished"
     if zone in ("monster", "emz", "spell", "field") and slot < 0:
         slot = s.free_slots(zone, card.player)[0]
-    changes.setdefault("position", "faceup")
-    changes.setdefault("attached_to", None)
+    for name, default in (("position", "faceup"), ("attached_to", None), ("fresh", False),
+                          ("negated", False), ("banish_on_leave", False)):
+        changes.setdefault(name, default)
     s.cards[uid] = replace(card, zone=zone, slot=slot, used=frozenset(), **changes)
     # Materials under a monster that leaves the field go to the Graveyard.
     if zone not in ("monster", "emz"):
@@ -217,6 +250,8 @@ def move(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) ->
                 move(cards, s, other.uid, "gy")
     if zone == "gy" and card.zone != "gy":
         _event(cards, s, uid, ("sent_to_gy",))
+    if zone == "banished" and card.zone != "banished":
+        _event(cards, s, uid, ("banished",))
 
 
 def may_special(cards, s: GameState, card_id: str, from_extra: bool, restrictions=None) -> bool:
@@ -233,12 +268,17 @@ def _restrict(s: GameState, restriction: dict) -> None:
         s.restrictions = s.restrictions + (restriction,)
 
 
-def _special(cards, s: GameState, uid: int, zone: str, slot: int = -1) -> None:
+def _special(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) -> None:
     card = s.cards[uid]
     from_extra = card.zone == "extra"
-    move(cards, s, uid, zone, slot, proper=card.proper or from_extra)
+    move(cards, s, uid, zone, slot, proper=card.proper or from_extra, **changes)
     s.special_log = s.special_log + ((card.card_id, from_extra),)
     _event(cards, s, uid, ("special_summoned", "summoned"))
+    summoned = s.cards[uid]
+    if summoned.zone == "monster":
+        for other in s.monsters():
+            if other.uid != uid and summoned.slot in _arrow_slots(cards, other):
+                _event(cards, s, other.uid, ("pointed_summoned",))
 
 
 def _flush(s: GameState) -> None:
@@ -252,32 +292,48 @@ def _count_as(d: dict) -> tuple:
 
 # ── Summons ──────────────────────────────────────────────────────────
 
-def linked_slots(cards, s: GameState) -> set:
-    """Main Monster Zones pointed to by the user's own Link Monsters."""
+def _arrow_slots(cards, c) -> set:
     out = set()
-    for c in s.monsters():
-        for arrow in cards.get(c.card_id, {}).get("arrows", ()):
-            if c.zone == "emz":
-                base = 1 if c.slot == 0 else 3      # column under this Extra Monster Zone
-                step = {"bl": -1, "b": 0, "br": 1}.get(arrow)
-            else:
-                base = c.slot
-                step = {"l": -1, "r": 1}.get(arrow)
-            if step is not None and 0 <= base + step < 5:
-                out.add(base + step)
+    for arrow in cards.get(c.card_id, {}).get("arrows", ()):
+        if c.zone == "emz":
+            base = 1 if c.slot == 0 else 3          # column under this Extra Monster Zone
+            step = {"bl": -1, "b": 0, "br": 1}.get(arrow)
+        else:
+            base = c.slot
+            step = {"l": -1, "r": 1}.get(arrow)
+        if step is not None and 0 <= base + step < 5:
+            out.add(base + step)
     return out
 
 
-def _extra_zone(cards, s: GameState, subtype: str) -> Optional[tuple]:
+def linked_slots(cards, s: GameState) -> set:
+    """Main Monster Zones pointed to by the user's own Link Monsters."""
+    return set().union(*(_arrow_slots(cards, c) for c in s.monsters()))
+
+
+def _extra_zones(cards, s: GameState, subtype: str) -> list:
     """Where an Extra Deck monster can go, given the state after its materials left."""
     free_main = s.free_slots("monster")
     if subtype == "link":
         free_main = [i for i in free_main if i in linked_slots(cards, s)]
-    if free_main:
-        return "monster", free_main[0]
+    out = [("monster", free_main[0])] if free_main else []
     if not s.at("emz") and s.free_slots("emz"):
-        return "emz", s.free_slots("emz")[0]
-    return None
+        out.append(("emz", s.free_slots("emz")[0]))
+    return out if subtype == "link" else out[:1]
+
+
+def _summon_slot(cards, s: GameState, source, action: dict) -> Optional[int]:
+    """The Main Monster Zone an effect summons into: one that a waiting Link effect watches first."""
+    free = s.free_slots("monster")
+    if action.get("pointed"):
+        card = s.cards.get(source)
+        free = [i for i in free if card and i in _arrow_slots(cards, card)]
+    watched = set()
+    for c in s.monsters():
+        effects = cards.get(c.card_id, {}).get("effects", ())
+        if any(e.get("when") == "pointed_summoned" for e in effects):
+            watched |= _arrow_slots(cards, c)
+    return min(free, key=lambda i: i not in watched) if free else None
 
 
 def materials_ok(cards, target: dict, mats: list) -> bool:
@@ -289,6 +345,8 @@ def materials_ok(cards, target: dict, mats: list) -> bool:
     if len(mats) < spec.get("min", 1 if subtype == "link" else 2) or len(mats) > spec.get("max", 5):
         return False
     if not all(matches(cards, m, spec.get("filter")) for m in mats):
+        return False
+    if spec.get("different_names") and len(set(mats)) != len(mats):
         return False
     for need in spec.get("require", ()):
         if sum(matches(cards, m, need["filter"]) for m in mats) < need.get("min", 1):
@@ -338,6 +396,7 @@ def _extra_summons(cards, s: GameState) -> list:
         seen.add(c.card_id)
         if not may_special(cards, s, c.card_id, True):
             continue
+        start = len(out)
         for n in range(1, len(field) + 1):
             for mats in combinations(field, n):
                 if not materials_ok(cards, d, [m.card_id for m in mats]):
@@ -345,11 +404,37 @@ def _extra_summons(cards, s: GameState) -> list:
                 after = s.copy()
                 for m in mats:
                     del after.cards[m.uid]
-                where = _extra_zone(cards, after, d["subtype"])
-                if where:
+                for where in _extra_zones(cards, after, d["subtype"]):
                     out.append(Action("extra_summon", c.uid, c.card_id,
                                       materials=tuple(m.uid for m in mats), zone=where[0], slot=where[1]))
-    return out[:MAX_CHOICES]
+        del out[start + MAX_CHOICES:]
+    return out
+
+
+def _sets(cards, s: GameState) -> list:
+    """Setting a Trap or Quick-Play from the hand. Setting other Spells gains nothing here."""
+    if s.chain or s.phase not in MAIN_PHASES:
+        return []
+    out = []
+    for c in s.at("hand"):
+        d = cards.get(c.card_id)
+        if (supported(cards, c.card_id) and (d["kind"] == "trap" or d.get("subtype") == "quick-play")
+                and s.free_slots(_spell_zone(d))):
+            out.append(Action("set", c.uid, c.card_id))
+    return out
+
+
+def _spell_zone(d: dict) -> str:
+    return "field" if d.get("subtype") == "field" else "spell"
+
+
+def _deploy(cards, s: GameState, uid: int) -> None:
+    """Put an activated Spell or Trap face-up: from the hand, or flip the Set card."""
+    card = s.cards[uid]
+    if card.zone == "hand":
+        move(cards, s, uid, _spell_zone(cards[card.card_id]))
+    else:
+        s.cards[uid] = replace(card, position="faceup", fresh=False)
 
 
 # ── Effects ──────────────────────────────────────────────────────────
@@ -379,6 +464,8 @@ def _timing(cards, s: GameState, card, effect: dict) -> bool:
     d = cards[card.card_id]
     kind = effect["type"]
     speed = effect.get("spell_speed", 2 if kind == "quick" or d.get("subtype") == "quick-play" else 1)
+    if d["kind"] == "trap" and kind == "activate":
+        speed = effect.get("spell_speed", 2)
     if kind == "trigger":
         if (card.uid, effect["id"]) not in s.ready or (s.chain and not s.chain[-1].is_trigger):
             return False
@@ -387,16 +474,24 @@ def _timing(cards, s: GameState, card, effect: dict) -> bool:
     phases = effect.get("phases") or (MAIN_PHASES if speed == 1 and kind != "trigger" else None)
     if phases and s.phase not in phases:
         return False
+    if card.negated and card.zone in ("monster", "emz"):
+        return False
     if kind == "activate":
-        # Spells from the hand only; setting cards is not modelled, so Traps can't be activated from it.
-        if d["kind"] != "spell" or card.zone != "hand":
+        if card.zone == "hand":                     # a Trap has to be Set first
+            if d["kind"] != "spell" or not s.free_slots(_spell_zone(d)):
+                return False
+        elif d["kind"] == "monster" or card.zone not in ("spell", "field") or card.position != "facedown":
             return False
-        if not s.free_slots("field" if d.get("subtype") == "field" else "spell"):
+        elif card.fresh and d["kind"] == "trap" and not effect.get("early"):
+            return False
+        elif card.fresh and d.get("subtype") == "quick-play":
             return False
     else:
         default = {"monster": ("monster", "emz"), "spell": ("spell", "field"), "trap": ("spell",)}[d["kind"]]
-        if kind == "trigger" and effect["when"] == "sent_to_gy":
+        if kind == "trigger" and effect["when"] in ("sent_to_gy", "link_material"):
             default = ("gy",)
+        if kind == "trigger" and effect["when"] == "banished":
+            default = ("banished",)
         if card.zone not in tuple(effect.get("location") or default) or card.position != "faceup":
             return False
     opt = effect.get("opt")
@@ -428,6 +523,8 @@ def _cost_choices(cards, s: GameState, card, costs: list, chosen: tuple = ()):
             pool = s.at(cost.get("from", ("hand", "monster", "emz")))
         elif kind == "tribute":
             pool = s.monsters()
+        elif kind == "banish":
+            pool = [x for x in s.at(cost.get("from", ("hand", "gy"))) if x.position == "faceup"]
         else:
             pool = [x for x in s.cards.values() if x.attached_to == card.uid]
         pools = [[x for x in pool if x.uid != card.uid and matches(cards, x.card_id, cost.get("filter"))]]
@@ -438,9 +535,17 @@ def _cost_choices(cards, s: GameState, card, costs: list, chosen: tuple = ()):
 
 def _pay(cards, s: GameState, card, costs: list, uids: tuple, lp: int) -> None:
     s.lp[0] -= lp
-    banish = card.uid if any(c["kind"] == "banish_self" for c in costs) else None
-    for uid in uids:
-        move(cards, s, uid, "banished" if uid == banish else "gy")
+    left = iter(uids)                       # in the order of the costs that took them
+    for cost in costs:
+        if cost["kind"] == "pay_lp":
+            continue
+        for _ in range(1 if cost["kind"].endswith("_self") else cost.get("count", 1)):
+            move(cards, s, next(left), "banished" if cost["kind"] in ("banish", "banish_self") else "gy")
+
+
+def _costs(card, effect: dict) -> list:
+    """What this copy has to pay now. A card Set this turn also pays its early cost."""
+    return list(effect.get("cost", ())) + list(effect.get("early", ()) if card.fresh else ())
 
 
 def _pick_pool(cards, s: GameState, link_source, action: dict) -> Optional[list]:
@@ -455,11 +560,20 @@ def _pick_pool(cards, s: GameState, link_source, action: dict) -> Optional[list]
         pool = s.at("deck")
     elif kind == "special_summon":
         pool = s.at(action.get("from", ("hand",)))
+    elif kind == "set":
+        buried = {x.card_id for x in s.at("gy")} if action.get("not_in_gy") else set()
+        pool = [x for x in s.at(action.get("from", ("deck",)))
+                if x.card_id not in buried and cards.get(x.card_id, {}).get("kind") in ("spell", "trap")]
     elif kind in ("send_to_gy", "banish"):
-        pool = s.at(action.get("from", ("deck",)))
+        zones = action.get("from", ("deck",))
+        players = {"opponent": (1,), "any": (0, 1)}.get(action.get("owner"), (0,))
+        pool = [x for p in players for x in s.at(zones, p)]
     else:
         return None
-    return [x for x in pool if x.card_id and matches(cards, x.card_id, action.get("filter"))
+    # A card we can't identify can only be chosen on the field, and only when nothing asks what it is.
+    return [x for x in pool
+            if (x.card_id or (x.zone in FIELD_ZONES and not action.get("filter")))
+            and matches(cards, x.card_id, action.get("filter"))
             and (kind != "special_summon" or _revivable(cards, x))]
 
 
@@ -473,8 +587,10 @@ def _revivable(cards, card) -> bool:
 def _apply(cards, s: GameState, source, action: dict, picks: tuple, targets: tuple) -> bool:
     """One effect action at resolution. False when it could not be done."""
     kind = action["kind"]
-    if kind in ("negate_activation", "negate_effect"):
-        return True                                 # resolve_chain marks the link below
+    if kind in ("negate_activation", "negate_effect", "none"):
+        return True                                 # resolve_chain marks a negated link below
+    if kind in ("search", "draw") and any(r["kind"] == "no_deck_add" for r in s.restrictions):
+        return False
     if kind == "draw":
         for _ in range(action.get("count", 1)):     # which cards are drawn is not knowable
             s.add(None, "hand")
@@ -499,11 +615,21 @@ def _apply(cards, s: GameState, source, action: dict, picks: tuple, targets: tup
             move(cards, s, uid, "gy")
         elif kind == "banish":
             move(cards, s, uid, "banished")
+        elif kind == "to_deck":
+            d = cards.get(card.card_id, {})
+            move(cards, s, uid, "extra" if d.get("subtype") in EXTRA_KINDS else "deck")
+        elif kind == "set":
+            zone = _spell_zone(cards[card.card_id])
+            if not s.free_slots(zone):
+                continue
+            move(cards, s, uid, zone, position="facedown", fresh=True)
         elif kind == "special_summon":
-            if (not _revivable(cards, card) or not s.free_slots("monster")
+            slot = _summon_slot(cards, s, source, action)
+            if (not _revivable(cards, card) or slot is None
                     or not may_special(cards, s, card.card_id, False)):
                 continue
-            _special(cards, s, uid, "monster")
+            _special(cards, s, uid, "monster", slot, negated=bool(action.get("negated")),
+                     banish_on_leave=bool(action.get("banish_on_leave")))
         done = True
     return done
 
@@ -514,19 +640,26 @@ def _resolution_choices(cards, s: GameState, source, actions: list, targets: tup
         yield ()
         return
     action, rest = actions[0], actions[1:]
+    if not _conditions(cards, s, {"conditions": action.get("if", ())}):
+        for tail in _resolution_choices(cards, s, source, rest, targets):
+            yield ((),) + tail
+        return
     pool = _pick_pool(cards, s, source, action)
     if pool is None:
         options = [()]
     else:
         seen, options = set(), []
         for x in pool:                          # identical copies are one choice
-            same = (x.card_id, x.zone, x.proper)
+            same = (x.card_id, x.zone, x.player, x.proper, x.position, x.slot if x.card_id is None else 0)
             if same not in seen:
                 seen.add(same)
                 options.append((x.uid,))
+        if action.get("optional"):
+            options.append(())                  # "you may": not doing it is a choice too
     for picks in options:
         after = s.copy()
-        if not _apply(cards, after, source, action, picks, targets) and action["kind"] != "restrict":
+        done = _apply(cards, after, source, action, picks, targets)
+        if not done and action["kind"] != "restrict" and not action.get("optional"):
             continue
         for tail in _resolution_choices(cards, after, source, rest, targets):
             yield (picks,) + tail
@@ -542,23 +675,26 @@ def _effect_actions(cards, s: GameState, card, effect: dict) -> list:
     kinds = [a["kind"] for a in effect["actions"]]
     if ("negate_activation" in kinds or "negate_effect" in kinds) and not s.chain:
         return []
-    costs = list(effect.get("cost", ()))
+    costs = _costs(card, effect)
     out: list = []
     for paid, lp in _cost_choices(cards, s, card, costs):
         if lp >= s.lp[0] and lp:
             continue
         after = s.copy()
         if effect["type"] == "activate":
-            move(cards, after, card.uid, "field" if cards[card.card_id].get("subtype") == "field" else "spell")
+            _deploy(cards, after, card.uid)
         _pay(cards, after, card, costs, paid, lp)
         for r in locks:
             _restrict(after, r)
         target = effect.get("target")
         if target:
-            owner = 1 if target.get("owner") == "opponent" else 0
-            pool = [x.uid for x in after.at(target.get("zone", ("monster", "emz")), owner)
-                    if x.uid != card.uid and matches(cards, x.card_id, target.get("filter"))]
-            groups = combinations(pool, target.get("count", 1))
+            owners = {"opponent": (1,), "any": (0, 1)}.get(target.get("owner"), (0,))
+            pool = [x.uid for p in owners for x in after.at(target.get("zone", ("monster", "emz")), p)
+                    if (x.uid != card.uid or target.get("self_ok"))
+                    and matches(cards, x.card_id, target.get("filter"))]
+            count = target.get("count", 1)          # exactly this many, or up to "max"
+            sizes = range(1, target["max"] + 1) if "max" in target else (count,)
+            groups = chain.from_iterable(combinations(pool, n) for n in sizes)
         else:
             groups = [()]
         for group in groups:
@@ -572,13 +708,30 @@ def _effect_actions(cards, s: GameState, card, effect: dict) -> list:
 
 
 def legal_actions(cards, s: GameState) -> list:
-    """Everything the user can do now. An open chain also allows resolve_chain."""
-    out = _normal_summons(cards, s) + _extra_summons(cards, s)
+    """Everything the user can do now. An open chain also allows resolve_chain.
+
+    While a mandatory trigger is waiting, only mandatory triggers are offered."""
+    due = pending_mandatory(cards, s)
+    if due:
+        return due
+    out = _normal_summons(cards, s) + _extra_summons(cards, s) + _sets(cards, s)
     for c in s.cards.values():
-        if c.player != 0 or not supported(cards, c.card_id):
+        if c.player != 0 or c.zone in ("extra", "overlay") or not supported(cards, c.card_id):
             continue
         for e in cards[c.card_id].get("effects", ()):
             out += _effect_actions(cards, s, c, e)
+    return out
+
+
+def pending_mandatory(cards, s: GameState) -> list:
+    """Mandatory triggers that must be chained before anything else, in the order the player likes."""
+    out: list = []
+    for uid, effect_id in s.ready:
+        card = s.cards.get(uid)
+        if card and supported(cards, card.card_id):
+            for e in cards[card.card_id].get("effects", ()):
+                if e["id"] == effect_id and e.get("mandatory"):
+                    out += _effect_actions(cards, s, card, e)
     return out
 
 
@@ -593,7 +746,10 @@ def _perform(cards, state: GameState, action: Action) -> GameState:
     s = state.copy()
     text = describe(cards, state, action)
     card = s.cards[action.uid]
-    if action.kind == "normal_summon":
+    if action.kind == "set":
+        s.ready = s.queued = ()
+        move(cards, s, action.uid, _spell_zone(cards[action.card_id]), position="facedown", fresh=True)
+    elif action.kind == "normal_summon":
         s.ready = s.queued = ()
         for uid in action.materials:
             move(cards, s, uid, "gy")
@@ -614,6 +770,11 @@ def _perform(cards, state: GameState, action: Action) -> GameState:
             else:
                 move(cards, s, uid, "gy")
         _special(cards, s, action.uid, action.zone, action.slot)
+        if cards[action.card_id].get("subtype") == "link":
+            for uid in action.materials:
+                if s.cards[uid].zone == "gy":
+                    _event(cards, s, uid, ("link_material",), action.card_id)
+        _event(cards, s, action.uid, (f"{cards[action.card_id]['subtype']}_summoned",))
         _flush(s)
     else:
         d = cards[action.card_id]
@@ -622,8 +783,9 @@ def _perform(cards, state: GameState, action: Action) -> GameState:
             s.ready = s.queued = ()
         s.ready = tuple(t for t in s.ready if t != (action.uid, effect["id"]))
         is_card = effect["type"] == "activate"
+        costs = _costs(card, effect)
         if is_card:
-            move(cards, s, action.uid, "field" if d.get("subtype") == "field" else "spell")
+            _deploy(cards, s, action.uid)
         refund = ""
         opt = effect.get("opt")
         if opt:
@@ -633,13 +795,12 @@ def _perform(cards, state: GameState, action: Action) -> GameState:
                 refund = key if opt.get("counts") == "activation" else ""
             else:
                 s.cards[action.uid] = replace(s.cards[action.uid], used=s.cards[action.uid].used | {effect["id"]})
-        costs = list(effect.get("cost", ()))
         lp = sum(c["amount"] for c in costs if c["kind"] == "pay_lp")
         _pay(cards, s, card, costs, action.paid, lp)
         for r in effect.get("locks", ()):
             _restrict(s, r)
-        speed = effect.get("spell_speed",
-                           2 if effect["type"] == "quick" or d.get("subtype") == "quick-play" else 1)
+        speed = effect.get("spell_speed", 2 if effect["type"] == "quick" or d.get("subtype") == "quick-play"
+                           or (is_card and d["kind"] == "trap") else 1)
         s.chain = s.chain + (Link(
             0, action.uid, effect["id"], speed, tuple(zip(effect["actions"], action.picks)),
             tuple((u, s.cards[u].zone) for u in action.targets),
@@ -650,6 +811,8 @@ def _perform(cards, state: GameState, action: Action) -> GameState:
 
 def resolve_chain(cards, state: GameState) -> GameState:
     """Resolve every link, last first."""
+    if pending_mandatory(cards, state):
+        raise ValueError("a mandatory trigger has to be chained first")
     s = state.copy()
     while s.chain:
         link, s.chain = s.chain[-1], s.chain[:-1]
@@ -663,7 +826,7 @@ def resolve_chain(cards, state: GameState) -> GameState:
                 move(cards, s, link.source, "gy")
             s.note(f"{link.effect_id}: activation negated")
             continue
-        if link.effect_negated:
+        if link.effect_negated or (source and source.negated and source.zone in ("monster", "emz")):
             s.note(f"{link.effect_id}: effect negated")
         elif link.is_card and stays and source.zone not in ("spell", "field"):
             s.note(f"{link.effect_id}: the card left the field")
@@ -674,7 +837,12 @@ def resolve_chain(cards, state: GameState) -> GameState:
                     if s.chain:
                         flag = "activation_negated" if kind == "negate_activation" else "effect_negated"
                         s.chain = s.chain[:-1] + (replace(s.chain[-1], **{flag: True}),)
-                elif not _apply(cards, s, link.source, action, picks, link.targets):
+                elif kind in _REPORTED:
+                    _REPORTED[kind](cards, s, link.targets)
+                elif not _conditions(cards, s, {"conditions": action.get("if", ())}):
+                    continue
+                elif (not _apply(cards, s, link.source, action, picks, link.targets)
+                      and not action.get("optional")):
                     s.note(f"{link.effect_id}: {kind} could not be done")
                     break
         if link.is_card and not stays and s.cards[link.source].zone in ("spell", "field"):
@@ -683,7 +851,27 @@ def resolve_chain(cards, state: GameState) -> GameState:
     return s
 
 
-INTERRUPTIONS = ("negate_activation", "negate_effect", "destroy", "banish")
+def _negate_monster(cards, s: GameState, targets: tuple) -> None:
+    for uid, zone in targets:
+        if uid in s.cards and s.cards[uid].zone == zone:
+            s.cards[uid] = replace(s.cards[uid], negated=True)
+
+
+def _droll(cards, s: GameState, targets: tuple) -> None:
+    _restrict(s, {"kind": "no_deck_add"})
+
+
+def _nibiru(cards, s: GameState, targets: tuple) -> None:
+    for card in s.monsters(0) + s.monsters(1):
+        if card.position == "faceup":
+            move(cards, s, card.uid, "gy")
+    s.add(None, "monster", 1)           # Nibiru, on the opponent's side
+    if s.free_slots("monster"):
+        s.add(None, "monster", 0)       # the Token it leaves you, not usable by any rule here
+
+
+_REPORTED = {"negate_monster": _negate_monster, "droll": _droll, "nibiru": _nibiru}
+INTERRUPTIONS = ("negate_activation", "negate_effect", "destroy", "banish") + tuple(_REPORTED)
 
 
 def interrupt(cards, state: GameState, kind: str, uid: Optional[int] = None, speed: int = 2) -> GameState:
@@ -700,8 +888,19 @@ def interrupt(cards, state: GameState, kind: str, uid: Optional[int] = None, spe
             raise ValueError("destroy and banish need a card on the board")
         action["target"] = True
         targets = ((uid, s.cards[uid].zone),)
-    elif not s.chain:
+    elif kind == "negate_monster":                  # Effect Veiler, Infinite Impermanence
+        card = s.cards.get(uid)
+        if not card or card.zone not in ("monster", "emz") or card.position != "faceup":
+            raise ValueError("negate_monster needs a face-up monster on the field")
+        targets = ((uid, card.zone),)
+    elif kind == "nibiru":
+        if s.phase not in MAIN_PHASES or len(s.special_log) + s.normal_summon_used < 5:
+            raise ValueError("Nibiru needs a Main Phase after 5 summons")
+    elif kind != "droll" and not s.chain:
         raise ValueError("there is nothing to negate")
     s.chain = s.chain + (Link(1, None, f"opponent {kind}", speed, ((action, ()),), targets),)
     s.note(f"opponent: {kind}")
-    return resolve_chain(cards, s)
+    out = resolve_chain(cards, s)
+    if not state.chain:                     # triggers that were waiting can still be activated
+        out.ready = state.ready + out.ready
+    return out
