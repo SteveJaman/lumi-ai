@@ -478,6 +478,9 @@ class LocalAudioSink(voice_recv.AudioSink):
                 from modules import company
                 extra = company.mark(self.signals, user.id, user.display_name, company.VOICE,
                                      bool(company.others_in_voice(self.signals)))
+                if not extra.get("guest"):          # somebody else's words stay as they were heard
+                    from modules import voice_cleanup
+                    transcribed_text = voice_cleanup.clean(transcribed_text)
                 self.signals.add_message(
                     "user",
                     f"{user.display_name}: {transcribed_text}",

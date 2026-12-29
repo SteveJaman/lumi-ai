@@ -5,6 +5,18 @@ first, and Duo routes a message by the names in it (modules/duo.py `named`). The
 short so Whisper never echoes it on silence.
 """
 
+import re
+
+# Spellings it writes that are no other word ("luxe", "lucks" and "Louie" are, so they stay).
+_MISHEARD = ((re.compile(r"\b(?:loomi|loomie|loomy|lumy|lumie|lumee|luumi)\b", re.I), "Lumi"),
+             (re.compile(r"\bluxx\b", re.I), "Lux"))
+
+
+def fix_names(text: str) -> str:
+    for pattern, name in _MISHEARD:
+        text = pattern.sub(name, text)
+    return text
+
 
 def initial_prompt() -> str:
     """"Lumi, Lux, Anthony." for Whisper's initial_prompt."""

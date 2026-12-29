@@ -21,6 +21,7 @@ from modules.backchannel import Backchannel
 from modules.speculative import SpeculativeTurn
 from modules import duplex
 from modules import turn_log
+from modules import voice_cleanup
 from modules import wake_word
 
 # A partial transcript is "stable" (speculative turn) once it has
@@ -389,7 +390,7 @@ class MicInput(Module):
     def _emit_stable_partial(self, text):
         hub_emit(self.signals, "mic", f"stable_partial: {len(text.split())} words")
         try:
-            self.speculative.on_stable_partial(text)
+            self.speculative.on_stable_partial(voice_cleanup.clean(text))     # as the final will be
         except Exception as e:
             hub_emit(self.signals, "mic", f"speculative turn failed: {e}", level="warn")
 
@@ -658,9 +659,10 @@ class MicInput(Module):
     def _post_turn(self, text):
         """Send your turn to the chat: the prompter's model call starts from this."""
         with self._postlock():
+            said = voice_cleanup.clean(text)            # for the chat; a command is taken word for word
             # Speculative turn: accept or reject the run started
             # from the partial (no-op unless the flag is on).
-            self.speculative.on_final(text)
+            self.speculative.on_final(said)
             hook = getattr(self.signals, "instant_hook", None)
             if hook is not None:
                 try:
@@ -675,9 +677,9 @@ class MicInput(Module):
                 time.sleep(0.1)
             # The local mic is the host: spoken Minecraft
             # orders go through the same gate as typed ones.
-            self.signals.add_message("user", text, from_host=True, voice=True)
+            self.signals.add_message("user", said, from_host=True, voice=True)
             self.signals.new_message = True
-            turn_log.log("turn_posted", self.signals, text=text)
+            turn_log.log("turn_posted", self.signals, text=said)
 
     def _release_held(self, now=None):
         """Post a held turn once its hold is over and you're quiet. True if posted."""

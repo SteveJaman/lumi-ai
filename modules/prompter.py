@@ -1005,7 +1005,17 @@ _CLOCK_MARK = "=== SYSTEM CLOCK"
 # those turns only; as a standing rule it made Lux forget her own name (docs/performance.md).
 _ASKS_ABOUT_SELF = re.compile(r"\b(?:what|where|when|which)\b[^.?!]{0,30}?\b(?:did i|have i|was i|(?:is|are|was|were) my)\b"
                               r"|\b(?:what|where|when)(?:[\u2019']?s| is| are)(?: the [^.?!]{1,30}?)? my\b", re.I)
-_TOLD_OR_NOT = ("[This question is about their own life. Answer only from your memories above or this conversation. If it "
+# This turn's notes, for words you spoke (never kept in the history).
+_HEARD = ("These words were spoken and written down by speech recognition, so some may be misheard or the sentence "
+          "unfinished: read for what was meant, and ask only if you can't tell.")
+
+
+def _spoken(entry):
+    """Your own words said aloud, into the mic or in Discord voice; not a guest's, not typed."""
+    return isinstance(entry, dict) and not entry.get("guest") and bool(entry.get("voice") or entry.get("source") == "discord_voice")
+
+
+_TOLD_OR_NOT = ("[This question is about their own life.Answer only from your memories above or this conversation. If it "
                 "isn't there, say you don't know; never guess or make it up.]")
 
 
@@ -2494,6 +2504,8 @@ class Prompter:
         long_ok = bool(_LONG_ASK.search(latest_user_text or "")) or getattr(self, "_backstory_now", False)
         from modules import shadow as _shadow
         look = None
+        # A draft (pending_user) is only ever written from the mic; "" is prefix_request, before anything is said.
+        heard = _HEARD if (pending_user if pending_user is not None else _spoken(getattr(self, "_turn_entry", None))) else ""
         if plain:
             more = ""
             if _shadow.duo_on():
@@ -2522,7 +2534,7 @@ class Prompter:
             from modules import director
             calls_for = "" if recall or hers or director.SCENE.leaving or director.leaving(latest_user_text) else conversation.call_note(
                 model, latest_user_text, _host_name(), " ".join(str(m.get("content")) for m in earlier[-6:]), quiet_now(latest_user_text))
-            more = "\n".join(x for x in (more, recall, own, calls_for) if x)
+            more = "\n".join(x for x in (heard, more, recall, own, calls_for) if x)
             now = _get_local_now()
             notes = conversation.chat_notes(notes, now.strftime("It's %A, %B %d, %Y, %I:%M %p."), more)
         elif _shadow.duo_on() and messages and messages[0].get("role") == "system":
@@ -2548,6 +2560,8 @@ class Prompter:
                 messages[0] = {**messages[0], "content": f"{messages[0]['content']}\n\n{extra}"}
         if notes and not plain and _about_you(latest_user_text):
             notes = f"{notes}\n{_TOLD_OR_NOT}"
+        if heard and not plain:
+            notes = f"{notes}\n{heard}" if notes else heard
         if notes:
             at = len(messages) - 1 if messages[-1]["role"] == "user" else len(messages)
             messages.insert(at, {"role": "system", "content": notes})
