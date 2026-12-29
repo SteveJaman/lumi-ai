@@ -37,6 +37,13 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.11.0
+
+- **Answers sooner when you talk,** and keeps her facts about you up to date.
+- **Recovers by herself** when her microphone, avatar or Discord voice fails.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.11.0)
+
 ## New in 1.10.8
 
 - **Search in Settings.** Type a setting's name or an everyday word for it, and Lumi opens the right page and marks the setting.

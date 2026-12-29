@@ -1,10 +1,12 @@
 # Lumi 1.11.0
-Not released yet
+December 29, 2026
 
 Lumi answers sooner when you talk to her, keeps her facts about you up to date, and recovers by herself when something around her fails.
 
 ## Voice
 - **She answers sooner.** Your sentence is written out while she waits to see whether you're done, and two waits for things that weren't running are gone.
+- **Spoken words are tidied.** Stumbles such as "um" and doubled words are cleaned up, and she knows you spoke the words, so one may be misheard.
+- **Your own news stays a chat.** "I was thinking about..." is no longer treated as something to research.
 - **Your microphone is found.** She uses your system's default microphone, and `LUMI_MIC_DEVICE` picks another one.
 
 ## Memory

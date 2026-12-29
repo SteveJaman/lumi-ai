@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.10.8.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.11.0.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.10.8</span></summary>
+    <summary>Jump to: <span id="toc-now">1.11.0</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.11.0">1.11.0<span>Dec 29</span></a><ul><li><a href="#v1.11.0-voice">Voice</a></li><li><a href="#v1.11.0-memory">Memory</a></li><li><a href="#v1.11.0-talking">Talking</a></li><li><a href="#v1.11.0-when-something-goes-wrong">When something goes wrong</a></li><li><a href="#v1.11.0-privacy">Privacy</a></li></ul></li>
 <li><a class="ver" href="#v1.10.8">1.10.8<span>Dec 28</span></a><ul><li><a href="#v1.10.8-settings">Settings</a></li></ul></li>
 <li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.6">1.10.6<span>Dec 28</span></a><ul><li><a href="#v1.10.6-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.6-watch">Watch</a></li><li><a href="#v1.10.6-player">Player</a></li><li><a href="#v1.10.6-watch-together">Watch together</a></li><li><a href="#v1.10.6-fixes">Fixes</a></li><li><a href="#v1.10.6-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.1">1.10.1<span>Dec 25</span></a><ul><li><a href="#v1.10.1-conversations">Conversations</a></li><li><a href="#v1.10.1-voice">Voice</a></li><li><a href="#v1.10.1-web-app">Web app</a></li><li><a href="#v1.10.1-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.1-known-issues">Known issues</a></li></ul></li>
@@ -75,10 +76,47 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.11.0">
+<h2>Lumi 1.11.0</h2>
+<p class="date"><time datetime="2026-12-29">December 29, 2026</time></p>
+<p>Lumi answers sooner when you talk to her, keeps her facts about you up to date, and recovers by herself when something around her fails.</p>
+<h3 id="v1.11.0-voice">Voice</h3>
+<ul>
+  <li><strong>She answers sooner.</strong> Your sentence is written out while she waits to see whether you're done, and two waits for things that weren't running are gone.</li>
+  <li><strong>Spoken words are tidied.</strong> Stumbles such as "um" and doubled words are cleaned up, and she knows you spoke the words, so one may be misheard.</li>
+  <li><strong>Your own news stays a chat.</strong> "I was thinking about..." is no longer treated as something to research.</li>
+  <li><strong>Your microphone is found.</strong> She uses your system's default microphone, and <code>LUMI_MIC_DEVICE</code> picks another one.</li>
+</ul>
+<h3 id="v1.11.0-memory">Memory</h3>
+<ul>
+  <li><strong>Facts that change are replaced.</strong> Tell her about a new home or a new job and she stops using the old one. The old fact is kept and marked.</li>
+  <li><strong>Told twice, saved once.</strong> The same fact no longer fills her memory.</li>
+  <li><strong>The end of a talk counts.</strong> It is remembered even when you close Lumi right after.</li>
+</ul>
+<h3 id="v1.11.0-talking">Talking</h3>
+<ul>
+  <li><strong>Real answers in chat.</strong> Ask for a story and you get one, and news about your day gets more than two words back.</li>
+  <li><strong>Lumi and Lux stay on a subject.</strong> A new one is no longer dropped after a line or two.</li>
+</ul>
+<h3 id="v1.11.0-when-something-goes-wrong">When something goes wrong</h3>
+<ul>
+  <li><strong>The app says when Lumi isn't answering.</strong> It used to show "Lumi is here" with green lights after she had stopped.</li>
+  <li><strong>The wake-up screen ends by itself</strong>, also without a microphone or a voice key.</li>
+  <li><strong>Her avatar comes back</strong> when VTube Studio signs her out or is opened after her.</li>
+  <li><strong>Joining Discord voice is tried again</strong> when Discord times out.</li>
+</ul>
+<h3 id="v1.11.0-privacy">Privacy</h3>
+<ul>
+  <li><strong>What you say stays out of the log.</strong> The diagnostics log held your spoken sentences word for word; now it only counts them. Clear the log in Settings to remove the old ones.</li>
+  <li><strong>Signing out a device closes its connection</strong> right away.</li>
+</ul>
+</article>
 <article class="entry" id="v1.10.8">
 <h2>Lumi 1.10.8</h2>
 <p class="date"><time datetime="2026-12-28">December 28, 2026</time></p>
 <p>Settings now has a search box. Type what you want to change, and Lumi takes you there.</p>
+<details class="rest">
+<summary>All changes in 1.10.8</summary>
 <h3 id="v1.10.8-settings">Settings</h3>
 <ul>
   <li><strong>Search by name or by everyday word.</strong> "Dark mode", "password" and "game" all find the right setting, and small typos are fine.</li>
@@ -87,6 +125,7 @@
   <li><strong>It stays on your PC.</strong> The search only knows the names of settings, never what you have set, and nothing is sent anywhere.</li>
 </ul>
 <div class="pair"><img src="../art/app/settings-search-1200.webp" srcset="../art/app/settings-search-720.webp 720w, ../art/app/settings-search-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="675" loading="lazy" decoding="async" alt="Settings with &quot;game&quot; in the search box and eight results, each with the page it is on"><img src="../art/app/settings-found-1200.webp" srcset="../art/app/settings-found-720.webp 720w, ../art/app/settings-found-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 383px" width="1200" height="675" loading="lazy" decoding="async" alt="The Security section after a search for &quot;password&quot;, with the Change password card outlined"></div>
+</details>
 </article>
 <article class="entry" id="v1.10.7">
 <h2>Lumi 1.10.7</h2>
