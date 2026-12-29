@@ -1015,7 +1015,7 @@ def _spoken(entry):
     return isinstance(entry, dict) and not entry.get("guest") and bool(entry.get("voice") or entry.get("source") == "discord_voice")
 
 
-_TOLD_OR_NOT = ("[This question is about their own life.Answer only from your memories above or this conversation. If it "
+_TOLD_OR_NOT = ("[This question is about their own life. Answer only from your memories above or this conversation. If it "
                 "isn't there, say you don't know; never guess or make it up.]")
 
 
