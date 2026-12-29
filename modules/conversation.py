@@ -406,7 +406,12 @@ def _was_about_you(asked: str, history: List[Dict[str, Any]]) -> bool:
     said = [" ".join(str(m.get("content") or "").replace("\u2019", "'").split()) for m in history if m.get("role") == "user"]
     if said and said[-1] == asked:
         said.pop()
-    return bool(said) and bool(_ABOUT_YOU.search(_TO_ME.sub("", said[-1])))
+    for x in reversed(said):                                  # past earlier "another one"s, to what they follow
+        if _ABOUT_YOU.search(_TO_ME.sub("", x)):
+            return True
+        if not _ONLY_TOLD.fullmatch(x):
+            return False
+    return False
 
 
 LOOK_UP = """You check the facts before {me} answers {host}. Don't answer {host}. {me} and {other} are sisters, two AIs on {host}'s computer.

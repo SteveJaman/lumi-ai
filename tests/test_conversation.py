@@ -409,10 +409,11 @@ def test_what_may_be_yours_still_is(asked):
 
 @pytest.mark.parametrize("before, asked, look", [
     ("Tell me a fact about me.", "Tell me another fact.", True), ("Tell me a fact about me.", "tell me something interesting", True),
+    ("Tell me a fact about me.\nTell me another fact.", "tell me something interesting", True),
     ("I just moved house.", "say something random", True), ("Tell me a joke.", "tell me another joke", False),
     ("Lumi, can you tell me a joke?", "Tell me another joke.", False), ("Tell me about the ocean.", "tell me something interesting", False)])
 def test_a_follow_up_about_you_is_looked_up(before, asked, look):
-    earlier = [said("Sam", "My dog is called Rex."), said("Sam", before), said("Lumi", "Here you go.")]
+    earlier = [said("Sam", "My dog is called Rex."), *[said("Sam", x) for x in before.split("\n")], said("Lumi", "Here you go.")]
     assert C.wants_look(asked, earlier) is look                                  # chat: the history stops before this message
     assert C.wants_look(asked, earlier + [said("Sam", asked)]) is look           # Duo: it ends with it
 
