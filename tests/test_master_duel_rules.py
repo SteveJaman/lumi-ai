@@ -183,10 +183,13 @@ def test_mandatory_triggers_are_chained_first_and_cannot_be_skipped():
         rules.resolve_chain(cards, after)
 
 
-def test_a_response_on_an_empty_chain_keeps_waiting_triggers():
+def test_a_response_on_an_empty_chain_means_waiting_triggers_were_declined():
+    """Your triggers are chained before the opponent may start a chain of their own."""
     cards = {c["id"]: c for c in [banished_trigger("may"), spell("purge", [{"kind": "banish"}])]}
     s = GameState()
     s.add("purge", "hand")
     s.add("may", "deck")
     after = rules.resolve_chain(cards, rules.perform(cards, s, rules.legal_actions(cards, s)[0]))
-    assert rules.interrupt(cards, after, "droll").ready == after.ready != ()
+    assert after.ready and rules.interrupt(cards, after, "droll").ready == ()
+    chained = rules.perform(cards, after, rules.legal_actions(cards, after)[0])
+    assert rules.interrupt(cards, chained, "droll").lp[1] == rules.resolve_chain(cards, chained).lp[1]

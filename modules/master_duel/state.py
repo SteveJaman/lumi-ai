@@ -31,8 +31,11 @@ class Card:
     used: frozenset = frozenset()   # once-per-turn effects of this copy, gone when it moves
     proper: bool = False            # Extra Deck monster that was properly summoned
     fresh: bool = False             # Set this turn
-    negated: bool = False           # effects negated while it stays on the field, this turn
+    negated: bool = False           # effects negated for as long as it stays on the field
+    silent: bool = False            # effects negated, or barred from activating, only this turn
     banish_on_leave: bool = False   # banished when it leaves the field
+    from_extra: bool = False        # this stay on the field began with a summon from the Extra Deck
+    token: bool = False             # gone when it leaves the field
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,7 @@ class Link:
     targets: tuple = ()             # (uid, zone at activation)
     is_trigger: bool = False
     is_card: bool = False           # activation of the Spell/Trap card itself
+    origin: str = ""                # the source's zone at activation
     opt_refund: str = ""            # OPT key given back if the activation is negated
     activation_negated: bool = False
     effect_negated: bool = False
@@ -65,6 +69,8 @@ class GameState:
     ready: tuple = ()                               # (uid, effect_id) triggers that may start now
     queued: tuple = ()                              # triggers raised while a chain is open
     deck_known: bool = False                        # True when the deck contents were confirmed
+    drawn: int = 0                                  # unknown draws: that many "deck" cards are in the hand
+    guessed: bool = False                           # a deck card was used after such a draw
     log: tuple = ()
 
     def copy(self) -> "GameState":
@@ -114,8 +120,8 @@ class GameState:
         self.opt = frozenset()
         self.restrictions = self.special_log = self.chain = self.ready = self.queued = ()
         for uid, card in list(self.cards.items()):
-            if card.used or card.fresh or card.negated:
-                self.cards[uid] = replace(card, used=frozenset(), fresh=False, negated=False)
+            if card.used or card.fresh or card.silent:
+                self.cards[uid] = replace(card, used=frozenset(), fresh=False, silent=False)
         self.note(f"turn {self.turn}")
 
     def key(self) -> tuple:
@@ -123,14 +129,15 @@ class GameState:
         def one(c: Card) -> tuple:
             under = tuple(sorted(m.card_id or "" for m in self.cards.values() if m.attached_to == c.uid))
             return (c.card_id or "", c.zone, c.player, c.slot, c.position, c.confidence,
-                    tuple(sorted(c.used)), c.proper, c.fresh, c.negated, c.banish_on_leave, under)
+                    tuple(sorted(c.used)), c.proper, c.fresh, c.negated, c.silent,
+                    c.banish_on_leave, c.from_extra, c.token, under)
 
         def who(uid) -> tuple:
             return one(self.cards[uid]) if uid in self.cards else ()
 
         return (tuple(sorted(one(c) for c in self.cards.values())), tuple(self.lp), self.turn,
-                self.phase, self.normal_summon_used, self.opt, tuple(sorted(map(repr, self.restrictions))),
+                self.phase, self.drawn, self.guessed, self.normal_summon_used, self.opt, tuple(sorted(map(repr, self.restrictions))),
                 tuple(sorted(self.special_log)),
-                tuple((who(l.source), l.effect_id, repr(l.actions), repr(l.targets)) for l in self.chain),
+                tuple((who(l.source), l.origin, l.effect_id, repr(l.actions), repr(l.targets)) for l in self.chain),
                 tuple(sorted((who(u), e) for u, e in self.ready)),
                 tuple(sorted((who(u), e) for u, e in self.queued)))

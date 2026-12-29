@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import heapq
 import time
+from collections import Counter
 from dataclasses import dataclass
 from itertools import count
 
 from . import rules
 from .state import GameState
 
-DEADLINE_S = 1.7            # leaves room to write the lines out inside 2 s
+DEADLINE_S = 1.7            # leaves room for the step it is in, inside 2 s
 RESOLVE = "resolve"
 
 
@@ -40,17 +41,23 @@ def score(cards, s: GameState, goals=()) -> float:
     return total + 0.25 * len(s.at("hand"))
 
 
-def _children(cards, s: GameState):
-    """(step, new state). A chain resolves at once unless another trigger can still join it."""
-    actions = rules.legal_actions(cards, s)
+def _cut_short(actions: list) -> bool:
+    """Whether some effect or summon has as many choices as are ever listed, so more may exist."""
+    sizes = Counter((a.kind, a.uid, a.effect_id) for a in actions)
+    return max(sizes.values(), default=0) >= rules.MAX_CHOICES
+
+
+def _children(cards, s: GameState, actions: list):
+    """(step, its text, new state). A chain resolves at once unless another trigger can still join it."""
     if s.chain and not rules.pending_mandatory(cards, s):
-        yield RESOLVE, rules.resolve_chain(cards, s)
+        yield RESOLVE, "Resolve the chain", rules.resolve_chain(cards, s)
         actions = [a for a in actions if a.kind == "effect"]
     for action in actions:
         after = rules._perform(cards, s, action)
+        text = after.log[-1]
         if after.chain and not any(a.kind == "effect" for a in rules.legal_actions(cards, after)):
             after = rules.resolve_chain(cards, after)
-        yield action, after
+        yield action, text, after
 
 
 def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
@@ -70,10 +77,12 @@ def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
     if any(c.player == 1 for c in start.cards.values()):
         out.append("the opponent's cards and effects are not simulated")
     used = {u for a in steps if a != RESOLVE for group in a.picks for u in group}
-    if not start.deck_known and any(u in start.cards and start.cards[u].zone == "deck" for u in used):
+    if end.guessed or (not start.deck_known
+                       and any(u in start.cards and start.cards[u].zone == "deck" for u in used)):
         out.append("assumes the chosen cards are still in your deck")
-    if any(start.cards[a.uid].confidence != "seen" for a in steps if a != RESOLVE and a.uid in start.cards
-           and start.cards[a.uid].zone != "deck"):
+    touched = used | {u for a in steps if a != RESOLVE for u in (a.uid, *a.materials, *a.paid, *a.targets)}
+    if any(c.card_id and c.confidence != "seen" and c.zone != "deck"
+           for c in map(start.cards.get, touched) if c):
         out.append("relies on cards that were inferred, not seen")
     if len(end.at("hand")) and any(c.card_id is None for c in end.at("hand")):
         out.append("stops short of using drawn cards: their identity is unknown")
@@ -82,52 +91,54 @@ def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
 
 def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max_depth: int = 20,
           max_nodes: int = 50000, top: int = 3) -> dict:
-    """{lines (best first), stopped ("complete", "deadline" or "nodes"), nodes, seconds}."""
+    """{lines (best first), stopped, nodes, seconds}.
+
+    stopped: "complete", "deadline", "nodes", "depth" (lines were cut at max_depth) or "choices" (an
+    effect had more choices than are listed)."""
     began = time.monotonic()
     end_by = began + deadline_s
     tick = count()
     start_score = score(cards, state, goals)
-    frontier = [(-start_score, 0, next(tick), state, ())]
+    frontier = [(-start_score, 0, next(tick), state, (), ())]
     seen = {state.key(): 0}             # transposition table: position -> shortest depth reached
-    found: dict = {}                    # settled position -> (score, depth, steps, state)
-    nodes, stopped = 0, "complete"
+    found: dict = {}                    # settled position -> (score, depth, steps, text, state)
+    nodes, stopped, cut = 0, "complete", set()
     while frontier and stopped == "complete":
-        _, depth, _, current, steps = heapq.heappop(frontier)
+        _, depth, _, current, steps, said = heapq.heappop(frontier)
+        actions = rules.legal_actions(cards, current)
         if depth >= max_depth:
+            if actions or current.chain:
+                cut.add("depth")
+            if time.monotonic() >= end_by:
+                stopped = "deadline"
             continue
-        for step, after in _children(cards, current):
+        if _cut_short(actions):
+            cut.add("choices")
+        for step, line, after in _children(cards, current, actions):
             nodes += 1
             key = after.key()
             if depth + 1 < seen.get(key, max_depth + 1):
                 seen[key] = depth + 1
                 value = score(cards, after, goals)
-                path = steps + (step,)
-                if not after.chain:
-                    found[key] = (value, depth + 1, path, after)
-                heapq.heappush(frontier, (-value, depth + 1, next(tick), after, path))
+                path, text = steps + (step,), said + (line,)
+                if not after.chain and not rules.pending_mandatory(cards, after):
+                    found[key] = (value, depth + 1, path, text, after)
+                heapq.heappush(frontier, (-value, depth + 1, next(tick), after, path, text))
             if time.monotonic() >= end_by:
                 stopped = "deadline"
                 break
             if nodes >= max_nodes:
                 stopped = "nodes"
                 break
+    if stopped == "complete" and cut:
+        stopped = "depth" if "depth" in cut else "choices"
     best = sorted(found.values(), key=lambda f: (-f[0], f[1]))
     lines = []
-    for value, _, steps, after in best:
+    for value, _, steps, text, after in best:
         if value <= start_score or len(lines) >= top:
             break
         limits = _limits(cards, state, after, steps)
         if stopped != "complete":
             limits += (f"search stopped early ({stopped}); a better line may exist",)
-        walk, text = state, []
-        for step in steps:
-            if step == RESOLVE:
-                text.append("Resolve the chain")
-                walk = rules.resolve_chain(cards, walk)
-                continue
-            text.append(rules.describe(cards, walk, step))
-            walk = rules._perform(cards, walk, step)
-            if walk.chain and not any(a.kind == "effect" for a in rules.legal_actions(cards, walk)):
-                walk = rules.resolve_chain(cards, walk)
-        lines.append(Line(steps, tuple(text), value, after, limits))
+        lines.append(Line(steps, text, value, after, limits))
     return {"lines": lines, "stopped": stopped, "nodes": nodes, "seconds": time.monotonic() - began}

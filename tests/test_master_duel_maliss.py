@@ -209,9 +209,9 @@ def test_droll_stops_adding_from_the_deck_but_not_setting():
         assert ids(line.state, "deck").count("backup_ignister") == 1    # Wicckid's search is dead
     fresh = rules.interrupt(CARDS, board(hand=["cynet_mining", "maxx_c"]), "droll")
     assert not [a for a in rules.legal_actions(CARDS, fresh) if a.card_id == "cynet_mining" and a.effect_id]
-    p = Play(rules.interrupt(CARDS, after(1), "droll"))
-    p.do(RABBIT, effect="set", picks=[TB11])
-    assert TB11 in ids(p.s, "spell")
+    p = Play(after(1))
+    p.do(RABBIT, effect="set", picks=[TB11], resolve=False)
+    assert TB11 in ids(rules.interrupt(CARDS, p.s, "droll"), "spell")
 
 
 def test_nibiru_after_five_summons():

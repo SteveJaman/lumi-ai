@@ -37,10 +37,18 @@ plus two notes no rule reads: `confirmed_in_game, unmodelled`.
 - Set cards are face-down in the Spell/Trap zone. A Trap Set this turn needs `early` costs.
 - A waiting `mandatory` trigger is all that is offered, and the chain won't resolve without it.
 - Actions may be `optional` ("you may") or carry `if` conditions checked as they resolve.
+- `special_summon` flags: `negated` lasts while the monster stays on the field, `silent` bars its
+  effects this turn only, `fill` repeats a summon until nothing more can be summoned.
+- A `controls` condition with `from_extra` counts only monsters whose current stay on the field began
+  with a summon from the Extra Deck. One read off the screen in a Main Monster Zone does not count
+  unless the caller sets `Card.from_extra`; one in an Extra Monster Zone does.
 - `opt`: `scope` copy or name; `counts` "use" (spent even if negated) or "activation" (given back
   when the activation is negated).
 - `locks` apply on activation and also forbid activating after a summon they would have stopped.
-  The `restrict` action applies only when the effect resolves. Both last until the turn ends.
+  The `restrict` action applies when the effect resolves, even if an earlier part of it could not be
+  done. Both last until the turn ends. `no_deck_add` can't be a lock: earlier adds are not recorded.
+- A card that summons itself must still be where it was at activation. A resolving Spell or Trap is no
+  choice for its own effect, and a filter never picks a face-down card.
 
 The accepted conditions, costs, actions and filter keys are the tables at the top of `rules.py`.
 
@@ -49,6 +57,12 @@ The accepted conditions, costs, actions and filter keys are the tables at the to
 `rules.perform` takes a legal action; an effect becomes a chain link and `resolve_chain` resolves it.
 `rules.interrupt(cards, state, kind)` adds an opponent response (negate_activation, negate_effect,
 destroy, banish, negate_monster, droll, nibiru) and resolves. To replan, call `solver.solve` on the result.
+Chain your own waiting triggers before reporting a response to them: reported on an empty chain, the
+response means they were declined.
+
+`solve` returns `stopped`: "complete", "deadline", "nodes", "depth" (lines cut at `max_depth`) or
+"choices" (an effect had 64 choices, so more may exist). A deck card used after an unknown draw is said
+in the line's limits, since it may be the card that was drawn.
 
 ## Not modelled
 

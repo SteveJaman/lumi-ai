@@ -17,6 +17,8 @@ NAME_OPT = {"scope": "name"}                              # spent even when nega
 ACTIVATION_OPT = {"scope": "name", "counts": "activation"}
 ONLY_EXTRA_LINKS = [{"kind": "extra_deck", "allow": {"subtype": "link"}}]
 ONLY_CYBERSE = {"kind": "special_summon", "allow": CYBERSE}
+# Both revivals are in Defense Position, which a Link Monster (no Level) cannot be in.
+HAS_LEVEL = {"level_min": 1}
 SS_SELF = {"kind": "special_summon", "self": True}
 FIELD = ["monster", "emz", "spell", "field"]
 
@@ -122,9 +124,8 @@ MALISS_CARDS = [
            {"kind": "banish", "from": FIELD, "owner": "any", "optional": True,
             "if": [{"kind": "controls", "filter": {"archetype": "maliss", "subtype": "link"}}]}]),
     _trap("maliss_tb_11", "Maliss TB-11",
-          [{"kind": "special_summon", "from": ["deck"], "filter": MALISS_MONSTER}],
-          "bringing a Maliss Link from the Extra Deck instead; the summoned monster's attack and "
-          "effect ban this turn"),
+          [{"kind": "special_summon", "from": ["deck"], "filter": MALISS_MONSTER, "silent": True}],
+          "bringing a Maliss Link from the Extra Deck instead; the summoned monster's attack ban"),
     _card("maliss_underground", "Maliss in Underground", "spell", "+3000 ATK; attack restriction",
           subtype="field", archetypes=["maliss"], effects=[
               {"id": "use", "type": "activate", "opt": ACTIVATION_OPT,
@@ -138,7 +139,8 @@ MALISS_CARDS = [
 
 # ── Main deck extenders ──────────────────────────────────────────────
 
-_EXTRA_CYBERSE = [{"kind": "controls", "filter": {"race": "cyberse", "subtype": "link"}}]
+_EXTRA_CYBERSE = [{"kind": "controls", "from_extra": True,
+                   "filter": {"race": "cyberse", "subtype": "link"}}]
 
 
 def _bystial(cid, name, unmodelled):
@@ -161,7 +163,8 @@ EXTENDERS = [
                  _ignition("arrive", [{"kind": "special_summon", "target": True}, SS_SELF,
                                       {"kind": "restrict", "restriction": ONLY_CYBERSE}],
                            location=["hand"], conditions=_EXTRA_CYBERSE,
-                           target={"zone": ["gy"], "filter": {**CYBERSE_MONSTER, "attribute": "dark"}})]),
+                           target={"zone": ["gy"], "filter": {**CYBERSE_MONSTER, **HAS_LEVEL,
+                                                             "attribute": "dark"}})]),
     _monster("achichi_ignister", "Achichi @Ignister", 2, "fire", "cyberse", 800,
              "the Graveyard effect in battle", archetypes=["ignister"], effects=[
                  _trigger("search", "summoned", [{"kind": "search", "filter": {
@@ -188,7 +191,7 @@ EXTENDERS = [
 _CYBERSE_2 = {"min": 2, "max": 2, "filter": CYBERSE}
 _CYBERSE_LOW = {"min": 1, "max": 1, "filter": {"race": "cyberse", "level_max": 4}}
 _ALLIED_REVIVE = {"kind": "special_summon", "from": ["gy"], "filter": {**CYBERSE, "atk": 2300},
-                  "pointed": True, "optional": True}
+                  "pointed": True}
 
 EXTRA_DECK = [
     _link("cyberse_wicckid", "Cyberse Wicckid", 2, "dark", "cyberse", 800, ["b", "br"], _CYBERSE_2,
@@ -199,7 +202,7 @@ EXTRA_DECK = [
     _link("splash_mage", "Splash Mage", 2, "water", "cyberse", 1100, ["tr", "br"], _CYBERSE_2, effects=[
         _ignition("revive", [{"kind": "special_summon", "target": True, "negated": True},
                              {"kind": "restrict", "restriction": ONLY_CYBERSE}],
-                  target={"zone": ["gy"], "filter": CYBERSE_MONSTER})]),
+                  target={"zone": ["gy"], "filter": {**CYBERSE_MONSTER, **HAS_LEVEL}})]),
     _link("linguriboh", "Linguriboh", 1, "dark", "cyberse", 300, ["bl"], _CYBERSE_LOW,
           "negating a Trap; reviving itself"),
     _link("link_decoder", "Link Decoder", 1, "dark", "cyberse", 300, ["b"], _CYBERSE_LOW, effects=[
@@ -221,7 +224,7 @@ EXTRA_DECK = [
           ["l", "r", "b", "bl", "br"], {"min": 3, "filter": {"kind": "monster"}},
           "the +500 ATK; the Quick negate", archetypes=["ignister"], effects=[
               _trigger("fill", "link_summoned",
-                       [_ALLIED_REVIVE, _ALLIED_REVIVE, _ALLIED_REVIVE,
+                       [_ALLIED_REVIVE, {**_ALLIED_REVIVE, "fill": True}, {**_ALLIED_REVIVE, "fill": True},
                         {"kind": "restrict",
                          "restriction": {"kind": "special_summon", "allow": {"ids": []}}}])]),
     _link("sp_little_knight", "S:P Little Knight", 2, "dark", "warrior", 1600, ["l", "r"],

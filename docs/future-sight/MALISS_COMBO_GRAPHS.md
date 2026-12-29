@@ -70,3 +70,9 @@ These follow one reading of a paraphrase. Check them in the game.
 - The four banish returns and Rabbit's Set are optional triggers. No encoded card is mandatory.
 - Under Droll an effect that includes a draw is not offered at all, including Binder's return.
 - Effect summons go to a zone Wicckid points to when there is one.
+- TB-11's monster is barred only while it stays on the field: once it leaves, it is a new card.
+- Splash Mage's negation lasts while the monster stays on the field; Veiler's and Impermanence's ends
+  with the turn. Neither Splash Mage nor Wizard can revive a Link Monster (no Defense Position).
+- March Hare's return can't add a Maliss Link: Extra Deck monsters don't go to the hand.
+- Allied Code Talker revives as many as it can, not fewer by choice. MTP-07 can't banish itself.
+- Backup and Wizard don't count a Link that was revived. These come from general game rules.
