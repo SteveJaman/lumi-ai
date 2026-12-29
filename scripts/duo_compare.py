@@ -111,7 +111,20 @@ def clean_env(models: str = "", style: str = "") -> dict:
     return env
 
 
+def nobody_is_playing(anyway: bool) -> None:
+    """These tests keep the graphics card busy for minutes: not over a full-screen game or film."""
+    try:
+        import ctypes
+        state = ctypes.c_int(0)
+        ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+    except (AttributeError, OSError):
+        return
+    if state.value in (2, 3, 4) and not anyway:
+        raise SystemExit("Something is running full screen, and this would slow it down. Try again when it's closed, or add --anyway.")
+
+
 def run(a) -> None:
+    nobody_is_playing(a.anyway)
     data = fixture(a.scenarios)
     todo = [s for s in data["scenarios"] if not a.only or s["name"] in a.only.split(",")]
     tmp = tempfile.mkdtemp(prefix="duo_compare_")
@@ -761,6 +774,7 @@ def main() -> None:
         s.add_argument("--lock", default="")
         s.add_argument("--models", default="", help="a second Ollama (http://127.0.0.1:11500) for models only it has")
         s.add_argument("--talker", default="", help="another model for the talking roles, this run only")
+        s.add_argument("--anyway", action="store_true", help="also while something runs full screen")
         s.add_argument("--style", default="", help="classic or plain: LUMI_TALK_STYLE for this run")
     for name in ("judge", "check"):
         s = sub.add_parser(name)

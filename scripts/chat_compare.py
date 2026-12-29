@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--host", default="Sam")
     ap.add_argument("--models", default="")
     ap.add_argument("--sent", action="store_true", help="keep what the model was given and every draft")
+    ap.add_argument("--anyway", action="store_true", help="also while something runs full screen")
     ap.add_argument("--inner", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
     a.rows, a.out = os.path.abspath(a.rows), os.path.abspath(a.out)
@@ -123,6 +124,7 @@ def main():
         return ask_all(a)
     sys.path.insert(0, HERE)
     import duo_compare
+    duo_compare.nobody_is_playing(a.anyway)
     tmp = tempfile.mkdtemp(prefix="chat_compare_")
     base = os.path.join(tmp, "code")
     duo_compare.copy_code(os.path.abspath(a.code), base)

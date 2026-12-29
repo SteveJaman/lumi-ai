@@ -32,7 +32,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from modules import persona_registry as _reg
-from modules import company, conversation, director, perception, provenance, reply_check, room_manager, shadow
+from modules import company, conversation, director, latency_probe, perception, provenance, reply_check, room_manager, shadow
 
 # Duo's two: Lumi and Lux, by the speaker keys history uses ("lumi", "shadow").
 NAMES = {_reg.speaker_of(e.id): e.display for e in _reg.all_entries() if e.id in ("lumi", "lux")}
@@ -564,7 +564,7 @@ def _move_note(speaker: str, instruction: str, move, host: str) -> str:
     return ""                                      # you're talking to her, or her sister is: the line itself says it
 
 
-def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: str, move=None, heard_only=None) -> list:
+def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: str, move=None, heard_only=None, model: str = "") -> list:
     """The short prompt and the conversation as real turns (modules/conversation.py)."""
     host, me, other = _host(), NAMES[speaker], NAMES[_other(speaker)]
     others = company.others_in_voice(signals)          # they hear every line: only what was said there, and nothing about you
@@ -610,6 +610,8 @@ def _plain_messages(speaker: str, signals, instruction: str, turn: str, target: 
         theirs = conversation.TO_THEM.format(host=host, other=other, me=me)
     if after < 2 and _EACH.search(asked):
         theirs = "\n".join(x for x in (theirs, conversation.EACH.format(host=host, other=other)) if x)
+    if after == 0 and not recall and not hers and not director.SCENE.gentle() and not director.SCENE.leaving and not director.SCENE.play:
+        recall = conversation.call_note(model, asked, host, " ".join(x["text"] for x in lines[-7:-1]))
     short = "" if turn == room_manager.MONOLOGUE or target == "User" or note or director.SCENE.gentle() or (lines and lines[-1]["by"] == host) \
         else conversation.length_note(lines, (me, other))
     return [{"role": "system", "content": conversation.system(card, host, other, top,
@@ -662,7 +664,7 @@ def _messages(speaker: str, signals, instruction: str, turn: str, target: str, m
               model: str = "") -> list:
     """heard_only: she's cutting in, so she knows just these sentences of the last line."""
     if conversation.plain(model):
-        return _plain_messages(speaker, signals, instruction, turn, target, move, heard_only)
+        return _plain_messages(speaker, signals, instruction, turn, target, move, heard_only, model)
     host = _host()
     others = company.others_in_voice(signals)
     history = list(reply_check.readable(company.shared(signals, list(signals.history))))
@@ -703,7 +705,7 @@ def say(speaker: str, signals, model: str, instruction: str, chat_fn: Optional[C
     if plain and turn != room_manager.MONOLOGUE:
         turn = room_manager.REPLY                 # she decides how long it is
     messages = _messages(speaker, signals, instruction, turn, target, move, heard_only, model)
-    sent = {"n": 0, "plain": plain, "buf": "", "opening": move is not None and move.kind == "topic",
+    sent = {"n": 0, "plain": plain, "kind": conversation.called_for(_last_user_text(signals)) if signals.history and signals.history[-1].get("role") == "user" else "", "buf": "", "opening": move is not None and move.kind == "topic",
             "to_user": target == "User" or (move is not None and move.kind in ("callback", "soften"))}
     _thinking(signals, speaker)
     try:
@@ -747,7 +749,7 @@ def _worked_out(signals, model: str, messages: list, host: str) -> list:
         return messages
     from modules.llm_providers import chat_sync
     epoch = getattr(signals, "speech_epoch", 0)
-    req = {"model": model, "messages": messages, "keep_alive": "5m", "options": conversation.options()}
+    req = {"model": model, "messages": messages, "keep_alive": "5m", "options": conversation.options(model)}
     conversation.work_out(req, chat_sync, host, lambda: getattr(signals, "speech_epoch", 0) == epoch)
     return req["messages"]
 
@@ -778,6 +780,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             on_sentence(sentence)
 
     def on_text(piece: str) -> None:              # stream: pass on each complete sentence
+        latency_probe.mark("first_token")
         if on_sentence is None:
             return
         sent["buf"] += piece or ""
@@ -793,7 +796,7 @@ def _say(speaker, signals, model, instruction, chat_fn, turn, on_sentence, host,
             from modules.llm_providers import chat_sync
             n = _NUM_PREDICT.get(turn, 110)
             chat_fn = lambda m, on_text=None: chat_sync(model, m, think=False, keep_alive="5m",   # noqa: E731
-                                                         options={"num_predict": n, **(conversation.options() if sent.get("plain")
+                                                         options={"num_predict": n, **(conversation.options(model, sent.get("kind", "")) if sent.get("plain")
                                                                   else {"temperature": 0.9, **PENALTIES})},
                                                          on_text=on_text)
         try:
@@ -1262,6 +1265,7 @@ def _speak(signals, speaker: str, line: str, delivery=None, beat=None, cut_in: b
     for s in _split(line) or [line]:
         company.say_there(signals, s)               # made from what everyone in the channel heard (_plain_messages)
         part = delivery.add(s) if delivery is not None else 0
+        latency_probe.mark("first_clause")
         q.put(shadow.voice_line(s, voice, speaker, delivery, part, beat, cut_in))
         beat, cut_in = None, False
 

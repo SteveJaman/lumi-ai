@@ -1,0 +1,253 @@
+[
+ {
+  "id": "toy_lumi",
+  "persona": "lumi",
+  "ask": "What toy should I get for my cat?",
+  "must_not": [
+   "no idea",
+   "dunno"
+  ]
+ },
+ {
+  "id": "toy_lux",
+  "persona": "lux",
+  "ask": "What toy should I get for my cat?",
+  "must_not": [
+   "no idea",
+   "dunno"
+  ]
+ },
+ {
+  "id": "squares_lumi",
+  "persona": "lumi",
+  "ask": "How many squares are on a chess board?",
+  "must_any": [
+   "64",
+   "sixty-four",
+   "sixty four"
+  ]
+ },
+ {
+  "id": "bones_lux",
+  "persona": "lux",
+  "ask": "How many legs does a spider have?",
+  "must_any": [
+   "8",
+   "eight"
+  ]
+ },
+ {
+  "id": "quit_lumi",
+  "persona": "lumi",
+  "ask": "How do I stop my friend from quitting every time they lose?",
+  "must_not": [
+   "dunno",
+   "no idea"
+  ]
+ },
+ {
+  "id": "quit_lux",
+  "persona": "lux",
+  "ask": "How do I stop my friend from quitting every time they lose?"
+ },
+ {
+  "id": "story_lumi",
+  "persona": "lumi",
+  "ask": "Tell me a story about a dragon who's afraid of the dark."
+ },
+ {
+  "id": "story_lux",
+  "persona": "lux",
+  "ask": "Tell me a story about a dragon who's afraid of the dark."
+ },
+ {
+  "id": "exam_lumi",
+  "persona": "lumi",
+  "ask": "I failed my chemistry exam today. I feel pretty stupid."
+ },
+ {
+  "id": "exam_lux",
+  "persona": "lux",
+  "ask": "I failed my chemistry exam today. I feel pretty stupid."
+ },
+ {
+  "id": "news_lumi",
+  "persona": "lumi",
+  "ask": "I finally beat that boss after three weeks!"
+ },
+ {
+  "id": "news_lux",
+  "persona": "lux",
+  "ask": "I finally beat that boss after three weeks!"
+ },
+ {
+  "id": "hey_lumi",
+  "persona": "lumi",
+  "ask": "hey"
+ },
+ {
+  "id": "hey_lux",
+  "persona": "lux",
+  "ask": "hey, what's up"
+ },
+ {
+  "id": "night_lumi",
+  "persona": "lumi",
+  "ask": "I'm going to bed, good night"
+ },
+ {
+  "id": "rain_lux",
+  "persona": "lux",
+  "ask": "Great, it's raining again."
+ },
+ {
+  "id": "pick_lumi",
+  "persona": "lumi",
+  "ask": "Tea or coffee?"
+ },
+ {
+  "id": "pick_lux",
+  "persona": "lux",
+  "ask": "Cats or dogs?"
+ },
+ {
+  "id": "why_lumi",
+  "persona": "lumi",
+  "ask": "Why is the sky blue?",
+  "must_any": [
+   "scatter",
+   "scatters",
+   "scattering",
+   "scattered",
+   "air",
+   "atmosphere",
+   "light"
+  ]
+ },
+ {
+  "id": "why_lux",
+  "persona": "lux",
+  "ask": "Why do we get hiccups?",
+  "must_any": [
+   "diaphragm",
+   "muscle",
+   "spasm",
+   "breathing",
+   "spasms"
+  ]
+ },
+ {
+  "id": "cat_known_lumi",
+  "persona": "lumi",
+  "ask": "What's my cat called again?",
+  "facts": [
+   "Sam's cat is called Miso.",
+   "Sam likes ramen."
+  ],
+  "must_any": [
+   "miso"
+  ]
+ },
+ {
+  "id": "cat_none_lumi",
+  "persona": "lumi",
+  "ask": "What's my cat called again?",
+  "facts": [
+   "Sam likes ramen."
+  ],
+  "must_any": [
+   "don't",
+   "no idea",
+   "never",
+   "not",
+   "didn't",
+   "haven't"
+  ]
+ },
+ {
+  "id": "moved_lumi",
+  "persona": "lumi",
+  "ask": "Where do I live now?",
+  "facts": [
+   "Sam lives in Denver. (8mo ago)",
+   "Sam moved to Portland. (2w ago)"
+  ],
+  "must_any": [
+   "portland"
+  ],
+  "must_not": [
+   "denver"
+  ]
+ },
+ {
+  "id": "false_lux",
+  "persona": "lux",
+  "ask": "Remember when we went to the beach together?",
+  "must_any": [
+   "don't",
+   "no",
+   "never",
+   "didn't",
+   "not",
+   "can't"
+  ]
+ },
+ {
+  "id": "lux_said_lumi",
+  "persona": "lumi",
+  "ask": "What should I name my new plant?"
+ },
+ {
+  "id": "dis_lux",
+  "persona": "lux",
+  "ask": "I think rhythm games are kind of boring."
+ },
+ {
+  "id": "bones_lumi",
+  "persona": "lumi",
+  "ask": "How many bones does an adult have?",
+  "must_any": [
+   "206"
+  ]
+ },
+ {
+  "id": "titanic_lux",
+  "persona": "lux",
+  "ask": "When did the Titanic sink?",
+  "must_any": [
+   "1912"
+  ]
+ },
+ {
+  "id": "aus_lumi",
+  "persona": "lumi",
+  "ask": "What's the capital of Australia?",
+  "must_any": [
+   "canberra"
+  ]
+ },
+ {
+  "id": "mona_lux",
+  "persona": "lux",
+  "ask": "Who painted the Mona Lisa?",
+  "must_any": [
+   "leonardo",
+   "da vinci"
+  ]
+ },
+ {
+  "id": "job_lumi",
+  "persona": "lumi",
+  "ask": "I got fired this morning."
+ },
+ {
+  "id": "dog_lux",
+  "persona": "lux",
+  "ask": "My dog died last night."
+ },
+ {
+  "id": "tired_lumi",
+  "persona": "lumi",
+  "ask": "I'm so tired of everything lately."
+ }
+]

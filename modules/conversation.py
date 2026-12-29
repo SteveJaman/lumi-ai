@@ -24,10 +24,14 @@ import re
 from typing import Any, Dict, List, Optional
 
 TALKERS = ("gemma4:12b", "gemma4:26b", "gemma4:31b", "gemma4:e4b")    # measured (12b, e4b), or bigger siblings
+BRIEF = ("gemma4:e4b", "gemma4:e2b")   # these answer in scraps when told to be short ("Dunno." for a cat toy): what your message calls for is spelled out
 HISTORY_LINES = 80                  # lines of the talk she reads, at least (40 before v1.10.3: she forgot what you'd said an hour ago)
 HISTORY_SLACK = 40                  # ...and how far that grows before the start moves: until then only the newest line is read
 HISTORY_CHARS = 14000
 OPTIONS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "repeat_penalty": 1.0}
+
+BRIEF_TEMPERATURE = 0.7
+ANSWER_TEMPERATURE = 0.3
 
 _TAG = re.compile(r"\[[a-z][a-z ]{2,20}\]", re.I)
 
@@ -100,6 +104,8 @@ AWAY = "{host} has just stepped away for a while and is coming back. It isn't go
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
 QUICK = "This one is only a quick reaction: two to six words, the first thing that comes to mind."
 ONE = "One short, casual sentence this time, the way you'd say it out loud."
+FULLER = "This one gets a whole thought: one or two full sentences, with a reason, a detail or a picture in it."
+SHORT_LATELY = 9                    # ...and before she's asked for more: Gemma E4B left alone says 7 words a line, a quarter of them three or fewer
 LONG_LATELY = 14                    # words a line, on average, before she's asked for a short one (24 before: they talked like letters)
 
 
@@ -116,10 +122,16 @@ def quoted(text: str, limit: int = 400) -> str:
     return " ".join(re.sub(r"\[[^\]]{1,40}\]", " ", str(text or "")).split())[:limit].replace('"', "'")
 
 
-def options() -> Dict[str, Any]:
+def sampling(model: str = "", kind: str = "") -> Dict[str, Any]:
+    """E4B at the 12B's temperature says a chess board has sixteen squares and loses the thread. kind: called_for(); a question with a
+    right answer is asked cooler still."""
+    return {**OPTIONS, "temperature": ANSWER_TEMPERATURE if kind == "answer" else BRIEF_TEMPERATURE} if brief(model) else dict(OPTIONS)
+
+
+def options(model: str = "", kind: str = "") -> Dict[str, Any]:
     """Sampling for a Duo line, at chat's own context size: another size would make Ollama load the model again."""
     import constants
-    return {**OPTIONS, "num_ctx": constants.MAIN_NUM_CTX}
+    return {**sampling(model, kind), "num_ctx": constants.MAIN_NUM_CTX}
 
 
 def plain(model: str) -> bool:
@@ -129,6 +141,47 @@ def plain(model: str) -> bool:
         return forced == "plain"
     name = str(model or "").lower().rsplit("/", 1)[-1]
     return name.startswith(TALKERS)
+
+
+def brief(model: str) -> bool:
+    return str(model or "").lower().rsplit("/", 1)[-1].startswith(BRIEF)
+
+
+# What your message calls for, for a model that runs short. Never about your own life or your past together: there "I don't know" is right.
+CALLS = {
+    "story": "{host} asked for a story. Tell it now, all of it that fits: four to six full sentences, somebody in it who wants something, one surprising detail, and an end or a cliffhanger. Don't ask anything back first.",
+    "next": "{host} wants to hear how the story goes on. Make it up: two to four full sentences where something new happens, following from what was told. Don't say you don't know.",
+    "answer": "{host} asked you something you can answer. Give the real answer first, then why, or one concrete detail, in your own voice: two or three full sentences. \"I don't know\", \"whatever\" or a question back is no answer here.",
+    "news": "{host} is telling you something that happened. Pick the one thing in it that gets you and say something about that, one or two full sentences; ask about it if you really want to know. ",
+    "hurt": "{host} is telling you about something that hurts. Two warm, full sentences: say what's hard about exactly this, then something kind and true about it, or offer to listen. "
+            "Never \"don't say that\", \"nah\" or \"it's just one thing\", no joke, and no advice they didn't ask for.",
+}
+_STORY = re.compile(r"\b(?:tell|make up|write|invent|give)\b[^.?!]{0,25}\b(?:story|tale|fairy tale)\b", re.I)
+_STORY_ON = re.compile(r"\b(?:what (?:happens|happened|does \w+(?: \w+)? do|do they do)|how (?:does|did) (?:it|that|the story) (?:end|go on)|and then|go on|keep going|continue)\b", re.I)
+_ASKS = re.compile(r"\?|^(?:give|tell|explain|recommend|suggest|name|pick|help)\b", re.I)
+_NEWS = re.compile(r"\b(?:i|i'm|im|i've|my|we)\b", re.I)
+
+
+def called_for(asked: str, lately: str = "", hurt: bool = False) -> str:
+    """"story", "next", "answer", "news", "hurt" or "": what kind of reply this message wants. lately: the last few lines before it."""
+    from modules import reply_check
+    asked = str(asked or "").replace("\u2019", "'").strip()
+    if _STORY.search(asked):
+        return "story"
+    if _STORY_ON.search(asked) and re.search(r"\bstory|tale|once upon|make up\b", lately, re.I):
+        return "next"
+    if reply_check.RECALL.search(asked) or reply_check.CHECKS.search(asked) or reply_check.own_life(asked) or reply_check.claims(asked) or reply_check.sisters_past(asked):
+        return ""
+    if _ASKS.search(asked):
+        return "answer" if len(asked.split()) > 3 else ""
+    if hurt:
+        return "hurt" if len(asked.split()) > 2 else ""
+    return "news" if _NEWS.search(asked) and len(asked.split()) > 4 else ""
+
+
+def call_note(model: str, asked: str, host: str, lately: str = "", hurt: bool = False) -> str:
+    kind = called_for(asked, lately, hurt) if brief(model) else ""
+    return CALLS[kind].format(host=host) if kind else ""
 
 
 def facts(block: str, host: str) -> str:
@@ -559,10 +612,19 @@ def wordy(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
     return len(last) >= 2 and sum(last) / len(last) > LONG_LATELY
 
 
+def clipped(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
+    """Their last lines were scraps: left alone, each answers a scrap with a shorter one, and the talk goes nowhere."""
+    last = [len(x["text"].split()) for x in lines if x["by"] in names][-n:]
+    return len(last) >= 2 and sum(last) / len(last) < SHORT_LATELY
+
+
 def length_note(lines: List[Dict[str, str]], names: tuple, roll: Optional[float] = None) -> str:
     """How long this line is, when it isn't left to her: people mix a word or two with a sentence, and left alone every line
-    came out as two full sentences (17 words, only 2% under six). Never two quick ones in a row."""
+    came out as two full sentences (17 words, only 2% under six) with Gemma 12B, and as scraps with E4B. So it follows how long
+    their last lines were. Never two quick ones in a row."""
     r = random.random() if roll is None else roll
+    if clipped(lines, names):
+        return FULLER if r < 0.75 else ""
     last = next((len(x["text"].split()) for x in reversed(lines) if x["by"] in names), 99)
     if r < 0.25 and last > 6:
         return QUICK

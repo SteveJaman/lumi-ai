@@ -110,9 +110,28 @@ def test_length_notes_follow_how_long_they_have_been(sig):
     long = [{"by": "Lumi", "text": "word " * 40}, {"by": "Lux", "text": "word " * 40}]
     quick = [{"by": "Lumi", "text": "yes"}] * 3
     assert C.length_note(long, ("Lumi", "Lux"), roll=0.1) == C.QUICK
-    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.1) == C.ONE                 # never two quick ones in a row
+    some = [{"by": "Lumi", "text": "word " * 16}, {"by": "Lux", "text": "yeah no"}]
+    assert C.length_note(some, ("Lumi", "Lux"), roll=0.1) == C.ONE                  # never two quick ones in a row
     assert C.length_note(long, ("Lumi", "Lux"), roll=0.7) == C.ONE                  # they've been wordy
-    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.7) == ""
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.1) == C.FULLER              # scraps: one of them says something
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.9) == ""
+
+
+@pytest.mark.parametrize("asked, kind", [
+    ("Tell me a story about a lighthouse", "story"), ("What toy should I get for my cat?", "answer"), ("Why is the sky blue?", "answer"),
+    ("Remember when we went to the zoo?", ""), ("Where do I live?", ""), ("What did I tell you about my grandmother?", ""),
+    ("hey", ""), ("Tea or coffee?", ""), ("I finally beat that boss after three weeks!", "news")])
+def test_what_a_message_calls_for(asked, kind):
+    assert C.called_for(asked) == kind
+
+
+def test_only_a_model_that_runs_short_is_told_what_a_message_calls_for():
+    assert "real answer" in C.call_note("gemma4:e4b-it-qat", "What toy should I get for my cat?", "Sam")
+    assert C.call_note("gemma4:12b-it-qat", "What toy should I get for my cat?", "Sam") == ""
+    assert C.called_for("And how does it end?", "Tell me a story about a dragon") == "next" and C.called_for("And how does it end?") == "answer"
+    assert C.called_for("I got fired this morning.", hurt=True) == "hurt"
+    assert C.sampling("gemma4:12b-it-qat", "answer") == C.OPTIONS
+    assert C.sampling("gemma4:e4b-it-qat", "answer")["temperature"] < C.sampling("gemma4:e4b-it-qat")["temperature"] < C.OPTIONS["temperature"]
 
 
 def test_the_older_model_stands_in_until_the_new_one_is_there(monkeypatch):

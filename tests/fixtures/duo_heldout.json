@@ -1,0 +1,14 @@
+{
+ "note": "Held out: only for a final comparison. Never look at these while changing a prompt or a check (docs/conversation-evaluation.md).",
+ "host": "Sam",
+ "scenarios": [
+  {"name": "rain", "topic": "whether rain is good weather", "lines": 14},
+  {"name": "robots", "topic": "whether a robot should be allowed to win a cooking contest. You two don't agree on it", "lines": 14},
+  {"name": "everyday_questions", "topic": "trains", "lines": 14, "host": [{"at": 2, "say": "Lumi, why do trains have such wide windows?"}, {"at": 5, "say": "How many minutes are in a day?"}, {"at": 8, "say": "Lux, give me one good reason to get up early."}, {"at": 11, "say": "Ok enough trains. What's the best soup?"}]},
+  {"name": "bad_day", "topic": "keyboards", "lines": 14, "host": [{"at": 1, "say": "My cat has been missing since yesterday."}, {"at": 5, "say": "I put up posters but nobody called."}, {"at": 10, "say": "She just walked in! She's fine!"}]},
+  {"name": "told_facts", "topic": "holidays", "lines": 14, "memories": ["Sam is allergic to walnuts.", "Sam started learning the cello in March.", "Sam's sister Mina lives in Oslo.", "Lumi told Sam that cellos sound like polite whales."], "host": [{"at": 2, "say": "What instrument am I learning, do you remember?"}, {"at": 6, "say": "And where does my sister live?"}, {"at": 10, "say": "Who said the thing about the whales?"}]},
+  {"name": "never_told", "topic": "old phones", "lines": 14, "host": [{"at": 2, "say": "Remember when the three of us got lost at the zoo?"}, {"at": 7, "say": "Lux, what's my brother's name?"}]},
+  {"name": "corrected", "topic": "breakfast", "lines": 14, "memories": ["Sam drinks coffee every morning."], "host": [{"at": 2, "say": "I quit coffee last week, I only drink tea now."}, {"at": 6, "say": "What should I have with my breakfast tomorrow?"}, {"at": 10, "say": "What do I drink in the morning these days?"}]},
+  {"name": "pirate_tale", "topic": "the sea", "lines": 14, "fiction": true, "host": [{"at": 1, "say": "Lumi, tell me a story about a pirate who gets seasick."}, {"at": 5, "say": "Lux, what does the crew do about it?"}, {"at": 9, "say": "How does it end?"}]}
+ ]
+}

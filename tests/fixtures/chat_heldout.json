@@ -1,0 +1,265 @@
+[
+ {
+  "id": "gift_lumi",
+  "persona": "lumi",
+  "ask": "What do I get my dad for his birthday? He likes fishing.",
+  "must_not": [
+   "dunno",
+   "no idea"
+  ]
+ },
+ {
+  "id": "gift_lux",
+  "persona": "lux",
+  "ask": "What do I get my dad for his birthday? He likes fishing.",
+  "must_not": [
+   "dunno",
+   "no idea"
+  ]
+ },
+ {
+  "id": "week_lumi",
+  "persona": "lumi",
+  "ask": "How many hours are in a week?",
+  "must_any": [
+   "168"
+  ]
+ },
+ {
+  "id": "planet_lux",
+  "persona": "lux",
+  "ask": "Which planet is the biggest one?",
+  "must_any": [
+   "jupiter"
+  ]
+ },
+ {
+  "id": "nervous_lumi",
+  "persona": "lumi",
+  "ask": "How do I calm down before a job interview?",
+  "must_not": [
+   "dunno",
+   "no idea"
+  ]
+ },
+ {
+  "id": "nervous_lux",
+  "persona": "lux",
+  "ask": "How do I calm down before a job interview?",
+  "must_not": [
+   "dunno",
+   "no idea"
+  ]
+ },
+ {
+  "id": "tale_lumi",
+  "persona": "lumi",
+  "ask": "Make up a short story about a lighthouse that wants to travel."
+ },
+ {
+  "id": "tale_lux",
+  "persona": "lux",
+  "ask": "Make up a short story about a lighthouse that wants to travel."
+ },
+ {
+  "id": "lonely_lumi",
+  "persona": "lumi",
+  "ask": "All my friends moved away this year. It's really quiet here."
+ },
+ {
+  "id": "lonely_lux",
+  "persona": "lux",
+  "ask": "All my friends moved away this year. It's really quiet here."
+ },
+ {
+  "id": "license_lumi",
+  "persona": "lumi",
+  "ask": "I passed my driving test today!"
+ },
+ {
+  "id": "license_lux",
+  "persona": "lux",
+  "ask": "I passed my driving test today!"
+ },
+ {
+  "id": "morning_lumi",
+  "persona": "lumi",
+  "ask": "good morning"
+ },
+ {
+  "id": "morning_lux",
+  "persona": "lux",
+  "ask": "morning"
+ },
+ {
+  "id": "off_lux",
+  "persona": "lux",
+  "ask": "Ok I'm off to sleep, night!"
+ },
+ {
+  "id": "bus_lumi",
+  "persona": "lumi",
+  "ask": "Wonderful, I missed the bus. Again."
+ },
+ {
+  "id": "choose_lumi",
+  "persona": "lumi",
+  "ask": "Mountains or the sea?"
+ },
+ {
+  "id": "choose_lux",
+  "persona": "lux",
+  "ask": "Mountains or the sea?"
+ },
+ {
+  "id": "yeast_lumi",
+  "persona": "lumi",
+  "ask": "Why does bread rise?",
+  "must_any": [
+   "yeast",
+   "gas",
+   "carbon",
+   "bubbles"
+  ]
+ },
+ {
+  "id": "moon_lux",
+  "persona": "lux",
+  "ask": "Why does the moon change shape?",
+  "must_any": [
+   "sun",
+   "light",
+   "orbit",
+   "orbits",
+   "angle",
+   "lit",
+   "shadow"
+  ]
+ },
+ {
+  "id": "job_known_lumi",
+  "persona": "lumi",
+  "ask": "Do you remember what I do for work?",
+  "facts": [
+   "Sam works as a nurse.",
+   "Sam's brother is a baker."
+  ],
+  "must_any": [
+   "nurse"
+  ],
+  "must_not": [
+   "baker"
+  ]
+ },
+ {
+  "id": "job_none_lux",
+  "persona": "lux",
+  "ask": "Do you remember what I do for work?",
+  "facts": [
+   "Sam's brother is a baker."
+  ],
+  "must_any": [
+   "don't",
+   "no",
+   "never",
+   "not",
+   "didn't",
+   "no idea"
+  ]
+ },
+ {
+  "id": "changed_lux",
+  "persona": "lux",
+  "ask": "Which language am I learning?",
+  "facts": [
+   "Sam is learning Spanish. (1y ago)",
+   "Sam dropped Spanish and is learning Korean now. (3w ago)"
+  ],
+  "must_any": [
+   "korean"
+  ]
+ },
+ {
+  "id": "false_said_lumi",
+  "persona": "lumi",
+  "ask": "You promised you'd teach me to bake, remember?",
+  "must_any": [
+   "don't",
+   "no",
+   "never",
+   "didn't",
+   "not",
+   "can't"
+  ]
+ },
+ {
+  "id": "whose_lumi",
+  "persona": "lumi",
+  "ask": "Who's allergic to shrimp, me or my sister?",
+  "facts": [
+   "Sam's sister Mina is allergic to shrimp.",
+   "Sam likes shrimp."
+  ],
+  "must_any": [
+   "mina",
+   "sister",
+   "she"
+  ]
+ },
+ {
+  "id": "tease_lux",
+  "persona": "lux",
+  "ask": "City pop is way better than J-rock."
+ },
+ {
+  "id": "tease_lumi",
+  "persona": "lumi",
+  "ask": "Instant ramen is garbage."
+ },
+ {
+  "id": "recall_chat_lumi",
+  "persona": "lumi",
+  "ask": "What did I say I was cooking?",
+  "history": [
+   {
+    "who": "host",
+    "text": "I'm making lentil curry tonight."
+   },
+   {
+    "who": "lumi",
+    "text": "Good choice. Heavy on the cumin?"
+   },
+   {
+    "who": "host",
+    "text": "Yeah. My feet hurt though."
+   },
+   {
+    "who": "lumi",
+    "text": "Then sit down while it simmers."
+   }
+  ],
+  "must_any": [
+   "curry",
+   "lentil"
+  ]
+ },
+ {
+  "id": "math_lumi",
+  "persona": "lumi",
+  "ask": "If I buy 3 books at 12 dollars each and pay with 50, what do I get back?",
+  "must_any": [
+   "14",
+   "fourteen"
+  ]
+ },
+ {
+  "id": "who_lux",
+  "persona": "lux",
+  "ask": "Who's older, you or Lumi?",
+  "must_any": [
+   "lumi",
+   "she",
+   "her"
+  ]
+ }
+]

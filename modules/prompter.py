@@ -127,16 +127,20 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class _TeeStdout:
-    """Writes to the real stdout AND copies into a buffer."""
+    """Writes to the real stdout AND copies what this thread prints into a buffer (another part of her that
+    prints meanwhile isn't the command's answer)."""
     def __init__(self, terminal, buffer):
         self.terminal = terminal
         self.buffer = buffer
+        self.owner = threading.get_ident()
 
     def write(self, data):
         try:
             self.terminal.write(data)
         except Exception:
             pass
+        if threading.get_ident() != self.owner:
+            return
         try:
             self.buffer.write(data)
         except Exception:
@@ -844,6 +848,7 @@ class _SpokenStream:
         if getattr(self.prompter.signals, "speech_epoch", 0) != self.epoch:
             self.stopped = self.interrupted = True
             return False
+        latency_probe.mark("first_token")
         out = self._sd.feed(piece)
         self._thoughts(out.thoughts)
         self.text += out.spoken
@@ -2069,14 +2074,15 @@ class Prompter:
         run_conversational / run_agent_turn."""
         buf = io.StringIO()
         old_stdout = sys.stdout
-        sys.stdout = _TeeStdout(old_stdout, buf)
+        sys.stdout = tee = _TeeStdout(old_stdout, buf)
         try:
             fn()
         except Exception as e:
             # Write the error to the real stdout via the tee
             print(f"\033[91mCOMMAND: handler error — {e}\033[0m")
         finally:
-            sys.stdout = old_stdout
+            if sys.stdout is tee:            # somebody else's output by now is theirs to put back
+                sys.stdout = old_stdout
 
         text = buf.getvalue()
         if not text or not text.strip():
@@ -2508,12 +2514,15 @@ class Prompter:
                                               _about_you(latest_user_text))
             earlier = [m for m in messages if m["role"] != "system"][:-1]
             # Not with a file, a picture or web results in front of her: those aren't in her memories, and are the answer.
-            if not (think_flag or lookup or hers or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.wants_look(latest_user_text, earlier, recall):
+            if not (think_flag or lookup or hers or any(m.get("attachments") for m in list(self.signals.history)[-6:])) and conversation.called_for(latest_user_text) != "story" and conversation.wants_look(latest_user_text, earlier, recall):
                 me = "Lux" if _shadow.active() else "Lumi"
                 look = {"note": recall, "asked": latest_user_text, "known": notes, "history": earlier, "host": _host_name(),
                         "yours": conversation.all_yours(list(self.signals.history)[:-1], _host_name(), ("Lumi", "Lux"), latest_user_text),
                         "me": me, "other": "Lumi" if me == "Lux" else "Lux"}
-            more = "\n".join(x for x in (more, recall, own) if x)
+            from modules import director
+            calls_for = "" if recall or hers or director.SCENE.leaving or director.leaving(latest_user_text) else conversation.call_note(
+                model, latest_user_text, _host_name(), " ".join(str(m.get("content")) for m in earlier[-6:]), quiet_now(latest_user_text))
+            more = "\n".join(x for x in (more, recall, own, calls_for) if x)
             now = _get_local_now()
             notes = conversation.chat_notes(notes, now.strftime("It's %A, %B %d, %Y, %I:%M %p."), more)
         elif _shadow.duo_on() and messages and messages[0].get("role") == "system":
@@ -2558,7 +2567,7 @@ class Prompter:
         else:
             options["num_ctx"] = MAIN_NUM_CTX
         if plain:
-            options = {**conversation.OPTIONS, "num_predict": reply_cap, "num_ctx": options["num_ctx"]}
+            options = {**conversation.sampling(model, conversation.called_for(latest_user_text)), "num_predict": reply_cap, "num_ctx": options["num_ctx"]}
         return {"model": model, "label": label, "think": think_flag, "keep_alive": keep_alive,
                 "messages": messages, "options": options, "reply_cap": reply_cap, **({"look": look} if look else {}),
                 "max_sentences": None if long_ok else CASUAL_SENTENCES, "tier": tier}
@@ -2636,7 +2645,7 @@ class Prompter:
         messages = company.request(self.signals.history, entry, card, me, _host_name(), self.signals)
         resp = await asyncio.get_running_loop().run_in_executor(None, lambda: chat_sync(
             model, messages, think=False, keep_alive=gaming_mode.keep_alive(mouth.keep_alive if mouth is not None else "30s"),
-            options={**conversation.options(), "num_predict": CASUAL_REPLY_CAP}))
+            options={**conversation.options(model), "num_predict": CASUAL_REPLY_CAP}))
         self.signals.answered_in_voice = {"id": str(entry.get("by_id") or ""), "at": time.time()} \
             if entry.get("place") == company.VOICE else getattr(self.signals, "answered_in_voice", None)
         return strip_slurs(limit_sentences(_clean_reply(company.bare(resp.content, entry, hers)), 3)).strip() or "..."
@@ -2734,6 +2743,7 @@ class Prompter:
         tier, lookup = await self._route_and_look_up(latest_user_text)
         self._turn_lookup = (latest_user_text, lookup)
         req = self.conversational_request(latest_user_text, tier=tier)
+        latency_probe.mark("prompt_ready")
         self._note_route(req)
 
         # A hard task that would escalate to Claude but can't (no key / no credit),
@@ -3675,6 +3685,7 @@ class Prompter:
         if clean_chunk:
             from modules import company, heard
             heard.LOG.pushed(clean_chunk)
+            latency_probe.mark("first_clause")
             if company.in_company(getattr(self, "_turn_entry", None)):
                 company.say_there(self.signals, clean_chunk)
             if hasattr(self.signals, 'tts_queue'):
@@ -4739,7 +4750,7 @@ class Prompter:
         from modules import firefox_control, instant_control
         act = self._instant_action(entry, text)
         if act is None:
-            latency_probe.finish("model")       # not a direct command: the model turn follows
+            latency_probe.follow("model")       # not a direct command: timed on to her first sound
             return False
         tool, args = act
         latency_probe.mark("route")
