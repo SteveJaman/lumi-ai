@@ -50,21 +50,15 @@ Everything else here is architectural.
   during gateway hiccups, the roster will be stale for a few seconds
   until the next update.
 
-* **Strict no-reconnect rule:** Disconnecting and reconnecting the voice
-  client at runtime leaves the DAVE session out of sync with the sink's
-  SSRC mapping, causing the bot to silently go deaf. If voice receive
-  fails, the entire process must be restarted. No runtime reconnect
-  logic should be added to `modules/discordClient.py`.
+* **Reconnecting has a limit.** When she can't hear a voice channel, or is dropped from it, she rebuilds
+  the connection from nothing, at most three times an hour; joining at start-up is tried four times over about
+  two minutes. After that: `!voice_reconnect` or `/join` ([discord-voice.md](discord-voice.md)).
 
 ## Visual & Avatar Rendering
 
-* **External VTube Studio Dependency:** Unlike browser-native VTuber
-  frameworks, Lumi does not contain a native WebGL/Three.js rendering
-  engine. She relies entirely on an external VTube Studio instance for
-  2D Live2D rendering, managed via `modules/vtubeStudio.py`. If VTube
-  Studio crashes or the local websocket drops, visual lip-sync and
-  emotional expressions will fail silently until the connection is
-  restored.
+* **VTube Studio is a separate program.** Her main avatar needs it open. When it closes, or signs her out, she
+  reconnects by herself, and if it's closed when she starts she looks for it every 20 s. Meanwhile the web chat
+  shows her Live2D or VRM model, if you have set one up.
 
 * **VTS state drift on manual hotkey presses.** The expression state
   tracker in `modules/vtubeStudio.py` records each toggle flip it
@@ -91,12 +85,9 @@ Everything else here is architectural.
   script while the main agent loop is running, will trigger SQLite
   database lock errors.
 
-* **Memory reflection prompt lets through facts about Lumi herself.**
-  The reflection pass occasionally extracts a fact whose subject is the
-  assistant rather than the user ("Lumi is sarcastic"). The poisoning
-  guards in Phase 9.8 reject imperative phrasing and URL patterns but do
-  not yet reject self-referential facts outright. Low-impact — these
-  facts are rarely retrieved — but a known quality issue.
+* **What counts as "not true any more" is decided by rules.** A new fact retires an old one for your home, birthday, age,
+  job, favourites, and when you say you quit or stopped something. Other changes ("my sister now has a cat") leave both, newest
+  first. "I moved in with my brother" doesn't say where, so the old address stays ([rag-upgrade.md](rag-upgrade.md)).
 
 ## Session & History
 
@@ -126,18 +117,6 @@ Everything else here is architectural.
 
 * **"Load older" starts at v1.0.1.** The chat archive keeps every message from
   then on; messages folded into the summary before it are gone.
-
-* **Replies are not streamed.** The chat client can patch the newest
-  bubble in place, but the backend writes each reply to history once, when
-  it is complete.
-
-* **Revoked sessions keep open sockets.** Revoking a session from
-  Settings → Security stops its HTTP requests immediately, but a socket.io
-  connection it already opened stays connected until the tab closes. That
-  socket can still receive TTS audio and send the legacy control events.
-
-* **Logout has no CSRF check.** `/auth/logout` doesn't verify origin or
-  CSRF, so a cross-site page can sign you out. It cannot do anything else.
 
 * **Browser support for voice and motion.** Hold-to-talk needs
   `MediaRecorder` (the button is disabled without it). The smooth mood-accent
@@ -237,9 +216,8 @@ Everything else here is architectural.
   `gemma4:e4b-it-qat`, which talks now, is quicker but blunter ([performance.md](performance.md)). Without either they talk as in 1.10.1, which is clearly worse
   ([conversation-evaluation.md](conversation-evaluation.md)). With VTube Studio using most of the GPU a line takes about 3 seconds
   to write, so quick back-and-forth depends on lines being prepared while the last one is spoken.
-- **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two
-  voices talking over each other at once is out of scope for v1.2. Each avatar's mouth still
-  moves only on her own lines.
+- **Voices overlap only here.** One sister can start before the other has finished, but only on this PC's speakers; in Discord they
+  speak one at a time ([natural-talk.md](natural-talk.md)).
 
 ## Model Behavior
 

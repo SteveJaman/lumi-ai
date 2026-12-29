@@ -6,12 +6,29 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- Turn timing goes on to her first sound: end of your sentence, transcript, memories, first word, first piece to the voice, first audio, and how long
+  a stop takes. Times only, in `data/tasks/latency.jsonl`; `python -m modules.latency_probe` sums them up.
+- `LUMI_MIC_DEVICE` picks the microphone by number or part of its name. Without it she uses the system's default one.
+
 ### Changed
+- With the lighter model they say more: a story when you ask for one, a real answer to a question, more than two words to news, and
+  fewer two-word lines between the sisters.
 - Lumi and Lux talk with a lighter model, `gemma4:e4b-it-qat`: 4.3 GB on the graphics card instead of 8, and a first word in 0.16 s instead of 0.5.
   It is blunter than `gemma4:12b-it-qat`. Get it with `ollama pull gemma4:e4b-it-qat`; until then the 12B answers if you have it. How to keep the 12B:
   [performance.md](docs/performance.md).
 
 ### Fixed
+- The end of a talk never reached her memory if you closed Lumi within a few minutes: at the next start it counted as read.
+- A fact told twice was saved twice, and one that changed (a new home, a new job, "I quit") stayed as true as the new one. Now the old one is kept,
+  marked as replaced and no longer used in chat.
+- The wake-up screen waited until you pressed Skip when the microphone or the voice wasn't set up.
+- When Lumi stopped, the web app kept saying "Lumi is here" with green lights. Now it says she isn't answering, and Ollama's light is kept current.
+- Her avatar stood still for a whole session when VTube Studio took the sign-in but refused what came after, or was opened after Lumi.
+- Joining your Discord voice channel at start-up is tried again when Discord times out.
+- Signing a session out in Settings also closes the connection it had open, which still carried her voice and the chat. Another website can no longer
+  sign you out.
+- What you say into the microphone was written word for word to the diagnostics log (`data/logs/events.log`). Now only the number of words is.
 - Lumi no longer freezes for seconds or uses several processor cores while she waits. Her waiting parts spun instead of sleeping, and every memory
   search loaded a text model again. Searching her memories is about 13 times faster ([performance.md](docs/performance.md)).
 - More sums are worked out before she answers ("what do I pay in total?", "what is the fourth number?").

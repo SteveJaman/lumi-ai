@@ -215,3 +215,18 @@ Measured on 88 clips of her voice with Fish Audio's free model. Only cues that m
 `[laughing]` added 1.1 s and `[sighing]` 0.7 s. Whispering, soft, shouting, sad, excited, sarcastic and free-form cues
 made no measurable difference. No cue was read out loud. The free model only allows speed 1.0. No voice code was changed
 as a result. Other models and voices were not tested.
+
+## Which microphone
+
+She listens on the system's default microphone. To pin one, set `LUMI_MIC_DEVICE` in `.env` to its number or a part of its name
+(`LUMI_MIC_DEVICE=Focusrite`).
+
+## How long a turn takes
+
+Each turn writes one line of times (never words) to `data/tasks/latency.jsonl`, in seconds after the end of your speech: `stt_done`, `turn_start`,
+`prompt_ready`, `first_token`, `first_clause`, `tts_first_audio`, `audible`. A stop has its own line. For medians and 95th percentiles:
+
+    python -m modules.latency_probe model
+    python -m modules.latency_probe interrupt
+
+`LUMI_LATENCY=0` turns it off.

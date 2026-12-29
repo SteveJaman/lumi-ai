@@ -51,6 +51,20 @@ Constraint for everything below: it runs on this PC (RTX 2080 Ti, 11 GB shared b
 Ollama, vision, STT and games), so each step has to fit a small budget, and chat
 replies must not get slower.
 
+## Facts that change (v1.11)
+
+`modules/memory_facts.py`, no model call. Before the reflection stores a fact about you, `settle()` compares it with what that sister
+already has:
+
+- **The same fact again** isn't stored twice. Its date is renewed, `told` counts how often, and `first_told` keeps the first date.
+- **A new answer to a question with one answer** (where you live, your birthday, your age, a favourite, your job), or "quit", "no longer",
+  "stopped", replaces the old one. The old row stays, with `superseded_by` and `valid_until`; it never reaches chat unless you ask about
+  the past ("where did I live before?"), and then it says it's not true any more. Facts you typed in yourself are never marked.
+- The Memory page shows "(replaced)". Saving a replaced fact there makes it current again.
+
+A chat remembers how far it was read (`reflected:<chat>` in `duet_tasks.db`), so the end of a talk is read at the next start instead of
+being skipped. Going back to an older version is safe: the added fields are ignored, and the old rows were never deleted.
+
 ## What Lumi has today
 
 | Store | Collection | What goes in | Chunks | Embedder | Distance |
