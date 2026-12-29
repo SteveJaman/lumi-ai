@@ -43,3 +43,18 @@ def test_a_closed_minecraft_costs_next_to_nothing(monkeypatch):
         started = time.perf_counter()
         assert Prompter.__new__(Prompter)._body_status() is None
         assert time.perf_counter() - started < 0.2
+
+
+def test_loading_the_fast_board_search_leaves_the_output_alone():
+    """numba swapped sys.stdout from its background thread: whatever printed just then was lost."""
+    import subprocess
+    code = ("import sys\nseen = []\n"
+            "class M(type(sys)):\n"
+            "    def __setattr__(self, k, v):\n"
+            "        k == 'stdout' and seen.append(v)\n"
+            "        super().__setattr__(k, v)\n"
+            "sys.__class__ = M\n"
+            "from modules.gameroom.games import _ultimate_fast as f\n"
+            "f.ready(wait=True)\nprint('swapped', len(seen))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=100, cwd=".").stdout
+    assert "swapped 0" in out

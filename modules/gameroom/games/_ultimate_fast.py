@@ -7,6 +7,7 @@ once per install: `ready()` starts it on the side and says whether it's done, so
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -18,6 +19,7 @@ _lock, _made, _started = threading.Lock(), None, False
 
 def _build():
     import numpy as np
+    os.environ.setdefault("NUMBA_DISABLE_ERROR_MESSAGE_HIGHLIGHTING", "1")     # its colours swap sys.stdout while it loads, under everybody else's prints
     from numba import njit
     win = np.array([any(m & x == x for x in _LINES) for m in range(512)])
 
