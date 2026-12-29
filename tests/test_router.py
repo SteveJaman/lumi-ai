@@ -34,7 +34,48 @@ def ollama(monkeypatch):
 
     monkeypatch.setattr(R.requests, "post", post)
     monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
+    monkeypatch.setitem(R._late, "until", 0.0)
     return calls, state
+
+
+def test_a_model_that_isnt_loaded_is_loaded_once_and_not_waited_for(ollama, monkeypatch):
+    """Giving up after 200 ms cancels Ollama's loading: before, every message waited and it never loaded."""
+    from modules import resource_governor as gov
+    calls, state = ollama
+    loads = []
+    monkeypatch.setattr(gov, "_current", None)
+    monkeypatch.setattr(gov, "is_loaded", lambda name: False)
+    monkeypatch.setattr(R, "_load_again", lambda: loads.append(1))
+    state["delay"] = 0.05
+    assert R.route("the kettle is finally clean", timeout_s=0.03).source == "default"
+    for _ in range(3):
+        started = time.perf_counter()
+        assert R.route("he hates mushrooms", timeout_s=0.03).source == "default"
+        assert time.perf_counter() - started < 0.03
+    time.sleep(0.05)
+    assert len(calls) == 1 and loads == [1]
+
+
+def test_it_is_asked_again_once_it_is_loaded(ollama, monkeypatch):
+    from modules import resource_governor as gov
+    calls, state = ollama
+    monkeypatch.setattr(gov, "_current", None)
+    monkeypatch.setattr(gov, "is_loaded", lambda name: False)
+    monkeypatch.setitem(R._late, "until", time.monotonic() + 60)
+    R._load_again()
+    assert calls[0]["timeout"][1] == 120 and R._late["until"] == 0.0
+    state["answer"] = "RESEARCH"
+    assert R.route("compare the economies of two countries for my essay").source == "classifier"
+
+
+def test_it_is_left_alone_when_there_is_no_room(ollama, monkeypatch):
+    from types import SimpleNamespace as NS
+    from modules import resource_governor as gov
+    monkeypatch.setattr(gov, "_current", NS(busy=lambda: False, may_load_classifier=lambda: False))
+    monkeypatch.setattr(gov, "is_loaded", lambda name: False)
+    monkeypatch.setitem(R._late, "until", time.monotonic() + 60)
+    R._load_again()
+    assert ollama[0] == [] and R._late["until"] > time.monotonic()
 
 
 def test_the_three_examples_reach_their_models(ollama):

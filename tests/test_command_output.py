@@ -30,3 +30,16 @@ def test_a_command_that_fails_says_so():
     def command():
         raise ValueError("no such song")
     assert "no such song" in _run(command)
+
+
+def test_a_closed_minecraft_costs_next_to_nothing(monkeypatch):
+    """Windows keeps knocking on a closed port until the time is up: it was 0.3 s on every message."""
+    import time
+    from modules import mc_token
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(mc_token, "BOT_API", f"http://127.0.0.1:{s.getsockname()[1]}")
+        started = time.perf_counter()
+        assert Prompter.__new__(Prompter)._body_status() is None
+        assert time.perf_counter() - started < 0.2

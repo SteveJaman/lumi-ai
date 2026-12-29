@@ -463,7 +463,8 @@ class Governor:
         mine = self._models() & only if only is not None else self._models()
         return [m["name"] for m in self._ps() if _full(m.get("name", "")) in mine and self._unload(m["name"])]
 
-    def restore_classifier(self) -> bool:
+    def may_load_classifier(self) -> bool:
+        """It isn't loaded, nothing else has the card, and there's room beside what is."""
         from modules import duet_agent, gaming_mode, router
         if not router.enabled() or gaming_mode.is_enabled() or self.busy() or duet_agent.working():
             return False
@@ -471,7 +472,10 @@ class Governor:
         if any(_full(m.get("name", "")) == name for m in there):
             return False
         free = self._free()
-        if free is None or free < 1.4 + ROOM_GB:                 # loading it would push the bigger one out
+        return free is not None and free >= 1.4 + ROOM_GB        # less, and loading it would push the bigger one out
+
+    def restore_classifier(self) -> bool:
+        if not self.may_load_classifier():
             return False
         self._warm()
         return True

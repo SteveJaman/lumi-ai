@@ -32,6 +32,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
 from typing import Dict, NamedTuple, Optional, Tuple
 
 import requests
@@ -293,13 +294,45 @@ def ask_classifier(prompt: str, *, timeout_s: float = CLASSIFY_TIMEOUT_S,
         return None
 
 
+RETRY_S = 60.0                       # it didn't answer and can't be loaded now: this long without asking it
+_late = {"until": 0.0}
+
+
+def _ask_in_time(prompt: str, timeout_s: float) -> Optional[str]:
+    """ask_classifier for a message you're waiting on. Not loaded, it can't answer in 200 ms, and giving up stops the
+    loading too, so every message would wait for nothing: it's loaded in the background instead, and not asked until then."""
+    now = time.monotonic()
+    if now < _late["until"]:
+        return None
+    found = ask_classifier(prompt, timeout_s=timeout_s)
+    if found is None and time.monotonic() - now >= timeout_s * 0.9:
+        _late["until"] = time.monotonic() + RETRY_S
+        threading.Thread(target=_load_again, name="lumi-router-load", daemon=True).start()
+    return found
+
+
+def _load_again() -> None:
+    try:
+        from modules import resource_governor as gov
+        end = time.monotonic() + RETRY_S - 5
+        while gov._current is not None and gov._current.busy() and time.monotonic() < end:
+            time.sleep(0.5)                          # her answer to this message first
+        loaded = gov.is_loaded(classifier_model())
+        if not loaded and (gov._current is None or gov._current.may_load_classifier()):
+            loaded = ask_classifier("hello there", timeout_s=120) is not None
+        if loaded:
+            _late["until"] = 0.0
+    except Exception as e:                           # noqa: BLE001 - messages go on without it
+        print(f"[Router] couldn't load the sorting model: {type(e).__name__}: {e}")
+
+
 def classify_intent(prompt: str, *, timeout_s: Optional[float] = None) -> str:
     """One of CATEGORIES; CASUAL whenever the answer isn't clear within the budget."""
     found = by_pattern(prompt)
     if found:
         return found
     t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
-    return ask_classifier(prompt, timeout_s=t) or DEFAULT_CATEGORY
+    return _ask_in_time(prompt, t) or DEFAULT_CATEGORY
 
 
 def route(prompt: str, *, timeout_s: Optional[float] = None) -> Route:
@@ -307,7 +340,7 @@ def route(prompt: str, *, timeout_s: Optional[float] = None) -> Route:
     source = "pattern"
     if not found:
         t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
-        found = ask_classifier(prompt, timeout_s=t)
+        found = _ask_in_time(prompt, t)
         source = "classifier" if found else "default"
     category = found or DEFAULT_CATEGORY
     entry = roster().get(category) or DEFAULT_ROSTER[category]

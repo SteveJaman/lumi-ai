@@ -3156,10 +3156,11 @@ class Prompter:
         every turn, agent mode or not, and whether or not the game agent is
         connected to the SDK, so "what are you doing?" is answered from now,
         not from the last 30 s status push. None when the bot isn't in a
-        world (a refused connection on 127.0.0.1 costs about a millisecond)."""
+        world. Windows keeps knocking on a closed port until the time is up, so
+        the wait to connect is short: a bot that runs answers in a millisecond."""
         try:
             from modules import mc_token
-            st = requests.get(f"{mc_token.BOT_API}/status", headers=mc_token.headers(), timeout=0.3).json()
+            st = requests.get(f"{mc_token.BOT_API}/status", headers=mc_token.headers(), timeout=(0.03, 0.3)).json()
         except Exception:
             return None
         if not st.get("ready"):
