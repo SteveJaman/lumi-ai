@@ -12,6 +12,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - `LUMI_MIC_DEVICE` picks the microphone by number or part of its name. Without it she uses the system's default one.
 
 ### Changed
+- She answers sooner. Your sentence is written out while she waits to see whether you're done (0.60 s to 0.03 s after that wait), and her first words
+  go to the voice after 0.26 s instead of 0.52 to 0.73 ([voice.md](docs/voice.md)).
 - With the lighter model they say more: a story when you ask for one, a real answer to a question, more than two words to news, and
   fewer two-word lines between the sisters.
 - Lumi and Lux talk with a lighter model, `gemma4:e4b-it-qat`: 4.3 GB on the graphics card instead of 8, and a first word in 0.16 s instead of 0.5.
@@ -19,6 +21,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   [performance.md](docs/performance.md).
 
 ### Fixed
+- Every message waited 0.3 s for a Minecraft body that wasn't running, and 0.2 s more for the small sorting model when it wasn't loaded: giving up
+  on it also stopped it from loading, so it never came back.
 - The end of a talk never reached her memory if you closed Lumi within a few minutes: at the next start it counted as read.
 - A fact told twice was saved twice, and one that changed (a new home, a new job, "I quit") stayed as true as the new one. Now the old one is kept,
   marked as replaced and no longer used in chat.

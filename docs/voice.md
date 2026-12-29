@@ -230,3 +230,10 @@ Each turn writes one line of times (never words) to `data/tasks/latency.jsonl`, 
     python -m modules.latency_probe interrupt
 
 `LUMI_LATENCY=0` turns it off.
+
+Your finished sentence is written out 0.2 s after you go quiet, while she still waits to see whether you're done; if you go on, that version is
+thrown away. `LUMI_EARLY_TRANSCRIPT=0` waits until the end instead. Measured on 16 synthetic sentences with the real recorder and no other load
+from Lumi: 0.60 s from the end of the wait to the text before, 0.03 s now (slowest 0.30), the same words.
+
+`python scripts/voice_delay.py --code . --out delays.json` measures the next part, from the text in the chat to the first piece for the voice, on a
+made-up talk of 24 turns: 0.26 s (95% within 0.93) with the sorting model loaded, 0.52 s (1.20) before.

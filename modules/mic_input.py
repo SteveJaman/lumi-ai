@@ -59,6 +59,31 @@ def final_model() -> str:
     return wanted
 
 
+EARLY_S, QUIET_END_S = 0.2, 0.5
+
+
+def early_transcript_s() -> float:
+    """Your sentence is written out this long after you go quiet, while she's still waiting to see whether you're done
+    (talk on, and it's thrown away and done again). LUMI_EARLY_TRANSCRIPT=0: only once the wait is over."""
+    return 0 if os.environ.get("LUMI_EARLY_TRANSCRIPT", "1") == "0" else EARLY_S
+
+
+class _QuietEnd:
+    """The way to the speech model, with a little silence after every clip: one that stops right behind the last word
+    came back with that word twice ("a little? little?")."""
+
+    def __init__(self, pipe):
+        self._pipe = pipe
+
+    def send(self, message):
+        import numpy as np
+        audio, language = message
+        self._pipe.send((np.concatenate([audio, np.zeros(int(16000 * QUIET_END_S), np.float32)]), language))
+
+    def __getattr__(self, name):
+        return getattr(self._pipe, name)
+
+
 def mic_device(devices=None):
     """The mic to listen on: LUMI_MIC_DEVICE (its number, or part of its name), else None: the system's default mic."""
     wanted = os.environ.get("LUMI_MIC_DEVICE", "").strip()
@@ -727,6 +752,7 @@ class MicInput(Module):
                 post_speech_silence_duration=(duplex.end_of_turn_silence("")
                                               if getattr(constants, "SMART_TURN_ENABLED", False) else 2.2),
                 min_length_of_recording=1.0,
+                early_transcription_on_silence=early_transcript_s(),
                 # Speech actually starting a recording. (on_vad_detect_start
                 # fires when the recorder starts *waiting* for speech, right
                 # after the last transcription, which cut her off late.)
@@ -742,6 +768,7 @@ class MicInput(Module):
                     "on_realtime_transcription_update": self._on_partial_update}
                    if self._wants_partials() else {}),
             )
+            self.recorder.parent_transcription_pipe = _QuietEnd(self.recorder.parent_transcription_pipe)
             self.backchannel.expect_partials = self._wants_partials()
             if getattr(constants, "BACKCHANNEL_ENABLED", True):
                 self.backchannel.warm_up_async()
