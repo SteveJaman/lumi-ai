@@ -51,6 +51,19 @@ Resident memory counts pages shared between processes once per process, so the t
 
 ## In a game
 
+**For v1.11.0: Master Duel while it was being played**, full screen, 29 December 2026. Two rounds of about two and a half minutes, conditions taking turns, only
+the seconds with the game in front, frame times from Windows' graphics trace. Idle is a copy of Lumi without microphone, VTube Studio or Island.
+
+| | Round 1: average, slowest 1% | Round 2: average, slowest 1% |
+|---|---|---|
+| Lumi closed | 228, 80 fps | 193, 78 fps |
+| Lumi open, idle | 223, 76 (-2%, -5%) | 185, 54 (-4%, -31%) |
+| `gemma4:e4b-it-qat` loaded, not writing | 246, 47 | 193, 81 |
+| Writing short answers, 1.2 s in between | 216, 48 (-5%, -40%) | 166, 40 (-14%, -48%) |
+
+The slowest 1% jumps about from round to round, also with nothing to blame, so read it as a range. First word 0.06 to 0.10 s on a short prompt, 35 to 40 tokens/s.
+While she writes, the goals of -3% and -5% are missed; between answers the average is about at its goal.
+
 **After v1.10.8: talking while a game is open.** On 28 December 2026 she took 34 and 49 s to her first word with Master Duel open. Two causes,
 both in Lumi:
 

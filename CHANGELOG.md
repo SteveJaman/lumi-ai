@@ -21,6 +21,9 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   [performance.md](docs/performance.md).
 
 ### Fixed
+- Now and then she started without a microphone, because Windows refused a temporary file for a moment. She tries again.
+- Closed by force, she left two speech helpers running with 275 MB each. They end with her now.
+- What a `!` command answers in the chat no longer picks up what other parts of her print meanwhile.
 - Every message waited 0.3 s for a Minecraft body that wasn't running, and 0.2 s more for the small sorting model when it wasn't loaded: giving up
   on it also stopped it from loading, so it never came back.
 - The end of a talk never reached her memory if you closed Lumi within a few minutes: at the next start it counted as read.
