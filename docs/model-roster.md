@@ -12,6 +12,7 @@ its `## Model` tiers.
 | RESEARCH | Researcher | the same model. Until it's downloaded, `qwen2.5:7b-instruct` | 10m |
 | REASONING | Professor | the same model, which works the question out quietly first. Until it's downloaded, `qwen3:14b` with thinking on | 10m |
 | REASONING in a full-screen game | Professor in a game | `qwen3:8b` (fits beside a game; [performance.md](performance.md)) | 30s |
+| Talking in a game that leaves no room for the Mouth | Talk in a game | `gemma4:e4b-it-qat` (6.1 GB download, 4.3 GB on the card; [performance.md](performance.md)). Not downloaded: the Mouth, split with the processor | 3m |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
 | CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
 | (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |

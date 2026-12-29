@@ -44,6 +44,7 @@ TIGHT_GB, TIGHT_SHARE = 0.5, 0.9    # less than this left on the card with all o
 LOW_GB, LOW_LOOKS = 0.35, 2         # less than this free, this many looks in a row: the card is overfull
 LIGHTER_S = 1800.0                  # how long a model that didn't fit is loaded lighter
 TALK_EVERY_S = 45.0                 # how often she looks whether the model she talks with is still there (stay_ready)
+PER_LAYER_SHARE = 0.7               # Gemma's E models keep a table of theirs in normal memory: 4.3 of gemma4:e4b's 6.1 GB reach the card
 ROOM_GB = 1.0                       # left free on the card after bringing the routing model back
 
 _current: Optional["Governor"] = None
@@ -115,6 +116,8 @@ def _shape(model: str) -> Optional[tuple]:
             size = next((m["size"] for m in requests.get(f"{OLLAMA}/api/tags", timeout=5).json()["models"] if m["name"] == _full(model)), 0)
         except (requests.RequestException, ValueError, KeyError, TypeError):
             return None                                          # not remembered: ask again next time
+        if any(k.endswith(".embedding_length_per_layer_input") for k in info):
+            size *= PER_LAYER_SHARE
         _shape_cache[model] = (layers, size / 1e9) if layers and size else None
     return _shape_cache[model]
 
@@ -133,6 +136,25 @@ def crowded() -> bool:
     """A game is in front and the small routing model isn't loaded: loading it now would push the talk model off the card."""
     from modules import router
     return _current is not None and mode() == "game" and not is_loaded(router.classifier_model())
+
+
+def running() -> bool:
+    return _current is not None
+
+
+def needs_lighter(model: str, light: str) -> bool:
+    """Should `light` answer instead of `model`? In a game that leaves no room for all of `model` (split with the processor it
+    writes 7 tokens a second). Once `light` is there it stays for the talk, also while you look at another window or the
+    game's memory shrinks a little: going back and forth would load a model at every switch. The game closed: `model`."""
+    if _current is None or _full(model) == _full(light):
+        return False
+    there = {_full(m.get("name", "")): m for m in _current._ps()}
+    if _full(light) in there:
+        return in_game() or _current.no_room_for(model)
+    m = there.get(_full(model))
+    if m and int(m.get("size_vram") or 0) >= int(m.get("size") or 0) * 0.99:      # all of it on the card
+        return False
+    return in_game() and _current.no_room_for(model)
 
 
 _own_page_until = 0.0

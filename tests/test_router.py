@@ -261,6 +261,42 @@ def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
     assert R.local_model_for(hard) == lumi["REASONING"]                  # not downloaded: as before
 
 
+def test_a_lighter_model_talks_only_when_the_game_leaves_no_room(monkeypatch):
+    from types import SimpleNamespace
+    from modules import resource_governor as rg
+    usual, light = R.roster()["DUO"], R.roster()["TALK_IN_GAME"]
+    assert light.model.startswith("gemma4:e4b") and usual.model.startswith("gemma4:12b")
+    from modules import conversation
+    assert conversation.plain(light.model)                               # the same short prompt
+    box = SimpleNamespace(game=True, room=False, there=[])
+    gov = SimpleNamespace(talking=lambda: True, _ps=lambda: box.there, no_room_for=lambda m: not box.room)
+    monkeypatch.setattr(rg, "_current", gov)
+    monkeypatch.setattr(rg, "mode", lambda: "game" if box.game else "active")
+    monkeypatch.setattr(R, "installed", lambda model: True)
+    monkeypatch.setattr(R, "enabled", lambda: True)
+    who = lambda: {R.duo_model().model, R.mouth().model}     # noqa: E731
+    on = lambda e, part=1.0: [{"name": e.model, "size": 1000, "size_vram": int(1000 * part)}]     # noqa: E731
+    assert who() == {light.model}
+    assert R.for_background("RESEARCH", "old:8b")[0] == usual.model      # what she remembers isn't left to it
+    box.there = on(usual)
+    assert who() == {usual.model}                                        # it was there first and all of it is on the card
+    box.there = on(usual, 0.7)
+    assert who() == {light.model}                                        # split with the processor
+    box.there, box.room = on(light), True
+    assert who() == {light.model}                                        # the game's memory went down a little: no swap mid-talk
+    box.game, box.room = False, False
+    assert who() == {light.model}                                        # another window for a moment, the game still holds the card
+    box.room = True
+    assert who() == {usual.model}                                        # the game is closed
+    box.there, box.game = [], True
+    assert who() == {usual.model}                                        # a light game
+    box.game, box.room = False, False
+    assert who() == {usual.model}                                        # no game, a full card: as before
+    box.game = True
+    monkeypatch.setattr(R, "installed", lambda model: model != light.model)
+    assert who() == {usual.model}                                        # not downloaded: as before
+
+
 # Written after the rule, so they show what it does with questions it wasn't made for.
 @pytest.mark.parametrize("ask", [
     'My rent went from $950 to $1,102. What percent increase is that?', 'I sleep at 11:40 pm and wake at 6:15. How long did I sleep?', 'If a recipe for 4 needs 350 g flour, how much for 7 people?', 'Which day of the week was July 20, 1969?', 'Tom, Ana, Raj and Lee race. Ana beats Tom, Raj finishes right after Lee, and Tom beats Lee. Who comes last?', 'If I save $35 a week, how many weeks until I have $900?', "What does `print(len(set('banana')))` print?", 'A bus leaves every 18 minutes starting 7:05. When is the first bus after 9:00?', "I flip a coin three times. What's the chance of exactly two heads?", 'A box has 5 rows of 8 cookies and I ate 13. How many are left?', 'If you fold a paper in half 6 times, how many layers is it?', 'The sum of two numbers is 50 and their difference is 14. What are they?', 'How many handshakes if 9 people all shake hands once?', 'My phone is at 18% and drops 3% every 10 minutes. How long until it dies?', 'One twin always lies and one always tells the truth. What single question finds the safe door?', 'How old will I be in 2050 if I was born in 1998?', 'What day will it be 45 days after a Sunday?'])

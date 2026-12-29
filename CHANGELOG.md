@@ -6,6 +6,10 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
+### Added
+- In a game that leaves no room for the model Lumi and Lux talk with, a lighter one answers (`gemma4:e4b-it-qat`, if you have downloaded it;
+  `Talk in a game` in `LUMI.md`). The usual one is back when the game is closed ([performance.md](docs/performance.md)).
+
 ### Fixed
 - Lumi and Lux answered after half a minute or more while a full-screen game was open. Every switch between the game and another window
   unloaded the model they talk with and loaded it again. During a talk it now stays, and it is only split with the processor when it

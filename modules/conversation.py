@@ -23,7 +23,7 @@ import random
 import re
 from typing import Any, Dict, List, Optional
 
-TALKERS = ("gemma4:12b", "gemma4:26b", "gemma4:31b")    # measured (12b), or its bigger siblings
+TALKERS = ("gemma4:12b", "gemma4:26b", "gemma4:31b", "gemma4:e4b")    # measured (12b, e4b), or bigger siblings
 HISTORY_LINES = 80                  # lines of the talk she reads, at least (40 before v1.10.3: she forgot what you'd said an hour ago)
 HISTORY_SLACK = 40                  # ...and how far that grows before the start moves: until then only the newest line is read
 HISTORY_CHARS = 14000

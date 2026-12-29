@@ -100,6 +100,7 @@ installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns th
 - Researcher: gemma4:12b-it-qat — 10m
 - Professor: gemma4:12b-it-qat — 10m
 - Professor in a game: qwen3:8b — 30s
+- Talk in a game: gemma4:e4b-it-qat — 3m
 - Coder: qwen2.5-coder:7b — 5m
 - Classifier: qwen2.5:1.5b-instruct — -1
 - Duo: gemma4:12b-it-qat — 10m

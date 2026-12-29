@@ -60,6 +60,13 @@ both in Lumi:
   The 70% share below is now only for a game that leaves no room for the whole model, and for Gaming Mode. What all layers on the card cost
   the game in frames wasn't measured with this model; for an older one, see "Earlier measurements".
 
+**A lighter model when the game needs the card** (`Talk in a game` in `LUMI.md`). When all of `gemma4:12b-it-qat` doesn't fit beside the game,
+`gemma4:e4b-it-qat` talks instead. It stays for that talk, also while you look at another window; the 12B is back when the game is closed.
+What she remembers from a talk is still written by the 12B. Beside a program holding 5 GB of the card, short lines took 0.6 to 0.8 s
+(12B split with the processor: 2.2 to 2.7 s). The first line loads the model, about 10 s either way, and so does the first one after the game.
+Not tried in a real heavy game yet. It isn't used elsewhere because it talks worse: in 48 single replies compared blind the 12B won 25,
+the E4B 4 (19 ties), and it is curt when something hurts. Remove the line in `LUMI.md` to go without it.
+
 **Reading in Duo.** Her memories, what she can see and finished subjects stood above the conversation, so a change there made the model read all
 of it again. In a replay of 11 lines after 66 messages, game open: 1,960 tokens and 3.4 s a line before, 322 tokens and 0.9 s now (without the
 first line of each sister). In talks of 14 lines it makes no difference. Talks scored blind (`scripts/duo_compare.py`, five scenarios, two seeds)

@@ -106,7 +106,7 @@ STAND_IN: Dict[str, RosterEntry] = {
 }
 _ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
                      "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER",
-                     "professor_in_a_game": "REASONING_IN_GAME", "duo": "DUO"}
+                     "professor_in_a_game": "REASONING_IN_GAME", "talk_in_a_game": "TALK_IN_GAME", "duo": "DUO"}
 _LUMI_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "LUMI.md")
 
 
@@ -342,11 +342,15 @@ def installed(model: str) -> bool:
 
 def _right_now(category: str, entry: Optional[RosterEntry]) -> Optional[RosterEntry]:
     """The Professor hardly fits on an empty graphics card; with a game on it, loading can take minutes. While a
-    full-screen app is in front, LUMI.md's "Professor in a game" answers instead, if there is one."""
+    full-screen app is in front, LUMI.md's "Professor in a game" answers instead, if there is one. The model they talk with
+    stays, unless the game leaves no room for all of it: then "Talk in a game" does (faster, but curt: docs/performance.md)."""
     from modules import resource_governor
     light = roster().get("REASONING_IN_GAME") if category == "REASONING" and resource_governor.mode() == "game" else None
     if light and installed(light.model):
         return light
+    talk = roster().get("TALK_IN_GAME") if category in ("CASUAL", "RESEARCH", "DUO") and entry and resource_governor.running() else None
+    if talk and installed(talk.model) and resource_governor.needs_lighter(entry.model, talk.model):
+        return talk
     other = STAND_IN.get(category)
     if entry and other and entry.model == DEFAULT_ROSTER[category].model and not installed(entry.model) and installed(other.model):
         return other
@@ -373,11 +377,14 @@ def duo_model() -> Optional[RosterEntry]:
     return roster_model("DUO")
 
 
-def roster_model(category: str) -> Optional[RosterEntry]:
-    """A roster role's model, or None when the roster is off or that model isn't installed."""
+def roster_model(category: str, *, usual: bool = False) -> Optional[RosterEntry]:
+    """A roster role's model, or None when the roster is off or that model isn't installed. `usual`: never the talk model's
+    stand-in in a game."""
     if not enabled():
         return None
-    entry = _right_now(category, roster().get(category))
+    entry = roster().get(category)
+    if not (usual and entry and installed(entry.model)):
+        entry = _right_now(category, entry)
     return entry if entry and entry.model != CLAUDE and installed(entry.model) else None
 
 
@@ -385,8 +392,9 @@ def for_background(category: str, fallback_model: str, fallback_keep_alive=None)
     """(model, keep_alive) for a background job, so it runs on a roster model that's
     loaded anyway instead of pulling the old chat model into VRAM: RESEARCH for
     summaries and memory notes, CASUAL for lines in her own voice. Gaming Mode
-    unloads it right after. Roster off or model missing: the fallback, as before."""
-    entry = roster_model(category)
+    unloads it right after. Roster off or model missing: the fallback, as before.
+    What she keeps (memories, summaries) is never left to the light model that talks in a full game."""
+    entry = roster_model(category, usual=category == "RESEARCH")
     if entry is None:
         return fallback_model, fallback_keep_alive
     from modules import gaming_mode
