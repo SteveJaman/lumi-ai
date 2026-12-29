@@ -395,6 +395,20 @@ _ONLY_TOLD = re.compile(
     r"|(?:did|does|is|was|has) it (?:(?:rain|snow|storm)(?:ed|ing)?|(?:get )?(?:cold|hot|warm|dark|sunny|windy|cloudy|nice out))(?: (?:today|tonight|a lot|much))?"
     r" (?:where you(?: are|'re| live)|on your end))"
     r"(?: (?:today|tonight|now|then))?(?:,? (?:please|lumi|lux|lol|haha))*[.?! ]*", re.I)
+# "Tell me another fact." after "Tell me a fact about me." is still about you: what you said before it counts too.
+_TO_ME = re.compile(r"^(?:(?:sam|lumi|lux): )?(?:(?:hey|ok|okay|so|and|now|lumi|lux|please)\b,? )*(?:(?:can|could|will|would) you (?:please )?)?"
+                    r"(?:tell|give|say|write|make up|invent) (?:me|us)\b", re.I)
+_ABOUT_YOU = re.compile(r"\b(?:me|us|my|mine|our|we|i)\b", re.I)
+
+
+def _was_about_you(asked: str, history: List[Dict[str, Any]]) -> bool:
+    """Your message before this one, without a leading "tell me". The history may or may not end with this one."""
+    said = [" ".join(str(m.get("content") or "").replace("\u2019", "'").split()) for m in history if m.get("role") == "user"]
+    if said and said[-1] == asked:
+        said.pop()
+    return bool(said) and bool(_ABOUT_YOU.search(_TO_ME.sub("", said[-1])))
+
+
 LOOK_UP = """You check the facts before {me} answers {host}. Don't answer {host}. {me} and {other} are sisters, two AIs on {host}'s computer.
 
 What {me} knows, oldest first:
@@ -451,7 +465,7 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
     if _LOOK_PAST.search(asked):
         return True
     if _ONLY_TOLD.fullmatch(asked):
-        return False
+        return _was_about_you(asked, history)
     asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which(?! (?:was|is|means|made|would|will|sucks?)\b)|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
     if not asks or reply_check.sisters_past(asked) or re.search(r"\bif you were (?:me|i)\b", asked, re.I):
         return False
