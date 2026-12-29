@@ -20,4 +20,5 @@
 - [ ] Repo audit, Maliss research, knowledge DB + banlist, rules/state, solver, perception, characters/web/Island, benchmarks, docs
 - Master Duel is installed on E: (Steam app 1449850).
 - [x] Engine: Set cards, Traps, banishment triggers, mandatory trigger order; Maliss data, White Rabbit
+- [x] Screen recognition (synthetic images only) and Opus legality review (5a4b59e)
   line and interruption replanning (branch team/fs-maliss; see MALISS_COMBO_GRAPHS.md). Unconfirmed in game.
