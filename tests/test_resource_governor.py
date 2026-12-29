@@ -377,6 +377,14 @@ def test_a_load_that_hangs_is_started_over_with_less_on_the_card(monkeypatch):
     assert sent == [(None, 20.0), (44, 30.0)]
 
 
+def test_a_load_that_finished_as_we_hung_up_is_not_thrown_away(monkeypatch):
+    import requests
+    sent, there = _waking(monkeypatch, [requests.ReadTimeout()]), []
+    monkeypatch.setattr(rg._current, "_ps", lambda: there)
+    monkeypatch.setattr(rg.time, "sleep", lambda s: there.append({"name": "big:12b"}))
+    assert rg.wake("big:12b") and sent == [(None, 20.0)]
+
+
 def test_a_nearly_full_card_gets_less_of_the_model_at_once(monkeypatch):
     sent = _waking(monkeypatch, [True], free=7.5)
     assert rg.wake("big:12b") and sent == [(44, 20.0)]

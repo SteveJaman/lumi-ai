@@ -213,6 +213,8 @@ def wake(model: str, keep: Any = "10m") -> bool:
     import requests
     from modules.router import OLLAMA
     for n, seconds in enumerate(LOAD_TRIES_S):
+        if n and is_loaded(model):                               # it got there just as we hung up: other options would load it again
+            return True
         opts = options(model, {}) or {}
         if n and "num_gpu" not in opts and _cores() >= MIN_CORES:
             opts["num_gpu"] = round((shape[0] + 1) * TIGHT_SHARE)
