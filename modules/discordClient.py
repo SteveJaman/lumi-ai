@@ -733,6 +733,37 @@ class DiscordClient(Module):
         self.bot.loop.create_task(self._update_presence())
         return f"Joined {v_channel.name} and listening!"
 
+    AUTO_JOIN_WAITS = (0, 10, 30, 90)
+
+    async def _auto_join(self):
+        """Into your voice channel at start-up. Discord's handshake sometimes times out: try again a few times."""
+        if self.__dict__.get("_auto_joining"):          # on_ready repeats after a gateway reconnect
+            return
+        self._auto_joining = True
+        try:
+            for i, wait in enumerate(self.AUTO_JOIN_WAITS):
+                await asyncio.sleep(wait)
+                if getattr(self.signals, "terminate", False):
+                    return
+                try:
+                    channel = self.bot.get_channel(self.voice_channel_id) or await self.bot.fetch_channel(self.voice_channel_id)
+                    if not isinstance(channel, discord.VoiceChannel) or channel.guild.id in self.connections:
+                        return
+                    left = getattr(channel.guild, "voice_client", None)
+                    if left is not None:                # what a timed-out try leaves behind blocks the next one
+                        await left.disconnect(force=True)
+                    await self._join(channel.guild, channel)
+                    hub_emit(self.signals, "discord", f"auto-connected to '{channel.name}'")
+                    return
+                except Exception as e:
+                    last = i + 1 == len(self.AUTO_JOIN_WAITS)
+                    hub_emit(self.signals, "discord",
+                             f"auto-voice connection error: {type(e).__name__}{f': {e}' if str(e) else ''}"
+                             + ("; giving up, use /join" if last else f"; trying again in {self.AUTO_JOIN_WAITS[i + 1]} s"),
+                             level="error" if last else "warn")
+        finally:
+            self._auto_joining = False
+
     async def _leave(self, guild):
         vc = self.connections.get(guild.id)
         if vc is None:
@@ -1012,19 +1043,7 @@ class DiscordClient(Module):
                          f"slash commands ready in {len(self.bot.guilds)} server(s)")
 
             if self.voice_channel_id:
-                try:
-                    v_channel = self.bot.get_channel(self.voice_channel_id)
-                    if not v_channel:
-                        v_channel = await self.bot.fetch_channel(self.voice_channel_id)
-
-                    if v_channel and isinstance(v_channel, discord.VoiceChannel):
-                        await self._join(v_channel.guild, v_channel)
-                        hub_emit(self.signals, "discord",
-                                 f"auto-connected to '{v_channel.name}'")
-                except Exception as e:
-                    hub_emit(self.signals, "discord",
-                             f"auto-voice connection error: {type(e).__name__}{f': {e}' if str(e) else ''}",
-                             level="error")
+                self.bot.loop.create_task(self._auto_join())
 
         @self.bot.event
         async def on_message(message):

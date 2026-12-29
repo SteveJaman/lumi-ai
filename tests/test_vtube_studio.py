@@ -331,3 +331,53 @@ def test_reconnect_reasserts_a_wanted_emotion_look(monkeypatch):
     monkeypatch.setattr(vs, "RECONNECT_BACKOFF_S", (0,))
     run(v._reconnect())
     assert {"expressionFile": "exp_heart_eyes.exp3.json", "active": True} in v.vts.of("ExpressionActivationRequest")
+
+
+def test_a_sign_in_that_vts_does_not_honour_is_not_called_ready():
+    v, fake = _signed(refuses=True)
+    assert asyncio.run(v.connect_and_auth()) is False and v.session != "ready"
+    v, fake = _signed(refuses=False)
+    assert asyncio.run(v.connect_and_auth()) is True
+
+
+def test_being_signed_out_later_starts_a_reconnect():
+    v, fake = _signed(refuses=False)
+    asyncio.run(v.connect_and_auth())
+    v.session = "ready"
+
+    async def refused(req):
+        return {"messageType": "APIError", "data": {"message": "Current session is not authenticated. The only requests..."}}
+    fake.request = refused
+    assert asyncio.run(v.send_request({"messageType": "X", "data": {}})) == {}
+    assert v.session == "reconnecting"
+
+
+def test_vts_opened_after_lumi_is_found(monkeypatch):
+    v, fake = _signed(refuses=False)
+    monkeypatch.setattr(vs, "CLOSED_RETRY_S", 0.0)
+    tries = []
+
+    async def establish():
+        tries.append(v.enabled)
+        v._closed_logged = len(tries) < 3
+        if len(tries) == 3:
+            v.signals.terminate = True          # end the main loop as soon as it starts
+            return True
+        return False
+    v._establish = establish
+    asyncio.run(v.run())
+    assert len(tries) == 3 and v.enabled
+
+
+def _signed(refuses):
+    v = make()
+    v = v[0] if isinstance(v, tuple) else v
+    fake = v.vts
+    plain = fake.request
+
+    async def request(req):
+        if req["messageType"] == "APIStateRequest":
+            return {"data": {"currentSessionAuthenticated": not refuses}}
+        return await plain(req)
+    fake.request = request
+    return v, fake

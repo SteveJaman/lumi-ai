@@ -706,6 +706,9 @@ class _ArmChoreographer:
 # ===============================================================
 # MODULE
 # ===============================================================
+CLOSED_RETRY_S = 20.0                 # how often a closed VTube Studio is looked for
+
+
 class VtubeStudio(Module):
     # Defaults for controllers built without __init__ (tests).
     persona = "lumi"
@@ -888,7 +891,7 @@ class VtubeStudio(Module):
             self.signals.vts_detail = str(e)[:60]
             self._announce_status()
             return False
-        self._closed_logged = False
+        self._closed_logged = self._half_in = False
         try:
             await self.vts.request_authenticate_token()
             ok = await self.vts.request_authenticate()
@@ -903,6 +906,15 @@ class VtubeStudio(Module):
                 ok = await self.vts.request_authenticate()
             if not ok:
                 raise RuntimeError("VTube Studio didn't allow the plugin (click Allow in VTS, then restart Lumi)")
+            # It has said yes and then refused every request: her avatar stood still until a restart.
+            self._half_in = False
+            try:
+                state = await self.vts.request(self.vts.vts_request.BaseRequest("APIStateRequest"))
+            except Exception:
+                state = None                    # a dropped socket is found by the next request
+            if ((state or {}).get("data") or {}).get("currentSessionAuthenticated") is False:
+                self._half_in = True
+                raise RuntimeError("VTube Studio accepted the sign-in but still refuses requests; trying again")
         except Exception as e:
             print(f"\033[91m{self.label}: auth failed — {e}\033[0m")
             hub_emit(self.signals, "vts", f"auth failed: {e}", level="error")
@@ -1883,6 +1895,9 @@ class VtubeStudio(Module):
             return {}
         if response.get("messageType") == "APIError":
             msg = response.get("data", {}).get("message", "unknown")
+            if "not authenticated" in str(msg) and self.session == "ready":
+                self._mark_lost("VTube Studio signed Lumi out")
+                return {}
             hub_emit(self.signals, "vts", f"API error: {msg}", level="warn")
             return {}
         return response
@@ -1894,11 +1909,17 @@ class VtubeStudio(Module):
         if not self.enabled:
             return
         print(f"\033[90m{self.label}: connecting...\033[0m")
-        if not await self._establish():
-            if not getattr(self, "_closed_logged", False):    # closed VTS already said so in one line
+        while not await self._establish():
+            self.enabled = False                              # until it's there, everybody treats her avatar as off
+            if not (getattr(self, "_closed_logged", False) or getattr(self, "_half_in", False)):    # it's open and said no: asking again would pop up its question
                 print(f"\033[91m{self.label}: disabling module — connection failed\033[0m")
-            self.enabled = False
-            return
+                return
+            until = time.monotonic() + CLOSED_RETRY_S         # it's closed: open it later and she joins
+            while time.monotonic() < until:
+                if self.signals.terminate:
+                    return
+                await asyncio.sleep(min(1.0, CLOSED_RETRY_S))
+        self.enabled = True
         print(f"\033[92m{self.label}: connected and authenticated\033[0m")
 
         self._agent_snapshot = agent_tracker.snapshot()
