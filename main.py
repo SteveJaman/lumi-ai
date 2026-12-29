@@ -324,6 +324,9 @@ def main():
     # seconds of startup). Skip it entirely when audio is routed to
     # Discord only.
     mic_enabled = selected_audio_mode in ("local", "both")
+    # Why the mic isn't coming, for the wake-up screen ("" when it is).
+    signals.mic_off = ("not installed" if MicInput is NotInstalled
+                       else "" if mic_enabled else "she listens in Discord")
 
     modules = [
         Memory(signals, enabled=True),

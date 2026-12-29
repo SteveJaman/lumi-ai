@@ -5059,3 +5059,12 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(.integration-link, .provider-link, .pcx-link, .home-open, input[type="file"]) { min-height: 24px; }
 :is(.integration-link, .provider-link) { display: inline-flex; align-items: center; }
+
+/* Lumi stopped or restarting (app.js setGone): over the page, so nothing moves. */
+.lumi-gone {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 400;
+  max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 999px; font-size: 13px;
+  color: var(--text, #eee); background: var(--surface, #1a1a1a); border: 1px solid var(--danger, #e5606f);
+}
+.lumi-gone[hidden] { display: none; }
+.memory-row.replaced .memory-fact { opacity: .6; text-decoration: line-through; }

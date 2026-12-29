@@ -873,6 +873,7 @@ async function handOffFromBoot(crash) {
   if (failed.length) lumiUi.toast(`Started without: ${failed.join(', ')}`, { kind: 'error', ms: 9000 });
 }
 
+const OLLAMA_CHECK_MS = 60000;
 function updateStatusPills(boot) {
   const map = { vts: 'dot-vts', mic: 'dot-mic' };
 
@@ -892,8 +893,8 @@ function updateStatusPills(boot) {
   // Ollama: derived from whether the models endpoint responds.
   const ollamaEl = document.getElementById('dot-ollama');
   if (ollamaEl) {
-    if (!ollamaEl.dataset.checked) {
-      ollamaEl.dataset.checked = '1';
+    if (!document.hidden && Date.now() - Number(ollamaEl.dataset.checked || 0) > OLLAMA_CHECK_MS) {
+      ollamaEl.dataset.checked = String(Date.now());
       api('/api/models').then(() => {
         ollamaEl.className = 'dot ok';
       }).catch(() => {
@@ -985,11 +986,40 @@ function resetMoodAccent() {
    -------------------------------------------------------------- */
 const _statusFp = { value: null };
 
+/* Lumi stopped or restarting: say so instead of leaving the last lights and "Lumi is here" up. */
+const GONE_AFTER = 2;                 // one missed answer is only a blip
+let _missed = 0;
+function setGone(gone) {
+  let note = document.getElementById('lumi-gone');
+  if (!note) {
+    if (!gone) return;
+    note = document.createElement('div');
+    note.id = 'lumi-gone';
+    note.className = 'lumi-gone';
+    note.setAttribute('role', 'status');
+    document.body.appendChild(note);
+  }
+  if (note.hidden === !gone && note.textContent) return;
+  note.hidden = !gone;
+  note.textContent = gone ? 'Lumi isn’t answering. Trying again…' : '';
+  const ollama = document.getElementById('dot-ollama');
+  if (ollama) delete ollama.dataset.checked;                       // look again when she's back
+  if (!gone) return;
+  for (const id of ['dot-vts', 'dot-mic', 'dot-ollama']) {
+    const dot = document.getElementById(id);
+    if (dot) dot.className = 'dot';
+  }
+  const sub = document.getElementById('dash-greeting')?.nextElementSibling;
+  if (sub) sub.textContent = 'Lumi isn’t answering right now.';
+}
+
 async function startStatusPolling() {
   const tick = async () => {
     try {
       const s = await api('/api/status');
       state.status = s;
+      _missed = 0;
+      setGone(false);
 
       // Sidebar pills react to boot state on every poll
       if (s.boot) updateStatusPills(s.boot);
@@ -1012,7 +1042,9 @@ async function startStatusPolling() {
       // Cheap, and its answer depends on history as well as status,
       // so run it every tick rather than only when status changes.
       updateTypingIndicator();
-    } catch {}
+    } catch (e) {
+      if (!e?.status && (_missed += 1) >= GONE_AFTER) setGone(true);     // no answer at all (a refusal has a status)
+    }
     setTimeout(tick, 2000);
   };
   tick();
@@ -4133,6 +4165,7 @@ function buildMemoryRow(mem) {
   const fact = document.createElement('div');
   fact.className = 'memory-fact';
   fact.textContent = mem.fact || '(empty)';
+  if (mem.replaced) { row.classList.add('replaced'); fact.append(' (replaced)'); }
   row.appendChild(fact);
 
   const time = document.createElement('div');
@@ -4224,6 +4257,7 @@ function buildMemoryRow(mem) {
       ['Valence',    mem.valence || '(none)'],
       ['Session',    mem.session_id || '(none)'],
       ['Type',       mem.type || '(unknown)'],
+      ...(mem.replaced ? [['Status',   'Replaced by a newer fact. She only uses it when you ask about before. Save it again to bring it back.']] : []),
       ['User',       mem.user_id || '(unknown)'],
     ];
     for (const [k, v] of pairs) {

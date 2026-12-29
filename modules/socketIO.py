@@ -327,12 +327,12 @@ def _boot_block(sig):
             "detail": f"{getattr(sig, 'memory_count', 0)} memories",
         },
         "mic": {
-            "state":  _flag("mic_ready"),
-            "detail": "local whisper",
+            "state":  "skipped" if getattr(sig, "mic_off", "") else _flag("mic_ready"),
+            "detail": getattr(sig, "mic_off", "") or getattr(sig, "mic_detail", "") or "local whisper",
         },
         "tts": {
             "state":  _flag("tts_ready"),
-            "detail": "fish audio",
+            "detail": getattr(sig, "tts_detail", "") or "fish audio",
         },
         "vts": {
             "state":  vts_state,
@@ -650,6 +650,7 @@ class SocketIOServer:
         self.model_manager = model_manager
 
         self.user_db = UserDB()
+        self._socket_sessions = {}                     # open connection -> its sign-in (_close_signed_out)
         self.sio = socketio.AsyncServer(
             async_mode="aiohttp",
             cors_allowed_origins=_origin_allowed,
@@ -1212,11 +1213,24 @@ class SocketIOServer:
                                   secure=self._is_https(request))
         return response
 
+    async def _close_signed_out(self):
+        """A session that ended takes its open connections with it: they carry her voice and the chat."""
+        for sid, token in list(self._socket_sessions.items()):
+            if not self.user_db.session_exists(token):
+                self._socket_sessions.pop(sid, None)
+                try:
+                    await self.sio.disconnect(sid)
+                except Exception:
+                    pass
+
     async def _handle_logout(self, request):
+        if not self._origin_ok(request):               # another website can't sign you out
+            return _json_error(403, "Bad origin.")
         cookies = _parse_cookies(request.headers.get("Cookie", ""))
         token = cookies.get(_SESSION_COOKIE)
         if token:
             self.user_db.delete_session(token)
+            await self._close_signed_out()
         response = web.json_response({"ok": True})
         self._clear_session_cookies(response)
         return response
@@ -3353,6 +3367,7 @@ class SocketIOServer:
         ok, msg = self.user_db.delete_session_by_prefix(user["id"], prefix)
         if not ok:
             return _json_error(400, msg)
+        await self._close_signed_out()
         return web.json_response({"ok": True, "message": msg})
 
     async def _handle_settings_session_revoke_others(self, request):
@@ -3371,6 +3386,7 @@ class SocketIOServer:
 
         token = self._current_session_token(request)
         n = self.user_db.delete_other_sessions(user["id"], keep_token=token)
+        await self._close_signed_out()
         return web.json_response({
             "ok": True,
             "revoked": int(n),
@@ -4008,6 +4024,7 @@ class SocketIOServer:
             from modules.log_hub import emit as hub_emit
             hub_emit(signals, "web", f"{user['username']} connected{'' if is_local else ' (remote)'}")
             await sio.save_session(sid, {"user": user, "is_local": is_local})
+            self._socket_sessions[sid] = cookies.get(_SESSION_COOKIE)
             if is_local:
                 # Every page open on this PC: the mic switch and live subtitles. Unlike "cards" (the
                 # chat's room), being here doesn't count as an approver.
@@ -4153,6 +4170,7 @@ class SocketIOServer:
 
         @sio.event
         def disconnect(sid):
+            self._socket_sessions.pop(sid, None)
             self._tts_clients.discard(sid)
             if sid in self._card_sids:
                 self._card_sids.discard(sid)

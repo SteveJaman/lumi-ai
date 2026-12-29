@@ -59,6 +59,26 @@ def final_model() -> str:
     return wanted
 
 
+def mic_device(devices=None):
+    """The mic to listen on: LUMI_MIC_DEVICE (its number, or part of its name), else None: the system's default mic."""
+    wanted = os.environ.get("LUMI_MIC_DEVICE", "").strip()
+    if not wanted:
+        return None
+    if wanted.isdigit():
+        return int(wanted)
+    if devices is None:
+        try:
+            import pyaudio
+            audio = pyaudio.PyAudio()
+            try:
+                devices = [audio.get_device_info_by_index(i) for i in range(audio.get_device_count())]
+            finally:
+                audio.terminate()
+        except Exception:
+            return None
+    return next((d["index"] for d in devices if d.get("maxInputChannels") and wanted.lower() in d["name"].lower()), None)
+
+
 def duplex_rms(data):
     """RMS of a 16-bit mono mic chunk (a sample of it: this runs per chunk)."""
     import array as _array
@@ -342,7 +362,7 @@ class MicInput(Module):
             self._emit_stable_partial(text)
 
     def _emit_stable_partial(self, text):
-        hub_emit(self.signals, "mic", f"stable_partial: {text[:80]}")
+        hub_emit(self.signals, "mic", f"stable_partial: {len(text.split())} words")
         try:
             self.speculative.on_stable_partial(text)
         except Exception as e:
@@ -437,6 +457,7 @@ class MicInput(Module):
         self._last_partial = self._stable_sent = ""
         self._stop_sound = None
         continuing = self._turnhold().start(self._clock())
+        self._talk_from = time.monotonic()
         turn_log.log("utterance_start", self.signals, continuing=continuing,
                      speaking=bool(getattr(self.signals, 'AI_speaking', False)),
                      generating=bool(getattr(self.signals, 'AI_thinking', False)))
@@ -491,9 +512,11 @@ class MicInput(Module):
         speaking = getattr(self.signals, 'AI_speaking', False)
         tts = getattr(self.signals, 'tts_instance', None)
         if tts:
+            from modules import latency_probe
             if speaking or not getattr(self.signals, 'AI_thinking', False):
                 print(f"\n\033[93m[Mic Input] Interrupting — {why or 'you started talking'}\033[0m")
                 tts.interrupt(source="mic")
+                latency_probe.interrupted(self.__dict__.get("_talk_from") or time.monotonic())
             else:
                 tts.interrupt(source="mic, during generation")
                 print("\033[93m[Mic Input] barge-in during generation: cancelled\033[0m")
@@ -539,7 +562,7 @@ class MicInput(Module):
             if duplex.is_echo(text, recent):                      # first: her own voice can't hang up
                 turn_log.log("final", self.signals, text=text, outcome="echo")
                 print(f"\033[90m[Mic Input] ignored her own voice: {text[:60]}\033[0m")
-                hub_emit(self.signals, "mic", f"echo dropped: {text[:60]}")
+                hub_emit(self.signals, "mic", f"echo dropped: {len(text.split())} words")
                 return True
             if call_mode.hang_up_phrase(text, self.signals):      # in a call, "hang up" ends it
                 turn_log.log("final", self.signals, text=text, outcome="hang_up")
@@ -551,7 +574,7 @@ class MicInput(Module):
                          generating=bool(getattr(self.signals, 'AI_thinking', False)))
             if outcome == "drop":
                 print(f"\033[90m[Mic Input] '{text}' while she talks: she keeps going\033[0m")
-                hub_emit(self.signals, "mic", f"user backchannel, not a turn: {text[:40]}")
+                hub_emit(self.signals, "mic", f"user backchannel, not a turn: {len(text.split())} words")
                 return True
             if outcome == "interrupt" and not self._unarmed_speech(text):
                 self._fire_barge_in("you said something")
@@ -699,7 +722,7 @@ class MicInput(Module):
                 device="cpu",
                 compute_type="int8",
                 allowed_latency_limit=BACKLOG_CHUNKS,
-                input_device_index=1,  # Updated to Focusrite USB Audio index
+                input_device_index=mic_device(),
                 # Smart end of turn (SMART_TURN_ENABLED) changes this per utterance.
                 post_speech_silence_duration=(duplex.end_of_turn_silence("")
                                               if getattr(constants, "SMART_TURN_ENABLED", False) else 2.2),
@@ -731,6 +754,8 @@ class MicInput(Module):
             self.signals.mic_ready = True
 
         except Exception as e:
+            self.signals.mic_ready = False
+            self.signals.mic_detail = "it couldn't start"
             print(f"\033[91mMic Input Error: Failed to initialize microphone: {e}\033[0m")
             return
 

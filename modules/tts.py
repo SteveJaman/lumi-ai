@@ -19,6 +19,7 @@ from modules.speech_filter import strip_slurs
 from modules.duplex import PlaybackLevel
 from modules import voices
 from modules import heard
+from modules import latency_probe
 from modules import delivery as how_said
 
 # Load environment variables from .env file
@@ -209,6 +210,7 @@ class StreamingAudio:
                     with self.cond:
                         if self.first_byte_at is None:
                             self.first_byte_at = time.time()
+                            latency_probe.mark("tts_first_audio")
                         self.buf.extend(piece if self.shaper is None else self.shaper.feed(piece))
                         self.cond.notify_all()
         except Exception as e:
@@ -329,7 +331,10 @@ class TTS:
     def init_engine(self):
         """Validates API environment variables and marks TTS as ready."""
         try:
-            if not FISH_API_KEY or not voices.active_id():
+            if VOICE_ENGINE == "piper" and not FISH_API_KEY:     # Lite Mode's own voice needs no key
+                self.signals.tts_ready = True
+            elif not FISH_API_KEY or not voices.active_id():
+                self._no_voice("no Fish Audio key yet" if not FISH_API_KEY else "no voice picked yet")
                 print("\033[91mTTS Error: Missing FISH_API_KEY or "
                       "FISH_REFERENCE_ID in .env file!\033[0m")
             else:
@@ -345,7 +350,13 @@ class TTS:
                     print(f"\033[90mTTS: Fish Audio ready "
                           f"(single reference).\033[0m")
         except Exception as e:
+            self._no_voice("it couldn't start")
             print(f"\033[91mTTS Load Error: {e}\033[0m")
+
+    def _no_voice(self, why):
+        """Say so, or the wake-up screen waits for a voice that isn't coming."""
+        self.signals.tts_ready = False
+        self.signals.tts_detail = why
 
     def _reference_for(self, text: str) -> str:
         """Pick the reference_id best matching the text's language.
@@ -1090,6 +1101,7 @@ class TTS:
                 pass
 
     def audio_started(self):
+        latency_probe.heard()
         if not getattr(self.signals, "AI_speaking", False):
             from modules import turn_log
             turn_log.log("speech_start", self.signals)

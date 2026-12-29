@@ -1,5 +1,5 @@
-"""Latency diagnostics for voice commands: timestamps from the end of your speech to the verified
-action, one JSON line per command in data/tasks/latency.jsonl.
+"""Latency diagnostics for your turns: timestamps from the end of your speech to the verified action or
+her first sound, one JSON line per turn in data/tasks/latency.jsonl. Times only, never a word that was said.
 
 Stages (each is a monotonic time, stored as seconds after speech end):
   speech_end   the recorder stopped the utterance (its own silence endpoint has already passed)
@@ -9,6 +9,13 @@ Stages (each is a monotonic time, stored as seconds after speech end):
   tool_sent    the command was queued for the Firefox add-on
   tool_done    the add-on's result came back
   reply_done   the spoken/written outcome was recorded
+A turn the model answers goes on (follow()) to her first sound:
+  prompt_ready     routed, looked up, memories and notes gathered
+  first_token      the first text from the model
+  first_clause     the first piece of it went to the voice
+  tts_first_audio  the first sound data came back from the voice service
+  audible          it started playing
+A stop you caused is its own line, route "interrupt": `stopped` is how long after you started talking.
 
 LUMI_LATENCY=0 turns it off. LUMI_LATENCY_PATH overrides the file (tests).
 `python -m modules.latency_probe` prints median and p95 per stage from the file.
@@ -25,6 +32,8 @@ from typing import Dict, List, Optional
 _lock = threading.Lock()
 _cur: Optional[Dict] = None          # the utterance being timed (one at a time: a voice turn)
 _last_speech_end: Optional[float] = None
+_turn = 0                            # numbers the turns, so a line can be matched to what was running
+FOLLOW_S = 60.0                      # sound later than this isn't the answer to that turn any more
 
 
 def enabled() -> bool:
@@ -38,24 +47,72 @@ def path() -> str:
 
 def speech_end(now: Optional[float] = None) -> None:
     """The recorder stopped an utterance: a new voice command starts here."""
-    global _cur, _last_speech_end
+    global _cur, _last_speech_end, _turn
     if not enabled():
         return
+    _flush()
     t = time.monotonic() if now is None else now
     with _lock:
-        _cur = {"source": "voice", "t0": t, "marks": {}}
+        _turn += 1
+        _cur = {"source": "voice", "t0": t, "marks": {}, "turn": _turn}
         _last_speech_end = t
 
 
 def start_if_idle(source: str, now: Optional[float] = None) -> None:
     """Start timing a typed command, unless a voice command is already being timed."""
-    global _cur
+    global _cur, _turn
     if not enabled():
         return
+    if _cur is not None and _cur.get("route"):       # the last turn's answer never made a sound
+        _flush()
     t = time.monotonic() if now is None else now
     with _lock:
         if _cur is None:
-            _cur = {"source": source, "t0": t, "marks": {}}
+            _turn += 1
+            _cur = {"source": source, "t0": t, "marks": {}, "turn": _turn}
+
+
+def follow(route: str = "model") -> None:
+    """Not a direct command: the same turn goes on to her first sound (heard())."""
+    with _lock:
+        if _cur is not None:
+            _cur["route"] = route
+
+
+def heard(now: Optional[float] = None) -> None:
+    """Something of hers started playing: the end of a followed turn, unless it's far too late to be its answer."""
+    cur = _cur
+    if cur is None or not cur.get("route") or "first_clause" not in cur["marks"]:
+        return
+    t = time.monotonic() if now is None else now
+    if t - cur["t0"] <= FOLLOW_S:
+        mark("audible", t)
+    _flush()
+
+
+def interrupted(since: float, now: Optional[float] = None) -> None:
+    """You talked over her and she stopped: `since` is when you started."""
+    if not enabled():
+        return
+    t = time.monotonic() if now is None else now
+    _write({"ts": time.time(), "source": "voice", "route": "interrupt", "outcome": "ok",
+            "stages": {"stopped": round(max(0.0, t - since), 4)}})
+
+
+def _flush() -> None:
+    cur = _cur
+    if cur is not None and cur.get("route"):
+        finish(cur["route"], "ok" if "audible" in cur["marks"] else "no_sound")
+
+
+def _write(rec: Dict) -> None:
+    try:
+        p = path()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with _lock, open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    except OSError:
+        pass
 
 
 def mark(stage: str, now: Optional[float] = None) -> None:
@@ -80,14 +137,8 @@ def finish(route: str, outcome: str = "ok") -> Optional[Dict]:
         return None
     t0 = cur["t0"]
     rec = {"ts": time.time(), "source": cur["source"], "route": route, "outcome": outcome,
-           "stages": {k: round(v - t0, 4) for k, v in cur["marks"].items()}}
-    try:
-        p = path()
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with _lock, open(p, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec) + "\n")
-    except OSError:
-        pass
+           "turn": cur.get("turn", 0), "stages": {k: round(v - t0, 4) for k, v in cur["marks"].items()}}
+    _write(rec)
     return rec
 
 

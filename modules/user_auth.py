@@ -307,6 +307,12 @@ class UserDB:
                 "display_name": row["display_name"] or row["username"],
             }
 
+    def session_exists(self, token: str) -> bool:
+        """Is it still signed in? Unlike validate_session, asking doesn't keep it alive."""
+        with self._lock:
+            return self._conn.execute("SELECT 1 FROM sessions WHERE token = ? AND expires_at >= ?",
+                                      (token, time.time())).fetchone() is not None
+
     def delete_session(self, token: str):
         if not token:
             return

@@ -64,3 +64,32 @@ def test_switched_off_writes_nothing(probe_file, monkeypatch):
     lp.mark("route", now=1.1)
     assert lp.finish("direct_video") is None
     assert not probe_file.exists()
+
+
+def test_a_turn_the_model_answers_is_timed_to_her_first_sound(probe_file):
+    lp.speech_end(now=10.0)
+    lp.mark("stt_done", now=10.3)
+    lp.follow()
+    lp.heard(now=10.4)                       # the end of an earlier line: this turn has said nothing yet
+    for stage, at in (("prompt_ready", 10.5), ("first_token", 10.7), ("first_clause", 10.8), ("tts_first_audio", 11.0)):
+        lp.mark(stage, now=at)
+    lp.heard(now=11.1)
+    lp.heard(now=12.0)                       # her next sentence is not another turn
+    rows = [json.loads(x) for x in probe_file.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["stages"]["audible"] == 1.1 and rows[0]["outcome"] == "ok" and rows[0]["turn"]
+
+
+def test_an_answer_without_sound_is_closed_by_the_next_turn(probe_file):
+    lp.start_if_idle("typed", now=1.0)
+    lp.follow()
+    lp.mark("first_token", now=1.4)
+    lp.start_if_idle("typed", now=9.0)
+    lp.mark("route", now=9.1)
+    assert lp.finish("direct_video")["stages"] == {"route": 0.1}
+    first = json.loads(probe_file.read_text(encoding="utf-8").splitlines()[0])
+    assert first["outcome"] == "no_sound" and first["stages"] == {"first_token": 0.4}
+
+
+def test_a_stop_is_timed_from_when_you_started_talking(probe_file):
+    lp.interrupted(5.0, now=5.35)
+    assert json.loads(probe_file.read_text(encoding="utf-8"))["stages"] == {"stopped": 0.35}
