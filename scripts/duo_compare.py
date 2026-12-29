@@ -183,6 +183,8 @@ class Clock:
 
     def __init__(self) -> None:
         self.real, self.sleep_real, self.ahead, self.lock = time.time, time.sleep, 0.0, threading.Lock()
+        self.due = lambda: False        # is it time for the host's next line?
+        self.passed = lambda: None      # and what to do then
         self.wall = os.environ.get("LUMI_TEST_WALL") == "1"      # nothing is skipped: every pause and every spoken line takes its real time
 
     def skip(self, s: float) -> None:
@@ -200,6 +202,8 @@ class Clock:
         if threading.current_thread().name.startswith("duo") and not self.wall:
             with self.lock:
                 self.ahead += max(0.0, s)
+            if self.due():
+                self.passed()
             self.sleep_real(0)
         else:
             self.sleep_real(s)
@@ -299,6 +303,8 @@ def _talk(a) -> None:
 
     long, t0 = float(sc.get("minutes") or 0), clock.time()          # a long talk: things happen by the minute
     minute = lambda: (clock.time() - t0) / 60     # noqa: E731
+    if long:                                      # what you said an hour ago comes from the archive, as in the app (this copy has its own)
+        os.environ["LUMI_CHAT_ARCHIVE"] = "1"
     said_at, everything, limit_s = {}, [], float(sc.get("limit_s") or SCENARIO_LIMIT_S)
 
     def on_history(kind, start, msgs):
@@ -329,6 +335,8 @@ def _talk(a) -> None:
         if gate() and threading.current_thread().name.startswith("duo"):
             duo.stop()                                    # after this line; the talk itself stays open
     director.Scene.note = note
+    if long:                                      # they're listening in silence: it ends when you speak, not ten minutes later
+        clock.due, clock.passed = gate, duo.stop
 
     def next_move(*x, **k):
         m = real_move(*x, **k)
