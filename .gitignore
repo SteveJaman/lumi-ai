@@ -262,3 +262,6 @@ data/*.db-shm
 data/*.db-wal
 data/hotkeys.json
 data/*token*.txt
+
+# Future Sight local card data (never committed)
+data/master_duel/
