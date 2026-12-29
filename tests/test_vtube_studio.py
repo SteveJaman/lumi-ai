@@ -118,6 +118,8 @@ def test_avatar_keeps_eyes_open_between_blinks_during_long_idle(monkeypatch):
     monkeypatch.setattr(vm, "pose_from_snapshot", lambda *_: ("idle", False))
     v = make()
     run(v._establish())
+    from modules.vts_personality_animator import PersonalityAnimator
+    v._persona = PersonalityAnimator(mood=dict)       # about sleep: a mood another test left narrows her eyes by itself
     v._blink.value = lambda *args, **kwargs: 1.0
     start = time.time()
     v._last_interaction_time = start
