@@ -45,6 +45,17 @@ def test_empty_draft_not_accepted(monkeypatch):
     assert _claim(_run(""), monkeypatch) is None
 
 
+def test_a_draft_not_made_on_purpose_is_not_accepted_or_reported(monkeypatch, capsys):
+    monkeypatch.setattr(constants, "SPECULATIVE_TURN_ENABLED", True, raising=False)
+    monkeypatch.setattr(constants, "GAMING_MODE", False, raising=False)
+    t = sp.SpeculativeTurn(_Sig())
+    t.run = sp.SpeculativeRun("lux is being loud today", lambda: None)
+    t.run.run(None)
+    assert t.on_final("lux is being loud today") is None
+    assert t.claim("lux is being loud today") is None
+    assert "[Speculative]" not in capsys.readouterr().out
+
+
 def test_failed_or_unbuilt_not_accepted(monkeypatch):
     assert _claim(_run("hi there", error="boom"), monkeypatch) is None
     assert _claim(_run("hi there", built=False), monkeypatch) is None

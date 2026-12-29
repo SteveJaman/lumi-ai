@@ -98,6 +98,7 @@ class SpeculativeRun:
         self.done = threading.Event()
         self.finished = False          # the model finished on its own (not cancelled)
         self.truncated = False
+        self.declined = False          # no draft on purpose (Duo, not casual talk): nothing to accept or drop
         self.error: Optional[str] = None
         self.final: Optional[str] = None
         self.ratio: Optional[float] = None
@@ -114,7 +115,8 @@ class SpeculativeRun:
         try:
             # Built here, not on the mic thread: it asks the model router, which blocks.
             req = self.request = self._build()
-            if req is None or self.cancel.is_set():        # None: this one is answered the normal way
+            self.declined = req is None                    # None: this one is answered the normal way
+            if req is None or self.cancel.is_set():
                 return
             from modules import conversation
             if req.get("look"):
@@ -193,7 +195,7 @@ class SpeculativeTurn:
             return None
         with self._lock:
             run = self.run
-        if run is None:
+        if run is None or run.declined:
             return None
         ratio = similarity(run.partial, text)
         run.ratio = ratio
@@ -219,7 +221,7 @@ class SpeculativeTurn:
             return None
         with self._lock:
             run, self.run = self.run, None
-        if run is None:
+        if run is None or run.declined:
             return None
         if run.final is not None and normalize(run.final) == normalize(final_text):
             why = unusable(run)                   # not built yet, failed, empty or echoing the prompt:

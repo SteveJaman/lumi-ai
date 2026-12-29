@@ -24,7 +24,7 @@ YOURS_BACK = 15                # of your own messages: how long a closed subject
 MIN_WORDS = 6                  # "Good morning!" and "Yes, it is." may come back
 
 _TAG = re.compile(r"\[[^\]]*\]")
-_REPEAT_OK = re.compile(r"\b(?:again|repeat|one more time|come again|pardon|say that|(?:what|huh)[^.?!]{0,12}(?:did you|you) (?:just )?say|"
+_REPEAT_OK = re.compile(r"\b(?:again|repeat|one more time|come again|pardon|(?<!why did you )(?<!why would you )say that|(?:what|huh)[^.?!]{0,12}(?:did you|you) (?:just )?say|"
                         r"what was that|didn'?t (?:hear|catch))\b", re.I)
 # "forget about the cake", "stop talking about work", "enough about my sleep", "let's not fight over cake",
 # the words after it are the subject. "Other than the cake" keeps a closed one closed but closes nothing itself.
@@ -98,6 +98,12 @@ def _last_user(history) -> Tuple[str, List[str]]:
     return (mine[-1], mine[:-1]) if mine else ("", [])
 
 
+def _from_each_sentence(text: Any) -> List[List[str]]:
+    """The words of an earlier answer from the start of each of its sentences on: a line she said second is said too."""
+    parts = re.split(r"(?<=[.!?\u2026])\s+", str(text or ""))
+    return [words(" ".join(parts[i:])) for i in range(len(parts))]
+
+
 def stale(text: str, history: List[Dict[str, Any]], speaker: str = "") -> str:
     """Why the start of this reply can't stand: "repeat" (she already said it, to something else),
     "dropped" (you asked to leave it), or ""."""
@@ -107,7 +113,7 @@ def stale(text: str, history: List[Dict[str, Any]], speaker: str = "") -> str:
         for m in list(history or [])[-LOOK_BACK:]:
             if m.get("role") != "assistant" or (m.get("speaker") or "") != (speaker or ""):
                 continue
-            if words(m.get("content"))[:len(mine)] == mine:
+            if any(said[:len(mine)] == mine for said in _from_each_sentence(m.get("content"))):
                 return "repeat"
     subject = mentions(text, dropped(history))
     if subject and not mentions(now, [subject]):
@@ -122,9 +128,10 @@ def maybe_repeat(text: str, history: List[Dict[str, Any]], speaker: str = "") ->
     mine = words(text)
     if not 2 < len(mine) < MIN_WORDS or _REPEAT_OK.search(now) or words(now) in [words(b) for b in before]:
         return False
-    return any(len(said) > len(mine) and said[:len(mine)] == mine for said in
-               (words(m.get("content")) for m in list(history or [])[-LOOK_BACK:]
-                if m.get("role") == "assistant" and (m.get("speaker") or "") == (speaker or "")))
+    return any(len(said) > len(mine) and said[:len(mine)] == mine
+               for m in list(history or [])[-LOOK_BACK:]
+               if m.get("role") == "assistant" and (m.get("speaker") or "") == (speaker or "")
+               for said in _from_each_sentence(m.get("content")))
 
 
 _CLAIMS = re.compile(r"\b(?:you(?:'d| had| ate| got| went| were| wore| left| put| took| bought| made| parked| watched| played| drank| grabbed| "

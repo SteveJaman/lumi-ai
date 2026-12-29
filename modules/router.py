@@ -218,6 +218,23 @@ def to_work_out(prompt: str) -> bool:
     return bool(_WHO.search(p) and len(names) >= 3 and len(p.split()) >= 18)
 
 
+# Your own news ("I did make some update to the project"): the small classifier calls some of it RESEARCH, which searched
+# the web and held up her answer. Anything in it that asks for something leaves the classifier's answer alone.
+_OWN_NEWS = re.compile(
+    r"^(?:(?:so|oh|well|okay|ok|yeah|yes|hey|um+|uh+|and|but|actually|lumi)\b[\s,.!]*)*"
+    r"(?:i(?:'ve| have| just| finally| also| actually)? (?:did|made|was (?:thinking|working|going|trying)|decided|finished|added|fixed|"
+    r"updated|changed|tried|started|got|been)\b|i(?:'ve| have| just| finally)? (?:think|feel)\b|i'm (?:thinking|working|going|trying)\b)", re.I)
+_ASKS = re.compile(
+    r"\?|\b(?:what|who|whom|whose|why|how|which|where|when|wonder\w*|curious|know|question|tell me|look\w* (?:it |that |this )?up|"
+    r"search\w*|google|find(?:ing)? out|check|explain|news|latest)\b", re.I)
+
+
+def own_news(prompt: str) -> bool:
+    """A remark about what you did or are thinking of, with nothing in it to look up."""
+    p = " ".join(str(prompt or "").replace("\u2019", "'").split())
+    return bool(_OWN_NEWS.match(p)) and not _ASKS.search(p)
+
+
 def by_pattern(prompt: str) -> Optional[str]:
     p = " ".join(str(prompt or "").split())
     if not p or _CASUAL.search(p):
@@ -332,7 +349,10 @@ def classify_intent(prompt: str, *, timeout_s: Optional[float] = None) -> str:
     if found:
         return found
     t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
-    return _ask_in_time(prompt, t) or DEFAULT_CATEGORY
+    found = _ask_in_time(prompt, t)
+    if found == "RESEARCH" and own_news(prompt):
+        return "CASUAL"
+    return found or DEFAULT_CATEGORY
 
 
 def route(prompt: str, *, timeout_s: Optional[float] = None) -> Route:
@@ -342,6 +362,8 @@ def route(prompt: str, *, timeout_s: Optional[float] = None) -> Route:
         t = CLASSIFY_TIMEOUT_S if timeout_s is None else timeout_s
         found = _ask_in_time(prompt, t)
         source = "classifier" if found else "default"
+        if found == "RESEARCH" and own_news(prompt):
+            found = "CASUAL"
     category = found or DEFAULT_CATEGORY
     entry = roster().get(category) or DEFAULT_ROSTER[category]
     return Route(category, entry.model, entry.keep_alive, source)

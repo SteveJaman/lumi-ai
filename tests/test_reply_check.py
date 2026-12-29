@@ -68,6 +68,14 @@ def test_the_same_answer_to_something_else_is_stale():
     assert reply_check.stale(start, [u("Is it cake?"), a(CAKE), u("is it cake")]) == ""   # same question, same answer
 
 
+def test_a_line_she_said_second_and_is_asked_about_is_not_said_again():
+    line = "Lux is being loud, same as usual."
+    h = [u("hi"), a("Yeah, I hear you. " + line), u("Why did you say that?")]
+    assert reply_check.stale(line, h) == "repeat"
+    assert reply_check.maybe_repeat("Lux is being loud,", h)
+    assert reply_check.stale(line, h[:-1] + [u("say that again?")]) == ""
+
+
 def test_a_dropped_subject_in_the_draft_is_stale_unless_you_just_said_it():
     h = [u("forget about the cake"), a("Okay."), u("how was your day?")]
     assert reply_check.stale("Still thinking about that cake, honestly.", h) == "dropped"

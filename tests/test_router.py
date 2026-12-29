@@ -38,6 +38,24 @@ def ollama(monkeypatch):
     return calls, state
 
 
+@pytest.mark.parametrize("text", [
+    "I did make some update to the project, I wanted to test something.",
+    "So I was thinking maybe I should have individual thinking.",
+])
+def test_your_own_news_is_not_research(ollama, text):
+    ollama[1]["answer"] = "RESEARCH"
+    assert R.route(text).category == "CASUAL" == R.classify_intent(text)
+
+
+@pytest.mark.parametrize("text", [
+    "i was thinking about how vaccines work", "I have been wondering who invented the telephone",
+    "the boiling point of ethanol", "i need the population of france",
+])
+def test_an_ask_is_still_research(ollama, text):
+    ollama[1]["answer"] = "RESEARCH"
+    assert R.route(text).category == "RESEARCH"
+
+
 def test_a_model_that_isnt_loaded_is_loaded_once_and_not_waited_for(ollama, monkeypatch):
     """Giving up after 200 ms cancels Ollama's loading: before, every message waited and it never loaded."""
     from modules import resource_governor as gov
