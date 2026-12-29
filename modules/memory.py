@@ -42,6 +42,7 @@ from chromadb.config import Settings
 import chromadb
 
 from modules.rag import HybridIndex
+from modules import memory_facts
 from modules import persona_registry as _reg
 from modules import shared_memory_gate
 import requests
@@ -499,6 +500,17 @@ def _mark_chat_reflected(chat_id, history):
         pass
 
 
+MIN_NEW_MESSAGES = 10          # reflect after this many new messages...
+QUIET_S = 600.0                # ...or once the talk has been over this long, however short it was
+
+
+def _worth_reading(new, quiet_s: float) -> bool:
+    """Enough was said since the last reflection, or the talk is over and you told her something in it."""
+    if len(new) >= MIN_NEW_MESSAGES:
+        return True
+    return quiet_s >= QUIET_S and any(m.get("role") == "user" and len(_content_words(_tells(m.get("content")))) >= 2 for m in new)
+
+
 def _find_identity(items, obj):
     """Index of this exact object in the list (identity, not equality), or None."""
     for i in range(len(items) - 1, -1, -1):
@@ -529,16 +541,19 @@ class Memory(Module):
         # milestones.
         signals.memory = self
 
-        # Messages restored from chat_history.json at boot were already reflected on
-        # in the session they came from. Start after them, so a restart neither
-        # stores those memories again nor loads a model to do it.
+        # Start after the last message a session before this one reflected on (kept per chat, modules/chats.py). Without
+        # such a mark everything restored counts as read, so a restart doesn't store old memories again.
         self.processed_count = len(getattr(signals, "history", None) or [])
         # The last message reflected on: history gets capped and summarized, so an index alone
         # goes stale (at the cap the length stops growing and nothing ever looks new).
         _h = getattr(signals, "history", None) or []
         self._last_seen = _h[-1] if _h else None
-        self._chat_id = _open_chat(signals)[0]      # the chat processed_count belongs to
-        _mark_chat_reflected(self._chat_id, _h)
+        self._chat_id, _, seen = _open_chat(signals)      # the chat processed_count belongs to
+        if seen is None:
+            _mark_chat_reflected(self._chat_id, _h)
+        elif seen < self.processed_count:
+            self.processed_count = seen
+            self._last_seen = _h[seen - 1] if seen else None
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -767,8 +782,8 @@ class Memory(Module):
         out = []
         for i, d, m in zip(res.get("ids") or [], res.get("documents") or [], res.get("metadatas") or []):
             m = dict(m or {})
-            if types and m.get("type", EPISODIC_TYPE) not in types:
-                continue
+            if types and m.get("type", EPISODIC_TYPE) not in types or not memory_facts.current(m):
+                continue                                       # a replaced fact doesn't come back through the diary, and isn't pruned
             ts = m.get("timestamp") or ""
             if since_dt is not None:
                 try:
@@ -1040,12 +1055,12 @@ class Memory(Module):
             if idx is None:
                 raise RuntimeError("no index")
             hits = [{"text": h["text"], "meta": h["meta"] or {}, "distance": h["distance"], "source": persona}
-                    for h in idx.search(query, k=k, fetch=k, user_id=_current_user_id())]
+                    for h in idx.search(query, k=k * 3, fetch=k * 3, user_id=_current_user_id())]
         except Exception:
             hits = [{"text": d, "meta": m or {}, "distance": dist, "source": persona}
-                    for d, m, dist in self._query(own, query, k)]
-        hits = [h for h in self._owned(hits, persona)
-                if h["meta"].get("type") != DIARY_TYPE]      # her diary is for you to read, not to recall
+                    for d, m, dist in self._query(own, query, k * 3)]
+        hits = memory_facts.fitting([h for h in self._owned(hits, persona)
+                                     if h["meta"].get("type") != DIARY_TYPE], query, k)      # her diary is for you to read, not to recall
         shared = [{"text": d, "meta": m or {}, "distance": dist, "source": "shared"}
                   for d, m, dist in self._query(self.shared_collection, query, SHARED_PER_TURN)]
         return hits + shared
@@ -1060,7 +1075,7 @@ class Memory(Module):
         lines = []
         if hits:
             lines = [f"{name} remembers these relevant details:"]
-            lines += [f"- {_whose(h['text'])}{_age_of(h['meta'])}" for h in hits]
+            lines += [f"- {_whose(h['text'])}{_age_of(h['meta'])}{memory_facts.mark(h['meta'])}" for h in hits]
         if rel:
             lines.append(rel)
         lines.append("End of memory recall.")
@@ -1189,7 +1204,7 @@ class Memory(Module):
             scored.append((score, doc, meta))
 
         scored.sort(key=lambda x: x[0], reverse=True)
-        top = scored[:MEMORY_RECALL_COUNT]
+        top = memory_facts.fitting(scored, last_user or query, MEMORY_RECALL_COUNT, text=lambda s: s[1], meta=lambda s: s[2])
 
         if not top:
             self.prompt_injection.text = ""
@@ -1206,7 +1221,7 @@ class Memory(Module):
                 except Exception:
                     pass
 
-            lines.append(f"- {_whose(doc)}{age_hint}")
+            lines.append(f"- {_whose(doc)}{age_hint}{memory_facts.mark(meta)}")
 
         lines += [s for s in self._shared_lines(query) if s not in lines]
         lines.append("End of memory recall.")
@@ -1217,10 +1232,10 @@ class Memory(Module):
     # Reflection loop
     # ---------------------------------------------------------------
     async def run(self):
-        MIN_NEW_MESSAGES = 10          # reflect only after this many new turns
         MIN_GAP_BETWEEN_PASSES = 300   # at least 5 min between reflections
 
         last_pass_at = 0.0
+        grew = (None, 0, time.monotonic())             # (chat, its length, since when)
 
         while not self.signals.terminate:
             # One look at the history per pass: opening another chat swaps the list, also while the
@@ -1250,7 +1265,9 @@ class Memory(Module):
 
             unprocessed = history_len - self.processed_count
 
-            if unprocessed >= MIN_NEW_MESSAGES:
+            if grew[:2] != (chat_id, history_len):
+                grew = (chat_id, history_len, time.monotonic())
+            if unprocessed > 0 and _worth_reading(history[self.processed_count:], time.monotonic() - grew[2]):
                 # Don't reflect mid-turn.
                 if getattr(self.signals, 'new_message', False) or \
                    getattr(self.signals, 'AI_thinking', False):
@@ -1435,9 +1452,18 @@ class Memory(Module):
             if persona != "lumi":
                 metadata["persona"] = persona
 
+            new_id = str(uuid.uuid4())
+            try:                                               # she may know it already, or it changes something she knows
+                if memory_facts.settle(target, fact, user_id, new_id):
+                    self.version += 1
+                    self.API._index_changed()
+                    continue
+            except Exception as e:
+                print(f"MEMORY: couldn't compare with what she knows: {type(e).__name__}: {e}")
+
             try:
                 target.upsert(
-                    ids=[str(uuid.uuid4())],
+                    ids=[new_id],
                     documents=[fact],
                     metadatas=[metadata],
                 )
@@ -1564,6 +1590,8 @@ class Memory(Module):
             new_doc = document if document is not None else old_doc
             new_meta = dict(old_meta)
 
+            if document is not None:                           # you wrote it anew: it holds
+                new_meta["superseded_by"] = new_meta["valid_until"] = ""
             if importance is not None:
                 try:
                     imp = float(importance)
@@ -1609,6 +1637,7 @@ class Memory(Module):
                 "valence": meta.get("valence"),
                 "session_id": meta.get("session_id") or "",
                 "type": meta.get("type") or "short-term",
+                "replaced": not memory_facts.current(meta),
                 "user_id": meta.get("user_id") or "",
             }
 

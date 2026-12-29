@@ -257,7 +257,8 @@ def _swap(signals, target: str, keep_current: bool = True) -> None:
             _set(cur, who=_who_now())
     ch, was = get(target), get(cur)
     messages = s.channel_history(target)
-    _cursors.setdefault(target, _last_archived(messages))
+    if _cursor(target) is None:
+        _cursors[target] = _last_archived(messages)
     s.set_meta("chat_channel", target)
     _active = target                       # before the history: its listeners and the archive ask
     signals.history = messages
@@ -522,9 +523,22 @@ def install(signals) -> None:
         add(_on_history)
 
 
+def _cursor(cid: str) -> Optional[int]:
+    """The last message of this chat the memory reflection has read. Kept over a restart: what you said right before closing Lumi
+    used to count as read."""
+    if cid not in _cursors:
+        try:
+            kept = store().meta(f"reflected:{cid}")
+            if kept is not None:
+                _cursors[cid] = int(kept)
+        except Exception:
+            return None
+    return _cursors.get(cid)
+
+
 def reflected(history) -> Optional[int]:
     """How many of the open chat's messages the memory reflection has read; None when unknown."""
-    mark = _cursors.get(active())
+    mark = _cursor(active())
     if mark is None or (history and not _last_archived(history)):      # no archive: nothing to go by
         return None
     n = 0
@@ -543,7 +557,11 @@ def snapshot(signals) -> Tuple[str, list]:
 def mark_reflected(cid: str, history) -> None:
     last = _last_archived(history)
     if last:
-        _cursors[cid] = max(last, _cursors.get(cid, 0))
+        _cursors[cid] = max(last, _cursor(cid) or 0)
+        try:
+            store().set_meta(f"reflected:{cid}", _cursors[cid])
+        except Exception as e:
+            print(f"[Chats] couldn't keep how far memory has read: {type(e).__name__}")
 
 
 # ----------------------------------------------------------------------------------------------
