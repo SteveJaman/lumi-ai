@@ -379,6 +379,22 @@ _LOOK_PAST = re.compile(r"\b(?:you|i) (?:said|told|promised|swore|mentioned|made
 _HERSELF = re.compile(r"\b(?:the )?(?:choir|drift|primordial tapestry)\b|\b(?:are|aren'?t) you\b(?! (?:the one|sure|saying|telling|still going))|\bwho (?:made|created|built) you\b|"
                       r"\bbefore you (?:met|came|lived|got here|were here)\b|\bhow old are you\b", re.I)
 _MINE = re.compile(r"\b(?:i|my|mine|we|our|us)\b", re.I)
+# "me" only as the one being told: asking her to make something up, or about herself or the world. The whole message has to be
+# one of these shapes, so anything more in it ("... about us at the zoo", "... like the one I told you") is still looked up.
+_TOPIC = r"(?:(?:the )?(?:ocean|sea|sun|moon|sky|stars|planets|space|universe|weather)|(?-i:cats|dogs|birds|bees|fish|sharks|whales|frogs|ducks|penguins|octopuses|animals|robots|dinosaurs|pirates|dragons|volcanoes|magnets|computers))"
+_ONLY_TOLD = re.compile(
+    r"(?:(?:sam|lumi|lux): )?(?:(?:hey|ok|okay|so|and|now|lumi|lux|please)\b,? )*(?:(?:can|could|will|would) you (?:please )?)?"
+    r"(?:(?:tell|give|say|write|make up|invent)(?: (?:me|us))? (?:"
+    r"(?:(?:a|an|one|another|some|your (?:best|worst|favou?rite)) )(?:(?:really |very )?(?:good|bad|funny|fun|short|silly|random|cool|weird|dumb|scary|interesting|bedtime|dad) )*"
+    r"(?:joke|fact|riddle|story|poem|pun|haiku|limerick|tongue twister)s?(?: about " + _TOPIC + r")?"
+    r"|something (?:really )?(?:funny|fun|silly|random|cool|weird|interesting)(?: about " + _TOPIC + r")?"
+    r"|(?:something )?about (?:yourself|" + _TOPIC + r")"
+    r"|(?:what )?your favou?rite (?:colou?r|food|song|animal|season|book|movie|game|word|band|number)(?: is)?"
+    r"|what you think (?:of|about) " + _TOPIC +
+    r"|(?:why|how) (?:the (?:sky|sun|moon|sea|ocean) (?:is|shines|moves) ?\w*|" + _TOPIC + r" (?:work|purr|bark|fly|float|sleep|swim|sing|glow|erupt|migrate)))"
+    r"|(?:did|does|is|was|has) it (?:(?:rain|snow|storm)(?:ed|ing)?|(?:get )?(?:cold|hot|warm|dark|sunny|windy|cloudy|nice out))(?: (?:today|tonight|a lot|much))?"
+    r" (?:where you(?: are|'re| live)|on your end))"
+    r"(?: (?:today|tonight|now|then))?(?:,? (?:please|lumi|lux|lol|haha))*[.?! ]*", re.I)
 LOOK_UP = """You check the facts before {me} answers {host}. Don't answer {host}. {me} and {other} are sisters, two AIs on {host}'s computer.
 
 What {me} knows, oldest first:
@@ -434,6 +450,8 @@ def wants_look(asked: str, history: List[Dict[str, Any]], note: str = "") -> boo
         return not (reply_check.sisters_past(asked) and re.search(r"past you two share|between you and your sister", note))
     if _LOOK_PAST.search(asked):
         return True
+    if _ONLY_TOLD.fullmatch(asked):
+        return False
     asks = "?" in asked or re.match(r"(?:so |and |but |ok(?:ay)? |wait )*(?:who|what|when|where|which(?! (?:was|is|means|made|would|will|sucks?)\b)|how|why|did|do|does|was|were|is|are|can you tell|tell me)\b", asked, re.I)
     if not asks or reply_check.sisters_past(asked) or re.search(r"\bif you were (?:me|i)\b", asked, re.I):
         return False

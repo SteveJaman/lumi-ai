@@ -378,6 +378,35 @@ def test_what_gets_looked_up(asked, look):
     assert C.wants_look(asked, []) is look
 
 
+NOTHING_OF_YOURS = [                                          # "me" is only who gets told
+    "Tell me something funny.", "Did it rain where you are?", "Tell me a joke.", "can you tell me a joke?", "Lumi, tell me another joke",
+    "Could you tell me a short story?", "tell me a bedtime story please", "Tell me a riddle, Lux.", "say something random lol",
+    "tell me something interesting about octopuses", "Can you give me a fun fact about space?", "give me your best pun",
+    "write me a haiku about the moon", "Tell me about yourself.", "tell me about the ocean",
+    "tell me your favourite animal", "Can you tell me why cats purr?", "tell me how magnets work", "tell me why the sky is blue",
+    "Is it cold where you are?", "did it snow where you live?", "hey, tell me what you think about robots", "make up a silly poem",
+]
+MAYBE_YOURS = [
+    "What should I eat after that?", "tell me what I said about the trip", "tell me something about my sister",
+    "do you remember the joke I told you?", "tell me the story about us at the zoo", "tell me a joke like the one I told you",
+    "tell me something funny that happened to me", "Tell me a story about my dog.", "can you tell me when the party is?",
+    "tell me about the trip", "tell me how the interview went", "tell me the joke again", "tell me that story",
+    "tell me something about Dana", "Did it rain on my birthday?", "Did you like the movie?", "what did you say your favourite was?",
+    "Tell me about your day with me", "tell me something good about me", "did it rain where Dana is?", "where did I put my keys?",
+    "tell me a fun fact about where I grew up", "Do you like me?", "tell me why exams got moved", "tell me your favourite memory",
+]
+
+
+@pytest.mark.parametrize("asked", NOTHING_OF_YOURS)
+def test_nothing_of_yours_isnt_looked_up(asked):
+    assert C.wants_look(asked, []) is False
+
+
+@pytest.mark.parametrize("asked", MAYBE_YOURS)
+def test_what_may_be_yours_still_is(asked):
+    assert C.wants_look(asked, []) is True
+
+
 def test_the_look_up_decides_what_she_is_told():
     was = "OLD NOTE"
     note = C.looked("NEEDS: the colour of the helicopter that rescued Sam\nFOUND: nothing\nRESULT: MISSING", "Sam", "Lux", was)
