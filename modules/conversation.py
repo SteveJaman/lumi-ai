@@ -409,7 +409,7 @@ def _was_about_you(asked: str, history: List[Dict[str, Any]]) -> bool:
     for x in reversed(said):                                  # past earlier "another one"s, to what they follow
         if _ABOUT_YOU.search(_TO_ME.sub("", x)):
             return True
-        if not _ONLY_TOLD.fullmatch(x):
+        if not (_ONLY_TOLD.fullmatch(x) and re.search(r"\b(?:another|one more|something)\b", x, re.I)):
             return False
     return False
 
