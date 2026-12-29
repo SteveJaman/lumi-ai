@@ -1,7 +1,8 @@
 # Future Sight: visual recognition
 
 `modules/master_duel/perception/` turns pictures of the Master Duel window into observed values. Off
-by default, not wired to anything yet, and **never checked against the real game**.
+by default, run only by the Master Duel helper (`modules/master_duel_app.py`), and **never checked
+against the real game**.
 
 ## What it does and never does
 

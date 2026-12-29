@@ -1,7 +1,8 @@
 # Future Sight core: design and limits
 
 The core of `modules/master_duel/` (the files below) is pure standard library and never touches the
-game. No part calls a model or imports anything else from Lumi, and nothing uses it yet.
+game. No part calls a model or imports anything else from Lumi. `modules/master_duel_app.py` joins it
+to Lumi (see "In Lumi" below).
 `perception/` reads the game window's picture and needs Pillow and pywin32: see
 [VISUAL_RECOGNITION.md](VISUAL_RECOGNITION.md).
 
@@ -18,6 +19,13 @@ The one rule: a card acts only if it is marked verified and all of its rule data
 Otherwise it is "unsupported": not summoned, activated or used as material by a summon. It can still
 be a cost or target where the filter needs nothing unknown about it. Where the game allows more than
 is modelled, the code offers less.
+
+## In Lumi
+
+`modules/master_duel_app.py`: the "Master Duel helper" switch (Connections, the Master Duel page or the
+Island; off by default), a mode you state each run (replay or practice; live help is disabled), a worker
+that looks once a second only while both are set, your deck (`data/tasks/master_duel.json`) and hand,
+and `turn_note`, which `Prompter.gather_injections` adds only when your own message asks about a duel.
 
 ## Card data
 

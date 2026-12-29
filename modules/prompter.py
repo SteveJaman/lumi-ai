@@ -3512,6 +3512,14 @@ class Prompter:
                     injections.append(quick_math.image_block(found[:8]))
         except Exception:
             pass
+        # Master Duel facts, only when you ask about a duel (modules/master_duel_app.py).
+        try:
+            from modules import master_duel_app, shadow
+            duel = master_duel_app.turn_note(user_query, self.signals.history, shadow.active(), consume)
+            if duel:
+                injections.append(duel)
+        except Exception:
+            pass
         # Your profile (Profile dialog, modules/user_profile.py), while you let Lumi use it.
         try:
             from modules import user_profile

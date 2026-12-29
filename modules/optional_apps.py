@@ -1,5 +1,5 @@
 """The parts of Lumi not everyone uses: Steam, YouTube and Twitch on Home, Minecraft, karaoke,
-stream chat, Holodex and music making. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
+stream chat, Holodex, music making and the Master Duel helper. One switch each. Off hides its pages and cards in the web app and keeps its tools away from
 the agent; nothing is deleted, and turning it back on brings everything back.
 
 Until you choose, one that isn't set up on this PC is off. Your choices: data/tasks/optional_apps.json.
@@ -66,6 +66,8 @@ APPS: Tuple[App, ...] = (
         lambda: bool(os.getenv("HOLODEX_API_KEY"))),
     App("music", "Music making", "FL Studio, singing voices, and songs she writes or listens to.", _music,
         ("fl_studio_tools", "vocaloid_tools", "song_composer", "song_analyzer", "song_generator")),
+    App("master_duel", "Master Duel helper", "Looks over your Yu-Gi-Oh! replays and practice duels when you ask. It never touches the game.",
+        lambda: False),                     # always your own choice (modules/master_duel_app.py)
 )
 _BY_TOOL = {m: a.id for a in APPS for m in a.tool_modules}
 

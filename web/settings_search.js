@@ -97,6 +97,7 @@ export const INDEX = [
   ['Stream chat', 'integrations', 'viewers hide turn off', app],
   ['Holodex', 'integrations', 'vtubers hide turn off', app],
   ['Music making', 'integrations', 'fl studio songs hide turn off', app],
+  ['Master Duel helper', 'integrations', 'yugioh yu-gi-oh cards duel replay practice hide turn off', app],
   ['MCP servers', 'integrations', 'tools add server'],
 
   ['They may play by themselves', 'games', 'game room activities', game],

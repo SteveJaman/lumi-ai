@@ -297,6 +297,7 @@ const NAV = [
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   group: 'Activities' },
+  { id: 'masterduel',   label: 'Master Duel',  icon: 'gamepad',   hostOnly: true, desc: 'Replay and practice review for Yu-Gi-Oh! Master Duel.' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
   { id: 'watch',        label: 'Watch',        icon: 'watch',     hostOnly: true },
   { id: 'youtube',      label: 'YouTube',      icon: 'youtube',   hostOnly: true, app: 'videos' },
@@ -325,7 +326,7 @@ const PRIMARY_OWNS = {
   dashboard: ['dashboard', 'steam', 'watch', 'youtube', 'twitch', 'holodex'],
   chat:      ['chat', 'projects'],
   workspace: ['workspace', 'tasks', 'pipeline', 'browser', 'pc', 'memory', 'code'],
-  games:     ['games'],
+  games:     ['games', 'masterduel'],
   stage:     ['stage', 'personas', 'stream'],
   settings:  ['settings', 'models', 'integrations', 'hotkeys', 'instant'],
 };
@@ -1273,6 +1274,7 @@ function render() {
     case 'workspace':    return workspace.renderWorkspace(main);
     case 'pipeline':     return renderPipeline(main);
     case 'games':        return renderGames(main);
+    case 'masterduel':   return renderMasterDuelPage(main, { api, setTeardown: fn => { _pageTeardown = fn; }, changed: on => setApps({ ...(state.features?.apps || {}), master_duel: on }) });
     case 'memory':       return renderMemory(main);
     case 'personas':     return renderCharactersPage(main, characterTabs());
     case 'projects':     return chats.renderProjects(main);

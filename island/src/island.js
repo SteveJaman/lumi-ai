@@ -419,6 +419,7 @@
         req('shadow_get').then(shadowSync).catch(() => {});
         req('mic_get').then((r) => micSync(r)).catch(() => {});
         req('stage_get').then(stageSync).catch(() => {});
+        req('md_get').then(mdSync).catch(() => {});
         req('office_get').then((r) => { rooms = r.rooms || []; if (office) office.set(rooms); }).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
@@ -2285,6 +2286,17 @@
       stageSync(r);
       if (r.message) feed(r.message, 1, 'ok');
     } catch (err) { feed(`Streamer Mode: ${err.message}`, 1, 'error'); stageSync(); }
+  });
+  $('md-pick').addEventListener('change', async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await req('md_set', { choice: e.target.value }, 20000);
+      if (r.error) throw new Error(r.error);
+      mdSync(r);
+    } catch (err) {
+      feed(`Master Duel: ${err.message}`, 1, 'error');
+      req('md_get').then(mdSync).catch(() => {});
+    }
   });
   $('duo-seg').addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-mode]');
