@@ -34,6 +34,7 @@ from modules import room_manager as rm
 USED_PATH = os.path.join(DATA_ROOT, "tasks", "duo_topics.json")
 SISTERS = ("lumi", "shadow")
 TOPIC_LINES = (7, 13)          # a subject lasts about this many lines before someone moves on
+SETTLE_LINES = 4               # and at least this many before two short lines count as "it's been said"
 WORN_AT = 4                    # a word said this often lately is worn out
 WORN_WINDOW = 40               # ...in this many lines
 MEMORY_LINES = 160             # lines a new one is checked against for repeats
@@ -472,8 +473,8 @@ def settled(lines) -> bool:
 def spent(scene) -> bool:
     """Nothing left in it: `settled`, or both have reacted to the same moment on your side and neither line asks, argues or picks on the
     other. A third line about it is "finally, some real loot" again."""
-    if settled(scene.recent):
-        return True
+    if settled(scene.recent):                      # the old subject's last line and the new one's first are two short lines too
+        return (scene.topic_lines if scene.moved else scene.lines) >= SETTLE_LINES
     kinds, last = list(scene.kinds)[-2:], (list(scene.recent) or [("", "")])[-1]
     if len(kinds) < 2 or any(k != "react" for _, k in kinds) or kinds[0][0] == kinds[1][0] or last[0] not in SISTERS:
         return False

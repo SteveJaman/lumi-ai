@@ -457,6 +457,21 @@ def test_a_spent_subject_moves_on_or_leaves_you_the_floor(room, monkeypatch):
     assert any(director.next_move(s, room, "Sam") for _ in range(20))       # once, not for ever
 
 
+def test_a_new_subject_is_not_over_after_its_first_short_line(room):
+    """Two short lines without a question counted as "said", also when the second one had just opened the subject: they jumped every line."""
+    s = director.SCENE
+    s.reset()
+    for i in range(6):
+        s.note(("lumi", "shadow")[i % 2], "Printers need a minimum speed.")
+    s.note("lumi", "Mint is the colour of peace.", "topic", topic="mint")
+    s.topic_len = 99
+    ends = []
+    for i in range(4):
+        ends.append(director.spent(s))
+        s.note(("shadow", "lumi")[i % 2], "It smells like toothpaste.")
+    assert ends == [False, False, False, True]
+
+
 def test_nobody_wanders_off_while_your_story_is_going(room, monkeypatch):
     s = director.SCENE
     s.reset()
