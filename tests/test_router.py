@@ -38,7 +38,7 @@ def ollama(monkeypatch):
 
 
 def test_the_three_examples_reach_their_models(ollama):
-    assert R.route("Hello").model == "gemma4:12b-it-qat"
+    assert R.route("Hello").model == "gemma4:e4b-it-qat"
     assert R.route("Write a Python script").model == "qwen2.5-coder:7b"
     assert R.route("Prove the Riemann hypothesis").model == R.DEFAULT_ROSTER["REASONING"].model
     calls, _ = ollama
@@ -49,7 +49,7 @@ def test_the_classifier_decides_the_unclear_ones(ollama):
     calls, state = ollama
     state["answer"] = "RESEARCH"
     r = R.route("compare the economies of two countries for my essay")
-    assert (r.category, r.model, r.source) == ("RESEARCH", "gemma4:12b-it-qat", "classifier")
+    assert (r.category, r.model, r.source) == ("RESEARCH", "gemma4:e4b-it-qat", "classifier")
     body = calls[0]["body"]
     assert body["model"] == R.CLASSIFIER_MODEL and body["keep_alive"] == -1
     assert body["prompt"].startswith(R.SYSTEM_PROMPT) and body["think"] is False
@@ -125,9 +125,9 @@ def _prompter(monkeypatch, text):
 
 
 @pytest.mark.parametrize("category,model,keep_alive,think", [
-    ("CASUAL", "gemma4:12b-it-qat", "10m", False),
-    ("RESEARCH", "gemma4:12b-it-qat", "10m", False),
-    ("REASONING", "gemma4:12b-it-qat", "10m", True),
+    ("CASUAL", "gemma4:e4b-it-qat", "10m", False),
+    ("RESEARCH", "gemma4:e4b-it-qat", "10m", False),
+    ("REASONING", "gemma4:e4b-it-qat", "10m", True),
     ("CODE_LIGHT", "qwen2.5-coder:7b", "5m", False),
     ("CODE_HEAVY", "qwen2.5-coder:7b", "5m", False),        # local answer when Claude Code isn't used
 ])
@@ -204,7 +204,7 @@ def test_the_heartbeat_speaks_with_the_mouth_so_the_old_chat_model_never_loads(m
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "1")
-    assert h._model_for_decision() == ("gemma4:12b-it-qat", "10m")
+    assert h._model_for_decision() == ("gemma4:e4b-it-qat", "10m")
 
     monkeypatch.setenv("LUMI_MODEL_ROSTER", "0")                  # roster off: as before
     assert h._model_for_decision()[0] == h.decision_model
@@ -247,8 +247,9 @@ def test_the_small_model_always_gets_one_context_size(ollama, monkeypatch):
 
 def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
     from modules import resource_governor
-    lumi = R.roster()
-    assert lumi["REASONING_IN_GAME"].model == "qwen3:8b"                 # the line in LUMI.md
+    assert "REASONING_IN_GAME" not in R.roster()                         # LUMI.md's own model fits beside a game
+    lumi = {**R.roster(), **R.parse_roster("## Model Roster\n- Professor: big:14b — 10m\n- Professor in a game: qwen3:8b — 30s\n")}
+    monkeypatch.setattr(R, "roster", lambda path=None: dict(lumi))
     monkeypatch.setattr(R, "installed", lambda model: True)
     monkeypatch.setattr(R, "enabled", lambda: True)
     hard = R.Route("REASONING", lumi["REASONING"].model, "10m", "pattern")
@@ -264,8 +265,11 @@ def test_a_lighter_professor_answers_while_a_game_is_in_front(monkeypatch):
 def test_a_lighter_model_talks_only_when_the_game_leaves_no_room(monkeypatch):
     from types import SimpleNamespace
     from modules import resource_governor as rg
-    usual, light = R.roster()["DUO"], R.roster()["TALK_IN_GAME"]
-    assert light.model.startswith("gemma4:e4b") and usual.model.startswith("gemma4:12b")
+    assert "TALK_IN_GAME" not in R.roster()                              # LUMI.md's own talk model is the light one already
+    big = "gemma4:12b-it-qat — 10m"
+    lumi = {**R.roster(), **R.parse_roster(f"## Model Roster\n- Mouth: {big}\n- Researcher: {big}\n- Duo: {big}\n- Talk in a game: gemma4:e4b-it-qat — 3m\n")}
+    monkeypatch.setattr(R, "roster", lambda path=None: dict(lumi))
+    usual, light = lumi["DUO"], lumi["TALK_IN_GAME"]
     from modules import conversation
     assert conversation.plain(light.model)                               # the same short prompt
     box = SimpleNamespace(game=True, room=False, there=[])
@@ -307,3 +311,23 @@ def test_a_sum_or_a_riddle_is_worked_out(ask):
 @pytest.mark.parametrize("say", ['How are you doing on this fine Tuesday?', "I got two cats and three dogs, aren't they cute?", 'How many times do I have to tell you to stop?', 'What time is it?', 'I ate two burgers today, how bad is that?', "Who's your favourite of the three: Mario, Link or Kirby?", 'How long have you been awake?', "I've been playing for six hours lol", 'How much do you love me?', 'What are you two up to?', 'Do you remember when I told you about my trip?', 'When is Christmas?', "I only slept four hours, I'm so tired. What should I do?", "Which one's better, Zelda or Pokemon?", 'How old are you?', "What's the best game of 2024?", 'Lux, who would win in a fight, you or Lumi?', 'My sister turned twenty today! What should I get her?', 'How many episodes does Frieren have?', 'Can you two talk about one of your favourite songs?', 'I have three exams next week, how do I survive?', "What's the weather for the next 5 days?", 'Tell me a story about two dragons.', 'How far is the moon?', 'Did you see that? 3 kills in 10 seconds!'])
 def test_small_talk_with_a_number_in_it_is_not_worked_out(say):
     assert R.by_pattern(say) != "REASONING"
+
+
+def test_without_the_talk_model_the_bigger_one_then_the_old_ones_answer(monkeypatch):
+    monkeypatch.setattr(R, "enabled", lambda: True)
+    monkeypatch.setattr(R, "roster", lambda path=None: dict(R.DEFAULT_ROSTER))
+    have = {"gemma4:12b-it-qat", "qwen2.5:7b-instruct", "qwen3:8b", "qwen3:14b"}
+    monkeypatch.setattr(R, "installed", lambda model: model in have)
+    kinds = ("CASUAL", "RESEARCH", "REASONING", "DUO")
+    assert {R.roster_model(k).model for k in kinds} == {"gemma4:12b-it-qat"}      # an update never makes an install talk worse
+    have.remove("gemma4:12b-it-qat")
+    assert [R.roster_model(k).model for k in kinds] == ["qwen2.5:7b-instruct", "qwen2.5:7b-instruct", "qwen3:14b", "qwen3:8b"]
+    have.add("gemma4:e4b-it-qat")
+    assert {R.roster_model(k).model for k in kinds} == {"gemma4:e4b-it-qat"}
+
+
+def test_what_you_pay_and_a_missing_number_are_worked_out():
+    assert R.to_work_out("A shirt costs 80 dollars and is 15% off, then 10% tax. What do I pay in total?")
+    assert R.to_work_out("The average of 4 numbers is 12. Three of them are 10, 11 and 15. What is the fourth number?")
+    assert not R.to_work_out("what do I pay you two for?")
+    assert not R.to_work_out("what's the next one on the list?")

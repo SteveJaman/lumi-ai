@@ -6,11 +6,14 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 
 ## [Unreleased]
 
-### Added
-- In a game that leaves no room for the model Lumi and Lux talk with, a lighter one answers (`gemma4:e4b-it-qat`, if you have downloaded it;
-  `Talk in a game` in `LUMI.md`). The usual one is back when the game is closed ([performance.md](docs/performance.md)).
+### Changed
+- Lumi and Lux talk with a lighter model, `gemma4:e4b-it-qat`: 4.3 GB on the graphics card instead of 8, and a first word in 0.16 s instead of 0.5.
+  It is blunter than `gemma4:12b-it-qat`. Get it with `ollama pull gemma4:e4b-it-qat`; until then the 12B answers if you have it. How to keep the 12B:
+  [performance.md](docs/performance.md).
 
 ### Fixed
+- More sums are worked out before she answers ("what do I pay in total?", "what is the fourth number?").
+- "Asked about updates" and other notes about the chat itself are no longer saved as memories about you.
 - Lumi and Lux answered after half a minute or more while a full-screen game was open. Every switch between the game and another window
   unloaded the model they talk with and loaded it again. During a talk it now stays, and it is only split with the processor when it
   doesn't fit beside the game ([performance.md](docs/performance.md)).

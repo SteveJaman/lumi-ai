@@ -26,7 +26,7 @@ Neither the model alone nor the prompt alone fixed it: both were needed.
 |---|---|---|
 | Floor and timing | Who speaks next, silence, changing the subject, giving way to you. Rules only, no model call. It never writes or suggests her words | `modules/director.py`, `modules/duo.py` |
 | Each sister's own view | Her card, her memories, her mood about the other, and the talk as real turns: her lines are hers, everyone else's arrive with a name | `modules/conversation.py` |
-| One voice model | `gemma4:12b-it-qat` answers for either sister, one line at a time, from that sister's view only | LUMI.md `## Model Roster` |
+| One voice model | `gemma4:e4b-it-qat` answers for either sister, one line at a time, from that sister's view only | LUMI.md `## Model Roster` |
 | What's going on | Game, screen, music and other events with source, time and expiry | `modules/perception.py` |
 | Memory look-up | Checks what your message needs her to know against what she does know, before she answers | `conversation.look_up`; without a call: `conversation.recall_note`, `modules/provenance.py` |
 | Last check | Word-for-word repeats, copies, claims nobody made, subjects you dropped, cut-off lines | `duo._checked`, `modules/reply_check.py` |
@@ -121,7 +121,7 @@ in front of her. It takes about 4 seconds more. Weekdays of dates come from the 
 
 ## When the new model isn't there
 
-`router.STAND_IN` falls back to the 1.10.1 models (`qwen2.5:7b-instruct` for chat, `qwen3:8b` for Duo), and those keep the
+`router.STAND_IN` falls back to `gemma4:12b-it-qat` if that is installed, else to the 1.10.1 models (`qwen2.5:7b-instruct` for chat, `qwen3:8b` for Duo), and those keep the
 older prompt with its checks: `conversation.plain(model)` decides by model name. `LUMI_TALK_STYLE=classic` or `plain` forces
 one for every model. Changing the model on the Models page or in LUMI.md works as before.
 

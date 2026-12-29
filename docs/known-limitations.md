@@ -233,7 +233,8 @@ Everything else here is architectural.
 - Seed-VC is no longer maintained.
 - Duo talk runs on one local model for both sisters. They can still take a line for theirs that was meant for you, make the same
   point twice, answer beside the point or tease at the wrong moment; how often is in the
-  [evaluation](history/intelligence-evaluation-1.10.2.md). Without `gemma4:12b-it-qat` they talk as in 1.10.1, which is clearly worse
+  [evaluation](history/intelligence-evaluation-1.10.2.md). That was measured with `gemma4:12b-it-qat`;
+  `gemma4:e4b-it-qat`, which talks now, is quicker but blunter ([performance.md](performance.md)). Without either they talk as in 1.10.1, which is clearly worse
   ([conversation-evaluation.md](conversation-evaluation.md)). With VTube Studio using most of the GPU a line takes about 3 seconds
   to write, so quick back-and-forth depends on lines being prepared while the last one is spoken.
 - **No overlapping voices.** Lumi and Lux speak one at a time (`room_manager.TURN`); two

@@ -96,14 +96,12 @@ CODE_HEAVY, and each role below answers its category, kept loaded for its `keep_
 Format: `- role: model — keep_alive`. A role that's missing, or a model that isn't
 installed, falls back to Lumi's usual chat model. `LUMI_MODEL_ROSTER=0` turns this off.
 
-- Mouth: gemma4:12b-it-qat — 10m
-- Researcher: gemma4:12b-it-qat — 10m
-- Professor: gemma4:12b-it-qat — 10m
-- Professor in a game: qwen3:8b — 30s
-- Talk in a game: gemma4:e4b-it-qat — 3m
+- Mouth: gemma4:e4b-it-qat — 10m
+- Researcher: gemma4:e4b-it-qat — 10m
+- Professor: gemma4:e4b-it-qat — 10m
 - Coder: qwen2.5-coder:7b — 5m
 - Classifier: qwen2.5:1.5b-instruct — -1
-- Duo: gemma4:12b-it-qat — 10m
+- Duo: gemma4:e4b-it-qat — 10m
 
 CODE_HEAVY goes to Claude Code (with your approval); if you decline, the Coder answers.
 The Researcher's web notes are embedded with `nomic-embed-text` into the `web_rag`

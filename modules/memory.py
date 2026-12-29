@@ -317,6 +317,12 @@ _OUTSIDE_PATH_RE = re.compile(
 REFLECTION_IMPORTANCE_CAP = 0.7
 
 
+# What somebody did in the chat ("Inquiring about updates", "Find AI responses predictable") is nothing about them.
+_ONLY_THE_CHAT_RE = re.compile(
+    r"^(?:the user |user )?(?:is |was )?inquir(?:es|ed|ing)\b|\b(?:communication|conversational|texting) style\b|"
+    r"\b(?:the ai|ai) (?:responses?|answers?|can|is|was|characters?)\b", re.IGNORECASE)
+
+
 def _is_poisoned_fact(fact: str) -> str:
     """Return a reason string if the fact looks poisoned or unfit,
     empty string if it's clean."""
@@ -324,6 +330,8 @@ def _is_poisoned_fact(fact: str) -> str:
         return "too short"
     if len(fact) > 500:
         return "too long"
+    if _ONLY_THE_CHAT_RE.search(fact.strip()):
+        return "only about the chat"
 
     if _IMPERATIVE_RE.search(fact):
         return "contains imperative language"
@@ -397,6 +405,16 @@ def _not_said(said: str, user_lines) -> str:
         return "not in the user's own words"
     told = [flat(p) for p in re.findall(r"[^.!?\n]+", _tells(line))]
     return "" if want in flat(_tells(line)) or any(p and p in want for p in told) else "only a question the user asked"
+
+
+def _too_thin(fact: str, said: str) -> str:
+    """Two or three words of yours ("lol ok", "nothing, thinking") carry only a fact that uses one of them ("vegan btw"): the
+    light talk model makes "has a humorous disposition" out of a laugh."""
+    words = lambda t: re.findall(r"[^\W_]+", str(t or "").lower().replace("\u2019", "'").replace("'", ""))     # noqa: E731
+    yours = words(said)
+    if len(yours) > 3 or {"i", "im", "ive", "id", "my", "me", "mine", "we", "our"} & set(yours):
+        return ""
+    return "" if any(len(y) > 2 and w[:5] == y[:5] for y in yours for w in words(fact)) else "too little was said for it"
 
 
 _DID_FOR_YOU = re.compile(r"^(?:lumi|lux)\s+(?:named|chose|picked|promised)\b.*\b(?:the|user|user's|their)\b", re.I)
@@ -1375,7 +1393,7 @@ class Memory(Module):
 
             # Phase 9.8 — reject poisoned or unfit facts; v1.0.1 — and her own words
             reason = _is_poisoned_fact(fact)
-            self_reason = _not_said(obj["said"], user_lines) if user_lines and "said" in obj else ""
+            self_reason = (_not_said(obj["said"], user_lines) or _too_thin(fact, obj["said"])) if user_lines and "said" in obj else ""
             if not self_reason and not (user_lines and _asked_for(fact, obj.get("said"))):
                 self_reason = _self_echo(fact, own_lines, user_lines)
             if self_reason or reason == "subject is the assistant, not the user":

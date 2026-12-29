@@ -140,8 +140,8 @@ Cloud models are optional.
 You need Windows 10/11, macOS 13+ or Linux, and an NVIDIA card with 8 GB or more (11 GB is comfortable) or a cloud API key.
 
 1. Install Lumi with the line at the top of this page, or `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
-2. Install [Ollama](https://ollama.com) if the installer didn't, then get a model: `ollama pull qwen3:8b` for 8 GB. With 11 GB also
-   `ollama pull gemma4:12b-it-qat`: Lumi and Lux talk much better with it.
+2. Install [Ollama](https://ollama.com) if the installer didn't, then get two models: `ollama pull qwen3:8b`, and
+   `ollama pull gemma4:e4b-it-qat` for talking. Lumi and Lux talk much better with it.
 3. Start Lumi. `http://127.0.0.1:5000/` opens a setup wizard for your account and optional keys (voice, Spotify, Discord).
 4. Say hello.
 

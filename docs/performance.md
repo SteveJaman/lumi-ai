@@ -45,7 +45,7 @@ Resident memory counts pages shared between processes once per process, so the t
   limit, so a hard question could end in the middle of a thought and come back as "...". The limit is now for the
   answer only, and a model that still runs out is asked again without thinking.
 - **A lighter Professor in games** (`Professor in a game` in `LUMI.md`): `qwen3:14b` failed to load within 5 minutes
-  while a game held part of the card, so `qwen3:8b` answers there.
+  while a game held part of the card, so `qwen3:8b` answered there. Not set any more: the Professor is the talk model, which fits.
 - **The routing model's context is 6,144 tokens** (`modules/router.py`), not Ollama's default 16K. By the size of its
   cache that is about 0.3 GB of graphics memory (calculated, not measured).
 
@@ -60,12 +60,23 @@ both in Lumi:
   The 70% share below is now only for a game that leaves no room for the whole model, and for Gaming Mode. What all layers on the card cost
   the game in frames wasn't measured with this model; for an older one, see "Earlier measurements".
 
-**A lighter model when the game needs the card** (`Talk in a game` in `LUMI.md`). When all of `gemma4:12b-it-qat` doesn't fit beside the game,
-`gemma4:e4b-it-qat` talks instead. It stays for that talk, also while you look at another window; the 12B is back when the game is closed.
-What she remembers from a talk is still written by the 12B. Beside a program holding 5 GB of the card, short lines took 0.6 to 0.8 s
-(12B split with the processor: 2.2 to 2.7 s). The first line loads the model, about 10 s either way, and so does the first one after the game.
-Not tried in a real heavy game yet. It isn't used elsewhere because it talks worse: in 48 single replies compared blind the 12B won 25,
-the E4B 4 (19 ties), and it is curt when something hurts. Remove the line in `LUMI.md` to go without it.
+**A lighter model to talk with.** Lumi and Lux talk with `gemma4:e4b-it-qat` now, in and out of games; until v1.10.8 it was `gemma4:12b-it-qat`.
+Measured 28 December 2026:
+
+| | `gemma4:12b-it-qat` | `gemma4:e4b-it-qat` |
+|---|---|---|
+| On the card | 8.0 GB | 4.3 GB |
+| First word, no game | 0.50 s | 0.16 s |
+| 48 single replies compared blind | won 25 | won 4 (19 ties) |
+| 20 questions to work out, Master Duel open | 17 of 18, then two hung for 3 minutes: the card was full | 20 of 20, median 3.3 s, after the fixes below |
+| Memories from 10 made-up chats | 7 of 8 facts, nothing pointless | 6 of 8 facts, nothing pointless after the fixes. In 10 more chats 5 of 6, and once a dislike of a relative was taken for the user's |
+
+What it costs: it is blunter, and curt when something hurts. Two things were changed for it. Questions such as "what do I pay in total?" and "what is the
+fourth number?" are now worked out first (`router.to_work_out`; it guesses wrong when it isn't given the time), and notes made out of "lol ok"
+or about the chat itself are thrown away (`memory._too_thin`, `_ONLY_THE_CHAT_RE`). The 20 questions are few and helped find the first fix, so read that row
+as "about as good", not as a score. To go back, put the 12B in the four lines of `LUMI.md`'s Model Roster; a `Talk in a game: gemma4:e4b-it-qat — 3m` line then
+lets the E4B talk only in games that leave no room for the 12B. `qwen3.5:4b` and `qwen3.5:2b` were tried too and make up more in Duo (20% and 12% of
+lines, E4B 1%).
 
 **Reading in Duo.** Her memories, what she can see and finished subjects stood above the conversation, so a change there made the model read all
 of it again. In a replay of 11 lines after 66 messages, game open: 1,960 tokens and 3.4 s a line before, 322 tokens and 0.9 s now (without the

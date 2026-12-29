@@ -84,3 +84,23 @@ def test_a_name_you_asked_her_for_is_kept_though_only_she_said_it():
     assert not M._asked_for("Lux named the birdhouse The Red Fortress.", "I started building a birdhouse.")
     assert not M._asked_for("Lux thinks orange is loud.", said)
     assert not M._asked_for("Likes neon colors.", said)
+
+
+@pytest.mark.parametrize("fact", ["Inquiring about updates", "Inquires about preference for jazz.", "Find AI responses predictable",
+                                  "Has a lighthearted and casual communication style."])
+def test_what_you_did_in_the_chat_is_not_a_fact_about_you(fact):
+    assert M._is_poisoned_fact(fact) == "only about the chat"
+
+
+@pytest.mark.parametrize("fact", ["Allergic to walnuts", "Asking Theo to be best man", "Curious about astronomy", "Works on AI at a hospital",
+                                  "Responds badly to penicillin", "Studies communication at college"])
+def test_a_real_fact_with_such_a_word_is_kept(fact):
+    assert M._is_poisoned_fact(fact) == ""
+
+
+@pytest.mark.parametrize("said,fact,kept", [
+    ("lol ok", "Has a humorous disposition", False), ("nothing, thinking", "Currently in a state of thought", False), ("haha", "Enjoys jokes", False),
+    ("vegan btw", "Is vegan", True), ("two cats", "Has two cats", True), ("I'm vegetarian", "Does not eat meat", True),
+    ("the show is in march", "Has an exhibition coming up", True)])
+def test_a_laugh_shows_nothing_about_you(said, fact, kept):
+    assert (not M._too_thin(fact, said)) == kept

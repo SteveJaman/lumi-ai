@@ -121,7 +121,7 @@ def test_the_older_model_stands_in_until_the_new_one_is_there(monkeypatch):
     monkeypatch.setattr(R, "installed", lambda m: m in ("qwen3:8b", "qwen2.5:7b-instruct"))
     assert R.duo_model().model == "qwen3:8b" and R.mouth().model == "qwen2.5:7b-instruct"
     monkeypatch.setattr(R, "installed", lambda m: True)
-    assert R.duo_model().model == R.mouth().model == PLAIN
+    assert R.duo_model().model == R.mouth().model == "gemma4:e4b-it-qat"
     monkeypatch.setattr(R, "roster", lambda path=None: {**R.DEFAULT_ROSTER, "DUO": R.RosterEntry("my-own:7b", "5m")})
     monkeypatch.setattr(R, "installed", lambda m: m != "my-own:7b")
     assert R.duo_model() is None                                           # your own choice isn't swapped behind your back

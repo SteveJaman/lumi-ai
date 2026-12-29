@@ -32,7 +32,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from typing import Dict, NamedTuple, Optional
+from typing import Dict, NamedTuple, Optional, Tuple
 
 import requests
 
@@ -88,21 +88,23 @@ class Route(NamedTuple):
 # Used when LUMI.md has no ## Model Roster. One model answers everything but code: hard questions are worked out quietly
 # first (conversation.work_out) instead of loading a bigger one.
 DEFAULT_ROSTER: Dict[str, RosterEntry] = {
-    "CASUAL": RosterEntry("gemma4:12b-it-qat", "10m"),
-    "RESEARCH": RosterEntry("gemma4:12b-it-qat", "10m"),
-    "REASONING": RosterEntry("gemma4:12b-it-qat", "10m"),
+    "CASUAL": RosterEntry("gemma4:e4b-it-qat", "10m"),
+    "RESEARCH": RosterEntry("gemma4:e4b-it-qat", "10m"),
+    "REASONING": RosterEntry("gemma4:e4b-it-qat", "10m"),
     "CODE_LIGHT": RosterEntry("qwen2.5-coder:7b", "5m"),
     "CODE_HEAVY": RosterEntry(CLAUDE, "0"),
     # Lumi and Lux talking to each other: the same model as casual replies, so going from your answer to
     # their talk loads nothing (docs/history/intelligence-evaluation-1.10.2.md).
-    "DUO": RosterEntry("gemma4:12b-it-qat", "10m"),
+    "DUO": RosterEntry("gemma4:e4b-it-qat", "10m"),
 }
-# Until that model is downloaded (`ollama pull gemma4:12b-it-qat`), what answered before v1.10.2.
-STAND_IN: Dict[str, RosterEntry] = {
-    "CASUAL": RosterEntry("qwen2.5:7b-instruct", "10m"),
-    "RESEARCH": RosterEntry("qwen2.5:7b-instruct", "5m"),
-    "REASONING": RosterEntry("qwen3:14b", "5m"),
-    "DUO": RosterEntry("qwen3:8b", "10m"),
+# Until that model is downloaded (`ollama pull gemma4:e4b-it-qat`): the bigger one that talked before it, else what answered
+# before v1.10.2. The first one that's installed.
+_BEFORE = RosterEntry("gemma4:12b-it-qat", "10m")
+STAND_IN: Dict[str, Tuple[RosterEntry, ...]] = {
+    "CASUAL": (_BEFORE, RosterEntry("qwen2.5:7b-instruct", "10m")),
+    "RESEARCH": (_BEFORE, RosterEntry("qwen2.5:7b-instruct", "5m")),
+    "REASONING": (_BEFORE, RosterEntry("qwen3:14b", "5m")),
+    "DUO": (_BEFORE, RosterEntry("qwen3:8b", "10m")),
 }
 _ROLE_TO_CATEGORY = {"mouth": "CASUAL", "researcher": "RESEARCH", "professor": "REASONING",
                      "coder": "CODE_LIGHT", "code_heavy": "CODE_HEAVY", "classifier": "CLASSIFIER",
@@ -190,7 +192,9 @@ _AMOUNT = re.compile(
     r"\bwhat(?:'s| is| was| are| would be| will be)? (?:the |my |its |their |his |her )?(?:new |final |total |average |combined |remaining )*"
     r"(?:sum|product|remainder|angle|average|mean|median|total|area|volume|perimeter|price|cost|pace|speed|percentage|percent|difference|ratio|"
     r"distance|balance|age|number|interest|discount|radius|diameter|side(?: length)?)\b|\bwhat are they\b|"
-    r"\bwhat(?:'s| is) (?:-?\d[\d,.]*) (?:times|plus|minus|divided by|multiplied by|to the power)\b|\b(?:on )?(?:which|what) day (?:does|do|did|will|is|was)\b|\bwhen (?:was|is|will|did|do|does)\b", re.I)
+    r"\bwhat(?:'s| is) (?:-?\d[\d,.]*) (?:times|plus|minus|divided by|multiplied by|to the power)\b|\b(?:on )?(?:which|what) day (?:does|do|did|will|is|was)\b|\bwhen (?:was|is|will|did|do|does)\b|"
+    r"\bwhat (?:do|did|does|will|would|should) (?:i|we|you|they|he|she) (?:pay|owe|earn|save|get back)\b|"
+    r"\bwhat(?:'s| is) the (?:first|second|third|fourth|fifth|missing|other|next|last) (?:number|one)\b", re.I)
 _WORK = re.compile(
     r"\b(?:probability|(?:odds|chances?) (?:of|that)|remainder|factorial|square root|divisible|prime numbers?|least common|greatest common)\b|"
     r"\b0[bxo][0-9a-f]+\b|\b(?:binary|hexadecimal|hex|octal|roman numerals?)\b.{0,60}\b(?:in|to|into|as) (?:decimal|binary|hex\w*|octal|base|a number)\b|\bconvert\b.{0,40}\bbinary\b|"
@@ -341,9 +345,9 @@ def installed(model: str) -> bool:
 
 
 def _right_now(category: str, entry: Optional[RosterEntry]) -> Optional[RosterEntry]:
-    """The Professor hardly fits on an empty graphics card; with a game on it, loading can take minutes. While a
-    full-screen app is in front, LUMI.md's "Professor in a game" answers instead, if there is one. The model they talk with
-    stays, unless the game leaves no room for all of it: then "Talk in a game" does (faster, but curt: docs/performance.md)."""
+    """For a big model in LUMI.md's roster, two optional roles (neither is set for the usual one, which fits beside most
+    games): "Professor in a game" answers hard questions while a full-screen app is in front, and "Talk in a game" talks
+    when the game leaves no room for all of the talk model (docs/performance.md)."""
     from modules import resource_governor
     light = roster().get("REASONING_IN_GAME") if category == "REASONING" and resource_governor.mode() == "game" else None
     if light and installed(light.model):
@@ -351,9 +355,9 @@ def _right_now(category: str, entry: Optional[RosterEntry]) -> Optional[RosterEn
     talk = roster().get("TALK_IN_GAME") if category in ("CASUAL", "RESEARCH", "DUO") and entry and resource_governor.running() else None
     if talk and installed(talk.model) and resource_governor.needs_lighter(entry.model, talk.model):
         return talk
-    other = STAND_IN.get(category)
-    if entry and other and entry.model == DEFAULT_ROSTER[category].model and not installed(entry.model) and installed(other.model):
-        return other
+    others = STAND_IN.get(category, ())
+    if entry and others and entry.model == DEFAULT_ROSTER[category].model and not installed(entry.model):
+        return next((o for o in others if installed(o.model)), entry)
     return entry
 
 

@@ -7,18 +7,19 @@ its `## Model` tiers.
 
 | Category | Role | Model | keep_alive |
 |---|---|---|---|
-| CASUAL | Mouth | `gemma4:12b-it-qat`, thinking off (7.7 GB in VRAM). Until it's downloaded, `qwen2.5:7b-instruct` | 10m |
-| (Duo) | Duo | the same model, so going from your answer to their talk loads nothing. Until it's downloaded, `qwen3:8b` | 10m |
-| RESEARCH | Researcher | the same model. Until it's downloaded, `qwen2.5:7b-instruct` | 10m |
-| REASONING | Professor | the same model, which works the question out quietly first. Until it's downloaded, `qwen3:14b` with thinking on | 10m |
-| REASONING in a full-screen game | Professor in a game | `qwen3:8b` (fits beside a game; [performance.md](performance.md)) | 30s |
-| Talking in a game that leaves no room for the Mouth | Talk in a game | `gemma4:e4b-it-qat` (6.1 GB download, 4.3 GB on the card; [performance.md](performance.md)). Not downloaded: the Mouth, split with the processor | 3m |
+| CASUAL | Mouth | `gemma4:e4b-it-qat`, thinking off (4.3 GB in VRAM). Until it's downloaded, `gemma4:12b-it-qat` if you have it, else `qwen2.5:7b-instruct` | 10m |
+| (Duo) | Duo | the same model, so going from your answer to their talk loads nothing. Without either, `qwen3:8b` | 10m |
+| RESEARCH | Researcher | the same model. Without either, `qwen2.5:7b-instruct` | 10m |
+| REASONING | Professor | the same model, which works the question out quietly first. Without either, `qwen3:14b` with thinking on | 10m |
+| REASONING in a full-screen game | Professor in a game | not set: the Professor fits beside most games. Meant for a bigger one | |
+| Talking in a game that leaves no room for the Mouth | Talk in a game | not set, for the same reason. With a bigger Mouth, `- Talk in a game: gemma4:e4b-it-qat — 3m` | |
 | CODE_LIGHT | Coder | `qwen2.5-coder:7b` | 5m |
 | CODE_HEAVY | Claude Code | offered with your approval; if you decline, the Coder answers | |
 | (sorting) | Classifier | `qwen2.5:1.5b-instruct`, always loaded | -1 |
 
-`ollama pull gemma4:12b-it-qat` (7.2 GB download) switches the first four over; nothing else has to be set. It needs a card
-with about 10 GB or more: on a smaller one leave it out, and the older models answer. With it, chat and Duo use a much
+`ollama pull gemma4:e4b-it-qat` (6.1 GB download) switches the first four over; nothing else has to be set. For better talk and more
+waiting, put `gemma4:12b-it-qat` (7.2 GB download, a card with 10 GB or more) in those four lines of `LUMI.md` instead
+([what differs](performance.md)). With either, chat and Duo use a much
 shorter prompt ([intelligence-architecture.md](intelligence-architecture.md)).
 
 ## Sorting a message
@@ -93,11 +94,10 @@ only.
 
 ## VRAM (11 GB)
 
-The classifier (1 GB), the embedding model (0.3 GB) and `gemma4:12b-it-qat` (7.7 GB) stay loaded together: 10.4 of 11.3 GB in
-use with the desktop. Nothing is swapped between chat, research, Duo and hard questions. The Coder (4.7 GB) and the vision
-model push it out, and it takes a few seconds to come back.
+The classifier (1 GB), the embedding model (0.3 GB) and `gemma4:e4b-it-qat` (4.3 GB) stay loaded together, about 5.6 GB. Nothing is swapped between chat, research, Duo and hard questions. A bigger model, such as the agent's (6.6 GB), can
+push it out, and it takes a few seconds to come back.
 
-**Cap Ollama's snapshots.** For this model Ollama keeps up to 32 snapshots of each conversation, about 320 MB each, in
+**Cap Ollama's snapshots.** For `gemma4:12b-it-qat` (the E4B wasn't measured) Ollama keeps up to 32 snapshots of each conversation, about 320 MB each, in
 ordinary memory: 7 GB after an hour of testing. Set two Windows user environment variables and restart Ollama; the speed
 stayed the same and it used 2.7 GB:
 
