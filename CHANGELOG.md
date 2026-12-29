@@ -15,12 +15,13 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 - She answers sooner. Your sentence is written out while she waits to see whether you're done (0.60 s to 0.03 s after that wait), and her first words
   go to the voice after 0.26 s instead of 0.52 to 0.73 ([voice.md](docs/voice.md)).
 - With the lighter model, whoever you talk to one-to-one says more: a story when you ask for one, a real answer to a question, more than two words
-  to news. How Lumi and Lux talk with each other is unchanged.
+  to news.
 - Lumi and Lux talk with a lighter model, `gemma4:e4b-it-qat`: 4.3 GB on the graphics card instead of 8, and a first word in 0.16 s instead of 0.5.
   It is blunter than `gemma4:12b-it-qat`. Get it with `ollama pull gemma4:e4b-it-qat`; until then the 12B answers if you have it. How to keep the 12B:
   [performance.md](docs/performance.md).
 
 ### Fixed
+- When Lumi and Lux talked, a new subject could be dropped after one or two short lines. It now lasts at least four.
 - Closed by force, she left two speech helpers running with 275 MB each. They end with her now.
 - What a `!` command answers in the chat no longer picks up what other parts of her print meanwhile.
 - Every message waited 0.3 s for a Minecraft body that wasn't running, and 0.2 s more for the small sorting model when it wasn't loaded: giving up

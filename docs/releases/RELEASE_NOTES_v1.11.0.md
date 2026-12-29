@@ -14,7 +14,7 @@ Lumi answers sooner when you talk to her, keeps her facts about you up to date, 
 
 ## Talking
 - **Real answers in chat.** Ask for a story and you get one, and news about your day gets more than two words back.
-- **How Lumi and Lux talk with each other is unchanged.**
+- **Lumi and Lux stay on a subject.** A new one is no longer dropped after a line or two.
 
 ## When something goes wrong
 - **The app says when Lumi isn't answering.** It used to show "Lumi is here" with green lights after she had stopped.
