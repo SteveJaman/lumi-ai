@@ -104,8 +104,6 @@ AWAY = "{host} has just stepped away for a while and is coming back. It isn't go
 EVENT_SECOND = "{other} already reacted to that. Say your own thing about it, or answer her."
 QUICK = "This one is only a quick reaction: two to six words, the first thing that comes to mind."
 ONE = "One short, casual sentence this time, the way you'd say it out loud."
-FULLER = "This one gets a whole thought: one or two full sentences, with a reason, a detail or a picture in it."
-SHORT_LATELY = 9                    # ...and before she's asked for more: Gemma E4B left alone says 7 words a line, a quarter of them three or fewer
 LONG_LATELY = 14                    # words a line, on average, before she's asked for a short one (24 before: they talked like letters)
 
 
@@ -612,19 +610,12 @@ def wordy(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
     return len(last) >= 2 and sum(last) / len(last) > LONG_LATELY
 
 
-def clipped(lines: List[Dict[str, str]], names: tuple, n: int = 4) -> bool:
-    """Their last lines were scraps: left alone, each answers a scrap with a shorter one, and the talk goes nowhere."""
-    last = [len(x["text"].split()) for x in lines if x["by"] in names][-n:]
-    return len(last) >= 2 and sum(last) / len(last) < SHORT_LATELY
-
-
 def length_note(lines: List[Dict[str, str]], names: tuple, roll: Optional[float] = None) -> str:
     """How long this line is, when it isn't left to her: people mix a word or two with a sentence, and left alone every line
-    came out as two full sentences (17 words, only 2% under six) with Gemma 12B, and as scraps with E4B. So it follows how long
-    their last lines were. Never two quick ones in a row."""
+    came out as two full sentences (17 words, only 2% under six). Never two quick ones in a row.
+    E4B is short already, but asking the sisters for more was tried for 1.11 and lost: on 16 talks judged blind they made no more
+    sense and came back to an earlier point six times as often (docs/history/v1.11.0-ledger.md)."""
     r = random.random() if roll is None else roll
-    if clipped(lines, names):
-        return FULLER if r < 0.75 else ""
     last = next((len(x["text"].split()) for x in reversed(lines) if x["by"] in names), 99)
     if r < 0.25 and last > 6:
         return QUICK

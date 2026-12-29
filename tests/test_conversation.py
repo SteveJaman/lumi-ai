@@ -110,11 +110,9 @@ def test_length_notes_follow_how_long_they_have_been(sig):
     long = [{"by": "Lumi", "text": "word " * 40}, {"by": "Lux", "text": "word " * 40}]
     quick = [{"by": "Lumi", "text": "yes"}] * 3
     assert C.length_note(long, ("Lumi", "Lux"), roll=0.1) == C.QUICK
-    some = [{"by": "Lumi", "text": "word " * 16}, {"by": "Lux", "text": "yeah no"}]
-    assert C.length_note(some, ("Lumi", "Lux"), roll=0.1) == C.ONE                  # never two quick ones in a row
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.1) == C.ONE                 # never two quick ones in a row
     assert C.length_note(long, ("Lumi", "Lux"), roll=0.7) == C.ONE                  # they've been wordy
-    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.1) == C.FULLER              # scraps: one of them says something
-    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.9) == ""
+    assert C.length_note(quick, ("Lumi", "Lux"), roll=0.7) == ""
 
 
 @pytest.mark.parametrize("asked, kind", [

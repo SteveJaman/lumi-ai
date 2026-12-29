@@ -14,8 +14,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
 ### Changed
 - She answers sooner. Your sentence is written out while she waits to see whether you're done (0.60 s to 0.03 s after that wait), and her first words
   go to the voice after 0.26 s instead of 0.52 to 0.73 ([voice.md](docs/voice.md)).
-- With the lighter model they say more: a story when you ask for one, a real answer to a question, more than two words to news, and
-  fewer two-word lines between the sisters.
+- With the lighter model, whoever you talk to one-to-one says more: a story when you ask for one, a real answer to a question, more than two words
+  to news. How Lumi and Lux talk with each other is unchanged.
 - Lumi and Lux talk with a lighter model, `gemma4:e4b-it-qat`: 4.3 GB on the graphics card instead of 8, and a first word in 0.16 s instead of 0.5.
   It is blunter than `gemma4:12b-it-qat`. Get it with `ollama pull gemma4:e4b-it-qat`; until then the 12B answers if you have it. How to keep the 12B:
   [performance.md](docs/performance.md).
