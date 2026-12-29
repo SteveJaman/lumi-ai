@@ -26,7 +26,8 @@ is still a short wait.
   muted, in a game, or when another big model is in use. `LUMI_STAY_READY=0` turns it off.
 - **Nothing you say is thrown away.** The speech library drops sound when 3 s of it is waiting. One busy part of Lumi was enough
   to get there, because Python gave each part 5 ms at a time: measured, the queue reached 102 pieces with one busy part and 0 at
-  0.5 ms (`sys.setswitchinterval` in `main.py`). 19 s may wait now.
+  0.5 ms. It is 1 ms with Windows' fine timer since v1.10.8 (`modules/thread_timing.py`): 0.5 made waiting parts spin
+  ([performance.md](performance.md)). 19 s may wait now.
 - **Better hearing**: `base.en` when it's already here ([voice.md](voice.md)). A question ends your turn after 0.6 s; the other
   waits are unchanged, since shorter ones cut people off mid-thought.
 

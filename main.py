@@ -10,9 +10,10 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 # numpy and scipy each reserve ~30 MB per maths thread; nothing here does big matrix work (docs/performance.md).
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-# Every part of Lumi gets its turn within half a millisecond. At Python's 5 ms, one busy part was enough to keep the mic's
-# reader from keeping up, and it threw away what you said (docs/natural-talk.md).
-sys.setswitchinterval(0.0005)
+# Every part of Lumi gets its turn within a millisecond. At Python's 5 ms, one busy part was enough to keep the mic's
+# reader from keeping up, and it threw away what you said (docs/natural-talk.md). Below 1 ms, Windows' waiting threads spin.
+from modules import thread_timing as _thread_timing
+_thread_timing.install()
 
 # Vision clicks need per-monitor DPI awareness from the start: set it before any window exists.
 # Off unless LUMI_VISION_ACTOR=1 (environment or .env, which isn't loaded yet), so nothing else changes by default.

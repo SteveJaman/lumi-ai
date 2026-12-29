@@ -546,6 +546,8 @@ class Memory(Module):
             from modules import single_instance
             single_instance.hold_data_lock(os.path.join(os.path.dirname(_CHROMA_PATH), ".lumi.lock"))
 
+        from modules.rag import minilm
+        minilm.install()                                       # one light copy of Chroma's text model instead of one per search
         self.chroma_client = chromadb.PersistentClient(
             path=_CHROMA_PATH,
             settings=Settings(anonymized_telemetry=False),
@@ -1757,7 +1759,8 @@ class Memory(Module):
                                fingerprint, chunks):
             """Upsert every chunk for a file. Removes prior chunks from
             the same file/user first so re-indexing doesn't leave stale
-            data behind."""
+            data behind. False when the very same text is there already
+            (every start scans the whole folder)."""
             collection = self._get_library_collection()
             user_id = _current_user_id()
 
@@ -1766,6 +1769,10 @@ class Memory(Module):
                     where={"$and": [{"source": filename}, {"user_id": user_id}]}
                 )
                 old_ids = existing.get("ids") or []
+                have = {m.get("chunk_index"): d for d, m in zip(existing.get("documents") or [], existing.get("metadatas") or [])
+                        if (m or {}).get("fingerprint") == fingerprint}
+                if len(old_ids) == len(chunks) and [have.get(i) for i in range(len(chunks))] == list(chunks):
+                    return False
                 if old_ids:
                     collection.delete(ids=old_ids)
             except Exception:
@@ -1791,6 +1798,7 @@ class Memory(Module):
 
             collection.upsert(ids=ids, documents=docs, metadatas=metas)
             self._library_index().mark_dirty()
+            return True
 
         def search_library(self, query, top_k=3):
             """Hybrid search over the library. A list of {chunk, source, distance, space,

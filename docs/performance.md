@@ -60,6 +60,24 @@ both in Lumi:
   The 70% share below is now only for a game that leaves no room for the whole model, and for Gaming Mode. What all layers on the card cost
   the game in frames wasn't measured with this model; for an older one, see "Earlier measurements".
 
+**Freezes of 7 to 14 seconds.** The same evening Lumi's own program froze for seconds at a time and used three cores, with no model involved.
+Two causes:
+
+- **Waiting parts spun instead of sleeping.** `main.py` gave each part 0.5 ms turns so the mic is never late. Python on Windows rounds that wait down
+  to 0 ms, so whenever one call couldn't be interrupted, all of the roughly 50 other parts asked for their turn without pause and slowed that very
+  call down. Turns are 1 ms now, with Windows' fine timer (`modules/thread_timing.py`).
+- **Every memory search loaded Chroma's text model again** and ran it on 16 threads, padded to full length: about one second of processor time, several
+  times a turn. One copy on two threads now, with the same vectors (`modules/rag/minilm.py`, `LUMI_LIGHT_EMBED=0` off).
+
+| | Before | After |
+|---|---|---|
+| 45 parts, one with a 41 ms call that can't be interrupted | 11 cores, the call takes 1 to 2 s, mic up to 1.9 s late | 0.5 cores, 41 ms, mic at most 41 ms late |
+| The same with one busy part | mic at most 18 ms late | 6 ms |
+| 40 short memory searches | 37.7 s of processor time | 0.2 s |
+| A whole test copy of Lumi, both sisters searching memory twice a second | 5.2 to 6.7 cores, 635 ms a search | 0.2 cores, 48 ms |
+
+The copy ran without a mic, Discord or an open web page. Unchanged library files are also no longer read in again at every start.
+
 **A lighter model to talk with.** Lumi and Lux talk with `gemma4:e4b-it-qat` now, in and out of games; until v1.10.8 it was `gemma4:12b-it-qat`.
 Measured 28 December 2026:
 

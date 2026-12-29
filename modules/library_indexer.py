@@ -252,13 +252,16 @@ class LibraryIndexer(Module):
                 continue
 
             try:
-                mem.API.index_library_file(
+                fresh = mem.API.index_library_file(
                     filename=source,
                     file_path=path,
                     fingerprint=fp,
                     chunks=chunks,
                 )
                 self._known[path] = fp
+                if fresh is False:                 # indexed before this start, and not changed since
+                    skipped += 1
+                    continue
                 indexed += 1
                 hub_emit(
                     self.signals, "memory",

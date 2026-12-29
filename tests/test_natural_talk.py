@@ -1,5 +1,6 @@
 """Lumi and Lux without turns: lines that overlap, one talking over the other, a model that stays ready (docs/natural-talk.md)."""
 import os
+import sys
 import queue
 import threading
 import time
@@ -207,7 +208,15 @@ def test_a_short_last_sentence_is_not_cut(monkeypatch):
 # ── hearing and being ready ──
 def test_the_mic_keeps_up_next_to_a_busy_part_of_her():
     with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "main.py"), encoding="utf-8") as f:
-        assert "sys.setswitchinterval(0.0005)" in f.read()
+        text = f.read()
+    assert text.index("_thread_timing.install()") < text.index("from signals import") and "setswitchinterval(" not in text
+    was = sys.getswitchinterval()
+    try:
+        from modules import thread_timing
+        assert thread_timing.install()                          # Windows' fine timer is on: 1 ms is 1 ms
+        assert sys.getswitchinterval() == pytest.approx(0.001)  # under 1 ms every waiting thread spins on Windows
+    finally:
+        sys.setswitchinterval(was)
 
 
 @pytest.fixture

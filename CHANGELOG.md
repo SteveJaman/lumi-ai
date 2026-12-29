@@ -12,6 +12,8 @@ release notes; module and setting names are the ones in [CLAUDE.md](CLAUDE.md) a
   [performance.md](docs/performance.md).
 
 ### Fixed
+- Lumi no longer freezes for seconds or uses several processor cores while she waits. Her waiting parts spun instead of sleeping, and every memory
+  search loaded a text model again. Searching her memories is about 13 times faster ([performance.md](docs/performance.md)).
 - More sums are worked out before she answers ("what do I pay in total?", "what is the fourth number?").
 - "Asked about updates" and other notes about the chat itself are no longer saved as memories about you.
 - Lumi and Lux answered after half a minute or more while a full-screen game was open. Every switch between the game and another window
