@@ -134,7 +134,20 @@ def _child_imports(kind):
     return _import_recorder()
 
 
+def _end_with_parent():
+    """A Lumi that crashes or is closed by force can't stop her helpers: without this each one stayed, with 275 MB."""
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def wait():
+        parent.join()
+        os._exit(0)
+    threading.Thread(target=wait, name="lumi-parent-gone", daemon=True).start()
+
+
 def _child(kind, args):
+    _end_with_parent()
     getattr(_child_imports(kind).AudioToTextRecorder, kind)(*args)
 
 
