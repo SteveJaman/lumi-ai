@@ -21,7 +21,6 @@ import multiprocessing
 import os
 import sys
 import threading
-import time
 import types
 
 PROBE = "from modules import speech_workers as w; w._child_imports('_transcription_worker')"   # scripts/perf_bench.py
@@ -118,21 +117,7 @@ def _unused(name):
     return _module(name, Model=None, Halo=None)
 
 
-def _load_scipy(tries=4, wait_s=0.25):
-    """The recorder needs scipy, which writes a temporary file while it loads. Windows sometimes refuses that file for a
-    moment (a virus scanner has it, a busy PC), and she had no microphone for the whole session. A second try works."""
-    for left in reversed(range(tries)):
-        try:
-            return importlib.import_module("scipy.signal")
-        except OSError as e:
-            if not left:
-                raise
-            print(f"[speech] a temporary file was refused, trying again: {e}")
-            time.sleep(wait_s)
-
-
 def _import_recorder():
-    _load_scipy()
     t, mp = _torch_shim()
     with _standing_in(torch=t, torch__multiprocessing=mp, openwakeword=_unused("openwakeword"),
                       openwakeword__model=_unused("openwakeword.model"), pvporcupine=_unused("pvporcupine"), halo=_unused("halo")):
