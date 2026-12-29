@@ -1,7 +1,9 @@
 # Future Sight core: design and limits
 
-`modules/master_duel/` is pure standard library. It calls no model, imports nothing else from Lumi,
-and never touches the game. Nothing uses it yet.
+The core of `modules/master_duel/` (the files below) is pure standard library and never touches the
+game. No part calls a model or imports anything else from Lumi, and nothing uses it yet.
+`perception/` reads the game window's picture and needs Pillow and pywin32: see
+[VISUAL_RECOGNITION.md](VISUAL_RECOGNITION.md).
 
 | File | Job |
 |---|---|

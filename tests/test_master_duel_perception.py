@@ -1,0 +1,299 @@
+"""Future Sight perception. Every picture is drawn here and every card is made up."""
+
+import random
+import sys
+import time
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from modules.master_duel.perception import ocr, recognize, regions
+from modules.master_duel.perception.capture import WindowCapture
+from modules.master_duel.perception.reconcile import Reconciler
+from modules.master_duel.perception.watcher import Observation, Watcher
+from modules.master_duel.state import GameState
+
+windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+
+CARDS = {i: {"id": i, "name": n} for i, n in [
+    ("fox", "Lantern Fox of the Hollow"), ("owl", "Lantern Owl of the Hollow"),
+    ("king", "Clockwork Harbor King"), ("twin_a", "Same Name"), ("twin_b", "Same Name")]}
+
+
+def art(seed, size=(200, 200)):
+    rng = random.Random(seed)
+    small = Image.frombytes("RGB", (8, 8), bytes(rng.randrange(256) for _ in range(192)))
+    return small.resize(size, Image.Resampling.BILINEAR)
+
+
+def words(text, size=(400, 60)):
+    image = Image.new("RGB", size, (20, 20, 30))
+    font = ImageFont.load_default(size=36)
+    ImageDraw.Draw(image).text((12, 8), text, font=font, fill=(240, 240, 240))
+    return image
+
+
+def paste(frame, name, image, boxes=regions.DEFAULTS):
+    left, top, width, height = regions.picture(*frame.size)
+    x, y, w, h = boxes[name]
+    at = (left + round(x * width), top + round(y * height))
+    frame.paste(image.resize((round((x + w) * width) - round(x * width),
+                              round((y + h) * height) - round(y * height))), at)
+
+
+class Screen:
+    def __init__(self, size=(1280, 720)):
+        self.frame, self.grabs = Image.new("RGB", size, (10, 40, 20)), 0
+
+    def grab(self):
+        self.grabs += 1
+        return self.frame.copy()
+
+
+class FakeOcr:
+    """Answers by what the crop looks like."""
+    def __init__(self):
+        self.texts, self.reads, self.closed, self.broken = {}, 0, False, False
+
+    def show(self, screen, name, text, seed):
+        paste(screen.frame, name, art(seed, (120, 40)))
+        self.texts[recognize.change_hash(regions.crop(screen.frame, regions.DEFAULTS[name]))] = text
+
+    def read(self, image):
+        self.reads += 1
+        return None if self.broken else self.texts.get(recognize.change_hash(image), "")
+
+    def close(self):
+        self.closed = True
+
+
+def watcher(screen, reader, **extra):
+    extra.setdefault("prints", recognize.Fingerprints(None))
+    return Watcher(CARDS, enabled=True, capture=screen, ocr=reader, regions=dict(regions.DEFAULTS),
+                   **extra)
+
+
+def settle(w):
+    w.step()
+    return w.step()
+
+
+# ── regions ──
+
+@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (2560, 1080), (1280, 1024)])
+def test_regions_follow_the_resolution(size):
+    screen = Screen(size)
+    paste(screen.frame, "monster:0:2", Image.new("RGB", (10, 10), (250, 0, 0)))
+    piece = regions.crop(screen.frame, regions.DEFAULTS["monster:0:2"])
+    assert piece.getextrema()[0] == (250, 250)
+    _, _, width, height = regions.picture(*size)
+    assert abs(width / height - 16 / 9) < 0.01
+
+
+def test_region_override_is_checked(tmp_path):
+    path = tmp_path / "regions.json"
+    path.write_text('{"phase": [0.1, 0.2, 0.3, 0.1]}', encoding="utf-8")
+    assert regions.load(path)["phase"] == (0.1, 0.2, 0.3, 0.1)
+    path.write_text('{"phase": [0.9, 0.2, 0.3, 0.1]}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        regions.load(path)
+
+
+# ── text ──
+
+def test_names_match_only_when_one_card_fits():
+    index = recognize.NameIndex(CARDS)
+    assert index.match("clockwork harbor king") == ("king", 1.0)
+    card_id, score = index.match("C1ockwork Harbor Kinq")
+    assert card_id == "king" and 0.88 <= score < 1
+    assert index.match("Lantern Fox of the Hollow")[0] == "fox"
+    assert index.match("Lantern ??? of the Hollow") is None     # fox or owl
+    assert index.match("Same Name") is None
+    assert index.match("Harbor") is None
+    assert index.match("") is None
+
+
+def test_lp_and_phase_take_whole_readings_only():
+    assert [recognize.read_lp(t) for t in ("8000", "LP 4,100", "8OOO", "0")] == [8000, 4100, 8000, 0]
+    assert [recognize.read_lp(t) for t in ("", "80O0 x", "Turn 3", "1234567")] == [None] * 4
+    assert recognize.read_phase("Main Phase 1") == "main1"
+    assert recognize.read_phase("BP") == "battle"
+    assert recognize.read_phase("Main") is None
+
+
+# ── fingerprints ──
+
+def test_fingerprints_learn_persist_and_refuse_to_guess(tmp_path):
+    path = tmp_path / "prints.json"
+    prints = recognize.Fingerprints(path)
+    assert prints.match("v", art(1)) is None
+    assert prints.learn("v", art(1), "fox") and prints.learn("v", art(2), "owl")
+    assert not prints.learn("v", art(1), "king")                    # same picture, other card
+    assert not prints.learn("v", Image.new("RGB", (50, 50)), "king")
+    again = recognize.Fingerprints(path)
+    assert again.match("v", art(1, (90, 90)))[0] == "fox"           # another resolution
+    assert again.match("v", art(3)) is None
+    assert again.match("other view", art(1)) is None
+    again.forget()
+    assert recognize.Fingerprints(path).match("v", art(1)) is None
+
+
+# ── watcher ──
+
+def test_disabled_does_nothing():
+    screen, reader = Screen(), FakeOcr()
+    w = Watcher(CARDS, capture=screen, ocr=reader)
+    assert w.step() is None and not w.teach("monster:0:0")
+    assert (screen.grabs, reader.reads, w._names) == (0, 0, None)
+    assert Watcher(CARDS)._capture is None and not ocr.WindowsOcr().running
+
+
+def test_only_changed_and_still_regions_are_read():
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "lp:0", "8000", 10)
+    reader.show(screen, "phase", "M1", 11)
+    w = watcher(screen, reader)
+    assert w.step().lp == {}                                        # first look: not yet still
+    seen = w.step()
+    assert seen.lp == {0: 8000} and seen.phase == "main1"
+    reads = reader.reads
+    assert w.step().ms == {} and reader.reads == reads
+    reader.show(screen, "lp:0", "5100", 12)
+    assert w.step().lp == {}
+    assert w.step().lp == {0: 5100}
+    assert reader.reads == reads + 1
+    w.disable()
+    assert reader.closed and w.step() is None
+
+
+def test_a_failed_read_is_tried_again():
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "lp:1", "7000", 20)
+    w = watcher(screen, reader)
+    reader.broken = True
+    assert settle(w).lp == {}
+    reader.broken = False
+    assert w.step().lp == {1: 7000}
+
+
+def test_the_inspected_card_teaches_its_art():
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "detail_name", "Clockwork Harbor King", 30)
+    paste(screen.frame, "detail_art", art(31))
+    prints = recognize.Fingerprints(None)
+    w = watcher(screen, reader, prints=prints)
+    assert settle(w).inspected == ("king", 1.0)
+    reader.show(screen, "detail_name", "~~~", 32)                   # name unreadable, art known
+    assert settle(w).inspected[0] == "king"
+    paste(screen.frame, "detail_art", art(33))
+    reader.show(screen, "detail_name", "???", 34)
+    assert settle(w).inspected is None
+    assert [label for label, _, _ in prints.views["detail_art"]] == ["king"]
+
+
+def test_zones_are_known_only_after_being_taught():
+    screen, reader = Screen(), FakeOcr()
+    paste(screen.frame, "monster:0:0", art(40))
+    w = watcher(screen, reader)
+    assert settle(w).zones["monster:0:0"] is None
+    assert not w.teach("monster:0:0", "not a card")
+    assert w.teach("monster:0:0", "fox")
+    assert w.step().zones["monster:0:0"][0] == "fox"
+
+
+def test_no_window_gives_nothing():
+    class Gone:
+        def grab(self):
+            return None
+    assert watcher(Gone(), FakeOcr()).step() is None
+
+
+# ── reconciliation ──
+
+def test_reconcile_adds_only_what_was_recognised():
+    state = GameState()
+    r = Reconciler(state)
+    r.apply(Observation(zones={"monster:0:1": None, "spell:1:0": None}))
+    assert state.cards == {} and r.uncertain == {"monster:0:1", "spell:1:0"}
+    r.apply(Observation(zones={"monster:0:1": ("fox", 1.0), "spell:1:0": ("", 1.0)}))
+    card, = state.cards.values()
+    assert (card.card_id, card.zone, card.player, card.slot, card.confidence) == (
+        "fox", "monster", 0, 1, "seen")
+    assert r.uncertain == set()
+
+
+def test_reconcile_keeps_a_card_until_there_is_evidence():
+    state = GameState()
+    uid = state.add("fox", "monster", slot=1)
+    state.add("owl", "overlay", attached_to=uid)
+    r = Reconciler(state)
+    r.apply(Observation(zones={"monster:0:1": None}))
+    assert state.cards[uid].confidence == "inferred" and r.uncertain == {"monster:0:1"}
+    r.apply(Observation(zones={"monster:0:1": ("fox", 1.0)}))
+    assert state.cards[uid].confidence == "seen"
+    r.apply(Observation(zones={"monster:0:1": ("", 1.0)}))
+    assert state.cards == {}
+
+
+def test_reconcile_lp_phase_and_turn():
+    state = GameState()
+    r = Reconciler(state)
+    r.apply(Observation(phase="draw"))                              # first sight is no new turn
+    assert (state.turn, state.phase) == (1, "draw")
+    r.apply(Observation(phase="battle", lp={1: 5000}))
+    r.apply(Observation())
+    assert state.lp == [8000, 5000] and state.phase == "battle"
+    state.normal_summon_used = True
+    r.apply(Observation(phase="main1"))
+    assert (state.turn, state.phase, state.normal_summon_used) == (2, "main1", False)
+
+
+# ── the real Windows parts ──
+
+@windows
+def test_windows_ocr_reads_drawn_text_through_one_process():
+    reader = ocr.WindowsOcr()
+    try:
+        first = reader.read(words("Clockwork Harbor King"))
+        if first is None:
+            pytest.skip("this Windows has no OCR engine")
+        pid = reader._process.pid
+        assert recognize.NameIndex(CARDS).match(first)[0] == "king"
+        times = []
+        for text, lp in (("8000", 8000), ("4100", 4100), ("2350", 2350)):
+            start = time.perf_counter()
+            assert recognize.read_lp(reader.read(words(text, (160, 60)))) == lp
+            times.append((time.perf_counter() - start) * 1000)
+        assert reader._process.pid == pid
+        print(f"OCR ms per region: {', '.join(f'{t:.0f}' for t in times)}")
+    finally:
+        reader.close()
+    assert not reader.running
+
+
+@windows
+def test_capture_returns_only_the_named_window():
+    tkinter = pytest.importorskip("tkinter")
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError:
+        pytest.skip("no desktop")
+    try:
+        root.title("future-sight-test")
+        root.geometry("320x180")
+        root.configure(bg="#c80000")
+        root.update()
+        assert WindowCapture().title == "masterduel"
+        assert WindowCapture("future-sight-test", "UnityWndClass").grab() is None
+        window_class = __import__("win32gui").GetClassName(int(root.wm_frame(), 16))
+        image = None
+        for _ in range(20):
+            root.update()
+            image = WindowCapture("future-sight-test", window_class).grab()
+            if image and image.getpixel((image.width // 2, image.height // 2))[0] > 150:
+                break
+            time.sleep(0.05)
+        assert image is not None
+        assert image.getpixel((image.width // 2, image.height // 2)) == (200, 0, 0)
+    finally:
+        root.destroy()
