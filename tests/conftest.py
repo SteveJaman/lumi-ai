@@ -18,6 +18,23 @@ import modules.socketIO as sio_mod
 from modules.log_hub import LogHub
 from modules.user_auth import UserDB
 
+
+@pytest.fixture(autouse=True)
+def close_the_test_databases():
+    """A memory database (Chroma) keeps 19 threads and about 10 open files until its process ends. Lumi opens hers once; the
+    tests opened a hundred, and after 512 files something else failed: scipy, and with it whatever test loaded the recorder first."""
+    import sys
+    shared = sys.modules.get("chromadb.api.shared_system_client")
+    there = set(shared.SharedSystemClient._identifier_to_system) if shared else set()
+    yield
+    shared = sys.modules.get("chromadb.api.shared_system_client")
+    if shared is None:
+        return
+    systems = shared.SharedSystemClient._identifier_to_system
+    for name in set(systems) - there:
+        systems.pop(name).stop()
+        shared.SharedSystemClient._identifier_to_refcount.pop(name, None)
+
 # Chat turns in tests never search the web or fetch headlines (modules/live_knowledge.py);
 # tests of that module switch it back on themselves.
 os.environ.setdefault("LUMI_LIVE_LOOKUP", "0")

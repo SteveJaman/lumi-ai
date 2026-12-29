@@ -6,7 +6,6 @@ Lumi answers sooner when you talk to her, keeps her facts about you up to date, 
 ## Voice
 - **She answers sooner.** Your sentence is written out while she waits to see whether you're done, and two waits for things that weren't running are gone.
 - **Your microphone is found.** She uses your system's default microphone, and `LUMI_MIC_DEVICE` picks another one.
-- **She keeps her ears.** When Windows refused a temporary file for a moment, she could start without a microphone. Now she tries again.
 
 ## Memory
 - **Facts that change are replaced.** Tell her about a new home or a new job and she stops using the old one. The old fact is kept and marked.
