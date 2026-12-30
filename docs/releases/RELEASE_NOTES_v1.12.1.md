@@ -1,5 +1,5 @@
 # Lumi 1.12.1
-Not released yet
+December 30, 2026
 
 Future Sight is now a small companion for community combos and counters.
 
