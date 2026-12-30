@@ -21,7 +21,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
-  titles.append(el('h1', 'page-title', 'Master Duel'),
+  titles.append(el('h1', 'page-title', 'Yu-Gi-Oh! Master Duel'),
     el('div', 'page-sub', 'Replays and practice only: live competitive help is disabled. Lumi and Lux speak about a duel only when you ask.'));
   header.append(titles);
   const body = el('div', 'page-scroll fs-page');
@@ -125,10 +125,10 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
 export async function mountDuelEntry(root, { api }) {
   const state = el('p', 'fs-state', 'Checking…');
   const words = el('div', 'fs-words');
-  words.append(el('h2', '', 'Future Sight'),
+  words.append(el('h2', '', 'Yu-Gi-Oh! Master Duel'),
     el('p', '', 'Go over a Master Duel replay or practice duel with Lumi and Lux. They stay quiet until you ask.'),
     state);
-  const open = el('a', 'btn btn-primary', 'Open Future Sight');
+  const open = el('a', 'btn btn-primary', 'Open Master Duel');
   open.href = '#/masterduel';
   words.append(open);
   root.append(words);
