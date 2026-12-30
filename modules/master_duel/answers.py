@@ -7,7 +7,9 @@ import re
 from dataclasses import dataclass
 
 # Community advice is never called proven.
-_PROVEN = re.compile(r"(?<!not )\b(validated|verified|guaranteed|proven|always works)\b", re.I)
+_PROVEN = re.compile(r"(?<!not )(?<!never )(?<!not been )(?<!never been )\b(validated|verified|guaranteed|proven|always works)\b", re.I)
+# A section the model announced and then left empty ("Steps: [Steps omitted]").
+_HOLLOW = re.compile(r"\b(steps?|details?|sequence) (are |were |have been )?(omitted|not (included|provided|listed))\b", re.I)
 
 
 def plain(text: str) -> str:
@@ -40,7 +42,7 @@ class Answer:
         if self.kind == "notice":
             return False                        # nothing to check a rewording against
         said = plain(re.sub(r"\[[^\]]*\]", " ", reply or ""))
-        if not said or _PROVEN.search(said):
+        if not said or _PROVEN.search(said) or _HOLLOW.search(reply):
             return False
         at = []
         for ways in self.required:

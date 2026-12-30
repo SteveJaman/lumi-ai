@@ -306,7 +306,7 @@ def _combo_answer(guide: dict, query: str, steps: bool) -> tuple:
         return out, answers.facts(f"Steps of the community combo \"{combo['title']}\": {line[:900]}.", cards, deck), at
     if others:
         out.append(f"Other combos to offer: {'; '.join(others)}.")
-    out.append("Give the opening and final board first; offer the steps.")
+    out.append("Give the opening and final board first and offer the steps in one sentence. Write no steps list.")
     spoken = (f"A community combo for {deck}, \"{combo['title']}\": open {_opening(combo)}; "
               f"end on {_end(combo, 4)}. "
               + (f"There are others too: {'; '.join(others[:2])}. " if others else "") + "Ask me for the steps.")

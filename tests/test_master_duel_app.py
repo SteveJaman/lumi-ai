@@ -270,3 +270,12 @@ def test_a_full_question_answering_which_one_keeps_its_own_kind(site):
     M._talk.pending = (["Artmage"], "counter", M.time.time(), "Where should I interrupt it?")
     combo = turn("Show me the Artmage combo.")
     assert "Combo \"" in combo and "Counter cards" not in combo
+
+
+def test_never_proven_is_kept_and_an_empty_steps_list_is_not():
+    from modules.master_duel import answers
+    said = answers.facts("Open Elzette.", ["Elzette"])
+    assert said.ok("Players open Elzette. It is never proven.")
+    assert said.ok("Players open Elzette; it has not been verified.")
+    assert not said.ok("This proven line opens Elzette.")
+    assert not said.ok("Open Elzette.\nSteps:\n1. [Steps omitted]")
