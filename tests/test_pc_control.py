@@ -1,4 +1,5 @@
 """PC control (modules/pc_control.py) with a pretend desktop and a pretend AI: nothing real is touched."""
+import threading
 import json
 import os
 import re
@@ -567,7 +568,9 @@ def test_letters_are_typed_as_real_keys_not_all_at_once(monkeypatch):
     monkeypatch.setattr(d, "mark", lambda: None)
     monkeypatch.setattr(d, "_focused_field", lambda: None)
     monkeypatch.setattr(d, "_real_key", lambda ch: {"a": (0x41, False), "A": (0x41, True)}.get(ch, (0, False)))
-    monkeypatch.setattr(pc.time, "sleep", gaps.append)
+    me, real_sleep = threading.current_thread(), pc.time.sleep
+    monkeypatch.setattr(pc.time, "sleep",              # other tests leave threads that sleep too
+                        lambda s: gaps.append(s) if threading.current_thread() is me else real_sleep(s))
     assert d.type("aA\u2744", lambda: True) == 3
     assert sent[0] == [(0x41, 0), (0x41, 2)]
     assert sent[1] == [(0x10, 0), (0x41, 0), (0x41, 2), (0x10, 2)]
