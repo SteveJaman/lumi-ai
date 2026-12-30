@@ -204,7 +204,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     if (!guide) return;
     for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
     title.textContent = guide.name;
-    age.textContent = 'Saved guide ' + guide.age + ' · ' + state.source + ' · player submissions, not verified';
+    age.textContent = 'Saved guide ' + guide.age + ' · ' + state.source;
     const combos = guide.combos || [];
     content.replaceChildren(...(tab === 'counters' ? counterViews(guide)
       : combos.length ? combos.map((c, i) => comboView(c, i === 0)) : [note('No combos are submitted for this deck.')]));
