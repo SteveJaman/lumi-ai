@@ -689,3 +689,15 @@ def test_a_trap_with_nothing_to_hit_says_so(monkeypatch):
     monkeypatch.setattr(M.analysis, "against", lambda *a, **k: None)
     assert "nothing to respond to" in note("what if they Veiler me?")
     assert M.verified("what if they Veiler me?").kind == "trap"
+
+
+def test_a_trap_that_cant_answer_the_named_card_says_so_first():
+    from modules.master_duel import answers
+    names = ["Maliss <P> Dormouse", "Maliss <P> White Rabbit"]
+    answer = answers.negate("activate Draw", ["activate Maliss <P> White Rabbit"], names, False,
+                            "Ash Blossom", "Maliss <P> Dormouse")
+    assert answer.fallback.startswith("Ash Blossom can't stop Maliss Dormouse")
+    good = "Ash can't touch Dormouse. If they use it on the draw, activate White Rabbit."
+    assert answer.choose(good) == good
+    for bad in ('If they negate "activate Draw", activate White Rabbit.', "Ash stops Dormouse, so use White Rabbit."):
+        assert answer.choose(bad) == answer.fallback

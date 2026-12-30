@@ -738,10 +738,14 @@ def _trapped(query: str, lux: bool):
     if not used:
         return (f"They ask about {spoken}. It has nothing to respond to on this line. Say that.",
                 answers.no_window(spoken, lux))
-    return (f"They ask about {spoken}. Worked out with it used after \"{used['after']}\": "
+    missed = ""
+    if name and name not in answers.plain(used["after"]):
+        missed = next(n for n in _card_names() if answers.plain(n) == name)
+    return (f"They ask about {spoken}. " + (f"It can't stop {answers.say(missed)}: say that first. " if missed else "")
+            + f"Worked out with it used after \"{used['after']}\": "
             + ("there is another line: " + "; then ".join(used["line"]) if used["line"]
                else "no other line was found, so the line stops there") + ". Say exactly that.",
-            answers.negate(used["after"], used["line"] or None, _card_names(), lux))
+            answers.negate(used["after"], used["line"] or None, _card_names(), lux, spoken, missed))
 
 
 def analyse() -> Dict[str, Any]:

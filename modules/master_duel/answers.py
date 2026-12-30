@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+_CANNOT = re.compile(r"\b(can't|cannot|can not|won't|doesn't|does not|not)\b", re.I)
 _UNSURE = re.compile(r"\b(incomplete|missing|unverified|not read|wasn't read|assumed)\b", re.I)
 _STOPS = re.compile(r"\b(stops?|ends?|dead|over|no (other )?(line|route|way|recovery))\b", re.I)
 _GOES_ON = re.compile(r"(n't|\bnot) (stop|end|over|dead)|\b(still|instead|keep going|you can)\b", re.I)
@@ -39,6 +40,7 @@ class Answer:
     forbidden: tuple = ()   # names that would be a different fact
     stops: bool = False     # negate: there is no other route
     summons: tuple = ()     # "normal", "link"...
+    misses: bool = False    # the trap they named can't answer the card they named: the reply says so
 
     def ok(self, reply: str) -> bool:
         said = plain(re.sub(r"\[[^\]]*\]", " ", reply or ""))
@@ -46,6 +48,8 @@ class Answer:
                 or any(plain(n) in said for n in self.forbidden):
             return False
         first = re.split(r"(?<=[.!?])\s", said, maxsplit=1)[0]
+        if self.misses and not _CANNOT.search(first):
+            return False
         if any(kind not in said for kind in self.summons):
             return False
         at = [said.index(plain(n)) for n in self.required]
@@ -81,17 +85,27 @@ def line(steps, names, lux=False, unsure=False) -> Answer:
     return Answer("line", text, used, _others(names, used), summons=_summons(steps))
 
 
-def negate(step_text, other, names, lux=False) -> Answer:
+def negate(step_text, other, names, lux=False, trap="", missed="") -> Answer:
+    """What happens when `step_text` is stopped. `trap`: the hand trap they named. `missed`: the card
+    they named for it, when it can't answer that card."""
     hit = _named(names, [step_text])
     where = f"\"{say(step_text)}\""
+    carried = ("Ash" if trap.startswith("Ash") else trap,) if trap else ()
+    if missed:
+        carried += (missed,)
+        start = f"{trap} can't stop {say(missed)}, but it can hit {where}. If it does, "
+    else:
+        start = f"If they use {trap} on {where}, " if trap else f"If they negate {where}, "
     if other:
-        used = _named(names, other)
-        text = (f"If they negate {where}, don't stop. "
-                + ("Switch to this: " if lux else "You can still go: ") + "; then ".join(say(s) for s in other) + ".")
-        return Answer("negate", text, used, _others(names, used + hit), summons=_summons(other))
-    text = (f"If they negate {where}, you're done: the line stops there." if lux else
-            f"If they negate {where}, the line stops there. I found no other route.")
-    return Answer("negate", text, (), _others(names, hit), stops=True)
+        route = _named(names, other)
+        text = (start + "don't stop. " + ("Switch to this: " if lux else "You can still go: ")
+                + "; then ".join(say(s) for s in other) + ".")
+        used = carried + tuple(n for n in route if plain(n) != plain(missed))
+        return Answer("negate", text, used, _others(names, route + hit + carried), summons=_summons(other),
+                      misses=bool(missed))
+    text = (start + "you're done: the line stops there." if lux else
+            start + "the line stops there. I found no other route.")
+    return Answer("negate", text, carried, _others(names, hit + carried), stops=True, misses=bool(missed))
 
 
 def no_window(trap, lux=False) -> Answer:
