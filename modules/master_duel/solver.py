@@ -47,7 +47,38 @@ def _cut_short(actions: list) -> bool:
     return max(sizes.values(), default=0) >= rules.MAX_CHOICES
 
 
-def _children(cards, s: GameState, actions: list):
+def _effects(cards, s: GameState, known: dict):
+    """The effect actions of rules.legal_actions when nothing mandatory waits, one effect at a time.
+
+    Checking a card's rule data is slow and it does not change during a search: known holds the answers."""
+    for c in s.cards.values():
+        if c.player != 0 or c.zone in ("extra", "overlay"):
+            continue
+        ok = known.get(c.card_id)
+        if ok is None:
+            ok = known[c.card_id] = rules.supported(cards, c.card_id)
+        if ok:
+            for e in cards[c.card_id].get("effects", ()):
+                yield rules._effect_actions(cards, s, c, e)
+
+
+def _actions(cards, s: GameState, known: dict) -> list:
+    """rules.legal_actions, in the same order."""
+    due = rules.pending_mandatory(cards, s)
+    if due:
+        return due
+    out = rules._normal_summons(cards, s) + rules._extra_summons(cards, s) + rules._sets(cards, s)
+    for found in _effects(cards, s, known):
+        out += found
+    return out
+
+
+def _can_respond(cards, s: GameState, known: dict) -> bool:
+    """Whether an effect can join the open chain. Stops at the first: summons and Sets can't."""
+    return bool(rules.pending_mandatory(cards, s)) or any(_effects(cards, s, known))
+
+
+def _children(cards, s: GameState, actions: list, known: dict):
     """(step, its text, new state). A chain resolves at once unless another trigger can still join it."""
     if s.chain and not rules.pending_mandatory(cards, s):
         yield RESOLVE, "Resolve the chain", rules.resolve_chain(cards, s)
@@ -55,7 +86,7 @@ def _children(cards, s: GameState, actions: list):
     for action in actions:
         after = rules._perform(cards, s, action)
         text = after.log[-1]
-        if after.chain and not any(a.kind == "effect" for a in rules.legal_actions(cards, after)):
+        if after.chain and not _can_respond(cards, after, known):
             after = rules.resolve_chain(cards, after)
         yield action, text, after
 
@@ -103,11 +134,12 @@ def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max
     seen = {state.key(): 0}             # transposition table: position -> shortest depth reached
     found: dict = {}                    # settled position -> (score, depth, steps, text, state)
     nodes, stopped, cut = 0, "complete", set()
+    known: dict = {}                    # card_id -> rules.supported
     while frontier and stopped == "complete":
         if cancelled and cancelled():
             return {"lines": [], "stopped": "cancelled", "nodes": nodes, "seconds": time.monotonic() - began}
         _, depth, _, current, steps, said = heapq.heappop(frontier)
-        actions = rules.legal_actions(cards, current)
+        actions = _actions(cards, current, known)
         if depth >= max_depth:
             if actions or current.chain:
                 cut.add("depth")
@@ -116,7 +148,7 @@ def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max
             continue
         if _cut_short(actions):
             cut.add("choices")
-        for step, line, after in _children(cards, current, actions):
+        for step, line, after in _children(cards, current, actions, known):
             if cancelled and cancelled():
                 return {"lines": [], "stopped": "cancelled", "nodes": nodes, "seconds": time.monotonic() - began}
             nodes += 1

@@ -75,6 +75,28 @@ def test_deadline_returns_what_it_has():
     assert solver.solve(CARDS, start, GOALS)["seconds"] < 2.5
 
 
+def test_the_search_offers_the_same_actions_as_the_rules():
+    todo, known = [hand("scout", "spare", "filler", "echo", "mystery")], {}
+    for state in todo:
+        expected = rules.legal_actions(CARDS, state)
+        assert solver._actions(CARDS, state, known) == expected
+        assert solver._can_respond(CARDS, state, known) == any(a.kind == "effect" for a in expected)
+        if len(todo) < 200:
+            todo += [rules.perform(CARDS, state, a) for a in expected]
+            if state.chain and not rules.pending_mandatory(CARDS, state):
+                todo.append(rules.resolve_chain(CARDS, state))
+
+
+def test_rule_data_is_checked_once_per_card_in_a_search(monkeypatch):
+    checked, check = [], rules.validate_card
+    monkeypatch.setattr(rules, "validate_card", lambda d: checked.append(d["id"]) or check(d))
+    start = hand("scout", "spare")
+    for _ in range(3):
+        start.add("filler", "gy")                       # never summoned or picked, only looked through
+    solver.solve(CARDS, start, GOALS, top=0)           # no lines: only the search itself is counted
+    assert checked.count("filler") == 1
+
+
 def test_lines_are_ranked_and_inputs_are_not_changed():
     start = hand("scout", "spare", "filler")
     before = start.key()

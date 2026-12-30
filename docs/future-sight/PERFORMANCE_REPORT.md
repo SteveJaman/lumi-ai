@@ -27,6 +27,27 @@ Third run, after keeping the card database loaded: 13,000 cards 1.3 ms (**now me
 RAM 208 MB, changed region 31 ms, state update 1.6 ms, first look 506 ms (**missed**), replan 1714 ms
 (**missed**), slowest answer 1.73 s.
 
+## Search speed, 30 Dec
+
+The search now checks each card's rule data once per search when it looks for effects, and stops at the
+first effect that can answer a chain. One benchmark run before and one after, same PC:
+
+| Measure | Before | After |
+|---|---|---|
+| Replan P95 (deadline 1.7 s) | 1712 ms | 1717 ms (**missed**) |
+| First look | 531 ms | 523 ms (**missed**, not worked on) |
+| Same 27,347 positions, 30 boards, no deadline | 35.7 s | 22.3 s |
+| Median positions searched by the 18 boards that hit 1.7 s | 1283 | 2196 |
+
+With the same position budget the lines, scores and limits are identical to before on those 30 boards. The
+replan time does not move because those 18 boards still use the whole deadline; they search further in it,
+so their lines can differ from before. The 0.5 s deadline now matches the 1.7 s best score on 20 of 30
+(before: 22 of 30), against a deeper 1.7 s search, so the deadline was not lowered.
+
+Not done: `rules.supported` still validates rule data on every other call. Caching it too (tried in a
+scratch run, not in the code) gave the same lines, 14.9 s and 3105 positions. That is still short of
+searching at 0.5 s what 1.7 s searched before this change.
+
 ## Detail
 
 - RAM: import 7 MB, watching 44 MB, peak during one search 66 to 69 MB, OCR PowerShell process 99 MB.
