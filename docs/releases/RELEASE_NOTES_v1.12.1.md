@@ -8,6 +8,7 @@ Future Sight Intelligence Update: deck import, answers that stick to the worked-
 - **Keep several decks.** Pick the one you are playing on the Master Duel page or the Island.
 - **Ask about a hand trap.** "What if they Ash my Dormouse?" plays that trap on your line and answers first, then gives another route if one was found.
 - **Answers keep the facts.** If Lumi or Lux drops or changes a step, you get the worked-out answer instead.
+- **She can look.** Ask what she sees on your screen or what your line is, and the talking model reads a picture of the Master Duel window, only in a replay or practice duel. The picture is not saved, and what she reads can be wrong.
 - **Ask out loud.** A card name the microphone mishears is matched to the card in play, and duel questions skip the web search.
 
 ## Known issues

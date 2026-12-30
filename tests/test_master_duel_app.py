@@ -715,3 +715,15 @@ def test_a_misheard_card_name_is_read_as_the_card_in_play(monkeypatch, heard):
 def test_an_answer_with_nothing_to_check_is_said_as_written():
     assert M.answers.opponent([], [], ["Dormouse"]).choose("I don've looked.") != "I don've looked."
     assert M.answers.notice("Pick one first.").choose("No idea.") == "Pick one first."
+
+
+def test_she_looks_at_the_game_only_when_asked_in_practice(monkeypatch):
+    mine = [{"role": "user", "from_host": True}]
+    monkeypatch.setattr(M, "enabled", lambda: True)
+    monkeypatch.setattr(M, "mode", lambda: "practice")
+    monkeypatch.setattr(M, "_picture", lambda: b"png")
+    assert M.look("What do you see on my board?", mine, lambda png, prompt: "Phase: Main 1")
+    assert "Phase: Main 1" in M.turn_note("What do you see on my board?", mine)
+    assert not M.look("Nice weather today.", mine, lambda *a: "x")
+    monkeypatch.setattr(M, "mode", lambda: "")
+    assert not M.look("What's my line?", mine, lambda *a: "x")

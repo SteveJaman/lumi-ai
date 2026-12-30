@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import functools
 import time
 import requests
@@ -2640,7 +2641,7 @@ class Prompter:
             return self.conversational_request(text, pending_user=text)
         from modules import live_knowledge, shadow
         mouth = self._casual_model()
-        if (mouth is None or shadow.duo_on() or roster_router.by_pattern(text) not in (None, "CASUAL")
+        if (mouth is None or _duel_question(text) or shadow.duo_on() or roster_router.by_pattern(text) not in (None, "CASUAL")
                 or live_knowledge.needs_lookup(text)):
             return None
         req = self.conversational_request(text, pending_user=text, tier="sonnet", force_local=True, quiet=True, use_model=mouth.model)
@@ -2726,6 +2727,7 @@ class Prompter:
         router sorted as RESEARCH then goes through the researcher (modules/researcher.py:
         your saved web notes, the web, or both)."""
         if _duel_question(latest_user_text):     # answered from the duel's own facts, not the web
+            await self._look_at_duel(latest_user_text)
             self._turn_route = None
             return roster_router.TIER_FOR["CASUAL"] if roster_router.enabled() else None, None
         tier, lookup = await asyncio.gather(self._route_for(latest_user_text),
@@ -2740,6 +2742,26 @@ class Prompter:
             except Exception as e:
                 print(f"{GRAY}[Researcher] skipped: {type(e).__name__}: {e}{RESET}")
         return tier, lookup
+
+    async def _look_at_duel(self, latest_user_text):
+        """She looks at the game window for this question (modules/master_duel_app.py look)."""
+        from modules import company, master_duel_app
+        if company.no_tools(company.turn.get()):
+            return
+        mouth = self._casual_model() if roster_router.enabled() else None
+        model = mouth.model if mouth is not None else MODEL_NAME
+
+        def see(png, prompt):
+            content = [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}},
+                       {"type": "text", "text": prompt}]
+            return chat_sync(model, [{"role": "user", "content": content}], think=False,
+                             keep_alive=gaming_mode.keep_alive(mouth.keep_alive if mouth is not None else "30s"),
+                             options={**conversation.options(model), "num_predict": 220, "temperature": 0.2}).content
+
+        started = time.time()
+        if await asyncio.get_running_loop().run_in_executor(
+                None, master_duel_app.look, latest_user_text, list(self.signals.history), see):
+            print(f"{GRAY}[Master Duel] looked at the game in {time.time() - started:.1f}s{RESET}")
 
     def _roster_route(self, text):
         """This message's roster route (modules/router.py), or None."""
