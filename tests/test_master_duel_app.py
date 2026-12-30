@@ -701,3 +701,17 @@ def test_a_trap_that_cant_answer_the_named_card_says_so_first():
     assert answer.choose(good) == good
     for bad in ('If they negate "activate Draw", activate White Rabbit.', "Ash stops Dormouse, so use White Rabbit."):
         assert answer.choose(bad) == answer.fallback
+
+
+@pytest.mark.parametrize("heard", ["What if they asked my door man?", "What if they asked my door mount?"])
+def test_a_misheard_card_name_is_read_as_the_card_in_play(monkeypatch, heard):
+    monkeypatch.setattr(M, "enabled", lambda: True)
+    monkeypatch.setattr(M, "mode", lambda: "practice")
+    monkeypatch.setattr(M, "_card_names", lambda: ["Maliss <P> Dormouse", "Maliss <P> March Hare"])
+    assert M._heard(heard) == "What if they Ash my dormouse?"
+    assert M._heard("What if they asked my boss?") == "What if they asked my boss?"
+
+
+def test_an_answer_with_nothing_to_check_is_said_as_written():
+    assert M.answers.opponent([], [], ["Dormouse"]).choose("I don've looked.") != "I don've looked."
+    assert M.answers.notice("Pick one first.").choose("No idea.") == "Pick one first."

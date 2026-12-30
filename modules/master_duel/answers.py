@@ -34,7 +34,7 @@ def _summons(steps) -> tuple:
 
 @dataclass(frozen=True)
 class Answer:
-    kind: str               # line, negate or opponent
+    kind: str               # line, negate, trap, opponent or notice (said word for word)
     fallback: str
     required: tuple = ()    # names the reply must carry
     forbidden: tuple = ()   # names that would be a different fact
@@ -43,6 +43,8 @@ class Answer:
     misses: bool = False    # the trap they named can't answer the card they named: the reply says so
 
     def ok(self, reply: str) -> bool:
+        if self.kind == "notice" or (self.kind == "opponent" and not self.required):
+            return False                        # nothing to check a rewording against
         said = plain(re.sub(r"\[[^\]]*\]", " ", reply or ""))
         if not said or any(plain(n) not in said for n in self.required) \
                 or any(plain(n) in said for n in self.forbidden):
@@ -111,6 +113,10 @@ def negate(step_text, other, names, lux=False, trap="", missed="") -> Answer:
 def no_window(trap, lux=False) -> Answer:
     text = f"{trap} has nothing to hit on this line." if lux else f"{trap} can't stop anything on this line."
     return Answer("trap", text, (trap,))
+
+
+def notice(text) -> Answer:
+    return Answer("notice", text)
 
 
 def opponent(seen, guesses, names, lux=False) -> Answer:

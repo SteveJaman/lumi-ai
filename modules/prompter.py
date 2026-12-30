@@ -742,6 +742,14 @@ def _duel_answer(query):
         return None
 
 
+def _duel_question(query):
+    try:
+        from modules import master_duel_app
+        return master_duel_app.claims(query)
+    except Exception:
+        return False
+
+
 class _SpokenStream:
     """Speaks a reply sentence by sentence while the model is still writing
     it, and shows it growing in the chat, so a long answer starts as fast
@@ -2717,6 +2725,9 @@ class Prompter:
         """The router's tier and this turn's web facts, side by side. A turn the roster
         router sorted as RESEARCH then goes through the researcher (modules/researcher.py:
         your saved web notes, the web, or both)."""
+        if _duel_question(latest_user_text):     # answered from the duel's own facts, not the web
+            self._turn_route = None
+            return roster_router.TIER_FOR["CASUAL"] if roster_router.enabled() else None, None
         tier, lookup = await asyncio.gather(self._route_for(latest_user_text),
                                             self._live_lookup(latest_user_text))
         route = self._roster_route(latest_user_text)
