@@ -750,7 +750,7 @@ def test_chain_question_is_read_across_lines():
                        ('The effect of "Melffy Rabbysn is activated.', "Melffy Rabbys")):
         assert M._ACTIVATED.search(line)[1] == name
     words = 'middle: Chain another\nmiddle: card or effect?'
-    assert "A chain question is on screen" in M._chain_check(words, "")
+    assert "what it answers could not be read" in M._chain_check(words, "")
 
 
 def test_chain_question_survives_a_lost_quote_and_a_covered_hand(monkeypatch):
