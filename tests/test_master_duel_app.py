@@ -18,7 +18,7 @@ def site(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "DIR", tmp_path / "guides")
     monkeypatch.setattr(G, "_get", fake)
     monkeypatch.setattr(M, "_talk", M._Talk())
-    monkeypatch.setattr(M, "_answer", ("", None))
+    monkeypatch.setattr(M, "_answers", {})
     monkeypatch.setattr(M.webbrowser, "open", lambda url: pytest.fail("opened a browser"))
     G._loaded.clear()
     return fake

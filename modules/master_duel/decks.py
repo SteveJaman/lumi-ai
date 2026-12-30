@@ -78,6 +78,45 @@ def close(text: str, names: list) -> list:
     return sorted((n for n in found if found[n] >= best - 0.03), key=lambda n: (-found[n], len(n)))[:4]
 
 
+MATCHES = ("exact", "alias", "prefix", "word", "contains", "fuzzy")
+
+
+def _rank(key: str, typed: list, name: str) -> tuple:
+    """(place in MATCHES, closeness) of one name for what has been typed, or ()."""
+    own = name_key(name)
+    if own == key:
+        return 0, 1.0
+    spoken = [alias for alias, target in ALIASES.items() if name_key(target) == own]
+    if key in spoken:
+        return 1, 1.0
+    if own.startswith(key):
+        return 2, 1.0
+    if len(key) >= 3 and any(alias.startswith(key) for alias in spoken):
+        return 1, 1.0
+    parts = words(name)
+    if typed and all(any(name_key(p).startswith(name_key(w)) for p in parts) for w in typed):
+        return 3, 1.0
+    if key in own:
+        return 4, 1.0
+    if len(key) < 3:
+        return ()
+    ratio = 0.0
+    for other in (own, own[:len(key)], *(name_key(p) for p in parts)):
+        matcher = difflib.SequenceMatcher(None, key, other)
+        if matcher.real_quick_ratio() >= 0.75 and matcher.quick_ratio() >= 0.75:     # cheap upper bounds first
+            ratio = max(ratio, matcher.ratio())
+    return (5, ratio) if ratio >= 0.75 else ()
+
+
+def suggest(text: str, names: list, limit: int = 10) -> list:
+    """[(name, how it matched)] for a half-typed or misspelled deck name, best first. Variants stay separate."""
+    key, typed = name_key(text), words(text)
+    if not key:
+        return []
+    ranked = [(rank[0], -rank[1], len(name), name) for name in names if (rank := _rank(key, typed, name))]
+    return [(row[3], MATCHES[row[0]]) for row in sorted(ranked)[:limit]]
+
+
 def resolve(text: str, names: list, current: str = "", nearly: bool = True) -> tuple:
     """(deck, []) when it is clear, ("", choices) to ask about, ("", []) when no deck is meant.
     nearly=False: only a name said as it is, not one merely spelled like a word here."""

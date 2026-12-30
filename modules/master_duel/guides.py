@@ -11,11 +11,14 @@ is only downloaded again when you ask for a refresh, and the last good copy stay
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
 import re
 import sys
+import threading
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -35,6 +38,8 @@ IMPACTS = ("High", "Medium", "Low", "Backfire")
 TIMEOUT_S = 12
 
 _loaded: dict = {}          # path -> (modified, size, what it holds)
+_fetching = threading.Lock()        # one download of guides at a time
+_sheets_lock = threading.RLock()    # a pasted spreadsheet file is read, changed and written as one step
 
 
 def name_key(name) -> str:
@@ -113,6 +118,8 @@ def _combo(combo) -> dict:
             "start": [n for n in map(_card, combo.get("startingCards") or ()) if n][:6],
             "opening": _joined((combo.get("startingCards") or ())[:6]),
             "required": _joined((combo.get("requiredCards") or ())[:8]),
+            "needs": [{"card": _card(e), "link": {"or": "or", "arrow": "arrow"}.get(e.get("connector"), "plus")}
+                      for e in (combo.get("requiredCards") or ())[:8] if _card(e)],
             "end": [{"card": _card(e), "label": _clean(e.get("label"), 60)}
                     for e in (combo.get("endBoard") or ())[:10] if _card(e)],
             "steps": steps, "alternatives": alternatives,
@@ -131,7 +138,18 @@ def slim(counters: list, combos: list) -> dict:
             "chokepoints": _merge((_card(e), _clean(e.get("label"), 60), None)
                                   for c in counters for e in c.get("chokepoints") or ())[:30],
             "why": why[:3],
+            "submissions": [s for s in map(_submission, counters[:12]) if s["counters"] or s["chokepoints"]],
             "combos": [_combo(c) for c in combos[:12]]}
+
+
+def _submission(row: dict) -> dict:
+    """What one player listed together, so a counter's explanation isn't attached to another player's card."""
+    return {"counters": [{"card": _card(e), "label": _clean(e.get("label"), 60),
+                          "impact": e.get("impact") if e.get("impact") in IMPACTS else ""}
+                         for e in (row.get("counterCards") or ())[:10] if _card(e)],
+            "chokepoints": [{"card": _card(e), "label": _clean(e.get("label"), 60)}
+                            for e in (row.get("chokepoints") or ())[:10] if _card(e)],
+            "why": _clean(row.get("chokepointExplanation"), 500)}
 
 
 def _sheets(rows: list) -> list:
@@ -166,7 +184,7 @@ def _read(path: Path):
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if len(_loaded) > 8:
+    if len(_loaded) > 64:
         _loaded.clear()
     _loaded[str(path)] = (st.st_mtime_ns, st.st_size, data)
     return data
@@ -174,7 +192,7 @@ def _read(path: Path):
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
     os.replace(tmp, path)
 
@@ -238,7 +256,18 @@ def age(guide: dict) -> str:
 
 
 def fetch(name, get=None) -> dict:
-    """Download and keep the guide of one deck type, or ValueError. An old copy stays if this fails."""
+    """Download and keep the guide of one deck type, or ValueError. An old copy stays if this fails. Asked for
+    again while it downloads, the second caller gets the copy the first one saved."""
+    asked = time.time()
+    with _fetching:
+        try:
+            fresh = os.stat(_path(_clean(name))).st_mtime > asked
+        except OSError:
+            fresh = False
+        return (fresh and load(_clean(name))) or _fetch(name, get)
+
+
+def _fetch(name, get=None) -> dict:
     get = get or _get
     name = _clean(name)
     if not name_key(name):
@@ -294,14 +323,57 @@ def import_sheet(deck: str, document: str, text: str) -> dict:
         raise ValueError("Choose a deck first.")
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_SHEET:
         raise ValueError(f"Paste up to {MAX_SHEET:,} characters of text or CSV.")
-    rows = []
+    rows, cells = [], []
     for row in csv.reader(io.StringIO(text), delimiter="\t" if "\t" in text else ","):
         if line := _clean(" | ".join(c.strip() for c in row if c.strip()), 300):
             rows.append(line)
-    entry = {"document": document, "date": date.today().isoformat(), "rows": rows[:200]}
-    kept = [d for d in imports(deck) if d["document"] != document]
-    _write(_path(deck, ".sheets"), {"deck": deck, "documents": [entry, *kept][:MAX_DOCUMENTS]})
+            cells.append([_clean(c, 300) for c in row[:20]])        # empty ones stay, so columns line up
+    entry = {"document": document, "date": date.today().isoformat(), "rows": rows[:200], "cells": cells[:200]}
+    with _sheets_lock:
+        kept = [d for d in imports(deck) if d["document"] != document]
+        _write(_path(deck, ".sheets"), {"deck": deck, "documents": [entry, *kept][:MAX_DOCUMENTS]})
     return entry
+
+
+def sheet_id(document: str) -> str:
+    return hashlib.sha1(document.encode("utf-8")).hexdigest()[:10]
+
+
+def all_imports() -> list:
+    """Every pasted spreadsheet on this PC, the newest first, with its rows split into cells."""
+    out = []
+    for path in sorted(Path(DIR).glob("*.sheets.json")):
+        held = _read(path)
+        if not isinstance(held, dict):
+            continue
+        for doc in held.get("documents", []):
+            cells = doc.get("cells") or [row.split(" | ") for row in doc["rows"]]   # older imports: rows only
+            out.append({"id": sheet_id(doc["document"]), "deck": held.get("deck", ""), "document": doc["document"],
+                        "date": doc["date"], "rows": cells, "columns": max(map(len, cells), default=0)})
+    return sorted(out, key=lambda d: d["date"], reverse=True)
+
+
+def edit_sheet(deck: str, wanted: str, new_name=None) -> str:
+    """Rename one pasted spreadsheet, or delete it when no new name is given. Returns its old name."""
+    with _sheets_lock:
+        documents = imports(deck)
+        found = next((d for d in documents if sheet_id(d["document"]) == wanted), None)
+        if not found:
+            raise ValueError("That spreadsheet is no longer here.")
+        if new_name is None:
+            documents = [d for d in documents if d is not found]
+        else:
+            new_name = _clean(new_name, 80)
+            if not new_name:
+                raise ValueError("Enter a spreadsheet name.")
+            if any(d is not found and d["document"] == new_name for d in documents):
+                raise ValueError("Another spreadsheet already has that name.")
+            documents = [{**d, "document": new_name} if d is found else d for d in documents]
+        if documents:
+            _write(_path(deck, ".sheets"), {"deck": _clean(deck), "documents": documents})
+        else:
+            _path(deck, ".sheets").unlink(missing_ok=True)
+        return found["document"]
 
 
 if __name__ == "__main__":

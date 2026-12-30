@@ -5,25 +5,25 @@ It never looks at the game, reads the screen or clicks. Lumi and Lux say nothing
 asked, both answer from the same saved guide (modules/master_duel/guides.py), Lumi leading with combos and Lux
 with counters. A guide is downloaded only when you ask about a deck that isn't saved, or press refresh.
 
-Kept: the deck you are on (data/tasks/future_sight.json) and the guides (data/master_duel/guides/).
+Kept: what you were on, favorites, bookmarks and history (data/tasks/future_sight.json), the guides
+(data/master_duel/guides/) and the cards you looked at (data/master_duel/cards/).
 
-Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled? | search | open | refresh | remove | ask, deck? |
-sheet: {deck, name, text}}; this PC only.
-Island: `md_get`, `md_set` {choice: off|on} or {search} or {deck}, `md_ask` {who} (local only).
+Web (this PC only) and Island (local only): every route and message is in docs/future-sight/api.md.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
+import base64
 import os
 import re
 import time
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
 from modules import company, optional_apps
-from modules.master_duel import answers, decks, guides
+from modules.master_duel import answers, cards, decks, guides, library, structured
 
 APP = "master_duel"
 SETTINGS = os.path.join("data", "tasks", "future_sight.json")
@@ -31,7 +31,7 @@ TALK_S = 600            # how long "it" still means the deck you were talking ab
 
 
 class _Talk:
-    """Where the conversation is. Only the deck is written to disk."""
+    """Where the chat and voice conversation is (the page's Ask sends its own). Only the deck is written to disk."""
 
     def __init__(self):
         self.deck: Optional[str] = None     # None: not read from the settings yet
@@ -40,10 +40,11 @@ class _Talk:
         self.combo = 0
         self.pending: tuple = ()            # (the decks to choose from, what was asked, when)
         self.errors: Dict[str, str] = {}    # why a guide could not be fetched
+        self.focus: Optional[dict] = None   # what the last answer was about, for the page to highlight
 
 
 _talk = _Talk()
-_answer = ("", None)                        # this question's verified answer
+_answers: Dict[str, Any] = {}               # question -> its verified answer, the last few asked
 
 
 def enabled() -> bool:
@@ -52,11 +53,7 @@ def enabled() -> bool:
 
 def current() -> str:
     if _talk.deck is None:
-        try:
-            with open(SETTINGS, encoding="utf-8") as f:
-                _talk.deck = str(json.load(f).get("deck") or "")
-        except (OSError, ValueError, AttributeError):
-            _talk.deck = ""
+        _talk.deck = library.read(SETTINGS)["deck"]
     return _talk.deck
 
 
@@ -64,11 +61,14 @@ def select(name: str) -> None:
     if name == current():
         return
     _talk.deck, _talk.combo = name, 0
-    os.makedirs(os.path.dirname(SETTINGS) or ".", exist_ok=True)
-    tmp = f"{SETTINGS}.tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"deck": name}, f)
-    os.replace(tmp, SETTINGS)
+    library.update(SETTINGS, lambda data: data.update(deck=name))
+
+
+def _remembered(guide: dict) -> int:
+    """Where the combo last selected for this deck is now in its guide."""
+    held = library.read(SETTINGS)["combos"].get(guide["name"])
+    ids = structured.combo_ids(guide)
+    return ids.index(held) if held in ids else 0
 
 
 def set_enabled(on: bool) -> str:
@@ -78,7 +78,7 @@ def set_enabled(on: bool) -> str:
     optional_apps.set_on(APP, on)
     if not on:
         _talk = _Talk()
-        _keep("", None)
+        _answers.clear()
         return "Future Sight off."
     try:
         guides.types(guides._get)
@@ -108,6 +108,7 @@ _FOLLOW = re.compile(
     r"\b(?:other|next|more|second|third) (?:combos?|one|line)\b|"
     r"\b(?:the|those|their|its) (?:other |next |second |third |first )?(?:combos?|counters?|choke ?points?|steps|guide)\b|"
     r"\b(?:counter|combo) spreadsheet\b|\b(?:original|that) guide\b|\bfull (?:combo|line|steps)\b|"
+    r"\bstep (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b|\bexplain this combo\b|"
     r"\b(?:what are|show me|give me) (?:the )?(?:combos|counters|choke ?points|steps)\b", re.I)
 _NAMED_COMBO = re.compile(r"\bthe (.{2,60}?) combo\b", re.I)
 _WHAT_ABOUT = re.compile(r"^(?:and |so |ok,? |okay,? )?(?:(?:what|how) about|what if they (?:use|have|play|drop))"
@@ -259,10 +260,12 @@ def _opening(combo: dict) -> str:
     return combo.get("opening") or " + ".join(combo.get("start", [])) or "no opening listed"
 
 
-def _which(guide: dict, query: str) -> int:
-    """The combo they mean: the next one, one whose title or opening they named, else the current one."""
+def _which(guide: dict, query: str, held: Optional[int] = None) -> int:
+    """The combo they mean: the next one, one whose title or opening they named, else the one held (the chat's
+    current one unless the caller brings its own)."""
     combos = guide["combos"]
-    at = _talk.combo if guide["name"] == current() and _talk.combo < len(combos) else 0
+    held = _talk.combo if held is None and guide["name"] == current() else held or 0
+    at = held if held < len(combos) else 0
     if re.search(r"\b(next|other|another) (combo|one|line)\b", query, re.I):
         return (at + 1) % len(combos)
     for word, i in (("second", 1), ("third", 2), ("first", 0)):
@@ -274,13 +277,37 @@ def _which(guide: dict, query: str) -> int:
     return scores.index(max(scores)) if max(scores) else at
 
 
-def _combo_answer(guide: dict, query: str, steps: bool) -> tuple:
+_NUMBERS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+_STEP_NO = re.compile(rf"\bstep (?:number )?(\d{{1,2}}|{'|'.join(_NUMBERS)})\b|\b({'|'.join(_ORDINALS)}) step\b", re.I)
+
+
+def _step_no(query: str) -> int:
+    """The step somebody named, or 0."""
+    match = _STEP_NO.search(query or "")
+    if not match:
+        return 0
+    if match[2]:
+        return _ORDINALS.index(match[2].lower()) + 1
+    return int(match[1]) if match[1].isdigit() else _NUMBERS.index(match[1].lower()) + 1
+
+
+def _step_answer(combo: dict, number: int, deck: str):
+    steps = combo.get("steps", [])
+    if not 1 <= number <= len(steps):
+        return answers.notice(f"The combo \"{combo['title']}\" has {len(steps)} steps written down.")
+    step = steps[number - 1]
+    return answers.facts(f"Step {number} of \"{combo['title']}\": {step_text(step)}.",
+                         [step[0]["card"], step[-1]["card"]], deck)
+
+
+def _combo_answer(guide: dict, query: str, steps: bool, at: Optional[int] = None) -> tuple:
     """(note lines, verified answer, which combo)."""
     deck, combos = guide["name"], guide.get("combos", [])
     if not combos:
         more = " It does have counters." if guide.get("counters") or guide.get("chokepoints") else ""
         return [], answers.notice(f"masterduelmeta.com has no combo submitted for {deck}.{more}"), 0
-    at = _which(guide, query)
+    at = _which(guide, query) if at is None else at
     combo = combos[at]
     others = [f"\"{c['title']}\"" for i, c in enumerate(combos) if i != at][:4]
     out = [f"Combo \"{combo['title']}\". Opening: {_opening(combo)}."]
@@ -291,6 +318,9 @@ def _combo_answer(guide: dict, query: str, steps: bool) -> tuple:
         out.append(f"Its author marked it against: {', '.join(combo['vs'])}.")
     if combo.get("warning"):
         out.append(f"Warning from its author (quoted): \"{combo['warning']}\"")
+    if steps and (number := _step_no(query)) and combo.get("steps"):
+        answer = _step_answer(combo, number, deck)
+        return [f"Combo \"{combo['title']}\". {answer.fallback}"], answer, at
     if steps:
         if not combo.get("steps"):
             return out, answers.notice(f"The combo \"{combo['title']}\" has no steps written down."), at
@@ -407,12 +437,16 @@ _RULES = ("Answer only from these community submissions and say they come from m
 
 def verified(query: str):
     """The answer a reply to this question is checked against, or None."""
-    return _answer[1] if _answer[0] == query else None
+    return _answers.get(query)
 
 
 def _keep(query: str, answer) -> None:
-    global _answer
-    _answer = (query, answer)
+    """Kept by question, so another question asked meanwhile doesn't take this one's answer away."""
+    _answers.pop(query, None)
+    if answer:
+        _answers[query] = answer
+        for old in list(_answers)[:-16]:
+            _answers.pop(old, None)
 
 
 def _say_exactly(query: str, text: str) -> str:
@@ -445,6 +479,11 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
     if consume:
         select(guide["name"])
         _talk.at, _talk.kind, _talk.combo, _talk.pending = time.time(), ask["kind"], at, ()
+        kind = ask["kind"] if ask["kind"] != "overview" else "counter" if lux else "combo"
+        ids = structured.combo_ids(guide) if kind in ("combo", "steps") else []
+        _talk.focus = {"deck": guide["name"], "kind": kind, "combo": ids[at] if at < len(ids) else "",
+                       "step": _step_no(ask["query"]) if kind == "steps" else 0,
+                       "card": decks.name_key(ask["card"]), "at": _talk.at}
         if ask["kind"] == "guide":
             webbrowser.open(guides.LINK)
     if answer and answer.kind == "notice":
@@ -477,7 +516,94 @@ def search(text) -> list:
     hits = [exact, *decks.variants(exact, names)] if exact else []
     hits += sorted((n for n in names if key and key in guides.name_key(n)), key=lambda n: (len(n), n))
     hits = hits or decks.close(text, names)
+    library.searched(SETTINGS, text)
     return list(dict.fromkeys(hits))[:20]
+
+
+def _image_url(card_id: str, size: str = "small") -> str:
+    return f"/api/masterduel/card-image?id={card_id}&size={size}"
+
+
+def suggest(text, limit=10) -> dict:
+    """Deck names for what is half typed, from the saved list only: no network, and nothing is recorded."""
+    _require_on()
+    text = _text(text, "a deck name")
+    limit = min(max(limit, 1), 20) if isinstance(limit, int) else 10
+    names, favorites = guides.names(), set(library.read(SETTINGS)["favorites"])
+    out = []
+    for name, match in decks.suggest(text, names, limit):
+        guide = guides.load(name)
+        top = structured.representative(guide) if guide else ""
+        out.append({"id": guides._slug(name), "name": name, "match": match, "saved": bool(guide),
+                    "favorite": name in favorites, "variants": decks.variants(name, names)[:5],
+                    "card": {"id": decks.name_key(top), "name": top,
+                             "image": _image_url(decks.name_key(top))} if top else None})
+    return {"query": text, "catalog": bool(names), "suggestions": out}
+
+
+def guide_view(deck: str = "") -> dict:
+    """One saved guide as data. Reads only; selects nothing."""
+    _require_on()
+    guide = guides.load(deck or current())
+    if not guide:
+        raise ValueError("Choose a deck and fetch its guide first.")
+    return structured.guide_data(guide)
+
+
+def filtered(body) -> dict:
+    body = body if isinstance(body, dict) else {}
+    data = guide_view(str(body.get("deck") or ""))
+    wanted = body.get("combos") if isinstance(body.get("combos"), dict) else {}
+    counters = body.get("counters") if isinstance(body.get("counters"), dict) else {}
+    found = structured.filter_combos(data, wanted)
+    return {"deck": data["deck"], "combos": found, "total": len(data["combos"]),
+            "counters": structured.filter_counters(data, counters)}
+
+
+def card_search(text: str = "", deck: str = "") -> list:
+    """Cards of the saved guides (or one deck's) for the filters' autocomplete. No network."""
+    _require_on()
+    text = str(text or "")[:80]
+    index = structured.card_index()
+    if deck:
+        index = {k: v for k, v in index.items() if any(r["deck"] == deck for r in v["refs"])}
+    by_name = {v["name"]: k for k, v in index.items()}
+    trap = next((card for words, card in _TRAPS if text and re.search(words, text, re.I)), "")
+    hits = [trap] if trap in by_name else []
+    hits += [name for name, _ in decks.suggest(text, list(by_name), 20)] if text else sorted(by_name)
+    return [{"id": by_name[n], "name": n, "image": _image_url(by_name[n])} for n in list(dict.fromkeys(hits))[:20]]
+
+
+def _known_card(card_id) -> dict:
+    """Only a card a saved guide names is ever asked about, so a request can't send other words to the card site."""
+    _require_on()
+    entry = structured.card_index().get(str(card_id or ""))
+    if not entry:
+        raise ValueError("That card isn't in a saved guide.")
+    return entry
+
+
+def card_detail(card_id) -> dict:
+    """A card's facts (saved, or fetched now) and where the saved guides name it. Missing facts stay missing."""
+    entry = _known_card(card_id)
+    out = {"id": card_id, "name": entry["name"], "found": False, "unavailable": False, "source": cards.SOURCE,
+           "references": entry["refs"][:40], "images": {}}
+    try:
+        record = cards.lookup(entry["name"])
+    except (ValueError, OSError) as error:
+        return {**out, "unavailable": True, "reason": str(error)}
+    if not record.get("found"):
+        return {**out, "reason": "The card database doesn't know this name."}
+    facts = {k: record.get(k) for k in ("name", "type", "race", "attribute", "level", "rank", "link", "scale",
+                                        "atk", "def", "text", "passcode", "page")}
+    images = {size: _image_url(card_id, size) for size, url in record["images"].items() if url}
+    return {**out, **facts, "found": True, "images": images}
+
+
+def card_image(card_id, size: str = "small"):
+    """(bytes, content type) or None."""
+    return cards.image(_known_card(card_id)["name"], size)
+
 
 
 def open_deck(name, refresh: bool = False) -> str:
@@ -498,21 +624,145 @@ def open_deck(name, refresh: bool = False) -> str:
         message = (f"{guide['name']}: {len(guide['combos'])} combos and {len(guide['counters'])} counter cards "
                    "fetched.")
     select(guide["name"])
-    _talk.at, _talk.combo = time.time(), 0
+    _talk.at, _talk.combo = time.time(), _remembered(guide)
+    library.viewed(SETTINGS, guide["name"])
     return message
 
 
-def ask(speaker: str = "lumi", deck: str = "") -> str:
-    """Ask Lumi or Ask Lux: the checked answer itself, from the saved guide. No model."""
+_SWITCH = re.compile(r"\b(?:switch|change|go) to\b", re.I)
+_ASKS = (  # what a question from the page is about, before the general kinds
+    ("alternative", re.compile(r"\b(alternative|alternate|other route|branch)", re.I)),
+    ("final", re.compile(r"\b(final|end(?:ing)?) board\b|\bend on\b", re.I)),
+    ("impact", re.compile(r"\b(impact|rating|backfire)\b", re.I)),
+    ("start", re.compile(r"\b(?:need|needs|require[ds]?|requirements?|starters?|starting|opening)\b", re.I)),
+    ("step", re.compile(r"\bthis step\b", re.I)))
+_THIS = re.compile(r"\b(explain|this|more|tell me about)\b", re.I)
+_RATINGS = ("High, Medium, Low and Backfire are the labels players gave a counter on masterduelmeta.com; they are "
+            "not verified. Unrated means nobody gave one.")
+_CAN_ASK = "Ask me about this guide's combos, steps, starting cards, final board, counters or spreadsheets."
+
+
+def _asked(question: str, guide: dict, step: int, counter: str, combo: str) -> tuple:
+    """(what is being asked, the card meant) for one question from the page and what is selected there."""
+    what = _WHAT_ABOUT.search(question)
+    said = answers.plain(question)
+    named = (_card_meant(what[1] if what else question, guide)
+             or next((c for c in _cards(guide) if len(c) > 4 and answers.plain(c) in said), ""))
+    if _step_no(question):
+        return "step", ""
+    for kind, words in _ASKS:
+        if words.search(question) and not (kind == "start" and _COUNTER.search(question)):
+            return kind, named or counter
+    if named:
+        return "card", named
+    if (kind := _kind(question)) and not (kind == "combo" and combo and _THIS.search(question)):
+        return kind, ""
+    if question and not kind and not _THIS.search(question):
+        return "unknown", ""
+    if counter:
+        return "card", counter
+    return ("step" if step else "combo" if combo else "overview"), ""
+
+
+def ask_about(speaker: str = "lumi", deck: str = "", context: Optional[dict] = None) -> dict:
+    """Ask Lumi or Ask Lux about what the caller has selected: the checked answer from the saved guide, and what
+    it is about so the caller can show it. Everything comes from this request. No model."""
     _require_on()
     if speaker not in ("lumi", "lux"):
         raise ValueError("Choose Lumi or Lux.")
-    guide = guides.load(deck or current())
+    context = context if isinstance(context, dict) else {}
+    question = context.get("question") or ""
+    if not isinstance(question, str) or len(question) > 400:
+        raise ValueError("Ask a shorter question.")
+    question = question.strip()
+    combo_id, counter_id = str(context.get("combo") or ""), str(context.get("counter") or "")
+    step = context.get("step")
+    step = step if isinstance(step, int) and not isinstance(step, bool) else 0
+    deck = str(deck or current())
+    out: Dict[str, Any] = {"answer": "", "speaker": speaker, "deck": deck, "kind": "", "combo": "", "step": 0,
+                           "counter": "", "card": "", "choices": []}
+
+    def say(kind: str, answer, **more) -> dict:
+        return {**out, "kind": kind, "answer": answer.fallback, **more}
+
+    if question and _LIVE.search(question):
+        return say("live", answers.notice("I can't help with a live competitive duel. Ask me about the deck outside "
+                                          "one."))
+    if question:
+        names = guides.names()
+        other, choices = "", []
+        if _SWITCH.search(question):
+            other, choices = decks.resolve(question, names, deck)
+        elif _kind(question) and (hit := decks.named(question, names)) and f" {hit} " not in f" {deck} ":
+            other = hit
+        if choices:
+            text = f"Which one do you mean: {', '.join(choices)}?"
+            return say("choose", answers.notice(text), choices=choices)
+        if other and other != deck:
+            deck, combo_id, counter_id, step = other, "", "", 0
+            out["deck"] = deck
+    guide = guides.load(deck)
     if not guide:
         raise ValueError("Choose a deck and fetch its guide first.")
-    answer = build("overview", guide, "", speaker == "lux")[1]
-    _talk.at = time.time()
-    return answer.fallback
+    out["deck"] = guide["name"]
+    data = structured.guide_data(guide)
+    ids = [c["id"] for c in data["combos"]]
+    if combo_id and combo_id not in ids:
+        raise ValueError("That combo is no longer in the saved guide.")
+    entries = {c["id"]: c["card"]["name"] for c in data["counters"] + data["chokepoints"]}
+    if counter_id and counter_id not in entries:
+        raise ValueError("That counter is no longer in the saved guide.")
+    kind, card = _asked(question, guide, step, entries.get(counter_id, ""), combo_id)
+    if question and _SWITCH.search(question) and kind == "unknown":
+        kind = "overview"
+    if kind == "overview":
+        kind = "counter" if speaker == "lux" else "combo"
+    if guide["name"] == current():
+        _talk.at = time.time()
+    if kind == "unknown":
+        return say(kind, answers.notice(_CAN_ASK))
+    if kind == "impact":
+        listed = next((c for c in guide.get("counters", []) if answers.plain(c["card"]) == answers.plain(card)), None)
+        rated = f"{card} is marked {listed['impact'] or 'Unrated'}. " if listed else ""
+        return say(kind, answers.notice(rated + _RATINGS), card=decks.name_key(card),
+                   counter=counter_id if listed else "")
+    if kind == "card":
+        answer = _card_answer(guide, card)[1]
+        found = next((i for i, n in entries.items() if answers.plain(n) == answers.plain(card)), "")
+        return say(kind, answer, card=decks.name_key(card), counter=found)
+    if kind in ("counter", "sheet", "guide"):
+        lines, answer, _ = build(kind, guide, question)
+        answer = answer or answers.notice(" ".join(lines))
+        return say(kind, answer)
+    combos = guide.get("combos", [])
+    if not combos:
+        return say(kind, _combo_answer(guide, question, False)[1])
+    at = ids.index(combo_id) if combo_id else _which(guide, question, 0)
+    combo, number = combos[at], _step_no(question) or step
+    about = {"combo": ids[at]}
+    if kind == "step":
+        if not number:
+            return say(kind, answers.notice("Which step?"), **about)
+        shown = number if 1 <= number <= len(combo.get("steps", [])) else 0
+        return say(kind, _step_answer(combo, number, guide["name"]), step=shown, **about)
+    title = f"\"{combo['title']}\""
+    if kind == "final":
+        return say(kind, answers.notice(f"Final board of {title}: {_end(combo)}."), **about)
+    if kind == "start":
+        more = f" It also needs: {combo['required']}." if combo.get("required") else ""
+        return say(kind, answers.notice(f"{title} starts with {_opening(combo)}.{more}"), **about)
+    if kind == "alternative":
+        branches = combo.get("alternatives", [])
+        branches = [b for b in branches if b["after"] == number] or branches
+        text = " ".join(f"After step {b['after']}{', ' + b['label'] if b['label'] else ''}: "
+                        + "; ".join(map(step_text, b["steps"][:6])) + "." for b in branches[:3])
+        return say(kind, answers.notice(text or f"No alternative route is written down for {title}."), **about)
+    return say(kind, _combo_answer(guide, question, kind == "steps", at)[1], **about)
+
+
+def ask(speaker: str = "lumi", deck: str = "") -> str:
+    """Just the answer's text, for the deck with nothing else selected."""
+    return ask_about(speaker, deck)["answer"]
 
 
 def remove(name) -> str:
@@ -531,6 +781,82 @@ def import_sheet(body) -> str:
     return f"Kept {len(entry['rows'])} rows of {entry['document']}."
 
 
+def edit_sheet(body, delete: bool = False) -> str:
+    _require_on()
+    body = body if isinstance(body, dict) else {}
+    deck, wanted = _text(body.get("deck"), "a deck name"), _text(body.get("id"), "a spreadsheet id")
+    if delete:
+        if body.get("confirm") is not True:
+            raise ValueError("Confirm that the spreadsheet should be deleted.")
+        return f"Deleted {guides.edit_sheet(deck, wanted)}."
+    new = _text(body.get("name"), "a spreadsheet name")
+    return f"Renamed {guides.edit_sheet(deck, wanted, new)} to {new}."
+
+
+def sheets() -> dict:
+    """Pasted spreadsheets and what the saved guides say about the site's own. No network."""
+    _require_on()
+    listed = [{**s, "deck": g["name"]} for g in guides.saved() for s in g.get("sheets", [])]
+    return {"imports": guides.all_imports(), "listed": listed, "link": guides.LINK}
+
+
+def favorite(body) -> str:
+    _require_on()
+    body = body if isinstance(body, dict) else {}
+    deck, on = _text(body.get("deck"), "a deck name"), body.get("on") is not False
+    if on and deck not in guides.names():
+        raise ValueError("No deck type has that name.")
+    library.favorite(SETTINGS, deck, on)
+    return f"Added {deck} to favorites." if on else f"Removed {deck} from favorites."
+
+
+def bookmark(body) -> str:
+    _require_on()
+    body = body if isinstance(body, dict) else {}
+    kind, on = body.get("kind"), body.get("on") is not False
+    if kind not in library.KINDS:
+        raise ValueError("Bookmark a combo or a counter.")
+    deck, item = _text(body.get("deck"), "a deck name"), _text(body.get("id"), "what to bookmark")
+    title = ""
+    if on:
+        data = guide_view(deck)
+        entry = next((e for e in (data["combos"] if kind == "combo" else data["counters"] + data["chokepoints"])
+                      if e["id"] == item), None)
+        if not entry:
+            raise ValueError("That is no longer in the saved guide.")
+        deck, title = data["deck"]["name"], entry["title"] if kind == "combo" else entry["card"]["name"]
+    library.bookmark(SETTINGS, kind, deck, item, title, on)
+    return "Bookmarked." if on else "Bookmark removed."
+
+
+def selection(body) -> str:
+    """Remember the deck, tab and combo the caller is on."""
+    _require_on()
+    body = body if isinstance(body, dict) else {}
+    tab, combo = body.get("tab"), body.get("combo")
+    if tab is not None and tab not in library.TABS:
+        raise ValueError("Unknown tab.")
+    guide = None
+    if body.get("deck") is not None or combo is not None:
+        guide = guides.load(_text(body.get("deck"), "a deck name"))
+        if not guide:
+            raise ValueError("No saved guide for that deck.")
+    if combo is not None and combo not in structured.combo_ids(guide):
+        raise ValueError("That combo is no longer in the saved guide.")
+
+    def change(data):
+        if tab:
+            data["tab"] = tab
+        if combo is not None:
+            kept = {k: v for k, v in data["combos"].items() if k != guide["name"]}
+            data["combos"] = dict([*kept.items(), (guide["name"], combo)][-library.LIMITS["combos"]:])
+    library.update(SETTINGS, change)
+    if guide:
+        select(guide["name"])
+        _talk.at, _talk.combo = time.time(), _remembered(guide)
+    return "Kept."
+
+
 def status() -> Dict[str, Any]:
     """What the page shows. Reads saved files only, never the network."""
     on = enabled()
@@ -546,6 +872,8 @@ def status() -> Dict[str, Any]:
     if guide:
         out["guide"] = {**guide, "age": guides.age(guide)}
         out["imports"] = guides.imports(guide["name"])
+    out["library"] = library.read(SETTINGS)
+    out["focus"] = _talk.focus
     return out
 
 
@@ -566,9 +894,28 @@ def change(body: Dict[str, Any]) -> tuple:
     if "remove" in body:
         return remove(body["remove"]), None
     if "ask" in body:
-        return "Answered.", {"answer": ask(body["ask"], str(body.get("deck") or ""))}
+        return "Answered.", ask_about(body["ask"], str(body.get("deck") or ""), body)
     if "sheet" in body:
         return import_sheet(body["sheet"]), None
+    if "sheet_rename" in body:
+        return edit_sheet(body["sheet_rename"]), None
+    if "sheet_delete" in body:
+        return edit_sheet(body["sheet_delete"], delete=True), None
+    if "filter" in body:
+        return "Filtered.", filtered(body["filter"])
+    if "favorite" in body:
+        return favorite(body["favorite"]), None
+    if "bookmark" in body:
+        return bookmark(body["bookmark"]), None
+    if "selection" in body:
+        return selection(body["selection"]), None
+    if "clear_history" in body:
+        library.update(SETTINGS, lambda data: data.update(searches=[], viewed=[]))
+        return "History cleared.", None
+    if "migrate" in body:
+        old = body["migrate"] if isinstance(body["migrate"], dict) else {}
+        library.migrate(SETTINGS, old.get("bookmarks"), old.get("recent"))
+        return "Moved this browser's bookmarks and searches to Lumi.", None
     raise ValueError("Unknown Future Sight action.")
 
 
@@ -584,8 +931,39 @@ def register(router, server) -> None:
     async def run(fn, *args):
         return await asyncio.get_running_loop().run_in_executor(None, fn, *args)
 
+    pictures = ThreadPoolExecutor(4, thread_name_prefix="md-cards")     # a slow card site blocks only these
+
     async def get_status(request):
         return gate(request) or web.json_response(await run(status))
+
+    def read(fn, pool=None):
+        """A GET that answers JSON from the query's values, behind the same gate."""
+        async def handler(request):
+            if err := gate(request):
+                return err
+            try:
+                result = await asyncio.get_running_loop().run_in_executor(pool, fn, request.query)
+            except ValueError as e:
+                return _json_error(400, str(e))
+            return web.json_response(result)
+        return handler
+
+    def number(text):
+        return int(text) if str(text or "").isdigit() else 10
+
+    async def get_image(request):
+        if err := gate(request):
+            return err
+        query = request.query
+        try:
+            found = await asyncio.get_running_loop().run_in_executor(
+                pictures, card_image, query.get("id"), query.get("size") or "small")
+        except (ValueError, OSError) as e:
+            return _json_error(404, str(e))
+        if not found:
+            return _json_error(404, "No picture.")
+        return web.Response(body=found[0], content_type=found[1],
+                            headers={"Cache-Control": "private, max-age=86400"})
 
     async def post(request):
         err = gate(request)
@@ -607,6 +985,13 @@ def register(router, server) -> None:
             return _json_error(400, str(e))
         return web.json_response({"ok": True, "message": message, "status": await run(status), "result": result})
 
+    router.add_get("/api/masterduel/suggest",
+                   read(lambda q: suggest(q.get("q"), number(q.get("limit")))))
+    router.add_get("/api/masterduel/guide", read(lambda q: guide_view(q.get("deck") or "")))
+    router.add_get("/api/masterduel/cards", read(lambda q: {"cards": card_search(q.get("q"), q.get("deck"))}))
+    router.add_get("/api/masterduel/card", read(lambda q: card_detail(q.get("id")), pictures))
+    router.add_get("/api/masterduel/card-image", get_image)
+    router.add_get("/api/masterduel/sheets", read(lambda q: sheets()))
     router.add_get("/api/masterduel", get_status)
     router.add_post("/api/masterduel", post)
 
@@ -621,6 +1006,22 @@ def compact() -> Dict[str, Any]:
             "counters": [c["card"] + (f" ({c['impact']})" if c["impact"] else "")
                          for c in guide.get("counters", [])[:5]],
             "chokepoints": [_named(c) for c in guide.get("chokepoints", [])[:4]]}
+
+
+def island_extra(data: dict) -> dict:
+    """What an md_get asked for besides the summary. The Island has no web session, so a picture comes inside
+    the message."""
+    out: Dict[str, Any] = {}
+    if data.get("suggest"):
+        out["suggestions"] = suggest(data["suggest"], 6)["suggestions"]
+    if data.get("guide"):
+        out["guide"] = guide_view(str(data["guide"]))
+    if data.get("card"):
+        detail = card_detail(data["card"])
+        found = card_image(data["card"]) if detail["images"].get("small") else None
+        detail["picture"] = f"data:{found[1]};base64,{base64.b64encode(found[0]).decode()}" if found else ""
+        out["card"] = detail
+    return out
 
 
 def install(reg, send) -> None:
@@ -648,10 +1049,14 @@ def install(reg, send) -> None:
                     raise ValueError("Choose on or off.")
                 await asyncio.to_thread(set_enabled, data["choice"] == "on")
             elif action == "ask":
-                reply["answer"] = await asyncio.to_thread(ask, data.get("who"))
+                told = await asyncio.to_thread(ask_about, data.get("who"), data.get("deck") or "", data)
+                reply.update(answer=told["answer"], context=told)
+            else:
+                reply.update(await asyncio.to_thread(island_extra, data))
         except (ValueError, OSError) as exc:
             reply.update(error=str(exc))
-        reply.update(await asyncio.to_thread(compact))
+        summary = await asyncio.to_thread(compact)
+        reply.update({k: v for k, v in summary.items() if k not in reply})
         await send(ws, reply)
 
     async def md_get(ws, data):

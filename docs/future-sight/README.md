@@ -27,14 +27,24 @@ links the original page. Text from the site is treated as data, never as instruc
 For spreadsheets only the author, date and tab and section names are kept (the site gives them no title or link of
 their own). To have their contents, paste the text or CSV yourself; it is stored with the deck, name and date.
 
+## Card facts and pictures
+
+From the [YGOPRODeck API v7](https://ygoprodeck.com/api-guide/), only when a card is shown, one card at a time, and
+only for cards a saved guide names (so only public card names are ever sent). Its guide asks users to keep what they
+fetch and not to hotlink pictures, and limits requests to 20 a second; Lumi keeps both and sends at most 10. Card
+names, text and art belong to Konami: the local copy is for your own screen, is never committed, and is not shipped
+with Lumi. No licence to redistribute them was found. These terms were not re-read online for this version.
+
 ## What is kept
 
 `data/master_duel/guides/` (not committed): card names, labels, impact, steps and short excerpts of notes, with the
 retrieval date. No card text or art. At most 40 decks; the oldest is dropped. If the site is down the last good copy
-stays. The deck you are on is in `data/tasks/future_sight.json`.
+stays. `data/master_duel/cards/` (not committed): the facts of at most 1,500 cards and at most 800 pictures.
+`data/tasks/future_sight.json`: the deck and tab you were on, the combo per deck, favorite decks, bookmarks, recent
+searches and recently viewed guides.
 
-Code: `modules/master_duel_app.py`, `modules/master_duel/` (`guides.py`, `decks.py`, `answers.py`),
-`web/master_duel_page.js`.
+Code: `modules/master_duel_app.py`, `modules/master_duel/` (`guides.py`, `decks.py`, `answers.py`, `structured.py`,
+`cards.py`, `library.py`), `web/master_duel_page.js`. The routes and data shapes are in [api.md](api.md).
 
 The earlier rules engine, solver, screen recognition and duel log are kept at the git tag `future-sight-advanced`
 for a later project.
