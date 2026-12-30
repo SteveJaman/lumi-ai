@@ -136,6 +136,7 @@
     syncClock();
     voiceSync();
     if (next === 'open' && app === 'chat') focusComposer();
+    if (next === 'open' && app === 'duel') mdCommand();
   }
 
   // Where the island rests when nothing is open: an approval first, then the lyrics while she sings.
@@ -2323,8 +2324,295 @@
   // Future Sight (modules/master_duel_app.py): community combos and counters. Only asks when you do;
   // a newer request supersedes an older one.
   let duel = null, duelRequest = 0, duelAction = '', duelError = '';
+  // The saved guide on screen and what is picked in it (docs/future-sight/api.md, Island).
+  let mdGuide = null, mdGuideKey = '', mdVariants = [], mdDrawn = '', mdVersion = 0;
+  let mdAt = { deck: '', tab: 'combos', combo: '', step: 0, counter: '', card: '', picked: false };
+  // Cards are only looked up while the page is in front of you.
+  const mdShown = () => !!$('island')?.classList?.contains('open') && !!$('app-duel')?.classList?.contains('on');
+  const MD_LINKS = { arrow: '→', plus: '+', equals: '=', or: 'or' };
+
+  // Card facts and pictures: two requests at a time, the last 60 kept.
+  const mdFactsKept = new Map(), mdWaiting = [];
+  let mdBusy = 0;
+  function mdPump() {
+    while (mdBusy < 2 && mdWaiting.length) {
+      const { id, done } = mdWaiting.shift();
+      mdBusy++;
+      req('md_get', { card: id }, 60000).then((r) => r.card || null, () => null).then((card) => {
+        mdBusy--;
+        if (!card || card.unavailable) mdFactsKept.delete(id);     // asked again next time
+        done(card);
+        mdPump();
+      });
+    }
+  }
+  function mdFacts(id) {
+    let kept = mdFactsKept.get(id);
+    if (kept) mdFactsKept.delete(id);
+    else kept = new Promise((done) => { mdWaiting.push({ id, done }); });
+    mdFactsKept.set(id, kept);
+    if (mdFactsKept.size > 60) mdFactsKept.delete(mdFactsKept.keys().next().value);
+    mdPump();
+    return kept;
+  }
+
+  function mdEl(tag, text = '', cls = '') {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function mdPicture(img, id) {
+    img.hidden = true;
+    if (id && mdShown()) mdFacts(id).then((card) => {
+      if (card?.picture) { img.src = card.picture; img.hidden = false; }
+    });
+  }
+  // The name stays under the picture, so a missing picture still says which card it is.
+  function mdTile(card, note = '', choke = false) {
+    const b = mdEl('button', '', choke ? 'mdc-tile mdc-choke' : 'mdc-tile');
+    b.type = 'button';
+    b.setAttribute('aria-label', [card.name, note].filter(Boolean).join(', '));
+    const img = mdEl('img');
+    img.alt = '';
+    mdPicture(img, card.id);
+    b.append(img, mdEl('span', card.name), ...(note ? [mdEl('small', note)] : []));
+    return b;
+  }
+  function mdPick(tile, card, counter = '') {
+    tile.addEventListener('click', () => { mdAt.card = card.id; if (counter) mdAt.counter = counter; mdCardPanel(); });
+    return tile;
+  }
+  function mdRow(title, tiles) {
+    if (!tiles.length) return [];
+    const row = mdEl('div', '', 'mdc-row');
+    row.append(...tiles);
+    return [mdEl('h5', title), row];
+  }
+  function mdChain(cards) {
+    return cards.flatMap((c, i) => [mdPick(mdTile(c, c.label), c),
+      ...(i + 1 < cards.length && c.link ? [mdEl('span', MD_LINKS[c.link] || '', 'mdc-link')] : [])]);
+  }
+
+  function mdCombo() {
+    return mdGuide?.combos.find((c) => c.id === mdAt.combo) || mdGuide?.combos[0] || null;
+  }
+  function mdComboView(combo) {
+    if (!combo) return [mdEl('p', 'No combo has been submitted for this deck.')];
+    if (mdAt.step) {
+      const step = combo.steps[mdAt.step - 1];
+      const branches = combo.alternatives.filter((a) => a.after === mdAt.step);
+      return [...mdRow(`Step ${step.number}`, mdChain(step.cards)),
+        ...branches.map((a) => mdEl('p', `Alternative route from here${a.label ? `, ${a.label}` : ''}: `
+          + a.steps.map((s) => s.cards.map((c) => c.name).join(', ')).join('; ')))];
+    }
+    const end = combo.end.slice(0, 8);
+    return [...mdRow('Opening', mdChain(combo.start)), ...mdRow('Also needs', mdChain(combo.required)),
+      ...mdRow('Final board', end.map((c) => mdPick(mdTile(c), c))),
+      ...(combo.end.length > end.length ? [mdEl('p', `${combo.end.length - end.length} more on the full page.`)] : []),
+      ...(combo.vs.length ? [mdEl('p', `Its author marked it against: ${combo.vs.join(', ')}.`)] : []),
+      ...(combo.warning ? [mdEl('p', `Author’s warning: ${combo.warning}`, 'mdc-warn')] : [])];
+  }
+  function mdCounterView() {
+    const counters = mdGuide.counters.slice(0, 12), points = mdGuide.chokepoints.slice(0, 8);
+    const more = mdGuide.counters.length - counters.length + mdGuide.chokepoints.length - points.length;
+    if (!counters.length && !points.length) return [mdEl('p', 'No counters have been submitted for this deck.')];
+    const tiles = (list, choke) => list.map((c) => mdPick(mdTile(c.card,
+      [choke ? '' : c.impact === 'Unrated' ? 'Unrated' : `${c.impact} impact`, c.label].filter(Boolean).join(' · '),
+      choke), c.card, c.id));
+    return [...mdRow('Counter cards', tiles(counters)), ...mdRow('Choke points: interrupt these', tiles(points, true)),
+      ...(more > 0 ? [mdEl('p', `${more} more on the full page.`)] : [])];
+  }
+  function mdCardPanel() {
+    const panel = $('md-card'), id = mdAt.card;
+    panel.hidden = !id;
+    if (!id) return panel.replaceChildren();
+    const close = mdEl('button', 'Close', 'fbtn');
+    close.type = 'button';
+    close.addEventListener('click', () => { mdAt.card = mdAt.counter = ''; mdCardPanel(); });
+    panel.replaceChildren(mdEl('p', 'Loading card…'), close);
+    mdFacts(id).then((card) => {
+      if (mdAt.card !== id) return;
+      if (!card?.found) {
+        return panel.replaceChildren(mdEl('h4', card?.name || ''), mdEl('p', !card || card.unavailable
+          ? 'Card facts are unavailable right now.' : 'No facts found for this card.'), close);
+      }
+      const has = (v) => v !== null && v !== undefined && v !== '';
+      const facts = [card.type, card.race, card.attribute,
+        has(card.level) && `Level ${card.level}`, has(card.rank) && `Rank ${card.rank}`,
+        has(card.link) && `Link ${card.link}`, has(card.scale) && `Scale ${card.scale}`,
+        has(card.atk) && `ATK ${card.atk}`, has(card.def) && `DEF ${card.def}`].filter(Boolean).join(' · ');
+      const img = mdEl('img');
+      img.alt = card.name;
+      img.hidden = !card.picture;
+      if (card.picture) img.src = card.picture;
+      panel.replaceChildren(img, mdEl('h4', card.name), mdEl('p', facts), mdEl('p', card.text || ''),
+        mdEl('small', `Card facts: ${card.source}`), close);
+    });
+  }
+
+  // Draws the guide; unchanged content is left alone, so focus and scrolling stay put.
+  function mdView() {
+    const rich = !!(duel?.on && mdGuide && mdGuide.deck.name === duel.deck);
+    const combo = rich ? mdCombo() : null;
+    const combos = rich && mdAt.tab === 'combos';
+    $('md-tabs').hidden = $('md-view').hidden = !rich;
+    $('md-nav').hidden = !(combos && combo);
+    $('md-variants').hidden = !rich || !mdVariants.length;
+    const key = JSON.stringify([rich && mdVersion, mdAt.tab, mdAt.combo, mdAt.step, mdShown()]);
+    if (key === mdDrawn) return rich;
+    mdDrawn = key;
+    if (!rich) {
+      $('md-thumb').hidden = $('md-card').hidden = true;
+      $('md-view').replaceChildren();
+      return rich;
+    }
+    $('md-tab-combos').setAttribute('aria-selected', String(combos));
+    $('md-tab-counters').setAttribute('aria-selected', String(!combos));
+    mdPicture($('md-thumb'), mdGuide.card?.id);
+    $('md-variants').replaceChildren(mdEl('small', 'Variants'), ...mdVariants.map((name) => {
+      const b = mdEl('button', name, 'fbtn');
+      b.type = 'button';
+      b.addEventListener('click', () => mdCommand('md_set', { deck: name }));
+      return b;
+    }));
+    if (combo) {
+      $('md-combo').replaceChildren(...mdGuide.combos.map((c) => new Option(c.title, c.id)));
+      $('md-combo').value = combo.id;
+      $('md-combo').hidden = mdGuide.combos.length < 2;
+      $('md-title').textContent = combo.title;
+      $('md-stepno').textContent = mdAt.step ? `Step ${mdAt.step} of ${combo.step_count}`
+        : `Overview · ${combo.step_count} steps`;
+      $('md-prev').disabled = !mdAt.step;
+      $('md-next').disabled = mdAt.step >= combo.step_count;
+    }
+    $('md-view').replaceChildren(...(combos ? mdComboView(combo) : mdCounterView()));
+    mdCardPanel();
+    return rich;
+  }
+
+  // The guide of the deck on screen, asked for again when the summary of it changes.
+  async function mdLoad() {
+    const deck = duel?.on && duel.age ? duel.deck : '';     // age: there is a saved guide
+    if (!deck || !mdShown()) return;
+    const key = JSON.stringify([deck, duel.age, duel.combos, duel.counters, duel.chokepoints]);
+    if (key === mdGuideKey) return;
+    mdGuideKey = key;
+    try {
+      const reply = await req('md_get', { guide: deck }, 20000);
+      if (key !== mdGuideKey || duel?.deck !== deck || reply.guide?.deck.name !== deck) return;
+      const changed = mdGuide?.deck.name !== deck;
+      mdGuide = reply.guide;
+      mdVersion++;
+      if (!mdGuide.combos.some((c) => c.id === mdAt.combo)) Object.assign(mdAt, { combo: '', step: 0, picked: false });
+      mdAt.step = Math.min(mdAt.step, mdCombo()?.step_count || 0);
+      mdRender();
+      if (!changed) return;
+      const found = await req('md_get', { suggest: deck }, 10000);
+      if (duel?.deck !== deck) return;
+      mdVariants = (found.suggestions || []).find((s) => s.name === deck)?.variants || [];
+      mdVersion++;
+      mdView();
+    } catch (_) { /* the short lines stay; opening the page again asks again */ }
+  }
+
+  // The web page may have moved on: a quiet look that keeps what is on screen.
+  async function mdSync() {
+    if (remote || conn !== 'online' || duelAction || !mdShown()) return;
+    const ticket = duelRequest;
+    try {
+      const reply = await req('md_get', {}, 10000);
+      if (ticket !== duelRequest || duelAction || !('on' in reply)) return;
+      if (reply.deck === duel?.deck) Object.assign(reply, { answer: duel.answer, matches: duel.matches });
+      // Unchanged: nothing is redrawn, so an open list or a focused button stays.
+      const seen = (s) => JSON.stringify([s?.on, s?.deck, s?.age, s?.saved, s?.combos, s?.counters, s?.chokepoints]);
+      const same = seen(reply) === seen(duel);
+      duel = reply;
+      if (same) mdLoad();
+      else mdRender();
+    } catch (_) { /* the next look tries again */ }
+  }
+
+  // Deck names as you type, from Lumi's saved list. Nothing is picked until you pick it.
+  let mdFound = [], mdActive = -1, mdTyped = 0, mdTimer = null;
+  function mdSuggest(list = [], note = '') {
+    mdFound = list;
+    mdActive = -1;
+    $('md-suggest').hidden = !list.length;
+    $('md-suggest-note').textContent = note;
+    $('md-search').setAttribute('aria-expanded', String(!!list.length));
+    $('md-search').setAttribute('aria-activedescendant', '');
+    $('md-suggest').replaceChildren(...list.map((s, i) => {
+      const li = mdEl('li');
+      li.id = `mdc-opt-${i}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      const img = mdEl('img');
+      img.alt = '';
+      mdPicture(img, s.card?.id);
+      const meta = [s.favorite && 'Favorite', s.saved && 'Saved',
+        s.variants?.length && `Variants: ${s.variants.join(', ')}`].filter(Boolean).join(' · ');
+      li.append(img, mdEl('span', s.name), mdEl('small', meta));
+      li.addEventListener('mousedown', (e) => e.preventDefault());      // the box keeps the focus
+      li.addEventListener('click', () => mdChoose(s.name));
+      return li;
+    }));
+  }
+  function mdChoose(name) {
+    ++mdTyped;
+    clearTimeout(mdTimer);
+    mdSuggest();
+    $('md-search').value = '';
+    $('md-clear').hidden = true;
+    return mdCommand('md_set', { deck: name });
+  }
+  function mdType() {
+    const q = $('md-search').value.trim(), ticket = ++mdTyped;
+    clearTimeout(mdTimer);
+    $('md-clear').hidden = !q;
+    if (!q) return mdSuggest();
+    mdTimer = setTimeout(async () => {
+      $('md-suggest-note').textContent = 'Searching…';
+      try {
+        const reply = await req('md_get', { suggest: q }, 10000);
+        if (ticket !== mdTyped) return;
+        const list = reply.suggestions || [];
+        mdSuggest(list, reply.error || (list.length ? '' : 'No saved deck name matches. Search looks it up.'));
+      } catch (err) {
+        if (ticket === mdTyped) mdSuggest([], err.message);
+      }
+    }, 150);
+  }
+  function mdKey(e) {
+    if (e.key === 'Escape') {
+      if (!mdFound.length && !$('md-search').value) return;      // the Island's own Escape
+      e.preventDefault();
+      e.stopPropagation();
+      if (!mdFound.length) $('md-search').value = '';
+      $('md-clear').hidden = !$('md-search').value;
+      ++mdTyped;
+      clearTimeout(mdTimer);
+      mdSuggest();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && mdFound.length) {
+      e.preventDefault();
+      const down = e.key === 'ArrowDown';
+      mdActive = mdActive < 0 ? (down ? 0 : mdFound.length - 1)
+        : (mdActive + (down ? 1 : -1) + mdFound.length) % mdFound.length;
+      const options = Array.from($('md-suggest').children);
+      options.forEach((li, i) => li.setAttribute('aria-selected', String(i === mdActive)));
+      $('md-search').setAttribute('aria-activedescendant', `mdc-opt-${mdActive}`);
+      options[mdActive].scrollIntoView?.({ block: 'nearest' });
+    }
+  }
 
   function mdRender() {
+    if (duel?.deck !== mdAt.deck) {
+      mdAt = { deck: duel?.deck, tab: mdAt.tab, combo: '', step: 0, counter: '', card: '', picked: false };
+      mdGuide = null;
+      mdGuideKey = '';
+      mdVariants = [];
+    }
+    if (!duel) mdGuideKey = '';
     const local = !remote && conn === 'online';
     const enabled = local && !!duel && duelAction !== 'md_set';
     const ready = enabled && !!duel.on && !duelAction;
@@ -2364,14 +2652,18 @@
 
     const groups = [['Combos', duel?.combos], ['Counters', duel?.counters], ['Choke points', duel?.chokepoints]]
       .filter(([, lines]) => lines?.length);
-    $('md-results').hidden = !duel?.on || (!groups.length && !duel.answer);
+    if (!duel?.on || !local) mdSuggest();
+    const rich = mdView();
+    $('md-results').hidden = !duel?.on || (!groups.length && !duel.answer && !rich);
     $('md-summary').textContent = duel?.deck || '';
     $('md-answer').textContent = duel?.answer || '';
-    $('md-data').replaceChildren(...groups.flatMap(([title, lines]) => [title, ...lines].map((text, i) => {
+    // The short lines, until the guide itself is here to draw.
+    $('md-data').replaceChildren(...(rich ? [] : groups).flatMap(([title, lines]) => [title, ...lines].map((text, i) => {
       const p = document.createElement(i ? 'p' : 'h4');
       p.textContent = text;
       return p;
     })));
+    mdLoad();
   }
 
   async function mdCommand(type = 'md_get', data = {}) {
@@ -2383,8 +2675,11 @@
     try {
       const reply = await req(type, data, 60000);        // a deck not saved yet is downloaded
       if (ticket !== duelRequest) return;
+      // The web page changed the deck while this was being answered: the answer is about the other one.
+      if (reply.context?.deck && reply.context.deck !== reply.deck) delete reply.answer;
       if ('on' in reply) duel = reply;
       if (reply.error) duelError = reply.error;
+      if (type === 'md_get' || reply.error) mdGuideKey = '';      // a refresh elsewhere may have changed it
     } catch (err) {
       if (ticket !== duelRequest) return;
       duelError = err.message;
@@ -2402,11 +2697,48 @@
   $('md-deck').addEventListener('change', (e) => mdCommand('md_set', { deck: e.target.value }));
   $('md-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (mdFound[mdActive]) return mdChoose(mdFound[mdActive].name);
     const text = $('md-search').value.trim();
-    if (text) mdCommand('md_set', { search: text });
+    ++mdTyped;
+    clearTimeout(mdTimer);
+    mdSuggest();
+    if (text) return mdCommand('md_set', { search: text });
   });
+  $('md-search').addEventListener('input', mdType);
+  $('md-search').addEventListener('keydown', mdKey);
+  $('md-search').addEventListener('blur', () => { ++mdTyped; clearTimeout(mdTimer); mdSuggest(); });
+  $('md-clear').addEventListener('click', () => { $('md-search').value = ''; mdType(); $('md-search').focus(); });
+  const mdTabs = [[$('md-tab-combos'), 'combos', $('md-tab-counters')],
+    [$('md-tab-counters'), 'counters', $('md-tab-combos')]];
+  for (const [b, tab, other] of mdTabs) {
+    b.addEventListener('click', () => { Object.assign(mdAt, { tab, card: '', counter: '' }); mdView(); });
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      other.click();
+      other.focus();
+    });
+  }
+  $('md-combo').addEventListener('change', (e) => {
+    Object.assign(mdAt, { combo: e.target.value, step: 0, card: '', picked: true });
+    mdView();
+  });
+  for (const [id, by] of [['md-prev', -1], ['md-next', 1]]) {
+    $(id).addEventListener('click', () => {
+      const combo = mdCombo();
+      if (!combo) return;
+      Object.assign(mdAt, { combo: combo.id, picked: true, card: '',
+        step: Math.max(0, Math.min(combo.step_count, mdAt.step + by)) });
+      mdView();
+    });
+  }
   for (const who of ['lumi', 'lux']) {
-    $('md-' + who).addEventListener('click', () => mdCommand('md_ask', { who }));
+    // What is picked on screen goes with the question; the server keeps no Island context.
+    $('md-' + who).addEventListener('click', () => {
+      const picked = mdGuide?.deck.name !== duel.deck ? {}
+        : mdAt.tab === 'counters' ? (mdAt.counter ? { counter: mdAt.counter } : {})
+        : mdAt.picked ? { combo: mdCombo().id, ...(mdAt.step ? { step: mdAt.step } : {}) } : {};
+      return mdCommand('md_ask', { who, deck: duel.deck, ...picked });
+    });
   }
   $('md-guide').addEventListener('click', () => openLink(duel.link));
   $('md-web').addEventListener('click', () => openLink('http://127.0.0.1:5000/#/masterduel'));
@@ -2439,6 +2771,7 @@
     } catch (_) { /* unchanged: petSync puts the switch back */ }
     petSync();
   });
+  setInterval(mdSync, 4000);        // Future Sight, while its page is open
   // Dragged (main.rs pet_drag, then the window settles): she stays there. Double-click: roam again.
   if (window.__TAURI__ && window.__TAURI__.event) {
     window.__TAURI__.event.listen('pet-pinned', (e) => {

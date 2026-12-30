@@ -156,24 +156,46 @@
             <select id="md-deck" aria-label="Saved decks" disabled></select>
           </div>
           <form id="md-form" class="brain-row" autocomplete="off">
-            <input id="md-search" maxlength="80" placeholder="Deck type" aria-label="Deck type" spellcheck="false" disabled>
+            <input id="md-search" maxlength="80" placeholder="Deck type" aria-label="Deck type" spellcheck="false" disabled role="combobox" aria-autocomplete="list" aria-controls="md-suggest" aria-expanded="false">
+            <button id="md-clear" type="button" class="fbtn" aria-label="Clear the search" hidden>×</button>
             <button id="md-find" type="submit" class="fbtn" disabled>Search</button>
           </form>
+          <ul id="md-suggest" role="listbox" aria-label="Matching decks" hidden></ul>
+          <p id="md-suggest-note" role="status"></p>
           <div id="md-matches" class="md-actions"></div>
-          <div class="md-actions">
-            <button id="md-lumi" class="fbtn" type="button" disabled>Ask Lumi</button>
-            <button id="md-lux" class="fbtn" type="button" disabled>Ask Lux</button>
-          </div>
           <p id="md-progress" role="status"></p>
           <p id="md-error" role="alert" hidden></p>
         </div>
         <div class="card" id="md-results" hidden>
-          <div class="label" id="md-summary"></div>
+          <div class="mdc-head">
+            <img id="md-thumb" alt="" hidden>
+            <div class="label" id="md-summary"></div>
+          </div>
+          <div id="md-variants" class="mdc-chips" aria-label="Deck variants" hidden></div>
+          <div id="md-tabs" class="mdc-tabs" role="tablist" aria-label="Guide" hidden>
+            <button id="md-tab-combos" class="fbtn" type="button" role="tab" aria-selected="true" aria-controls="md-view">Combos</button>
+            <button id="md-tab-counters" class="fbtn" type="button" role="tab" aria-selected="false" aria-controls="md-view">Counters</button>
+          </div>
+          <div id="md-nav" hidden>
+            <select id="md-combo" aria-label="Combo"></select>
+            <h4 id="md-title"></h4>
+            <div class="mdc-steps">
+              <button id="md-prev" type="button" class="fbtn" aria-label="Previous step">‹</button>
+              <span id="md-stepno" role="status"></span>
+              <button id="md-next" type="button" class="fbtn" aria-label="Next step">›</button>
+            </div>
+          </div>
+          <div id="md-view" role="tabpanel" hidden></div>
+          <div id="md-card" role="region" aria-label="Card details" hidden></div>
           <p id="md-answer"></p>
           <div id="md-data"></div>
         </div>
         <div class="md-actions">
-          <button id="md-guide" type="button" class="fbtn" disabled>Open guide ↗</button>
+          <button id="md-lumi" class="fbtn" type="button" disabled>Ask Lumi</button>
+          <button id="md-lux" class="fbtn" type="button" disabled>Ask Lux</button>
+        </div>
+        <div class="md-actions">
+          <button id="md-guide" type="button" class="fbtn" disabled>Original source ↗</button>
           <button id="md-web" type="button" class="fbtn">Open full page ↗</button>
         </div>
       </section>

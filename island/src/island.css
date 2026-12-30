@@ -1319,6 +1319,34 @@ html .island .more-menu .gear::before { content: ""; position: absolute; left: 6
 #md-data { color: var(--dim); font-size: 12px; }
 #md-data h4 { margin: 10px 0 0; color: var(--text); }
 #md-data p, #md-answer { user-select: text; }
+#app-duel [hidden] { display: none; }
+#md-suggest { list-style: none; max-height: 232px; margin: 6px 0 0; padding: 4px; overflow-y: auto; border: 1px solid var(--line-hi); border-radius: var(--isl-pop-r); background: var(--isl-pop); }
+#md-suggest li { display: grid; grid-template-columns: 26px 1fr; align-items: center; column-gap: 8px; min-height: 36px; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+#md-suggest li:is(:hover, [aria-selected="true"]) { background: color-mix(in srgb, var(--teal) 22%, transparent); }
+#md-suggest img { grid-row: 1 / span 2; width: 26px; }
+#md-suggest :is(span, small) { grid-column: 2; }
+#md-suggest small, .mdc-chips small, .mdc-tile small, #md-card small { color: var(--dim); font-size: 11px; }
+#md-suggest-note { color: var(--dim); font-size: 12px; }
+.mdc-head { display: flex; align-items: center; gap: 10px; }
+#md-thumb { width: 34px; border-radius: 3px; }
+.mdc-chips, .mdc-tabs, .mdc-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.mdc-tabs button { flex: 1; }
+#app-duel .mdc-tabs [aria-selected="true"] { color: var(--teal); border-color: var(--teal); }
+#md-combo { width: 100%; margin-top: 8px; }
+#app-duel :is(h4, h5) { margin: 10px 0 0; }
+#app-duel h5 { color: var(--dim); font-size: 12px; font-weight: 600; }
+#md-stepno { flex: 1; text-align: center; color: var(--dim); }
+.mdc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.mdc-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; padding: 3px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: 11px/1.25 var(--ui); text-align: center; cursor: pointer; }
+.mdc-tile img { width: 58px; border-radius: 3px; }
+.mdc-tile:hover { border-color: var(--teal); }
+.mdc-tile.mdc-choke { border: 1px dashed var(--line-hi); }
+.mdc-tile:focus-visible { outline: 2px solid var(--teal); }
+.mdc-link { color: var(--dim); font-size: 15px; }
+.mdc-warn { color: var(--amber); }
+#md-card { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); user-select: text; }
+#md-card img { float: right; width: 110px; margin: 0 0 6px 10px; border-radius: 4px; }
+#md-card button { display: block; clear: both; margin-top: 8px; }
 
 /* pages: sections on one surface, a hairline between them */
 html .island.open #app-home { padding: 6px 18px 16px; }
