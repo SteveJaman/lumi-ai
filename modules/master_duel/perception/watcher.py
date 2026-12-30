@@ -25,6 +25,7 @@ class Observation:
     phase: Optional[str] = None
     inspected: Optional[tuple] = None               # (card_id, score) of the card in the detail panel
     zones: dict = field(default_factory=dict)       # region -> (card_id or "" for empty, score) or None
+    untaught: set = field(default_factory=set)      # zones with nothing learned to compare against
     ms: dict = field(default_factory=dict)          # region -> time spent reading it
 
 
@@ -90,6 +91,8 @@ class Watcher:
             return True             # only used for learning, and as a fallback for the name
         if ":" in name and not name.startswith("lp:"):
             found.zones[name] = self._prints.match(name, crop)
+            if not self._prints.views.get(name):
+                found.untaught.add(name)
             return True
         text = self._ocr.read(crop)
         if name == "detail_name":

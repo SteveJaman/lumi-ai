@@ -126,6 +126,55 @@ def test_an_unrecognised_zone_means_no_line():
     assert "monster:0:0" in text and "Line 1" not in text and "No line was found" in text
 
 
+def test_a_zone_never_taught_is_unseen_not_uncertain():
+    from PIL import Image
+
+    from modules.master_duel.perception import recognize, regions
+    from modules.master_duel.perception.watcher import Watcher
+
+    class Screen:                               # a flat drawn window: no game, no capture
+        def __init__(self):
+            self.frame = Image.new("RGB", (1280, 720), (10, 40, 20))
+
+        def grab(self):
+            return self.frame.copy()
+
+    class Ocr:
+        def read(self, image):
+            return ""
+
+        def close(self):
+            pass
+
+    ready()
+    screen = Screen()
+    w = Watcher(M._database()[0], enabled=True, capture=screen, ocr=Ocr(),
+                prints=recognize.Fingerprints(None), regions=dict(regions.DEFAULTS))
+
+    def look():                                 # a region is read once it has held still
+        for _ in range(2):
+            M._now.reconciler.apply(w.step())
+
+    look()
+    text = note("what's my line?")
+    assert M.status()["confidence"]["uncertain"] == []
+    assert "Line 1:" in text and "your field and the graveyard were not read" in text
+    assert M._now.reconciler.state.cards == {}
+
+    # A zone that was taught, then shows something unrecognised, still blocks.
+    assert w.teach("monster:0:0")
+    look()
+    left, top, width, height = regions.picture(*screen.frame.size)
+    x, y, wide, high = regions.DEFAULTS["monster:0:0"]
+    at = (left + round(x * width), top + round(y * height))
+    size = (round(wide * width), round(high * height))
+    screen.frame.paste(Image.linear_gradient("L").resize(size).convert("RGB"), at)
+    look()
+    text = note("what's my line?")
+    assert M.status()["confidence"]["uncertain"] == ["monster:0:0"]
+    assert "monster:0:0" in text and "Line 1:" not in text
+
+
 def test_the_worker_reads_into_the_state(monkeypatch):
     from modules.master_duel.perception.watcher import Observation
 

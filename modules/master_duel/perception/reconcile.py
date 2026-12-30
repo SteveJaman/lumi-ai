@@ -4,7 +4,8 @@ Folding observations into a GameState.
 Only what was recognised is added: no unknown, hidden or "probably there" cards. A card leaves a zone
 only when the zone is recognised as empty or as holding another card. When a zone changes into
 something unrecognised, its card stays but drops to "inferred" and the zone is listed in `uncertain`;
-don't solve from a state while that set is non-empty.
+don't solve from a state while that set is non-empty. A zone that was never taught and holds no card is
+unseen rather than uncertain: it is left out, and nothing is said about what is in it.
 """
 
 from __future__ import annotations
@@ -38,19 +39,21 @@ class Reconciler:
                 state.lp[player] = value
                 changes.append(self._note(f"player {player} LP {value}"))
         for region, match in seen.zones.items():
-            self._zone(region, match, changes)
+            self._zone(region, match, changes, region in seen.untaught)
         return changes
 
     def _note(self, text: str) -> str:
         self.state.note(text)
         return text
 
-    def _zone(self, region: str, match, changes: list) -> None:
+    def _zone(self, region: str, match, changes: list, untaught: bool = False) -> None:
         zone, player, slot = region.split(":")
         player, slot = int(player), int(slot)
         state = self.state
         card = next((c for c in state.at(zone, player) if c.slot == slot), None)
         if match is None:
+            if untaught and not card:
+                return
             self.uncertain.add(region)
             if card and card.confidence == "seen":
                 state.cards[card.uid] = replace(card, confidence="inferred")

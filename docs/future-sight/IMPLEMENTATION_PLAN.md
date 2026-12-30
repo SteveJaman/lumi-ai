@@ -10,8 +10,7 @@ benchmark, these documents.
 
 None of it is started; the order is a proposal.
 
-1. Fix untaught zones blocking every line (mark a zone uncertain only if it was read before, or add a
-   teaching step).
+1. Add a teaching step for zone art, so the board can be read.
 2. With permission, check capture, regions, fonts and zone art on the real game in solo or replay mode.
 3. Let you report a response, a play made and the Graveyard; then replan from there.
 4. Accept a reading of LP or phase only when it repeats or is plausible.

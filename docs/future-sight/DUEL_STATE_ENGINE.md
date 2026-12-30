@@ -16,7 +16,7 @@ Confidence is "seen", "inferred" or "unknown". An unknown card is never given an
   Inputs are not changed; a new state is returned.
 - `Reconciler.apply` for screen observations: adds only what was recognised, removes a card only on
   evidence (empty or another card), marks a zone that changed into something unrecognised. While any zone
-  is marked, no line is worked out.
+  is marked, no line is worked out. A zone never taught and holding no card is unseen, not marked.
 
 ## What the running helper knows
 

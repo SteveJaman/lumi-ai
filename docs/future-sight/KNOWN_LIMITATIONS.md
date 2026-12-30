@@ -2,9 +2,10 @@
 
 ## Faults that matter first
 
-1. **Watching a game window stops all lines.** Zone art is never taught by the app, so every zone reads as
-   "changed, not recognised" and no line is worked out. Reproduced with a drawn picture. Without a window
-   (hand and deck only) lines work.
+1. **The board is not read.** The app never teaches zone art, so every zone is unseen: lines are worked
+   out from your hand and deck as if the field were empty, and the answer says the board was not read.
+   With only some zones taught, the untaught ones are also taken as empty. A taught zone that then shows
+   something unrecognised still stops all lines.
 2. **No way to report what happened**: a response, a play made, the field or the Graveyard.
 3. **OCR can be wrong or blank** on small text: a wrong LP was accepted and short phase labels were not
    read in drawn pictures.

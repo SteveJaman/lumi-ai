@@ -47,7 +47,8 @@ process or fingerprint file.
 - State: recognised cards are "seen". Nothing unrecognised or face-down is ever added. A card leaves
   a zone only when the zone is recognised as empty or as another card. A zone that changed into
   something unrecognised keeps its card as "inferred" and is listed in `Reconciler.uncertain`;
-  callers must not solve from the state while that set is non-empty.
+  callers must not solve from the state while that set is non-empty. A zone never taught and holding no
+  card is unseen (`Observation.untaught`): it is not listed, and nothing is added for it.
 - A phase earlier than the last one observed starts a new turn. A turn that passes entirely between
   two looks at the same or a later phase is missed (once-per-turn stays used).
 
@@ -83,7 +84,7 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
 - Whether `PrintWindow` gets a picture from the game (exclusive fullscreen may give none), its window
   title and class, its real fonts (OCR was tried on a plain font only), a single-digit "0" LP, and
   ultrawide layouts.
-- Animated or foil art never holds still, so it is not read. Animations over a zone make it uncertain.
+- Animated or foil art never holds still, so it is not read. Animations over a taught zone make it uncertain.
 - Not read: hand, deck, graveyard, banished, Extra Monster Zones, attack or defence position
   (a rotated card needs its own teaching), turn owner, chain prompts.
 - A card placed by the reconciler is not removed from the hand or deck entries already in the state.

@@ -3,8 +3,9 @@
 An optional helper that looks over Yu-Gi-Oh! Master Duel **replays and practice duels** when you ask. It
 never touches the game, calls no extra model and is off by default. Live competitive help is disabled.
 
-**State on 29 Dec 2026: a tested engine that has never been tried on the real game.** One known fault
-stops it giving lines while it is watching a game window (see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), first item).
+**State on 29 Dec 2026: a tested engine that has never been tried on the real game.** The app cannot yet
+learn what field zones look like, so it does not read your board (see
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), first item).
 
 ## Use
 
