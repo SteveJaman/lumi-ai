@@ -1026,9 +1026,13 @@ def _field_names(crops, see) -> list:
     return out
 
 
-_CHAIN = re.compile(r"\b(chain\w*|respond|negat\w+)\b", re.I)
+_CHAIN = re.compile(r"\b(chain\w*|respond|negat\w+|activat\w+)\b", re.I)
 _ACTIVATED = re.compile(r'(?:effect of ["“]?|["“])([^"“”]{2,60}?)(?:["”]|n(?= +is ))? +is (?:being )?activated', re.I)
-_CHAIN_PROMPT = re.compile(r"chain +another +card", re.I)    # the game's own chain question
+_CHAIN_PROMPT = re.compile(r"chain +anoth|effect activation", re.I)    # the game's own chain question
+_CLOSED = re.compile(r'([^"“”]{2,90})["”] +is (?:being )?activated', re.I)    # opening quote lost
+_SUMMONED = re.compile(r"succeeded +in +(Normal|Special|Flip|Tribute) +Summon", re.I)
+_HAND_KEPT_S = 180
+_hand_quick = (0.0, [])    # quick cards last read in their hand: the chain box covers it
 _QUICK = re.compile(r"\(Quick Effect\)|This is a Quick Effect|either player's turn", re.I)
 
 
@@ -1060,8 +1064,24 @@ def _proper(hand: str) -> str:
         return hand
 
 
+def _activated(plain: str):
+    """The card a chain question names, or None. A lost opening quote is found from the closing one."""
+    found = _ACTIVATED.search(plain)
+    if found:
+        said = found[1].strip()
+        return _card(said) or (said, "", "")
+    found = _CLOSED.search(plain)
+    before = found[1].split() if found else []
+    for start in range(len(before)):                  # the longest ending that is a card name
+        card = _card(" ".join(before[start:]))
+        if card:
+            return card
+    return None
+
+
 def _chain_check(words: str, hand: str) -> str:
     """What the card texts alone say about chaining now. "" without a database."""
+    global _hand_quick
     try:
         quick = []
         for said in hand.split(",")[:6]:
@@ -1069,16 +1089,37 @@ def _chain_check(words: str, hand: str) -> str:
             if card and (_QUICK.search(card[1]) or card[2] == "Quick-Play Spell") and card not in quick:
                 quick.append(card)
         plain = " ".join(line.split(": ", 1)[-1] for line in words.splitlines())
-        found = _ACTIVATED.search(plain)
-        if not found and _CHAIN_PROMPT.search(plain):
-            return ("A chain question is on screen, but the card that was activated could not be read. " +
-                    (f"Quick cards in their hand: {', '.join(c[0] for c in quick)}." if quick else ""))
-        if not found:
+        plain = re.sub(r"[—–]", "-", plain)
+        theirs = _activated(plain)
+        asking = bool(theirs or _CHAIN_PROMPT.search(plain))
+        covered = ""
+        if quick:
+            _hand_quick = (time.time(), quick)
+        elif asking:
+            covered = "The chain box covers their hand, so ask them which cards it offers."
+            if _hand_quick[1] and time.time() - _hand_quick[0] < _HAND_KEPT_S:
+                quick, covered = _hand_quick[1], "Their hand is covered now; these are from the last look."
+        summoned = _SUMMONED.search(plain)
+        if summoned and not theirs:
+            out = [f"Their {summoned[1]} Summon went through and the game is asking if they want to activate "
+                   "something."]
+            for name, _, _ in quick:
+                if name == 'Maxx "C"':
+                    out.append(f"{name}: it draws only for Special Summons made after it resolves, so it goes "
+                               "before the next one.")
+                elif name in ("Droll & Lock Bird", "Ash Blossom & Joyous Spring"):
+                    out.append(f"{name}: a summon alone gives it nothing to answer.")
+                else:
+                    out.append(f"{name}: activate it only if its own condition is met.")
+            return "\n".join(out + ([covered] if covered else []))
+        if asking and not theirs:
+            return ("The game is asking if they want to activate something, but what it answers could not be read. " +
+                    (f"Quick cards in their hand: {', '.join(c[0] for c in quick)}. " if quick else "") + covered)
+        if not asking:
             names = ", ".join(c[0] for c in quick)
             return ("No chain question is on screen, so nothing needs an answer right now. " +
                     (f"Cards in their hand that can answer later, when their own condition is met: {names}."
                      if quick else "No card in their hand was recognised as a quick one."))
-        theirs = _card(found[1].strip()) or (found[1].strip(), "", "")
         summons = re.search(r"Special Summon", theirs[1])
         adds = re.search(r"Deck to your hand|add [^.]{0,60}from your Deck", theirs[1], re.I)
         deck = adds or re.search(r"(Special Summon|send)[^.]{0,60}from your (hand or )?Deck", theirs[1], re.I)
@@ -1096,7 +1137,9 @@ def _chain_check(words: str, hand: str) -> str:
                 out.append(f"{name}: a Quick-Play Spell, from hand only on your own turn.")
             else:
                 out.append(f"{name}: has a quick effect; chain it only if its own condition is met.")
-        if not quick:
+        if covered:
+            out.append(covered)
+        elif not quick:
             out.append("No card in their hand was recognised as a quick one.")
         return "\n".join(out)
     except Exception as error:

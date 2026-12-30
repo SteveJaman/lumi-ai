@@ -751,3 +751,29 @@ def test_chain_question_is_read_across_lines():
         assert M._ACTIVATED.search(line)[1] == name
     words = 'middle: Chain another\nmiddle: card or effect?'
     assert "A chain question is on screen" in M._chain_check(words, "")
+
+
+def test_chain_question_survives_a_lost_quote_and_a_covered_hand(monkeypatch):
+    names = {"Melffy Hide-and-Seek": ("Melffy Hide-and-Seek", "You can shuffle; draw 1 card.", "Continuous Spell"),
+             'Maxx "C"': ('Maxx "C"', "(Quick Effect): draw each time they Special Summon.", "Effect Monster")}
+    monkeypatch.setattr(M, "_card", lambda said: names.get(said))
+    monkeypatch.setattr(M, "_hand_quick", (0.0, []))
+    words = ('top: 360/1 oo\nmiddle: n Melffy Hide\u2014and\u2014Seek" is activated. Chain anothe\n'
+             'middle: card or effect?\nbottom: Cancel\nbottom: Effect Activation')
+    said = M._chain_check(words, "unreadable, 2, 6")
+    assert said.startswith("Melffy Hide-and-Seek is activating")
+    assert "covers their hand" in said and "nothing needs" not in said
+    M._chain_check("middle right: Main 1", 'Maxx "C"')
+    said = M._chain_check(words, "unreadable, 2, 6")
+    assert 'Maxx "C": keep it' in said and "from the last look" in said
+
+
+def test_summon_response_window_is_not_called_a_quiet_screen(monkeypatch):
+    names = {'Maxx "C"': ('Maxx "C"', "(Quick Effect): draw each time they Special Summon.", "Effect Monster")}
+    monkeypatch.setattr(M, "_card", lambda said: names.get(said))
+    monkeypatch.setattr(M, "_hand_quick", (0.0, []))
+    words = ("middle: Your opponent succeeded in Normal Summoning a\nmiddle: monster.\n"
+             "middle: Activate a card or effect?\nbottom: Cancel\nbottom: Effect Activation")
+    said = M._chain_check(words, 'Maxx "C"')
+    assert said.startswith("Their Normal Summon went through")
+    assert "before the next one" in said
