@@ -19,7 +19,8 @@ The real game in any way: capture, layout, fonts, rules, lines, banlist, frame r
 - One archetype (Maliss). 6 cards supported, 23 partial, 40 unsupported; every hand trap is unsupported.
 - No opponent turn or prediction, no battle, no Fusion, Ritual or Pendulum, no missed timing.
 - Hand, deck, Graveyard, banished and Extra Monster Zones are not read from the screen.
-- English names and phase labels only. No screen to calibrate regions or import a card database.
+- English names and phase labels only. No screen to calibrate regions or import a card database
+  (the importer is a script you run).
 
 ## Speed
 

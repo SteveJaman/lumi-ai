@@ -14,8 +14,15 @@ in the question. The code cannot tell what kind of duel is on screen.
 
 ## What the code does not do
 
-No clicks or keys, memory reading, network packets, game files or downloads. It reads the pixels of the
-one window titled and classed as Master Duel. Pictures are not saved or sent anywhere.
+No clicks or keys, memory reading, network packets or game files, and the app downloads nothing. It reads the
+pixels of the one window titled and classed as Master Duel. Pictures are not saved or sent anywhere.
+
+## Card data you fetch yourself
+
+`scripts/future_sight_import.py` downloads the card list from masterduelmeta.com, a third party, only when you
+run it. That site's terms of use were **not** read, and no permission from it was sought. Konami's Terms also
+forbid databases built by systematically downloading its materials. Running it is at your own risk. The
+result, including card text, stays in `data/master_duel/` (gitignored).
 
 ## Content
 

@@ -239,7 +239,7 @@ EXTRA_DECK = [
 
 _EXTRA_UNSUPPORTED = [
     ("link_spider", "Link Spider", 1), ("salamangreat_almiraj", "Salamangreat Almiraj", 1),
-    ("ip_masquerena", "I:P Masquerena", 2), ("cherubini", "Cherubini", 2),
+    ("ip_masquerena", "I:P Masquerena", 2), ("cherubini", "Cherubini, Ebon Angel of the Burning Abyss", 2),
     ("cyberse_contract_witch", "Cyberse Contract Witch", 2), ("heatsoul", "Decode Talker Heatsoul", 3),
     ("charmer_quartet", "Charmer Quartet in Bloom", 4), ("zealantis", "Worldsea Dragon Zealantis", 4),
     ("darkfluid_terahertz", "Firewall Dragon Darkfluid - Neo Tempest Terahertz", 5),

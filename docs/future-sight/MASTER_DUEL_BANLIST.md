@@ -22,3 +22,16 @@ Maliss data**, not the whole game. A card from outside it is reported as unknown
   replaces the built-in one.
 - While the source says UNVERIFIED, the turn notes say the banlist is unverified.
 - Nothing updates the list by itself.
+
+## Imported lists
+
+`scripts/future_sight_import.py` ([how](CARD_KNOWLEDGE_SCHEMA.md#card-importer-masterduelmetacom)) adds a list
+for the whole game from masterduelmeta's card statuses. It takes effect on the day you fetched it, and its
+source says UNVERIFIED third party.
+
+- **The site shows announced changes before they take effect.** On 29 Dec 2026 its statuses were already the
+  2027-01-08 list: 113 Forbidden, 80 Limited, 18 Semi-Limited. So until 8 Jan it lets you run 3 copies of
+  Radiant Typhoon Eldam, which is still Semi-Limited (the only difference among the built-in cards). The same
+  announcement changes cards outside the built-in data (section 4 of [MALISS_KNOWLEDGE.md](MALISS_KNOWLEDGE.md)).
+- **A later built-in list wins over an earlier import.** From 2027-01-08 the built-in Maliss-only list is the
+  newer one, and cards outside it are treated as unrestricted. Run the importer again on or after that day.
