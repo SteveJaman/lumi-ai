@@ -12,7 +12,7 @@ const el = (tag, cls, text) => {
 
 const card = (title, ...rest) => {
   const s = el('section', 'settings-card');
-  s.append(el('h3', '', title), ...rest);
+  s.append(el('h3', 'settings-card-title', title), ...rest);
   return s;
 };
 
@@ -24,7 +24,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
   titles.append(el('h1', 'page-title', 'Master Duel'),
     el('div', 'page-sub', 'Replays and practice only: live competitive help is disabled. Lumi and Lux speak about a duel only when you ask.'));
   header.append(titles);
-  const body = el('div', 'page-scroll');
+  const body = el('div', 'page-scroll fs-page');
   page.append(header, body);
   main.append(page);
 
@@ -119,4 +119,24 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     if (!document.hidden && !document.activeElement?.matches?.('textarea, select')) load();
   }, 3000);
   setTeardown(() => clearInterval(timer));
+}
+
+/* The helper's place on the Activities page: what it is, whether it's on, and a way in. */
+export async function mountDuelEntry(root, { api }) {
+  const fan = el('div', 'fs-fan');
+  fan.setAttribute('aria-hidden', 'true');
+  fan.append(el('i'), el('i'), el('i'));
+  const state = el('p', 'fs-state', 'Checking…');
+  const words = el('div', 'fs-words');
+  words.append(el('h2', '', 'Future Sight'),
+    el('p', '', 'Go over a Master Duel replay or practice duel with Lumi and Lux. They stay quiet until you ask.'),
+    state);
+  const open = el('a', 'btn btn-primary', 'Open Future Sight');
+  open.href = '#/masterduel';
+  root.append(fan, words, open);
+  try {
+    const st = await api('/api/masterduel');
+    const watching = { replay: 'looking at a replay', practice: 'in a practice duel' }[st.mode] || 'not watching';
+    state.textContent = `${st.on ? `On, ${watching}` : 'Off'}. ${st.database.cards.toLocaleString()} cards known.`;
+  } catch (e) { state.textContent = e.message; }
 }

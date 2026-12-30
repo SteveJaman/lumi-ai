@@ -42,6 +42,7 @@ import * as seasonal from './seasonal_manager.js';
 import { buildSeasonalCard } from './seasonal_settings.js';
 import { buildSettingsSearch, reveal } from './settings_search.js';
 import { appOn, renderOptionalApps, setApps } from './optional_apps.js';
+import { mountDuelEntry, renderMasterDuelPage } from './master_duel_page.js';
 import * as chatRail from './chat_rail.js';
 import { looksLikeMarkdown, renderMarkdown } from './md.js';
 import * as homeSummary from './home_summary.js';
@@ -3235,6 +3236,7 @@ function renderGames(main) {
         </div>
       </div>
       <div class="page-scroll gr-host">
+        ${state.isLocal ? '<div id="fs-entry" class="fs-entry"></div>' : ''}
         <div id="game-room"></div>
         <div class="card game-list" id="game-list" hidden></div>
         ${minecraft ? gameCardHtml() : ''}
@@ -3243,6 +3245,7 @@ function renderGames(main) {
   `;
   mountGameRoom($('#game-room'), { api, host: state.isLocal, minecraft, setTeardown: fn => { _pageTeardown = fn; } });
   if (minecraft) startGamePolling();
+  if (state.isLocal) mountDuelEntry($('#fs-entry'), { api });
 }
 
 /* --------------------------------------------------------------
