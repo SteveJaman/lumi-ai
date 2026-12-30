@@ -734,6 +734,14 @@ def _end_duo_exchange():
         duo.stop()
 
 
+def _duel_answer(query):
+    try:
+        from modules import master_duel_app
+        return master_duel_app.verified(query)
+    except Exception:
+        return None
+
+
 class _SpokenStream:
     """Speaks a reply sentence by sentence while the model is still writing
     it, and shows it growing in the chat, so a long answer starts as fast
@@ -770,6 +778,7 @@ class _SpokenStream:
         self.held = None             # (this call's messages, your message) in small talk: she mustn't tell you a past that never was
         self.told = None
         self.trimmed = False         # a sentence was left out, so the reply is self.text, not what the model returned
+        self.verified = None         # a duel answer to check the whole reply against before any of it is said
 
     def _unfit(self, start):
         """The first words of the reply, before anything is said or shown: is this one to ask again?"""
@@ -852,6 +861,8 @@ class _SpokenStream:
         out = self._sd.feed(piece)
         self._thoughts(out.thoughts)
         self.text += out.spoken
+        if self.verified:
+            return True
         # She started writing the other person's line ("Anthony: ..."): her reply ends there.
         other = _other_speaker().search(self.text, self.done)
         ended = other is not None
@@ -904,6 +915,14 @@ class _SpokenStream:
         end = self._sd.flush()
         self._thoughts(end.thoughts)
         self.text += end.spoken
+        if self.verified:
+            reply = self.text.strip()
+            said = self.verified.choose("" if self.check_slip and _speaks_as_user(reply) else reply)
+            if said != reply:
+                print(f"{GRAY}[Master Duel] Reply left out a fact; saying the checked answer.{RESET}")
+            self.text, self.done, self.trimmed = said, len(said), True
+            self._say(said)
+            return
         rest = self.text[self.done:]
         if rest.strip() and self._unfit(rest):          # a one-sentence reply is only complete here
             self.stopped = True
@@ -2909,6 +2928,7 @@ class Prompter:
         stream.check_repeat = req.get("tries", 0) < 2
         stream.known = _given(latest_user_text, messages)
         stream.held = (messages, latest_user_text) if _small_talk(req) else None
+        stream.verified = _duel_answer(latest_user_text)
 
         def _call():
             kwargs = dict(think=think_flag, keep_alive=keep_alive, options=options,
@@ -2939,7 +2959,7 @@ class Prompter:
                 return await self._run_chat_request(local, latest_user_text, tier, recover=False)
             print(f"\n{GRAY}[System Error: Chat request failed - {e}]{RESET}")
             agent_tracker.update("chat", "error", task=f"Chat model failed: {e}")
-            if stream.entry is None:
+            if stream.entry is None and not stream.verified:
                 return "Something went wrong talking to my own model — check the terminal for the error."
             stream.finish(truncated=True)
             self._live_stream = stream
@@ -2974,6 +2994,8 @@ class Prompter:
         raw = resp.raw if isinstance(resp.raw, dict) else {}
         truncated = (raw.get("done_reason") == "length"
                      or (not think_flag and (raw.get("eval_count") or 0) >= reply_cap))
+        if stream.verified and not stream.text:
+            stream.text = resp.content or ""     # a provider that doesn't stream
         stream.finish(truncated)
         if stream.role_slip or stream.stale:
             return await self._ask_again(req, stream, latest_user_text, tier, tools_ok)
@@ -2981,7 +3003,8 @@ class Prompter:
         if stream.stopped:
             # The reply is what she said, up to the sentence limit.
             return _finish_reply(stream.spoken) or "..."
-        return _finish_reply(stream.text if stream.trimmed else resp.content, truncated) or "..."
+        return _finish_reply(stream.text if stream.trimmed else resp.content,
+                             truncated and not stream.verified) or "..."
 
     async def _ask_again(self, req, stream, latest_user_text, tier, tools_ok=False):
         """The draft was written as the user, repeated an old answer or went back to a dropped
@@ -3076,6 +3099,7 @@ class Prompter:
         stream.known = _given(final_text, _with_final_text(req, final_text)["messages"])
         stream.held = ((_with_final_text(req, final_text)["messages"], final_text)
                        if _small_talk(req) else None)
+        stream.verified = _duel_answer(final_text)
         if prefix:
             stream.feed(prefix)
         if run.finished or stream.stopped:
@@ -3083,7 +3107,8 @@ class Prompter:
             if stream.role_slip or stream.stale:
                 return await self._ask_again(_with_final_text(req, final_text), stream, final_text, req["tier"])
             self._live_stream = stream
-            return _finish_reply(stream.spoken if stream.stopped else stream.text if stream.trimmed else prefix, run.truncated) or "..."
+            return _finish_reply(stream.spoken if stream.stopped else stream.text if stream.trimmed else prefix,
+                                 run.truncated and not stream.verified) or "..."
         messages = _with_final_text(req, final_text)["messages"]
         if prefix:
             messages.append({"role": "assistant", "content": prefix})

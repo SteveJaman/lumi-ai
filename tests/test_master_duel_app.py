@@ -647,3 +647,30 @@ def test_named_decks_lookup_and_history():
     assert M.status()["latest"] is None
     M.shutdown()
     assert not workers() and not M.status()["history"]
+
+
+def test_a_reply_that_changes_a_fact_is_replaced_by_the_checked_answer():
+    from modules.master_duel import answers
+    names = ["Maliss <P> Dormouse", "Maliss <P> White Rabbit"]
+    line = answers.line(["normal summon Maliss <P> White Rabbit", "activate Maliss <P> Dormouse"], names)
+    good = "Normal summon White Rabbit, then use Dormouse."
+    assert line.choose(good) == good
+    for bad in ("Summon White Rabbit, then use Dormouse.", "Normal summon White Rabbit.", "Use Dormouse, then White Rabbit.",
+                "The log is incomplete. Summon White Rabbit, then Dormouse.", ""):
+        assert line.choose(bad) == line.fallback
+
+    dead = answers.negate("activate Maliss <P> Dormouse", None, names)
+    assert dead.choose("If they negate Dormouse, the line stops there.").startswith("If they negate Dormouse")
+    for bad in ("You can still keep going.", "It doesn't stop, the line ends fine.", "Then use White Rabbit."):
+        assert dead.choose(bad) == dead.fallback
+
+    theirs = answers.opponent(["Azamina Ilia Silvia"], ["White Forest Azamina"], names)
+    assert theirs.choose("Azamina Ilia Silvia, so my guess is White Forest Azamina.") != theirs.fallback
+    assert theirs.choose("They're on White Forest Azamina.") == theirs.fallback
+
+
+def test_only_the_question_asked_gets_a_checked_answer():
+    from modules import master_duel_app
+    master_duel_app._keep("what's my line?", "x")
+    assert master_duel_app.verified("what's my line?") == "x"
+    assert master_duel_app.verified("how was your day?") is None

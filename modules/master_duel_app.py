@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from modules import company, optional_apps
-from modules.master_duel import events, formats, knowledge, meta, rules, solver
+from modules.master_duel import answers, events, formats, knowledge, meta, rules, solver
 from modules.master_duel.archetypes import maliss
 from modules.master_duel.perception import regions, capture
 from modules.master_duel.perception.recognize import EMPTY, THEIRS
@@ -859,8 +859,40 @@ def _opponent_facts(query: str) -> list:
     return out
 
 
+_LINE = re.compile(r"\b(line|combo|what (?:should|do|can) i (?:do|play)|best play|next play)\b", re.I)
+_answer = ("", None)        # this question's verified answer (modules/master_duel/answers.py)
+
+
+def verified(query: str):
+    """The answer a reply to this question is checked against, or None."""
+    return _answer[1] if _answer[0] == query else None
+
+
+def _keep(query: str, answer) -> None:
+    global _answer
+    _answer = (query, answer)
+
+
+def _card_names() -> list:
+    """The names a reply could put in the wrong place: Maliss and the hand."""
+    cards = _database()[0]
+    with _lock:
+        held = list(_now.hand)
+    ids = list(maliss.CARDS) + held
+    return list(dict.fromkeys(cards[i].get("name", "") for i in ids if i in cards and cards[i].get("name")))
+
+
+def _opponent_answer(lux: bool):
+    cards = _database()[0]
+    with _lock:
+        theirs = _seen_theirs(cards)
+    found = meta.guess(theirs, meta.load()) if theirs else {"confirmed": [], "hypotheses": []}
+    return answers.opponent(found["confirmed"], [h["name"] for h in found["hypotheses"]], _card_names(), lux)
+
+
 def turn_note(query: str, history: list, lux: bool = False, consume: bool = True) -> str:
     """This turn's Master Duel notes, or "" (off, or nobody asked)."""
+    _keep(query, None)
     if not _asked(query or "", history, consume) or not enabled():
         return ""
     if _LIVE.search(query):
@@ -879,6 +911,7 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
         return (_HEAD + "They have not said whether this is a replay or practice, so give no duel advice. "
                 "Ask them to pick one on the Master Duel page; live competitive help is disabled." + _TAIL)
     if _THEIR_DECK.search(query):
+        _keep(query, _opponent_answer(lux))
         return (_HEAD + "They ask what deck their opponent is on. Answer only that, from these facts, and call a "
                 "guess a guess.\n" + "\n".join(_opponent_facts("opponent")) + _TAIL)
     try:
@@ -900,6 +933,8 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
     if not lines:
         out.append("No line was found from what is known. Say what is missing.")
     elif step and _NEGATE.search(query):
+        _keep(query, answers.negate(lines[0]["text"][step - 1], fallback["text"] if fallback else None,
+                                    _card_names(), lux))
         out.append(f"They ask what happens if an effect is negated. Worked out for a negate on step {step} of the "
                    f"line, \"{lines[0]['text'][step - 1]}\": "
                    + ("there is another line: " + "; then ".join(fallback["text"]) if fallback else
@@ -918,6 +953,8 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
             out.append(f"If the effect at step {step} of line 1 is negated: "
                        + ("then " + "; then ".join(fallback["text"]) if fallback else "no further line was found")
                        + ".")
+    if lines and _LINE.search(query) and not _NEGATE.search(query):
+        _keep(query, answers.line(lines[0]["text"], _card_names(), lux, bool(facts["uncertain"])))
     return _HEAD + "\n".join(out) + _TAIL
 
 
