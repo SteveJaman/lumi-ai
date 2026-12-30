@@ -25,8 +25,10 @@ def _measured(x, y, w, h) -> tuple:
 
 # The far side of the field is drawn in perspective, so each zone has its own centre: (row y, slot x's).
 _ZONES = {("monster", 0): (450, (405, 522, 634, 750, 870)), ("spell", 0): (567, (404, 520, 634, 751, 875)),
-          ("monster", 1): (223, (855, 748, 640, 532, 420)), ("spell", 1): (130, (852, 747, 639, 534, 427))}
-_ZONE_SIZE = {0: (66, 84), 1: (58, 64)}
+          ("monster", 1): (223, (855, 748, 640, 532, 420)), ("spell", 1): (123, (852, 747, 639, 534, 427))}
+_ZONE_SIZE = {("monster", 0): (66, 84), ("spell", 0): (66, 84), ("monster", 1): (58, 64),
+              # shorter: the ATK and DEF of the monster in front reach into the bottom of the zone
+              ("spell", 1): (58, 50)}
 
 DEFAULTS = {
     "detail_name": _measured(24, 101, 214, 27),
@@ -34,8 +36,9 @@ DEFAULTS = {
     "lp:0": _measured(146, 667, 110, 38),
     "lp:1": _measured(1064, 41, 110, 38),
     "phase": _measured(950, 316, 80, 22),
+    "turn": _measured(950, 300, 80, 38),        # the phase button: its colour tells whose turn it is
     **{f"{zone}:{player}:{slot}": _measured(x - w // 2, y - h // 2, w, h)
-       for (zone, player), (y, centres) in _ZONES.items() for w, h in (_ZONE_SIZE[player],)
+       for (zone, player), (y, centres) in _ZONES.items() for w, h in (_ZONE_SIZE[zone, player],)
        for slot, x in enumerate(centres)},
 }
 

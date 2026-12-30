@@ -63,6 +63,7 @@ class _Session:
     def forget(self):
         self.reconciler = Reconciler(GameState())
         self.window: Optional[bool] = None      # None: not looked yet
+        self.board = False                      # the field was in plain view in the latest look
         self.seen_at = 0.0
         self.error = ""
         self.read: set = set()                  # what has been recognised: "lp", "phase", zones
@@ -235,10 +236,12 @@ def _watch(stop_flag: threading.Event) -> None:
                         if stop_flag.is_set():
                             break
                         _now.window, _now.error = seen is not None, ""
-                        if seen is not None:
+                        _now.board = seen is not None and seen.board
+                        if _now.board:
                             _now.seen_at = time.time()
                             _now.reconciler.apply(seen)
-                            _now.read.update(f"lp:{p}" for p in seen.lp)
+                            _now.read.difference_update(f"lp:{p}" for p in seen.lp)
+                            _now.read.update(f"lp:{p}" for p, v in seen.lp.items() if v is not None)
                             _now.read.update(k for k, v in seen.zones.items() if v is not None)
                             if seen.phase:
                                 _now.read.add("phase")
@@ -412,6 +415,7 @@ def analyse() -> Dict[str, Any]:
     with _lock:
         state, hand = _board(), list(_now.hand)
         unsure, read, seen_at = sorted(_now.reconciler.uncertain), set(_now.read), _now.seen_at
+        theirs = _now.reconciler.turn_of == 1
     uncertain = []
     if not seen_at:
         uncertain.append("nothing has been read from the game window")
@@ -424,6 +428,8 @@ def analyse() -> Dict[str, Any]:
         uncertain.append((f"only {known} of {len(ZONES)} zones are known, the others are taken as empty; "
                           if known < len(ZONES) else "")
                          + "the Extra Monster Zones, the graveyard and banished cards are not read")
+    if theirs:
+        uncertain.append("it is the opponent's turn now; a line is for the user's own Main Phase")
     if "phase" not in read:
         uncertain.append("the phase was not read; a Main Phase is assumed")
     if not hand:
@@ -536,9 +542,10 @@ def status() -> Dict[str, Any]:
                                  "confidence": c.confidence} for c in state.cards.values()],
                       "uncertain": sorted(_now.reconciler.uncertain)}
         diagnostics = {"watching": bool(_now.thread and _now.thread.is_alive() and not _now.stop.is_set()),
-                       "window": _now.window, "error": _now.error,
+                       "window": _now.window, "board": _now.board, "error": _now.error,
                        "seconds_since_read": round(time.time() - _now.seen_at) if _now.seen_at else None,
-                       "lp": list(state.lp) if any(k.startswith("lp:") for k in _now.read) else None,
+                       "lp": [v if f"lp:{p}" in _now.read else None for p, v in enumerate(state.lp)],
+                       "turn": {0: "yours", 1: "theirs"}.get(_now.reconciler.turn_of),
                        "phase": state.phase if "phase" in _now.read else None}
         hand = [name(c) for c in _now.hand]
         field = _field(cards)

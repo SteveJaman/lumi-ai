@@ -21,10 +21,13 @@
 - [x] Benchmark (`scripts/future_sight_bench.py`) and documents; start at README.md.
   Targets missed: replan P95 1.7 s (500 ms), first look 420 to 510 ms (200 ms). Lookup with 13,000 cards: fixed, 1.3 ms (10 ms).
 - [x] Untaught zones no longer block lines; they count as unseen.
-- [x] Teaching step for zone art (the page's Field card); tried on drawn pictures only.
-- [ ] Teach and read a board in the real game.
+- [x] Teaching step for zone art (the page's Field card); drawn pictures and saved ones.
+- [x] Played a Solo duel to learn the screens; fixed covered fields, misread LP, whose turn it is and the
+  opponent's Spell & Trap boxes, checked on 149 saved pictures (VALIDATION_REPORT.md).
+- [ ] Teach and read a board live with those fixes.
+- [ ] Extra Monster Zones, Graveyard, banished; what happened in the duel (the duel log lists it).
 - [x] First look at the real game (one Solo duel, 1920x1080): LP and phase read after fixing the screen boxes
-  and change check (VALIDATION_REPORT.md). Full Lumi suite: 6235 passed, 5 skipped, 0 failed, 6 known
+  and change check (VALIDATION_REPORT.md). Full Lumi suite: 6245 passed, 5 skipped, 0 failed, 6 known
   errors (no Minecraft token file in this worktree).
 - [ ] Other resolutions, fields, phases and replays; frame rate; the Island menu on screen.
 - Master Duel is installed on E: (Steam app 1449850).

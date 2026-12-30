@@ -116,7 +116,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     card('Hand', hand, button('Note my hand', () => ({ hand: hand.value })),
       button('Clear board and hand', () => ({ reset: true }))),
     card('Field',
-      el('p', 'settings-hint', 'Lumi learns what a zone looks like from you. With the game in view, start with "The whole field is empty" on an empty field. Then pick a zone and say which card it shows. Their side is on top. A card taught in one zone is not known in the others. What you teach stays on this PC.'),
+      el('p', 'settings-hint', 'Lumi learns what a zone looks like from you. With the game in view, start with "The whole field is empty" on an empty field. Then pick a zone and say which card it shows. Their side is on top. A card taught in one zone is not known in the others, and one zone can learn several looks of a card: teach it again when it is not recognised, such as sideways in Defense Position, or a Set card when it turns dark. Teach only while no menu covers the zone. What you teach stays on this PC.'),
       board, picked, shown, names, ...teaching),
     card('Card data, confidence and diagnostics', info),
   );
@@ -143,9 +143,9 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     lines(info, [
       `Card database version ${db.schema}: ${db.cards} cards, ${db.verified} with rules. ${db.local ? 'Includes your local database.' : 'Built-in cards only.'}${db.error ? ` ${db.error}` : ''}`,
       `Banlist ${db.banlist || 'none'} (${db.banlist_source}; retrieved ${db.retrieved}).`,
-      `Watching: ${d.watching ? 'yes' : 'no'}. Game window: ${d.window == null ? 'not looked' : d.window ? 'found' : 'not found'}.`
+      `Watching: ${d.watching ? 'yes' : 'no'}. Game window: ${d.window == null ? 'not looked' : !d.window ? 'not found' : d.board ? 'found' : 'found, but the field is not in plain view, so nothing is read'}.`
         + (d.seconds_since_read == null ? ' Nothing read yet.' : ` Last read ${d.seconds_since_read}s ago.`) + (d.error ? ` ${d.error}` : ''),
-      `Life points: ${d.lp ? d.lp.join(' and ') : 'not read'}. Phase: ${d.phase || 'not read'}.`,
+      `Life points: yours ${d.lp[0] ?? 'not read'}, theirs ${d.lp[1] ?? 'not read'}. Turn: ${d.turn || 'not read'}. Phase: ${d.phase || 'not read'}.`,
       `Your hand as you gave it: ${st.hand.join(', ') || 'none'}.`,
       ...conf.cards.map((x) => `${x.yours ? 'Yours' : 'Opponent'}, ${x.zone}: ${x.card} (${x.confidence})`),
       conf.uncertain.length ? `Changed and not recognised: ${conf.uncertain.join(', ')}.` : 'No zone is marked uncertain.',

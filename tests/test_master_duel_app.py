@@ -134,6 +134,20 @@ def test_an_unrecognised_zone_means_no_line():
     assert "monster:0:0" in text and "Line 1" not in text and "No line was found" in text
 
 
+def window():
+    """A drawn 1280x720 duel: bare field, and life point boxes in plain view."""
+    from PIL import Image, ImageDraw
+    from modules.master_duel.perception import regions
+    frame = Image.new("RGB", (1280, 720), (10, 40, 20))
+    draw = ImageDraw.Draw(frame)
+    for player in (0, 1):
+        x, y, w, h = regions.DEFAULTS[f"lp:{player}"]
+        left, top, right, bottom = x * 1280, y * 720, (x + w) * 1280, (y + h) * 720
+        draw.rectangle((left, top, right, bottom), fill=(90, 90, 110))
+        draw.rectangle((left + 20, top + 10, right - 20, bottom - 10), fill=(245, 245, 245))
+    return frame
+
+
 def test_a_zone_never_taught_is_unseen_not_uncertain():
     from PIL import Image
 
@@ -142,7 +156,7 @@ def test_a_zone_never_taught_is_unseen_not_uncertain():
 
     class Screen:                               # a flat drawn window: no game, no capture
         def __init__(self):
-            self.frame = Image.new("RGB", (1280, 720), (10, 40, 20))
+            self.frame = window()
 
         def grab(self):
             return self.frame.copy()
@@ -187,10 +201,9 @@ class Table:
     """A drawn 16:9 window whose zones can be painted, looked at by the real watcher."""
 
     def __init__(self, monkeypatch):
-        from PIL import Image
         from modules.master_duel.perception import recognize, regions
         from modules.master_duel.perception.watcher import Watcher
-        self.regions, self.frame = regions, Image.new("RGB", (1280, 720), (10, 40, 20))
+        self.regions, self.frame = regions, window()
         self.watcher = Watcher(M._database()[0], enabled=True, capture=self, ocr=self,
                                prints=recognize.Fingerprints(None), regions=dict(regions.DEFAULTS))
         monkeypatch.setattr(M._now, "watcher", self.watcher)
@@ -341,7 +354,33 @@ def test_the_worker_reads_into_the_state(monkeypatch):
     while not M._now.seen_at and time.time() < end:
         time.sleep(0.01)
     d = M.status()["diagnostics"]
-    assert d["window"] and d["lp"] == [4000, 8000] and d["phase"] == "main1"
+    assert d["window"] and d["lp"] == [4000, None] and d["phase"] == "main1"
+
+
+def test_a_covered_field_is_said_and_not_read(monkeypatch):
+    from modules.master_duel.perception.watcher import Observation
+    seen = [Observation(lp={0: 4000}, turn=1), Observation(board=False)]
+
+    class Covered(Idle):
+        def step(self):
+            return seen.pop(0) if len(seen) > 1 else seen[0]
+
+    monkeypatch.setattr(M, "_make_watcher", Covered)
+    M.set_enabled(True)
+    M.set_mode("replay")
+    end = time.time() + 5
+    while M.status()["diagnostics"]["board"] and time.time() < end or len(seen) > 1:
+        time.sleep(0.01)
+    d = M.status()["diagnostics"]
+    assert d["window"] and not d["board"]
+    assert d["lp"] == [4000, None] and d["turn"] == "theirs"    # what was read before stays
+
+
+def test_a_line_during_their_turn_says_so():
+    ready()
+    assert "opponent's turn" not in note("what's my line?")
+    M._now.reconciler.turn_of = 1
+    assert "opponent's turn" in note("what's my line?")
 
 
 def test_deck_import_and_status():

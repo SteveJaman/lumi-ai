@@ -42,15 +42,21 @@ process or fingerprint file.
   card. Two cards with one name, or a close pair, give no answer. Matching is only as good as the
   knowledge DB: a card missing from it can be taken for a very similar one.
 - LP and phase: accepted only when the whole text is a number (up to 5 digits) or a known phase
-  label. Windows OCR reports no confidence, so there is no score.
+  label. Windows OCR reports no confidence, so there is no score. LP must also read the same from a
+  second, enlarged grey copy, and 0 is never believed; after three tries it is reported as not read.
+- Field in plain view (`recognize.board_showing`): both LP boxes must show bright digits on a background
+  that isn't dark. Behind menus, dimmed screens, full-screen animations and the end of a duel they don't,
+  and then nothing is read, taught or removed (`Observation(board=False)`).
+- Turn owner (`recognize.turn_of`): the colour of the phase button, blue yours and red theirs, the same in
+  two looks running. A line asked for in the opponent's turn says it is for your own Main Phase.
 - Art: at most 24 of 256 hash bits and a close colour grid, with no other card nearly as close.
 - State: recognised cards are "seen". Nothing unrecognised or face-down is ever added. A card leaves
   a zone only when the zone is recognised as empty or as another card. A zone that changed into
   something unrecognised keeps its card as "inferred" and is listed in `Reconciler.uncertain`;
   callers must not solve from the state while that set is non-empty. A zone never taught and holding no
   card is unseen (`Observation.untaught`): it is not listed, and nothing is added for it.
-- A phase earlier than the last one observed starts a new turn. A turn that passes entirely between
-  two looks at the same or a later phase is missed (once-per-turn stays used).
+- A change of turn owner starts a new turn. Only while the owner has never been read does a phase earlier
+  than the last one do so.
 
 ## Learning art
 
@@ -61,6 +67,8 @@ Fingerprints are numbers only, in `data/master_duel/fingerprints.json` (gitignor
 - Field zones: only from you, on the page's Field card: `watcher.teach(zone, card_id)`, and `watcher.teach(zone)` for "this is what
   empty looks like". Until taught, a zone is never recognised. Detail art is not used for zones: the
   field draws cards differently.
+- One card needs several looks taught: glowing, sideways in Defense, and a Set card, which keeps turning
+  dark and light. Don't teach a zone while a menu or prompt covers it.
 
 `Fingerprints().forget()` erases them.
 
@@ -85,6 +93,7 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
   exclusive fullscreen (it may give no picture), a single-digit "0" LP, and ultrawide layouts.
 - Animated or foil art never holds still, so it is not read. Animations over a taught zone make it uncertain.
 - Not read: hand, deck, graveyard, banished, Extra Monster Zones, attack or defence position
-  (a rotated card needs its own teaching), turn owner, chain prompts.
+  (a rotated card needs its own teaching), chain prompts.
+- An empty zone the game lights up (a column highlight, a legal choice) shows as not recognised.
 - A card placed by the reconciler is not removed from the hand or deck entries already in the state.
 - English names and phase labels only.

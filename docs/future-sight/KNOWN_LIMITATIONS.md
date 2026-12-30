@@ -5,17 +5,22 @@
 1. **The board is read only where you taught it.** On the page's Field card you say what each of the 20
    zones shows. A card is learned per zone, so the same card in another zone must be taught again. Zones
    not known are taken as empty, and the answer says how many are known. A taught zone that shows something
-   new stops all lines until you teach it. Tried on drawn pictures only, never on the real game.
-2. **No way to report what happened**: a response, a play made, the field or the Graveyard.
-3. **OCR can be wrong or blank** on small text: a wrong LP was accepted and short phase labels were not
-   read in drawn pictures.
+   new stops all lines until you teach it, and so does an empty zone the game lights up. Tried on drawn
+   pictures and on saved pictures of one real duel, not yet live.
+2. **No way to report what happened**: a response, a play made, the field or the Graveyard. The game's own duel log
+   lists every action by name and is the best candidate; nothing reads it yet.
+3. **OCR can be wrong or blank** on small text: LP is now read twice and left out when the
+   readings differ, so it can be missing. Short phase labels were not read in drawn pictures.
 
-## Checked on the real game once, and what that leaves
+## Checked on the real game, and what that leaves
 
 29 Dec 2026, one Solo duel, Turn 1, Main Phase 1, 1920x1080, one duel field: window found, both LP and
 the phase read, a hovered card's name read ([VALIDATION_REPORT.md](VALIDATION_REPORT.md)).
 
-Never checked: other resolutions and fields, other phases, LP that changes, replays, card rules, lines
+The same day a three-turn Solo duel was played by hand control to learn the screens, and 149 small
+pictures of it were run through the reader afterwards. The fixes from it have not run live.
+
+Never checked: other resolutions and fields, a damaging attack, replays, card rules, lines
 played out in the game, the banlist, frame rate, and the Island menu on screen.
 
 ## Coverage

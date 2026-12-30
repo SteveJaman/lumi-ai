@@ -20,14 +20,20 @@ class Reconciler:
     def __init__(self, state: GameState):
         self.state = state
         self.uncertain: set = set()
+        self.turn_of = None         # whose turn it is, 0 yours, once seen
         self._phase_seen = False
 
     def apply(self, seen) -> list:
         """Take one Observation; returns what changed, as lines also added to the state's log."""
         state, changes = self.state, []
+        if seen.turn is not None:
+            if self.turn_of is not None and seen.turn != self.turn_of:
+                state.new_turn()
+                changes.append(f"turn {state.turn}")
+            self.turn_of = seen.turn
         if seen.phase and (seen.phase != state.phase or not self._phase_seen):
-            # A phase earlier than one already observed can only be a later turn.
-            if self._phase_seen and PHASES.index(seen.phase) < PHASES.index(state.phase):
+            # Without the button's colour, a phase earlier than one already observed means a later turn.
+            if self.turn_of is None and self._phase_seen and PHASES.index(seen.phase) < PHASES.index(state.phase):
                 state.new_turn()
                 changes.append(f"turn {state.turn}")
             if seen.phase != state.phase:
@@ -35,7 +41,7 @@ class Reconciler:
                 changes.append(f"phase {seen.phase}")
             self._phase_seen = True
         for player, value in seen.lp.items():
-            if state.lp[player] != value:
+            if value is not None and state.lp[player] != value:
                 state.lp[player] = value
                 changes.append(self._note(f"player {player} LP {value}"))
         for region, match in seen.zones.items():

@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 from modules.master_duel.perception import ocr, recognize, regions
 from modules.master_duel.perception.capture import WindowCapture
 from modules.master_duel.perception.reconcile import Reconciler
-from modules.master_duel.perception.watcher import Observation, Watcher
+from modules.master_duel.perception.watcher import LP_AGAIN, Observation, Watcher
 from modules.master_duel.state import GameState
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
@@ -41,9 +41,22 @@ def paste(frame, name, image, boxes=regions.DEFAULTS):
                               round((y + h) * height) - round(y * height))), at)
 
 
+def lp_box(text="8000"):
+    """Bright digits on a middling background, as a life point box looks while the field is in plain view."""
+    image = Image.new("RGB", (110, 38), (90, 90, 110))
+    ImageDraw.Draw(image).text((6, 0), text, font=ImageFont.load_default(size=34), fill=(245, 245, 245),
+                              stroke_width=1, stroke_fill=(245, 245, 245))
+    return image
+
+
 class Screen:
     def __init__(self, size=(1280, 720)):
         self.frame, self.grabs = Image.new("RGB", size, (10, 40, 20)), 0
+        self.show_lp()
+
+    def show_lp(self):
+        for player in (0, 1):
+            paste(self.frame, f"lp:{player}", lp_box())
 
     def grab(self):
         self.grabs += 1
@@ -55,9 +68,13 @@ class FakeOcr:
     def __init__(self):
         self.texts, self.reads, self.closed, self.broken = {}, 0, False, False
 
-    def show(self, screen, name, text, seed):
-        paste(screen.frame, name, art(seed, (120, 40)))
-        self.texts[recognize.thumb(regions.crop(screen.frame, regions.DEFAULTS[name]))] = text
+    def show(self, screen, name, text, seed=0, again=None):
+        life = name.startswith("lp:")
+        paste(screen.frame, name, lp_box(text) if life else art(seed, (120, 40)))
+        crop = regions.crop(screen.frame, regions.DEFAULTS[name])
+        self.texts[recognize.thumb(crop)] = text
+        if life:                                                    # the second reading
+            self.texts[recognize.thumb(crop.convert("L").resize(LP_AGAIN))] = text if again is None else again
 
     def read(self, image):
         self.reads += 1
@@ -131,6 +148,7 @@ def drift(image, amount):
 def test_a_shimmering_field_still_reads_and_still_shows_a_change():
     screen, reader = Screen(), FakeOcr()
     screen.frame.paste(art(40, screen.frame.size))
+    screen.show_lp()
     w = watcher(screen, reader)
     base = screen.frame.copy()
     settle(w)
@@ -147,7 +165,7 @@ def test_a_shimmering_field_still_reads_and_still_shows_a_change():
 
 def test_a_number_that_never_reads_is_not_read_for_ever():
     screen, reader = Screen(), FakeOcr()
-    paste(screen.frame, "lp:0", words("??"))
+    paste(screen.frame, "lp:0", lp_box("????"))
     w = watcher(screen, reader)
     for _ in range(12):
         w.step()
@@ -195,7 +213,7 @@ def test_only_changed_and_still_regions_are_read():
     reader.show(screen, "lp:0", "5100", 12)
     assert w.step().lp == {}
     assert w.step().lp == {0: 5100}
-    assert reader.reads == reads + 1
+    assert reader.reads == reads + 2                                # a number is read twice
     w.disable()
     assert reader.closed and w.step() is None
 
@@ -208,6 +226,92 @@ def test_a_failed_read_is_tried_again():
     assert settle(w).lp == {}
     reader.broken = False
     assert w.step().lp == {1: 7000}
+
+
+@pytest.mark.parametrize("first, second", [("6100", "5100"), ("5100", ""), ("0000", "0000")])
+def test_life_points_count_only_when_two_readings_agree(first, second):
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "lp:0", first, again=second)
+    reader.show(screen, "lp:1", "7700")
+    w = watcher(screen, reader)
+    seen = [w.step().lp for _ in range(5)]
+    assert {1: 7700} in seen and {0: None} in seen                  # said to be unread, not guessed
+    assert not any(lp.get(0) for lp in seen)
+
+
+def dark(frame):
+    return frame.point(lambda v: v // 5)
+
+
+def gone(frame):
+    frame = frame.copy()
+    for player in (0, 1):
+        paste(frame, f"lp:{player}", Image.new("RGB", (9, 9), (120, 110, 100)))
+    return frame
+
+
+@pytest.mark.parametrize("cover", [dark, gone])
+def test_nothing_is_read_while_the_field_is_not_in_plain_view(cover):
+    screen, reader = Screen(), FakeOcr()
+    w = watcher(screen, reader)
+    settle(w)
+    assert w.teach("monster:0:2")                                   # empty
+    plain = screen.frame.copy()
+    paste(plain, "monster:0:2", art(41))
+    screen.frame = plain
+    settle(w)
+    assert w.teach("monster:0:2", "fox")
+    state = GameState()
+    r = Reconciler(state)
+    r.apply(w.step())
+    assert [c.card_id for c in state.cards.values()] == ["fox"]
+
+    paste(screen.frame, "monster:0:2", Image.new("RGB", (9, 9), (10, 40, 20)))      # looks empty, and is not
+    screen.frame, reads = cover(screen.frame), reader.reads
+    for _ in range(3):
+        seen = w.step()
+        assert not seen.board and (seen.zones, seen.lp, seen.phase, seen.turn) == ({}, {}, None, None)
+        r.apply(seen)
+    assert reader.reads == reads and not w.teach("monster:0:2")
+    assert [c.card_id for c in state.cards.values()] == ["fox"]
+    screen.frame = plain
+    assert settle(w).board
+
+
+def test_the_button_colour_tells_whose_turn_it_is():
+    screen, reader = Screen(), FakeOcr()
+    w = watcher(screen, reader)
+
+    def button(colour):
+        paste(screen.frame, "turn", Image.new("RGB", (9, 9), colour))
+        reader.show(screen, "phase", "Main 1", 5)
+
+    # The words cover most of the button here, so its colour is given instead.
+    colours = {"mine": 0, "theirs": 1, "between": None}
+    now = ["mine"]
+    real, recognize.turn_of = recognize.turn_of, lambda _: colours[now[0]]
+    try:
+        button((20, 60, 160))
+        seen = settle(w)
+        assert (seen.turn, seen.phase) == (0, "main1")
+        assert w.step().phase is None
+        now[0] = "between"
+        assert w.step().turn is None
+        now[0] = "theirs"
+        assert w.step().turn is None                                # one look is not enough
+        seen = w.step()
+        assert (seen.turn, seen.phase) == (1, "main1")              # the same words, another turn
+    finally:
+        recognize.turn_of = real
+    assert [recognize.turn_of(Image.new("RGB", (80, 38), c))
+            for c in ((20, 60, 160), (170, 40, 90), (100, 90, 75))] == [0, 1, None]
+
+
+def test_a_monster_label_does_not_reach_into_the_opponents_spell_box():
+    boxes = regions.DEFAULTS
+    for slot in range(5):
+        _, y, _, h = boxes[f"spell:1:{slot}"]
+        assert y + h < boxes[f"monster:1:{slot}"][1]
 
 
 def test_the_inspected_card_teaches_its_art():
@@ -280,6 +384,21 @@ def test_reconcile_lp_phase_and_turn():
     state.normal_summon_used = True
     r.apply(Observation(phase="main1"))
     assert (state.turn, state.phase, state.normal_summon_used) == (2, "main1", False)
+
+
+def test_reconcile_counts_turns_by_colour_when_it_is_known():
+    state = GameState()
+    r = Reconciler(state)
+    r.apply(Observation(phase="main1", turn=0, lp={0: 7700}))
+    r.apply(Observation(phase="battle", turn=0))
+    r.apply(Observation(phase="main1", turn=0, lp={0: None}))       # misread: still the same turn
+    assert state.turn == 1 and state.lp == [7700, 8000]
+    r.apply(Observation(turn=1))
+    r.apply(Observation(phase="main1", turn=1))
+    assert (state.turn, r.turn_of) == (2, 1)
+    r.apply(Observation())
+    r.apply(Observation(turn=0))
+    assert state.turn == 3
 
 
 # ── the real Windows parts ──

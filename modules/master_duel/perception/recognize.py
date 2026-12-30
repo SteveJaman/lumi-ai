@@ -42,6 +42,28 @@ def thumb(image) -> bytes:
     return image.convert("L").resize((64, 32), Image.Resampling.BOX).tobytes()
 
 
+def board_showing(lp_boxes) -> bool:
+    """Whether the duel field is in plain view, told from the pictures of both life point boxes. They are
+    dark, faded or gone behind menus, full-screen animations and the end of a duel, when zones can look
+    empty without being so."""
+    from PIL import Image
+
+    for image in lp_boxes:
+        pixels = list(image.convert("RGB").resize((55, 19), Image.Resampling.BOX).getdata())
+        if (sum(min(p) > 190 for p in pixels) < 0.12 * len(pixels)
+                or sum(max(p) < 70 for p in pixels) > 0.3 * len(pixels)):
+            return False
+    return True
+
+
+def turn_of(button):
+    """0 (yours) or 1 (theirs) from the colour of the phase button, None when it is neither."""
+    from PIL import Image
+
+    red, _, blue = button.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+    return 0 if red - blue < 5 else 1 if red - blue > 50 else None
+
+
 def apart(one: bytes, other: bytes) -> float:
     """Mean difference of two thumbs, 0-255."""
     return sum(abs(a - b) for a, b in zip(one, other)) / len(one)

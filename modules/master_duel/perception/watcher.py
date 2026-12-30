@@ -21,12 +21,15 @@ from .ocr import WindowsOcr
 TEXT_DRIFT = 1.0
 ZONE_DRIFT = 8.0
 TRIES = 3                   # reads of one unchanged picture that gives no number
+LP_AGAIN = (220, 76)        # the size of the second reading of a life point box
 LEARN_MIN = 0.95            # how sure the name must be before its art is remembered
 
 
 @dataclass
 class Observation:
     """Only what settled in this step. A value of None means "changed, but not recognised"."""
+    board: bool = True                              # False: menu, animation or no duel, so nothing was read
+    turn: Optional[int] = None                      # whose turn, by the colour of the phase button
     lp: dict = field(default_factory=dict)          # player -> int
     phase: Optional[str] = None
     inspected: Optional[tuple] = None               # (card_id, score) of the card in the detail panel
@@ -45,6 +48,7 @@ class Watcher:
         self._done: dict = {}       # region -> thumb last read
         self._tries: dict = {}      # region -> reads in a row that gave no number
         self._crops: dict = {}      # region -> the settled crop of the latest frame, memory only
+        self._turn: tuple = (None, None)    # whose turn: in the previous frame, and last settled
         self._names = None
         if enabled:
             self.enable()
@@ -64,6 +68,7 @@ class Watcher:
         if self._ocr is not None:
             self._ocr.close()
         self._seen, self._done, self._tries, self._crops = {}, {}, {}, {}
+        self._turn = (None, None)
 
     def step(self) -> Optional[Observation]:
         if not self.enabled:
@@ -72,9 +77,20 @@ class Watcher:
         if frame is None:
             self._seen, self._crops = {}, {}
             return None
+        if not recognize.board_showing(layout.crop(frame, self._regions[f"lp:{p}"]) for p in (0, 1)):
+            self._seen, self._crops = {}, {}
+            return Observation(board=False)
         found = Observation()
+        turn, (before, settled) = recognize.turn_of(layout.crop(frame, self._regions["turn"])), self._turn
+        if turn is not None and turn == before:
+            if turn != settled:
+                self._done.pop("phase", None)       # the same phase of another turn is news
+            found.turn = settled = turn
+        self._turn = (turn, settled)
         self._crops = {}
         for name, box in self._regions.items():
+            if name == "turn":
+                continue
             crop = layout.crop(frame, box)
             now, before = recognize.thumb(crop), self._seen.get(name)
             self._seen[name] = now
@@ -109,6 +125,8 @@ class Watcher:
                 found.untaught.add(name)
             return True
         text = self._ocr.read(crop)
+        if text is not None and name.startswith("lp:"):
+            return self._read_lp(name, crop, text, found)
         if name == "detail_name":
             match = None if text is None else self._names.match(text)
             if match is None and "detail_art" in self._crops:
@@ -116,18 +134,23 @@ class Watcher:
             found.inspected = match
         elif text is None:
             return False
-        elif name == "phase":
-            found.phase = recognize.read_phase(text)
         else:
-            value = recognize.read_lp(text)
-            if value is None:       # a number half drawn or misread: look again, but not for ever
-                self._tries[name] = self._tries.get(name, 0) + 1
-                if self._tries[name] < TRIES:
-                    return False
-            else:
-                found.lp[int(name.split(":")[1])] = value
-            self._tries.pop(name, None)
+            found.phase = recognize.read_phase(text)
         return text is not None
+
+    def _read_lp(self, name: str, crop, text: str, found: Observation) -> bool:
+        """5100 was read as 6100 and as 0 from the real game, so a number counts only when a second
+        reading at another size agrees, and 0 never does (the duel is over by then)."""
+        value = recognize.read_lp(text)
+        if value and recognize.read_lp(self._ocr.read(crop.convert("L").resize(LP_AGAIN)) or "") != value:
+            value = None
+        if not value:               # half drawn or misread: look again, but not for ever
+            self._tries[name] = self._tries.get(name, 0) + 1
+            if self._tries[name] < TRIES:
+                return False
+        found.lp[int(name.split(":")[1])] = value or None
+        self._tries.pop(name, None)
+        return True
 
     def _learn_inspected(self, found: Observation) -> None:
         # Only as a pair from one frame: a name just read, beside art that is still.
