@@ -94,6 +94,11 @@ def negate(step_text, other, names, lux=False) -> Answer:
     return Answer("negate", text, (), _others(names, hit), stops=True)
 
 
+def no_window(trap, lux=False) -> Answer:
+    text = f"{trap} has nothing to hit on this line." if lux else f"{trap} can't stop anything on this line."
+    return Answer("trap", text, (trap,))
+
+
 def opponent(seen, guesses, names, lux=False) -> Answer:
     top = tuple(guesses[:1])
     text = ("I've seen " + ", ".join(say(s) for s in seen) + ". " if seen else "I haven't seen their cards yet. ")

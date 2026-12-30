@@ -120,7 +120,7 @@ def test_follow_up_questions_get_the_facts_and_the_hand():
     ready()
     assert "Their hand, as they entered it: Maliss Dormouse." in note("what's my line?")
     ash = note("okay so what happens if they ash my dormouse")
-    assert "negate on step" in ash and "Line 2:" not in ash
+    assert "Ash Blossom" in ash and "nothing to respond to" in ash and "Line 2:" not in ash     # it banishes, which Ash can't answer
     theirs = note("what could my opponent be playing")
     assert "Nothing of their deck has been seen" in theirs and "Line 1:" not in theirs
     assert note("what did you have for breakfast?") == ""
@@ -674,3 +674,18 @@ def test_only_the_question_asked_gets_a_checked_answer():
     master_duel_app._keep("what's my line?", "x")
     assert master_duel_app.verified("what's my line?") == "x"
     assert master_duel_app.verified("how was your day?") is None
+
+
+def test_a_named_hand_trap_is_played_out_on_the_line():
+    ready()
+    text = note("what if they Ash my Dormouse?")
+    assert "Ash Blossom" in text
+    answer = M.verified("what if they Ash my Dormouse?")
+    assert answer and answer.fallback and answer.choose(answer.fallback) == answer.fallback
+
+
+def test_a_trap_with_nothing_to_hit_says_so(monkeypatch):
+    ready()
+    monkeypatch.setattr(M.analysis, "against", lambda *a, **k: None)
+    assert "nothing to respond to" in note("what if they Veiler me?")
+    assert M.verified("what if they Veiler me?").kind == "trap"

@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional
 from modules import company, optional_apps
 from modules.master_duel import answers, events, formats, imports, knowledge, meta, rules, solver
 from modules.master_duel.archetypes import maliss
+from modules.master_duel.archetypes.maliss import analysis
 from modules.master_duel.perception import regions, capture, deck_editor, recognize
 from modules.master_duel.perception.recognize import EMPTY, THEIRS
 from modules.master_duel.perception.reconcile import Reconciler, held
@@ -719,6 +720,30 @@ def _after(cards: dict, state: GameState, line, cancelled=None) -> tuple:
     return 0, None
 
 
+def _trapped(query: str, lux: bool):
+    """(note, verified answer) for the hand trap they named, or None: the line is played out with that
+    trap used where it can be, on the card they named if it can."""
+    trap = next((t for t, words in _TRAPS if re.search(words, query, re.I)), None)
+    if not trap:
+        return None
+    with _lock:
+        token, cards = _now.cancel, _database()[0]
+        state, best = _board(), _now.cache[1]
+    if not best or not best[0]:
+        return None
+    asked = answers.plain(query)
+    name = next((n for n in (answers.plain(c) for c in _card_names()) if n in asked), "")
+    spoken = trap.replace("_", " ").title().replace(" And ", " & ")
+    used = analysis.against(state, best[0][0], trap, name, token.is_set)
+    if not used:
+        return (f"They ask about {spoken}. It has nothing to respond to on this line. Say that.",
+                answers.no_window(spoken, lux))
+    return (f"They ask about {spoken}. Worked out with it used after \"{used['after']}\": "
+            + ("there is another line: " + "; then ".join(used["line"]) if used["line"]
+               else "no other line was found, so the line stops there") + ". Say exactly that.",
+            answers.negate(used["after"], used["line"] or None, _card_names(), lux))
+
+
 def analyse() -> Dict[str, Any]:
     """The facts, for either of them: {uncertain: [...], lines, negated_step, fallback}."""
     with _lock:
@@ -875,6 +900,11 @@ _ASKED = re.compile(
 _THEIR_DECK = re.compile(r"what (deck )?(are|is|could|might|would) (they|(the |my )?opponent)\b.*\b(playing|running|using)\b|"
                          r"(their|opponent'?s) (deck|archetype)\b", re.I)
 _NEGATE = re.compile(r"\b(ash(ed|es)?|veiler(ed|s)?|imperm(ed|s|anence)?|negat\w+)\b", re.I)
+_TRAPS = (  # the hand trap they named, as people say it
+    ("ash_blossom", r"\bash(ed|es)?\b"), ("effect_veiler", r"\bveiler(ed|s)?\b"),
+    ("infinite_impermanence", r"\b(imperm(ed|s|anence)?)\b"), ("ghost_belle", r"\bbelle\b"),
+    ("ghost_ogre", r"\bogre\b"), ("droll_and_lock_bird", r"\bdroll\b"), ("nibiru", r"\bnib(iru|s)?\b"),
+    ("artifact_lancea", r"\blancea\b"))
 _LIVE = re.compile(r"\b(ranked|ladder|tournament|duelist cup|live (duel|game|match))\b", re.I)
 
 _HEAD = "=== MASTER DUEL (they asked) ===\n"
@@ -988,6 +1018,9 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
     lines, step, fallback = facts["lines"], facts["negated_step"], facts["fallback"]
     if not lines:
         out.append("No line was found from what is known. Say what is missing.")
+    elif trapped := _trapped(query, lux):
+        out.append(trapped[0])
+        _keep(query, trapped[1])
     elif step and _NEGATE.search(query):
         _keep(query, answers.negate(lines[0]["text"][step - 1], fallback["text"] if fallback else None,
                                     _card_names(), lux))
@@ -1009,7 +1042,7 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
             out.append(f"If the effect at step {step} of line 1 is negated: "
                        + ("then " + "; then ".join(fallback["text"]) if fallback else "no further line was found")
                        + ".")
-    if lines and _LINE.search(query) and not _NEGATE.search(query):
+    if lines and _LINE.search(query) and not _NEGATE.search(query) and not verified(query):
         _keep(query, answers.line(lines[0]["text"], _card_names(), lux, bool(facts["uncertain"])))
     return _HEAD + "\n".join(out) + _TAIL
 

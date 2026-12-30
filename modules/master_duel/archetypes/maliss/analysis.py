@@ -106,6 +106,20 @@ def _play(state: GameState, line, traps: list, goals, recovery_s: float, cancell
             "board": board(current, goals)}
 
 
+def against(state: GameState, line, trap: str, name: str = "", cancelled=None):
+    """`line` answered by one hand trap: {after, line, board, ...}, or None when it can't be used on
+    it. With a card `name`, the trap is held for that card's step when there is one."""
+    first = None
+    for chance in range(4):
+        used = _play(state, line, [[trap, chance]], GOALS, RECOVERY_S, cancelled)["used"]
+        if not used:
+            break
+        first = first or used[0]
+        if not name or name.casefold() in used[0]["after"].casefold():
+            return used[0]
+    return first
+
+
 def analyse(state: GameState, traps=(), drawn=(), missing=(), goals=None, deadline_s: float = solver.DEADLINE_S,
             recovery_s: float = RECOVERY_S, cancelled=None) -> dict:
     """{going, line, board, against, unsupported, limits, seconds, stopped}.
