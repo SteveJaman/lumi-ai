@@ -30,8 +30,12 @@ for the whole game from masterduelmeta's card statuses. It takes effect on the d
 source says UNVERIFIED third party.
 
 - **The site shows announced changes before they take effect.** On 29 Dec 2026 its statuses were already the
-  2027-01-08 list: 113 Forbidden, 80 Limited, 18 Semi-Limited. So until 8 Jan it lets you run 3 copies of
-  Radiant Typhoon Eldam, which is still Semi-Limited (the only difference among the built-in cards). The same
-  announcement changes cards outside the built-in data (section 4 of [MALISS_KNOWLEDGE.md](MALISS_KNOWLEDGE.md)).
-- **A later built-in list wins over an earlier import.** From 2027-01-08 the built-in Maliss-only list is the
-  newer one, and cards outside it are treated as unrestricted. Run the importer again on or after that day.
+  2027-01-08 list. So the list for the day you fetch takes, for each built-in card, the **stricter** of the
+  site's limit and the built-in one in effect (Radiant Typhoon Eldam stays Semi-Limited until 8 Jan).
+- **Cards outside the built-in data still get the site's early status** (section 4 of
+  [MALISS_KNOWLEDGE.md](MALISS_KNOWLEDGE.md) lists the announced changes). Nothing corrects those.
+- **Each built-in list dated after that day is stored too**, as the site's list with the built-in limits for the
+  built-in cards. Otherwise the Maliss-only list for 2027-01-08 would take over and leave other cards
+  unrestricted.
+- The stricter rule also holds on a later run: if the site lifts a limit before the built-in data says so, the
+  built-in limit stays until `banlist.json` is updated.

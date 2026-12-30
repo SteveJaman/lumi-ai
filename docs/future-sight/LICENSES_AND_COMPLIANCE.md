@@ -20,9 +20,10 @@ pixels of the one window titled and classed as Master Duel. Pictures are not sav
 ## Card data you fetch yourself
 
 `scripts/future_sight_import.py` downloads the card list from masterduelmeta.com, a third party, only when you
-run it. That site's terms of use were **not** read, and no permission from it was sought. Konami's Terms also
-forbid databases built by systematically downloading its materials. Running it is at your own risk. The
-result, including card text, stays in `data/master_duel/` (gitignored).
+run it. Its `/terms-of-service` page was read on 29 Dec 2026: it has only cookie and advertising text, nothing
+on API use or reuse. That is not permission, and none was sought. Konami's Terms also forbid databases built by
+systematically downloading its materials. Running it is at your own risk. The result, including card text,
+stays in `data/master_duel/` (gitignored).
 
 ## Content
 

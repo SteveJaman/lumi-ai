@@ -111,10 +111,30 @@ def build(records: list, known: dict, retrieved: str) -> dict:
             "banlists": [{"effective": retrieved, "limits": limits}]}
 
 
+def _built_in() -> list:
+    return [formats.Banlist.make(b["effective"], b["limits"]) for b in maliss.banlist_data()["banlists"]]
+
+
+def with_built_in(limits: dict, today: date) -> list:
+    """The lists to store. The site shows announced changes early and the app's built-in lists cover only
+    their own cards, so today takes the stricter limit for those, and each later built-in date gets a whole
+    list: the site's, with the built-in limits for the built-in cards."""
+    built_in = _built_in()
+    current = formats.banlist_for(built_in, today)
+    now = dict(limits)
+    for cid, limit in (current.limits if current else {}).items():
+        now[cid] = min(limit, now.get(cid, 3))
+    lists = [{"effective": today.isoformat(), "limits": now}]
+    for later in built_in:
+        if later.effective > today:
+            others = {cid: v for cid, v in limits.items() if cid not in maliss.CARDS}
+            lists.append({"effective": later.effective.isoformat(), "limits": {**others, **later.limits}})
+    return lists
+
+
 def differences(limits: dict, on: date) -> list:
-    """(card name, built-in limit, imported limit) for the built-in cards, against the list in effect."""
-    built_in = maliss.banlist_data()["banlists"]
-    current = formats.banlist_for([formats.Banlist.make(b["effective"], b["limits"]) for b in built_in], on)
+    """(card name, built-in limit, site limit) for the built-in cards, against the list in effect."""
+    current = formats.banlist_for(_built_in(), on)
     if current is None:
         return []
     return [(c["name"], current.limits.get(cid, 3), limits.get(cid, 3)) for cid, c in maliss.CARDS.items()
@@ -126,14 +146,17 @@ def run(db, records: list, today: date) -> dict:
     known = {cid: c for cid, c in db.cards().items() if not cid.startswith("mdm_")}
     known.update(maliss.CARDS)
     data = build(records, known, today.isoformat())
+    site = data["banlists"][0]["limits"]
+    data["banlists"] = with_built_in(site, today)
     report = db.import_json(data)
     found = {c["id"] for c in data["cards"]}
-    limits = data["banlists"][0]["limits"]
+    stored = data["banlists"][0]["limits"]
     report.update(records=len(records), cards=len(data["cards"]),
                   matched=sum(1 for cid in maliss.CARDS if cid in found),
                   unmatched=[c["name"] for cid, c in maliss.CARDS.items() if cid not in found],
-                  limits={n: sum(1 for v in limits.values() if v == n) for n in (0, 1, 2)},
-                  differences=differences(limits, today))
+                  limits={n: sum(1 for v in stored.values() if v == n) for n in (0, 1, 2)},
+                  dates=[b["effective"] for b in data["banlists"]],
+                  differences=differences(site, today))
     return report
 
 
@@ -152,6 +175,7 @@ def main(argv=None) -> None:
     if r["unmatched"]:
         print("not matched: " + "; ".join(r["unmatched"]))
     print("banlist: {} forbidden, {} limited, {} semi-limited".format(*(r["limits"][n] for n in (0, 1, 2))))
+    print("banlist dates stored: " + ", ".join(r["dates"]))
     for name, ours, theirs in r["differences"]:
         print(f"differs from the built-in list: {name}: built-in {ours}, site {theirs}")
 
