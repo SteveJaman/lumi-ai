@@ -207,13 +207,13 @@ def test_a_line_does_not_end_on_a_waiting_mandatory_trigger():
 def test_writing_the_lines_out_stays_inside_two_seconds(monkeypatch):
     """A clock that only moves when the rules are asked: 40 ms each, as on a full board."""
     clock = [0.0]
-    asked = rules.legal_actions
+    asked = solver._actions
 
-    def slow(cards, s):
+    def slow(cards, s, known):
         clock[0] += 0.04
-        return asked(cards, s)
+        return asked(cards, s, known)
 
-    monkeypatch.setattr(rules, "legal_actions", slow)
+    monkeypatch.setattr(solver, "_actions", slow)
     monkeypatch.setattr(solver.time, "monotonic", lambda: clock[0])
     s = GameState(deck_known=True)
     for zone, ids in (("hand", (RABBIT, HARE, "cynet_mining")), ("deck", (TB11, MTP07, DORMOUSE, CHESSY)),

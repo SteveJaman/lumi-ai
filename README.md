@@ -37,6 +37,13 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## New in 1.12.0
+
+- **Future Sight** (off until you turn it on): reads your Yu-Gi-Oh! Master Duel screen in practice duels and replays and suggests lines. You play every move.
+- **A New Year look** for the app, the Island and the desktop pet.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.0)
+
 ## New in 1.11.0
 
 - **Answers sooner when you talk,** and keeps her facts about you up to date.

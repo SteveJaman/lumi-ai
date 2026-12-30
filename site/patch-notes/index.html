@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.11.0.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.12.0.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.11.0</span></summary>
+    <summary>Jump to: <span id="toc-now">1.12.0</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.12.0">1.12.0<span>Dec 30</span></a><ul><li><a href="#v1.12.0-future-sight">Future Sight</a></li><li><a href="#v1.12.0-new-year">New Year</a></li></ul></li>
 <li><a class="ver" href="#v1.11.0">1.11.0<span>Dec 29</span></a><ul><li><a href="#v1.11.0-voice">Voice</a></li><li><a href="#v1.11.0-memory">Memory</a></li><li><a href="#v1.11.0-talking">Talking</a></li><li><a href="#v1.11.0-when-something-goes-wrong">When something goes wrong</a></li><li><a href="#v1.11.0-privacy">Privacy</a></li></ul></li>
 <li><a class="ver" href="#v1.10.8">1.10.8<span>Dec 28</span></a><ul><li><a href="#v1.10.8-settings">Settings</a></li></ul></li>
 <li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.6">1.10.6<span>Dec 28</span></a><ul><li><a href="#v1.10.6-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.6-watch">Watch</a></li><li><a href="#v1.10.6-player">Player</a></li><li><a href="#v1.10.6-watch-together">Watch together</a></li><li><a href="#v1.10.6-fixes">Fixes</a></li><li><a href="#v1.10.6-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.3">1.10.3<span>Dec 26</span></a><ul><li><a href="#v1.10.3-game-room">Game Room</a></li><li><a href="#v1.10.3-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.3-settings">Settings</a></li><li><a href="#v1.10.3-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.2">1.10.2<span>Dec 25</span></a><ul><li><a href="#v1.10.2-before-you-update">Before you update</a></li><li><a href="#v1.10.2-conversations">Conversations</a></li><li><a href="#v1.10.2-memory">Memory</a></li><li><a href="#v1.10.2-removed">Removed</a></li><li><a href="#v1.10.2-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.2-known-issues">Known issues</a></li></ul></li>
@@ -76,10 +77,28 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.12.0">
+<h2>Lumi 1.12.0</h2>
+<p class="date"><time datetime="2026-12-30">December 30, 2026</time></p>
+<p>Lumi gets a New Year look and Future Sight, a practice helper for Yu-Gi-Oh! Master Duel.</p>
+<h3 id="v1.12.0-future-sight">Future Sight</h3>
+<ul>
+  <li><strong>It reads your duel screen.</strong> In practice duels and replays it reads the zones you have taught it, life points, the turn and the phase.</li>
+  <li><strong>It reads the duel log when you ask.</strong> Open the log in the game and press Read duel log.</li>
+  <li><strong>It suggests lines.</strong> You play every move yourself: it never clicks or types in the game.</li>
+  <li><strong>It is off until you turn it on.</strong> Graveyard and banished cards are typed in by you.</li>
+</ul>
+<h3 id="v1.12.0-new-year">New Year</h3>
+<ul>
+  <li><strong>A look for the season.</strong> New banners, and a matching Island and desktop pet.</li>
+</ul>
+</article>
 <article class="entry" id="v1.11.0">
 <h2>Lumi 1.11.0</h2>
 <p class="date"><time datetime="2026-12-29">December 29, 2026</time></p>
 <p>Lumi answers sooner when you talk to her, keeps her facts about you up to date, and recovers by herself when something around her fails.</p>
+<details class="rest">
+<summary>All changes in 1.11.0</summary>
 <h3 id="v1.11.0-voice">Voice</h3>
 <ul>
   <li><strong>She answers sooner.</strong> Your sentence is written out while she waits to see whether you're done, and two waits for things that weren't running are gone.</li>
@@ -110,6 +129,7 @@
   <li><strong>What you say stays out of the log.</strong> The diagnostics log held your spoken sentences word for word; now it only counts them. Clear the log in Settings to remove the old ones.</li>
   <li><strong>Signing out a device closes its connection</strong> right away.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.10.8">
 <h2>Lumi 1.10.8</h2>
