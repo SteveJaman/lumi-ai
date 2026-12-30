@@ -69,7 +69,7 @@ export function mountHero(wrap, { hostName }) {
   const hero = el('section', 'chat-hero');
   hero.setAttribute('aria-label', 'Welcome');
   const img = el('img', 'chat-hero-art');
-  img.src = ART + 'banner-chat.webp';
+  seasonal.sceneImage(img, 'banner-chat.webp', 'chat');
   img.alt = '';
   img.decoding = 'async';
   const card = el('div', 'chat-hero-card');
@@ -78,9 +78,13 @@ export function mountHero(wrap, { hostName }) {
   card.append(h, p);
   hero.append(img, card);
   // A season's little figure stands in the empty chat's banner where there's room (web/seasonal.css).
+  // A look with a banner for the chat shows that instead, and needs no figure on it.
   let who = 'lumi', fig = null;
   const figure = () => {
-    const src = seasonal.chibi(who);
+    const own = seasonal.pageScene('chat', who);
+    hero.classList.toggle('has-scene', !!own);
+    seasonal.sceneImage(img, 'hero-duo.webp', 'chat', who);
+    const src = own ? '' : seasonal.chibi(who);
     hero.classList.toggle('has-chibi', !!src);
     if (!src) { if (fig) fig.remove(); fig = null; return; }
     if (!fig) {
@@ -119,7 +123,7 @@ export function mountRail(page, { icons, navigate, canSee, socket }) {
     b.type = 'button';
     b.dataset.mode = mode;
     const img = el('img');
-    img.src = ART + p.art;
+    seasonal.sceneImage(img, p.art);
     img.alt = '';
     b.append(img, el('span', 'rail-persona-name', p.name));
     b.setAttribute('aria-label', `Talk to ${p.name}`);

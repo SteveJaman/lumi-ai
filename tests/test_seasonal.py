@@ -42,6 +42,98 @@ def test_the_date_rules():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def new_year():
+    return json.loads((ART / "new-year" / "theme.json").read_text(encoding="utf-8"))
+
+
+def page_scenes():
+    """The banners web/seasonal.js can ask for, by key."""
+    js = read("web", "seasonal.js")
+    return set(re.findall(r": '([a-z-]+)'", js[js.index("const PAGE_SCENE = {"):js.index("export const PAGE_SCENES")]))
+
+
+def test_the_supplied_new_year_art_is_all_there():
+    theme, supplied = new_year(), json.loads((ART / "new-year" / "scenes" / "manifest.json").read_text(encoding="utf-8"))["pages"]
+    assert len(supplied) == 25 and set(supplied) == page_scenes()
+    assert {k: v for k, v in theme["scenes"].items() if not k.endswith(".webp")} == {k: "scenes/" + v for k, v in supplied.items()}
+    count = {d: len([p for p in (ART / "new-year" / d).iterdir() if p.suffix != ".json"]) for d in ("scenes", "figures", "island", "pet")}
+    assert count == {"scenes": 39, "figures": 4, "island": 24, "pet": 16}
+    for kind in ("island", "pet"):
+        for name, path in theme[kind].items():                          # each sister's own picture, in the mood it's named for
+            assert Path(path).stem.replace("-pet-", "-").removeprefix("island-") == name
+    assert {"lumi-waving", "lux-waving"} <= set(theme["pet"])
+
+
+def test_the_build_script_never_writes_over_supplied_art(monkeypatch, tmp_path):
+    from PIL import Image
+    from scripts import build_new_year_art as build
+    assert len(build.supplied()) == 25 and not build.supplied() & {n + ".webp" for n in [*build.SCENES, "office-room", "block-world-duo-thumb"]}
+    monkeypatch.setattr(build, "OUT", str(tmp_path))
+    (tmp_path / "scenes").mkdir()
+    (tmp_path / "scenes" / "manifest.json").write_text('{"pages": {"tasks": "tasks.webp"}}')
+    with pytest.raises(SystemExit):
+        build.save(Image.new("RGB", (4, 4)), "scenes", "tasks", 80)
+    assert not (tmp_path / "scenes" / "tasks.webp").exists()
+    assert build.save(Image.new("RGB", (4, 4)), "scenes", "hero-duo", 80)
+
+
+CHOICE = {"version": 1, "enabled": True, "characterArt": True, "mode": "manual", "manualId": "new-year", "excludedIds": ["winter"],
+          "suppressed": "christmas:2026", "ranges": {"christmas": ["12-10", "12-30"]}}
+
+
+def test_the_island_hears_the_web_apps_choice(monkeypatch, tmp_path):
+    from modules import season_sync, ui_sync
+    told = []
+    monkeypatch.setattr(season_sync, "PATH", str(tmp_path / "season_sync.json"))
+    monkeypatch.setattr(ui_sync, "broadcast", lambda kind, body: told.append((kind, body)))
+    assert season_sync.current() is None
+    assert season_sync.set_choice({**CHOICE, "birthdayMD": "05-05", "regionIds": ["VN"], "extra": 1}) == CHOICE       # nothing more is kept
+    assert season_sync.current() == CHOICE and told == [("season_update", {"season": CHOICE})]
+    for bad in (None, [], {}, {**CHOICE, "version": 2}, {**CHOICE, "manualId": "../x"}, {**CHOICE, "enabled": "yes"}, {**CHOICE, "mode": "x"}):
+        with pytest.raises(ValueError):
+            season_sync.set_choice(bad)
+    odd = season_sync.clean({**CHOICE, "excludedIds": ["<b>", 3, "winter"], "suppressed": "x", "ranges": {"birthday": ["01-01", "01-02"], "christmas": ["13-01", "1"], "x": 1}})
+    assert (odd["excludedIds"], odd["suppressed"], odd["ranges"]) == (["winter"], "", {})
+    (tmp_path / "season_sync.json").write_text("{broken")
+    assert season_sync.current() is None
+
+
+def test_only_this_pc_can_tell_the_island(live_lumi, monkeypatch, tmp_path):
+    from modules import season_sync, socketIO
+    monkeypatch.setattr(season_sync, "PATH", str(tmp_path / "season_sync.json"))
+    assert "/api/ui/season" not in str([v for k, v in vars(socketIO).items() if k.isupper()])          # not on the phone's list
+
+    async def scenario(live):
+        body = {"season": CHOICE}
+        assert (await live.local.put("/api/ui/season", json=body, headers={"Origin": LOCAL})).status in (401, 403)     # not signed in
+        h = {"Origin": LOCAL, "X-CSRF-Token": await live.register()}
+        assert (await live.local.put("/api/ui/season", json=body, headers={"Origin": LOCAL})).status == 403            # no token
+        assert (await live.local.put("/api/ui/season", json=body, headers={**h, "Origin": "https://x.test"})).status in (401, 403)
+        assert (await live.local.put("/api/ui/season", json={"season": 3}, headers=h)).status == 400
+        assert season_sync.current() is None
+        assert (await live.local.put("/api/ui/season", json=body, headers=h)).status == 200
+        assert (await (await live.local.get("/api/ui/state")).json())["season"] == CHOICE
+    live_lumi(scenario)
+
+
+def test_the_island_has_the_same_rules_and_pictures():
+    from scripts import sync_themes
+    files = sync_themes.season_files()
+    for src, dst in files:
+        assert Path(src).read_bytes() == Path(dst).read_bytes(), "run python scripts/sync_themes.py"
+    assert {str(p) for p in (ROOT / "island" / "src" / "seasonal").rglob("*") if p.is_file()} == {str(Path(d)) for _, d in files}
+    css, js = read("island", "src", "seasonal_island.css"), read("island", "src", "seasonal_island.js")
+    for path in re.findall(r"url\(([^)]+)\)", css):
+        assert (ROOT / "island" / "src" / path).is_file(), path
+    # New Year only; the dates live in the calendar; nothing leaves the Island; no loop
+    assert "const LOOKS = ['new-year'];" in js and not re.search(r"getMonth\(\) *===|setInterval|https?://", js)
+    assert "animation" not in css
+    # pictures only: it never styles an approval's words or buttons, or the chat's stickers
+    assert not re.search(r"#preview|#tool|\.btn|\.stk", css)
+    for page in ("index.html", "pet.html"):
+        assert '<script type="module" src="seasonal_island.js"></script>' in read("island", "src", page)
+
+
 def test_every_bundle_is_whole_and_ships_nothing_extra():
     calendar = json.loads((ART / "calendar.json").read_text(encoding="utf-8"))
     ids = [t["id"] for t in calendar["themes"]]
@@ -51,7 +143,9 @@ def test_every_bundle_is_whole_and_ships_nothing_extra():
         assert name in ids and next(t for t in calendar["themes"] if t["id"] == name)["stage"] == "ready"
         theme = json.loads((ART / name / "theme.json").read_text(encoding="utf-8"))
         assert theme["id"] == name and theme["version"] == 1
-        for path in theme["assets"].values():
+        from_web = {p.name for p in (ROOT / "web" / "art").glob("*.webp")} | {"office-room.webp"} | page_scenes()
+        assert set(theme.get("scenes", {})) <= from_web, "a scene nothing shows"
+        for path in [*theme["assets"].values(), *(p for kind in ("scenes", "island", "pet") for p in theme.get(kind, {}).values())]:
             f = ROOT / "web" / "art" / path[7:] if path.startswith("shared/") else ART / name / path
             assert f.is_file(), path
             used.add(f.resolve())
@@ -73,13 +167,12 @@ def test_the_lunar_table_has_its_sources():
     assert t["regions"]["VN"]["2030"] == "02-02" and t["regions"]["CN"]["2030"] == "02-03"
 
 
-def test_the_look_stays_out_of_the_theme_engine_and_the_island():
+def test_the_look_stays_out_of_the_theme_engine():
     manager, css = read("web", "seasonal_manager.js"), read("web", "seasonal.css")
     for word in ("data-lumi-theme=", "dataset.lumiTheme", "dataset.theme ", "setInterval", "http://", "https://"):
         assert word not in manager, word
     assert manager.count("setTimeout(refresh") == 1
     assert "seasonal" not in read("web", "theme-engine.js") + read("web", "theme-init.js")
-    assert not list((ROOT / "island" / "src").glob("*seasonal*"))
     assert "infinite" not in css
     # the dates live in the calendar, not in the page
     assert not re.search(r"getMonth\(\) *===|inSeason", read("web", "shell_revamp.js") + manager)
@@ -90,12 +183,17 @@ def test_a_birthday_never_leaves_the_browser():
     assert "birthdayMD" not in app + read("modules", "seasonal.py") + read("modules", "socketIO.py")
     assert manager.count("fetch(") == 1 and "fetch(BASE + path" in manager
     assert "season: seasonal.greeting()" in app
+    # an Island gets the look you chose, and nothing about you (sharedPrefs is tested in seasonal.test.mjs)
+    assert "M.share(S.sharedPrefs(M.prefs))" in manager and "birthday" not in read("modules", "season_sync.py").split('"""')[2]
 
 
 def test_only_a_real_occurrence_counts():
     assert seasonal.occurrence("christmas", XMAS) == {"key": "christmas:2026", "title": "Christmas"}
     assert seasonal.occurrence("christmas", date(2026, 12, 14)) is None
-    assert seasonal.occurrence("christmas", date(2026, 12, 27)) is None
+    assert seasonal.occurrence("christmas", date(2026, 12, 31)) is None
+    for d in (date(2026, 12, 31), date(2027, 1, 1), date(2027, 1, 2)):         # one occurrence across the year
+        assert seasonal.occurrence("new-year", d) == {"key": "new-year:2026", "title": "New Year"}
+    assert seasonal.occurrence("new-year", date(2027, 1, 3)) is None and seasonal.occurrence("new-year", date(2026, 12, 30)) is None
     for bad in ("new-year", "birthday", "../x", "", None, 3, ["christmas"], "x" * 90):
         assert seasonal.occurrence(bad, date(2026, 12, 28)) is None
 
@@ -164,6 +262,32 @@ def test_the_note_joins_the_turns_notes_not_her_prompt(greet, monkeypatch):
     changed = [i for i, (a, b) in enumerate(zip(plain, with_note)) if "Christmas time" in b["content"]]
     assert len(plain) == len(with_note) and len(changed) == 1
     assert changed[0] != 0 and plain[0]["content"] == with_note[0]["content"]
+
+
+def test_new_year_uses_one_occurrence_and_respects_quiet_rules(live_lumi, greet, monkeypatch):
+    from modules import gaming_mode
+
+    for day in (date(2026, 12, 31), date(2027, 1, 1), date(2027, 1, 2)):
+        assert seasonal.occurrence("new-year", day)["key"] == "new-year:2026"
+    assert seasonal.occurrence("new-year", date(2027, 1, 3)) is None
+
+    async def scenario(live):
+        await live.register()
+        monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
+        signals = live.srv.signals
+        for flag in ("do_not_disturb", "call_active", "human_speaking", "AI_speaking"):
+            setattr(signals, flag, True)
+            response = await live.local.get("/api/status")
+            assert (await response.json())["seasonal_quiet"] is True
+            setattr(signals, flag, False)
+        monkeypatch.setattr(gaming_mode, "is_enabled", lambda: True)
+        response = await live.local.get("/api/status")
+        assert (await response.json())["seasonal_quiet"] is True
+        monkeypatch.setattr(gaming_mode, "is_enabled", lambda: False)
+        response = await live.local.get("/api/status")
+        assert (await response.json())["seasonal_quiet"] is False
+
+    live_lumi(scenario)
 
 
 def test_the_web_chat_offers_it_and_keeps_it_out_of_the_history(live_lumi, greet, monkeypatch):

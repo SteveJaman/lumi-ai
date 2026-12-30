@@ -84,8 +84,14 @@ export function readLunar(raw) {
 
 const TOKENS = ['accent', 'secondary', 'background', 'panel', 'border', 'shadow'];
 export const ROLES = ['homeDuo', 'skyDark', 'skyLight', 'lumi', 'lux', 'lumiChibi', 'luxChibi', 'mark', 'frost'];
-const SHARED = { 'shared/holiday-duo.webp': '/web/art/holiday-duo.webp' };             // art the app already ships
-const FILE = /^(?:[a-z0-9][a-z0-9-]*\/)*[a-z0-9][a-z0-9-]*\.(?:webp|svg)$/;
+const SHARED = {
+  'shared/face-lumi.webp': '/web/art/face-lumi.webp',
+  'shared/face-lux.webp': '/web/art/face-lux.webp',
+  'shared/card-lumi.webp': '/web/art/card-lumi.webp',
+  'shared/card-lux.webp': '/web/art/card-lux.webp',
+  'shared/holiday-duo.webp': '/web/art/holiday-duo.webp',
+};
+const FILE = /^(?:[a-z0-9][a-z0-9-]*\/)*[a-z0-9][a-z0-9-]*\.(?:webp|svg|png)$/;
 const SHADOW = /^0 \d{1,2}px \d{1,2}px #[0-9a-f]{3,8}$/i;
 /** A bundle's theme.json as { id, tokens, motion, assets: role -> address }. A bad colour refuses the bundle; a bad or
  *  missing picture only drops that picture, and its canonical art stays. */
@@ -111,20 +117,39 @@ export function readManifest(raw, id, base = '/web/art/seasonal/') {
     if (Object.hasOwn(SHARED, p)) assets[role] = SHARED[p];
     else if (FILE.test(p) && !p.startsWith('shared/')) assets[role] = `${base}${id}/${p}`;
   }
-  return { id, tokens, motion, assets };
+  // A look may also bring its own version of a scene the app shows (by its usual file name), a banner for a whole page (by its
+  // key, PAGE_SCENE below), and pictures for the Island and the desktop pet.
+  const named = (o, key) => Object.fromEntries(Object.entries(plain(o) ? o : {}).slice(0, 60)
+    .filter(([k, p]) => key.test(k) && typeof p === 'string' && FILE.test(p) && !p.startsWith('shared/')).map(([k, p]) => [k, `${base}${id}/${p}`]));
+  return { id, tokens, motion, assets, scenes: named(raw.scenes, /^[a-z0-9-]{1,40}(?:\.webp)?$/), island: named(raw.island, /^[a-z-]{1,30}$/), pet: named(raw.pet, /^[a-z-]{1,30}$/) };
+}
+
+/** Each page's banner, by the page's address. A part of a page can have its own: 'memory/diary', 'chat/duo'. */
+const PAGE_SCENE = {
+  'dashboard/duo': 'home-duo', 'dashboard/lumi': 'home-lumi', 'dashboard/shadow': 'home-lux',
+  chat: 'chat-empty', 'chat/duo': 'chat-duo', projects: 'projects', workspace: 'workspace', tasks: 'tasks', pipeline: 'office',
+  browser: 'browser', pc: 'pc-control', memory: 'memory', 'memory/diary': 'diary', code: 'code', games: 'activities', stage: 'studio',
+  personas: 'characters', persona: 'characters', lux: 'characters', voice: 'characters', models: 'models', integrations: 'connections',
+  hotkeys: 'hotkeys', instant: 'instant-control', settings: 'settings', stream: 'stream', steam: 'steam',
+  watch: 'watch', youtube: 'watch', twitch: 'watch', holodex: 'watch',
+};
+export const PAGE_SCENES = Object.freeze([...new Set(Object.values(PAGE_SCENE))]);
+export function pageScene(view, part = '') {
+  for (const k of [`${view}/${part}`, view]) if (Object.hasOwn(PAGE_SCENE, k)) return PAGE_SCENE[k];
+  return '';
 }
 
 // ── what you chose ───────────────────────────────────────────────
 export const DEFAULT_PREFS = Object.freeze({
   version: PREFS_VERSION, enabled: true, mode: 'auto', manualId: 'default', regionIds: [], ranges: {},
-  characterArt: true, motion: true, birthdayMD: '', excludedIds: [], suppressed: '', migrated: false,
+  characterArt: true, motion: true, celebration: false, celebrationGreeting: false, birthdayMD: '', excludedIds: [], suppressed: '', migrated: false,
 });
 export const freshPrefs = () => ({ ...DEFAULT_PREFS, regionIds: [], ranges: {}, excludedIds: [] });
 /** Saved settings, made safe: anything unknown or damaged falls back to its default. */
 export function readPrefs(raw) {
   const p = freshPrefs();
   if (!plain(raw) || raw.version !== PREFS_VERSION) return p;
-  for (const k of ['enabled', 'characterArt', 'motion', 'migrated']) if (typeof raw[k] === 'boolean') p[k] = raw[k];
+  for (const k of ['enabled', 'characterArt', 'motion', 'celebration', 'celebrationGreeting', 'migrated']) if (typeof raw[k] === 'boolean') p[k] = raw[k];
   if (raw.mode === 'manual') p.mode = 'manual';
   if (ID.test(raw.manualId || '')) p.manualId = raw.manualId;
   if (Array.isArray(raw.regionIds)) p.regionIds = REGION_IDS.filter((r) => raw.regionIds.includes(r));
@@ -133,6 +158,13 @@ export function readPrefs(raw) {
   if (validMonthDay(raw.birthdayMD)) p.birthdayMD = raw.birthdayMD;
   if (typeof raw.suppressed === 'string' && /^[a-z][a-z0-9-]{0,39}:\d{4}$/.test(raw.suppressed)) p.suppressed = raw.suppressed;
   return p;
+}
+
+/** The part of your choice an Island may follow: which look and when. Never a birthday, a region or the celebration. */
+export function sharedPrefs(p) {
+  const ranges = Object.fromEntries(Object.entries(p.ranges).filter(([id]) => id !== 'birthday'));
+  return { version: PREFS_VERSION, enabled: p.enabled, mode: p.mode, manualId: p.manualId, characterArt: p.characterArt,
+           excludedIds: [...p.excludedIds], suppressed: p.suppressed, ranges };
 }
 
 // ── dates of one event ───────────────────────────────────────────

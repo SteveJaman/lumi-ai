@@ -27,10 +27,19 @@ const BANNERS = {
 };
 
 /** Home's art follows the chat's Lumi / Duo / Lux switch, and the season while one shows (web/seasonal_manager.js):
- *  Duo gets the scene of them both; one sister alone stands before a matching sky. Your own characters keep the usual art. */
+ *  a banner of who's in the chat when the season has one, else the scene of them both, or one sister before a matching sky.
+ *  Your own characters keep the usual art. */
 export function setHomeArt(head, mode) {
   BANNERS.dashboard = HOME[mode] || 'home-night.webp';
   if (!head) return;
+  const page = seasonal.pageScene('dashboard', mode);
+  if (page) {
+    figure(head, '');
+    head.dataset.art = 'season-page'; head.dataset.scene = '';
+    dress(head, page, `url("${page}")`);
+    return check(page);
+  }
+  delete head.dataset.scene;
   const duo = mode === 'duo' ? seasonal.art('homeDuo') : '';
   const solo = mode === 'lumi' ? seasonal.art('lumi') : mode === 'shadow' ? seasonal.art('lux') : '';
   figure(head, solo);
@@ -68,13 +77,42 @@ function check(src) {
 export function decorateHeader(main, view) {
   const art = BANNERS[view];
   const head = main.querySelector('.page > .page-header, .page-header');
-  if (art && head && !(head.dataset.art || '').startsWith('season-')) dress(head, art);     // a season dresses Home itself (setHomeArt)
+  shown = { main, view };
+  if (!head) return;
+  const own = view === 'dashboard' ? '' : seasonal.pageScene(view, partOf(main, view));      // a season's banner for this very page
+  if (own) {
+    check(own);
+    head.dataset.scene = '';
+    return dress(head, own, `url("${own}")`);
+  }
+  if (view === 'dashboard' && (head.dataset.art || '').startsWith('season-')) return;       // a season dresses Home itself (setHomeArt)
+  delete head.dataset.scene;
+  if (!art) undress(head);
+  else dress(head, art);
 }
-function dress(head, art, value = `url("${ART}${art}")`) {
+const partOf = (main, view) => (view === 'memory' && main.querySelector('#memory-filter')?.value) || '';
+// The season may change while a page is open: its header follows. Home follows by itself (setHomeArt).
+let shown = null;
+seasonal.on(() => { if (shown && shown.main.isConnected) decorateHeader(shown.main, shown.view); });
+function dress(head, art, value) {
+  if (!value) {                                   // one of the app's own scenes, or this season's version of it
+    const own = seasonal.scene(art);
+    if (own) check(own);
+    value = `url("${own || ART + art}")`;
+    art = own || art;
+  }
   if (head.dataset.banner === art) return;
   head.dataset.banner = art;
   head.classList.add('has-banner');
   head.style.setProperty('--banner', value);
+}
+
+/* A plain page that borrowed a season's banner gets its plain header back. */
+function undress(head) {
+  if (!head.dataset.banner) return;
+  delete head.dataset.banner;
+  head.classList.remove('has-banner');
+  head.style.removeProperty('--banner');
 }
 
 // Activities: what isn't a table game, each opening its real controls. The state line is read from the
@@ -113,9 +151,9 @@ function card(t, onGo) {
   c.dataset.launch = t.id || t.view;
   if (t.who) c.dataset.who = t.who;
   const img = el('img');
-  img.src = ART + t.art;
   img.alt = '';
   img.loading = 'lazy';
+  seasonal.sceneImage(img, t.art);
   const body = el('div', 'shell-launch-body');
   const state = el('p', 'shell-launch-state');
   state.setAttribute('aria-live', 'polite');

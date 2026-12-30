@@ -1,0 +1,65 @@
+/* New Year on the Island: pictures and small lights only (seasonal_island.js). Sizes, words and controls are never changed here,
+   and an approval stays exactly as it is apart from one spark by its heading. */
+html[data-season="new-year"] { --season-sky: url(seasonal/new-year/midnight.svg); --season-spark: url(seasonal/new-year/spark.svg); --season-gold: #ffda96; }
+html[data-season="new-year"][data-theme="light"] { --season-sky: url(seasonal/new-year/sunrise.svg); --season-gold: #8b4426; }
+/* --art-* and --fig-* are the supplied pictures, set by seasonal_island.js for whoever is in the chat and only while they load.
+   They are standing pictures: --bust shows a head and shoulders, for the small places. */
+html[data-season] { --bust: 50% 3% / 260% auto no-repeat; --bust-look: var(--bust); }
+html[data-season].shadow { --bust-look: 37% 3% / 260% auto no-repeat; }
+
+/* the header, small or open: her holiday face, and the harbour at midnight. Only the middle of the picture, between the sisters,
+   so her name, what she's doing and the tabs are over the sky and nobody's face */
+.season-face { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); border-radius: 50%; object-fit: contain; }
+.season-face.is-tall, img.is-season.is-tall { object-view-box: inset(2% 31% 60% 31%); }
+.season-face[data-pose="lux-curious"] { object-view-box: inset(2% 39% 60% 23%); }
+.season-face[hidden] { display: none; }
+.avatar.has-season video { visibility: hidden; }
+[data-status="offline"] .season-face, [data-status="connecting"] .season-face { filter: grayscale(1) brightness(0.8); }
+html[data-season] .hdr { isolation: isolate; }
+html[data-season] .hdr::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0.5;
+  background: var(--season-sky) 0 40% / 330px auto no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 20%, transparent 230px); mask-image: linear-gradient(90deg, #000 20%, transparent 230px);
+}
+html.season-header .hdr::before { opacity: 0.42; background: var(--art-header) 50% 0 / auto 190px no-repeat; -webkit-mask-image: none; mask-image: none; }
+
+/* the whole picture where a page has room for it: Home and the office, above their words */
+html.season-header #app-home::before, html.season-office #app-pipeline::before {
+  content: ""; display: block; flex: none; order: -4; height: 92px; margin-bottom: 10px; border-radius: 14px; pointer-events: none;
+  background: var(--art-header) 50% 50% / cover no-repeat;
+}
+html.season-office #app-pipeline::before { height: 92px; background: var(--art-office) 50% 24% / cover no-repeat; }
+/* the office scrolls as one page, so its rooms keep their size and every button its place */
+html.season-office .island #app-pipeline { overflow-y: auto; }
+html.season-office #app-pipeline > .pipe { flex: none; overflow: visible; }
+/* tucked away: a warm light in the line */
+html[data-season] .island.hidden::after { content: ""; position: absolute; left: 50%; top: 1px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #ffda96; box-shadow: 0 0 6px 1px #ffda9688; }
+
+/* chat pictures */
+img.is-season { object-fit: contain !important; }
+
+/* a figure where a page has room for one */
+html.season-art .hub-head::before, html.season-art #brief-title::before, html.season-art #dt-empty::before, html.season-art .empty-chat::before, html.season-art #set-title::before { content: ""; pointer-events: none; }
+html.season-art .hub-head::before { flex: none; width: 52px; height: 52px; margin: -6px 10px -4px 0; border-radius: 50%; background: var(--fig-hello) var(--bust); }
+html.season-art .hub-head > div { flex: 1; min-width: 0; }
+html.season-art :is(#brief-title, #set-title)::before { display: inline-block; width: 26px; height: 26px; margin: -4px 7px -2px 0; vertical-align: middle; border-radius: 50%; background: var(--fig-happy) var(--bust); }
+html.season-art #set-title::before { background: var(--fig-think) var(--bust); }
+html.season-art #dt-empty::before { display: block; width: 72px; height: 72px; margin: 0 auto 6px; border-radius: 50%; background: var(--fig-look) var(--bust-look); }
+html.season-art .empty-chat::before { display: block; width: 190px; height: 190px; margin: 0 auto 8px; background: var(--fig-hello) center / contain no-repeat; }
+html[data-season] .cal-title::after, html[data-season] #eyebrow::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; background: var(--season-spark) center / contain no-repeat; vertical-align: -1px;
+}
+html[data-season] .cal-title::after { margin-left: 6px; }
+html[data-season] #eyebrow::before { margin-right: 6px; }
+html.season-art .notice:not(:empty) { display: flex; align-items: center; justify-content: center; }
+html.season-art .notice:not(:empty)::before { content: ""; flex: none; width: 28px; height: 28px; margin: -5px 7px -5px 0; border-radius: 50%; background: var(--fig-happy) var(--bust); }
+
+/* karaoke: she listens at the end of the line, never over the words */
+html.season-art .island.karaoke .kara { padding-right: 96px; }
+html.season-art .island.karaoke .kara::after { content: ""; position: absolute; right: 14px; bottom: 12px; width: 72px; height: 72px; border-radius: 50%; background: var(--fig-listen) var(--bust); }
+
+/* the pet's own window: a standing picture is taller than her sticker and narrower than its file, so the empty sides stay click-through */
+html[data-season] .pet .body:has(.face[src^="seasonal/"]) { width: 104px; height: 160px; }
+html[data-season] .pet .face[src^="seasonal/"] { width: 104px; height: 160px; object-fit: cover; }
+
+@media (forced-colors: active) { html[data-season] :is(.hdr, #app-home, #app-pipeline)::before { display: none; } }

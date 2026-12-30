@@ -4,6 +4,7 @@ the approval server's WebSocket) that shared state changed:
 
     theme_update            {"theme": "sakura"}
     hybrid_mode_update      hybrid_mode.status()
+    season_update           {"season": {...}}  the web app's seasonal choice (modules/season_sync.py)
     knowledge_ingest_start  {"id", "file", "size", "source"}
     knowledge_ingest_finish {"id", "file", "ok", "chunks", "error", "source"}
     mood_update             {"mood": {...}}  Lumi's emotional state (modules/mood_sync.py)

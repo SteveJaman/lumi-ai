@@ -5,6 +5,7 @@ escalation) switch.
     web     GET  /api/ui/state          {theme, themes, hybrid, mood}  (also for remote sessions)
             PUT  /api/ui/theme          {"theme": "sakura"}      (host only, CSRF)
             PUT  /api/ui/hybrid         {"enabled": true}        (host only, CSRF)
+            PUT  /api/ui/season         {"season": {...}}       (host only, CSRF) for an Island that follows the web app
     island  ui_state / theme_set / hybrid_set over its WebSocket
 
 Changes are broadcast to everyone (theme_update, hybrid_mode_update) by
@@ -15,12 +16,12 @@ from __future__ import annotations
 
 import asyncio
 
-from modules import hybrid_mode, mood_sync, theme_store
+from modules import hybrid_mode, mood_sync, season_sync, theme_store
 
 
 def _state() -> dict:
-    """theme_store.state() plus Lumi's current mood (mood_sync), for a UI that just connected."""
-    return {**theme_store.state(), "mood": mood_sync.current()}
+    """theme_store.state() plus Lumi's current mood (mood_sync) and the seasonal choice, for a UI that just connected."""
+    return {**theme_store.state(), "mood": mood_sync.current(), "season": season_sync.current()}
 
 
 def register(router, server) -> None:
@@ -62,9 +63,19 @@ def register(router, server) -> None:
         st = await asyncio.get_running_loop().run_in_executor(None, hybrid_mode.set_enabled, body["enabled"])
         return web.json_response({"hybrid": st})
 
+    async def put_season(request):
+        body, err = await body_of(request)
+        if err:
+            return err
+        try:
+            return web.json_response({"season": season_sync.set_choice(body.get("season"))})
+        except ValueError as e:
+            return _json_error(400, str(e))
+
     router.add_get("/api/ui/state", get_state)
     router.add_put("/api/ui/theme", put_theme)
     router.add_put("/api/ui/hybrid", put_hybrid)
+    router.add_put("/api/ui/season", put_season)
 
 
 def install_island_handlers(server=None) -> None:

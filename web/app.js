@@ -351,14 +351,17 @@ function primaryOf(view) {
 let _strip = null, _stripObserver = null;
 function keepStripFirst(main) {
   if (_stripObserver) return;
-  _stripObserver = new MutationObserver(() => {
+  const place = () => {
     shell.decorateHeader(main, state.view);
     // Under a full-bleed art header the strip sits below the art, as tabs; otherwise first.
     const hero = main.querySelector('.page > .page-header.has-banner');
     if (_strip && hero) { if (hero.nextElementSibling !== _strip) hero.after(_strip); }
     else if (_strip && main.firstElementChild !== _strip) main.prepend(_strip);
     shell.decoratePage(main, state.view, { navigate, api, canSee, icons: ICONS });
-  });
+  };
+  _stripObserver = new MutationObserver(place);
+  seasonal.on(place);                            // a season may give a plain header its art, or take it away
+  main.addEventListener('page-header', place);   // Projects swaps its header without a new page (web/chats.js)
   _stripObserver.observe(main, { childList: true });
 }
 /* Back to Home, first at the top of every other page (the chat has it in its own header). */
@@ -429,7 +432,10 @@ function showShell() {
   state.view = viewFromHash();
 
   places.setUser(state.user?.username);
+  // An Island set to "Same as the web app" follows this choice (modules/season_sync.py); a phone's isn't taken.
+  seasonal.shareWith((season) => { api('/api/ui/season', { method: 'PUT', csrf: true, body: { season } }).catch(() => {}); });
   seasonal.start(state.user?.username);
+  api('/api/ui/state').then((s) => { if (s && s.season === null) seasonal.shareNow(); }).catch(() => {});      // chosen before Islands could follow
   registerPages();
   renderNav();
   mountShell();
@@ -4054,6 +4060,7 @@ async function renderMemory(main) {
   $('#memory-filter').addEventListener('change', () => {
     _memoryState.filter = $('#memory-filter').value;
     $('#memory-search').disabled = !!_memoryState.filter;
+    shell.decorateHeader($('#main-content'), 'memory');        // the diary may have its own seasonal banner
     loadMemories();
   });
   $('#memory-search').disabled = !!_memoryState.filter;
@@ -7011,6 +7018,9 @@ function mountPixelPipeline() {
     },
   });
   office.attach(pl);
+  const roomArt = () => pl.setRoomArt(seasonal.scene('office-room.webp'));
+  const stopSeason = seasonal.on(roomArt);
+  roomArt();
   function draw() {
     const view = {};
     const owner = (r) => (agents[LEGACY[r.agent] || r.agent] ? (LEGACY[r.agent] || r.agent) : 'chat');
@@ -7048,6 +7058,7 @@ function mountPixelPipeline() {
   draw();
   _pageTeardown = () => {
     clearInterval(castTimer);
+    stopSeason();
     try { sock.emit('pipeline_leave'); } catch (_) {}
     for (const [ev, fn] of handlers) sock.off(ev, fn);  // keep the socket, drop this page's listeners
     office.destroy();

@@ -5,6 +5,7 @@
  * It never touches the base theme (data-lumi-theme) or light/dark (data-theme). It sets <html data-season="christmas">
  * and --season-* colours; web/seasonal.css does the rest. One timer, for the next local midnight, off while the tab is hidden. */
 
+import { updateCelebration, cancelCelebration } from './new_year.js';
 import * as S from './seasonal.js';
 
 const BASE = '/web/art/seasonal/';
@@ -15,7 +16,7 @@ const root = typeof document === 'undefined' ? { dataset: {} } : document.docume
 
 const M = {
   user: '', prefs: S.freshPrefs(), data: null, preview: null, day: 0, timer: 0,
-  bundles: new Map(), broken: new Set(), listeners: new Set(), sign: '', now: null, loading: null, pending: null, wired: false, enter: 0,
+  share: null, bundles: new Map(), broken: new Set(), listeners: new Set(), sign: '', now: null, loading: null, pending: null, wired: false, enter: 0,
 };
 const NONE = { id: 'default', source: 'auto', event: null };
 
@@ -40,8 +41,12 @@ export function save(patch) {
   M.prefs = S.readPrefs({ ...M.prefs, ...patch, version: S.PREFS_VERSION, migrated: true });
   const kept = put(M.prefs);
   refresh();
+  if (M.share) M.share(S.sharedPrefs(M.prefs));
   return kept;
 }
+/** Tell `fn` the shareable part of your choice whenever you change it; the Island can follow it. */
+export function shareWith(fn) { M.share = fn; }
+export function shareNow() { if (M.share) M.share(S.sharedPrefs(M.prefs)); }
 /** Back to the usual appearance: only the seasonal settings are forgotten, and the seasonal look is off. */
 export function restoreUsual() {
   M.preview = null;
@@ -82,14 +87,16 @@ function refresh() {
   let shown = M.now.id;
   if (shown !== 'default') {
     if (!M.bundles.has(shown)) M.pending = loadBundle(shown);
-    if (M.bundles.get(shown) === null) { schedule(); return; }     // on its way: one change, when it's here
+    if (M.bundles.get(shown) === null) { cancelCelebration(); schedule(); return; }     // on its way: one change, when it's here
     if (!M.bundles.get(shown)) shown = 'default';                  // refused
   }
   const b = shown === 'default' ? null : M.bundles.get(shown);
   const today = M.data && S.eventOn(M.day, M.prefs, M.data, { ignoreExcluded: true });
   const sign = JSON.stringify([!!M.data, today && today.key, shown, M.now.source === 'preview', M.now.event && M.now.event.key, M.now.source === 'usual', M.prefs.excludedIds,
-                               M.prefs.enabled, M.prefs.characterArt, M.prefs.motion, [...M.broken]]);
+                               M.prefs.enabled, M.prefs.characterArt, M.prefs.motion, root.dataset.theme, [...M.broken]]);
   schedule();
+  updateCelebration(M.user, M.prefs, shown === 'new-year' && !M.preview && M.now.event?.id === shown,
+    () => document.querySelector('.dashboard-page') && !document.body.classList.contains('lumi-booting'));
   if (sign === M.sign) return;
   M.sign = sign;
   const was = root.dataset.season || 'default';
@@ -106,7 +113,7 @@ function schedule() {
   M.timer = setTimeout(refresh, Math.max(1000, next - n + 250));
 }
 function wake() {
-  if (document.hidden) { clearTimeout(M.timer); M.timer = 0; return; }
+  if (document.hidden) { cancelCelebration(); clearTimeout(M.timer); M.timer = 0; return; }
   if (!M.data && !M.loading && M.wired) M.loading = loadData();
   refresh();
 }
@@ -119,6 +126,9 @@ export function start(user) {
   if (!M.wired) {
     M.wired = true;
     document.addEventListener('visibilitychange', wake);
+    document.addEventListener('play', cancelCelebration, true);
+    window.addEventListener('hashchange', cancelCelebration);
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', wake);
     window.addEventListener('focus', wake);
     window.addEventListener('pageshow', wake);
     window.addEventListener('storage', (e) => { if (e.key === key() || e.key === null) { M.prefs = load(); refresh(); } });
@@ -142,6 +152,15 @@ export function art(role) {
   const url = b.assets[role] || '';
   return M.broken.has(url) ? '' : url;
 }
+const extra = (kind, name) => {
+  const b = M.bundles.get(root.dataset.season), all = b && M.prefs.characterArt && b[kind];
+  const url = all && Object.hasOwn(all, name) ? all[name] : '';
+  return M.broken.has(url) ? '' : url;
+};
+/** This look's version of a scene ('hero-duo.webp'), or '' for the usual one. */
+export const scene = (file) => extra('scenes', file);
+/** The banner for a whole page, or '' when this look has none (or it didn't load). */
+export const pageScene = (view, part) => scene(S.pageScene(view, part));
 /** A picture that didn't load: the usual one from now on, everywhere. */
 export function broken(url) { if (url && !M.broken.has(url)) { M.broken.add(url); refresh(); } }
 
@@ -193,7 +212,19 @@ export function face(img, who, usual) {
   swap(img, art(FACE_ROLE[who]));
   return img;
 }
-function faces() { document.querySelectorAll('img[data-season-face]').forEach((i) => swap(i, art(FACE_ROLE[i.dataset.seasonFace]))); }
+const sceneOf = (img) => scene(img.dataset.seasonPage) || scene(img.dataset.seasonScene);
+/** An image of a scene from web/art/ that follows the season; with a page, that page's own banner comes first. Returns the element. */
+export function sceneImage(img, file, view = '', part = '') {
+  if (!img.getAttribute('src')) img.src = `/web/art/${file}`;
+  img.dataset.seasonScene = file;
+  img.dataset.seasonPage = view ? S.pageScene(view, part) : '';
+  swap(img, sceneOf(img));
+  return img;
+}
+function faces() {
+  document.querySelectorAll('img[data-season-scene]').forEach((i) => swap(i, sceneOf(i)));
+  document.querySelectorAll('img[data-season-face]').forEach((i) => swap(i, art(FACE_ROLE[i.dataset.seasonFace])));
+}
 
 /** The little figure for one place: whoever is in the chat, the sisters taking turns by the day in Duo. '' for your own characters. */
 export function chibi(mode) {
@@ -218,10 +249,17 @@ function previewBar() {
     bar.append(document.createElement('span'), b);
     document.body.appendChild(bar);
   }
-  bar.firstChild.textContent = `Previewing ${t.title}. Nothing is saved.`;
+  const title = t.id === 'new-year'
+    ? (root.getAttribute('data-theme') === 'light' ? 'First Sunrise' : 'Midnight Celebration')
+    : t.title;
+  bar.firstChild.textContent = `Previewing ${title}. Nothing is saved.`;
 }
 /** Sent with your message: the event she may mention once ('' for none). The date is this device's; Lumi checks it too. */
-export function greeting() { return M.data && root.dataset.season ? S.greetable(S.dayFromDate(new Date()), M.prefs, M.data, M.preview) : ''; }
+export function greeting() {
+  if (!M.data || !root.dataset.season) return '';
+  if (root.dataset.season === 'new-year' && !M.prefs.celebrationGreeting) return '';
+  return S.greetable(S.dayFromDate(new Date()), M.prefs, M.data, M.preview);
+}
 
 /** For the settings page: what shows, what's next, with settings that aren't saved yet. */
 export function outlook(p) {

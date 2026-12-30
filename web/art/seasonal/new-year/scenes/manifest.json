@@ -1,0 +1,29 @@
+{
+  "pages": {
+    "chat-empty": "chat-empty.webp",
+    "chat-duo": "chat-duo.webp",
+    "projects": "projects.webp",
+    "workspace": "workspace.webp",
+    "tasks": "tasks.webp",
+    "office": "office.webp",
+    "browser": "browser.webp",
+    "pc-control": "pc-control.webp",
+    "memory": "memory.webp",
+    "diary": "diary.webp",
+    "code": "code.webp",
+    "activities": "activities.webp",
+    "studio": "studio.webp",
+    "characters": "characters.webp",
+    "models": "models.webp",
+    "connections": "connections.webp",
+    "hotkeys": "hotkeys.webp",
+    "instant-control": "instant-control.webp",
+    "settings": "settings.webp",
+    "stream": "stream.webp",
+    "steam": "steam.webp",
+    "watch": "watch.webp",
+    "home-duo": "home-duo.webp",
+    "home-lumi": "home-lumi.webp",
+    "home-lux": "home-lux.webp"
+  }
+}

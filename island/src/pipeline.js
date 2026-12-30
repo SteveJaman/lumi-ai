@@ -19,6 +19,7 @@
  *                           // the backend's mood_update (window.lumiMood + the 'lumi-mood' event)
  *   pl.setPersona({mode, speaker});   // who's in the chat: mode lumi | shadow (Lux) | duo; speaker lumi | shadow | ''
  *   pl.setStyle('art' | 'pixel');     // the illustrated office (default) or the pixel one
+ *   pl.setRoomArt(url | '');          // another picture of the same illustrated room (a holiday); '' is the usual one
  *   pl.setRoom(room | null);          // an agent team's room (one of modules/office_rooms.py's), or her own
  *   pl.destroy();
  *
@@ -980,7 +981,8 @@
     // room itself drawn again inside its outline, so its edges always line up.
     function renderArt(c, now) {
       const M = A.meta;
-      const paint = scaled('room', A.room, 0, 0, A.room.width, A.room.height, W / A.room.width);
+      const pic = roomPic || A.room;
+      const paint = scaled(roomPic ? 'room-other' : 'room', pic, 0, 0, pic.width, pic.height, W / pic.width);
       blit(paint, 0, 0);
       for (const id of ids) {
         const a = agents[id];
@@ -1588,6 +1590,18 @@
       try { localStorage.setItem(STYLE_KEY, next); } catch (_) { /* private window: this visit only */ }
       return next === style && A ? Promise.resolve() : start(next);
     }
+    let roomPic = null, roomWant = '';
+    function setRoomArt(url) {
+      const want = String(url || '');
+      if (want === roomWant) return;
+      roomWant = want;
+      const use = (pic) => { if (destroyed || want !== roomWant) return; roomPic = pic; cache.delete('room-other'); kick(); };
+      if (!want) { use(null); return; }
+      const i = new Image();
+      i.onload = () => use(i);
+      i.onerror = () => use(null);                 // the usual room stays
+      i.src = want;
+    }
     const styleBtn = document.createElement('button');
     styleBtn.type = 'button'; styleBtn.className = 'lumi-pl-style'; styleBtn.hidden = true;
     styleBtn.addEventListener('click', () => setStyle(art ? 'pixel' : 'art'));
@@ -1608,7 +1622,7 @@
     document.addEventListener('visibilitychange', onVis);
 
     return {
-      update, setApprovals, setLighting, setMood, setPersona, setStyle, setRoom,
+      update, setApprovals, setLighting, setMood, setPersona, setStyle, setRoom, setRoomArt,
       destroy() {
         destroyed = true;
         cancelAnimationFrame(raf); clearTimeout(timer);

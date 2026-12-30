@@ -10,7 +10,7 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
-const FACES = { christmas: '/web/art/seasonal/christmas/characters/lumi-chibi.webp' };       // a tile's picture, loaded when it scrolls in
+const FACES = { 'new-year': '/web/art/seasonal/new-year/figures/lumi-chibi.webp', christmas: '/web/art/seasonal/christmas/characters/lumi-chibi.webp' };       // a tile's picture, loaded when it scrolls in
 const LAST = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const monthName = (m) => new Date(2024, m - 1, 1).toLocaleDateString([], { month: 'long' });
 const two = (n) => String(n).padStart(2, '0');
@@ -87,7 +87,7 @@ export function buildSeasonalCard() {
     const w = Array.isArray(t.window) ? draft.ranges[t.id] || t.window : null;
     const span = w && w.map((x) => new Date(2024, +x.slice(0, 2) - 1, +x.slice(3)).toLocaleDateString([], { month: 'short', day: 'numeric' })).join(' to ');
     const words = el('span', 'season-tile__text');
-    words.append(el('strong', '', t.id === 'default' ? 'Usual look' : t.title), el('span', '', span || 'Every day'));
+    words.append(el('strong', '', t.id === 'default' ? 'Usual look' : t.id === 'new-year' ? 'Midnight Celebration / First Sunrise' : t.title), el('span', '', span || 'Every day'));
     const mark = el('span', 'season-tile__check', '✓');
     mark.setAttribute('aria-hidden', 'true');
     b.append(input, art, words, mark);
@@ -114,8 +114,12 @@ export function buildSeasonalCard() {
       l.append(i, t); left.append(l);
     }
     right.append(el('legend', 'settings-label', 'What may change'),
-      check('Lumi and Lux in seasonal art', draft.characterArt, (v) => set({ characterArt: v }), 'Off keeps their usual pictures; colours and the snowflake stay.'),
-      check('A short fade when it starts', draft.motion, (v) => set({ motion: v }), 'Never plays when your device asks for less motion.'));
+      check('Lumi and Lux in seasonal art', draft.characterArt, (v) => set({ characterArt: v }), 'Off keeps their usual pictures; seasonal colours stay.'),
+      check('A short fade when it starts', draft.motion, (v) => set({ motion: v }), 'Never plays when your device asks for less motion.'),
+      check('New Year countdown and fireworks', draft.celebration, (v) => set({ celebration: v }),
+        'On Home, during the last minute of December 31. Quiet mode, calls, games and reduced motion pause the celebration.'),
+      check('Midnight greeting from Lumi and Lux', draft.celebrationGreeting, (v) => set({ celebrationGreeting: v }),
+        'Adds a short message to the optional celebration.'));
     cols.append(left, right);
     body.append(cols);
 

@@ -20,7 +20,7 @@
       "priority": 70,
       "window": [
         "12-15",
-        "12-26"
+        "12-30"
       ],
       "motif": "Frosted glass and candlelight",
       "symbol": "❄",
@@ -35,12 +35,12 @@
       "title": "New Year",
       "priority": 70,
       "window": [
-        "12-27",
+        "12-31",
         "01-02"
       ],
-      "motif": "Fine gold fireworks over midnight blue",
+      "motif": "Midnight Celebration · First Sunrise",
       "symbol": "✺",
-      "stage": "concept",
+      "stage": "ready",
       "swatches": [
         "#b6cfff",
         "#efd38c"
