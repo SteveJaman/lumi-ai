@@ -721,7 +721,7 @@ def test_she_looks_at_the_game_only_when_asked_in_practice(monkeypatch):
     mine = [{"role": "user", "from_host": True}]
     monkeypatch.setattr(M, "enabled", lambda: True)
     monkeypatch.setattr(M, "mode", lambda: "practice")
-    monkeypatch.setattr(M, "_picture", lambda: b"png")
+    monkeypatch.setattr(M, "_picture", lambda: (b"png", "top: Turn 1", b"hand"))
     assert M.look("What do you see on my board?", mine, lambda png, prompt: "Phase: Main 1")
     assert "Phase: Main 1" in M.turn_note("What do you see on my board?", mine)
     assert not M.look("Nice weather today.", mine, lambda *a: "x")
