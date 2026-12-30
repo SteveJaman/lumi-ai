@@ -4,6 +4,7 @@ decks of their own, and a name that is also part of other decks' names is asked 
 from __future__ import annotations
 
 import difflib
+from functools import lru_cache
 import re
 
 from .guides import name_key
@@ -37,10 +38,15 @@ def _index(names: list) -> tuple:
     return _indexed[1]
 
 
+@lru_cache(maxsize=4096)
+def _spaced(name: str) -> str:
+    return f" {' '.join(words(name))} "
+
+
 def variants(name: str, names: list) -> list:
     """The other decks whose name contains this one as whole words: "White Forest Azamina" for "White Forest"."""
-    part = f" {' '.join(words(name))} "
-    return sorted((n for n in names if n != name and part in f" {' '.join(words(n))} "), key=lambda n: (len(n), n))
+    part = _spaced(name)
+    return sorted((n for n in names if n != name and part in _spaced(n)), key=lambda n: (len(n), n))
 
 
 def named(text: str, names: list) -> str:
@@ -81,28 +87,35 @@ def close(text: str, names: list) -> list:
 MATCHES = ("exact", "alias", "prefix", "word", "contains", "fuzzy")
 
 
-def _rank(key: str, typed: list, name: str) -> tuple:
-    """(place in MATCHES, closeness) of one name for what has been typed, or ()."""
+@lru_cache(maxsize=4096)
+def _shape(name: str) -> tuple:
+    """What a deck name is matched on, worked out once: its key, the keys of its words, the aliases meaning it."""
     own = name_key(name)
+    return own, tuple(name_key(p) for p in words(name)), tuple(a for a, t in ALIASES.items() if name_key(t) == own)
+
+
+def _rank(key: str, typed: tuple, name: str, matcher: difflib.SequenceMatcher) -> tuple:
+    """(place in MATCHES, closeness) of one name for what has been typed, or ()."""
+    own, parts, spoken = _shape(name)
     if own == key:
         return 0, 1.0
-    spoken = [alias for alias, target in ALIASES.items() if name_key(target) == own]
     if key in spoken:
         return 1, 1.0
     if own.startswith(key):
         return 2, 1.0
     if len(key) >= 3 and any(alias.startswith(key) for alias in spoken):
         return 1, 1.0
-    parts = words(name)
-    if typed and all(any(name_key(p).startswith(name_key(w)) for p in parts) for w in typed):
+    if typed and all(any(p.startswith(w) for p in parts) for w in typed):
         return 3, 1.0
     if key in own:
         return 4, 1.0
     if len(key) < 3:
         return ()
     ratio = 0.0
-    for other in (own, own[:len(key)], *(name_key(p) for p in parts)):
-        matcher = difflib.SequenceMatcher(None, key, other)
+    for other in (own, own[:len(key)], *parts):
+        if 2 * min(len(key), len(other)) < 0.75 * (len(key) + len(other)):       # too unlike in length to match
+            continue
+        matcher.set_seq1(other)
         if matcher.real_quick_ratio() >= 0.75 and matcher.quick_ratio() >= 0.75:     # cheap upper bounds first
             ratio = max(ratio, matcher.ratio())
     return (5, ratio) if ratio >= 0.75 else ()
@@ -110,10 +123,11 @@ def _rank(key: str, typed: list, name: str) -> tuple:
 
 def suggest(text: str, names: list, limit: int = 10) -> list:
     """[(name, how it matched)] for a half-typed or misspelled deck name, best first. Variants stay separate."""
-    key, typed = name_key(text), words(text)
+    key, typed = name_key(text), tuple(name_key(w) for w in words(text))
     if not key:
         return []
-    ranked = [(rank[0], -rank[1], len(name), name) for name in names if (rank := _rank(key, typed, name))]
+    matcher = difflib.SequenceMatcher(None, b=key)        # what was typed is indexed once, not once per name
+    ranked = [(rank[0], -rank[1], len(name), name) for name in names if (rank := _rank(key, typed, name, matcher))]
     return [(row[3], MATCHES[row[0]]) for row in sorted(ranked)[:limit]]
 
 
