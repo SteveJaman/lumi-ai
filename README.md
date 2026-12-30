@@ -39,7 +39,7 @@ and gets real work done, all on your own PC, with your own models.
 
 ## Unreleased (1.12.1)
 
-- **Future Sight**: import your deck (YDK, text list or deck editor screenshot), keep several, and ask what a hand trap does to your line.
+- **Future Sight** now looks up community Yu-Gi-Oh! combos and counters when you ask. It no longer reads your screen.
 
 ## New in 1.12.0
 
