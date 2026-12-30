@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.12.1.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.12.2.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.12.1</span></summary>
+    <summary>Jump to: <span id="toc-now">1.12.2</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.12.2">1.12.2<span>Dec 30</span></a><ul><li><a href="#v1.12.2-future-sight">Future Sight</a></li><li><a href="#v1.12.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.1">1.12.1<span>Dec 30</span></a><ul><li><a href="#v1.12.1-future-sight">Future Sight</a></li><li><a href="#v1.12.1-removed">Removed</a></li><li><a href="#v1.12.1-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.0">1.12.0<span>Dec 30</span></a><ul><li><a href="#v1.12.0-future-sight">Future Sight</a></li><li><a href="#v1.12.0-new-year">New Year</a></li></ul></li>
 <li><a class="ver" href="#v1.11.0">1.11.0<span>Dec 29</span></a><ul><li><a href="#v1.11.0-voice">Voice</a></li><li><a href="#v1.11.0-memory">Memory</a></li><li><a href="#v1.11.0-talking">Talking</a></li><li><a href="#v1.11.0-when-something-goes-wrong">When something goes wrong</a></li><li><a href="#v1.11.0-privacy">Privacy</a></li></ul></li>
 <li><a class="ver" href="#v1.10.8">1.10.8<span>Dec 28</span></a><ul><li><a href="#v1.10.8-settings">Settings</a></li></ul></li>
-<li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.6">1.10.6<span>Dec 28</span></a><ul><li><a href="#v1.10.6-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.6-watch">Watch</a></li><li><a href="#v1.10.6-player">Player</a></li><li><a href="#v1.10.6-watch-together">Watch together</a></li><li><a href="#v1.10.6-fixes">Fixes</a></li><li><a href="#v1.10.6-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.5">1.10.5<span>Dec 27</span></a><ul><li><a href="#v1.10.5-conversations">Conversations</a></li><li><a href="#v1.10.5-voice">Voice</a></li><li><a href="#v1.10.5-discord">Discord</a></li><li><a href="#v1.10.5-live-subtitles">Live subtitles</a></li><li><a href="#v1.10.5-game-room">Game Room</a></li><li><a href="#v1.10.5-singing">Singing</a></li><li><a href="#v1.10.5-island">Island</a></li><li><a href="#v1.10.5-privacy-fixes">Privacy fixes</a></li><li><a href="#v1.10.5-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.10.4">1.10.4<span>Dec 26</span></a><ul><li><a href="#v1.10.4-game-room">Game Room</a></li><li><a href="#v1.10.4-game-room-layout">Game Room layout</a></li><li><a href="#v1.10.4-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.4-known-issues">Known issues</a></li></ul></li>
@@ -78,10 +79,34 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.12.2">
+<h2>Lumi 1.12.2</h2>
+<p class="date"><time datetime="2026-12-30">December 30, 2026</time></p>
+<p>Future Sight is now visual: card pictures, a step by step combo walkthrough and a counter library.</p>
+<h3 id="v1.12.2-future-sight">Future Sight</h3>
+<ul>
+  <li><strong>Find a deck as you type.</strong> Suggestions come from your own computer and allow for spelling mistakes; a deck with several variants lists them.</li>
+  <li><strong>Card pictures and card facts.</strong> A card opens a panel with its picture and text. Both come from YGOPRODeck, one card at a time, only for cards a saved guide names, and stay on your computer.</li>
+  <li><strong>Five tabs.</strong> Overview, Combos, Counters, Spreadsheets and Saved, with a layout for wide screens, tablets and phones.</li>
+  <li><strong>Walk through a combo.</strong> Previous, next, jump to a step, expand or collapse, compact or full, and the other routes the author gives.</li>
+  <li><strong>Counter library.</strong> Filter counters and choke points, and bookmark them. An impact is shown only when the guide states one.</li>
+  <li><strong>Saved.</strong> Favorite decks, bookmarks, recent searches and recently viewed guides.</li>
+  <li><strong>Island.</strong> The Master Duel tab shows the same deck with pictures, short combos and counters, and search suggestions.</li>
+</ul>
+<h3 id="v1.12.2-known-issues">Known issues</h3>
+<ul>
+  <li>The combos and counters are players' advice and are not checked against the rules.</li>
+  <li>The Island has no filters, bookmarks or spreadsheets; open the full page for those.</li>
+  <li>A guide saved by 1.12.1 gains the extra details when you refresh it.</li>
+  <li>The site's endpoints are undocumented and could change. Card names and art belong to Konami.</li>
+</ul>
+</article>
 <article class="entry" id="v1.12.1">
 <h2>Lumi 1.12.1</h2>
 <p class="date"><time datetime="2026-12-30">December 30, 2026</time></p>
 <p>Future Sight is now a small companion for community combos and counters.</p>
+<details class="rest">
+<summary>All changes in 1.12.1</summary>
 <h3 id="v1.12.1-future-sight">Future Sight</h3>
 <ul>
   <li><strong>Ask about any deck.</strong> "How do I play Maliss?" or "What counters Artmage?" Lumi starts with combos and Lux with counters, from the same facts. If a name fits several decks, you are asked which.</li>
@@ -98,6 +123,7 @@
   <li>The combos and counters are players' advice and are not checked against the rules.</li>
   <li>The site's endpoints are undocumented and could change.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.12.0">
 <h2>Lumi 1.12.0</h2>

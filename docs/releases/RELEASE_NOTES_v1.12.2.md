@@ -1,5 +1,5 @@
 # Lumi 1.12.2
-Not released yet
+December 30, 2026
 
 Future Sight is now visual: card pictures, a step by step combo walkthrough and a counter library.
 

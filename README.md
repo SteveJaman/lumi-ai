@@ -37,7 +37,13 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
-## New in 1.12.1
+## New in 1.12.2
+
+- **Future Sight** is now visual: card pictures, a step by step combo walkthrough and a counter library.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.2)
+
+## 1.12.1
 
 - **Future Sight** now looks up community Yu-Gi-Oh! combos and counters when you ask. It no longer reads your screen.
 
