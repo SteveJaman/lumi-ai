@@ -37,6 +37,10 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## Unreleased (1.12.1)
+
+- **Future Sight**: import your deck (YDK, text list or deck editor screenshot), keep several, and ask what a hand trap does to your line.
+
 ## New in 1.12.0
 
 - **Future Sight** (off until you turn it on): reads your Yu-Gi-Oh! Master Duel screen in practice duels and replays and suggests lines. You play every move.

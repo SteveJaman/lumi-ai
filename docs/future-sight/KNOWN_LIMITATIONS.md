@@ -29,7 +29,9 @@ played out in the game, the banlist, frame rate, and the Island menu on screen.
 ## Coverage
 
 - One archetype (Maliss). 6 cards supported, 23 partial, 40 unsupported; every hand trap is unsupported as
-  your own card. The opponent's are modelled from paraphrases for `analyse`, which the helper does not call yet.
+  your own card. The opponent's are modelled from paraphrases: a trap you name in a question is played on the
+  best line, at the step for the card you named or else the first it can answer. It is not the best moment they
+  could choose, and no rule of it was confirmed in the game.
 - No opponent turn or prediction, no battles between monsters (only direct damage), no Fusion, Ritual or
   Pendulum, no missed timing.
 - Hand, deck, and the Graveyard and banished lists are not read from the screen. What you note there is
@@ -48,4 +50,6 @@ The first look takes 420 to 510 ms (target 200 ms). See [PERFORMANCE_REPORT.md](
 ## Judgement
 
 The score is a preference for certain boards, not a chance of winning. Lines from a stopped search may
-not be the best. Lumi's wording of the facts was not tested with a model.
+not be the best. Lumi's and Lux's replies are checked for card names, order, summon types and whether the line
+stops, not every verb; a reply that fails the check is replaced by the worked-out text, which reads stiffly.
+Deck screenshot import was verified on drawn pictures only.
