@@ -481,7 +481,7 @@ def test_deck_import_and_status():
     assert (s["deck"]["main"], s["deck"]["extra"]) == (4, 1)
     assert not s["deck"]["check"]["ok"]                 # 4 cards, and Red Ransom is forbidden
     assert any("Red Ransom" in e for e in s["deck"]["check"]["errors"])
-    assert s["database"]["banlist"] and s["database"]["schema"] == 1 and not s["database"]["local"]
+    assert s["database"]["banlist"] and s["database"]["schema"] == 2 and not s["database"]["local"]
     assert s["hand"] == ["Maliss Dormouse"] and s["mode"] == "practice"   # typed with its <P> tag
     with pytest.raises(ValueError, match="Unknown card"):
         M.set_hand("Not A Card")

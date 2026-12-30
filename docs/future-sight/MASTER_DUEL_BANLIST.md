@@ -25,9 +25,16 @@ Maliss data**, not the whole game. A card from outside it is reported as unknown
 
 ## Imported lists
 
-`scripts/future_sight_import.py` ([how](CARD_KNOWLEDGE_SCHEMA.md#card-importer-masterduelmetacom)) adds a list
-for the whole game from masterduelmeta's card statuses. It takes effect on the day you fetched it, and its
-source says UNVERIFIED third party.
+`scripts/future_sight_import.py` ([how](CARD_KNOWLEDGE_SCHEMA.md#card-importer)) stores lists for the whole
+game. Older and announced lists are kept: a later import replaces only a list of the same format and date.
+
+- **Master Duel:** the yaml-yugi list, effective on the date it gives, marked UNVERIFIED third party. Each
+  built-in list dated after it is stored too, as that list with the built-in limits for the built-in cards.
+- **OCG and TCG:** from YGOPRODeck's ban status. It gives no date, so the list is dated the day fetched.
+- A masterduelmeta list imported earlier with a later date still wins from that date; the importer says so.
+
+With `--masterduelmeta`, the Master Duel list comes from masterduelmeta's card statuses instead. It takes
+effect on the day you fetched it, and its source says UNVERIFIED third party.
 
 - **The site shows announced changes before they take effect.** On 29 Dec 2026 its statuses were already the
   2027-01-08 list. So the list for the day you fetch takes, for each built-in card, the **stricter** of the

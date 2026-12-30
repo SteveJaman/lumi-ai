@@ -136,52 +136,43 @@ def _read_database() -> tuple:
         bans[b["effective"]] = formats.Banlist.make(b["effective"], b["limits"], built_in["source"])
     info: Dict[str, Any] = {"schema": knowledge.SCHEMA_VERSION, "local": False, "error": "",
                             "banlist_source": built_in["source"], "retrieved": built_in["retrieved"]}
+    path = None
     if os.path.isfile(knowledge.DEFAULT_PATH):
         try:
             db = knowledge.KnowledgeDB(knowledge.DEFAULT_PATH)
             try:
-                for cid, card in db.cards().items():
-                    if card.get("verified") or cid not in cards:
-                        cards[cid] = card
+                # Only verified cards are held; the rest are read by id or name when asked for.
+                for cid, data in db.db.execute("SELECT id, data FROM cards WHERE status = 'verified'"):
+                    cards[cid] = json.loads(data)
                 for b in db.banlists():
                     bans[b.effective.isoformat()] = b
                 info["local"] = True
+                path = knowledge.DEFAULT_PATH
             finally:
                 db.close()
         except Exception as e:
             info["error"] = f"{type(e).__name__}: {e}"
+    index = knowledge.CardMap(cards, path)
     current = formats.banlist_for(bans.values(), date.today())
-    info.update(archetypes=["Maliss"], cards=len(cards), verified=sum(1 for c in cards if rules.supported(cards, c)),
+    verified = sum(1 for c in cards if rules.supported(cards, c))
+    info.update(archetypes=["Maliss"], cards=len(index), verified=verified,
+                coverage={"descriptive": len(index) - verified, "executable": verified},
                 banlist=current.effective.isoformat() if current else None,
                 banlist_source=current.source if current else info["banlist_source"])
-    return _CardIndex(cards), list(bans.values()), info
-
-
-def _plain(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", name.casefold())
-
-
-class _CardIndex(dict):
-    """Index once per database revision. Keep duplicate names ambiguous."""
-    def __init__(self, cards):
-        super().__init__(cards)
-        self.names = {}
-        for cid, card in self.items():
-            key = _plain(card.get("name", ""))
-            if key:
-                self.names[key] = None if key in self.names else cid
+    return index, list(bans.values()), info
 
 
 def _find(cards: dict, name: str) -> Optional[str]:
+    """The one card with this id or name, from a CardMap's name index. Duplicate names stay ambiguous."""
     if name in cards:
         return name
     # As typed first, then without a <P> or <Q> tag: the built-in names leave those out.
-    for want in (_plain(name), _plain(re.sub(r"<[^<>]*>", "", name))):
-        if isinstance(cards, _CardIndex):
-            if want in cards.names:
-                return cards.names[want]
-            continue
-        hits = [cid for cid, c in cards.items() if _plain(c.get("name", "")) == want] if want else []
+    for want in (name, re.sub(r"<[^<>]*>", "", name)):
+        if isinstance(cards, knowledge.CardMap):
+            hits = cards.find(want)
+        else:
+            key = knowledge.name_key(want)
+            hits = [cid for cid, c in cards.items() if knowledge.name_key(c.get("name", "")) == key] if key else []
         if hits:
             return hits[0] if len(hits) == 1 else None
     return None
