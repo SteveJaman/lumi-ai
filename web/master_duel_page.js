@@ -202,7 +202,12 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     }
   }
 
-  const field = card('Observed field', stats, fieldNote, board, seen,
+  const readLog = button('Read duel log', () => ({ read_log: true }));
+  const logList = el('div');
+  const logGroup = details('Duel log', el('p', 'fs-note',
+    'Open the duel log in the game, then read it here. Only the lines in view are read; card pictures and icons are not.'),
+  row(readLog), logList);
+  const field = card('Observed field', stats, fieldNote, board, seen, logGroup,
     details('Teach recognition', el('p', 'fs-note',
       'Read an unobstructed field first. Teach each zone separately, including different positions. Only teach an empty field when all zones are empty. Lessons stay on this PC.'),
     picked, shown, names, label('Their card (Extra Monster Zone)', theirs), row(...teaching), fieldNotice));
@@ -261,11 +266,18 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const data = card('Card knowledge', knowledge, row(lookup, lookupButton), knowledgeNotice, cardInfo,
     details('Database and diagnostics', refresh, el('p', 'fs-note', 'Reloads the local database without downloading cards.'),
       diagnostics, el('h3', '', 'Recognition limits'),
-      el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. The Extra Monster Zones have not been tried in the game. It does not read face-down cards, the duel log, or the Graveyard and banished lists. Enter your hand manually.')));
+      el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. The Extra Monster Zones have not been tried in the game. The duel log is read only on request, and only the lines in view. It does not read face-down cards, or the Graveyard and banished lists. Enter your hand manually.')));
   const left = el('div', 'fs-column'), right = el('div', 'fs-column');
   left.append(field, deckPanel);
   right.append(analysis, data);
   grid.append(session, left, right);
+
+  function logLine(e) {
+    const who = { 0: 'You', 1: 'Opponent' }[e.whose];
+    if (e.turn != null) return 'Turn ' + e.turn + (who ? ' · ' + who : '');
+    if (e.phase) return { main1: 'Main 1', main2: 'Main 2', draw: 'Draw', standby: 'Standby', battle: 'Battle', end: 'End' }[e.phase] + ' Phase';
+    return [who, e.card || e.title, e.action].filter(Boolean).join(' · ');
+  }
 
   function controls() {
     const d = state?.diagnostics;
@@ -274,6 +286,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     power.disabled = !state || pending === 'enabled';
     pick.disabled = !state?.on || ['enabled', 'mode'].includes(pending);
     read.disabled = busy || !active || !d?.reader_ready;
+    readLog.disabled = read.disabled;
     cancel.hidden = !(d?.busy || ['read', 'analyse', 'cancel'].includes(pending));
     cancel.disabled = pending === 'cancel';
     for (const b of ask) b.disabled = busy || !active;
@@ -332,6 +345,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) p.list.value = '';
       p.note.textContent = st[p.key].length ? p.title + ' · ' + st[p.key].join(', ') : 'Nothing noted in ' + p.title + '.';
     }
+
+    lines(logList, st.log.length ? st.log.map(logLine) : ['No duel log read.']);
 
     lines(knowledge, db.cards == null ? ['Enable Future Sight to load card data and the Master Duel banlist.'] : [
       (db.local ? 'Local database' : 'Built-in cards') + ' · ' + db.cards.toLocaleString() + ' cards · ' + db.verified + ' with rules',

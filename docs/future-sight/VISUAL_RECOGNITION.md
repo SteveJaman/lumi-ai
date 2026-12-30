@@ -95,7 +95,10 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
 - Extra Monster Zones (`emz:x:0` left, `emz:x:1` right) are taught like other zones; a lesson for the
   opponent's card is stored as `<card>@theirs`, which is how the owner is told. Their boxes were measured
   on two saved 1280x720 pictures of one field, not live.
-- Not read: hand, deck, the Graveyard and banished lists, the duel log, attack or defence position
+- The duel log (`duel_log.py`), only on request: the panel is read line by line with places. "Turn N" and
+  "... Phase" lines, then each heading (card name or "Draw") with the action words beside its picture. Blue
+  blocks are yours, red the opponent's. No open log is assumed without a turn, phase, "Draw" or known card.
+- Not read: hand, deck, the Graveyard and banished lists, attack or defence position
   (a rotated card needs its own teaching), chain prompts.
 - An empty zone the game lights up (a column highlight, a legal choice) shows as not recognised.
 - A card placed by the reconciler is not removed from the hand or deck entries already in the state.

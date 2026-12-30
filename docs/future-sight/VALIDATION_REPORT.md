@@ -1,6 +1,8 @@
 # Validation report
 
-30 Dec 2026. `pytest tests/test_master_duel_*.py`: **130 passed**, none failed or skipped, on this PC.
+30 Dec 2026. `pytest tests/test_master_duel_*.py`: **134 passed**, none failed or skipped, on this PC.
+The duel log reader also read one saved 1920x1080 picture of an open log in full, the same when the picture
+was resized to 1280x720 and 2560x1440 (turn, three phases, two Draw blocks and whose, one Special Summon).
 The full Lumi suite was not run for this report.
 
 | File | Tests | Shows |
@@ -9,8 +11,8 @@ The full Lumi suite was not run for this report.
 | `test_master_duel_legality.py` | 26 | Plays the engine must not offer; honest search limits |
 | `test_master_duel_solver.py` | 4 | Line, interruption, new line; deadline; inputs unchanged |
 | `test_master_duel_maliss.py` | 14 | A reported 29-step line replays; Veiler, Impermanence, Ash, Droll, Nibiru; inside 2 s |
-| `test_master_duel_perception.py` | 35 | Regions, matching, reconciliation, Extra Monster Zones and their owner, covered field, LP read twice, turn colour; Windows OCR and window capture on test pictures |
-| `test_master_duel_app.py` | 30 | Teaching and forgetting zones, noted Graveyard and banished cards, card data read once, off by default, no worker, live refused, silent unless the host asks, untaught zones do not block, web and Island gates |
+| `test_master_duel_perception.py` | 38 | Regions, matching, reconciliation, Extra Monster Zones and their owner, covered field, LP read twice, turn colour; Windows OCR and window capture on test pictures |
+| `test_master_duel_app.py` | 31 | Teaching and forgetting zones, noted Graveyard and banished cards, card data read once, off by default, no worker, live refused, silent unless the host asks, untaught zones do not block, web and Island gates |
 | `test_master_duel_import.py` | 9 | Card database import |
 
 ## Recognition on drawn pictures (benchmark, default Pillow font, 720p)

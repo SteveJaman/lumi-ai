@@ -1,7 +1,8 @@
 """
 Text from a small picture. Anything with read(image) and close() can stand in for WindowsOcr.
 
-read returns the text ("" when there is none) or None when OCR could not run. WindowsOcr keeps one
+read returns the text ("" when there is none) or None when OCR could not run. lines is the same for a
+tall panel: each line with its place, as (left, top, height, text) in the picture's pixels. WindowsOcr keeps one
 PowerShell process that uses the OCR engine built into Windows; pictures go to it through a pipe,
 never through a file. The process starts at the first read, not before.
 """
@@ -41,6 +42,8 @@ if ($null -eq $engine) { exit 2 }
 [Console]::Out.WriteLine('READY')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
     try {
+        $places = $line.StartsWith('L ')
+        if ($places) { $line = $line.Substring(2) }
         $bytes = [Convert]::FromBase64String($line)
         $memory = New-Object System.IO.MemoryStream(, $bytes)
         $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($memory)
@@ -48,8 +51,18 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             [Windows.Graphics.Imaging.BitmapDecoder])
         $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
         $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        $text = $result.Text
+        if ($places) {
+            $text = (@($result.Lines) | ForEach-Object {
+                $boxes = @($_.Words | ForEach-Object { $_.BoundingRect })
+                $left = ($boxes | ForEach-Object { $_.X } | Measure-Object -Minimum).Minimum
+                $top = ($boxes | ForEach-Object { $_.Y } | Measure-Object -Minimum).Minimum
+                $bottom = ($boxes | ForEach-Object { $_.Y + $_.Height } | Measure-Object -Maximum).Maximum
+                "$([int]$left)`t$([int]$top)`t$([int]($bottom - $top))`t$($_.Text)"
+            }) -join "`n"
+        }
         [Console]::Out.WriteLine('OK ' + [Convert]::ToBase64String(
-            [Text.Encoding]::UTF8.GetBytes($result.Text)))
+            [Text.Encoding]::UTF8.GetBytes([string]$text)))
         $bitmap.Dispose()
         $memory.Dispose()
     } catch {
@@ -59,16 +72,20 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 """
 
 
-def prepare(image) -> bytes:
+BORDER = 24                 # padding round a prepared picture
+PANEL_SIDE = 2400           # the engine takes pictures up to 2600 pixels a side
+
+
+def prepare(image, scale: float = 0.0) -> bytes:
     """Grey, enlarged (the engine misses small text) and padded, as PNG bytes."""
     from PIL import Image, ImageOps
 
     grey = image.convert("L")
-    scale = max(1.0, min(4.0, 120 / grey.height, 2000 / grey.width))
-    if scale > 1:
+    scale = scale or max(1.0, min(4.0, 120 / grey.height, 2000 / grey.width))
+    if scale != 1:
         grey = grey.resize((round(grey.width * scale), round(grey.height * scale)),
                            Image.Resampling.BICUBIC)
-    grey = ImageOps.expand(grey, border=24, fill=grey.getpixel((0, 0)))
+    grey = ImageOps.expand(grey, border=BORDER, fill=grey.getpixel((0, 0)))
     out = io.BytesIO()
     grey.save(out, "PNG", compress_level=1)
     return out.getvalue()
@@ -126,10 +143,28 @@ class WindowsOcr:
     def read(self, image):
         if self.failures >= MAX_FAILURES:
             return None
+        return self._ask(base64.b64encode(prepare(image)))
+
+    def lines(self, image):
+        if self.failures >= MAX_FAILURES:
+            return None
+        scale = min(3.0, PANEL_SIDE / max(image.size))
+        text = self._ask(b"L " + base64.b64encode(prepare(image, scale)))
+        if text is None:
+            return None
+        found = []
+        for row in text.split("\n"):
+            left, top, height, words = row.split("\t", 3) if row.count("\t") >= 3 else ("", "", "", "")
+            if words:
+                found.append(((int(left) - BORDER) / scale, (int(top) - BORDER) / scale,
+                              int(height) / scale, words.strip()))
+        return found
+
+    def _ask(self, payload: bytes):
         reply = None
         if self.running or self._start():
             try:
-                self._process.stdin.write(base64.b64encode(prepare(image)) + b"\n")
+                self._process.stdin.write(payload + b"\n")
                 self._process.stdin.flush()
                 reply = self._line(READ_SECONDS)
             except OSError:

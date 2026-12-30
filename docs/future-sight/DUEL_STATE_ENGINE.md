@@ -25,6 +25,8 @@ Confidence is "seen", "inferred" or "unknown". An unknown card is never given an
 | Screen | LP, phase, turn owner, field zones (Extra Monster Zones included) whose art was taught | Hand, deck, Graveyard and banished lists |
 | You | Deck list, hand, your Graveyard and banished cards | Plays already made |
 
+The duel log can be read and shown on request; the state is not built from it.
+
 `master_duel_app` builds each question's state from the screen part, the cards you gave, and the rest of your deck.
 It does not track once-per-turn, Normal Summon use or restrictions of plays you already made, and
 it knows only the zones you taught on the page's Field card ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).

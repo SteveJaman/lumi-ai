@@ -8,8 +8,8 @@ Your deck and choice of on or off are kept (data/tasks/); the mode and your hand
 after a restart. The worker that looks at the window runs only while it is on and a mode is chosen.
 
 Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, gy?, banished?,
-note_panel?, reset?, teach?, card?, theirs?, unteach?, read?, analyse?, lookup?, refresh?, cancel?,
-select_deck?}; this PC only.
+note_panel?, reset?, teach?, card?, theirs?, unteach?, read?, read_log?, analyse?, lookup?, refresh?,
+cancel?, select_deck?}; this PC only.
 Island: `md_get`, `md_set` {choice: off|on|replay|practice}, `md_ask`, `md_cancel` (local only).
 """
 
@@ -61,6 +61,7 @@ class _Session:
         self.mode = ""
         self.hand: List[str] = []
         self.piles: Dict[str, List[str]] = {p: [] for p in PILES}
+        self.log: List[dict] = []               # the duel log as last read, on request
         self.thread: Optional[threading.Thread] = None
         self.stop = threading.Event()
         self.watcher = None
@@ -240,8 +241,8 @@ def _save_decks(name, decks):
 
 
 def _clear_noted():
-    """Forget what you told it: your hand, Graveyard and banished cards. Call under _lock."""
-    _now.hand = []
+    """Forget what you told it (your hand, Graveyard and banished cards) and the duel log. Call under _lock."""
+    _now.hand, _now.log = [], []
     _now.piles = {p: [] for p in PILES}
 
 
@@ -414,6 +415,33 @@ def read_board(*, scheduled=False):
                 _now.busy = ""
                 _now.read_ms = round((time.perf_counter() - started) * 1000, 1)
     return "Field read." if _now.board else "No readable duel field. Open a replay or practice duel."
+
+
+def read_log() -> str:
+    """Read the duel log you have open in the game. It only reports the log: the board is not changed."""
+    with _lock:
+        if not _now.mode or not enabled():
+            raise ValueError("Choose replay or practice first.")
+        token = _now.cancel
+    with _look:
+        if token.is_set():
+            raise ValueError("Read cancelled.")
+        watcher = _now.watcher
+        if watcher is None:
+            watcher = _now.watcher = _make_watcher()
+        watcher.cancelled = token.is_set
+        if hasattr(watcher, "_ocr") and hasattr(watcher._ocr, "cancelled"):
+            watcher._ocr.cancelled = token.is_set
+        entries = watcher.read_log()
+    with _lock:
+        if token.is_set():
+            raise ValueError("Read cancelled.")
+        _now.log = entries or []
+    if entries is None:
+        raise ValueError("The duel log could not be read: no game picture, or Windows OCR is unavailable.")
+    if not entries:
+        return "No open duel log seen. Open it in the game, then try again."
+    return f"Duel log read: {len(entries)} line{'s' * (len(entries) != 1)}."
 
 
 def _watch(stop_flag):
@@ -898,10 +926,11 @@ def status() -> Dict[str, Any]:
         hand = [name(c) for c in _now.hand]
         piles = {p: [name(c) for c in ids] for p, ids in _now.piles.items()}
         field = _field(cards)
+        log = [{**e, "card": name(e["card"]) if e["card"] else ""} if "card" in e else dict(e) for e in _now.log]
         history = list(_now.history)
         latest = _now.latest
     return {**current, "decks": sorted(decks), "history": history, "latest": latest,
-            "field": field, "database": info, "hand": hand, **piles,"confidence": confidence, "diagnostics": diagnostics,
+            "field": field, "database": info, "hand": hand, **piles, "log": log, "confidence": confidence, "diagnostics": diagnostics,
             "deck": {"name": selected, "names": sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
                      "main": len(d["main"]), "extra": len(d["extra"]), "check": checked}}
 
@@ -924,6 +953,8 @@ def change(body: Dict[str, Any]) -> str:
         return cancel()
     if body.get("read") is True:
         return read_board()
+    if body.get("read_log") is True:
+        return read_log()
     if body.get("refresh") is True:
         global _loaded
         with _lock:

@@ -40,6 +40,7 @@ DEFAULTS = {
     "lp:1": _measured(1064, 41, 110, 38),
     "phase": _measured(950, 316, 80, 22),
     "turn": _measured(950, 300, 80, 38),        # the phase button: its colour tells whose turn it is
+    "duel_log": _measured(1048, 97, 204, 550),  # the log panel when open; read only on request
     **{f"{zone}:{player}:{slot}": _measured(x - w // 2, y - h // 2, w, h)
        for (zone, player), (y, centres) in _ZONES.items() for w, h in (_ZONE_SIZE[zone, player],)
        for slot, x in enumerate(centres)},

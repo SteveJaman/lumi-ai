@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
-from . import recognize, regions as layout
+from . import duel_log, recognize, regions as layout
 from .capture import WindowCapture
 from .ocr import WindowsOcr
 
@@ -113,7 +113,7 @@ class Watcher:
                 self._done.pop(name, None)
         covered = self._covered(frame)
         for name, box in self._regions.items():
-            if name == "turn" or (covered and name.startswith(("monster:0", "spell:0", "emz:"))):
+            if name in ("turn", "duel_log") or (covered and name.startswith(("monster:0", "spell:0", "emz:"))):
                 continue
             crop = layout.crop(frame, box)
             now, before = recognize.thumb(crop), self._seen.get(name)
@@ -144,6 +144,13 @@ class Watcher:
             return None
         self._learn_inspected(found)
         return found
+
+    def read_log(self) -> Optional[list]:
+        """The open duel log (see duel_log.read), [] when none is seen, None when it couldn't be read."""
+        frame = self._capture.grab() if self.enabled else None
+        if frame is None:
+            return None
+        return duel_log.read(layout.crop(frame, self._regions["duel_log"]), self._ocr, self._names)
 
     def _covered(self, frame) -> bool:
         """Whether a window lies over your half of the field."""

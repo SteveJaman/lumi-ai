@@ -7,9 +7,11 @@
    not known are taken as empty, and the answer says how many are known. A taught zone that shows something
    new stops all lines until you teach it, and so does an empty zone the game lights up. Tried on drawn
    pictures and on saved pictures of one real duel, not yet live.
-2. **No way to report what happened**: a response or a play made. The game's own duel log lists every
-   action by name and is the best candidate; nothing reads it, because no picture of the open log is saved
-   to build and test a reader against. The Graveyard and banished cards can be noted by hand.
+2. **What happened is shown, not used**: the open duel log can be read on request, but lines are still
+   worked out without it, so a response or a play already made is not taken into account. The Graveyard
+   and banished cards can be noted by hand. The log reader reads only the lines in view (no scrolling), not
+   the card pictures or zone icons, and was built from one picture of one log with a draw and a Special
+   Summon; other actions have not been seen.
 3. **OCR can be wrong or blank** on small text: LP is now read twice and left out when the
    readings differ, so it can be missing. Short phase labels were not read in drawn pictures.
 

@@ -343,6 +343,33 @@ def test_graveyard_and_banished_are_what_you_note():
     assert M._now.piles == {"gy": [], "banished": []}
 
 
+def test_the_duel_log_is_read_on_request_and_shown(monkeypatch):
+    ready()
+    table = Table(monkeypatch)
+    table.look()
+    rows = [(5.0, 10.0, 9.0, "Turn 1"), (5.0, 40.0, 9.0, "Maliss Dormouse"), (90.0, 60.0, 9.0, "Special")]
+    table.lines = lambda image: rows              # this table is its own text reader
+    before = M._now.reconciler.state.key()
+    assert M.change({"read_log": True}) == "Duel log read: 2 lines."
+    log = M.status()["log"]
+    assert [sorted(e) for e in log] == [["turn", "whose"], ["action", "card", "title", "whose"]]
+    assert log[1]["card"] == "Maliss Dormouse" and log[1]["action"] == "Special"
+    assert M._now.reconciler.state.key() == before
+
+    rows = []
+    assert "No open duel log" in M.change({"read_log": True}) and M.status()["log"] == []
+    table.lines = lambda image: None
+    with pytest.raises(ValueError, match="could not be read"):
+        M.change({"read_log": True})
+    table.lines = lambda image: [(5.0, 10.0, 9.0, "Turn 1")]
+    M.change({"read_log": True})
+    M.change({"reset": True})
+    assert M.status()["log"] == []
+    M.set_mode("")
+    with pytest.raises(ValueError, match="replay or practice"):
+        M.read_log()
+
+
 def test_teaching_refuses_what_it_cannot_learn(monkeypatch):
     ready()
     M._now.watcher = None

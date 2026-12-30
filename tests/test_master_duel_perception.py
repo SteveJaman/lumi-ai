@@ -7,7 +7,7 @@ import time
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from modules.master_duel.perception import ocr, recognize, regions
+from modules.master_duel.perception import duel_log, ocr, recognize, regions
 from modules.master_duel.perception.capture import WindowCapture
 from modules.master_duel.perception.reconcile import Reconciler
 from modules.master_duel.perception.watcher import LP_AGAIN, Observation, Watcher
@@ -458,6 +458,72 @@ def test_the_extra_monster_zones_are_read_and_owned():
     assert [(c.card_id, c.player) for c in state.at("emz")] == [("fox", 0)] and not state.at("emz", 1)
     r.apply(Observation(zones={"emz:x:1": ("", 1.0)}))
     assert not state.at("emz") and not state.at("emz", 1)
+
+
+class LogOcr:
+    """Lines as the panel prints them: (left, top, height, text) in shares of a 1000 x 1000 panel."""
+    def __init__(self, rows):
+        self.rows = rows
+
+    def lines(self, image):
+        if self.rows is None:
+            return None
+        w, h = image.size
+        return [(x * w / 1000, y * h / 1000, 15 * h / 1000, text) for x, y, text in self.rows]
+
+
+def log_panel(blocks):
+    """A panel picture with coloured blocks: (top, bottom, colour) in shares of 1000."""
+    image = Image.new("RGB", (308, 825), (12, 14, 15))
+    for top, bottom, colour in blocks:
+        ImageDraw.Draw(image).rectangle((0, top * 825 // 1000, 307, bottom * 825 // 1000), fill=colour)
+    return image
+
+
+def test_the_duel_log_says_only_what_the_panel_prints():
+    blue, red = (20, 45, 120), (120, 15, 15)
+    panel = log_panel([(0, 170, blue), (175, 345, red), (350, 390, blue), (615, 750, blue)])
+    rows = [(20, 10, "Draw"), (20, 184, "Draw"), (380, 362, "Turn 1"), (80, 496, "LpBOOO"), (663, 496, "8000"),
+            (22, 533, "Draw Phase"), (22, 594, "Mainl Phase"), (19, 626, "Lantern Fox of the Hollow"),
+            (400, 657, "Special"), (379, 677, "Summon"), (20, 760, "Unheard Of Beast"), (400, 990, "stray")]
+    entries = duel_log.read(panel, LogOcr(rows), recognize.NameIndex(CARDS))
+    assert entries == [
+        {"title": "Draw", "card": "", "action": "", "whose": 0},
+        {"title": "Draw", "card": "", "action": "", "whose": 1},
+        {"turn": 1, "whose": 0}, {"phase": "draw"}, {"phase": "main1"},
+        {"title": "Lantern Fox of the Hollow", "card": "fox", "action": "Special Summon", "whose": 0},
+        {"title": "Unheard Of Beast", "card": "", "action": "", "whose": None}]
+    names = recognize.NameIndex(CARDS)
+    assert duel_log.read(panel, LogOcr([(20, 300, "some scenery")]), names) == []      # no log open
+    assert duel_log.read(panel, LogOcr(None), names) is None
+
+
+def test_the_watcher_reads_the_log_only_when_asked():
+    screen, reader = Screen(), FakeOcr()
+    reader.lines = lambda image: [(5.0, 10.0, 9.0, "Turn 2")]
+    w = watcher(screen, reader)
+    assert settle(w).zones and "duel_log" not in w.still()
+    assert w.read_log() == [{"turn": 2, "whose": None}]
+    w.disable()
+    assert w.read_log() is None
+
+
+@windows
+def test_windows_ocr_places_each_line():
+    reader = ocr.WindowsOcr()
+    image = Image.new("RGB", (300, 200), (20, 20, 30))
+    font = ImageFont.load_default(size=24)
+    for y, text in ((20, "Draw Phase"), (120, "Special Summon")):
+        ImageDraw.Draw(image).text((30, y), text, font=font, fill=(240, 240, 240))
+    try:
+        found = reader.lines(image)
+        if found is None:
+            pytest.skip("this Windows has no OCR engine")
+        assert [recognize.normalise(r[3]) for r in found] == ["drawphase", "specialsummon"]
+        for (left, top, height, _), y in zip(found, (20, 120)):
+            assert abs(left - 30) < 8 and y - 4 < top < y + 14 and 10 < height < 36
+    finally:
+        reader.close()
 
 
 # ── the real Windows parts ──
