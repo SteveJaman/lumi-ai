@@ -23,6 +23,8 @@ BITS_MAX = 24               # of 256 hash bits that may differ
 COLOUR_MAX = 16             # mean difference per colour value, 0-255
 BITS_MARGIN = 16            # another card this much further away is too close to call
 EMPTY_COLOUR_MAX = 10       # an empty zone is told by its colours: the field shimmers, so its bits never hold
+EMPTY_SHAPE_MAX = 14    # an empty zone under a tint: measured up to 12, a card never under 22
+TINT_MAX = 70           # the glow moved a zone by up to 66 grey levels
 EMPTY = ""                  # the fingerprint label of a zone with no card in it
 
 PHASE_TEXT = {"draw": ("dp", "drawphase"), "standby": ("sp", "standbyphase"),
@@ -67,6 +69,15 @@ def turn_of(button):
 def apart(one: bytes, other: bytes) -> float:
     """Mean difference of two thumbs, 0-255."""
     return sum(abs(a - b) for a, b in zip(one, other)) / len(one)
+
+
+def tinted(one: bytes, other: bytes):
+    """(mean difference once an even tint is taken out, strength of that tint) of two RGB thumbs.
+    The game lays a blue glow over your empty zones on your turn and takes it away on theirs."""
+    count = len(one) // 3
+    shift = [(sum(one[c::3]) - sum(other[c::3])) / count for c in range(3)]
+    left = sum(abs(a - b - shift[i % 3]) for i, (a, b) in enumerate(zip(one, other))) / len(one)
+    return left, max(abs(s) for s in shift)
 
 
 def read_lp(text: str):
@@ -155,8 +166,12 @@ class Fingerprints:
         for label, other, other_colour in self.views.get(view, ()):
             shade = apart(colour, other_colour)
             distance = round(shade) if label == EMPTY else bin(bits ^ other).count("1")
-            if distance <= BITS_MAX + BITS_MARGIN and shade <= (
-                    EMPTY_COLOUR_MAX if label == EMPTY else COLOUR_MAX):
+            limit = EMPTY_COLOUR_MAX if label == EMPTY else COLOUR_MAX
+            if label == EMPTY and shade > limit:
+                left, shift = tinted(colour, other_colour)
+                if left <= EMPTY_SHAPE_MAX and shift <= TINT_MAX:
+                    distance, shade = round(left), 0
+            if distance <= BITS_MAX + BITS_MARGIN and shade <= limit:
                 near.append((distance, label))
         return sorted(near)
 

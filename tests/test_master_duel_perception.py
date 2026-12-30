@@ -11,6 +11,7 @@ from modules.master_duel.perception import ocr, recognize, regions
 from modules.master_duel.perception.capture import WindowCapture
 from modules.master_duel.perception.reconcile import Reconciler
 from modules.master_duel.perception.watcher import LP_AGAIN, Observation, Watcher
+from modules.master_duel.perception import watcher as W
 from modules.master_duel.state import GameState
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
@@ -88,6 +89,12 @@ def watcher(screen, reader, **extra):
     extra.setdefault("prints", recognize.Fingerprints(None))
     return Watcher(CARDS, enabled=True, capture=screen, ocr=reader, regions=dict(regions.DEFAULTS),
                    **extra)
+
+
+def _box(frame, share):
+    x, y, w, h = share
+    wide, high = frame.size
+    return (round(x * wide), round(y * high), round((x + w) * wide), round((y + h) * high))
 
 
 def settle(w):
@@ -239,6 +246,30 @@ def test_life_points_count_only_when_two_readings_agree(first, second):
     assert not any(lp.get(0) for lp in seen)
 
 
+def test_a_total_given_up_on_is_still_read_later():
+    """My own total stayed unknown for a whole duel after three misses while it was being drawn."""
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "lp:0", "8000", 10)
+    w = watcher(screen, reader)
+    crop = regions.crop(screen.frame, regions.DEFAULTS["lp:0"])
+    shown = (recognize.thumb(crop), recognize.thumb(crop.convert("L").resize(LP_AGAIN)))
+    for key in shown:
+        reader.texts[key] = "?"
+    assert {0: None, 1: None} in [w.step().lp for _ in range(5)]      # both boxes look the same here
+    for key in shown:
+        reader.texts[key] = "8000"                                  # the same picture, read this time
+    assert {0: 8000, 1: 8000} in [w.step().lp for _ in range(12)]
+
+
+def test_the_second_reading_may_be_of_the_digits_alone():
+    """Live, 8000 read right once and "Boom" again at the other size, so it was never believed."""
+    screen, reader = Screen(), FakeOcr()
+    reader.show(screen, "lp:0", "8000", again="Boom")
+    again = regions.crop(screen.frame, regions.DEFAULTS["lp:0"]).convert("L").resize(LP_AGAIN)
+    reader.texts[recognize.thumb(again.point(lambda v: 255 if v > 190 else 0))] = "BOOO"
+    assert settle(watcher(screen, reader)).lp[0] == 8000
+
+
 def dark(frame):
     return frame.point(lambda v: v // 5)
 
@@ -327,6 +358,15 @@ def test_the_inspected_card_teaches_its_art():
     reader.show(screen, "detail_name", "???", 34)
     assert settle(w).inspected is None
     assert [label for label, _, _ in prints.views["detail_art"]] == ["king"]
+
+
+def test_a_long_name_that_scrolls_is_still_read():
+    screen, reader = Screen(), FakeOcr()
+    w, found = watcher(screen, reader), []
+    for seed in (40, 41, 42, 43):                                   # never the same picture twice
+        reader.show(screen, "detail_name", "lockwork Harbor King", seed)
+        found.append(w.step().inspected)
+    assert found[-1][0] == "king"
 
 
 def test_zones_are_known_only_after_being_taught():
@@ -450,3 +490,27 @@ def test_capture_returns_only_the_named_window():
         assert image.getpixel((image.width // 2, image.height // 2)) == (200, 0, 0)
     finally:
         root.destroy()
+
+
+def test_an_empty_zone_is_known_without_the_glow_of_your_turn():
+    prints = recognize.Fingerprints(None)
+    field = art(7).point(lambda v: 120 + v // 4)
+    glow = Image.merge("RGB", [band.point(lambda v, d=d: max(0, v + d))
+                               for band, d in zip(field.split(), (-60, -20, 10))])
+    assert prints.learn("spell:0:0", glow, recognize.EMPTY)
+    assert prints.match("spell:0:0", field)[0] == recognize.EMPTY
+    assert prints.match("spell:0:0", art(40)) is None
+
+
+def test_your_zones_are_left_alone_while_a_window_covers_them():
+    screen, reader = Screen(), FakeOcr()
+    for gap in W.GAPS:
+        screen.frame.paste((200, 180, 210), _box(screen.frame, gap))
+    w = watcher(screen, reader)
+    assert "spell:0:0" in settle(w).zones
+    for gap in W.GAPS:
+        screen.frame.paste((20, 30, 40), _box(screen.frame, gap))
+    paste(screen.frame, "spell:0:0", art(40))
+    paste(screen.frame, "spell:1:0", art(41))
+    found = settle(w)
+    assert "spell:0:0" not in found.zones and "spell:1:0" in found.zones

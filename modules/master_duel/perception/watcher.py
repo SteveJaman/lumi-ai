@@ -21,8 +21,14 @@ from .ocr import WindowsOcr
 TEXT_DRIFT = 1.0
 ZONE_DRIFT = 8.0
 TRIES = 3                   # reads of one unchanged picture that gives no number
+LP_WHITE = 190                # grey level above which a pixel is part of a digit
+LP_RETRY = 10                 # looks before an unread life total is tried once more
 LP_AGAIN = (220, 76)        # the size of the second reading of a life point box
 LEARN_MIN = 0.95            # how sure the name must be before its art is remembered
+# The bare field between your Spell & Trap Zones, as shares of the picture. A "chain?" window darkens
+# all of it and hides your zones behind it.
+GAPS = tuple((x / 1280, 540 / 720, 12 / 1280, 40 / 720) for x in (461, 567, 682, 794))
+COVERED = 0.4               # covered: every gap under this share of the brightest it has been
 
 
 @dataclass
@@ -38,6 +44,11 @@ class Observation:
     ms: dict = field(default_factory=dict)          # region -> time spent reading it
 
 
+def _white(value: int) -> int:
+    """Keeps the white of the digits, and nothing of what is behind them."""
+    return 255 if value > LP_WHITE else 0
+
+
 class Watcher:
     def __init__(self, cards: dict, *, enabled: bool = False, capture=None, ocr=None,
                  prints=None, regions=None):
@@ -47,8 +58,11 @@ class Watcher:
         self._seen: dict = {}       # region -> thumb in the previous frame
         self._done: dict = {}       # region -> thumb last read
         self._tries: dict = {}      # region -> reads in a row that gave no number
+        self._retry: dict = {}      # life total given up on -> looks left before another try
+        self._moved = 0             # looks in a row on which the card name had changed
         self._crops: dict = {}      # region -> the settled crop of the latest frame, memory only
         self._turn: tuple = (None, None)    # whose turn: in the previous frame, and last settled
+        self._lit = [0.0] * len(GAPS)       # the brightest each gap has been
         self._names = None
         if enabled:
             self.enable()
@@ -68,7 +82,9 @@ class Watcher:
         if self._ocr is not None:
             self._ocr.close()
         self._seen, self._done, self._tries, self._crops = {}, {}, {}, {}
+        self._retry = {}
         self._turn = (None, None)
+        self._lit = [0.0] * len(GAPS)
 
     def step(self) -> Optional[Observation]:
         if not self.enabled:
@@ -88,14 +104,27 @@ class Watcher:
             found.turn = settled = turn
         self._turn = (turn, settled)
         self._crops = {}
+        for name in list(self._retry):
+            self._retry[name] -= 1
+            if not self._retry[name]:   # a total that hasn't moved is otherwise never read again
+                del self._retry[name]
+                self._done.pop(name, None)
+        covered = self._covered(frame)
         for name, box in self._regions.items():
-            if name == "turn":
+            if name == "turn" or (covered and name.startswith(("monster:0", "spell:0"))):
                 continue
             crop = layout.crop(frame, box)
             now, before = recognize.thumb(crop), self._seen.get(name)
             self._seen[name] = now
-            # The phase button never holds still, and only an exact phase name is believed anyway.
-            if before is not None and (name == "phase" or self._same(name, now, before)):
+            if before is None:
+                continue
+            same = self._same(name, now, before)
+            if name == "detail_name":       # a long card name scrolls, so it never holds still
+                self._moved = 0 if same else self._moved + 1
+                same = same or self._moved > 1
+            # The phase button never holds still either. Only an exact phase, or a name that fits
+            # one card, is believed anyway.
+            if same or name == "phase":
                 self._crops[name] = crop
         # Read after every still crop is in hand: the name may need the art beside it.
         for name, crop in self._crops.items():
@@ -109,6 +138,13 @@ class Watcher:
                 found.ms[name] = (time.perf_counter() - start) * 1000
         self._learn_inspected(found)
         return found
+
+    def _covered(self, frame) -> bool:
+        """Whether a window lies over your half of the field."""
+        now = [sum(recognize.thumb(layout.crop(frame, box))) / (64 * 32) for box in GAPS]
+        covered = all(light < COVERED * lit for light, lit in zip(now, self._lit))
+        self._lit = [max(light, lit) for light, lit in zip(now, self._lit)]
+        return covered
 
     @staticmethod
     def _same(name: str, one: bytes, other: bytes) -> bool:
@@ -142,14 +178,23 @@ class Watcher:
         """5100 was read as 6100 and as 0 from the real game, so a number counts only when a second
         reading at another size agrees, and 0 never does (the duel is over by then)."""
         value = recognize.read_lp(text)
-        if value and recognize.read_lp(self._ocr.read(crop.convert("L").resize(LP_AGAIN)) or "") != value:
-            value = None
+        if value:
+            # The second reading is of the digits alone too: on one field the 00 of 8000 kept coming
+            # out as "m" until the background was taken away.
+            again = crop.convert("L").resize(LP_AGAIN)
+            if not any(recognize.read_lp(self._ocr.read(look) or "") == value
+                       for look in (again, again.point(_white))):
+                value = None
         if not value:               # half drawn or misread: look again, but not for ever
             self._tries[name] = self._tries.get(name, 0) + 1
             if self._tries[name] < TRIES:
                 return False
         found.lp[int(name.split(":")[1])] = value or None
-        self._tries.pop(name, None)
+        if value:
+            self._tries.pop(name, None)
+            self._retry.pop(name, None)
+        else:                       # one look each time from here on
+            self._tries[name], self._retry[name] = TRIES - 1, LP_RETRY
         return True
 
     def _learn_inspected(self, found: Observation) -> None:
@@ -161,7 +206,7 @@ class Watcher:
 
     def again(self) -> None:
         """Read everything once more, changed or not."""
-        self._done, self._tries = {}, {}
+        self._done, self._tries, self._retry = {}, {}, {}
 
     def still(self) -> set:
         """The regions that held still in the latest look, so can be taught."""
