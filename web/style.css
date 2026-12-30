@@ -1446,7 +1446,7 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 /* Future Sight, the Master Duel helper, on Activities. The banner is a night picture, so the
    panel keeps its own dark colours in every theme. */
 .fs-entry:empty { display: none; }
-.fs-entry { display: flex; align-items: center; min-height: 330px; padding: 22px 26px; flex: none;
+.fs-entry { display: flex; align-items: center; min-height: 420px; padding: 22px 26px; flex: none;
   border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 18px;
   background: url("art/future-sight/banner.webp") right center / auto 100% no-repeat, #0a1023;
   color: #eef4ff; }
@@ -1455,8 +1455,8 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .fs-words p { margin: 0; color: #aab6d3; }
 .fs-words .fs-state { margin: 10px 0 14px; color: #eef4ff; }
 @media (max-width: 720px) {
-  .fs-entry { align-items: flex-end; min-height: 320px; padding: 18px;
-    background: url("art/future-sight/banner.webp") center top / auto 170px no-repeat, #0a1023; }
+  .fs-entry { align-items: flex-end; min-height: 430px; padding: 18px;
+    background: url("art/future-sight/banner.webp") right top / auto 240px no-repeat, #0a1023; }
   .fs-words { max-width: none; }
 }
 .game-card { margin-bottom: var(--s-5); }
