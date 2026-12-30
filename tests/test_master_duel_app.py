@@ -36,6 +36,7 @@ def helper(tmp_path, monkeypatch):
     monkeypatch.setattr(O, "STATE", str(tmp_path / "apps.json"))
     monkeypatch.setattr(M, "SETTINGS", str(tmp_path / "md.json"))
     monkeypatch.setattr(M.knowledge, "DEFAULT_PATH", tmp_path / "none.db")
+    monkeypatch.setattr(M.guides, "DIR", tmp_path / "guides")
     monkeypatch.setattr(M, "_make_watcher", Idle)
     monkeypatch.setattr(M.capture, "steam_client", lambda: "steam/masterduel.exe")
     monkeypatch.setattr(M.capture.WindowCapture, "find", lambda self: 1)

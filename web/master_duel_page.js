@@ -308,6 +308,15 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     details('Import deck lists', el('p', 'fs-note',
       'Paste lists you are allowed to use. Nothing is downloaded. Guesses are never probabilities.'), metaBox, metaImport),
     metaNotice);
+  const guideName = input('text', 'Deck type', 'Deck type, e.g. Maliss');
+  guideName.maxLength = 64;
+  const guideButton = button('Fetch counters and combos', () => ({ fetch_guide: guideName.value.trim() }));
+  const guideNote = el('div'), guideNotice = statusText();
+  guideName.addEventListener('input', controls);
+  guideName.addEventListener('keydown', e => { if (e.key === 'Enter' && !guideButton.disabled) guideButton.click(); });
+  const guidePanel = card('Counters and combos', el('p', 'fs-note',
+    'Downloads one deck type from masterduelmeta.com, only when you press the button. Players submit it and it is not verified. Then ask, for example, how to counter that deck.'),
+  row(guideName, guideButton), guideNote, guideNotice);
   const lookup = input('text', 'Card lookup', 'Exact card name');
   lookup.maxLength = 120;
   const lookupButton = button('Look up card', () => ({ lookup: lookup.value.trim() }));
@@ -321,7 +330,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. The Extra Monster Zones have not been tried in the game. The duel log is read only on request, and only the lines in view. It does not read face-down cards, or the Graveyard and banished lists. Enter your hand manually.')));
   const left = el('div', 'fs-column'), right = el('div', 'fs-column');
   left.append(field, deckPanel);
-  right.append(analysis, metaPanel, data);
+  right.append(analysis, metaPanel, guidePanel, data);
   grid.append(session, left, right);
 
   function logLine(e) {
@@ -343,7 +352,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     cancel.disabled = pending === 'cancel';
     for (const b of ask) b.disabled = busy || !active;
     for (const b of [saved, deckName, deck, tags, deckFile, picture, importDeck, remove, hand, noteHand, reset, lookup,
-      refresh, metaBox, metaImport, ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
+      refresh, metaBox, metaImport, guideName, ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
+    guideButton.disabled = !state?.on || busy || !guideName.value.trim();
     for (const p of piles) p.add.disabled = !active || busy || !d?.inspected;
     lookupButton.disabled = !state?.on || busy || !lookup.value.trim();
     shown.disabled = busy || !active || !d?.board;
@@ -412,6 +422,9 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
         + (h.possible_hand_traps.length ? ' · may run, unseen: ' + h.possible_hand_traps.join(', ') : '')),
     ]);
 
+    lines(guideNote, !st.on ? ['Enable Future Sight to fetch a guide.'] : !st.guides.length ? ['No guide saved.']
+      : st.guides.map(g => g.name + ' · fetched ' + g.retrieved));
+
     lines(logList, st.log.length ? st.log.map(logLine) : ['No duel log read.']);
 
     lines(knowledge, db.cards == null ? ['Enable Future Sight to load card data and the Master Duel banlist.'] : [
@@ -458,8 +471,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     pending = action;
     const notice = ['teach', 'unteach'].includes(action) ? fieldNotice
       : ['deck', 'select_deck', 'delete_deck', 'deck_screenshot', 'hand', 'gy', 'banished', 'note_panel', 'reset'].includes(action) ? deckNotice
-        : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : action === 'meta_import' ? metaNotice : msg;
-    for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice, metaNotice]) n.textContent = '';
+        : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : action === 'meta_import' ? metaNotice : action === 'fetch_guide' ? guideNotice : msg;
+    for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice, metaNotice, guideNotice]) n.textContent = '';
     notice.textContent = action === 'read' ? 'Reading the field…' : action === 'analyse' ? 'Checking combo routes…' : 'Working…';
     if (action === 'lookup' || action === 'refresh') cardInfo.replaceChildren();
     if (action === 'analyse') result.replaceChildren(el('p', 'fs-note', msg.textContent));

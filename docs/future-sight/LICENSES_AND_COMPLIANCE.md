@@ -14,8 +14,9 @@ in the question. The code cannot tell what kind of duel is on screen.
 
 ## What the code does not do
 
-No clicks or keys, memory reading, network packets or game files, and the app downloads nothing. It reads the
-pixels of the one window titled and classed as Master Duel. Pictures are not saved or sent anywhere.
+No clicks or keys, memory reading, network packets or game files, and the app downloads nothing by itself (the
+one download it offers is a guide you ask for, below). It reads the pixels of the one window titled and classed
+as Master Duel. Pictures are not saved or sent anywhere.
 
 ## Card data you fetch yourself
 
@@ -31,6 +32,12 @@ pixels of the one window titled and classed as Master Duel. Pictures are not sav
 None of these is Konami. Konami's Terms forbid databases built by systematically downloading its materials;
 running the importer is at your own risk. Deck lists for the meta snapshot are pasted in by you; nothing is
 fetched or scraped for it.
+
+Counters and combos: the Master Duel page button, or `python -m modules.master_duel.guides "Maliss"`, asks
+masterduelmeta.com's API for one deck type. Only card names, combo titles, short labels and impact ratings are
+kept, in `data/master_duel/guides/` (gitignored); card text, authors and their notes are dropped. These are
+player submissions, unverified, and given to the model as data, with the site named. The same terms note as
+above applies; none of it is committed or shared.
 
 ## Content
 
@@ -52,5 +59,5 @@ Lumi itself is MIT licensed (`LICENSE`).
 ## Privacy
 
 Kept in `data/tasks/`: your deck and the on/off choice. Kept in `data/master_duel/`: learned art numbers
-any database you import and your meta snapshot. Mode, hand and board are memory only. A guest, a stream or a shared place
+any database you import, the guides you fetched and your meta snapshot. Mode, hand and board are memory only. A guest, a stream or a shared place
 gets no duel notes. When asked, the facts go into that turn's notes for Lumi's configured model.
