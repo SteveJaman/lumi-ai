@@ -721,9 +721,33 @@ def test_she_looks_at_the_game_only_when_asked_in_practice(monkeypatch):
     mine = [{"role": "user", "from_host": True}]
     monkeypatch.setattr(M, "enabled", lambda: True)
     monkeypatch.setattr(M, "mode", lambda: "practice")
-    monkeypatch.setattr(M, "_picture", lambda: (b"png", "top: Turn 1", b"hand"))
+    monkeypatch.setattr(M, "_picture", lambda: (b"png", "top: Turn 1", b"hand", []))
     assert M.look("What do you see on my board?", mine, lambda png, prompt: "Phase: Main 1")
     assert "Phase: Main 1" in M.turn_note("What do you see on my board?", mine)
     assert not M.look("Nice weather today.", mine, lambda *a: "x")
     monkeypatch.setattr(M, "mode", lambda: "")
     assert not M.look("What's my line?", mine, lambda *a: "x")
+
+
+def test_field_names_come_only_from_cards_with_those_numbers(monkeypatch):
+    monkeypatch.setattr(M, "_by_stats", lambda atk, de: ["Melffy Rabbys", "Melffy Puppy"])
+    named = M._field_names([("Your", 300, 100, b"x")], lambda png, ask: "Melffy Rabbys.")
+    assert named == [("Your", 300, 100, "Melffy Rabbys")]
+    assert M._field_names([("Your", 300, 100, b"x")], lambda png, ask: "Dark Magician")[0][3] == ""
+
+
+def test_chain_check_reads_the_prompt_and_the_hand(monkeypatch):
+    texts = {'Maxx "C"': "During either player's turn: draw.", "Pot": "Draw 2 cards.",
+             "Rabbys": "(Quick Effect): Special Summon 1 monster from your Deck."}
+    monkeypatch.setattr(M, "_card", lambda said: (said, texts[said], "Effect Monster"))
+    asked = M._chain_check("middle: The effect of Rabbys is activated.", 'Maxx "C", Pot')
+    assert 'Maxx "C": worth it now' in asked and "Pot" not in asked
+    assert "No chain question" in M._chain_check("top: Turn 1", 'Maxx "C"')
+
+
+def test_chain_question_is_read_across_lines():
+    for line, name in (('"Melffy Staring Contest" is activated.', "Melffy Staring Contest"),
+                       ('The effect of "Melffy Rabbysn is activated.', "Melffy Rabbys")):
+        assert M._ACTIVATED.search(line)[1] == name
+    words = 'middle: Chain another\nmiddle: card or effect?'
+    assert "A chain question is on screen" in M._chain_check(words, "")
