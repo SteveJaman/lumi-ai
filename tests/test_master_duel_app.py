@@ -110,9 +110,20 @@ def test_silent_unless_the_host_asks():
     assert note("what line should I play?")
     assert note("what's my line?", guest=True) == ""
     assert note("what's my line?", source="stream") == ""
+    assert note("what's my line?", voice=True)          # the mic marks your spoken words this way
     assert M.turn_note("what's my line?", [{"role": "user", "content": "x"}]) == ""
     assert M.turn_note("what's my line?", [{"role": "assistant", "content": "x"}]) == ""
     assert M.turn_note("what's my line?", [], consume=False)         # a spoken draft
+
+
+def test_follow_up_questions_get_the_facts_and_the_hand():
+    ready()
+    assert "Their hand, as they entered it: Maliss Dormouse." in note("what's my line?")
+    ash = note("okay so what happens if they ash my dormouse")
+    assert "negate on step" in ash and "Line 2:" not in ash
+    theirs = note("what could my opponent be playing")
+    assert "Nothing of their deck has been seen" in theirs and "Line 1:" not in theirs
+    assert note("what did you have for breakfast?") == ""
 
 
 def test_lumi_gets_lines_lux_gets_risks_from_one_engine(monkeypatch):

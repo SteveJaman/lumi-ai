@@ -811,9 +811,14 @@ _ASKED = re.compile(
     r"what (can|should) i do (here|now|next|with (this|these|my))\b|"
     r"(this|my) (hand|board|duel)\b(?! hurts)|"
     r"(ash(ed)? blossom|ashed|nibiru|droll|veiler|imperm(anence)?)\b|"
+    r"(ash|ashes) (my|the|that|this|it)\b|"
     r"(their|(my )?opponent'?s?) (deck|archetype|hand ?traps?)\b|"
-    r"what (are|is|could|might) (they|my opponent) (playing|running|holding|have)\b|"
+    r"what (deck )?(are|is|could|might|would) (they|(the |my )?opponent) (be )?(playing|running|holding|using|have)\b|"
     r"misplay|play around|risks? (here|with (this|that) (line|hand|play|board))|risky (line|play))", re.I)
+# A question about their deck, or about a negate, gets only that answer: handed every line, the small model lost it.
+_THEIR_DECK = re.compile(r"what (deck )?(are|is|could|might|would) (they|(the |my )?opponent)\b.*\b(playing|running|using)\b|"
+                         r"(their|opponent'?s) (deck|archetype)\b", re.I)
+_NEGATE = re.compile(r"\b(ash(ed|es)?|veiler(ed|s)?|imperm(ed|s|anence)?|negat\w+)\b", re.I)
 _LIVE = re.compile(r"\b(ranked|ladder|tournament|duelist cup|live (duel|game|match))\b", re.I)
 
 _HEAD = "=== MASTER DUEL (they asked) ===\n"
@@ -873,6 +878,9 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
     if not mode():
         return (_HEAD + "They have not said whether this is a replay or practice, so give no duel advice. "
                 "Ask them to pick one on the Master Duel page; live competitive help is disabled." + _TAIL)
+    if _THEIR_DECK.search(query):
+        return (_HEAD + "They ask what deck their opponent is on. Answer only that, from these facts, and call a "
+                "guess a guess.\n" + "\n".join(_opponent_facts("opponent")) + _TAIL)
     try:
         if consume and re.search(r"\b(read|scan|check|look at) (?:the |my |this )?(?:board|field|screen)\b", query, re.I):
             read_board()
@@ -882,11 +890,20 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
     out = [f"Mode: {facts['mode']}. Use only the facts below and add no card effects of your own. Lines are ranked "
            "by a board score, never a chance of winning: give no odds or percentages."]
     out += _opponent_facts(query)
+    with _lock:
+        cards, held = _database()[0], list(_now.hand)
+    if held:            # without it she asks to see the hand the lines start from
+        out.append("Their hand, as they entered it: " + "; ".join(cards.get(c, {}).get("name", c) for c in held) + ".")
     if facts["uncertain"]:
         out.append("Not certain, say so briefly: " + "; ".join(facts["uncertain"]) + ".")
     lines, step, fallback = facts["lines"], facts["negated_step"], facts["fallback"]
     if not lines:
         out.append("No line was found from what is known. Say what is missing.")
+    elif step and _NEGATE.search(query):
+        out.append(f"They ask what happens if an effect is negated. Worked out for a negate on step {step} of the "
+                   f"line, \"{lines[0]['text'][step - 1]}\": "
+                   + ("there is another line: " + "; then ".join(fallback["text"]) if fallback else
+                      "no other line was found, so the line stops there") + ". Say exactly that.")
     elif lux:
         out.append("Give the risks. The line at stake: " + "; then ".join(lines[0]["text"]) + ".")
         out.append("Limits: " + "; ".join(lines[0]["limits"]) + ".")
