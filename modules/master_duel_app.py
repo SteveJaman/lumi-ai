@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from modules import company, optional_apps
-from modules.master_duel import events, formats, knowledge, rules, solver
+from modules.master_duel import events, formats, knowledge, meta, rules, solver
 from modules.master_duel.archetypes import maliss
 from modules.master_duel.perception import regions, capture
 from modules.master_duel.perception.recognize import EMPTY, THEIRS
@@ -603,6 +603,23 @@ def set_enabled(on: bool) -> str:
     return "Master Duel helper on." if on else "Master Duel helper off."
 
 
+def _seen_theirs(cards: dict) -> List[str]:
+    """The names of their cards actually seen, on the board or in the duel log. Call with _lock held."""
+    ids = [c.card_id for c in _now.reconciler.state.cards.values() if c.player == 1 and c.card_id]
+    names = [cards[i].get("name", "") for i in ids if i in cards]
+    for e in _now.events:
+        if e["whose"] == 1:
+            names.append(cards[e["card"]].get("name", "") if e["card"] in cards else e["title"])
+    return list(dict.fromkeys(n for n in names if n))
+
+
+def import_meta(text: str) -> str:
+    snapshot = meta.build(text)
+    meta.save(snapshot)
+    n = len(snapshot["variants"])
+    return f"Meta snapshot of {snapshot['as_of']} saved: {n} deck{'s' * (n != 1)}."
+
+
 # ---- the engine ----
 def _board() -> GameState:
     """What was read from the screen, plus the cards you gave and the rest of your deck."""
@@ -925,7 +942,12 @@ def status() -> Dict[str, Any]:
         log = [{**e, "card": name(e["card"]) if e["card"] else ""} if "card" in e else dict(e) for e in _now.log]
         history = list(_now.history)
         latest = _now.latest
-    return {**current, "decks": sorted(decks), "history": history, "latest": latest,
+        theirs = _seen_theirs(cards)
+    snapshot = meta.load()
+    decks_seen = {"meta": meta.info(snapshot, date.today()), "opponent": meta.guess(theirs, snapshot),
+                  "own_deck": meta.guess([cards.get(c, {}).get("name", c) for c in d["main"] + d["extra"]],
+                                         snapshot)}
+    return {**current, **decks_seen, "decks": sorted(decks), "history": history, "latest": latest,
             "field": field, "database": info, "hand": hand, **piles, "log": log, "confidence": confidence, "diagnostics": diagnostics,
             "deck": {"name": selected, "names": sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
                      "main": len(d["main"]), "extra": len(d["extra"]), "check": checked}}
@@ -941,6 +963,8 @@ def change(body: Dict[str, Any]) -> str:
         return set_mode(body["mode"])
     if not enabled():
         raise ValueError("Switch the Master Duel helper on first.")
+    if "meta_import" in body:
+        return import_meta(str(body["meta_import"]))
     if "deck" in body:
         return set_deck(body["deck"], body.get("name"))
     if "select_deck" in body:
