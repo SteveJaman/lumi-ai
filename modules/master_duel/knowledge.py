@@ -140,6 +140,15 @@ class KnowledgeDB:
         """The ids of the cards with this name, by the name index."""
         return [i for i, in self.db.execute("SELECT id FROM cards WHERE name_key = ?", (name_key(name),))]
 
+    def by_password(self, passwords) -> dict:
+        """password -> card id, for those that are known."""
+        out = {}
+        for password in passwords:
+            row = self.db.execute("SELECT id FROM details WHERE password = ?", (password,)).fetchone()
+            if row:
+                out[password] = row[0]
+        return out
+
     def details(self, card_id: str):
         row = self.db.execute(f"SELECT {', '.join(DETAIL_KEYS)}, data, source, retrieved FROM details "
                               "WHERE id = ?", (card_id,)).fetchone()

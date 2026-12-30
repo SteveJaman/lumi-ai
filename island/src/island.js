@@ -2337,6 +2337,11 @@
     $('md-pick').disabled = !enabled;
     $('md-mode').value = mode === 'off' ? 'on' : mode;
     $('md-mode').disabled = !enabled || !duel.on;
+    if (duel?.decks) {
+      $('md-deck').replaceChildren(...duel.decks.map((name) => new Option(name, name)));
+      $('md-deck').value = duel.deck;
+    }
+    $('md-deck').disabled = !enabled || !duel.on;
     $('md-toggle').disabled = !enabled;
     $('md-toggle').textContent = duel?.on ? 'Disable' : 'Enable';
     $('md-toggle').setAttribute('aria-pressed', String(!!duel?.on));
@@ -2450,6 +2455,7 @@
   for (const id of ['md-pick', 'md-mode']) {
     $(id).addEventListener('change', (e) => mdCommand('md_set', { choice: e.target.value }));
   }
+  $('md-deck').addEventListener('change', (e) => mdCommand('md_set', { deck: e.target.value }));
   for (const who of ['lumi', 'lux']) {
     $('md-' + who).addEventListener('click', () => mdCommand('md_ask', { who }));
   }

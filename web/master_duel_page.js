@@ -228,7 +228,46 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   deckName.maxLength = 64;
   const deck = box('Deck list', 5, 'One card per line, e.g. 3 Maliss <P> Dormouse');
   const deckNote = el('div');
-  const importDeck = button('Import deck', () => ({ deck: deck.value, name: deckName.value.trim() }));
+  const tags = input('text', 'Engines and variant', 'Engines or variant, separated by commas');
+  const importDeck = button('Import deck', () => ({ deck: deck.value, name: deckName.value.trim(), tags: tags.value }));
+  const deckFile = input('file', 'YDK or text file');
+  deckFile.accept = '.ydk,.txt';
+  const picture = input('file', 'Deck editor screenshot');
+  picture.accept = 'image/png,image/jpeg';
+  const remove = button('Delete deck', () => ({ delete_deck: saved.value }));
+  // The file is only read into the list; you check it, then import.
+  deckFile.addEventListener('change', async () => {
+    const file = deckFile.files[0];
+    if (!file) return;
+    if (file.size > 20000) deckNotice.textContent = 'That file is too large for a deck list.';
+    else {
+      deck.value = await file.text();
+      deckName.value = file.name.replace(/\.(ydk|txt)$/i, '').slice(0, 64);
+      tags.value = '';
+    }
+    deckFile.value = '';
+  });
+  // Sent as a JPEG under the server's 1 MB request limit.
+  picture.addEventListener('change', async () => {
+    const file = picture.files[0];
+    picture.value = '';
+    if (!file) return;
+    try {
+      const image = await createImageBitmap(file);
+      const canvas = el('canvas');
+      let width = Math.min(image.width, 1920), data = '';
+      do {
+        canvas.width = width;
+        canvas.height = Math.round(image.height * width / image.width);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        data = canvas.toDataURL('image/jpeg', 0.9);
+        width = Math.round(width * 0.8);
+      } while (data.length > 900000);
+      post({ deck_screenshot: data });
+    } catch {
+      deckNotice.textContent = 'That picture could not be read.';
+    }
+  });
   const hand = box('Cards in your hand', 2, 'Card names, separated by commas');
   const handNote = el('p', 'fs-note');
   const noteHand = button('Note my hand', () => ({ hand: hand.value }));
@@ -238,11 +277,15 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     else {
       deckName.value = '';
       deck.value = '';
+      tags.value = '';
       editor.open = true;
       deckName.focus();
     }
   });
-  const editor = details('Import or edit a deck', deckName, deck, importDeck);
+  const editor = details('Import or edit a deck', el('p', 'fs-note',
+    'Load a .ydk or text file, or paste a list. A screenshot must be cropped to your Main and Extra Deck in the deck editor; only cards whose art Future Sight has already learned are recognised. Links are not opened.'),
+  label('YDK or text file', deckFile), label('Deck editor screenshot', picture), deckName, tags, deck,
+  row(importDeck, remove));
   // The Graveyard and banished cards are not read as lists: you type them, or add the card in the panel.
   const piles = [['gy', 'Graveyard'], ['banished', 'Banished']].map(([key, title]) => {
     const list = box('Your ' + title + ' cards', 2, 'Card names, separated by commas');
@@ -299,8 +342,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     cancel.hidden = !(d?.busy || ['read', 'analyse', 'cancel'].includes(pending));
     cancel.disabled = pending === 'cancel';
     for (const b of ask) b.disabled = busy || !active;
-    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh, metaBox, metaImport,
-      ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
+    for (const b of [saved, deckName, deck, tags, deckFile, picture, importDeck, remove, hand, noteHand, reset, lookup,
+      refresh, metaBox, metaImport, ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
     for (const p of piles) p.add.disabled = !active || busy || !d?.inspected;
     lookupButton.disabled = !state?.on || busy || !lookup.value.trim();
     shown.disabled = busy || !active || !d?.board;
@@ -335,7 +378,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     ]);
 
     if (!old || old.deck.text !== st.deck.text || old.deck.name !== st.deck.name ||
-        old.decks.join() !== st.decks.join() || ['deck', 'select_deck'].includes(action)) {
+        old.decks.join() !== st.decks.join() || ['deck', 'select_deck', 'delete_deck'].includes(action)) {
+      tags.value = st.deck.tags.join(', ');
       saved.replaceChildren(...select([['', 'New deck'], ...st.decks.map(name => [name, name])]).children);
       saved.value = st.deck.name || '';
       deckName.value = st.deck.name || '';
@@ -345,13 +389,14 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     const check = st.deck.check;
     lines(deckNote, !st.on ? ['Enable Future Sight to choose and validate a deck.'] : !check ? ['No deck imported.'] : [
       st.deck.main + ' main · ' + st.deck.extra + ' extra · ' + (check.ok ? 'Valid' : 'Needs review'),
+      st.deck.tags.length && 'Engines · ' + st.deck.tags.join(', '),
       ...check.errors, ...check.warnings,
     ]);
-    if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) hand.value = '';
+    if (['reset', 'deck', 'select_deck', 'delete_deck'].includes(action) || !st.on && old?.on) hand.value = '';
     if (!st.on && old?.on) cardInfo.replaceChildren();
     handNote.textContent = st.hand.length ? 'Noted · ' + st.hand.join(', ') : 'No cards noted in hand.';
     for (const p of piles) {
-      if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) p.list.value = '';
+      if (['reset', 'deck', 'select_deck', 'delete_deck'].includes(action) || !st.on && old?.on) p.list.value = '';
       p.note.textContent = st[p.key].length ? p.title + ' · ' + st[p.key].join(', ') : 'Nothing noted in ' + p.title + '.';
     }
 
@@ -386,7 +431,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       history.replaceChildren(...st.history.map(analysisView));
       historyGroup.hidden = !st.history.length;
     }
-    if (old?.mode !== st.mode || old?.on !== st.on || ['read', 'deck', 'select_deck', 'hand', 'gy', 'banished', 'note_panel', 'reset', 'teach', 'unteach', 'refresh'].includes(action)) {
+    if (old?.mode !== st.mode || old?.on !== st.on || ['read', 'deck', 'select_deck', 'delete_deck', 'hand','gy', 'banished', 'note_panel', 'reset', 'teach', 'unteach', 'refresh'].includes(action)) {
       result.replaceChildren(el('p', 'fs-note', st.mode ? 'Ask for an analysis of the current duel.' : 'Choose a replay or practice session to review combos.'));
     }
     controls();
@@ -408,10 +453,11 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
 
   async function post(payload) {
     const action = Object.keys(payload)[0];
+    if (action === 'delete_deck' && !confirm('Delete the deck "' + payload.delete_deck + '"?')) return;
     const current = ++revision;
     pending = action;
     const notice = ['teach', 'unteach'].includes(action) ? fieldNotice
-      : ['deck', 'select_deck', 'hand', 'gy', 'banished', 'note_panel', 'reset'].includes(action) ? deckNotice
+      : ['deck', 'select_deck', 'delete_deck', 'deck_screenshot', 'hand', 'gy', 'banished', 'note_panel', 'reset'].includes(action) ? deckNotice
         : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : action === 'meta_import' ? metaNotice : msg;
     for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice, metaNotice]) n.textContent = '';
     notice.textContent = action === 'read' ? 'Reading the field…' : action === 'analyse' ? 'Checking combo routes…' : 'Working…';
@@ -431,6 +477,13 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       }
       if (action === 'analyse') result.replaceChildren(analysisView(response.result));
       if (action === 'cancel') result.replaceChildren(el('p', 'fs-note', response.message));
+      if (action === 'deck_screenshot') {
+        // No name, so importing it can't overwrite a saved deck by accident.
+        deck.value = response.result.text;
+        deckName.value = '';
+        tags.value = '';
+        editor.open = true;
+      }
       if (action === 'lookup') {
         const c = response.result;
         lines(cardInfo, [c.name + ' · ' + c.kind, c.supported ? 'Rules supported' : 'Description only',

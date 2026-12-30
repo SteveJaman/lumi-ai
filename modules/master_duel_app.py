@@ -7,19 +7,23 @@ gives the facts (Lumi: lines and recovery, Lux: risks), put in that turn's notes
 Your deck and choice of on or off are kept (data/tasks/); the mode and your hand are not, so nothing watches
 after a restart. The worker that looks at the window runs only while it is on and a mode is chosen.
 
-Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, gy?, banished?,
-note_panel?, reset?, teach?, card?, theirs?, unteach?, read?, read_log?, analyse?, lookup?, refresh?,
-cancel?, select_deck?}; this PC only.
-Island: `md_get`, `md_set` {choice: off|on|replay|practice}, `md_ask`, `md_cancel` (local only).
+Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, name?, tags?, deck_screenshot?,
+hand?, gy?, banished?, note_panel?, reset?, teach?, card?, theirs?, unteach?, read?, read_log?, analyse?,
+lookup?, refresh?, cancel?, select_deck?, delete_deck?}; this PC only.
+Island: `md_get`, `md_set` {choice: off|on|replay|practice} or {deck}, `md_ask`, `md_cancel` (local only).
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import importlib.util
+import io
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 from collections import Counter
@@ -27,9 +31,9 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from modules import company, optional_apps
-from modules.master_duel import answers, events, formats, knowledge, meta, rules, solver
+from modules.master_duel import answers, events, formats, imports, knowledge, meta, rules, solver
 from modules.master_duel.archetypes import maliss
-from modules.master_duel.perception import regions, capture
+from modules.master_duel.perception import regions, capture, deck_editor, recognize
 from modules.master_duel.perception.recognize import EMPTY, THEIRS
 from modules.master_duel.perception.reconcile import Reconciler, held
 from modules.master_duel.perception.watcher import Observation, Watcher
@@ -42,7 +46,7 @@ LOOK_EVERY_S = 0.12  # between the two frames of an explicit read
 STALE_S = 15.0
 SOLVE_S = 1.2               # the best lines
 RETRY_S = 0.4               # and again with the first effect negated
-MAX_DECK_LINES = 120
+MAX_PICTURE = 4096 * 2400       # pixels in a deck screenshot
 ZONES = tuple(z for z in regions.DEFAULTS if z.startswith(("monster:", "spell:", "emz:")))
 PILES = {"gy": "Graveyard", "banished": "banished"}     # never read from the screen as a whole: you say
 MAX_PILE = 60
@@ -178,30 +182,58 @@ def _find(cards: dict, name: str) -> Optional[str]:
     return None
 
 
+def _passwords(numbers) -> dict:
+    """The local database's card ids for the card numbers of a YDK file."""
+    if not os.path.isfile(knowledge.DEFAULT_PATH):
+        return {}
+    try:
+        db = knowledge.KnowledgeDB(knowledge.DEFAULT_PATH)
+        try:
+            return db.by_password(numbers)
+        finally:
+            db.close()
+    except sqlite3.Error as e:
+        raise ValueError(f"The local card database could not be read: {e}") from e
+
+
 def parse_deck(text: str, cards: dict) -> Dict[str, List[str]]:
-    """One card per line, "3 Name", "3x Name" or "Name x3". Extra Deck cards are told apart by their
-    kind; a name that isn't known is kept as typed, so validation can name it."""
-    main, extra, side, under_extra = [], [], False, False
-    lines = str(text or "").splitlines()
-    if len(lines) > MAX_DECK_LINES:
-        raise ValueError(f"That list has more than {MAX_DECK_LINES} lines.")
-    for raw in lines:
-        line = " ".join(raw.split())[:100]
-        head = line.strip("#!:= ").casefold()
-        if head in ("main", "main deck", "extra", "extra deck", "side", "side deck"):
-            side, under_extra = head.startswith("side"), head.startswith("extra")
-            continue
-        if not line or side or line.startswith(("#", "//")):
-            continue
-        n, name = 1, line
-        if m := re.fullmatch(r"(\d)\s*[xX]?\s+(.+)", line):
-            n, name = int(m[1]), m[2]
-        elif m := re.fullmatch(r"(.+?)\s+[xX]\s*(\d)", line):
-            n, name = int(m[2]), m[1]
-        cid = _find(cards, name)
-        is_extra = cards[cid].get("subtype") in rules.EXTRA_KINDS if cid else under_extra
-        (extra if is_extra else main).extend([cid or name] * n)
+    """A YDK file or a plain list (modules/master_duel/imports.py). Extra Deck cards are told apart by
+    their kind; a card that isn't known is kept as written, so validation can name it."""
+    main, extra = [], []
+    for n, card, known, under_extra in imports.parse(text, lambda name: _find(cards, name), _passwords):
+        is_extra = cards[card].get("subtype") in rules.EXTRA_KINDS if known else under_extra
+        (extra if is_extra else main).extend([card] * n)
     return {"main": main, "extra": extra}
+
+
+def read_deck_screenshot(data: Any) -> Dict[str, Any]:
+    """A list to check and save, from a picture of your deck. Nothing is saved and the picture is not kept."""
+    if not enabled():
+        raise ValueError("Switch the Master Duel helper on first.")
+    m = re.fullmatch(r"data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)", data) if isinstance(data, str) else None
+    if not m:
+        raise ValueError("Choose a PNG or JPEG picture.")
+    from PIL import Image
+
+    try:
+        image = Image.open(io.BytesIO(base64.b64decode(m[1])), formats=("PNG", "JPEG"))
+        if image.width * image.height > MAX_PICTURE:
+            raise ValueError("That picture is too large.")
+        image.load()
+    except (OSError, binascii.Error, Image.DecompressionBombError) as e:
+        raise ValueError("That picture could not be read.") from e
+    prints = recognize.Fingerprints()
+    if not prints.views.get(recognize.ART):
+        raise ValueError("No card art has been learned yet. In a replay or practice duel, show a card's details "
+                         "and read the screen; or import a YDK file or a list.")
+    found = deck_editor.read(image, prints)
+    if not found:
+        raise ValueError("No cards found. Crop the picture to your Main and Extra Deck in the deck editor.")
+    cards = _database()[0]
+    known = Counter(cards.get(c, {}).get("name", c) for c, _, _ in found if c)
+    unknown = [f"# not recognised: row {row}, card {place}" for c, row, place in found if not c]
+    return {"text": "\n".join([f"{n} {name}" for name, n in known.items()] + unknown),
+            "recognised": sum(known.values()), "unknown": len(unknown)}
 
 
 def _decks():
@@ -212,10 +244,10 @@ def _decks():
         decks = data.get("decks", {selected: data["deck"]})
         if not isinstance(decks, dict) or selected not in decks:
             raise ValueError("Missing selected deck")
-        return selected, {n: {k: [str(c) for c in d[k]] for k in ("main", "extra")}
-                          for n, d in decks.items()}
+        return selected, {n: {**{k: [str(c) for c in d[k]] for k in ("main", "extra")},
+                              "tags": [str(t) for t in d.get("tags", [])]} for n, d in decks.items()}
     except (OSError, ValueError, KeyError, TypeError):
-        return "Default", {"Default": {"main": [], "extra": []}}
+        return "Default", {"Default": {"main": [], "extra": [], "tags": []}}
 
 
 def deck() -> Dict[str, List[str]]:
@@ -239,16 +271,40 @@ def _clear_noted():
     _now.piles = {p: [] for p in PILES}
 
 
-def set_deck(text: str, name=None) -> str:
-    data = parse_deck(text, _database()[0])
+def set_deck(text: str, name=None, tags=None) -> str:
+    """tags: the engines or variant, separated by commas; None keeps the ones the profile has."""
+    cards = _database()[0]
+    data = parse_deck(text, cards)
     with _lock:
         selected, decks = _decks()
         name = selected if name is None else str(name).strip()
         if not name or len(name) > 64 or not name.isprintable():
             raise ValueError("Use a deck name of 1 to 64 printable characters.")
+        if tags is None:
+            data["tags"] = decks.get(name, {}).get("tags", [])
+        else:
+            words = (" ".join(t.split())[:40] for t in str(tags).split(","))
+            data["tags"] = list(dict.fromkeys(t for t in words if t))[:8]
         decks[name] = data
+        first = decks.get("Default")
+        if name != "Default" and first and not first["main"] + first["extra"]:
+            del decks["Default"]                    # the empty one there before your first deck
         _save_decks(name, decks)
-    return f"Deck saved: {len(data['main'])} main, {len(data['extra'])} extra."
+    unknown = sum(c not in cards for c in data["main"] + data["extra"])
+    return (f"Deck saved: {len(data['main'])} main, {len(data['extra'])} extra."
+            + (f" {unknown} not recognised: check the list." if unknown else ""))
+
+
+def delete_deck(name) -> str:
+    with _lock:
+        selected, decks = _decks()
+        if not isinstance(name, str) or name not in decks:
+            raise ValueError("Unknown deck.")
+        del decks[name]
+        if not decks:
+            decks["Default"] = {"main": [], "extra": [], "tags": []}
+        _save_decks(selected if selected in decks else sorted(decks)[0], decks)
+    return f"Deleted {name}."
 
 
 def select_deck(name):
@@ -1028,7 +1084,7 @@ def status() -> Dict[str, Any]:
                                          snapshot)}
     return {**current, **decks_seen, "decks": sorted(decks), "history": history, "latest": latest,
             "field": field, "database": info, "hand": hand, **piles, "log": log, "confidence": confidence, "diagnostics": diagnostics,
-            "deck": {"name": selected, "names": sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
+            "deck": {"name": selected, "tags": d["tags"], "names":sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
                      "main": len(d["main"]), "extra": len(d["extra"]), "check": checked}}
 
 
@@ -1045,9 +1101,11 @@ def change(body: Dict[str, Any]) -> str:
     if "meta_import" in body:
         return import_meta(str(body["meta_import"]))
     if "deck" in body:
-        return set_deck(body["deck"], body.get("name"))
+        return set_deck(body["deck"], body.get("name"), body.get("tags"))
     if "select_deck" in body:
         return select_deck(body["select_deck"])
+    if "delete_deck" in body:
+        return delete_deck(body["delete_deck"])
     if body.get("cancel") is True:
         return cancel()
     if body.get("read") is True:
@@ -1141,6 +1199,9 @@ def register(router, server) -> None:
             elif "lookup" in body:
                 result = await run(lookup, body["lookup"])
                 message = "Card found."
+            elif "deck_screenshot" in body:
+                result = await run(read_deck_screenshot, body["deck_screenshot"])
+                message = f"{result['recognised']} cards recognised, {result['unknown']} not. Check the list, then import it."
             else:
                 message = await run(change, body)
         except ValueError as e:
@@ -1163,7 +1224,9 @@ def install(reg, send) -> None:
             await send(ws, {**reply, "error": "Only Lumi Island on this PC can use Future Sight."})
             return
         try:
-            if action == "set":
+            if action == "set" and "deck" in data:
+                await asyncio.to_thread(select_deck, data["deck"])
+            elif action == "set":
                 await asyncio.to_thread(choose, str(data.get("choice") or ""))
             elif action == "cancel":
                 cancel()
@@ -1183,7 +1246,8 @@ def install(reg, send) -> None:
                     answer = " → ".join(first["text"])
                 reply.update(answer=answer, result=result)
             snapshot = await asyncio.to_thread(status)
-            reply.update({k: snapshot[k] for k in ("on", "mode", "diagnostics", "confidence")})
+            reply.update({k: snapshot[k] for k in ("on", "mode", "diagnostics", "confidence", "decks")})
+            reply["deck"] = snapshot["deck"]["name"]
             reply.setdefault("result", snapshot["latest"])
         except (ValueError, OSError) as exc:
             reply.update(error=str(exc))
