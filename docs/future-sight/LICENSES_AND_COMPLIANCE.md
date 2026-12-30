@@ -19,11 +19,18 @@ pixels of the one window titled and classed as Master Duel. Pictures are not sav
 
 ## Card data you fetch yourself
 
-`scripts/future_sight_import.py` downloads the card list from masterduelmeta.com, a third party, only when you
-run it. Its `/terms-of-service` page was read on 29 Dec 2026: it has only cookie and advertising text, nothing
-on API use or reuse. That is not permission, and none was sought. Konami's Terms also forbid databases built by
-systematically downloading its materials. Running it is at your own risk. The result, including card text,
-stays in `data/master_duel/` (gitignored).
+`scripts/future_sight_import.py` downloads only when you run it, or reads files you saved
+(`--cards-file`, `--banlist-file`). The results, including card text, stay in `data/master_duel/` (gitignored).
+
+| Source | What | Terms as found (30 Dec 2026) |
+|---|---|---|
+| YGOPRODeck API | Card list, default | Free API; asks callers to store data locally and not to hotlink images. No images are fetched. |
+| yaml-yugi-limit-regulation | Master Duel forbidden and limited list | Unofficial list, marked UNVERIFIED in the database. The yaml-yugi code is AGPL-3.0; none is used. |
+| masterduelmeta.com (`--masterduelmeta`) | Card list, only when asked for | `/terms-of-service` (read 29 Dec) has only cookie and advertising text. That is not permission, and none was sought. |
+
+None of these is Konami. Konami's Terms forbid databases built by systematically downloading its materials;
+running the importer is at your own risk. Deck lists for the meta snapshot are pasted in by you; nothing is
+fetched or scraped for it.
 
 ## Content
 
@@ -45,5 +52,5 @@ Lumi itself is MIT licensed (`LICENSE`).
 ## Privacy
 
 Kept in `data/tasks/`: your deck and the on/off choice. Kept in `data/master_duel/`: learned art numbers
-and any database you import. Mode, hand and board are memory only. A guest, a stream or a shared place
+any database you import and your meta snapshot. Mode, hand and board are memory only. A guest, a stream or a shared place
 gets no duel notes. When asked, the facts go into that turn's notes for Lumi's configured model.
