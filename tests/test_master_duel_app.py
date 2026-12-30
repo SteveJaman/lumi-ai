@@ -262,3 +262,11 @@ def test_the_island_is_local_only_and_compact(site, monkeypatch):
 
 
 G_COMBOS = Site().combos
+
+
+def test_a_full_question_answering_which_one_keeps_its_own_kind(site):
+    M.set_enabled(True)
+    turn("How do I play Maliss?")
+    M._talk.pending = (["Artmage"], "counter", M.time.time(), "Where should I interrupt it?")
+    combo = turn("Show me the Artmage combo.")
+    assert "Combo \"" in combo and "Counter cards" not in combo

@@ -179,6 +179,8 @@ def parse(query: str) -> Optional[dict]:
 
     if _talk.pending and time.time() - _talk.pending[2] < TALK_S and len(query) < 60:
         if picked := _choice(query, _talk.pending[0]):
+            if own := _kind(query):                           # a whole new question, not just the pick
+                return ask(own, picked)
             return {**ask(_talk.pending[1], picked), "query": _talk.pending[3]}      # what was first asked
     if not names:
         return None
