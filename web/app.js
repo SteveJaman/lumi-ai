@@ -129,7 +129,7 @@ function visibleHistory(history) {
   return (history || []).filter(m => m.source !== 'sdk_event' && !m.hidden);
 }
 
-async function api(path, { method = 'GET', body, csrf = false } = {}) {
+async function api(path, { method = 'GET', body, csrf = false, signal } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (csrf && state.csrf) headers['X-CSRF-Token'] = state.csrf;
   const res = await fetch(path, {
@@ -137,6 +137,7 @@ async function api(path, { method = 'GET', body, csrf = false } = {}) {
     headers,
     credentials: 'same-origin',
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON */ }

@@ -6,8 +6,11 @@ duel.
 
 ## Using it
 
-- **Master Duel page:** search a deck type, pick the variant, read the Combos and Counters tabs, save and bookmark
-  decks, refresh, open the original guide, paste a spreadsheet, Ask Lumi or Ask Lux.
+- **Master Duel page:** search a deck type or a card as you type ( / jumps to the box), then work from the tabs:
+  Overview, Combos (a filterable list beside a step by step walkthrough with its alternative routes), Counters and
+  choke points, Spreadsheets (imported rows can be searched, renamed and deleted) and Saved (favorites, bookmarks,
+  recent searches and views). A card opens its facts and picture in a side panel (a sheet on a phone), and Ask Lumi or
+  Ask Lux answers about what is selected. It also follows what you last asked in chat.
 - **Lumi Island:** the deck you are on, search, short combos and counters, Ask Lumi or Ask Lux, open the guide.
 - **In chat or by voice:** "How do I play Maliss?", "What counters Artmage?", "Where should I interrupt them?",
   "Show me the steps", "What about Ash?", "Open the original guide", "Show me the counter spreadsheet". Lumi starts
@@ -44,7 +47,8 @@ stays. `data/master_duel/cards/` (not committed): the facts of at most 1,500 car
 searches and recently viewed guides.
 
 Code: `modules/master_duel_app.py`, `modules/master_duel/` (`guides.py`, `decks.py`, `answers.py`, `structured.py`,
-`cards.py`, `library.py`), `web/master_duel_page.js`. The routes and data shapes are in [api.md](api.md).
+`cards.py`, `library.py`), `web/master_duel_page.js`, `web/master_duel_view.js`, `web/future_sight.css`. The routes
+and data shapes are in [api.md](api.md).
 
 The earlier rules engine, solver, screen recognition and duel log are kept at the git tag `future-sight-advanced`
 for a later project.
