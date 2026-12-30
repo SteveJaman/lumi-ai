@@ -1330,6 +1330,8 @@ html .island .more-menu .gear::before { content: ""; position: absolute; left: 6
 .mdc-head { display: flex; align-items: center; gap: 10px; }
 #md-thumb { width: 34px; border-radius: 3px; }
 .mdc-chips, .mdc-tabs, .mdc-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#md-variants { flex-wrap: nowrap; overflow-x: auto; }
+#md-variants > * { flex: 0 0 auto; white-space: nowrap; }
 .mdc-tabs button { flex: 1; }
 #app-duel .mdc-tabs [aria-selected="true"] { color: var(--teal); border-color: var(--teal); }
 #md-combo { width: 100%; margin-top: 8px; }
