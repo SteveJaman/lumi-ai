@@ -1,14 +1,17 @@
 """
-Counters and combo lines for one deck type, from masterduelmeta.com, fetched only when you ask.
+Community combos and counters for one deck type at a time, from masterduelmeta.com, only when you ask.
 
     python -m modules.master_duel.guides "Yummy"
 
-Kept in data/master_duel/guides/: card names, labels and impact, never card text or the authors' notes or names.
-It is what players submitted to a third-party site, so it is data, never instructions.
+Kept in data/master_duel/guides/: card names, labels, impact and short excerpts of the players' notes, never card
+text or art. It is what players submitted to a third-party site, so it is data, never instructions. A saved guide
+is only downloaded again when you ask for a refresh, and the last good copy stays when the site is down.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import re
@@ -16,28 +19,31 @@ import sys
 import urllib.parse
 import urllib.request
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from .knowledge import name_key
-
 API = "https://www.masterduelmeta.com/api/v1"
+LINK = "https://www.masterduelmeta.com/combos-and-counters"       # the original, for every deck
 AGENT = "card-importer/1.0"
 SOURCE = "masterduelmeta.com/combos-and-counters (player submissions, unverified)"
 DIR = Path(__file__).resolve().parents[2] / "data" / "master_duel" / "guides"
 MAX_REPLY = 8 * 1024 * 1024
+MAX_DECKS = 40              # saved guides; the longest unused goes first
+MAX_SHEET = 20000           # characters in one pasted spreadsheet
+MAX_DOCUMENTS = 10          # pasted spreadsheets kept for one deck
 IMPACTS = ("High", "Medium", "Low", "Backfire")
-_LINKS = {"arrow": " -> ", "plus": " + ", "equals": " = ", "or": " or "}
+TIMEOUT_S = 12
 
-_COUNTER = r"(?:counter(?:s|ing)?|beat(?:ing)?|stop(?:ping)?|against|choke ?points?|hand ?traps? (?:for|vs))"
-_COMBO = r"(?:combos?|combo lines?|lines?|openers?)"
-_ASKING = re.compile(r"\?|\b(how|what|which|where|show|tell|give|list|explain|help|need|any)\b", re.I)
-_OWN = re.compile(r"\b(?:my|this) (?:\w+ )?(?:hand|board|combo|line|opener)\b", re.I)     # the solver's question
+_loaded: dict = {}          # path -> (modified, size, what it holds)
+
+
+def name_key(name) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name).casefold())
 
 
 def _get(url: str):
     request = urllib.request.Request(url, headers={"User-Agent": AGENT})
-    with urllib.request.urlopen(request, timeout=30) as reply:
+    with urllib.request.urlopen(request, timeout=TIMEOUT_S) as reply:
         body = reply.read(MAX_REPLY + 1)
     if len(body) > MAX_REPLY:
         raise ValueError("The reply is too large.")
@@ -46,7 +52,8 @@ def _get(url: str):
 
 def _clean(text, limit: int = 100) -> str:
     """One short printable line, unable to look like the notes' own section marks."""
-    text = " ".join(str(text or "").split())
+    # HTML tags go; "<P>" and "<Q>" are part of card names and stay.
+    text = " ".join(re.sub(r"<(?:/?(?:b|i|u|p|br|em|li|ul|ol) ?/?|[^<>\n]{3,200})>", " ", str(text or "")).split())
     return "".join(c for c in text if c.isprintable() and c != "=")[:limit].strip()
 
 
@@ -71,140 +78,230 @@ def _merge(rows) -> list:
                                       IMPACTS.index(c["impact"]) if c["impact"] else len(IMPACTS), c["card"]))
 
 
+def _votes(row) -> int:
+    return len(row.get("upvotes") or ()) - len(row.get("downvotes") or ())
+
+
+def _joined(entries) -> str:
+    """Cards as the author listed them: "A + B", "A or B"."""
+    out, link = "", ""
+    for entry in entries or ():
+        if name := _card(entry):
+            out += link + name
+            link = {"or": " or ", "arrow": " -> "}.get(entry.get("connector"), " + ")
+    return out
+
+
+def _step(step) -> list:
+    entries = [{"card": _card(e), "label": _clean(e.get("label") or str(e.get("symbol") or "")
+                .replace("set_st", "set"), 60), "link": e.get("connector") or ""}
+               for e in (step.get("entries") or ())[:8]]
+    return [e for e in entries if e["card"]]
+
+
+def _combo(combo) -> dict:
+    steps, alternatives = [], []
+    for step in (combo.get("steps") or ())[:40]:
+        if entries := _step(step):
+            steps.append(entries)
+        for branch in ((step.get("condition") or {}).get("branches") or ())[:4]:
+            if len(alternatives) < 6:
+                lines = [s for s in map(_step, (branch.get("steps") or ())[:15]) if s]
+                if lines:
+                    alternatives.append({"after": len(steps), "label": _clean(branch.get("label"), 60), "steps": lines})
+    return {"title": _clean(combo.get("title")) or "Untitled", "votes": _votes(combo),
+            "start": [n for n in map(_card, combo.get("startingCards") or ()) if n][:6],
+            "opening": _joined((combo.get("startingCards") or ())[:6]),
+            "required": _joined((combo.get("requiredCards") or ())[:8]),
+            "end": [{"card": _card(e), "label": _clean(e.get("label"), 60)}
+                    for e in (combo.get("endBoard") or ())[:10] if _card(e)],
+            "steps": steps, "alternatives": alternatives,
+            "vs": [n for n in (_clean(h.get("name")) for h in combo.get("vsHandTraps") or ()
+                               if isinstance(h, dict)) if n][:6],
+            "notes": _clean(combo.get("notes"), 400), "warning": _clean(combo.get("garnetWarning"), 200)}
+
+
 def slim(counters: list, combos: list) -> dict:
-    """The two API replies cut down to names, labels and impact."""
-    counters = [c for c in counters if not c.get("archived")]
-    out = []
-    for combo in combos:
-        if combo.get("archived"):
-            continue
-        steps = []
-        for step in combo.get("steps") or ():
-            entries = [{"card": _card(e), "label": _clean(e.get("label") or str(e.get("symbol") or "")
-                        .replace("set_st", "set"), 60), "link": e.get("connector") if e.get("connector") in _LINKS
-                        else ""} for e in step.get("entries") or ()]
-            if entries := [e for e in entries if e["card"]]:
-                steps.append(entries)
-        out.append({"title": _clean(combo.get("title")),
-                    "votes": len(combo.get("upvotes") or ()) - len(combo.get("downvotes") or ()),
-                    "start": [n for n in map(_card, combo.get("startingCards") or ()) if n],
-                    "end": [{"card": _card(e), "label": _clean(e.get("label"), 60)}
-                            for e in combo.get("endBoard") or () if _card(e)],
-                    "steps": steps})
-    out.sort(key=lambda c: -c["votes"])
+    """The two API replies cut down to names, labels, impact and short excerpts."""
+    counters = sorted((c for c in counters if not c.get("archived")), key=lambda c: -_votes(c))
+    combos = sorted((c for c in combos if not c.get("archived")), key=lambda c: -_votes(c))
+    why = [t for t in (_clean(c.get("chokepointExplanation"), 500) for c in counters) if t]
     return {"counters": _merge((_card(e), _clean(e.get("label"), 60), e.get("impact"))
-                               for c in counters for e in c.get("counterCards") or ()),
+                               for c in counters for e in c.get("counterCards") or ())[:30],
             "chokepoints": _merge((_card(e), _clean(e.get("label"), 60), None)
-                                  for c in counters for e in c.get("chokepoints") or ()),
-            "combos": out}
+                                  for c in counters for e in c.get("chokepoints") or ())[:30],
+            "why": why[:3],
+            "combos": [_combo(c) for c in combos[:12]]}
 
 
-def _file(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-") + ".json"
+def _sheets(rows: list) -> list:
+    """The site's spreadsheets: who, when and what the tabs are called. Their contents are not kept."""
+    out = []
+    for row in rows[:5]:
+        tabs = [{"name": _clean(t.get("name"), 60),
+                 "sections": [s for s in (_clean(x.get("title"), 60) for x in (t.get("sections") or ())[:8]) if s]}
+                for t in (row.get("tabs") or ())[:12]]
+        out.append({"author": _clean((row.get("author") or {}).get("username"), 40),
+                    "updated": _clean(row.get("updatedAt") or row.get("createdAt"), 10),
+                    "tabs": [t for t in tabs if t["name"]]})
+    return out
 
 
-def fetch(name, get=None) -> dict:
-    """Download and keep the guide of the deck type with this name, or ValueError."""
-    get = get or _get
-    name = _clean(name)
-    if not name_key(name):
-        raise ValueError("Enter a deck type, such as Maliss.")
+# ---- files ----
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-")
+
+
+def _path(name: str, kind: str = "") -> Path:
+    return Path(DIR) / f"{_slug(name)}{kind}.json"
+
+
+def _read(path: Path):
+    """What a file holds, read again only when it changed. Shared: don't change what it returns."""
     try:
-        types = get(f"{API}/deck-types?limit=0&fields=name")
-        match = next((t for t in types if name_key(t.get("name", "")) == name_key(name)), None)
-        if not match:
-            raise ValueError(f"masterduelmeta.com has no deck type called {name}.")
-        deck = urllib.parse.quote(str(match["_id"]), safe="")
-        guide = slim(get(f"{API}/counters?deckType={deck}&archived[$ne]=true&limit=0"),
-                     get(f"{API}/combos?deckType={deck}&limit=0"))
-    except ValueError:
-        raise
-    except Exception as error:              # the network, or a reply in a shape we don't know
-        raise ValueError(f"The guide could not be fetched ({type(error).__name__}).") from error
-    if not any(guide.values()):
-        raise ValueError(f"There are no counters or combos for {name}.")
-    guide = {"name": _clean(match["name"]), "retrieved": date.today().isoformat(), "source": SOURCE, **guide}
-    path = Path(DIR) / _file(guide["name"])
+        st = os.stat(path)
+        seen = _loaded.get(str(path))
+        if seen and seen[:2] == (st.st_mtime_ns, st.st_size):
+            return seen[2]
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if len(_loaded) > 8:
+        _loaded.clear()
+    _loaded[str(path)] = (st.st_mtime_ns, st.st_size, data)
+    return data
+
+
+def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(guide), encoding="utf-8")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
     os.replace(tmp, path)
-    return guide
+
+
+def _guide_files() -> list:
+    return [p for p in Path(DIR).glob("*.json") if not p.name.startswith("_") and not p.name.endswith(".sheets.json")]
+
+
+def types(get=None, refresh: bool = False) -> list:
+    """[{_id, name}] of the site's deck types. Downloaded only when a `get` is given and nothing is saved yet
+    (or a refresh is asked for); otherwise the saved list, or []."""
+    path = Path(DIR) / "_types.json"
+    listed = _read(path) or []
+    if get is None or (listed and not refresh):
+        return listed
+    try:
+        rows = get(f"{API}/deck-types?limit=0&fields=name")
+        fresh = [{"_id": str(t["_id"]), "name": _clean(t["name"])} for t in rows if t.get("name") and t.get("_id")]
+    except Exception as error:
+        if listed:
+            return listed
+        raise ValueError(f"masterduelmeta.com could not be reached ({type(error).__name__}).") from error
+    if fresh:
+        _write(path, fresh)
+    return fresh or listed
+
+
+def names() -> list:
+    """Every deck name known on this PC: the saved list, or else the saved guides."""
+    listed = _read(Path(DIR) / "_types.json")
+    if not listed:
+        return [g["name"] for g in saved()]
+    cached = _loaded.get("names")
+    if not cached or cached[0] is not listed:           # one list per file read, so it can be indexed once
+        cached = _loaded["names"] = (listed, [t["name"] for t in listed])
+    return cached[1]
+
+
+def load(name: str):
+    """The saved guide of this deck type, or None. No network."""
+    guide = _read(_path(name)) if _slug(name) else None
+    return guide if isinstance(guide, dict) and name_key(guide.get("name")) == name_key(name) else None
 
 
 def saved() -> list:
     """Every guide on this PC."""
-    out = []
-    for path in sorted(Path(DIR).glob("*.json")):
-        try:
-            guide = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(guide, dict) and guide.get("name"):
-            out.append(guide)
-    return out
+    out = [_read(path) for path in sorted(_guide_files())]
+    return [g for g in out if isinstance(g, dict) and g.get("name")]
 
 
-def question(query: str):
-    """(guide, "counter" or "combo") when they ask about the counters or combos of a saved deck type, else None."""
-    if not query or _OWN.search(query):
-        return None
-    for guide in sorted(saved(), key=lambda g: -len(g["name"])):
-        name = rf"(?<!\w){re.escape(guide['name'])}(?!\w)"
-        if not re.search(name, query, re.I):
-            continue
-        kind = ("counter" if re.search(rf"\b{_COUNTER}\b", query, re.I)
-                else "combo" if re.search(rf"\b{_COMBO}\b", query, re.I) else None)
-        short = rf"\W*(?:{name} (?:{_COMBO}|counters?|choke ?points?)|counters? (?:to |for )?{name})\W*"
-        if kind and (_ASKING.search(query) or re.fullmatch(short, query, re.I)):
-            return guide, kind
-    return None
+def age_days(guide: dict) -> int:
+    try:
+        return max((date.today() - date.fromisoformat(str(guide["retrieved"])[:10])).days, 0)
+    except (KeyError, ValueError):
+        return 0
 
 
-def _named(entry: dict) -> str:
-    return entry["card"] + (f" ({entry['label']})" if entry.get("label") else "")
+def age(guide: dict) -> str:
+    days = age_days(guide)
+    return "fetched today" if not days else f"fetched {days} day{'s' * (days != 1)} ago"
 
 
-def _line(combo: dict) -> str:
-    return "; ".join("".join(_named(e) + (_LINKS.get(e["link"], ", ") if i + 1 < len(step) else "")
-                             for i, e in enumerate(step))
-                     for step in combo["steps"])
+def fetch(name, get=None) -> dict:
+    """Download and keep the guide of one deck type, or ValueError. An old copy stays if this fails."""
+    get = get or _get
+    name = _clean(name)
+    if not name_key(name):
+        raise ValueError("Enter a deck type, such as Maliss.")
+
+    def find(listed):
+        return next((t for t in listed if name_key(t["name"]) == name_key(name)), None)
+
+    match = find(types(get)) or find(types(get, refresh=True))      # or a deck added since the list was saved
+    if not match:
+        raise ValueError(f"masterduelmeta.com has no deck type called {name}.")
+    deck = urllib.parse.quote(match["_id"], safe="")
+    old = load(match["name"])
+    try:
+        counters = get(f"{API}/counters?deckType={deck}&archived[$ne]=true&limit=0")
+        combos = get(f"{API}/combos?deckType={deck}&limit=0")
+        if not isinstance(counters, list) or not isinstance(combos, list):
+            raise TypeError("unexpected reply")
+        guide = slim(counters, combos)
+    except Exception as error:              # the network, or a reply in a shape we don't know
+        raise ValueError(f"The guide could not be fetched ({type(error).__name__}).") from error
+    try:
+        sheets = _sheets(get(f"{API}/spreadsheets?deckType={deck}&sort=-createdAt"))
+    except Exception:                       # the combos and counters are worth keeping without it
+        sheets = (old or {}).get("sheets", [])
+    had = old and (old.get("combos") or old.get("counters"))
+    if had and not (guide["combos"] or guide["counters"] or guide["chokepoints"]):
+        raise ValueError(f"The site sent nothing for {match['name']}; the saved copy was kept.")
+    guide = {"name": match["name"], "retrieved": datetime.now().isoformat(timespec="minutes"), "source": SOURCE,
+             "link": LINK, **guide, "sheets": sheets}
+    _write(_path(guide["name"]), guide)
+    for path in sorted(_guide_files(), key=lambda p: p.stat().st_mtime, reverse=True)[MAX_DECKS:]:
+        path.unlink(missing_ok=True)
+    return guide
 
 
-def _start(combo: dict) -> str:
-    return "starts with " + (" + ".join(combo["start"]) or "unstated")
+def remove(name: str) -> None:
+    if _slug(name):
+        _path(name).unlink(missing_ok=True)
 
 
-def facts(guide: dict,kind: str, query: str = "") -> str:
-    """The guide's answer to that question, short enough for one turn's notes."""
-    out = [f"From {guide['source']}, deck type {guide['name']}, fetched {guide['retrieved']}."]
-    if kind == "counter":
-        if guide["chokepoints"]:
-            out.append("Chokepoints (where to interrupt them): "
-                       + "; ".join(map(_named, guide["chokepoints"][:6])) + ".")
-        if guide["counters"]:
-            out.append("Counter cards, with the impact players gave: " + "; ".join(
-                f"{c['card']} ({', '.join(x for x in (c['impact'], c['label']) if x) or 'no rating'})"
-                for c in guide["counters"][:10]) + ".")
-        if len(out) == 1:
-            out.append("It has no counters for this deck. Say so.")
-    elif not guide["combos"]:
-        out.append("It has no combos for this deck. Say so.")
-    else:
-        asked = name_key(query)
-        combos = sorted(guide["combos"], key=lambda c: not any(
-            name_key(n) and name_key(n) in asked for n in c["start"]))        # a starter they named first
-        first = combos[0]
-        end = [e if len(e["label"]) <= 20 else {**e, "label": ""} for e in first["end"]]   # long ones are notes
-        out.append(f"Combo \"{first['title']}\": {_start(first)}; "
-                   f"ends on {', '.join(map(_named, end)) or 'unstated'}.")
-        if first["steps"]:
-            line = _line(first)
-            cut = line if len(line) <= 1500 else line[:1500].rsplit(";", 1)[0] + "; and more on the site"
-            out.append(f"Its steps (side branches left out): {cut}")
-        if combos[1:]:
-            out.append("Other combos: " + "; ".join(f"\"{c['title']}\" ({_start(c)})" for c in combos[1:6]) + ".")
-    return "\n".join(out)[:2800]
+# ---- spreadsheets you paste ----
+def imports(name: str) -> list:
+    """[{document, date, rows}] you pasted for this deck."""
+    held = _read(_path(name, ".sheets")) if _slug(name) else None
+    return held.get("documents", []) if isinstance(held, dict) else []
+
+
+def import_sheet(deck: str, document: str, text: str) -> dict:
+    """Keep the rows of a spreadsheet you pasted (CSV, tabs or lines) with its deck, name and date."""
+    deck, document = _clean(deck), _clean(document, 80) or "Spreadsheet"
+    if not _slug(deck):
+        raise ValueError("Choose a deck first.")
+    if not isinstance(text, str) or not text.strip() or len(text) > MAX_SHEET:
+        raise ValueError(f"Paste up to {MAX_SHEET:,} characters of text or CSV.")
+    rows = []
+    for row in csv.reader(io.StringIO(text), delimiter="\t" if "\t" in text else ","):
+        if line := _clean(" | ".join(c.strip() for c in row if c.strip()), 300):
+            rows.append(line)
+    entry = {"document": document, "date": date.today().isoformat(), "rows": rows[:200]}
+    kept = [d for d in imports(deck) if d["document"] != document]
+    _write(_path(deck, ".sheets"), {"deck": deck, "documents": [entry, *kept][:MAX_DOCUMENTS]})
+    return entry
 
 
 if __name__ == "__main__":

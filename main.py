@@ -108,13 +108,6 @@ def stop_tunnel():
 def stop_games():
     """Stop background game agents (bot.js, minecraft_bot.py). The
     autoplay flag is left as is, so they restart on the next boot."""
-    # Do not import the duel engine just to shut down an unused feature.
-    duel = sys.modules.get("modules.master_duel_app")
-    if duel is not None:
-        try:
-            duel.shutdown()
-        except Exception as e:
-            print(f"MASTER DUEL: shutdown failed: {e}")
     if _global_games is not None:
         try:
             _global_games.shutdown()

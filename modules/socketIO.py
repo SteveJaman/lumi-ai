@@ -886,7 +886,7 @@ class SocketIOServer:
         from modules import codex_chat, coding, desk_sync, optional_apps
         optional_apps.register(r, self)         # /api/apps (host-only switches for Steam, Minecraft, karaoke...)
         from modules import master_duel_app
-        master_duel_app.register(r, self)       # /api/masterduel (host only: replay and practice review)
+        master_duel_app.register(r, self)       # /api/masterduel (host only: combos and counters)
         coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)
         desk_sync.register(r, self)             # /api/sync/* (host-only: live Claude and Codex conversations)
         codex_chat.register(r, self)            # /api/codex_chat* (host-only Codex page, your ChatGPT plan)

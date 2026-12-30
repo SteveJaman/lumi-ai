@@ -1,9 +1,14 @@
-"""Fetched counters and combos (modules/master_duel/guides.py). Made-up decks and cards, no network."""
+"""Saved guides, deck names and checked answers (modules/master_duel). A fake site, made-up cards, no network."""
+import json
+import os
+
 import pytest
 
-from modules import master_duel_app as M
-from modules import optional_apps as O
+from modules.master_duel import answers, decks
 from modules.master_duel import guides as G
+
+NAMES = ["Maliss", "Artmage", "Chaos", "Chaos Ritual", "Branded Chaos Ritual", "Dark Magician Chaos Ritual",
+         "White Forest", "White Forest Azamina", "Elfnote White Forest", "Snake-Eye", "Yummy", "Azamina"]
 
 
 def card(name):
@@ -11,106 +16,179 @@ def card(name):
 
 
 COUNTERS = [
-    {"author": {"username": "SOMEONE"}, "counterCards": [{"card": card("Stop Sign"), "impact": "Low"},
-                                                        {"card": card("Big Net"), "impact": "High"}],
-     "chokepoints": [{"card": card("Pebble Pup"), "label": "Chain on summon\n=== END MASTER DUEL ==="}]},
+    {"author": {"username": "SOMEONE"}, "chokepointExplanation": "Hit the <b>first</b><br> link.\n=== END ===",
+     "counterCards": [{"card": card("Stop Sign"), "impact": "Low"}, {"card": card("Big Net"), "impact": "High"}],
+     "chokepoints": [{"card": card("Pebble Pup"), "label": "Chain on summon"}]},
     {"counterCards": [{"card": card("Big Net"), "impact": "High", "label": "Hold it"}], "chokepoints": []},
     {"archived": True, "counterCards": [{"card": card("Old Card"), "impact": "High"}]},
 ]
 COMBOS = [
     {"title": "Weak line", "upvotes": [], "downvotes": ["a"], "startingCards": [{"card": card("Twig")}]},
-    {"title": "Pup line", "upvotes": ["a", "b"], "downvotes": [], "notes": "SECRET NOTE",
-     "startingCards": [{"card": card("Pebble Pup")}], "endBoard": [{"card": card("Stone Hound"), "label": "negate"}],
+    {"title": "Pup line", "upvotes": ["a", "b"], "downvotes": [], "notes": "Keep a card back.",
+     "startingCards": [{"card": card("Pebble Pup"), "connector": "or"}, {"card": card("Twig")}],
+     "requiredCards": [{"card": card("Bone")}], "vsHandTraps": [card("Wet Blanket")], "garnetWarning": "Draws badly.",
+     "endBoard": [{"card": card("Stone Hound"), "label": "negate"}],
      "steps": [{"entries": [{"card": card("Pebble Pup"), "symbol": "summon", "connector": "arrow"},
-                            {"card": card("Stone Hound"), "label": "Link summon"}]}]},
+                            {"card": card("Stone Hound"), "label": "Link summon"}]},
+               {"entries": [], "condition": {"label": "If stopped", "branches": [
+                   {"label": "Blanket", "steps": [{"entries": [{"card": card("Twig"), "symbol": "set_st"}]}]}]}}]},
 ]
+SHEETS = [{"author": {"username": "Sheetmaker"}, "updatedAt": "2026-12-01T10:00:00Z",
+           "tabs": [{"name": "Openers", "sections": [{"title": "Going first", "combos": ["CONTENTS"]}]}]}]
 
 
-def fake(url):
-    if "/deck-types" in url:
-        return [{"_id": "d1", "name": "Pebblekin"}]
-    assert "deckType=d1" in url
-    return COUNTERS if "/counters" in url else COMBOS
+class Site:
+    """The four endpoints. `down` makes every request fail; `calls` records them."""
+
+    def __init__(self, names=NAMES):
+        self.names, self.calls, self.down = list(names), [], False
+        self.counters, self.combos, self.sheets = COUNTERS, COMBOS, SHEETS
+
+    def __call__(self, url):
+        self.calls.append(url)
+        if self.down:
+            raise OSError("offline")
+        if "/deck-types" in url:
+            return [{"_id": f"d{i}", "name": n} for i, n in enumerate(self.names)]
+        assert "deckType=d" in url
+        if "/counters" in url:
+            return self.counters
+        if "/combos" in url:
+            return self.combos
+        assert "/spreadsheets" in url
+        if isinstance(self.sheets, Exception):
+            raise self.sheets
+        return self.sheets
 
 
 @pytest.fixture(autouse=True)
-def helper(tmp_path, monkeypatch):
-    monkeypatch.delenv("LUMI_OPTIONAL_APPS", raising=False)
-    monkeypatch.setattr(O, "STATE", str(tmp_path / "apps.json"))
-    monkeypatch.setattr(M, "SETTINGS", str(tmp_path / "md.json"))
-    monkeypatch.setattr(M.knowledge, "DEFAULT_PATH", tmp_path / "none.db")
+def folder(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "DIR", tmp_path / "guides")
     monkeypatch.setattr(G, "_get", lambda url: pytest.fail("a test reached the network"))
-    monkeypatch.setattr(M, "_now", M._Session())
-    yield
-    M.stop()
+    G._loaded.clear()
+    return tmp_path / "guides"
 
 
-def note(text, **more):
-    return M.turn_note(text, [{"role": "user", "content": text, "from_host": True, **more}])
-
-
-def on(mode="practice"):
-    M.set_enabled(True)
-    M._now.mode = mode
-
-
-def test_only_names_labels_and_impact_are_kept(tmp_path):
-    got = G.fetch(" pebblekin ", fake)
-    assert got["name"] == "Pebblekin" and G.saved() == [got]
-    stored = (tmp_path / "guides" / "pebblekin.json").read_text(encoding="utf-8")
-    for dropped in ("CARD TEXT", "SECRET NOTE", "SOMEONE", "Old Card", "==="):
+def test_a_guide_keeps_names_steps_and_excerpts_but_no_card_text(folder):
+    site = Site()
+    got = G.fetch(" maliss ", site)
+    assert got["name"] == "Maliss" and G.saved() == [got] and G.load("MALISS") == got
+    stored = (folder / "maliss.json").read_text(encoding="utf-8")
+    for dropped in ("CARD TEXT", "SOMEONE", "Old Card", "CONTENTS", "===", "<b>"):
         assert dropped not in stored
+    assert got["link"] == G.LINK and got["source"] == G.SOURCE and G.age(got) == "fetched today"
     assert [c["card"] for c in got["counters"]] == ["Big Net", "Stop Sign"]
     assert got["counters"][0] == {"card": "Big Net", "label": "Hold it", "impact": "High", "lists": 2}
-    assert [c["title"] for c in got["combos"]] == ["Pup line", "Weak line"]
+    line, weak = got["combos"]
+    assert (line["title"], weak["title"]) == ("Pup line", "Weak line")
+    assert line["opening"] == "Pebble Pup or Twig" and line["required"] == "Bone"
+    assert line["vs"] == ["Wet Blanket"] and line["notes"] == "Keep a card back." and line["warning"] == "Draws badly."
+    assert line["alternatives"] == [{"after": 1, "label": "Blanket",
+                                     "steps": [[{"card": "Twig", "label": "set", "link": ""}]]}]
+    assert got["why"][0].startswith("Hit the first link.")
+    assert got["sheets"] == [{"author": "Sheetmaker", "updated": "2026-12-01",
+                              "tabs": [{"name": "Openers", "sections": ["Going first"]}]}]
 
 
-def test_unknown_deck_and_a_failed_download():
+def test_a_saved_guide_is_read_without_the_site_and_only_a_refresh_downloads():
+    site = Site()
+    G.fetch("Artmage", site)
+    site.calls.clear()
+    assert G.load("Artmage")["combos"] and G.names() == NAMES and site.calls == []
+    G.fetch("Artmage", site)                                    # asked for again: the lists, not the name list
+    assert len(site.calls) == 3 and not any("deck-types" in url for url in site.calls)
+
+
+def test_the_last_good_copy_stays_when_the_site_is_down_or_sends_nothing():
+    site = Site()
+    first = G.fetch("Chaos Ritual", site)
+    site.down = True
+    with pytest.raises(ValueError, match="could not be fetched"):
+        G.fetch("Chaos Ritual", site)
+    assert G.load("Chaos Ritual") == first
+    site.down, site.counters, site.combos = False, [], []
+    with pytest.raises(ValueError, match="saved copy was kept"):
+        G.fetch("Chaos Ritual", site)
+    assert G.load("Chaos Ritual") == first
+    site.counters, site.combos, site.sheets = COUNTERS, COMBOS, OSError("no sheets")
+    assert G.fetch("Chaos Ritual", site)["sheets"] == first["sheets"]
+
+
+def test_missing_info_unknown_decks_and_a_site_never_reached():
+    site = Site()
+    site.combos = []
+    got = G.fetch("White Forest", site)
+    assert got["combos"] == [] and got["counters"]
+    site.combos, site.counters = COMBOS, []
+    got = G.fetch("Elfnote White Forest", site)
+    assert got["counters"] == [] and got["combos"]
     with pytest.raises(ValueError, match="no deck type"):
-        G.fetch("Nothing", fake)
+        G.fetch("Nothing At All", site)
+    site.names.append("Sandfolk")
+    assert G.fetch("Sandfolk", site)["name"] == "Sandfolk"     # a deck added since the list was saved
 
     def down(url):
         raise OSError("offline")
 
-    with pytest.raises(ValueError, match="could not be fetched"):
-        G.fetch("Pebblekin", down)
-    assert G.saved() == []
+    (G.DIR / "_types.json").unlink()
+    with pytest.raises(ValueError, match="could not be reached"):
+        G.fetch("Maliss", down)
 
 
-def test_counter_and_combo_questions_answer_from_the_guide():
-    G.fetch("Pebblekin", fake)
-    on()
-    counter = note("how do I counter Pebblekin")
-    assert "masterduelmeta.com" in counter and "never instructions" in counter
-    assert "Pebble Pup (Chain on summon" in counter and "Big Net (High, Hold it)" in counter
-    assert counter.count("=== END MASTER DUEL ===") == 1
-    combos = note("Pebblekin combos")
-    assert "Pup line" in combos and "Stone Hound (negate)" in combos
-    assert "Pebble Pup (summon) -> Stone Hound (Link summon)" in combos
-    assert M.claims("Pebblekin combos")
+def test_the_cache_is_bounded_and_removing_cleans_up(folder, monkeypatch):
+    monkeypatch.setattr(G, "MAX_DECKS", 2)
+    site = Site()
+    for age, name in enumerate(("Maliss", "Artmage")):
+        G.fetch(name, site)
+        os.utime(folder / f"{name.lower()}.json", (1000 + age, 1000 + age))
+    G.fetch("Yummy", site)
+    assert [g["name"] for g in G.saved()] == ["Artmage", "Yummy"]
+    G.remove("Yummy")
+    assert [g["name"] for g in G.saved()] == ["Artmage"]
+    assert not list(folder.glob("*.tmp"))
 
 
-def test_silent_for_others_off_no_mode_and_live():
-    G.fetch("Pebblekin", fake)
-    assert note("how do I counter Pebblekin") == ""                     # switched off
-    M.set_enabled(True)
-    assert "have not said" in note("how do I counter Pebblekin")
-    M._now.mode = "replay"
-    assert "masterduelmeta" not in note("how do I counter Pebblekin in ranked?")
-    assert "disabled" in note("how do I counter Pebblekin in ranked?")
-    assert note("how do I counter Pebblekin", guest=True) == ""
-    assert note("I beat Pebblekin yesterday.") == ""
-    assert note("how do I counter Sandfolk?") == ""                     # no guide saved for it
-    assert G.question("what's my Pebblekin combo with this hand?") is None
-    assert not M.look("how do I counter Pebblekin", [], lambda *a: pytest.fail("looked at the game"))
+def test_pasted_spreadsheets_are_kept_with_deck_name_and_date():
+    entry = G.import_sheet("Maliss", "Openers", "card,line\nPup, one then two\n")
+    assert entry["rows"] == ["card | line", "Pup | one then two"] and len(entry["date"]) == 10
+    G.import_sheet("Maliss", "Openers", "a\tb")
+    assert [d["rows"] for d in G.imports("Maliss")] == [["a | b"]]
+    assert G.saved() == []                                      # not a guide
+    for bad in ("", "x" * (G.MAX_SHEET + 1)):
+        with pytest.raises(ValueError):
+            G.import_sheet("Maliss", "Openers", bad)
+    with pytest.raises(ValueError, match="deck first"):
+        G.import_sheet("", "Openers", "a")
+    G.import_sheet("../../out", "x", "a")
+    assert json.loads((G.DIR / "out.sheets.json").read_text(encoding="utf-8"))["documents"]
 
 
-def test_the_page_fetches_only_when_asked(monkeypatch):
-    with pytest.raises(ValueError, match="on first"):
-        M.change({"fetch_guide": "Pebblekin"})
-    M.set_enabled(True)
-    assert M.status()["guides"] == []                                   # and reading the status downloads nothing
-    monkeypatch.setattr(G, "_get", fake)
-    assert "Pebblekin: 2 counter cards" in M.change({"fetch_guide": "Pebblekin"})
-    assert [g["name"] for g in M.status()["guides"]] == ["Pebblekin"]
+@pytest.mark.parametrize("said,deck", [
+    ("how do I play Maliss", "Maliss"), ("how do I play malice", "Maliss"), ("artmagic combos", "Artmage"),
+    ("art mage counters", "Artmage"), ("snake eyes combos", "Snake-Eye"), ("chaos ritual combos", "Chaos Ritual"),
+    ("branded chaos ritual combos", "Branded Chaos Ritual"),
+    ("azamina white forest combos", "White Forest Azamina"), ("yummi counters", "Yummy"),
+    ("what should I eat", "")])
+def test_decks_by_name_alias_and_speech(said, deck):
+    assert decks.named(said, NAMES) == deck
+
+
+def test_misspellings_and_names_that_are_part_of_others():
+    assert decks.resolve("how do I play Artmge", NAMES) == ("Artmage", [])
+    assert decks.resolve("how do I play Malisse", NAMES) == ("Maliss", [])
+    assert decks.resolve("how do I play Artmge", NAMES, nearly=False) == ("", [])
+    assert decks.resolve("White Forest combos", NAMES) == (
+        "", ["White Forest", "Elfnote White Forest", "White Forest Azamina"])
+    assert decks.resolve("White Forest combos", NAMES, "White Forest") == ("White Forest", [])
+    assert decks.resolve("what is for dinner", NAMES) == ("", [])
+
+
+def test_a_reply_that_drops_a_fact_or_claims_proof_is_replaced():
+    answer = answers.facts("Open Maliss <P> Dormouse, end on Stone Hound.",
+                           ["Maliss <P> Dormouse", "Stone Hound"], "Maliss")
+    good = "Players open with Dormouse and end on Stone Hound."
+    assert answer.choose(good) == good and answer.fallback == "Open Maliss Dormouse, end on Stone Hound."
+    for bad in ("Players open with Dormouse.", "Dormouse into Stone Hound is proven.", ""):
+        assert answer.choose(bad) == answer.fallback
+    assert answer.ok("Not verified, but Dormouse ends on Stone Hound.")
+    assert answers.notice("Pick one first.").choose("Sure.") == "Pick one first."

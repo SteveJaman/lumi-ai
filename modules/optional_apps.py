@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import threading
 import time
 from typing import Any, Callable, Dict, NamedTuple, Tuple
@@ -67,7 +66,7 @@ APPS: Tuple[App, ...] = (
         lambda: bool(os.getenv("HOLODEX_API_KEY"))),
     App("music", "Music making", "FL Studio, singing voices, and songs she writes or listens to.", _music,
         ("fl_studio_tools", "vocaloid_tools", "song_composer", "song_analyzer", "song_generator")),
-    App("master_duel", "Master Duel helper", "Looks over your Yu-Gi-Oh! replays and practice duels when you ask. It never touches the game.",
+    App("master_duel", "Master Duel helper", "Community combos and counters for Yu-Gi-Oh! decks, when you ask. It never touches the game.",
         lambda: False),                     # always your own choice (modules/master_duel_app.py)
 )
 _BY_TOOL = {m: a.id for a in APPS for m in a.tool_modules}
@@ -121,10 +120,6 @@ def set_on(app_id: str, on: bool) -> Dict[str, bool]:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
         os.replace(tmp, STATE)
-    if app_id == "master_duel" and not on:
-        duel = sys.modules.get("modules.master_duel_app")
-        if duel is not None:
-            duel.stop()
     return on_all()
 
 
