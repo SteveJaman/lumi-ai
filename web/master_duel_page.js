@@ -123,9 +123,6 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
 
 /* The helper's place on the Activities page: what it is, whether it's on, and a way in. */
 export async function mountDuelEntry(root, { api }) {
-  const fan = el('div', 'fs-fan');
-  fan.setAttribute('aria-hidden', 'true');
-  fan.append(el('i'), el('i'), el('i'));
   const state = el('p', 'fs-state', 'Checking…');
   const words = el('div', 'fs-words');
   words.append(el('h2', '', 'Future Sight'),
@@ -133,7 +130,8 @@ export async function mountDuelEntry(root, { api }) {
     state);
   const open = el('a', 'btn btn-primary', 'Open Future Sight');
   open.href = '#/masterduel';
-  root.append(fan, words, open);
+  words.append(open);
+  root.append(words);
   try {
     const st = await api('/api/masterduel');
     const watching = { replay: 'looking at a replay', practice: 'in a practice duel' }[st.mode] || 'not watching';

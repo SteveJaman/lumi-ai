@@ -1443,23 +1443,22 @@ html[data-theme="dark"] .msg.user .msg-avatar {
 .gr-host.at-table > :not(.gr) { display: none !important; }
 .gr-host.has-room:not(.at-shelf) > .fs-entry { display: none !important; }
 
-/* Future Sight, the Master Duel helper, on Activities: three face-down cards, the next one lit */
+/* Future Sight, the Master Duel helper, on Activities. The banner is a night picture, so the
+   panel keeps its own dark colours in every theme. */
 .fs-entry:empty { display: none; }
-.fs-entry { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 18px 22px;
-  border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 18px; flex: none;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%); }
-.fs-fan { position: relative; width: 92px; height: 70px; flex: none; }
-.fs-fan i { position: absolute; left: 24px; top: 4px; width: 42px; height: 60px; border-radius: 6px;
-  border: 1px solid var(--border); transform-origin: 50% 115%;
-  background: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--accent) 16%, transparent) 5px 6px), var(--bg-elev); }
-.fs-fan i:nth-child(1) { transform: rotate(-22deg); }
-.fs-fan i:nth-child(2) { transform: rotate(-2deg); }
-.fs-fan i:nth-child(3) { transform: rotate(18deg); border-color: var(--accent);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
-.fs-words { flex: 1 1 260px; min-width: 0; }
-.fs-words h2 { margin: 0 0 4px; font-size: 1.15rem; }
-.fs-words p { margin: 0; color: var(--text-dim); max-width: 62ch; }
-.fs-words .fs-state { margin-top: 8px; color: var(--text); }
+.fs-entry { display: flex; align-items: center; min-height: 230px; padding: 22px 26px; flex: none;
+  border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 18px;
+  background: url("art/future-sight/banner.webp") right center / auto 100% no-repeat, #0a1023;
+  color: #eef4ff; }
+.fs-words { max-width: min(52%, 46ch); }
+.fs-words h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.fs-words p { margin: 0; color: #aab6d3; }
+.fs-words .fs-state { margin: 10px 0 14px; color: #eef4ff; }
+@media (max-width: 720px) {
+  .fs-entry { align-items: flex-end; min-height: 320px; padding: 18px;
+    background: url("art/future-sight/banner.webp") center top / auto 170px no-repeat, #0a1023; }
+  .fs-words { max-width: none; }
+}
 .game-card { margin-bottom: var(--s-5); }
 .game-sub { font-size: var(--fs-sm); color: var(--text-dim); margin-top: 2px; }
 .game-model-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; }
