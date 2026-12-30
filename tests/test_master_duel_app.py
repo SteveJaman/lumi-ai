@@ -252,8 +252,8 @@ def test_teaching_the_zones(monkeypatch):
     with pytest.raises(ValueError, match="still moving"):       # not looked at yet
         M.change({"teach": "monster:0:0"})
     table.look()
-    assert len(M.status()["field"]) == 20 and zone("monster:0:0")["shows"] == "unknown"
-    assert "20 empty zones" in M.change({"teach": "all"})
+    assert len(M.status()["field"]) == 22 and zone("monster:0:0")["shows"] == "unknown"
+    assert "22 empty zones" in M.change({"teach": "all"})
     assert {z["shows"] for z in M.status()["field"]} == {"empty"}
 
     table.paint("monster:0:0", 1)
@@ -279,6 +279,68 @@ def test_teaching_the_zones(monkeypatch):
     table.look()
     assert zone("monster:0:0")["shows"] == "unknown"
     assert not M._now.reconciler.state.at("monster", 0)
+
+
+def test_an_extra_monster_zone_is_read_and_the_lesson_says_whose(monkeypatch):
+    ready()
+    table = Table(monkeypatch)
+    table.look()
+    M.change({"teach": "all"})
+    assert zone("emz:x:0") == {"zone": "emz:x:0", "name": "the left Extra Monster Zone", "shows": "empty", "card": ""}
+
+    table.paint("emz:x:0", 1)
+    table.look()
+    assert zone("emz:x:0")["shows"] == "changed"
+    M.change({"teach": "emz:x:0", "card": "Maliss <Q> Red Ransom"})
+    table.paint("emz:x:1", 2)
+    table.look()
+    M.change({"teach": "emz:x:1", "card": "Maliss <P> Dormouse", "theirs": True})
+    assert zone("emz:x:1")["card"] == "Maliss Dormouse (theirs)"
+    state = M._now.reconciler.state
+    assert [(c.player, c.slot) for c in state.at("emz", 0)] == [(0, 0)]
+    assert [(c.player, c.slot) for c in state.at("emz", 1)] == [(1, 1)]
+    assert not [c for c in M._board().at("extra") if c.card_id == state.at("emz", 0)[0].card_id]
+
+    table.paint("emz:x:1")                          # gone, and back: the owner is known by its art
+    table.look()
+    assert zone("emz:x:1")["shows"] == "empty" and not state.at("emz", 1)
+    table.paint("emz:x:1", 2)
+    table.look()
+    assert [c.slot for c in state.at("emz", 1)] == [1] and len(state.at("emz", 0)) == 1
+    M.change({"unteach": "emz:x:1"})
+    assert zone("emz:x:1")["shows"] == "unknown" and not state.at("emz", 1)
+    for bad in ({"teach": "monster:0:0", "card": "Maliss <P> Dormouse", "theirs": True},
+                {"teach": "emz:x:0", "theirs": True}):
+        with pytest.raises(ValueError, match="theirs"):
+            M.change(bad)
+
+
+def test_graveyard_and_banished_are_what_you_note():
+    ready()
+    M.set_hand("")
+    before = len(M._board().at("deck"))
+    assert "Graveyard noted: 1 card." == M.change({"gy": "Maliss <P> Dormouse"})
+    board = M._board()
+    assert len(board.at("gy")) == 1 and len(board.at("deck")) == before - 1
+    assert M.status()["gy"] == ["Maliss Dormouse"] and M.status()["banished"] == []
+    text = note("what's my line?")
+    assert "only what they noted" in text and "your field and the graveyard were not read" not in text
+
+    with pytest.raises(ValueError, match="detail panel"):
+        M.change({"note_panel": "banished"})
+    M._now.inspected = (board.at("gy")[0].card_id, 1.0)
+    assert "to banished" in M.change({"note_panel": "banished"})
+    assert len(M._board().at("banished")) == 1 and len(M._board().at("deck")) == before - 2
+    with pytest.raises(ValueError, match="Unknown card"):
+        M.change({"gy": "No Such Card"})
+    with pytest.raises(ValueError, match="Graveyard or banished"):
+        M.change({"note_panel": "hand"})
+
+    M.change({"reset": True})
+    assert M.status()["gy"] == [] and M.status()["banished"] == []
+    M.change({"gy": "Maliss <P> Dormouse"})
+    M.set_mode("")
+    assert M._now.piles == {"gy": [], "banished": []}
 
 
 def test_teaching_refuses_what_it_cannot_learn(monkeypatch):

@@ -153,25 +153,38 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const names = el('datalist');
   names.id = 'fs-deck-names';
   shown.setAttribute('list', names.id);
-  const teachCard = button('Teach card', () => ({ teach: chosen, card: shown.value }));
+  const theirs = input('checkbox', 'Their card (Extra Monster Zone)');
+  const teachCard = button('Teach card', () => ({ teach: chosen, card: shown.value,
+    theirs: theirs.checked && chosen.startsWith('emz:') }));
   const teaching = [teachCard, button('Mark empty', () => ({ teach: chosen })),
     button('Forget zone', () => ({ unteach: chosen })),
     button('Teach empty field', () => ({ teach: 'all' }))];
   shown.addEventListener('input', controls);
   shown.addEventListener('keydown', e => { if (e.key === 'Enter' && !teachCard.disabled) teachCard.click(); });
+  function zone(id, cls) {
+    const b = el('button', cls, '?');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      chosen = id;
+      mark();
+      controls();
+      if (!shown.disabled) shown.focus();
+    });
+    zones.set(id, b);
+    board.append(b);
+  }
   // Opponent zones run in reverse, as drawn in the Steam client.
   for (const [kind, player] of [['spell', 1], ['monster', 1], ['monster', 0], ['spell', 0]]) {
+    // The two Extra Monster Zones sit between the monster rows, above columns 2 and 4.
+    if (kind === 'monster' && !player) {
+      board.append(el('span'));
+      zone('emz:x:0', 'fs-zone');
+      board.append(el('span'));
+      zone('emz:x:1', 'fs-zone');
+      board.append(el('span'));
+    }
     for (let i = 0; i < 5; i++) {
-      const id = kind + ':' + player + ':' + (player ? 4 - i : i);
-      const b = el('button', 'fs-zone' + (player ? '' : ' yours'), '?');
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        chosen = id;
-        mark();
-        if (!shown.disabled) shown.focus();
-      });
-      zones.set(id, b);
-      board.append(b);
+      zone(kind + ':' + player + ':' + (player ? 4 - i : i), 'fs-zone' + (player ? '' : ' yours'));
     }
   }
 
@@ -192,7 +205,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const field = card('Observed field', stats, fieldNote, board, seen,
     details('Teach recognition', el('p', 'fs-note',
       'Read an unobstructed field first. Teach each zone separately, including different positions. Only teach an empty field when all zones are empty. Lessons stay on this PC.'),
-    picked, shown, names, row(...teaching), fieldNotice));
+    picked, shown, names, label('Their card (Extra Monster Zone)', theirs), row(...teaching), fieldNotice));
 
   const risks = input('checkbox', 'Include strategic warnings');
   const ask = ['lumi', 'lux'].map(speaker => button(speaker === 'lumi' ? 'Ask Lumi' : 'Ask Lux',
@@ -224,8 +237,19 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     }
   });
   const editor = details('Import or edit a deck', deckName, deck, importDeck);
+  // The Graveyard and banished cards are not read as lists: you type them, or add the card in the panel.
+  const piles = [['gy', 'Graveyard'], ['banished', 'Banished']].map(([key, title]) => {
+    const list = box('Your ' + title + ' cards', 2, 'Card names, separated by commas');
+    const note = el('p', 'fs-note');
+    const send = button('Note ' + title, () => ({ [key]: list.value }));
+    const add = button('Add card in detail panel', () => ({ note_panel: key }));
+    return { key, title, list, note, send, add };
+  });
+  const pileGroup = details('Graveyard and banished', el('p', 'fs-note',
+    'Show a card in the game’s detail panel, choose Read screen, then add it here. You can also type the names.'),
+  ...piles.flatMap(p => [p.note, p.list, row(p.send, p.add)]));
   const deckPanel = card('Deck and hand', label('Saved decks', saved), deckNote, editor,
-    handNote, hand, row(noteHand, reset), deckNotice);
+    handNote, hand, row(noteHand, reset), pileGroup, deckNotice);
 
   const lookup = input('text', 'Card lookup', 'Exact card name');
   lookup.maxLength = 120;
@@ -237,7 +261,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const data = card('Card knowledge', knowledge, row(lookup, lookupButton), knowledgeNotice, cardInfo,
     details('Database and diagnostics', refresh, el('p', 'fs-note', 'Reloads the local database without downloading cards.'),
       diagnostics, el('h3', '', 'Recognition limits'),
-      el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. It cannot reliably identify face-down cards, the duel log, Extra Monster Zones, the Graveyard or banished cards. Enter your hand manually.')));
+      el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. The Extra Monster Zones have not been tried in the game. It does not read face-down cards, the duel log, or the Graveyard and banished lists. Enter your hand manually.')));
   const left = el('div', 'fs-column'), right = el('div', 'fs-column');
   left.append(field, deckPanel);
   right.append(analysis, data);
@@ -253,11 +277,14 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     cancel.hidden = !(d?.busy || ['read', 'analyse', 'cancel'].includes(pending));
     cancel.disabled = pending === 'cancel';
     for (const b of ask) b.disabled = busy || !active;
-    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh]) b.disabled = !state?.on || busy;
+    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh,
+      ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
+    for (const p of piles) p.add.disabled = !active || busy || !d?.inspected;
     lookupButton.disabled = !state?.on || busy || !lookup.value.trim();
     shown.disabled = busy || !active || !d?.board;
     for (const b of teaching) b.disabled = shown.disabled;
     teachCard.disabled = shown.disabled || !shown.value.trim();
+    theirs.disabled = shown.disabled || !chosen.startsWith('emz:');
   }
 
   function draw(st, action) {
@@ -301,6 +328,10 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) hand.value = '';
     if (!st.on && old?.on) cardInfo.replaceChildren();
     handNote.textContent = st.hand.length ? 'Noted · ' + st.hand.join(', ') : 'No cards noted in hand.';
+    for (const p of piles) {
+      if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) p.list.value = '';
+      p.note.textContent = st[p.key].length ? p.title + ' · ' + st[p.key].join(', ') : 'Nothing noted in ' + p.title + '.';
+    }
 
     lines(knowledge, db.cards == null ? ['Enable Future Sight to load card data and the Master Duel banlist.'] : [
       (db.local ? 'Local database' : 'Built-in cards') + ' · ' + db.cards.toLocaleString() + ' cards · ' + db.verified + ' with rules',
@@ -319,7 +350,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       history.replaceChildren(...st.history.map(analysisView));
       historyGroup.hidden = !st.history.length;
     }
-    if (old?.mode !== st.mode || old?.on !== st.on || ['read', 'deck', 'select_deck', 'hand', 'reset', 'teach', 'unteach', 'refresh'].includes(action)) {
+    if (old?.mode !== st.mode || old?.on !== st.on || ['read', 'deck', 'select_deck', 'hand', 'gy', 'banished', 'note_panel', 'reset', 'teach', 'unteach', 'refresh'].includes(action)) {
       result.replaceChildren(el('p', 'fs-note', st.mode ? 'Ask for an analysis of the current duel.' : 'Choose a replay or practice session to review combos.'));
     }
     controls();
@@ -344,7 +375,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     const current = ++revision;
     pending = action;
     const notice = ['teach', 'unteach'].includes(action) ? fieldNotice
-      : ['deck', 'select_deck', 'hand', 'reset'].includes(action) ? deckNotice
+      : ['deck', 'select_deck', 'hand', 'gy', 'banished', 'note_panel', 'reset'].includes(action) ? deckNotice
         : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : msg;
     for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice]) n.textContent = '';
     notice.textContent = action === 'read' ? 'Reading the field…' : action === 'analyse' ? 'Checking combo routes…' : 'Working…';

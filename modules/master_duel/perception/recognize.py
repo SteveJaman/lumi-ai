@@ -26,6 +26,7 @@ EMPTY_COLOUR_MAX = 10       # an empty zone is told by its colours: the field sh
 EMPTY_SHAPE_MAX = 14    # an empty zone under a tint: measured up to 12, a card never under 22
 TINT_MAX = 70           # the glow moved a zone by up to 66 grey levels
 EMPTY = ""                  # the fingerprint label of a zone with no card in it
+THEIRS = "@theirs"          # ends the label of the opponent's card in an Extra Monster Zone
 
 PHASE_TEXT = {"draw": ("dp", "drawphase"), "standby": ("sp", "standbyphase"),
               "main1": ("m1", "main1", "mainphase1"), "battle": ("bp", "battlephase"),

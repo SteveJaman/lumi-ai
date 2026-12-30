@@ -441,6 +441,25 @@ def test_reconcile_counts_turns_by_colour_when_it_is_known():
     assert state.turn == 3
 
 
+def test_the_extra_monster_zones_are_read_and_owned():
+    screen, reader = Screen(), FakeOcr()
+    w = watcher(screen, reader)
+    paste(screen.frame, "emz:x:1", art(50))
+    assert settle(w).zones["emz:x:1"] is None
+    assert w.teach("emz:x:1", "owl" + recognize.THEIRS) and not w.teach("emz:x:1", "nobody" + recognize.THEIRS)
+    state = GameState()
+    r = Reconciler(state)
+    r.apply(w.step())
+    card, = state.cards.values()
+    assert (card.card_id, card.zone, card.player, card.slot) == ("owl", "emz", 1, 1)
+    r.apply(Observation(zones={"emz:x:1": ("owl" + recognize.THEIRS, 1.0)}))
+    assert len(state.cards) == 1
+    r.apply(Observation(zones={"emz:x:1": ("fox", 1.0)}))           # the same zone, now yours
+    assert [(c.card_id, c.player) for c in state.at("emz")] == [("fox", 0)] and not state.at("emz", 1)
+    r.apply(Observation(zones={"emz:x:1": ("", 1.0)}))
+    assert not state.at("emz") and not state.at("emz", 1)
+
+
 # ── the real Windows parts ──
 
 @windows

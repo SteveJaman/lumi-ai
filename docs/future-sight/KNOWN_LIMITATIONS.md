@@ -2,13 +2,14 @@
 
 ## Faults that matter first
 
-1. **The board is read only where you taught it.** On the page's Field card you say what each of the 20
+1. **The board is read only where you taught it.** On the page's Field card you say what each of the 22
    zones shows. A card is learned per zone, so the same card in another zone must be taught again. Zones
    not known are taken as empty, and the answer says how many are known. A taught zone that shows something
    new stops all lines until you teach it, and so does an empty zone the game lights up. Tried on drawn
    pictures and on saved pictures of one real duel, not yet live.
-2. **No way to report what happened**: a response, a play made, the field or the Graveyard. The game's own duel log
-   lists every action by name and is the best candidate; nothing reads it yet.
+2. **No way to report what happened**: a response or a play made. The game's own duel log lists every
+   action by name and is the best candidate; nothing reads it, because no picture of the open log is saved
+   to build and test a reader against. The Graveyard and banished cards can be noted by hand.
 3. **OCR can be wrong or blank** on small text: LP is now read twice and left out when the
    readings differ, so it can be missing. Short phase labels were not read in drawn pictures.
 
@@ -27,7 +28,11 @@ played out in the game, the banlist, frame rate, and the Island menu on screen.
 
 - One archetype (Maliss). 6 cards supported, 23 partial, 40 unsupported; every hand trap is unsupported.
 - No opponent turn or prediction, no battle, no Fusion, Ritual or Pendulum, no missed timing.
-- Hand, deck, Graveyard, banished and Extra Monster Zones are not read from the screen.
+- Hand, deck, and the Graveyard and banished lists are not read from the screen. What you note there is
+  used until a reset, a deck change or switching off; it is not updated when a card leaves in the game.
+  Only your own lists can be noted.
+- The Extra Monster Zone boxes come from two saved pictures of one field (one monster on the left, the
+  right bare) and have not run live. How the opponent's monster looks there was never seen.
 - English names and phase labels only. No screen to calibrate regions or import a card database
   (the importer is a script you run).
 

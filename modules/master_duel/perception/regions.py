@@ -5,8 +5,8 @@ The defaults were measured on the Steam client at 1920x1080 on one duel field (2
 fields and resolutions are unchecked. Measured values in data/master_duel/regions.json
 ({"name": [x, y, w, h]}) replace them one by one.
 
-Zone regions are named "zone:player:slot", player 0 being the user. The Extra Monster Zones are left
-out: their position doesn't say whose card it is.
+Zone regions are named "zone:player:slot", player 0 being the user. The two Extra Monster Zones are
+"emz:x:slot", slot 0 on the left: their position doesn't say whose card it is, the lesson does.
 """
 
 from __future__ import annotations
@@ -30,7 +30,10 @@ _ZONE_SIZE = {("monster", 0): (66, 84), ("spell", 0): (66, 84), ("monster", 1): 
               # shorter: the ATK and DEF of the monster in front reach into the bottom of the zone
               ("spell", 1): (58, 50)}
 
+_EMZ = (328, (527, 752))      # measured on one field, one monster in the left zone and the right one bare
+
 DEFAULTS = {
+    **{f"emz:x:{slot}": _measured(x - 33, _EMZ[0] - 42, 66, 84) for slot, x in enumerate(_EMZ[1])},
     "detail_name": _measured(24, 101, 214, 27),
     "detail_art": _measured(37, 175, 85, 85),
     "lp:0": _measured(146, 667, 110, 38),

@@ -25,7 +25,11 @@
 - [x] Played a Solo duel to learn the screens; fixed covered fields, misread LP, whose turn it is and the
   opponent's Spell & Trap boxes, checked on 149 saved pictures (VALIDATION_REPORT.md).
 - [ ] Teach and read a board live with those fixes.
-- [ ] Extra Monster Zones, Graveyard, banished; what happened in the duel (the duel log lists it).
+- [x] Extra Monster Zones: read like the other zones once taught, yours or the opponent's. Boxes measured on
+  one field; not tried live.
+- [x] Graveyard and banished: not read from the screen. You type them, or add the card read in the detail panel.
+- [ ] Read the Graveyard and banished lists themselves (needs saved pictures of the open lists).
+- [ ] What happened in the duel, from the duel log (needs saved pictures of the open log; none exist).
 - [x] First look at the real game (one Solo duel, 1920x1080): LP and phase read after fixing the screen boxes
   and change check (VALIDATION_REPORT.md). Full Lumi suite: 6245 passed, 5 skipped, 0 failed, 6 known
   errors (no Minecraft token file in this worktree).

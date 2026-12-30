@@ -7,8 +7,9 @@ gives the facts (Lumi: lines and recovery, Lux: risks), put in that turn's notes
 Your deck and choice of on or off are kept (data/tasks/); the mode and your hand are not, so nothing watches
 after a restart. The worker that looks at the window runs only while it is on and a mode is chosen.
 
-Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, reset?,
-teach?, card?, unteach?, read?, analyse?, lookup?, refresh?, cancel?, select_deck?}; this PC only.
+Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, gy?, banished?,
+note_panel?, reset?, teach?, card?, theirs?, unteach?, read?, analyse?, lookup?, refresh?, cancel?,
+select_deck?}; this PC only.
 Island: `md_get`, `md_set` {choice: off|on|replay|practice}, `md_ask`, `md_cancel` (local only).
 """
 
@@ -29,8 +30,8 @@ from modules import company, optional_apps
 from modules.master_duel import formats, knowledge, rules, solver
 from modules.master_duel.archetypes import maliss
 from modules.master_duel.perception import regions, capture
-from modules.master_duel.perception.recognize import EMPTY
-from modules.master_duel.perception.reconcile import Reconciler
+from modules.master_duel.perception.recognize import EMPTY, THEIRS
+from modules.master_duel.perception.reconcile import Reconciler, held
 from modules.master_duel.perception.watcher import Observation, Watcher
 from modules.master_duel.state import GameState
 
@@ -42,7 +43,9 @@ STALE_S = 15.0
 SOLVE_S = 1.2               # the best lines
 RETRY_S = 0.4               # and again with the first effect negated
 MAX_DECK_LINES = 120
-ZONES = tuple(z for z in regions.DEFAULTS if z.startswith(("monster:", "spell:")))
+ZONES = tuple(z for z in regions.DEFAULTS if z.startswith(("monster:", "spell:", "emz:")))
+PILES = {"gy": "Graveyard", "banished": "banished"}     # never read from the screen as a whole: you say
+MAX_PILE = 60
 
 _lock = threading.RLock()
 _db_lock = threading.Lock()
@@ -57,6 +60,7 @@ class _Session:
     def __init__(self):
         self.mode = ""
         self.hand: List[str] = []
+        self.piles: Dict[str, List[str]] = {p: [] for p in PILES}
         self.thread: Optional[threading.Thread] = None
         self.stop = threading.Event()
         self.watcher = None
@@ -232,7 +236,13 @@ def _save_decks(name, decks):
         json.dump({"name": name, "decks": decks, "deck": decks[name]}, f)
     os.replace(tmp, SETTINGS)
     _invalidate()
+    _clear_noted()
+
+
+def _clear_noted():
+    """Forget what you told it: your hand, Graveyard and banished cards. Call under _lock."""
     _now.hand = []
+    _now.piles = {p: [] for p in PILES}
 
 
 def set_deck(text: str, name=None) -> str:
@@ -256,23 +266,54 @@ def select_deck(name):
     return f"Selected {name}."
 
 
-def set_hand(text: str) -> str:
+def _card_list(text: str, limit: int) -> List[str]:
+    """Card ids from names separated by commas or lines; an unknown name is an error."""
     cards = _database()[0]
-    hand, unknown = [], []
-    for name in re.split(r"[\n,;]+", str(text or ""))[:20]:
+    found, unknown = [], []
+    for name in re.split(r"[\n,;]+", str(text or ""))[:limit]:
         if not (name := " ".join(name.split())[:100]):
             continue
         cid = _find(cards, name)
         if cid:
-            hand.append(cid)
+            found.append(cid)
         else:
             unknown.append(name)
     if unknown:
         raise ValueError("Unknown card: " + ", ".join(unknown))
+    return found
+
+
+def set_hand(text: str) -> str:
+    hand = _card_list(text, 20)
     with _lock:
         _invalidate()
         _now.hand = hand
     return f"Hand noted: {len(hand)} card{'s' * (len(hand) != 1)}."
+
+
+def set_pile(pile: str, text: str) -> str:
+    """You list your Graveyard or your banished cards."""
+    found = _card_list(text, MAX_PILE)
+    with _lock:
+        _invalidate()
+        _now.piles[pile] = found
+    return f"{PILES[pile].capitalize()} noted: {len(found)} card{'s' * (len(found) != 1)}."
+
+
+def note_panel(pile: str) -> str:
+    """Adds the card last read in the detail panel: you click it in the game's list, then read the screen."""
+    if pile not in PILES:
+        raise ValueError("Choose the Graveyard or banished.")
+    cards = _database()[0]
+    with _lock:
+        if not _now.inspected:
+            raise ValueError("No card was read in the detail panel. Show one there and read the screen.")
+        cid = _now.inspected[0]
+        if len(_now.piles[pile]) >= MAX_PILE:
+            raise ValueError("That list is full.")
+        _invalidate()
+        _now.piles[pile] = _now.piles[pile] + [cid]
+    return f"Added {cards.get(cid, {}).get('name', cid)} to {PILES[pile]}."
 
 
 # ---- the worker ----
@@ -407,7 +448,8 @@ def _stop():
         _now.stop.set()
         _now.wake.set()
         _invalidate()
-        _now.mode, _now.hand = "", []
+        _now.mode = ""
+        _clear_noted()
         _now.history.clear()
         _now.analysis_ms = None
         _now.forget()
@@ -451,12 +493,15 @@ def _set_mode(value):
 # ---- teaching the zones ----
 def _zone_name(zone: str) -> str:
     kind, player, slot = zone.split(":")
+    if kind == "emz":
+        return f"the {'left' if slot == '0' else 'right'} Extra Monster Zone"
     side = "your" if player == "0" else "their"
     return f"{side} {'Monster' if kind == 'monster' else 'Spell & Trap'} Zone {int(slot) + 1}"
 
 
-def teach(zone: str, card: str = "") -> str:
-    """You say what a zone shows on screen now: a card, or nothing. "all" is the whole field, empty."""
+def teach(zone: str, card: str = "", theirs: bool = False) -> str:
+    """You say what a zone shows on screen now: a card, or nothing. "all" is the whole field, empty.
+    theirs: the card in an Extra Monster Zone is the opponent's."""
     zones = ZONES if zone == "all" else (zone,)
     if zone != "all" and zone not in ZONES:
         raise ValueError("Unknown zone.")
@@ -466,6 +511,10 @@ def teach(zone: str, card: str = "") -> str:
     cid = _find(_database()[0], card) if card else EMPTY
     if cid is None:
         raise ValueError(f"Unknown card: {card}")
+    if theirs:
+        if not card or not zone.startswith("emz:"):
+            raise ValueError("Only a card in an Extra Monster Zone is marked as theirs.")
+        cid += THEIRS
     learned, moving, alike = [], [], []
     with _look:
         watcher = _now.watcher
@@ -516,12 +565,13 @@ def _field(cards: dict) -> List[Dict[str, Any]]:
     """What is known of each zone, for the page. Call with _lock held."""
     state, out = _now.reconciler.state, []
     for zone in ZONES:
-        kind, player, slot = zone.split(":")
-        held = next((c for c in state.at(kind, int(player)) if c.slot == int(slot)), None)
-        shows = ("changed" if zone in _now.reconciler.uncertain else "card" if held
+        card = held(state, zone)
+        shows = ("changed" if zone in _now.reconciler.uncertain else "card" if card
                  else "empty" if zone in _now.read else "unknown")
-        out.append({"zone": zone, "name": _zone_name(zone), "shows": shows,
-                    "card": cards.get(held.card_id, {}).get("name", held.card_id) if held else ""})
+        name = cards.get(card.card_id, {}).get("name", card.card_id) if card else ""
+        if card and card.player and zone.startswith("emz:"):
+            name += " (theirs)"
+        out.append({"zone": zone, "name": _zone_name(zone), "shows": shows, "card": name})
     return out
 
 
@@ -532,16 +582,20 @@ def set_enabled(on: bool) -> str:
 
 # ---- the engine ----
 def _board() -> GameState:
-    """What was read from the screen, plus the hand you gave and the rest of your deck."""
+    """What was read from the screen, plus the cards you gave and the rest of your deck."""
     state = _now.reconciler.state.copy()
     d = deck()
     left, extra = Counter(d["main"]), Counter(d["extra"])
-    on_field = Counter(c.card_id for c in state.cards.values() if c.player == 0 and c.card_id)
+    out_of_deck = Counter(c.card_id for c in state.cards.values() if c.player == 0 and c.card_id)
+    for pile, ids in _now.piles.items():
+        for cid in ids:
+            state.add(cid, pile)
+        out_of_deck.update(ids)
     for cid in _now.hand:
         state.add(cid, "hand")
-    for cid in (left - on_field - Counter(_now.hand)).elements():
+    for cid in (left - out_of_deck - Counter(_now.hand)).elements():
         state.add(cid, "deck")
-    for cid in (extra - on_field).elements():
+    for cid in (extra - out_of_deck).elements():
         state.add(cid, "extra")
     return state
 
@@ -577,6 +631,7 @@ def analyse() -> Dict[str, Any]:
         unsure, read, seen_at = sorted(_now.reconciler.uncertain), set(_now.read), _now.seen_at
         theirs = _now.reconciler.turn_of == 1
         board = _now.board
+        noted = any(_now.piles.values())
         cached_key, cached_value = _now.cache
     uncertain = []
     if seen_at and not board:
@@ -587,11 +642,14 @@ def analyse() -> Dict[str, Any]:
         uncertain.append("the game window was last read a while ago")
     known = len(read.intersection(ZONES))
     if not known:
-        uncertain.append("your field and the graveyard were not read, so they are taken as empty")
-    else:
-        uncertain.append((f"only {known} of {len(ZONES)} zones are known, the others are taken as empty; "
-                          if known < len(ZONES) else "")
-                         + "the Extra Monster Zones, the graveyard and banished cards are not read")
+        uncertain.append("your field was not read, so it is taken as empty" if noted
+                         else "your field and the graveyard were not read, so they are taken as empty")
+    elif known < len(ZONES):
+        uncertain.append(f"only {known} of {len(ZONES)} zones are known, the others are taken as empty")
+    if noted:
+        uncertain.append("the graveyard and banished cards are only what they noted")
+    elif known:
+        uncertain.append("the graveyard and banished cards were not noted, so they are taken as empty")
     if theirs:
         uncertain.append("it is the opponent's turn now; a line is for the user's own Main Phase")
     if "phase" not in read:
@@ -823,7 +881,7 @@ def status() -> Dict[str, Any]:
         state = _now.reconciler.state
         confidence = {"cards": [{"card": name(c.card_id), "zone": c.zone, "yours": c.player == 0,
                                  "confidence": c.confidence,
-                                 "score": _now.scores.get(f"{c.zone}:{c.player}:{c.slot}")}
+                                 "score": _now.scores.get(f"{c.zone}:{'x' if c.zone == 'emz' else c.player}:{c.slot}")}
                                 for c in state.cards.values()],
                       "uncertain": sorted(_now.reconciler.uncertain)}
         inspected = _now.inspected
@@ -838,11 +896,12 @@ def status() -> Dict[str, Any]:
                        "turn": {0: "yours", 1: "theirs"}.get(_now.reconciler.turn_of),
                        "phase": state.phase if "phase" in _now.read else None}
         hand = [name(c) for c in _now.hand]
+        piles = {p: [name(c) for c in ids] for p, ids in _now.piles.items()}
         field = _field(cards)
         history = list(_now.history)
         latest = _now.latest
     return {**current, "decks": sorted(decks), "history": history, "latest": latest,
-            "field": field, "database": info, "hand": hand, "confidence": confidence, "diagnostics": diagnostics,
+            "field": field, "database": info, "hand": hand, **piles,"confidence": confidence, "diagnostics": diagnostics,
             "deck": {"name": selected, "names": sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
                      "main": len(d["main"]), "extra": len(d["extra"]), "check": checked}}
 
@@ -881,14 +940,19 @@ def change(body: Dict[str, Any]) -> str:
         return "Local knowledge reloaded."
     if "hand" in body:
         return set_hand(body["hand"])
+    for pile in PILES:
+        if pile in body:
+            return set_pile(pile, body[pile])
+    if "note_panel" in body:
+        return note_panel(str(body["note_panel"]))
     if "teach" in body:
-        return teach(str(body["teach"]), body.get("card") or "")
+        return teach(str(body["teach"]), body.get("card") or "", body.get("theirs") is True)
     if "unteach" in body:
         return unteach(str(body["unteach"]))
     if body.get("reset") is True:
         with _lock:
             _invalidate()
-            _now.hand = []
+            _clear_noted()
             _now.history.clear()
             _now.forget()
             if _now.mode:

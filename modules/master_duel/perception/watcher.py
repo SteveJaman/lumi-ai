@@ -20,6 +20,7 @@ from .ocr import WindowsOcr
 # changes a zone by 60 or more.
 TEXT_DRIFT = 1.0
 ZONE_DRIFT = 8.0
+ZONE_KINDS = ("monster", "spell", "emz")        # regions that hold a card
 TRIES = 3                   # reads of one unchanged picture that gives no number
 LP_WHITE = 190                # grey level above which a pixel is part of a digit
 LP_RETRY = 10                 # looks before an unread life total is tried once more
@@ -112,7 +113,7 @@ class Watcher:
                 self._done.pop(name, None)
         covered = self._covered(frame)
         for name, box in self._regions.items():
-            if name == "turn" or (covered and name.startswith(("monster:0", "spell:0"))):
+            if name == "turn" or (covered and name.startswith(("monster:0", "spell:0", "emz:"))):
                 continue
             crop = layout.crop(frame, box)
             now, before = recognize.thumb(crop), self._seen.get(name)
@@ -153,14 +154,14 @@ class Watcher:
 
     @staticmethod
     def _same(name: str, one: bytes, other: bytes) -> bool:
-        return recognize.apart(one, other) <= (ZONE_DRIFT if name.startswith(("monster", "spell"))
+        return recognize.apart(one, other) <= (ZONE_DRIFT if name.startswith(ZONE_KINDS)
                                                else TEXT_DRIFT)
 
     def _read(self, name: str, crop, found: Observation) -> bool:
         """False when the region could not be read, so it is tried again."""
         if name == "detail_art":
             return True             # only used for learning, and as a fallback for the name
-        if name.startswith(("monster", "spell")):
+        if name.startswith(ZONE_KINDS):
             found.zones[name] = self._prints.match(name, crop)
             if not self._prints.views.get(name):
                 found.untaught.add(name)
@@ -227,7 +228,7 @@ class Watcher:
         crop = self._crops.get(region)
         if not self.enabled or crop is None or region not in self._regions:
             return False
-        if card_id != recognize.EMPTY and card_id not in self._cards:
+        if card_id != recognize.EMPTY and card_id.removesuffix(recognize.THEIRS) not in self._cards:
             return False
         learned = self._prints.learn(region, crop, card_id)
         if learned:

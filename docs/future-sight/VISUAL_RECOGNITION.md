@@ -92,7 +92,10 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
 - `PrintWindow`, the window title and class, and the game's fonts worked in that one duel. Not tried:
   exclusive fullscreen (it may give no picture), a single-digit "0" LP, and ultrawide layouts.
 - Animated or foil art never holds still, so it is not read. Animations over a taught zone make it uncertain.
-- Not read: hand, deck, graveyard, banished, Extra Monster Zones, attack or defence position
+- Extra Monster Zones (`emz:x:0` left, `emz:x:1` right) are taught like other zones; a lesson for the
+  opponent's card is stored as `<card>@theirs`, which is how the owner is told. Their boxes were measured
+  on two saved 1280x720 pictures of one field, not live.
+- Not read: hand, deck, the Graveyard and banished lists, the duel log, attack or defence position
   (a rotated card needs its own teaching), chain prompts.
 - An empty zone the game lights up (a column highlight, a legal choice) shows as not recognised.
 - A card placed by the reconciler is not removed from the hand or deck entries already in the state.

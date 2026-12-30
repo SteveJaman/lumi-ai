@@ -13,7 +13,14 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..state import PHASES, GameState
-from .recognize import EMPTY
+from .recognize import EMPTY, THEIRS
+
+
+def held(state: GameState, region: str):
+    """The card in a region's zone, or None. An Extra Monster Zone ("emz:x:slot") may be either player's."""
+    zone, player, slot = region.split(":")
+    players = (0, 1) if player == "x" else (int(player),)
+    return next((c for p in players for c in state.at(zone, p) if c.slot == int(slot)), None)
 
 
 class Reconciler:
@@ -50,10 +57,11 @@ class Reconciler:
 
     def unsee(self, region: str) -> None:
         """Nothing is known about a zone any more."""
-        zone, player, slot = region.split(":")
         self.uncertain.discard(region)
-        gone = {c.uid for c in self.state.at(zone, int(player)) if c.slot == int(slot)}
-        for uid in [c.uid for c in self.state.cards.values() if c.uid in gone or c.attached_to in gone]:
+        card = held(self.state, region)
+        gone = card.uid if card else None
+        for uid in [c.uid for c in self.state.cards.values()
+                    if card and (c.uid == gone or c.attached_to == gone)]:
             del self.state.cards[uid]
 
     def _note(self, text: str) -> str:
@@ -62,9 +70,9 @@ class Reconciler:
 
     def _zone(self, region: str, match, changes: list, untaught: bool = False) -> None:
         zone, player, slot = region.split(":")
-        player, slot = int(player), int(slot)
+        slot = int(slot)
         state = self.state
-        card = next((c for c in state.at(zone, player) if c.slot == slot), None)
+        card = held(state, region)
         if match is None:
             if untaught and not card:
                 return
@@ -74,8 +82,9 @@ class Reconciler:
                 changes.append(self._note(f"{region} no longer recognised"))
             return
         self.uncertain.discard(region)
-        card_id = match[0]
-        if card and card.card_id == card_id:
+        card_id = match[0].removesuffix(THEIRS)
+        owner = int(match[0].endswith(THEIRS)) if player == "x" else int(player)
+        if card and card.card_id == card_id and card.player == owner:
             state.cards[card.uid] = replace(card, confidence="seen")
             return
         if card:
@@ -84,5 +93,5 @@ class Reconciler:
                 del state.cards[uid]
             changes.append(self._note(f"{region} lost {card.card_id or 'a card'}"))
         if card_id != EMPTY:
-            state.add(card_id, zone, player, slot=slot)
+            state.add(card_id, zone, owner, slot=slot)
             changes.append(self._note(f"{region} shows {card_id}"))

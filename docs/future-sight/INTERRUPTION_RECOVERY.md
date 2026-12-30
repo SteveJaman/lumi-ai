@@ -22,4 +22,5 @@ Much less. With its answer it tries **one** thing ahead of time: the first effec
 negated, and it says which line remains.
 
 **Not built:** a way to tell the helper that something happened. The page, Island and chat cannot report
-a response, a play already made or a card in the Graveyard, so it cannot replan from the real position.
+a response or a play already made (the page can note Graveyard and banished cards), so it cannot fully
+replan from the real position.
