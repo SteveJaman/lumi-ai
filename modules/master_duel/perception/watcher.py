@@ -136,6 +136,19 @@ class Watcher:
                 and found.inspected[1] >= LEARN_MIN):
             self._prints.learn("detail_art", art, found.inspected[0])
 
+    def again(self) -> None:
+        """Read everything once more, changed or not."""
+        self._done, self._tries = {}, {}
+
+    def still(self) -> set:
+        """The regions that held still in the latest look, so can be taught."""
+        return set(self._crops)
+
+    def unteach(self, region: str) -> None:
+        """Forget what was taught for a zone."""
+        self._prints.forget(region)
+        self._done.pop(region, None)
+
     def teach(self, region: str, card_id: str = recognize.EMPTY) -> bool:
         """The user says what a zone shows now (nothing given: it is empty)."""
         crop = self._crops.get(region)

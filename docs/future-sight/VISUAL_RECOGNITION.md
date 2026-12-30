@@ -58,7 +58,7 @@ Fingerprints are numbers only, in `data/master_duel/fingerprints.json` (gitignor
 
 - Detail panel: learned by itself when the name matches at 0.95 or better beside still art. It then
   names the inspected card when the name can't be read.
-- Field zones: only from `watcher.teach(zone, card_id)`, and `watcher.teach(zone)` for "this is what
+- Field zones: only from you, on the page's Field card: `watcher.teach(zone, card_id)`, and `watcher.teach(zone)` for "this is what
   empty looks like". Until taught, a zone is never recognised. Detail art is not used for zones: the
   field draws cards differently.
 

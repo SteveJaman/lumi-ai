@@ -44,5 +44,5 @@ unsupported. A `text` field is allowed for local data. The built-in definitions 
 "verified" means the engine may execute the data. It does not mean the card was checked in the game:
 `confirmed_in_game` and `unmodelled` are notes about that.
 
-Speed note: every question reloads and checks the whole database, about 55 ms at 13,000 cards
+Speed note: the database is read and checked once, then kept until its file or the day changes
 ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).

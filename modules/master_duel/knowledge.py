@@ -23,7 +23,11 @@ class KnowledgeDB:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path))
-        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        try:
+            version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        except sqlite3.Error:           # not a database: let go of the file
+            self.db.close()
+            raise
         if version > SCHEMA_VERSION:
             self.db.close()
             raise ValueError(f"card database is version {version}; this code reads {SCHEMA_VERSION}")

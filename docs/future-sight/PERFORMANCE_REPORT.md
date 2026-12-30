@@ -23,6 +23,10 @@ lookup 2.3 ms, 13,000 cards 66 ms (**missed**), changed region 33 ms, first look
 update 1.5 ms, replan 1735 ms (**missed**), slowest answer 1.77 s. The game was using the processor, so the
 two runs do not show whether the fix itself made anything slower.
 
+Third run, after keeping the card database loaded: 13,000 cards 1.3 ms (**now met**), built-in cards 1.4 ms,
+RAM 208 MB, changed region 31 ms, state update 1.6 ms, first look 506 ms (**missed**), replan 1714 ms
+(**missed**), slowest answer 1.73 s.
+
 ## Detail
 
 - RAM: import 7 MB, watching 44 MB, peak during one search 66 to 69 MB, OCR PowerShell process 99 MB.
@@ -31,7 +35,8 @@ two runs do not show whether the fix itself made anything slower.
 - Replan: median 1.70 s; 18 of 30 positions run into the 1.7 s deadline. With a 0.5 s deadline the P95 is
   498 ms and the best score is unchanged in 20 to 21 of 30, so meeting the target costs quality.
 - A whole uncached answer (lines and the negated retry): median 1.2 s, P95 1.6 s. The turn waits for it.
-- The 13,000-card cost is reloading and checking the database on every question.
+- The 13,000-card cost was reloading and checking the database on every question. It is now read once and
+  again only when the file or the day changes; the first question after that still pays it.
 - The helper looks once a second and reads a region only after it held still for one look, so a change
   takes about 1 to 2 s to be seen, whatever the recognition time.
 - One earlier measurement on the same day (a test window): capture 17 ms

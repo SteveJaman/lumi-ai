@@ -42,6 +42,14 @@ class Reconciler:
             self._zone(region, match, changes, region in seen.untaught)
         return changes
 
+    def unsee(self, region: str) -> None:
+        """Nothing is known about a zone any more."""
+        zone, player, slot = region.split(":")
+        self.uncertain.discard(region)
+        gone = {c.uid for c in self.state.at(zone, int(player)) if c.slot == int(slot)}
+        for uid in [c.uid for c in self.state.cards.values() if c.uid in gone or c.attached_to in gone]:
+            del self.state.cards[uid]
+
     def _note(self, text: str) -> str:
         self.state.note(text)
         return text

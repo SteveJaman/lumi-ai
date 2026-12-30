@@ -2,10 +2,10 @@
 
 ## Faults that matter first
 
-1. **The board is not read.** The app never teaches zone art, so every zone is unseen: lines are worked
-   out from your hand and deck as if the field were empty, and the answer says the board was not read.
-   With only some zones taught, the untaught ones are also taken as empty. A taught zone that then shows
-   something unrecognised still stops all lines.
+1. **The board is read only where you taught it.** On the page's Field card you say what each of the 20
+   zones shows. A card is learned per zone, so the same card in another zone must be taught again. Zones
+   not known are taken as empty, and the answer says how many are known. A taught zone that shows something
+   new stops all lines until you teach it. Tried on drawn pictures only, never on the real game.
 2. **No way to report what happened**: a response, a play made, the field or the Graveyard.
 3. **OCR can be wrong or blank** on small text: a wrong LP was accepted and short phase labels were not
    read in drawn pictures.
@@ -28,8 +28,8 @@ played out in the game, the banlist, frame rate, and the Island menu on screen.
 
 ## Speed
 
-Replan uses up to 1.8 s (target 500 ms). Lookup with a full database takes 55 to 66 ms (target 10 ms).
-The first look takes 420 to 500 ms (target 200 ms). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+Replan uses up to 1.8 s (target 500 ms). Lookup with a full database now takes 1.3 ms (it was 55 to 66 ms).
+The first look takes 420 to 510 ms (target 200 ms). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Judgement
 

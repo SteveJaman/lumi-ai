@@ -1,5 +1,5 @@
 /* The Master Duel helper page (modules/master_duel_app.py, /api/masterduel; this PC only): on or off,
- * replay or practice, your deck and hand, and what has been read. Everything from the server is
+ * replay or practice, your deck and hand, what each zone shows, and what has been read. Everything from the server is
  * written with textContent.
  */
 import { featureCard } from './gameroom/page.js';
@@ -61,6 +61,52 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     b.addEventListener('click', () => post(send()));
     return b;
   };
+  // Both sides as the game draws them: theirs on top and turned round, so their first zone is on the right.
+  const board = el('div', 'fs-field');
+  board.setAttribute('role', 'group');
+  board.setAttribute('aria-label', 'The field');
+  const zones = new Map();
+  for (const [kind, player] of [['spell', 1], ['monster', 1], ['monster', 0], ['spell', 0]]) {
+    for (let i = 0; i < 5; i++) {
+      const id = `${kind}:${player}:${player ? 4 - i : i}`;
+      const b = el('button', `fs-zone${player ? '' : ' yours'}`);
+      b.type = 'button';
+      b.addEventListener('click', () => { chosen = id; mark(); shown.focus(); });
+      zones.set(id, b);
+      board.append(b);
+    }
+  }
+  let chosen = 'monster:0:0';
+  let field = [];
+  const picked = el('p', 'settings-hint');
+  const shown = el('input');
+  shown.type = 'text';
+  shown.placeholder = 'Card name';
+  shown.setAttribute('aria-label', 'The card this zone shows');
+  const names = el('datalist');
+  names.id = 'fs-deck-names';
+  shown.setAttribute('list', names.id);
+  const teachCard = button('It shows this card', () => ({ teach: chosen, card: shown.value }));
+  const teaching = [teachCard, button('It is empty', () => ({ teach: chosen })),
+    button('Forget this zone', () => ({ unteach: chosen })),
+    button('The whole field is empty', () => ({ teach: 'all' }))];
+  const allowed = () => { teachCard.disabled = !watching || !shown.value.trim(); };
+  let watching = false;
+  shown.addEventListener('input', allowed);
+  shown.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !teachCard.disabled) teachCard.click(); });
+  const says = { empty: 'Empty', changed: 'Not recognised', unknown: '?' };
+  function mark() {
+    for (const z of field) {
+      const b = zones.get(z.zone), text = z.shows === 'card' ? z.card : says[z.shows];
+      b.textContent = text;
+      b.title = `${z.name}: ${text === '?' ? 'not known' : text}`;
+      b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-pressed', String(z.zone === chosen));
+      b.dataset.shows = z.shows;
+      if (z.zone === chosen) picked.textContent = `Picked: ${b.title}.`;
+    }
+  }
+
   const deckNote = el('div');
   const info = el('div');
 
@@ -69,6 +115,9 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     card('Deck', deck, button('Import deck', () => ({ deck: deck.value })), deckNote),
     card('Hand', hand, button('Note my hand', () => ({ hand: hand.value })),
       button('Clear board and hand', () => ({ reset: true }))),
+    card('Field',
+      el('p', 'settings-hint', 'Lumi learns what a zone looks like from you. With the game in view, start with "The whole field is empty" on an empty field. Then pick a zone and say which card it shows. Their side is on top. A card taught in one zone is not known in the others. What you teach stays on this PC.'),
+      board, picked, shown, names, ...teaching),
     card('Card data, confidence and diagnostics', info),
   );
 
@@ -84,6 +133,12 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
     lines(deckNote, !c ? ['No deck imported.']
       : [`${st.deck.main} main, ${st.deck.extra} extra. ${c.ok ? 'Passes' : 'Does not pass'} validation.`,
         ...c.errors, ...c.warnings]);
+    field = st.field;
+    watching = st.diagnostics.watching;
+    names.replaceChildren(...st.deck.names.map((n) => { const o = el('option'); o.value = n; return o; }));
+    for (const b of teaching) b.disabled = !watching;
+    allowed();
+    mark();
     const db = st.database, d = st.diagnostics, conf = st.confidence;
     lines(info, [
       `Card database version ${db.schema}: ${db.cards} cards, ${db.verified} with rules. ${db.local ? 'Includes your local database.' : 'Built-in cards only.'}${db.error ? ` ${db.error}` : ''}`,
@@ -94,7 +149,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
       `Your hand as you gave it: ${st.hand.join(', ') || 'none'}.`,
       ...conf.cards.map((x) => `${x.yours ? 'Yours' : 'Opponent'}, ${x.zone}: ${x.card} (${x.confidence})`),
       conf.uncertain.length ? `Changed and not recognised: ${conf.uncertain.join(', ')}.` : 'No zone is marked uncertain.',
-      'Screen positions were checked at 1920x1080 on one duel field only. Cards on the field are not recognised until taught.',
+      'Screen positions were checked at 1920x1080 on one duel field only. A zone is not recognised until you teach it under Field.',
     ]);
   }
 
@@ -117,7 +172,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
 
   await load();
   const timer = setInterval(() => {
-    if (!document.hidden && !document.activeElement?.matches?.('textarea, select')) load();
+    if (!document.hidden && !document.activeElement?.matches?.('textarea, select, input[type="text"]')) load();
   }, 3000);
   setTeardown(() => clearInterval(timer));
 }

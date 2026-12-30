@@ -10,7 +10,7 @@ The full Lumi suite was not run for this report.
 | `test_master_duel_solver.py` | 4 | Line, interruption, new line; deadline; inputs unchanged |
 | `test_master_duel_maliss.py` | 14 | A reported 29-step line replays; Veiler, Impermanence, Ash, Droll, Nibiru; inside 2 s |
 | `test_master_duel_perception.py` | 19 | Regions, matching, reconciliation; Windows OCR and window capture on test pictures |
-| `test_master_duel_app.py` | 17 | Off by default, no worker, live refused, silent unless the host asks, untaught zones do not block, web and Island gates |
+| `test_master_duel_app.py` | 21 | Teaching and forgetting zones, card data read once, off by default, no worker, live refused, silent unless the host asks, untaught zones do not block, web and Island gates |
 
 ## Recognition on drawn pictures (benchmark, default Pillow font, 720p)
 

@@ -5073,9 +5073,18 @@ html:root .chat-scroll .msg.assistant.from-persona + .msg.assistant:not(.from-pe
 .fs-page > .settings-card { max-width: 760px; }
 .fs-page .settings-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .fs-page input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
-.fs-page select, .fs-page textarea {
+.fs-page select, .fs-page textarea, .fs-page input[type="text"] {
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
   border-radius: var(--r-md); padding: var(--s-2) var(--s-3); font: inherit;
 }
 .fs-page textarea { display: block; width: 100%; resize: vertical; margin-bottom: var(--s-3); }
-.fs-page .btn { margin-right: var(--s-2); }
+.fs-page input[type="text"] { display: block; width: 100%; margin-bottom: var(--s-3); }
+.fs-page .btn { margin: 0 var(--s-2) var(--s-2) 0; }
+.fs-field { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); margin: var(--s-3) 0; }
+.fs-zone {
+  min-height: 52px; padding: var(--s-1); overflow: hidden; overflow-wrap: anywhere; font: inherit; font-size: 12px; line-height: 1.25;
+  color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer;
+}
+.fs-zone[data-shows="card"] { color: var(--text); }
+.fs-zone[data-shows="changed"] { border-style: dashed; }
+.fs-zone[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

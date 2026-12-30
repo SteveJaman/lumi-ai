@@ -7,7 +7,8 @@ gives the facts (Lumi: lines and recovery, Lux: risks), put in that turn's notes
 Your deck and choice of on or off are kept (data/tasks/); the mode and your hand are not, so nothing watches
 after a restart. The worker that looks at the window runs only while it is on and a mode is chosen.
 
-Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, reset?}; this PC only.
+Web: `GET /api/masterduel`, `POST /api/masterduel` {enabled?, mode?, deck?, hand?, reset?,
+teach?, card?, unteach?}; this PC only.
 Island: `md_get`, `md_set` {choice: off|on|replay|practice} (this PC's island only).
 """
 
@@ -26,8 +27,10 @@ from typing import Any, Dict, List, Optional
 from modules import company, optional_apps
 from modules.master_duel import formats, knowledge, rules, solver
 from modules.master_duel.archetypes import maliss
+from modules.master_duel.perception import regions
+from modules.master_duel.perception.recognize import EMPTY
 from modules.master_duel.perception.reconcile import Reconciler
-from modules.master_duel.perception.watcher import Watcher
+from modules.master_duel.perception.watcher import Observation, Watcher
 from modules.master_duel.state import GameState
 
 APP = "master_duel"
@@ -38,8 +41,11 @@ STALE_S = 15.0
 SOLVE_S = 1.2               # the best lines
 RETRY_S = 0.4               # and again with the first effect negated
 MAX_DECK_LINES = 120
+ZONES = tuple(z for z in regions.DEFAULTS if z.startswith(("monster:", "spell:")))
 
 _lock = threading.RLock()
+_look = threading.Lock()    # one look and what it changes, or one lesson; taken before _lock, never after
+_loaded: tuple = (None, None)       # (what the card data was read from, the data)
 
 
 class _Session:
@@ -50,6 +56,7 @@ class _Session:
         self.hand: List[str] = []
         self.thread: Optional[threading.Thread] = None
         self.stop = threading.Event()
+        self.watcher = None
         self.cache: tuple = (None, None)
         self.forget()
 
@@ -59,6 +66,7 @@ class _Session:
         self.seen_at = 0.0
         self.error = ""
         self.read: set = set()                  # what has been recognised: "lp", "phase", zones
+        self.again = True                       # the watcher must read what it already read once more
 
 
 _now = _Session()
@@ -77,7 +85,25 @@ def mode() -> str:
 
 # ---- cards ----
 def _database() -> tuple:
-    """(cards, banlists, info). The built-in Maliss data, with your local database over it. No downloads."""
+    """(cards, banlists, info), read again only when the local file or the day changes. Shared: don't
+    change what it returns."""
+    global _loaded
+    try:
+        st = os.stat(knowledge.DEFAULT_PATH)
+        file = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        file = None
+    key = (str(knowledge.DEFAULT_PATH), file, date.today())
+    seen, data = _loaded
+    if seen != key:
+        data = _read_database()
+        if not data[2]["error"]:            # a file that was busy is tried again
+            _loaded = (key, data)
+    return data
+
+
+def _read_database() -> tuple:
+    """The built-in Maliss data, with your local database over it. No downloads."""
     cards, bans = dict(maliss.CARDS), {}
     built_in = maliss.banlist_data()
     for b in built_in["banlists"]:
@@ -196,18 +222,26 @@ def _watch(stop_flag: threading.Event) -> None:
         while not stop_flag.is_set() and enabled():
             try:
                 watcher = watcher or _make_watcher()
-                seen = watcher.step()
-                with _lock:
-                    if stop_flag.is_set():
-                        break
-                    _now.window, _now.error = seen is not None, ""
-                    if seen is not None:
-                        _now.seen_at = time.time()
-                        _now.reconciler.apply(seen)
-                        _now.read.update(f"lp:{p}" for p in seen.lp)
-                        _now.read.update(k for k, v in seen.zones.items() if v is not None)
-                        if seen.phase:
-                            _now.read.add("phase")
+                with _look:
+                    with _lock:
+                        if stop_flag.is_set():
+                            break
+                        _now.watcher = watcher
+                        again, _now.again = _now.again, False
+                    if again:
+                        watcher.again()
+                    seen = watcher.step()
+                    with _lock:
+                        if stop_flag.is_set():
+                            break
+                        _now.window, _now.error = seen is not None, ""
+                        if seen is not None:
+                            _now.seen_at = time.time()
+                            _now.reconciler.apply(seen)
+                            _now.read.update(f"lp:{p}" for p in seen.lp)
+                            _now.read.update(k for k, v in seen.zones.items() if v is not None)
+                            if seen.phase:
+                                _now.read.add("phase")
                 pause = LOOK_EVERY_S
             except Exception as e:
                 _now.window, _now.error = None, f"{type(e).__name__}: {e}"[:200]
@@ -215,7 +249,11 @@ def _watch(stop_flag: threading.Event) -> None:
             stop_flag.wait(pause)
     finally:
         if watcher is not None:
-            watcher.disable()
+            with _look:
+                with _lock:
+                    if _now.watcher is watcher:
+                        _now.watcher = None
+                watcher.disable()
 
 
 def _start_worker() -> None:
@@ -247,6 +285,80 @@ def set_mode(value: str) -> str:
         _now.forget()
         _start_worker()
     return f"Set to {value}."
+
+
+# ---- teaching the zones ----
+def _zone_name(zone: str) -> str:
+    kind, player, slot = zone.split(":")
+    side = "your" if player == "0" else "their"
+    return f"{side} {'Monster' if kind == 'monster' else 'Spell & Trap'} Zone {int(slot) + 1}"
+
+
+def teach(zone: str, card: str = "") -> str:
+    """You say what a zone shows on screen now: a card, or nothing. "all" is the whole field, empty."""
+    zones = ZONES if zone == "all" else (zone,)
+    if zone != "all" and zone not in ZONES:
+        raise ValueError("Unknown zone.")
+    card = " ".join(str(card or "").split())[:100]
+    if zone == "all" and card:
+        raise ValueError("Pick one zone for a card.")
+    cid = _find(_database()[0], card) if card else EMPTY
+    if cid is None:
+        raise ValueError(f"Unknown card: {card}")
+    learned, moving, alike = [], [], []
+    with _look:
+        watcher = _now.watcher
+        if watcher is None or not mode():
+            raise ValueError("Pick a replay or a practice duel first, so the game window is watched.")
+        still = watcher.still()
+        for z in zones:
+            if z not in still:
+                moving.append(z)
+            elif watcher.teach(z, cid):
+                learned.append(z)
+            else:
+                alike.append(z)
+        with _lock:
+            _now.reconciler.apply(Observation(zones={z: (cid, 1.0) for z in learned}))
+            _now.read.update(learned)
+    problems = []
+    if moving:
+        problems.append("not in view or still moving: " + ", ".join(map(_zone_name, moving)))
+    if alike:
+        problems.append("too plain, or too like something else taught there: "
+                        + ", ".join(map(_zone_name, alike)))
+    if not learned:
+        raise ValueError("Not learned, " + "; ".join(problems) + ".")
+    what = f"{_zone_name(learned[0])}: {card or 'empty'}" if zone != "all" else f"{len(learned)} empty zones"
+    return f"Learned {what}." + (f" Not learned, {'; '.join(problems)}." if problems else "")
+
+
+def unteach(zone: str) -> str:
+    """Forget everything taught for one zone."""
+    if zone not in ZONES:
+        raise ValueError("Unknown zone.")
+    with _look:
+        watcher = _now.watcher
+        if watcher is None:
+            raise ValueError("Pick a replay or a practice duel first.")
+        watcher.unteach(zone)
+        with _lock:
+            _now.reconciler.unsee(zone)
+            _now.read.discard(zone)
+    return f"Forgot what was taught for {_zone_name(zone)}."
+
+
+def _field(cards: dict) -> List[Dict[str, Any]]:
+    """What is known of each zone, for the page. Call with _lock held."""
+    state, out = _now.reconciler.state, []
+    for zone in ZONES:
+        kind, player, slot = zone.split(":")
+        held = next((c for c in state.at(kind, int(player)) if c.slot == int(slot)), None)
+        shows = ("changed" if zone in _now.reconciler.uncertain else "card" if held
+                 else "empty" if zone in _now.read else "unknown")
+        out.append({"zone": zone, "name": _zone_name(zone), "shows": shows,
+                    "card": cards.get(held.card_id, {}).get("name", held.card_id) if held else ""})
+    return out
 
 
 def set_enabled(on: bool) -> str:
@@ -305,10 +417,13 @@ def analyse() -> Dict[str, Any]:
         uncertain.append("nothing has been read from the game window")
     elif time.time() - seen_at > STALE_S:
         uncertain.append("the game window was last read a while ago")
-    if not any(":" in z and not z.startswith("lp:") for z in read):
+    known = len(read.intersection(ZONES))
+    if not known:
         uncertain.append("your field and the graveyard were not read, so they are taken as empty")
     else:
-        uncertain.append("only some zones are read; the graveyard and banished cards are not")
+        uncertain.append((f"only {known} of {len(ZONES)} zones are known, the others are taken as empty; "
+                          if known < len(ZONES) else "")
+                         + "the Extra Monster Zones, the graveyard and banished cards are not read")
     if "phase" not in read:
         uncertain.append("the phase was not read; a Main Phase is assumed")
     if not hand:
@@ -426,8 +541,9 @@ def status() -> Dict[str, Any]:
                        "lp": list(state.lp) if any(k.startswith("lp:") for k in _now.read) else None,
                        "phase": state.phase if "phase" in _now.read else None}
         hand = [name(c) for c in _now.hand]
-    return {**current, "database": info, "hand": hand, "confidence": confidence, "diagnostics": diagnostics,
-            "deck": {"text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
+        field = _field(cards)
+    return {**current, "field": field, "database": info, "hand": hand, "confidence": confidence, "diagnostics": diagnostics,
+            "deck": {"names": sorted({name(c) for c in d["main"] + d["extra"]}), "text": "\n".join(f"{n} {name(c)}" for c, n in Counter(d["main"] + d["extra"]).items()),
                      "main": len(d["main"]), "extra": len(d["extra"]), "check": checked}}
 
 
@@ -443,12 +559,16 @@ def change(body: Dict[str, Any]) -> str:
         return set_deck(body["deck"])
     if "hand" in body:
         return set_hand(body["hand"])
+    if "teach" in body:
+        return teach(str(body["teach"]), body.get("card") or "")
+    if "unteach" in body:
+        return unteach(str(body["unteach"]))
     if body.get("reset") is True:
         with _lock:
             _now.hand, _now.cache = [], (None, None)
             _now.forget()
         return "Board and hand cleared."
-    raise ValueError("Say enabled, mode, deck, hand or reset.")
+    raise ValueError("Say enabled, mode, deck, hand, teach, unteach or reset.")
 
 
 def choose(choice: str) -> str:

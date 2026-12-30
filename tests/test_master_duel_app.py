@@ -23,6 +23,9 @@ class Idle:
     def step(self):
         return None
 
+    def again(self):
+        pass
+
     def disable(self):
         Idle.closed += 1
 
@@ -178,6 +181,150 @@ def test_a_zone_never_taught_is_unseen_not_uncertain():
     text = note("what's my line?")
     assert M.status()["confidence"]["uncertain"] == ["monster:0:0"]
     assert "monster:0:0" in text and "Line 1:" not in text
+
+
+class Table:
+    """A drawn 16:9 window whose zones can be painted, looked at by the real watcher."""
+
+    def __init__(self, monkeypatch):
+        from PIL import Image
+        from modules.master_duel.perception import recognize, regions
+        from modules.master_duel.perception.watcher import Watcher
+        self.regions, self.frame = regions, Image.new("RGB", (1280, 720), (10, 40, 20))
+        self.watcher = Watcher(M._database()[0], enabled=True, capture=self, ocr=self,
+                               prints=recognize.Fingerprints(None), regions=dict(regions.DEFAULTS))
+        monkeypatch.setattr(M._now, "watcher", self.watcher)
+
+    def grab(self):
+        return self.frame.copy()
+
+    def read(self, image):
+        return ""
+
+    def close(self):
+        pass
+
+    def paint(self, zone, seed=None):
+        """Something like a card there, or the bare field again."""
+        import random
+        from PIL import Image
+        x, y, w, h = self.regions.DEFAULTS[zone]
+        size = (round(w * 1280) + 4, round(h * 720) + 4)
+        if seed is None:
+            art = Image.new("RGB", size, (10, 40, 20))
+        else:
+            r = random.Random(seed)
+            art = Image.new("RGB", (6, 6))
+            art.putdata([tuple(r.randrange(256) for _ in range(3)) for _ in range(36)])
+            art = art.resize(size)
+        self.frame.paste(art, (round(x * 1280) - 2, round(y * 720) - 2))
+
+    def look(self, times=2):
+        for _ in range(times):
+            seen = self.watcher.step()
+            M._now.reconciler.apply(seen)
+            M._now.read.update(k for k, v in seen.zones.items() if v is not None)
+
+
+def zone(name):
+    return next(z for z in M.status()["field"] if z["zone"] == name)
+
+
+def test_teaching_the_zones(monkeypatch):
+    ready()
+    table = Table(monkeypatch)
+    with pytest.raises(ValueError, match="still moving"):       # not looked at yet
+        M.change({"teach": "monster:0:0"})
+    table.look()
+    assert len(M.status()["field"]) == 20 and zone("monster:0:0")["shows"] == "unknown"
+    assert "20 empty zones" in M.change({"teach": "all"})
+    assert {z["shows"] for z in M.status()["field"]} == {"empty"}
+
+    table.paint("monster:0:0", 1)
+    table.look()
+    assert zone("monster:0:0")["shows"] == "changed"
+    assert "Line 1:" not in note("what's my line?")
+    assert "your Monster Zone 1" in M.change({"teach": "monster:0:0", "card": "maliss <p> dormouse"})
+    assert zone("monster:0:0") == {"zone": "monster:0:0", "name": "your Monster Zone 1", "shows": "card",
+                                   "card": "Maliss Dormouse"}
+    table.look()                                                # the next look agrees with you
+    assert zone("monster:0:0")["shows"] == "card"
+    assert len(M._now.reconciler.state.at("monster", 0)) == 1
+
+    table.paint("monster:0:0")                                  # it leaves and comes back: known by itself
+    table.look()
+    assert zone("monster:0:0")["shows"] == "empty"
+    table.paint("monster:0:0", 1)
+    table.look()
+    assert zone("monster:0:0")["card"] == "Maliss Dormouse"
+
+    M.change({"unteach": "monster:0:0"})
+    assert zone("monster:0:0")["shows"] == "unknown"
+    table.look()
+    assert zone("monster:0:0")["shows"] == "unknown"
+    assert not M._now.reconciler.state.at("monster", 0)
+
+
+def test_teaching_refuses_what_it_cannot_learn(monkeypatch):
+    ready()
+    M._now.watcher = None
+    with pytest.raises(ValueError, match="replay or a practice"):
+        M.teach("monster:0:0")
+    table = Table(monkeypatch)
+    table.look()
+    for bad, why in (({"teach": "lp:0"}, "Unknown zone"), ({"teach": "monster:0:9"}, "Unknown zone"),
+                     ({"unteach": "all"}, "Unknown zone"), ({"teach": "all", "card": "Maliss <P> Dormouse"}, "one zone"),
+                     ({"teach": "monster:0:0", "card": "No Such Card"}, "Unknown card"),
+                     ({"teach": "monster:0:0", "card": "Maliss <P> Dormouse"}, "too plain")):
+        with pytest.raises(ValueError, match=why):
+            M.change(bad)
+    assert not table.watcher._prints.views
+
+
+def test_clearing_makes_the_worker_read_everything_again(monkeypatch):
+    calls = []
+
+    class Counting(Idle):
+        def again(self):
+            calls.append(1)
+
+    monkeypatch.setattr(M, "_make_watcher", Counting)
+    monkeypatch.setattr(M, "LOOK_EVERY_S", 0.01)
+    ready()
+
+    def wait(n):
+        end = time.time() + 5
+        while len(calls) < n and time.time() < end:
+            time.sleep(0.01)
+        return len(calls)
+
+    assert wait(1) == 1
+    time.sleep(0.05)
+    assert len(calls) == 1
+    M.change({"reset": True})
+    assert wait(2) == 2
+
+
+def test_the_card_data_is_read_again_only_when_it_changes(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    reads, real = [], M._read_database
+    monkeypatch.setattr(M, "_loaded", (None, None))
+    monkeypatch.setattr(M, "_read_database", lambda: reads.append(1) or real())
+    M._database()
+    assert M._database() is M._database() and len(reads) == 1
+    path = tmp_path / "cards.db"
+    monkeypatch.setattr(M.knowledge, "DEFAULT_PATH", path)
+    path.write_bytes(b"not a database, long enough to be refused by sqlite" * 40)
+    assert M._database()[2]["error"]
+    M._database()
+    assert len(reads) == 3                                      # a read that failed is not kept
+    path.unlink()
+    M._database()
+    assert len(reads) == 4
+    tomorrow = date.today() + timedelta(days=1)
+    monkeypatch.setattr(M, "date", type("Day", (date,), {"today": classmethod(lambda c: tomorrow)}))
+    M._database()
+    assert len(reads) == 5
 
 
 def test_the_worker_reads_into_the_state(monkeypatch):

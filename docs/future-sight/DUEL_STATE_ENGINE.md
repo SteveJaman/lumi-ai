@@ -27,4 +27,4 @@ Confidence is "seen", "inferred" or "unknown". An unknown card is never given an
 
 `master_duel_app` builds each question's state from the screen part, your hand, and the rest of your deck.
 It does not track once-per-turn, Normal Summon use or restrictions of plays you already made, and
-**nothing in the app teaches zone art** ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+it knows only the zones you taught on the page's Field card ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
