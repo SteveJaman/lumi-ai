@@ -160,7 +160,8 @@ EXTENDERS = [
                      {"kind": "send_to_gy", "from": ["hand"]}])]),
     _monster("wizard_ignister", "Wizard @Ignister", 4, "dark", "cyberse", 1800,
              "changing an opponent monster's battle position", archetypes=["ignister"], effects=[
-                 _ignition("arrive", [{"kind": "special_summon", "target": True}, SS_SELF,
+                 _ignition("arrive", [{"kind": "special_summon", "target": True, "defense": True},
+                                      {**SS_SELF, "defense": True},
                                       {"kind": "restrict", "restriction": ONLY_CYBERSE}],
                            location=["hand"], conditions=_EXTRA_CYBERSE,
                            target={"zone": ["gy"], "filter": {**CYBERSE_MONSTER, **HAS_LEVEL,
@@ -200,7 +201,7 @@ EXTRA_DECK = [
                        [{"kind": "search", "filter": {**CYBERSE_MONSTER, "tuner": True}}],
                        cost=[{"kind": "banish", "from": ["gy"], "filter": CYBERSE_MONSTER}])]),
     _link("splash_mage", "Splash Mage", 2, "water", "cyberse", 1100, ["tr", "br"], _CYBERSE_2, effects=[
-        _ignition("revive", [{"kind": "special_summon", "target": True, "negated": True},
+        _ignition("revive", [{"kind": "special_summon", "target": True, "negated": True, "defense": True},
                              {"kind": "restrict", "restriction": ONLY_CYBERSE}],
                   target={"zone": ["gy"], "filter": {**CYBERSE_MONSTER, **HAS_LEVEL}})]),
     _link("linguriboh", "Linguriboh", 1, "dark", "cyberse", 300, ["bl"], _CYBERSE_LOW,
@@ -285,3 +286,6 @@ GOALS = [
     {"filter": {"id": "maliss_mtp_07"}, "zone": ["spell"], "weight": 8},
     {"filter": {"id": "cyberse_wicckid"}, "weight": 4},
 ]
+
+# Added when going second: win now if it can, else leave less on their side.
+SECOND_GOALS = [{"lethal": True, "weight": 100}, {"their_field": True, "weight": 6}]

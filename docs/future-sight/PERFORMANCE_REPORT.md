@@ -48,6 +48,26 @@ Not done: `rules.supported` still validates rule data on every other call. Cachi
 scratch run, not in the code) gave the same lines, 14.9 s and 3105 positions. That is still short of
 searching at 0.5 s what 1.7 s searched before this change.
 
+## Cached rule checks, 30 Dec
+
+This is the "not done" item above, now in the code: rule data is checked once per search, and a position's
+key no longer rescans every card for Xyz materials. Before (`e2aebe1`) and after, same PC, same 30 boards:
+
+| Measure | Before | After |
+|---|---|---|
+| 2000 positions at most per board (36,347 in all) | 22.3 s | 12.8 s |
+| Median positions searched by the 18 boards that hit 1.7 s | 2875 | 5002 |
+| Replan P95 (deadline 1.7 s) | 1722 ms | 1720 ms (**missed**) |
+| Slowest answer | 1.72 s | 1.73 s |
+| 0.5 s deadline matches the 1.7 s best score | 20 of 30 | 23 of 30 |
+| Peak RAM during one search (total added) | 72 MB (173 MB) | 107 MB (208 MB) |
+
+The deadline boards still use all the time, so replan does not move; they search further in it, which also
+takes more memory. The rules changed too (hand traps), so scores are not a like-for-like comparison.
+
+`analyse` with one hand trap, 60 runs on those boards (29 recoveries): main search P95 1.70 s (target 2 s),
+recovery P95 0.45 s (target 0.5 s), the whole call P95 2.2 s.
+
 ## Detail
 
 - RAM: import 7 MB, watching 44 MB, peak during one search 66 to 69 MB, OCR PowerShell process 99 MB.

@@ -15,10 +15,16 @@ Konami rules text was read, and **none of it was checked in Master Duel**.
 | Traps | Set first; not usable the turn they are Set unless the card's extra cost is paid |
 | Deck sizes | Main 40 to 60, Extra at most 15, at most 3 copies, banlist on top (`formats.py`) |
 
+## Battle damage
+
+`rules.damage` is only the direct attacks open now: face-up Attack Position monsters' ATK, after turn 1, in
+Main Phase 1 or the Battle Phase, with no opposing monster. `rules.lethal` compares it with their LP. No ATK
+boosts, traps or responses. Monsters Summoned in Defense Position by a card are marked and don't count.
+
 ## Not modelled
 
 Fusion, Ritual and Pendulum summons; Extra Deck summons by card effect; equip spells; negating a summon;
-continuous effects; battle; "when ... you can" timing (no missed timing); card name changes; the
+continuous effects; battles between monsters; "when ... you can" timing (no missed timing); card name changes; the
 opponent's turn. Full list: [ARCHITECTURE.md](ARCHITECTURE.md#not-modelled).
 
 Where the game allows more than is modelled, the engine offers less.

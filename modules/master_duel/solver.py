@@ -30,9 +30,16 @@ class Line:
 
 
 def score(cards, s: GameState, goals=()) -> float:
-    """goals: [{"filter": {...}, "zone": [...], "weight": n}], each met at most once."""
+    """goals: [{"filter": {...}, "zone": [...], "weight": n}], each met at most once. {"lethal": True}
+    is met by rules.lethal; {"their_field": True} takes its weight off for each card left on their side."""
     total = 0.0
     for goal in goals:
+        if goal.get("lethal"):
+            total += goal.get("weight", 10) * rules.lethal(cards, s)
+            continue
+        if goal.get("their_field"):
+            total -= goal.get("weight", 10) * len(s.at(rules.FIELD_ZONES, 1))
+            continue
         zones = goal.get("zone", ("monster", "emz", "spell", "field"))
         if any(c.card_id and rules.matches(cards, c.card_id, goal.get("filter")) for c in s.at(zones)):
             total += goal.get("weight", 10)
@@ -121,24 +128,29 @@ def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
 
 
 def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max_depth: int = 20,
-          max_nodes: int = 50000, top: int = 3, cancelled=None) -> dict:
+          max_nodes: int = 50000, top: int = 3, cancelled=None, deep: bool = False) -> dict:
     """{lines (best first), stopped, nodes, seconds}.
+
+    deep follows combos to their end first. With a short deadline that finds better lines after an
+    interruption and worse ones from a full opening hand, so it is off unless you are replanning.
 
     stopped: "complete", "deadline", "nodes", "depth" (lines were cut at max_depth) or "choices" (an
     effect had more choices than are listed)."""
     began = time.monotonic()
     end_by = began + deadline_s
+    cards = rules.checked(cards)
     tick = count()
     start_score = score(cards, state, goals)
     frontier = [(-start_score, 0, next(tick), state, (), ())]
     seen = {state.key(): 0}             # transposition table: position -> shortest depth reached
     found: dict = {}                    # settled position -> (score, depth, steps, text, state)
     nodes, stopped, cut = 0, "complete", set()
-    known: dict = {}                    # card_id -> rules.supported
+    known = cards.known                 # card_id -> rules.supported
     while frontier and stopped == "complete":
         if cancelled and cancelled():
             return {"lines": [], "stopped": "cancelled", "nodes": nodes, "seconds": time.monotonic() - began}
-        _, depth, _, current, steps, said = heapq.heappop(frontier)
+        _, _, _, current, steps, said = heapq.heappop(frontier)
+        depth = len(steps)          # the queue's second field is negative when deep
         actions = _actions(cards, current, known)
         if depth >= max_depth:
             if actions or current.chain:
@@ -159,7 +171,9 @@ def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max
                 path, text = steps + (step,), said + (line,)
                 if not after.chain and not rules.pending_mandatory(cards, after):
                     found[key] = (value, depth + 1, path, text, after)
-                heapq.heappush(frontier, (-value, depth + 1, next(tick), after, path, text))
+                # deep: a waiting trigger counts half a point and the longer line goes first among equals.
+                order = (-value - 0.5 * len(after.ready), -(depth + 1)) if deep else (-value, depth + 1)
+                heapq.heappush(frontier, (*order, next(tick), after, path, text))
             if time.monotonic() >= end_by:
                 stopped = "deadline"
                 break

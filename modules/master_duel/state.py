@@ -8,6 +8,7 @@ rest of a registered deck list) or "unknown" (card_id is None). Nothing here gue
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Optional
 
 PHASES = ("draw", "standby", "main1", "battle", "main2", "end")
@@ -36,6 +37,14 @@ class Card:
     banish_on_leave: bool = False   # banished when it leaves the field
     from_extra: bool = False        # this stay on the field began with a summon from the Extra Deck
     token: bool = False             # gone when it leaves the field
+    defense: bool = False           # Special Summoned in Defense Position: it cannot attack this turn
+
+    @cached_property
+    def facts(self) -> tuple:
+        """This card's part of GameState.key, worked out once: a Card never changes."""
+        return (self.card_id or "", self.zone, self.player, self.slot, self.position, self.confidence,
+                tuple(sorted(self.used)), self.proper, self.fresh, self.negated, self.silent,
+                self.banish_on_leave, self.from_extra, self.token, self.defense)
 
 
 @dataclass(frozen=True)
@@ -72,6 +81,8 @@ class GameState:
     drawn: int = 0                                  # unknown draws: that many "deck" cards are in the hand
     guessed: bool = False                           # a deck card was used after such a draw
     log: tuple = ()
+    added: bool = False                             # a card went from the deck to your hand this turn
+    their_used: frozenset = frozenset()             # opponent hand traps spent this turn
 
     def copy(self) -> "GameState":
         return replace(self, cards=dict(self.cards), lp=list(self.lp))
@@ -117,27 +128,30 @@ class GameState:
         self.turn += 1
         self.phase = "draw"
         self.normal_summon_used = False
-        self.opt = frozenset()
+        self.opt = self.their_used = frozenset()
+        self.added = False
         self.restrictions = self.special_log = self.chain = self.ready = self.queued = ()
         for uid, card in list(self.cards.items()):
-            if card.used or card.fresh or card.silent:
-                self.cards[uid] = replace(card, used=frozenset(), fresh=False, silent=False)
+            if card.used or card.fresh or card.silent or card.defense:
+                self.cards[uid] = replace(card, used=frozenset(), fresh=False, silent=False, defense=False)
         self.note(f"turn {self.turn}")
 
     def key(self) -> tuple:
         """What makes two positions the same. The event log and uids of loose cards don't."""
+        attached: dict = {}                             # uid -> names of its materials
+        for m in self.cards.values():
+            if m.attached_to is not None:
+                attached.setdefault(m.attached_to, []).append(m.card_id or "")
+
         def one(c: Card) -> tuple:
-            under = tuple(sorted(m.card_id or "" for m in self.cards.values() if m.attached_to == c.uid))
-            return (c.card_id or "", c.zone, c.player, c.slot, c.position, c.confidence,
-                    tuple(sorted(c.used)), c.proper, c.fresh, c.negated, c.silent,
-                    c.banish_on_leave, c.from_extra, c.token, under)
+            return c.facts + (tuple(sorted(attached.get(c.uid, ()))),)
 
         def who(uid) -> tuple:
             return one(self.cards[uid]) if uid in self.cards else ()
 
         return (tuple(sorted(one(c) for c in self.cards.values())), tuple(self.lp), self.turn,
                 self.phase, self.drawn, self.guessed, self.normal_summon_used, self.opt, tuple(sorted(map(repr, self.restrictions))),
-                tuple(sorted(self.special_log)),
+                tuple(sorted(self.special_log)), self.added, tuple(sorted(self.their_used)),
                 tuple((who(l.source), l.origin, l.effect_id, repr(l.actions), repr(l.targets)) for l in self.chain),
                 tuple(sorted((who(u), e) for u, e in self.ready)),
                 tuple(sorted((who(u), e) for u, e in self.queued)))

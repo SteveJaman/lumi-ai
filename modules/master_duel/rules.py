@@ -45,7 +45,7 @@ COST_KEYS = {"discard": {"count", "filter"}, "send": {"count", "filter", "from"}
              "banish": {"count", "filter", "from"}}
 ACTION_KEYS = {"search": {"filter"},
                "special_summon": {"from", "filter", "target", "self", "negated", "silent",
-                                  "banish_on_leave", "pointed", "fill"},
+                                  "banish_on_leave", "pointed", "fill", "defense"},
                "send_to_gy": {"from", "filter", "target"}, "banish": {"from", "filter", "target", "owner"},
                "destroy": {"target"}, "add_to_hand": {"target"}, "to_deck": {"target"},
                "set": {"from", "filter", "not_in_gy"}, "draw": {"count"},
@@ -141,9 +141,27 @@ def validate_card(card: dict) -> list:
     return bad
 
 
+class _Checked(dict):
+    """The cards of one search: each card's rule data is validated once, so it must not change meanwhile."""
+
+    def __init__(self, cards):
+        super().__init__(cards)
+        self.known: dict = {}       # card_id -> supported
+
+
+def checked(cards) -> _Checked:
+    return cards if isinstance(cards, _Checked) else _Checked(cards)
+
+
 def supported(cards, card_id) -> bool:
-    d = cards.get(card_id)
-    return bool(d and d.get("verified") and not validate_card(d))
+    known = getattr(cards, "known", None)
+    ok = None if known is None else known.get(card_id)
+    if ok is None:
+        d = cards.get(card_id)
+        ok = bool(d and d.get("verified") and not validate_card(d))
+        if known is not None:
+            known[card_id] = ok
+    return ok
 
 
 def matches(cards, card_id, flt) -> bool:
@@ -240,7 +258,7 @@ def _event(cards, s: GameState, uid: int, events: tuple, summoned: Optional[str]
 def move(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) -> None:
     card = s.cards[uid]
     if card.banish_on_leave and card.zone in FIELD_ZONES and zone not in FIELD_ZONES:
-        zone = "banished"
+        zone = "gy" if _no_banish(s) else "banished"
     if card.token and zone not in FIELD_ZONES:
         del s.cards[uid]
         return
@@ -250,7 +268,7 @@ def move(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) ->
         slot = s.free_slots(zone, card.player)[0]
     for name, default in (("position", "faceup"), ("attached_to", None), ("fresh", False),
                           ("negated", False), ("silent", False), ("banish_on_leave", False),
-                          ("from_extra", False)):
+                          ("from_extra", False), ("defense", False)):
         changes.setdefault(name, default)
     s.cards[uid] = replace(card, zone=zone, slot=slot, used=frozenset(), **changes)
     # Materials under a monster that leaves the field go to the Graveyard.
@@ -262,6 +280,10 @@ def move(cards, s: GameState, uid: int, zone: str, slot: int = -1, **changes) ->
         _event(cards, s, uid, ("sent_to_gy",))
     if zone == "banished" and card.zone != "banished":
         _event(cards, s, uid, ("banished",))
+
+
+def _no_banish(s: GameState) -> bool:
+    return any(r["kind"] == "no_banish" for r in s.restrictions)
 
 
 def may_special(cards, s: GameState, card_id: str, from_extra: bool, restrictions=None) -> bool:
@@ -527,6 +549,8 @@ def _cost_choices(cards, s: GameState, card, costs: list, chosen: tuple = ()):
         return
     cost, rest = costs[0], costs[1:]
     kind = cost["kind"]
+    if kind in ("banish", "banish_self") and _no_banish(s):
+        return
     if kind == "pay_lp":
         for uids, lp in _cost_choices(cards, s, card, rest, chosen):
             yield uids, lp + cost["amount"]
@@ -618,10 +642,13 @@ def _apply(cards, s: GameState, source, action: dict, picks: tuple, targets: tup
         return True                                 # resolve_chain marks a negated link below
     if kind in ("search", "draw") and any(r["kind"] == "no_deck_add" for r in s.restrictions):
         return False
+    if kind == "banish" and _no_banish(s):
+        return False
     if kind == "draw":
         if s.deck_known and len(s.at("deck")) - s.drawn < action.get("count", 1):
             return False
         s.drawn += action.get("count", 1)
+        s.added = True
         for _ in range(action.get("count", 1)):     # which cards are drawn is not knowable
             s.add(None, "hand")
         return True
@@ -645,6 +672,7 @@ def _apply(cards, s: GameState, source, action: dict, picks: tuple, targets: tup
             if extra_kind and card.zone not in FIELD_ZONES:
                 continue
             move(cards, s, uid, "extra" if extra_kind else "hand")
+            s.added = s.added or (in_deck and not extra_kind)
         elif kind in ("destroy", "send_to_gy"):
             move(cards, s, uid, "gy")
         elif kind == "banish":
@@ -662,7 +690,8 @@ def _apply(cards, s: GameState, source, action: dict, picks: tuple, targets: tup
                     or not may_special(cards, s, card.card_id, False)):
                 continue
             _special(cards, s, uid, "monster", slot, negated=bool(action.get("negated")),
-                     silent=bool(action.get("silent")), banish_on_leave=bool(action.get("banish_on_leave")))
+                     silent=bool(action.get("silent")), banish_on_leave=bool(action.get("banish_on_leave")),
+                     defense=bool(action.get("defense")))
         s.guessed = s.guessed or (in_deck and s.drawn > 0)
         done = True
     return done
@@ -920,7 +949,11 @@ def _nibiru(cards, s: GameState, targets: tuple) -> None:
         s.add(None, "monster", 0, token=True)   # the Token it leaves you
 
 
-_REPORTED = {"negate_monster": _negate_monster, "droll": _droll, "nibiru": _nibiru}
+def _lancea(cards, s: GameState, targets: tuple) -> None:
+    _restrict(s, {"kind": "no_banish"})
+
+
+_REPORTED = {"negate_monster": _negate_monster, "droll": _droll, "nibiru": _nibiru, "lancea": _lancea}
 INTERRUPTIONS = ("negate_activation", "negate_effect", "destroy", "banish") + tuple(_REPORTED)
 
 
@@ -947,9 +980,115 @@ def interrupt(cards, state: GameState, kind: str, uid: Optional[int] = None, spe
     elif kind == "nibiru":
         if s.phase not in MAIN_PHASES or len(s.special_log) + s.normal_summon_used < 5:
             raise ValueError("Nibiru needs a Main Phase after 5 summons")
-    elif kind != "droll" and not s.chain:
+    elif kind not in ("droll", "lancea") and not s.chain:
         raise ValueError("there is nothing to negate")
     s.chain = s.chain + (Link(1, None, f"opponent {kind}", speed, ((action, ()),), targets),)
     s.note(f"opponent: {kind}")
     # Your waiting triggers come before the opponent's response, so one not chained by now was declined.
     return resolve_chain(cards, s)
+
+
+# ── Opponent hand traps ──────────────────────────────────────────────
+# What each may answer and what it then does, from the paraphrases in MALISS_KNOWLEDGE.md (Artifact
+# Lancea is not in it). None was checked in the game. The user's own copies stay unsupported.
+
+HAND_TRAPS = {
+    "ash_blossom": {"does": "negate_effect", "once": True},
+    "ghost_belle": {"does": "negate_activation", "once": True},
+    "ghost_ogre": {"does": "destroy", "once": True},
+    "effect_veiler": {"does": "negate_monster"},
+    "infinite_impermanence": {"does": "negate_monster", "unmodelled": "the column a Set copy negates"},
+    "droll_and_lock_bird": {"does": "droll", "once": True},
+    "nibiru": {"does": "nibiru", "once": True, "unmodelled": "the Token's stats"},
+    "artifact_lancea": {"does": "lancea", "once": True, "unmodelled": "Lancea as a card on their field"},
+    # These stop nothing: they draw for each Summon from these zones.
+    "mulcharmy_fuwalos": {"does": "draws", "once": True, "from": ("deck", "extra"),
+                          "unmodelled": "what they draw and their End Phase"},
+    "mulcharmy_purulia": {"does": "draws", "once": True, "from": ("hand",),
+                          "unmodelled": "what they draw and their End Phase"},
+}
+
+
+def _adds_from_deck(action: dict) -> bool:
+    """What Ash Blossom answers. Banishing from the Deck and Setting from it are neither."""
+    kind = action["kind"]
+    if kind in ("search", "draw"):
+        return True
+    return kind in ("special_summon", "send_to_gy") and not action.get("self") and "deck" in action.get(
+        "from", ("deck",) if kind == "send_to_gy" else ("hand",))
+
+
+def _uses_gy(action: dict, targets: tuple) -> bool:
+    """What Ghost Belle answers: adding, summoning or banishing out of a Graveyard."""
+    if action["kind"] not in ("search", "special_summon", "add_to_hand", "to_deck", "banish"):
+        return False
+    if action.get("target"):
+        return any(zone == "gy" for _, zone in targets)
+    return "gy" in action.get("from", ())
+
+
+def responses(cards, s: GameState, trap: str) -> list:
+    """The ways this hand trap can be used on this position: target uids, or None where it has no
+    target. Empty: it can't be used now. Waiting triggers of yours must have been chained first."""
+    spec = HAND_TRAPS.get(trap)
+    if spec is None or (spec.get("once") and trap in s.their_used) or (s.ready and not s.chain):
+        return []
+    does, top = spec["does"], s.chain[-1] if s.chain else None
+    if top and top.player != 0:
+        top = None
+    if does in ("negate_effect", "negate_activation"):
+        if not top or top.activation_negated or top.effect_negated:
+            return []
+        hit = any(_adds_from_deck(a) if does == "negate_effect" else _uses_gy(a, top.targets)
+                  for a, _ in top.actions)
+        return [None] if hit else []
+    if does == "destroy":                           # not the activation of a Spell or Trap card itself
+        if not top or top.source not in s.cards or (top.is_card and top.origin != "monster"):
+            return []
+        return [top.source] if (top.origin in FIELD_ZONES and s.cards[top.source].zone in FIELD_ZONES) else []
+    if does == "negate_monster":
+        if trap == "effect_veiler" and s.phase not in MAIN_PHASES:
+            return []
+        return [c.uid for c in s.monsters() if c.position == "faceup" and not (c.negated or c.silent)
+                and cards.get(c.card_id, {}).get("effects")]
+    if does == "droll":
+        return [None] if s.added and not any(r["kind"] == "no_deck_add" for r in s.restrictions) else []
+    if does == "nibiru":
+        ripe = s.phase in MAIN_PHASES and len(s.special_log) + s.normal_summon_used >= 5
+        return [None] if ripe and any(c.position == "faceup" for c in s.monsters()) else []
+    if does == "draws":                             # only with no cards on their side
+        return [] if s.at(FIELD_ZONES, 1) else [None]
+    return [None]
+
+
+def respond(cards, state: GameState, trap: str, uid: Optional[int] = None) -> GameState:
+    """The opponent uses a hand trap: what it does joins the chain and the chain resolves."""
+    if uid not in responses(cards, state, trap):
+        raise ValueError(f"{trap} can't be used like that now")
+    s = state.copy()
+    s.their_used = s.their_used | {trap}
+    if HAND_TRAPS[trap]["does"] == "draws":
+        s.note(f"opponent: {trap}")
+        return s
+    return interrupt(cards, s, HAND_TRAPS[trap]["does"], uid=uid)
+
+
+def summons(before: GameState, after: GameState, zones: tuple) -> int:
+    """How many of your monsters arrived on the field from these zones between two positions."""
+    return sum(c.zone in ("monster", "emz") and c.player == 0 and uid in before.cards
+               and before.cards[uid].zone in zones for uid, c in after.cards.items())
+
+
+# ── Battle damage ────────────────────────────────────────────────────
+
+def damage(cards, s: GameState) -> int:
+    """Direct attack damage open this turn. None on turn 1, after Main Phase 1, or past their monsters:
+    battles are not modelled. ATK boosts aren't either, so the real figure can be higher."""
+    if s.turn == 1 or s.phase not in ("main1", "battle") or s.monsters(1):
+        return 0
+    return sum(cards.get(c.card_id, {}).get("atk") or 0 for c in s.monsters()
+               if c.position == "faceup" and not c.silent and not c.defense)
+
+
+def lethal(cards, s: GameState) -> bool:
+    return s.lp[1] <= 0 or damage(cards, s) >= s.lp[1]

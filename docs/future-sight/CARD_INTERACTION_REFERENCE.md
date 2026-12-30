@@ -32,7 +32,7 @@ the game.** 69 definitions: 6 supported, 23 partial, 40 unsupported (`maliss.sta
 
 Maliss in the Mirror, Red Ransom, Code Magician, Contract Witch, Dotscaper, the other listed Link bodies,
 Phantom Knights, Radiant Typhoon cards and MST, Allure, Reinforcement, Triple Tactics Talent and **every
-hand trap**. Opponent hand traps can only be reported as a response:
+hand trap** as your own card. The opponent's common hand traps are modelled as responses:
 [INTERRUPTION_RECOVERY.md](INTERRUPTION_RECOVERY.md).
 
 Tested lines and readings that may be wrong: [MALISS_COMBO_GRAPHS.md](MALISS_COMBO_GRAPHS.md).

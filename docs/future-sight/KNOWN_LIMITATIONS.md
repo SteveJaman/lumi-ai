@@ -28,8 +28,10 @@ played out in the game, the banlist, frame rate, and the Island menu on screen.
 
 ## Coverage
 
-- One archetype (Maliss). 6 cards supported, 23 partial, 40 unsupported; every hand trap is unsupported.
-- No opponent turn or prediction, no battle, no Fusion, Ritual or Pendulum, no missed timing.
+- One archetype (Maliss). 6 cards supported, 23 partial, 40 unsupported; every hand trap is unsupported as
+  your own card. The opponent's are modelled from paraphrases for `analyse`, which the helper does not call yet.
+- No opponent turn or prediction, no battles between monsters (only direct damage), no Fusion, Ritual or
+  Pendulum, no missed timing.
 - Hand, deck, and the Graveyard and banished lists are not read from the screen. What you note there is
   used until a reset, a deck change or switching off; it is not updated when a card leaves in the game.
   Only your own lists can be noted.
