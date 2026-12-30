@@ -281,7 +281,10 @@ def test_settings_are_grouped():
 
 def test_activities_and_studio_use_real_state_and_ship_their_art():
     shell = read("web", "shell_revamp.js")
-    assert "/api/game/status?game=minecraft" in shell and "'/api/stage'" in shell
+    room, css = read("web", "gameroom", "page.js"), read("web", "gameroom", "room.css")
+    assert "/api/game/status?game=minecraft" in room and "'/api/stage'" in shell
+    for art in ("future-sight/banner.webp", "block-world-duo.webp"):         # the two large cards
+        assert f"../art/{art}" in css and os.path.exists(os.path.join(ROOT, "web", "art", art)), art
     for art in ("banner-activities.webp", "banner-studio.webp", "banner-settings.webp", "card-lumi.webp", "card-lux.webp", "hero-duo.webp"):
         assert art in shell and os.path.exists(os.path.join(ROOT, "web", "art", art)), art
 

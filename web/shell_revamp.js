@@ -8,7 +8,6 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-import { showMinecraft } from './gameroom/page.js';
 import { appOn } from './optional_apps.js';
 import * as seasonal from './seasonal_manager.js';
 
@@ -82,7 +81,6 @@ function dress(head, art, value = `url("${ART}${art}")`) {
 // same endpoints those pages use; nothing is assumed connected. The art is the page's banner: a single
 // activity has an icon, its state and one button.
 const PLAY = [
-  { id: 'minecraft', label: 'Minecraft', icon: 'gamepad', blurb: 'She joins your world, plays on her own and takes your orders.', go: 'Open' },
   { id: 'karaoke', label: 'Karaoke', icon: 'voice', blurb: 'Songs in her own voice, the lyrics lit as she sings.', go: 'Pick a song' },
 ];
 
@@ -138,14 +136,6 @@ function setState(node, text, tone) {
 
 async function fillPlayState(states, api) {
   if (!api) return;
-  if (states.minecraft) try {
-    const s = await api('/api/game/status?game=minecraft');
-    const agent = (s && s.agent) || {};
-    if (agent.crashed) setState(states.minecraft, 'Game agent crashed', 'bad');
-    else if (agent.running) setState(states.minecraft, 'Playing now', 'ok');
-    else if (s && s.enabled) setState(states.minecraft, 'Starting', 'busy');
-    else setState(states.minecraft, 'Off', '');
-  } catch (_) { setState(states.minecraft, 'Status unavailable', 'bad'); }
   if (states.karaoke) try {
     const k = ((await api('/api/stage')) || {}).karaoke || {};
     const n = (k.songs || []).length;
@@ -171,20 +161,10 @@ export function decoratePage(main, view, { navigate, canSee, api, icons = {} }) 
   }
   const states = {}, list = el('ul', 'shell-rows'), sec = el('section', 'shell-more');
   for (const t of PLAY) {
-    if (!appOn(t.id) || (t.id === 'karaoke' && !canSee('stage'))) continue;
+    if (!appOn(t.id) || !canSee('stage')) continue;
     const { card: c, state } = rowOf(t, () => {
-      if (t.id === 'karaoke') {
-        try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }
-        return navigate('stage');
-      }
-      showMinecraft();
-      const target = main.querySelector('#game-card');
-      if (target) {
-        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-        const sw = target.querySelector('#game-toggle');
-        if (sw) sw.focus({ preventScroll: true });
-      }
+      try { localStorage.setItem('lumi-stage-part', 'karaoke'); } catch (_) { /* Stage opens on its last tab */ }
+      navigate('stage');
     }, icons);
     states[t.id] = state;
     list.appendChild(c);

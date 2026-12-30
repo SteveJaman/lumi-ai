@@ -2,6 +2,7 @@
  * replay or practice, your deck and hand, and what has been read. Everything from the server is
  * written with textContent.
  */
+import { featureCard } from './gameroom/page.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -121,20 +122,14 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
   setTeardown(() => clearInterval(timer));
 }
 
-/* The helper's place on the Activities page: what it is, whether it's on, and a way in. */
-export async function mountDuelEntry(root, { api }) {
-  const state = el('p', 'fs-state', 'Checking…');
-  const words = el('div', 'fs-words');
-  words.append(el('h2', '', 'Yu-Gi-Oh! Master Duel'),
-    el('p', '', 'Go over a Master Duel replay or practice duel with Lumi and Lux. They stay quiet until you ask.'),
-    state);
-  const open = el('a', 'btn btn-primary', 'Open Master Duel');
-  open.href = '#/masterduel';
-  words.append(open);
-  root.append(words);
-  try {
-    const st = await api('/api/masterduel');
+/* The helper's card among the games on Activities (web/gameroom/page.js puts it on the shelf). */
+export function duelCard({ api }) {
+  const { card, state } = featureCard('a', 'duel', 'Yu-Gi-Oh! Master Duel',
+    'Go over a Master Duel replay or practice duel with Lumi and Lux. They stay quiet until you ask.');
+  card.href = '#/masterduel';
+  api('/api/masterduel').then((st) => {
     const watching = { replay: 'looking at a replay', practice: 'in a practice duel' }[st.mode] || 'not watching';
     state.textContent = `${st.on ? `On, ${watching}` : 'Off'}. ${st.database.cards.toLocaleString()} cards known.`;
-  } catch (e) { state.textContent = e.message; }
+  }).catch((e) => { state.textContent = e.message; });
+  return card;
 }

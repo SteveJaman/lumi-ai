@@ -11,12 +11,35 @@ const ago = (t) => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? 'jus
 let live = null;
 export function showMinecraft() { if (S.open) live?.leave(); S.open = null; S.tab = 'play'; S.world = true; live?.draw(); }
 
-export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, minecraft = false }) {
+/** A large card for a game with its own screen: built once and kept, since the shelf draws itself again every few seconds. */
+export function featureCard(tag, kind, name, blurb) {
+  const card = el(tag, `gr-game gr-feature is-${kind}`), art = el('i', 'gr-feature-art'), state = el('small', '', 'Checking…');
+  art.setAttribute('aria-hidden', 'true'); card.append(art, el('b', '', name), el('span', '', blurb), state);
+  return { card, state };
+}
+
+function minecraftCard(api, root) {
+  const { card, state } = featureCard('button', 'minecraft', 'Minecraft', 'She joins your world, plays on her own and takes your orders.');
+  card.type = 'button';
+  card.addEventListener('click', () => {
+    showMinecraft();
+    const panel = root.closest('.gr-host')?.querySelector('#game-card'); if (!panel) return;
+    panel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    panel.querySelector('#game-toggle')?.focus({ preventScroll: true });
+  });
+  api('/api/game/status?game=minecraft').then((s) => {
+    state.textContent = s?.agent?.crashed ? 'Game agent crashed' : s?.agent?.running ? 'Playing now' : s?.enabled ? 'Starting' : 'Off';
+  }).catch(() => { state.textContent = 'Status unavailable'; });
+  return card;
+}
+
+export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, minecraft = false, duel = null }) {
   needSheet('/web/gameroom/gameroom.css'); needSheet('/web/gameroom/room.css');
   let lobby = null, table = null, timer = 0, gone = false, setup = null;
   root.classList.add('gr'); root.replaceChildren(el('p', 'dim', 'Opening the Game Room…'));
   const page = root.closest('.gr-host'); page?.classList.add('has-room');                    // Minecraft's panel is only there on its own screen (style.css)
   if (!minecraft) S.world = false;
+  const world = minecraft ? minecraftCard(api, root) : null;
   const post = (body) => api('/api/gameroom', { method: 'POST', body, csrf: true });
   const game = (id) => lobby?.games.find((g) => g.id === id);
   const note = (text, bad) => { root.querySelector('.gr-said')?.remove(); const p = el('p', `gr-said${bad ? ' bad' : ''}`, text); p.setAttribute('role', bad ? 'alert' : 'status'); root.prepend(p); setTimeout(() => p.remove(), 6000); };
@@ -61,7 +84,9 @@ export function mountGameRoom(root, { api, setTeardown = () => {}, host = true, 
       const li = el('li'), b = button('gr-game', null, () => { setup = { game: g }; preset('lumi'); draw(); });
       b.append(svg(art(g.id)), el('b', '', g.name), el('span', '', g.blurb), el('small', '', g.seats[0] === g.seats[1] ? `${g.seats[0]} players` : `${g.seats[0]} to ${g.seats[1]} players`)); li.append(b); shelf.append(li);
     }
-    box.append(bar, shelf);
+    const large = [[duel, 'Cards and dice'], [world, 'Co-op']].filter(([card, kind]) => card && ['All', kind].includes(S.category));      // real games with their own screens
+    const features = el('div', 'gr-features'); features.append(...large.map(([card]) => card));
+    box.append(bar, ...(large.length ? [features] : []), shelf);
   }
 
   /* ---- setting a table ---- */
