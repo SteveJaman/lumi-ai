@@ -37,8 +37,8 @@ RAM 208 MB, changed region 31 ms, state update 1.6 ms, first look 506 ms (**miss
 - A whole uncached answer (lines and the negated retry): median 1.2 s, P95 1.6 s. The turn waits for it.
 - The 13,000-card cost was reloading and checking the database on every question. It is now read once and
   again only when the file or the day changes; the first question after that still pays it.
-- The helper looks once a second and reads a region only after it held still for one look, so a change
-  takes about 1 to 2 s to be seen, whatever the recognition time.
+- The original helper looked once a second. The integration now reads two frames 120 ms apart on request.
+  See the [handoff](HANDOFF.md) for measurements with the corrected benchmark fixture.
 - One earlier measurement on the same day (a test window): capture 17 ms
   ([VISUAL_RECOGNITION.md](VISUAL_RECOGNITION.md)). This benchmark does not capture.
 

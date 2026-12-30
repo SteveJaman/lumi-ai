@@ -1,9 +1,8 @@
-/* The Master Duel helper page (modules/master_duel_app.py, /api/masterduel; this PC only): on or off,
- * replay or practice, your deck and hand, what each zone shows, and what has been read. Everything from the server is
- * written with textContent.
- */
+/* Future Sight on this PC. The server owns duel state and history. Polling status never reads the game. */
 import { featureCard } from './gameroom/page.js';
 
+const API = '/api/masterduel';
+const modes = { replay: 'Replay', practice: 'Practice' };
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -11,180 +10,402 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-const card = (title, ...rest) => {
-  const s = el('section', 'settings-card');
-  s.append(el('h3', 'settings-card-title', title), ...rest);
-  return s;
-};
+function card(title, ...children) {
+  const section = el('section', 'settings-card');
+  section.append(el('h2', 'settings-card-title', title), ...children);
+  return section;
+}
 
-export async function renderMasterDuelPage(main, { api, setTeardown, changed }) {
-  main.innerHTML = '';
+function details(title, ...children) {
+  const group = el('details', 'fs-details');
+  group.append(el('summary', '', title), ...children);
+  return group;
+}
+
+function row(...children) {
+  const div = el('div', 'fs-row');
+  div.append(...children);
+  return div;
+}
+
+function label(title, input) {
+  const l = el('label', 'fs-label');
+  input.setAttribute('aria-label', title);
+  l.append(el('span', '', title), input);
+  return l;
+}
+
+function input(type, title, placeholder = '') {
+  const control = el('input');
+  control.type = type;
+  control.placeholder = placeholder;
+  control.setAttribute('aria-label', title);
+  return control;
+}
+
+function box(title, rows, placeholder) {
+  const control = el('textarea');
+  control.rows = rows;
+  control.placeholder = placeholder;
+  control.setAttribute('aria-label', title);
+  return control;
+}
+
+function select(options) {
+  const control = el('select');
+  for (const [value, title] of options) {
+    const option = el('option', '', title);
+    option.value = value;
+    control.append(option);
+  }
+  return control;
+}
+
+function lines(host, list) {
+  host.replaceChildren(...list.filter(Boolean).map(t => el('p', 'fs-note', t)));
+}
+
+function analysisView(result) {
+  const view = el('div', 'fs-result');
+  const { lines: routes, fallback, negated_step: step, uncertain, warnings } = result;
+  const time = new Date(result.timestamp * 1000).toLocaleTimeString();
+  const title = [result.speaker === 'lux' ? 'Lux' : 'Lumi', modes[result.mode], time,
+    result.elapsed_ms + ' ms', result.cached && 'Cached'].filter(Boolean).join(' · ');
+  view.append(el('h3', '', title));
+  if (uncertain.length) {
+    const caution = el('div', 'fs-caution');
+    lines(caution, uncertain);
+    view.append(caution);
+  }
+  if (!routes.length) view.append(el('p', '', 'No combo found from the available information.'));
+  for (const [i, route] of routes.entries()) {
+    const list = el('ol');
+    list.append(...route.text.map(t => el('li', '', t)));
+    view.append(el('h4', '', 'Route ' + (i + 1)), list);
+    if (route.limits.length) view.append(el('p', 'fs-note', route.limits.join(' · ')));
+  }
+  if (step) {
+    view.append(el('h4', '', 'If step ' + step + ' of route 1 is negated'));
+    view.append(el('p', '', fallback ? fallback.text.join(' → ') : 'No recovery route found.'));
+  }
+  if (warnings?.length) {
+    const risks = el('div', 'fs-caution');
+    lines(risks, warnings);
+    view.append(el('h4', '', 'Strategic warnings'), risks);
+  }
+  return view;
+}
+
+export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const page = el('div', 'page');
   const header = el('div', 'page-header');
   const titles = el('div');
   titles.append(el('h1', 'page-title', 'Yu-Gi-Oh! Master Duel'),
-    el('div', 'page-sub', 'Replays and practice only: live competitive help is disabled. Lumi and Lux speak about a duel only when you ask.'));
+    el('div', 'page-sub', 'Future Sight · Permitted replays and practice only. Choosing a mode reads the field once. Competitive assistance is disabled.'));
   header.append(titles);
   const body = el('div', 'page-scroll fs-page');
+  const grid = el('div', 'fs-grid');
   page.append(header, body);
-  main.append(page);
+  main.replaceChildren(page);
+  body.append(grid);
 
-  const msg = el('p', 'settings-hint');
-  msg.setAttribute('role', 'status');
-
-  const power = el('input');
-  power.type = 'checkbox';
-  const onRow = el('label', 'settings-field');
-  onRow.append(el('span', '', 'Use the helper'), power);
-
-  const pick = el('select');
-  for (const [value, label] of [['', 'Not said (nothing is watched)'], ['replay', 'A replay'], ['practice', 'A practice duel']]) {
-    const o = el('option', '', label);
-    o.value = value;
-    pick.append(o);
+  let state, gone = false, revision = 0, loading = false, pending = '';
+  function statusText() {
+    const n = el('p', 'fs-note');
+    n.setAttribute('role', 'status');
+    return n;
   }
-  const modeRow = el('label', 'settings-field');
-  modeRow.append(el('span', '', 'What you are looking at'), pick);
-
-  const box = (label, rows, placeholder) => {
-    const t = el('textarea');
-    t.rows = rows;
-    t.placeholder = placeholder;
-    t.setAttribute('aria-label', label);
-    return t;
-  };
-  const deck = box('Deck list', 10, 'One card per line, e.g. 3 Maliss <P> Dormouse');
-  const hand = box('Cards in your hand', 3, 'Card names, separated by commas');
-  const button = (label, send) => {
-    const b = el('button', 'btn', label);
+  const msg = statusText(), fieldNotice = statusText(), deckNotice = statusText(), knowledgeNotice = statusText();
+  const button = (title, send, primary = false) => {
+    const b = el('button', primary ? 'btn btn-primary' : 'btn', title);
     b.type = 'button';
     b.addEventListener('click', () => post(send()));
     return b;
   };
-  // Both sides as the game draws them: theirs on top and turned round, so their first zone is on the right.
+
+  const power = input('checkbox', 'Enable Future Sight');
+  const pick = select([['', 'No session'], ...Object.entries(modes)]);
+  const client = el('span', 'fs-client');
+  const read = button('Read screen', () => ({ read: true }), true);
+  const cancel = button('Cancel', () => ({ cancel: true }));
+  const session = card('Future Sight', row(label('Enable Future Sight', power), label('Mode', pick),
+    client, read, cancel), msg);
+  session.classList.add('fs-session');
+  power.addEventListener('change', () => post({ enabled: power.checked }));
+  pick.addEventListener('change', () => post({ mode: pick.value }));
+
+  const stats = el('dl', 'fs-stats');
+  const values = ['Your LP', 'Opponent LP', 'Turn', 'Phase'].map(title => {
+    const pair = el('div'), value = el('dd', '', '—');
+    pair.append(el('dt', '', title), value);
+    stats.append(pair);
+    return value;
+  });
+  const fieldNote = el('p', 'fs-note');
+  const seen = el('div');
   const board = el('div', 'fs-field');
   board.setAttribute('role', 'group');
-  board.setAttribute('aria-label', 'The field');
+  board.setAttribute('aria-label', 'Field zones');
   const zones = new Map();
+  let chosen = 'monster:0:0';
+  const picked = el('p', 'fs-note');
+  const shown = input('text', 'Card in selected zone', 'Card name');
+  const names = el('datalist');
+  names.id = 'fs-deck-names';
+  shown.setAttribute('list', names.id);
+  const teachCard = button('Teach card', () => ({ teach: chosen, card: shown.value }));
+  const teaching = [teachCard, button('Mark empty', () => ({ teach: chosen })),
+    button('Forget zone', () => ({ unteach: chosen })),
+    button('Teach empty field', () => ({ teach: 'all' }))];
+  shown.addEventListener('input', controls);
+  shown.addEventListener('keydown', e => { if (e.key === 'Enter' && !teachCard.disabled) teachCard.click(); });
+  // Opponent zones run in reverse, as drawn in the Steam client.
   for (const [kind, player] of [['spell', 1], ['monster', 1], ['monster', 0], ['spell', 0]]) {
     for (let i = 0; i < 5; i++) {
-      const id = `${kind}:${player}:${player ? 4 - i : i}`;
-      const b = el('button', `fs-zone${player ? '' : ' yours'}`);
+      const id = kind + ':' + player + ':' + (player ? 4 - i : i);
+      const b = el('button', 'fs-zone' + (player ? '' : ' yours'), '?');
       b.type = 'button';
-      b.addEventListener('click', () => { chosen = id; mark(); shown.focus(); });
+      b.addEventListener('click', () => {
+        chosen = id;
+        mark();
+        if (!shown.disabled) shown.focus();
+      });
       zones.set(id, b);
       board.append(b);
     }
   }
-  let chosen = 'monster:0:0';
-  let field = [];
-  const picked = el('p', 'settings-hint');
-  const shown = el('input');
-  shown.type = 'text';
-  shown.placeholder = 'Card name';
-  shown.setAttribute('aria-label', 'The card this zone shows');
-  const names = el('datalist');
-  names.id = 'fs-deck-names';
-  shown.setAttribute('list', names.id);
-  const teachCard = button('It shows this card', () => ({ teach: chosen, card: shown.value }));
-  const teaching = [teachCard, button('It is empty', () => ({ teach: chosen })),
-    button('Forget this zone', () => ({ unteach: chosen })),
-    button('The whole field is empty', () => ({ teach: 'all' }))];
-  const allowed = () => { teachCard.disabled = !watching || !shown.value.trim(); };
-  let watching = false;
-  shown.addEventListener('input', allowed);
-  shown.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !teachCard.disabled) teachCard.click(); });
-  const says = { empty: 'Empty', changed: 'Not recognised', unknown: '?' };
+
   function mark() {
-    for (const z of field) {
+    const says = { empty: 'Empty', changed: 'Unknown', unknown: '?' };
+    for (const z of state.field) {
       const b = zones.get(z.zone), text = z.shows === 'card' ? z.card : says[z.shows];
-      b.textContent = text;
-      b.title = `${z.name}: ${text === '?' ? 'not known' : text}`;
-      b.setAttribute('aria-label', b.title);
+      const title = z.name + ' · ' + (text === '?' ? 'Not read' : text);
+      if (b.textContent !== text) b.textContent = text;
+      b.title = title;
+      b.setAttribute('aria-label', title);
       b.setAttribute('aria-pressed', String(z.zone === chosen));
       b.dataset.shows = z.shows;
-      if (z.zone === chosen) picked.textContent = `Picked: ${b.title}.`;
+      if (z.zone === chosen) picked.textContent = title;
     }
   }
 
+  const field = card('Observed field', stats, fieldNote, board, seen,
+    details('Teach recognition', el('p', 'fs-note',
+      'Read an unobstructed field first. Teach each zone separately, including different positions. Only teach an empty field when all zones are empty. Lessons stay on this PC.'),
+    picked, shown, names, row(...teaching), fieldNotice));
+
+  const risks = input('checkbox', 'Include strategic warnings');
+  const ask = ['lumi', 'lux'].map(speaker => button(speaker === 'lumi' ? 'Ask Lumi' : 'Ask Lux',
+    () => ({ analyse: true, speaker, warnings: risks.checked || speaker === 'lux' }), speaker === 'lumi'));
+  const result = el('div');
+  const history = el('div');
+  const historyGroup = details('Analysis history', history);
+  const analysis = card('Combo routes and recovery',
+    el('p', 'fs-note', 'Lumi checks routes and recovery. Lux checks the risks. Analysis uses your saved deck, noted hand and last read.'),
+    row(...ask, label('Include strategic warnings', risks)), result, historyGroup);
+
+  const saved = select([]);
+  const deckName = input('text', 'Deck name', 'Deck name');
+  deckName.maxLength = 64;
+  const deck = box('Deck list', 5, 'One card per line, e.g. 3 Maliss <P> Dormouse');
   const deckNote = el('div');
-  const info = el('div');
+  const importDeck = button('Import deck', () => ({ deck: deck.value, name: deckName.value.trim() }));
+  const hand = box('Cards in your hand', 2, 'Card names, separated by commas');
+  const handNote = el('p', 'fs-note');
+  const noteHand = button('Note my hand', () => ({ hand: hand.value }));
+  const reset = button('Clear board and hand', () => ({ reset: true }));
+  saved.addEventListener('change', () => {
+    if (saved.value) post({ select_deck: saved.value });
+    else {
+      deckName.value = '';
+      deck.value = '';
+      editor.open = true;
+      deckName.focus();
+    }
+  });
+  const editor = details('Import or edit a deck', deckName, deck, importDeck);
+  const deckPanel = card('Deck and hand', label('Saved decks', saved), deckNote, editor,
+    handNote, hand, row(noteHand, reset), deckNotice);
 
-  body.append(
-    card('Setup', onRow, modeRow, msg),
-    card('Deck', deck, button('Import deck', () => ({ deck: deck.value })), deckNote),
-    card('Hand', hand, button('Note my hand', () => ({ hand: hand.value })),
-      button('Clear board and hand', () => ({ reset: true }))),
-    card('Field',
-      el('p', 'settings-hint', 'Lumi learns what a zone looks like from you. With the game in view, start with "The whole field is empty" on an empty field. Then pick a zone and say which card it shows. Their side is on top. A card taught in one zone is not known in the others, and one zone can learn several looks of a card: teach it again when it is not recognised, such as sideways in Defense Position, or a Set card when it turns dark. Teach only while no menu covers the zone. What you teach stays on this PC.'),
-      board, picked, shown, names, ...teaching),
-    card('Card data, confidence and diagnostics', info),
-  );
+  const lookup = input('text', 'Card lookup', 'Exact card name');
+  lookup.maxLength = 120;
+  const lookupButton = button('Look up card', () => ({ lookup: lookup.value.trim() }));
+  const refresh = button('Reload local database', () => ({ refresh: true }));
+  const knowledge = el('div'), cardInfo = el('div'), diagnostics = el('div');
+  lookup.addEventListener('input', controls);
+  lookup.addEventListener('keydown', e => { if (e.key === 'Enter' && !lookupButton.disabled) lookupButton.click(); });
+  const data = card('Card knowledge', knowledge, row(lookup, lookupButton), knowledgeNotice, cardInfo,
+    details('Database and diagnostics', refresh, el('p', 'fs-note', 'Reloads the local database without downloading cards.'),
+      diagnostics, el('h3', '', 'Recognition limits'),
+      el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. It cannot reliably identify face-down cards, the duel log, Extra Monster Zones, the Graveyard or banished cards. Enter your hand manually.')));
+  const left = el('div', 'fs-column'), right = el('div', 'fs-column');
+  left.append(field, deckPanel);
+  right.append(analysis, data);
+  grid.append(session, left, right);
 
-  const lines = (host, list) => host.replaceChildren(...list.map((t) => el('p', 'settings-hint', t)));
-  let deckShown = false;
+  function controls() {
+    const d = state?.diagnostics;
+    const busy = !!(pending || d?.busy);
+    const active = state?.on && state.mode;
+    power.disabled = !state || pending === 'enabled';
+    pick.disabled = !state?.on || ['enabled', 'mode'].includes(pending);
+    read.disabled = busy || !active || !d?.reader_ready;
+    cancel.hidden = !(d?.busy || ['read', 'analyse', 'cancel'].includes(pending));
+    cancel.disabled = pending === 'cancel';
+    for (const b of ask) b.disabled = busy || !active;
+    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh]) b.disabled = !state?.on || busy;
+    lookupButton.disabled = !state?.on || busy || !lookup.value.trim();
+    shown.disabled = busy || !active || !d?.board;
+    for (const b of teaching) b.disabled = shown.disabled;
+    teachCard.disabled = shown.disabled || !shown.value.trim();
+  }
 
-  function draw(st) {
+  function draw(st, action) {
+    const { database: db, diagnostics: d, confidence: conf } = st;
+    const old = state;
+    state = st;
     power.checked = st.on;
     pick.value = st.mode;
-    pick.disabled = !st.on;
-    if (!deckShown) { deck.value = st.deck.text; deckShown = true; }
-    const c = st.deck.check;
-    lines(deckNote, !c ? ['No deck imported.']
-      : [`${st.deck.main} main, ${st.deck.extra} extra. ${c.ok ? 'Passes' : 'Does not pass'} validation.`,
-        ...c.errors, ...c.warnings]);
-    field = st.field;
-    watching = st.diagnostics.watching;
-    names.replaceChildren(...st.deck.names.map((n) => { const o = el('option'); o.value = n; return o; }));
-    for (const b of teaching) b.disabled = !watching;
-    allowed();
+    client.textContent = !st.on ? 'Steam · Detection off' : d.window ? 'Steam · Master Duel detected'
+      : d.steam_installed ? 'Steam · Installed, window not found'
+      : d.steam_installed === false ? 'Steam · Master Duel not installed' : 'Steam · Status unknown';
+    const missing = 'Not read';
+    const phase = { main1: 'Main 1', main2: 'Main 2' }[d.phase] || d.phase;
+    const metrics = [d.lp[0], d.lp[1], { yours: 'Yours', theirs: 'Opponent' }[d.turn], phase];
+    values.forEach((v, i) => { v.textContent = metrics[i] ?? missing; });
+    fieldNote.textContent = d.error || d.reader_error || (d.busy === 'reading' ? 'Reading the field…' : d.board
+      ? 'Last read ' + d.seconds_since_read + 's ago · Opponent above, your zones below.'
+      : d.window && d.seconds_since_read != null ? 'The field was obscured. Read again with the field in view.'
+        : 'Choose a session and read the screen to identify the field.');
     mark();
-    const db = st.database, d = st.diagnostics, conf = st.confidence;
-    lines(info, [
-      `Card database version ${db.schema}: ${db.cards} cards, ${db.verified} with rules. ${db.local ? 'Includes your local database.' : 'Built-in cards only.'}${db.error ? ` ${db.error}` : ''}`,
-      `Banlist ${db.banlist || 'none'} (${db.banlist_source}; retrieved ${db.retrieved}).`,
-      `Watching: ${d.watching ? 'yes' : 'no'}. Game window: ${d.window == null ? 'not looked' : !d.window ? 'not found' : d.board ? 'found' : 'found, but the field is not in plain view, so nothing is read'}.`
-        + (d.seconds_since_read == null ? ' Nothing read yet.' : ` Last read ${d.seconds_since_read}s ago.`) + (d.error ? ` ${d.error}` : ''),
-      `Life points: yours ${d.lp[0] ?? 'not read'}, theirs ${d.lp[1] ?? 'not read'}. Turn: ${d.turn || 'not read'}. Phase: ${d.phase || 'not read'}.`,
-      `Your hand as you gave it: ${st.hand.join(', ') || 'none'}.`,
-      ...conf.cards.map((x) => `${x.yours ? 'Yours' : 'Opponent'}, ${x.zone}: ${x.card} (${x.confidence})`),
-      conf.uncertain.length ? `Changed and not recognised: ${conf.uncertain.join(', ')}.` : 'No zone is marked uncertain.',
-      'Screen positions were checked at 1920x1080 on one duel field only. A zone is not recognised until you teach it under Field.',
+    lines(seen, [
+      d.inspected && 'Inspected · ' + d.inspected.card + ' (' + d.inspected.confidence + ')',
+      ...conf.cards.map(c => (c.yours ? 'Yours' : 'Opponent') + ' · ' + c.zone + ' · ' + c.card + ' (' +
+        c.confidence + (c.score == null ? '' : ', match ' + c.score.toFixed(2)) + ')'),
+      conf.uncertain.length && 'Uncertain zones · ' + conf.uncertain.join(', '),
     ]);
+
+    if (!old || old.deck.text !== st.deck.text || old.deck.name !== st.deck.name ||
+        old.decks.join() !== st.decks.join() || ['deck', 'select_deck'].includes(action)) {
+      saved.replaceChildren(...select([['', 'New deck'], ...st.decks.map(name => [name, name])]).children);
+      saved.value = st.deck.name || '';
+      deckName.value = st.deck.name || '';
+      deck.value = st.deck.text;
+      names.replaceChildren(...st.deck.names.map(n => { const o = el('option'); o.value = n; return o; }));
+    }
+    const check = st.deck.check;
+    lines(deckNote, !st.on ? ['Enable Future Sight to choose and validate a deck.'] : !check ? ['No deck imported.'] : [
+      st.deck.main + ' main · ' + st.deck.extra + ' extra · ' + (check.ok ? 'Valid' : 'Needs review'),
+      ...check.errors, ...check.warnings,
+    ]);
+    if (['reset', 'deck', 'select_deck'].includes(action) || !st.on && old?.on) hand.value = '';
+    if (!st.on && old?.on) cardInfo.replaceChildren();
+    handNote.textContent = st.hand.length ? 'Noted · ' + st.hand.join(', ') : 'No cards noted in hand.';
+
+    lines(knowledge, db.cards == null ? ['Enable Future Sight to load card data and the Master Duel banlist.'] : [
+      (db.local ? 'Local database' : 'Built-in cards') + ' · ' + db.cards.toLocaleString() + ' cards · ' + db.verified + ' with rules',
+      'Supported archetypes · ' + db.archetypes.join(', '),
+      'Master Duel banlist · ' + (db.banlist || 'Unavailable') + ' · ' + db.banlist_source,
+      db.error,
+    ]);
+    lines(diagnostics, db.cards == null ? ['No active reader.'] : [
+      'Schema ' + db.schema + ' · Retrieved ' + db.retrieved,
+      d.governor && 'Resource governor · ' + d.governor,
+      d.read_ms != null && 'Last screen read · ' + d.read_ms + ' ms',
+      d.analysis_ms != null && 'Last analysis · ' + d.analysis_ms + ' ms',
+      st.on && (d.reader_error || (d.reader_ready ? 'Screen reader ready' : 'Screen reader unavailable')),
+    ]);
+    if (old?.history[0]?.timestamp !== st.history[0]?.timestamp || old?.history.length !== st.history.length) {
+      history.replaceChildren(...st.history.map(analysisView));
+      historyGroup.hidden = !st.history.length;
+    }
+    if (old?.mode !== st.mode || old?.on !== st.on || ['read', 'deck', 'select_deck', 'hand', 'reset', 'teach', 'unteach', 'refresh'].includes(action)) {
+      result.replaceChildren(el('p', 'fs-note', st.mode ? 'Ask for an analysis of the current duel.' : 'Choose a replay or practice session to review combos.'));
+    }
+    controls();
   }
 
   async function load() {
-    try { draw(await api('/api/masterduel')); }
-    catch (e) { msg.textContent = e.message; }
-  }
-  async function post(payload) {
-    msg.textContent = 'Working…';
+    if (loading || pending || gone) return;
+    loading = true;
+    const current = revision;
     try {
-      const r = await api('/api/masterduel', { method: 'POST', csrf: true, body: payload });
-      msg.textContent = r.message;
-      if ('deck' in payload) deckShown = false;
-      draw(r.status);
-      if ('enabled' in payload && changed) changed(r.status.on);
-    } catch (e) { msg.textContent = e.message; await load(); }
+      const st = await api(API);
+      if (!gone && revision === current) draw(st);
+    } catch (e) {
+      if (!gone && revision === current) msg.textContent = e.message;
+    } finally {
+      loading = false;
+    }
   }
-  power.addEventListener('change', () => post({ enabled: power.checked }));
-  pick.addEventListener('change', () => post({ mode: pick.value }));
 
-  await load();
-  const timer = setInterval(() => {
-    if (!document.hidden && !document.activeElement?.matches?.('textarea, select, input[type="text"]')) load();
-  }, 3000);
-  setTeardown(() => clearInterval(timer));
+  async function post(payload) {
+    const action = Object.keys(payload)[0];
+    const current = ++revision;
+    pending = action;
+    const notice = ['teach', 'unteach'].includes(action) ? fieldNotice
+      : ['deck', 'select_deck', 'hand', 'reset'].includes(action) ? deckNotice
+        : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : msg;
+    for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice]) n.textContent = '';
+    notice.textContent = action === 'read' ? 'Reading the field…' : action === 'analyse' ? 'Checking combo routes…' : 'Working…';
+    if (action === 'lookup' || action === 'refresh') cardInfo.replaceChildren();
+    if (action === 'analyse') result.replaceChildren(el('p', 'fs-note', msg.textContent));
+    if (action === 'cancel') result.replaceChildren(el('p', 'fs-note', 'Cancelling…'));
+    controls();
+    try {
+      const response = await api(API, { method: 'POST', csrf: true, body: payload });
+      if (gone || revision !== current) return;
+      draw(response.status, action);
+      notice.textContent = response.message;
+      if (action === 'enabled') changed?.(response.status.on);
+      if (response.status.diagnostics.busy) {
+        clearTimeout(timer);
+        timer = setTimeout(poll, 500);
+      }
+      if (action === 'analyse') result.replaceChildren(analysisView(response.result));
+      if (action === 'cancel') result.replaceChildren(el('p', 'fs-note', response.message));
+      if (action === 'lookup') {
+        const c = response.result;
+        lines(cardInfo, [c.name + ' · ' + c.kind, c.supported ? 'Rules supported' : 'Description only',
+          c.text, c.source + ' · ' + c.elapsed_ms + ' ms']);
+      }
+    } catch (e) {
+      if (gone || revision !== current) return;
+      notice.textContent = e.message;
+      if (action === 'analyse' || action === 'cancel') result.replaceChildren(el('p', 'fs-note', e.message));
+      if (state) {
+        power.checked = state.on;
+        pick.value = state.mode;
+        saved.value = state.deck.name || '';
+      }
+    } finally {
+      if (current === revision) {
+        pending = '';
+        controls();
+      }
+    }
+  }
+
+  controls();
+  let timer;
+  async function poll() {
+    if (gone) return;
+    if (!document.hidden) await load();
+    if (!gone) timer = setTimeout(poll, state?.diagnostics.busy ? 500 : 5000);
+  }
+  setTeardown(() => { gone = true; clearTimeout(timer); });
+  return poll();
 }
 
-/* The helper's card among the games on Activities (web/gameroom/page.js puts it on the shelf). */
+/* The helper's card among the games on Activities. */
 export function duelCard({ api }) {
   const { card, state } = featureCard('a', 'duel', 'Yu-Gi-Oh! Master Duel',
-    'Go over a Master Duel replay or practice duel with Lumi and Lux. They stay quiet until you ask.');
+    'Review a replay or practice duel with Future Sight. Lumi and Lux stay quiet until you ask.');
   card.href = '#/masterduel';
-  api('/api/masterduel').then((st) => {
-    const watching = { replay: 'looking at a replay', practice: 'in a practice duel' }[st.mode] || 'not watching';
-    state.textContent = `${st.on ? `On, ${watching}` : 'Off'}. ${st.database.cards.toLocaleString()} cards known.`;
-  }).catch((e) => { state.textContent = e.message; });
+  api(API).then(st => {
+    const session = modes[st.mode] || 'No session';
+    state.textContent = st.on && st.database.cards != null
+      ? session + ' · ' + st.database.cards.toLocaleString() + ' cards known' : 'Off';
+  }).catch(e => { state.textContent = e.message; });
   return card;
 }

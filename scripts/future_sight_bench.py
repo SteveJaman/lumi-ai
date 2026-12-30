@@ -32,7 +32,8 @@ TARGETS = {"ram": ("RAM added", 250, "MB"), "workers": ("Workers when off", 0, "
            "cached": ("Cached lookup", 10, "ms"), "recognition": ("Recognition per changed region", 200, "ms"),
            "state": ("State update", 50, "ms"), "replan": ("Replan P95", 500, "ms"),
            "deadline": ("Hard deadline (slowest answer)", 2000, "ms"),
-           "cached_full": ("Cached lookup, 13,000-card database", 10, "ms"),
+           "cached_full": ("Cached combo, 13,000-card database", 10, "ms"),
+           "card_name": ("Cached card name, 13,000 cards", 10, "ms"),
            "first_look": ("First look (starts OCR)", 200, "ms")}
 
 WORDS = ("amber basil cedar delta ember flint grove harbor iris juniper kestrel lumen marsh nettle onyx "
@@ -83,6 +84,11 @@ def words(text, region):
     from modules.master_duel.perception import regions
     _, _, w, h = regions.DEFAULTS[region]
     size = round(w * 1280), round(h * 720)
+    if region.startswith("lp:"):
+        image = Image.new("RGB", size, (110, 110, 110))
+        ImageDraw.Draw(image).text((3, size[1] // 2), text, anchor="lm",
+                                   font=ImageFont.truetype("arialbd.ttf", 32), fill="white", stroke_width=1)
+        return image
     image = Image.new("RGB", size, (20, 20, 30))
     ImageDraw.Draw(image).text((6, size[1] // 2), text, anchor="lm",
                                font=ImageFont.load_default(size=round(size[1] * 0.65)), fill=(240, 240, 240))
@@ -128,7 +134,7 @@ def ram_child():
     from modules.master_duel.perception.watcher import Watcher
     out = {"threads_after_import": threading.active_count() - threads, "children_after_import": len(me.children()),
            "import_mb": mb()[0] - base}
-    cards, _, _ = M._database()
+    cards = M.maliss.CARDS
     reader = ocr.WindowsOcr() if sys.platform == "win32" else None
     screen = Screen()
     prints = recognize.Fingerprints(None)
@@ -139,8 +145,12 @@ def ram_child():
     for name, image in (("detail_name", words("Amber Raven 5", "detail_name")), ("lp:0", words("8000", "lp:0")),
                         ("monster:0:0", art(3))):
         screen.paste(name, image)
+    screen.paste("lp:1", words("8000", "lp:1"))
     watcher.step()
-    watcher.step()
+    seen = watcher.step()
+    if not seen.board or (reader and not reader.running):
+        watcher.disable()
+        raise RuntimeError("The memory fixture did not start the reader.")
     out["watching_mb"] = mb()[0] - base
     state = M.GameState(deck_known=True)
     for cid in ("maliss_white_rabbit", "maliss_march_hare", "backup_ignister", "cynet_mining", "ash_blossom"):
@@ -210,7 +220,7 @@ def workers(M):
     M.set_enabled(False)
     worker.join(10)
     return {"never_switched_on": never_on, "on_without_mode": on_no_mode, "watching": watching,
-            "after_off": threads(), "stop_ms": round((time.perf_counter() - began) * 1000, 1)}
+            "after_off": threads() + len(psutil.Process().children(recursive=True)) - children, "stop_ms": round((time.perf_counter() - began) * 1000, 1)}
 
 
 def recognition(M, runs):
@@ -232,7 +242,10 @@ def recognition(M, runs):
         return timed(watcher.step)
 
     try:
-        cold, _ = change("lp:0", words("8000", "lp:0"))     # starts the OCR worker, reads every region
+        screen.paste("lp:1", words("8000", "lp:1"))
+        cold, first = change("lp:0", words("8000", "lp:0"))
+        if not first.board or not watcher._ocr.running:
+            raise RuntimeError("The recognition fixture did not start the reader.")     # starts the OCR worker, reads every region
         rng = random.Random(2)
         out = {"first_look_ms": round(cold, 1)}
         ms, right = {k: [] for k in ("name", "lp", "phase", "zone_art")}, {k: 0 for k in ("name", "lp", "phase", "zone_art")}
@@ -271,6 +284,7 @@ def helper_board(M):
     M.set_deck(text + "\n" + "\n".join(f"1 {cards[c]['name']}" for c in DECK_EXTRA))
     M._now.hand = ["maliss_white_rabbit", "maliss_march_hare", "backup_ignister", "cynet_mining", "ash_blossom"]
     M._now.seen_at = time.time()
+    M._now.board = True
 
 
 def state_update(M, runs):
@@ -300,6 +314,9 @@ def cached_lookup(M, runs, folder):
     M.knowledge.DEFAULT_PATH = path
     M._now.cache = (None, None)
     M.analyse()
+    name = made_up_cards()["made_up_0"]["name"]
+    M.lookup(name)
+    out["card_name_ms"] = stats([timed(M.lookup, name)[0] for _ in range(runs)])
     out["full_database_ms"] = stats([timed(M.analyse)[0] for _ in range(min(runs, 10))])
     M.knowledge.DEFAULT_PATH = Path(folder) / "none.db"
     return out
@@ -393,6 +410,7 @@ def verdicts(out):
             "replan": out["replan"]["solve_ms"]["p95"],
             "deadline": max(out["replan"]["solve_ms"]["max"], out["answer_ms"]["max"]),
             "cached_full": out["cached"]["full_database_ms"]["p95"],
+            "card_name": out["cached"]["card_name_ms"]["p95"],
             "first_look": rec.get("first_look_ms")}
 
 

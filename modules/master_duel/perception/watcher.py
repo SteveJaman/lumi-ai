@@ -64,13 +64,14 @@ class Watcher:
         self._turn: tuple = (None, None)    # whose turn: in the previous frame, and last settled
         self._lit = [0.0] * len(GAPS)       # the brightest each gap has been
         self._names = None
+        self.cancelled = None
         if enabled:
             self.enable()
 
     def enable(self) -> None:
         if self.enabled:
             return
-        self._capture = self._capture or WindowCapture()
+        self._capture = self._capture or WindowCapture(steam_only=True)
         self._ocr = self._ocr or WindowsOcr()
         self._prints = recognize.Fingerprints() if self._prints is None else self._prints
         self._regions = self._regions or layout.load()
@@ -128,6 +129,8 @@ class Watcher:
                 self._crops[name] = crop
         # Read after every still crop is in hand: the name may need the art beside it.
         for name, crop in self._crops.items():
+            if self.cancelled and self.cancelled():
+                return None
             done = self._done.get(name)
             if done is not None and (self._seen[name] == done if name == "phase"
                                      else self._same(name, self._seen[name], done)):
@@ -136,6 +139,8 @@ class Watcher:
             if self._read(name, crop, found):
                 self._done[name] = self._seen[name]
                 found.ms[name] = (time.perf_counter() - start) * 1000
+        if self.cancelled and self.cancelled():
+            return None
         self._learn_inspected(found)
         return found
 

@@ -9,23 +9,62 @@ something else.
 from __future__ import annotations
 
 import ctypes
+from pathlib import Path
 
 TITLE = "masterduel"
 WINDOW_CLASS = "UnityWndClass"
+STEAM_ID = "1449850"
+
+
+def steam_client():
+    """Locate the Steam executable from library metadata, without launching Steam or reading game data."""
+    from modules import steam
+    root = steam.root()
+    if not root:
+        return None
+    for folder in steam._folders(root):
+        apps = Path(folder) / "steamapps"
+        manifest = steam.parse_vdf(steam._read(str(apps / f"appmanifest_{STEAM_ID}.acf")))
+        app = manifest.get("appstate", {})
+        if not isinstance(app, dict) or app.get("appid") != STEAM_ID:
+            continue
+        directory = app.get("installdir")
+        if not isinstance(directory, str) or not directory or Path(directory).name != directory:
+            continue
+        exe = apps / "common" / directory / "masterduel.exe"
+        if exe.is_file():
+            return exe
+    return None
+
+
+def steam_window(hwnd, exe):
+    """Only compare the owning executable path. No process memory access."""
+    import psutil
+    import win32process
+    try:
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        return Path(psutil.Process(pid).exe()).samefile(exe)
+    except (OSError, psutil.Error):
+        return False
 
 
 class WindowCapture:
-    def __init__(self, title: str = TITLE, window_class: str = WINDOW_CLASS):
+    def __init__(self, title: str = TITLE, window_class: str = WINDOW_CLASS, *, steam_only=False):
         self.title, self.window_class = title.casefold(), window_class
+        self.steam_only = steam_only
 
     def find(self):
         """The window's handle, or None. Both the title and the class must match exactly."""
         import win32gui
+        exe = steam_client() if self.steam_only else None
+        if self.steam_only and not exe:
+            return None
         found = []
 
         def one(hwnd, _):
             if (win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == self.window_class
-                    and win32gui.GetWindowText(hwnd).casefold() == self.title):
+                    and win32gui.GetWindowText(hwnd).casefold() == self.title
+                    and (not self.steam_only or steam_window(hwnd, exe))):
                 found.append(hwnd)
             return True
 

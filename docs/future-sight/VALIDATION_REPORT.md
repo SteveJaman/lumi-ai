@@ -47,7 +47,7 @@ went to the game.
 ## Saved pictures of a second duel (29 Dec 2026)
 
 A Solo duel of three turns, played through Claude's computer use to learn the screens (Lumi itself never
-clicks). 149 pictures, scaled to 1456x819, were run through the real watcher offline, four looks each:
+clicks). 149 pictures were run through the real watcher offline, four looks each:
 
 - Before the fixes LP 5100 was read as 6100 in 12 pictures and as 0 in some, a monster's ATK/DEF label
   reached into the opponent's Spell & Trap boxes, and two covered pictures showed zones as empty.

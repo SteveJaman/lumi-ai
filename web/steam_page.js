@@ -468,6 +468,11 @@ export async function renderSteamPage(main, { api, setTeardown }) {
     if (g.drive) { item('Check the game files', () => act('verify', id)); item('Uninstall', () => act('uninstall', id)); }
     menu.append(sum, list);
     const top1 = hero(g, isOn(g) ? 'Running now' : g.progress ? `Downloading, ${g.progress}% done` : g.update ? 'An update is waiting' : g.drive ? 'Ready to play' : 'Not installed', [playButton(g), menu]);
+    if (id === 1449850) {
+      const review = el('a', 'btn', 'Open Future Sight');
+      review.href = '#/masterduel';
+      top1.querySelector('.stm-row').append(review);
+    }
     top1.classList.add('menu');
     const stats = el('dl', 'stm-stats');
     for (const [k, v] of [['Last played', ago(g.last)], ['Play time', hours(g.hours)], ['Last two weeks', g.recent ? hours(g.recent) : 'None'], ...(m.total ? [['Achievements', `${m.done} of ${m.total}`]] : []), ...(g.gb ? [['On disk', `${g.gb} GB`]] : [])]) {

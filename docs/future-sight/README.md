@@ -3,17 +3,21 @@
 An optional helper that looks over Yu-Gi-Oh! Master Duel **replays and practice duels** when you ask. It
 never touches the game, calls no extra model and is off by default. Live competitive help is disabled.
 
-**State on 29 Dec 2026: tried once on the real game, in one Solo duel at 1920x1080.** It read LP and
-phase there. The app cannot yet
-learn what field zones look like, so it does not read your board (see
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), first item).
+**Development integration for 1.12.0.** Detection checks Steam app 1449850 and the executable that owns
+the game window. The reader trusts only taught zones and explicit observations. See
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the [takeover handoff](HANDOFF.md).
 
 ## Use
 
-1. Switch on "Master Duel helper" (Connections page, Master Duel page or Island).
-2. Say what you are looking at: replay or practice. This is not remembered after a restart.
-3. Import your deck list and type the cards in your hand.
-4. Ask Lumi (lines and recovery) or Lux (risks).
+1. Open Activities → Master Duel, the Steam game page, or Island → More → Duel. Turn on Future Sight.
+2. Select a replay or permitted practice session. Selecting a mode requests a pair of frames. Use Read
+   screen for another observation. The mode resets at restart. Only use this with a permitted session.
+3. Import or select a named deck, enter the hand and teach visible zones. The card database is optional.
+   Reload reads local data again. No network update runs from the app.
+4. Ask Lumi for routes and recovery or Lux for risks. The Island ask also requests a new read. In chat
+   or voice, try “What line should I play with this hand?” or “Read my board and show a combo.”
+5. Check uncertainty and review history. A changed position cancels stale work. Off clears the session
+   and stops the reader, retaining saved decks and local fingerprints.
 
 ## Documents
 

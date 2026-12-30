@@ -90,7 +90,7 @@ def _limits(cards, start: GameState, end: GameState, steps: tuple) -> tuple:
 
 
 def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max_depth: int = 20,
-          max_nodes: int = 50000, top: int = 3) -> dict:
+          max_nodes: int = 50000, top: int = 3, cancelled=None) -> dict:
     """{lines (best first), stopped, nodes, seconds}.
 
     stopped: "complete", "deadline", "nodes", "depth" (lines were cut at max_depth) or "choices" (an
@@ -104,6 +104,8 @@ def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max
     found: dict = {}                    # settled position -> (score, depth, steps, text, state)
     nodes, stopped, cut = 0, "complete", set()
     while frontier and stopped == "complete":
+        if cancelled and cancelled():
+            return {"lines": [], "stopped": "cancelled", "nodes": nodes, "seconds": time.monotonic() - began}
         _, depth, _, current, steps, said = heapq.heappop(frontier)
         actions = rules.legal_actions(cards, current)
         if depth >= max_depth:
@@ -115,6 +117,8 @@ def solve(cards, state: GameState, goals=(), deadline_s: float = DEADLINE_S, max
         if _cut_short(actions):
             cut.add("choices")
         for step, line, after in _children(cards, current, actions):
+            if cancelled and cancelled():
+                return {"lines": [], "stopped": "cancelled", "nodes": nodes, "seconds": time.monotonic() - began}
             nodes += 1
             key = after.key()
             if depth + 1 < seen.get(key, max_depth + 1):

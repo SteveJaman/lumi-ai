@@ -37,6 +37,8 @@ def helper(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "SETTINGS", str(tmp_path / "md.json"))
     monkeypatch.setattr(M.knowledge, "DEFAULT_PATH", tmp_path / "none.db")
     monkeypatch.setattr(M, "_make_watcher", Idle)
+    monkeypatch.setattr(M.capture, "steam_client", lambda: "steam/masterduel.exe")
+    monkeypatch.setattr(M.capture.WindowCapture, "find", lambda self: 1)
     monkeypatch.setattr(M, "_now", M._Session())
     yield
     M.stop()
@@ -101,6 +103,7 @@ def test_unstated_mode_gives_no_advice():
 def test_silent_unless_the_host_asks():
     ready()
     assert note("how was your day?") == ""
+    assert note("I played Master Duel yesterday.") == ""
     assert note("my hand hurts") == ""
     assert note("what line do I stand in?") == ""
     assert note("I lost a ranked duel yesterday") == ""
@@ -457,3 +460,90 @@ def test_island_menu_and_remote_islands(monkeypatch):
     assert sent[-1]["on"] and sent[-1]["mode"] == "replay"
     asyncio.run(handlers["md_set"]("pc", {"id": 3, "choice": "off"}))
     assert not sent[-1]["on"] and sent[-1]["mode"] == ""
+
+
+def test_status_is_lazy_and_detection_is_current(monkeypatch):
+    monkeypatch.setattr(M, "_database", lambda: pytest.fail("read when off"))
+    assert not M.status()["on"]
+
+
+def test_status_tracks_window_without_capturing(monkeypatch):
+    M.set_enabled(True)
+    assert M.status()["diagnostics"]["window"]
+    monkeypatch.setattr(M.capture.WindowCapture, "find", lambda self: None)
+    assert not M.status()["diagnostics"]["window"]
+    assert not workers()
+
+
+def test_read_is_on_demand_and_disable_is_immediate(monkeypatch):
+    from modules.master_duel.perception.watcher import Observation
+
+    calls = []
+    class Reader(Idle):
+        def step(self):
+            calls.append(1)
+            return Observation(lp={0: 7000, 1: 5000}, phase="main1", turn=0,
+                               inspected=("maliss_dormouse", 0.97),
+                               zones={"monster:0:1": ("maliss_dormouse", 0.94)})
+
+    monkeypatch.setattr(M, "_make_watcher", Reader)
+    monkeypatch.setattr(M, "LOOK_EVERY_S", 0.001)
+    M.set_enabled(True)
+    M.set_mode("practice")
+    deadline = time.monotonic() + 3
+    while len(calls) < 2 and time.monotonic() < deadline:
+        time.sleep(0.005)
+    time.sleep(0.03)
+    assert len(calls) == 2
+    M.read_board()
+    snapshot = M.status()
+    assert len(calls) == 4
+    assert snapshot["diagnostics"]["inspected"]["confidence"] == 0.97
+    assert snapshot["confidence"]["cards"][0]["score"] == 0.94
+    O.set_on(M.APP, False)
+    assert not workers() and M._now.watcher is None
+
+
+def test_cancel_discards_inflight_solve(monkeypatch):
+    ready()
+    started = threading.Event()
+
+    def solve(*args, cancelled, **kw):
+        started.set()
+        deadline = time.monotonic() + 2
+        while not cancelled() and time.monotonic() < deadline:
+            time.sleep(0.005)
+        assert cancelled()
+        return {"lines": []}
+
+    monkeypatch.setattr(M.solver, "solve", solve)
+    def run():
+        with pytest.raises(ValueError, match="cancelled"):
+            M.review()
+    thread = threading.Thread(target=run)
+    thread.start()
+    assert started.wait(2)
+    M.set_hand("Maliss White Rabbit")
+    thread.join(3)
+    assert not thread.is_alive() and not M.status()["history"]
+    assert not M.status()["diagnostics"]["busy"]
+
+
+def test_named_decks_lookup_and_history():
+    M.set_enabled(True)
+    M.change({"deck": DECK, "name": "First"})
+    M.change({"deck": "Maliss White Rabbit", "name": "Other"})
+    M.change({"select_deck": "First"})
+    assert M.status()["deck"]["main"] == 4
+    assert M.lookup("Maliss <P> Dormouse")["supported"]
+    with pytest.raises(ValueError):
+        M.review()
+    M.set_mode("practice")
+    M.set_hand("Maliss Dormouse")
+    result = M.review("lux")
+    assert result["warnings"] and result["lines"][0]["text"]
+    assert M.status()["history"][0] == result
+    M.set_hand("Maliss White Rabbit")
+    assert M.status()["latest"] is None
+    M.shutdown()
+    assert not workers() and not M.status()["history"]

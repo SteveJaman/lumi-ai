@@ -24,8 +24,17 @@ is modelled, the code offers less.
 
 `modules/master_duel_app.py`: the "Master Duel helper" switch (Connections, the Master Duel page or the
 Island; off by default), a mode you state each run (replay or practice; live help is disabled), a worker
-that looks once a second only while both are set, your deck (`data/tasks/master_duel.json`) and hand,
+that reads a pair of frames on mode selection, reset or request, your named decks (`data/tasks/master_duel.json`) and hand,
 and `turn_note`, which `Prompter.gather_injections` adds only when your own message asks about a duel.
+
+The reader sleeps between requests. The shared review path serializes lines and recovery for the web
+and Island, with the most recent 20 results held in memory. The live result is cleared when the
+position changes. Each read or solve checks a cancellation event before publishing. The optional apps
+switch and `main.stop_games` stop and join the reader and close the OCR subprocess. The governor's
+game mode shortens the first search to 500 ms, with a separate 400 ms recovery budget.
+The authenticated host-only HTTP route is `/api/masterduel`. Use GET for status, POST with one action
+(`read`, `analyse`, `cancel`, `lookup`, `refresh`, `deck`, `select_deck`, `hand`, `mode`, `enabled`,
+`reset`, `teach`, `unteach`). The local Island uses `md_get`, `md_set`, `md_ask` and `md_cancel`.
 
 ## Card data
 

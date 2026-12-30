@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import time
 from typing import Any, Callable, Dict, NamedTuple, Tuple
@@ -120,6 +121,10 @@ def set_on(app_id: str, on: bool) -> Dict[str, bool]:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
         os.replace(tmp, STATE)
+    if app_id == "master_duel" and not on:
+        duel = sys.modules.get("modules.master_duel_app")
+        if duel is not None:
+            duel.stop()
     return on_all()
 
 

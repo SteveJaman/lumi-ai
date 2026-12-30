@@ -159,6 +159,12 @@
     updateTyping();
     syncVideo();
     petSync();
+    if (conn !== 'online') {
+      ++duelRequest;
+      duel = null;
+      duelAction = duelError = '';
+      mdRender();
+    }
   }
 
   // ── Desktop pet ────────────────────────────────────────────────
@@ -419,7 +425,7 @@
         req('shadow_get').then(shadowSync).catch(() => {});
         req('mic_get').then((r) => micSync(r)).catch(() => {});
         req('stage_get').then(stageSync).catch(() => {});
-        req('md_get').then(mdSync).catch(() => {});
+        mdCommand();
         req('office_get').then((r) => { rooms = r.rooms || []; if (office) office.set(rooms); }).catch(() => {});
         if (app === 'calendar') loadCalendar();
         onFocusOnline();
@@ -571,6 +577,7 @@
     if (name === 'media') mediaOpen(); else mediaClose();
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
     if (name === 'tasks') tasksOpen(); else tasksClose();
+    if (name === 'duel') mdCommand();
   }
   function toggleMore(on) {
     $('more-menu').hidden = !on;
@@ -2059,6 +2066,7 @@
     $('set-msg').textContent = remote ? `Connected to ${remote.host}` : 'Using Lumi on this PC.';
     $('set-msg').classList.remove('bad');
     $('settings').hidden = false;
+    mdCommand();
     $('gear').setAttribute('aria-expanded', 'true');
     toggleMore(false);
     $('set-cancel').focus();
@@ -2287,17 +2295,142 @@
       if (r.message) feed(r.message, 1, 'ok');
     } catch (err) { feed(`Streamer Mode: ${err.message}`, 1, 'error'); stageSync(); }
   });
-  $('md-pick').addEventListener('change', async (e) => {
-    e.target.disabled = true;
-    try {
-      const r = await req('md_set', { choice: e.target.value }, 20000);
-      if (r.error) throw new Error(r.error);
-      mdSync(r);
-    } catch (err) {
-      feed(`Master Duel: ${err.message}`, 1, 'error');
-      req('md_get').then(mdSync).catch(() => {});
+  // Future Sight (modules/master_duel_app.py). Only ask on a click, and poll for
+  // progress only while that request is outstanding. A mode change supersedes it.
+  let duel = null, duelRequest = 0, duelAction = '', duelError = '';
+
+  function mdRender() {
+    const d = duel?.diagnostics || {};
+    const mode = !duel?.on ? 'off' : duel.mode || 'on';
+    const local = !remote && conn === 'online';
+    const asking = duelAction === 'md_ask';
+    const changing = duelAction === 'md_set' || duelAction === 'md_cancel';
+    const idle = !duelAction && !d.busy;
+    const enabled = local && !!duel && !changing;
+    const canAsk = enabled && idle && !!duel.mode;
+    $('md-pick').value = mode;
+    $('md-pick').disabled = !enabled;
+    $('md-mode').value = mode === 'off' ? 'on' : mode;
+    $('md-mode').disabled = !enabled || !duel.on;
+    $('md-toggle').disabled = !enabled;
+    $('md-toggle').textContent = duel?.on ? 'Disable' : 'Enable';
+    $('md-toggle').setAttribute('aria-pressed', String(!!duel?.on));
+    $('md-lumi').disabled = $('md-lux').disabled = !canAsk;
+    $('md-refresh').disabled = !local || !!duelAction;
+    $('md-web').disabled = !!remote;
+    $('md-cancel').hidden = !asking && !d.busy;
+    $('md-cancel').disabled = !enabled;
+
+    const client = remote ? 'Only on Lumi’s PC' : !local ? 'Offline'
+      : d.window ? 'Steam · Master Duel detected' : d.window === false ? 'Master Duel not running'
+      : d.steam_installed === false ? 'Steam client not found'
+      : d.steam_installed ? 'Master Duel installed' : 'Client status unknown';
+    $('md-client').textContent = client;
+    $('md-client').dataset.connected = String(!!d.window);
+    $('md-sub').textContent = remote ? client : 'Replay and practice only · ' + client;
+    $('md-progress').textContent = !local ? '' : changing ? 'Updating Future Sight…'
+      : d.busy === 'analysing' ? 'Analysing the duel…'
+      : asking || d.busy === 'reading' ? 'Reading the field…'
+      : duelAction === 'md_get' ? 'Checking status…'
+      : !duel ? 'Refresh to check Future Sight.'
+      : !duel.on ? 'Future Sight is off.'
+      : !duel.mode ? 'Choose Replay or Practice to ask.'
+      : 'Ask a sister to review this position.';
+    const error = duelError || d.error || (duel?.on && d.reader_error) || '';
+    $('md-error').textContent = error;
+    $('md-error').hidden = !error;
+
+    const result = duel?.result;
+    const confidence = duel?.confidence || {};
+    $('md-results').hidden = !duel?.mode || !idle || (!result && !d.board && !d.inspected);
+    if ($('md-results').hidden) return;
+    const [yours, theirs] = d.lp || [];
+    $('md-summary').textContent = [
+      'LP ' + (yours ?? '—') + ' / ' + (theirs ?? '—'),
+      d.turn && (d.turn === 'yours' ? 'Your turn' : 'Their turn'),
+      ({ main1: 'Main 1', main2: 'Main 2' })[d.phase] || d.phase
+    ].filter(Boolean).join(' · ');
+    const line = result?.lines?.[0];
+    const answer = result?.warnings?.length ? result.warnings.join(' · ')
+      : result && !line ? 'No route found from the known cards.'
+      : duel.answer || (line ? line.text.join(' → ') : '');
+    $('md-answer').textContent = result?.speaker ? (result.speaker === 'lux' ? 'Lux · ' : 'Lumi · ') + answer : answer;
+    const uncertain = [...(result?.uncertain || [])];
+    if (d.seconds_since_read > 15) uncertain.push('Last field read ' + d.seconds_since_read + ' seconds ago.');
+    if (confidence.uncertain?.length) uncertain.push('Unclear zones: ' + confidence.uncertain.join(', '));
+    $('md-uncertain').textContent = uncertain.join(' · ');
+    $('md-uncertain').hidden = !uncertain.length;
+    const details = $('md-data');
+    details.replaceChildren();
+    function addDetail(text) {
+      const p = document.createElement('p');
+      p.textContent = text;
+      details.append(p);
     }
-  });
+    for (const c of confidence.cards || []) {
+      const score = c.score == null ? '' : ' · match ' + c.score.toFixed(2);
+      addDetail((c.yours ? 'You' : 'Opponent') + ' · ' + c.zone + ' · ' + c.card + ' · ' + c.confidence + score);
+    }
+    if (d.inspected) addDetail('Inspected · ' + d.inspected.card + ' · ' + d.inspected.confidence);
+    for (const [index, route] of (result?.lines || []).entries()) {
+      addDetail('Route ' + (index + 1) + ' · ' + route.text.join(' → '));
+      if (route.limits?.length) addDetail(route.limits.join(' · '));
+    }
+    if (result?.negated_step) addDetail('If step ' + result.negated_step + ' is negated: ' +
+      (result.fallback ? result.fallback.text.join(' → ') : 'No recovery found.'));
+    if (d.read_ms != null) addDetail('Recognition · ' + d.read_ms + ' ms');
+    if (d.analysis_ms != null) addDetail('Analysis · ' + d.analysis_ms + ' ms');
+    if (d.governor) addDetail(d.governor);
+  }
+
+  async function mdCommand(type = 'md_get', data = {}) {
+    if (remote || conn !== 'online' || (type === 'md_get' && duelAction)) return;
+    const ticket = ++duelRequest;
+    const until = Date.now() + 35000;
+    duelError = '';
+    duelAction = type;
+    mdRender();
+    async function progress() {
+      if (ticket !== duelRequest || (duelAction !== 'md_ask' && !duel?.diagnostics?.busy)) return;
+      if (Date.now() > until) return;
+      try {
+        const status = await req('md_get');
+        if (ticket !== duelRequest || (type === 'md_ask' && !duelAction)) return;
+        if (!status.error) { duel = status; mdRender(); }
+      } catch (_) { return; }
+      setTimeout(progress, 650);
+    }
+    if (type === 'md_ask') setTimeout(progress, 650);
+    try {
+      const reply = await req(type, data, type === 'md_ask' ? 35000 : 20000);
+      if (ticket !== duelRequest) return;
+      if (reply.error) throw new Error(reply.error);
+      duel = reply;
+    } catch (err) {
+      if (ticket !== duelRequest) return;
+      duelError = err.message;
+      if (type === 'md_get') duel = null;
+      else if (duel) duel.diagnostics = { ...duel.diagnostics, busy: '' };
+    } finally {
+      if (ticket === duelRequest) {
+        duelAction = '';
+        mdRender();
+        // Selecting a mode may start a short field read after the settings reply.
+        if (type !== 'md_ask' && duel?.diagnostics?.busy) setTimeout(progress, 650);
+      }
+    }
+  }
+
+  $('md-toggle').addEventListener('click', () => mdCommand('md_set', { choice: duel.on ? 'off' : 'on' }));
+  for (const id of ['md-pick', 'md-mode']) {
+    $(id).addEventListener('change', (e) => mdCommand('md_set', { choice: e.target.value }));
+  }
+  for (const who of ['lumi', 'lux']) {
+    $('md-' + who).addEventListener('click', () => mdCommand('md_ask', { who }));
+  }
+  $('md-cancel').addEventListener('click', () => mdCommand('md_cancel'));
+  $('md-refresh').addEventListener('click', () => mdCommand());
+  $('md-web').addEventListener('click', () => openLink('http://127.0.0.1:5000/#/masterduel'));
   $('duo-seg').addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-mode]');
     if (!b) return;

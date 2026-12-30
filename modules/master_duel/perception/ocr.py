@@ -79,6 +79,8 @@ class WindowsOcr:
         self._process = None
         self._lines: queue.Queue = queue.Queue()
         self.failures = 0
+        self.cancelled = None
+        self._pump = None
 
     @property
     def running(self) -> bool:
@@ -102,14 +104,24 @@ class WindowsOcr:
                 lines.put(line.decode("ascii", "replace").strip())
             lines.put(None)
 
-        threading.Thread(target=pump, args=(self._lines,), daemon=True).start()
+        self._pump = threading.Thread(target=pump, args=(self._lines,), name="master-duel-ocr", daemon=True)
+        self._pump.start()
         return self._line(START_SECONDS) == "READY"
 
     def _line(self, seconds: float):
-        try:
-            return self._lines.get(timeout=seconds)
-        except queue.Empty:
-            return None
+        if not self.cancelled:
+            try:
+                return self._lines.get(timeout=seconds)
+            except queue.Empty:
+                return None
+        import time
+        end = time.monotonic() + seconds
+        while not self.cancelled() and time.monotonic() < end:
+            try:
+                return self._lines.get(timeout=0.05)
+            except queue.Empty:
+                continue
+        return None
 
     def read(self, image):
         if self.failures >= MAX_FAILURES:
@@ -125,7 +137,8 @@ class WindowsOcr:
         if reply and reply.startswith("OK"):
             self.failures = 0
             return base64.b64decode(reply[2:].strip()).decode("utf-8", "replace")
-        self.failures += 1
+        if not self.cancelled or not self.cancelled():
+            self.failures += 1
         if reply != "ERR":
             self.close()        # dead or hung: a late answer must not be read as the next one
         return None
@@ -140,3 +153,7 @@ class WindowsOcr:
         except (OSError, subprocess.TimeoutExpired):
             process.kill()
             process.wait(timeout=2)
+        if self._pump:
+            self._pump.join(timeout=2)
+            self._pump = None
+        process.stdout.close()
