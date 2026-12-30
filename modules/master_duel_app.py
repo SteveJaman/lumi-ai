@@ -809,6 +809,8 @@ _ASKED = re.compile(
     r"what (can|should) i do (here|now|next|with (this|these|my))\b|"
     r"(this|my) (hand|board|duel)\b(?! hurts)|"
     r"(ash(ed)? blossom|ashed|nibiru|droll|veiler|imperm(anence)?)\b|"
+    r"(their|(my )?opponent'?s?) (deck|archetype|hand ?traps?)\b|"
+    r"what (are|is|could|might) (they|my opponent) (playing|running|holding|have)\b|"
     r"misplay|play around|risks? (here|with (this|that) (line|hand|play|board))|risky (line|play))", re.I)
 _LIVE = re.compile(r"\b(ranked|ladder|tournament|duelist cup|live (duel|game|match))\b", re.I)
 
@@ -828,6 +830,26 @@ def _asked(query: str, history: list, consume: bool) -> bool:
     last = history[-1] if history else {}
     # Yours alone, typed or spoken: not a guest, a stream, or a place where others hear the answer.
     return last.get("role") == "user" and bool(last.get("from_host")) and not company.no_tools(last)
+
+
+def _opponent_facts(query: str) -> list:
+    """What was seen of their deck, only when the question is about them."""
+    if not re.search(r"\b(opponent|they|their)\b", query, re.I):
+        return []
+    cards = _database()[0]
+    with _lock:
+        theirs = _seen_theirs(cards)
+    if not theirs:
+        return ["Nothing of their deck has been seen. Say so and don't guess what they run."]
+    found = meta.guess(theirs, meta.load())
+    out = ["Their cards actually seen: " + "; ".join(found["confirmed"]) + "."]
+    for h in found["hypotheses"]:
+        out.append(f"Possibly {h['name']} ({h['strength']} guess, resting on {', '.join(h['evidence'])}). "
+                   + (f"It may run {', '.join(h['possible_hand_traps'])}; none of these has been seen."
+                      if h["possible_hand_traps"] else ""))
+    if not found["hypotheses"]:
+        out.append("No deck in the imported snapshot matches. Don't guess one.")
+    return out
 
 
 def turn_note(query: str, history: list, lux: bool = False, consume: bool = True) -> str:
@@ -857,6 +879,7 @@ def turn_note(query: str, history: list, lux: bool = False, consume: bool = True
         return _HEAD + str(exc) + " Give no advice from a stale position." + _TAIL
     out = [f"Mode: {facts['mode']}. Use only the facts below and add no card effects of your own. Lines are ranked "
            "by a board score, never a chance of winning: give no odds or percentages."]
+    out += _opponent_facts(query)
     if facts["uncertain"]:
         out.append("Not certain, say so briefly: " + "; ".join(facts["uncertain"]) + ".")
     lines, step, fallback = facts["lines"], facts["negated_step"], facts["fallback"]

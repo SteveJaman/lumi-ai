@@ -52,3 +52,19 @@ def test_the_app_shows_their_seen_cards_and_the_snapshot_age(tmp_path, monkeypat
     status = M.status()
     assert status["meta"]["loaded"] and status["opponent"]["confirmed"] == ["Azamina Ilia Silvia"]
     assert status["opponent"]["hypotheses"][0]["name"] == "White Forest Azamina"
+
+
+def test_asking_about_their_deck_gives_seen_cards_and_labelled_guesses(tmp_path, monkeypatch):
+    from modules import master_duel_app as M
+
+    monkeypatch.setattr(meta, "PATH", tmp_path / "meta.json")
+    meta.save(meta.build(DATA))
+    assert M._asked("what is my opponent's deck?", [], False)
+    assert M._asked("what are they playing?", [], False)
+    assert M._opponent_facts("what's my line?") == []
+    monkeypatch.setattr(M._now, "events", [])
+    assert "Nothing of their deck" in M._opponent_facts("what are they playing?")[0]
+    monkeypatch.setattr(M._now, "events", [{"whose": 1, "card": "", "title": "Azamina Ilia Silvia"}])
+    facts = " ".join(M._opponent_facts("what are they playing?"))
+    assert "actually seen: Azamina Ilia Silvia" in facts and "Possibly White Forest Azamina" in facts
+    assert "none of these has been seen" in facts
