@@ -2320,147 +2320,95 @@
       if (r.message) feed(r.message, 1, 'ok');
     } catch (err) { feed(`Streamer Mode: ${err.message}`, 1, 'error'); stageSync(); }
   });
-  // Future Sight (modules/master_duel_app.py). Only ask on a click, and poll for
-  // progress only while that request is outstanding. A mode change supersedes it.
+  // Future Sight (modules/master_duel_app.py): community combos and counters. Only asks when you do;
+  // a newer request supersedes an older one.
   let duel = null, duelRequest = 0, duelAction = '', duelError = '';
 
   function mdRender() {
-    const d = duel?.diagnostics || {};
-    const mode = !duel?.on ? 'off' : duel.mode || 'on';
     const local = !remote && conn === 'online';
-    const asking = duelAction === 'md_ask';
-    const changing = duelAction === 'md_set' || duelAction === 'md_cancel';
-    const idle = !duelAction && !d.busy;
-    const enabled = local && !!duel && !changing;
-    const canAsk = enabled && idle && !!duel.mode;
-    $('md-pick').value = mode;
+    const enabled = local && !!duel && duelAction !== 'md_set';
+    const ready = enabled && !!duel.on && !duelAction;
+    $('md-pick').value = duel?.on ? 'on' : 'off';
     $('md-pick').disabled = !enabled;
-    $('md-mode').value = mode === 'off' ? 'on' : mode;
-    $('md-mode').disabled = !enabled || !duel.on;
-    if (duel?.decks) {
-      $('md-deck').replaceChildren(...duel.decks.map((name) => new Option(name, name)));
-      $('md-deck').value = duel.deck;
-    }
-    $('md-deck').disabled = !enabled || !duel.on;
     $('md-toggle').disabled = !enabled;
     $('md-toggle').textContent = duel?.on ? 'Disable' : 'Enable';
     $('md-toggle').setAttribute('aria-pressed', String(!!duel?.on));
-    $('md-lumi').disabled = $('md-lux').disabled = !canAsk;
-    $('md-refresh').disabled = !local || !!duelAction;
+    const saved = duel?.saved || [];
+    const names = duel?.deck && !saved.includes(duel.deck) ? [duel.deck, ...saved] : saved;
+    $('md-deck').replaceChildren(...(duel?.deck ? [] : [new Option('No deck chosen', '')]),
+      ...names.map((name) => new Option(name, name)));
+    $('md-deck').value = duel?.deck || '';
+    $('md-deck').disabled = !ready || !names.length;
+    $('md-search').disabled = $('md-find').disabled = !ready;
+    $('md-lumi').disabled = $('md-lux').disabled = !ready || !duel.deck;
+    $('md-guide').disabled = !local || !duel?.on;
     $('md-web').disabled = !!remote;
-    $('md-cancel').hidden = !asking && !d.busy;
-    $('md-cancel').disabled = !enabled;
-
-    const client = remote ? 'Only on Lumi’s PC' : !local ? 'Offline'
-      : d.window ? 'Steam · Master Duel detected' : d.window === false ? 'Master Duel not running'
-      : d.steam_installed === false ? 'Steam client not found'
-      : d.steam_installed ? 'Master Duel installed' : 'Client status unknown';
-    $('md-client').textContent = client;
-    $('md-client').dataset.connected = String(!!d.window);
-    $('md-sub').textContent = remote ? client : 'Replay and practice only · ' + client;
-    $('md-progress').textContent = !local ? '' : changing ? 'Updating Future Sight…'
-      : d.busy === 'analysing' ? 'Analysing the duel…'
-      : asking || d.busy === 'reading' ? 'Reading the field…'
-      : duelAction === 'md_get' ? 'Checking status…'
-      : !duel ? 'Refresh to check Future Sight.'
+    $('md-sub').textContent = remote ? 'Only on Lumi’s PC' : 'Combos and counters';
+    $('md-progress').textContent = remote ? 'Only on Lumi’s PC' : !local ? 'Offline'
+      : duelAction ? 'Looking it up…'
+      : !duel ? ''
       : !duel.on ? 'Future Sight is off.'
-      : !duel.mode ? 'Choose Replay or Practice to ask.'
-      : 'Ask a sister to review this position.';
-    const error = duelError || d.error || (duel?.on && d.reader_error) || '';
-    $('md-error').textContent = error;
-    $('md-error').hidden = !error;
+      : !duel.deck ? 'Search for a deck.'
+      : duel.age ? 'Saved guide ' + duel.age + ' · player submissions, not verified.' : '';
+    $('md-error').textContent = duelError;
+    $('md-error').hidden = !duelError;
 
-    const result = duel?.result;
-    const confidence = duel?.confidence || {};
-    $('md-results').hidden = !duel?.mode || !idle || (!result && !d.board && !d.inspected);
-    if ($('md-results').hidden) return;
-    const [yours, theirs] = d.lp || [];
-    $('md-summary').textContent = [
-      'LP ' + (yours ?? '—') + ' / ' + (theirs ?? '—'),
-      d.turn && (d.turn === 'yours' ? 'Your turn' : 'Their turn'),
-      ({ main1: 'Main 1', main2: 'Main 2' })[d.phase] || d.phase
-    ].filter(Boolean).join(' · ');
-    const line = result?.lines?.[0];
-    const answer = result?.warnings?.length ? result.warnings.join(' · ')
-      : result && !line ? 'No route found from the known cards.'
-      : duel.answer || (line ? line.text.join(' → ') : '');
-    $('md-answer').textContent = result?.speaker ? (result.speaker === 'lux' ? 'Lux · ' : 'Lumi · ') + answer : answer;
-    const uncertain = [...(result?.uncertain || [])];
-    if (d.seconds_since_read > 15) uncertain.push('Last field read ' + d.seconds_since_read + ' seconds ago.');
-    if (confidence.uncertain?.length) uncertain.push('Unclear zones: ' + confidence.uncertain.join(', '));
-    $('md-uncertain').textContent = uncertain.join(' · ');
-    $('md-uncertain').hidden = !uncertain.length;
-    const details = $('md-data');
-    details.replaceChildren();
-    function addDetail(text) {
-      const p = document.createElement('p');
+    $('md-matches').replaceChildren(...(ready ? duel.matches || [] : []).map((name) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fbtn';
+      b.textContent = name;
+      b.addEventListener('click', () => mdCommand('md_set', { deck: name }));
+      return b;
+    }));
+
+    const groups = [['Combos', duel?.combos], ['Counters', duel?.counters], ['Choke points', duel?.chokepoints]]
+      .filter(([, lines]) => lines?.length);
+    $('md-results').hidden = !duel?.on || (!groups.length && !duel.answer);
+    $('md-summary').textContent = duel?.deck || '';
+    $('md-answer').textContent = duel?.answer || '';
+    $('md-data').replaceChildren(...groups.flatMap(([title, lines]) => [title, ...lines].map((text, i) => {
+      const p = document.createElement(i ? 'p' : 'h4');
       p.textContent = text;
-      details.append(p);
-    }
-    for (const c of confidence.cards || []) {
-      const score = c.score == null ? '' : ' · match ' + c.score.toFixed(2);
-      addDetail((c.yours ? 'You' : 'Opponent') + ' · ' + c.zone + ' · ' + c.card + ' · ' + c.confidence + score);
-    }
-    if (d.inspected) addDetail('Inspected · ' + d.inspected.card + ' · ' + d.inspected.confidence);
-    for (const [index, route] of (result?.lines || []).entries()) {
-      addDetail('Route ' + (index + 1) + ' · ' + route.text.join(' → '));
-      if (route.limits?.length) addDetail(route.limits.join(' · '));
-    }
-    if (result?.negated_step) addDetail('If step ' + result.negated_step + ' is negated: ' +
-      (result.fallback ? result.fallback.text.join(' → ') : 'No recovery found.'));
-    if (d.read_ms != null) addDetail('Recognition · ' + d.read_ms + ' ms');
-    if (d.analysis_ms != null) addDetail('Analysis · ' + d.analysis_ms + ' ms');
-    if (d.governor) addDetail(d.governor);
+      return p;
+    })));
   }
 
   async function mdCommand(type = 'md_get', data = {}) {
     if (remote || conn !== 'online' || (type === 'md_get' && duelAction)) return;
     const ticket = ++duelRequest;
-    const until = Date.now() + 35000;
     duelError = '';
     duelAction = type;
     mdRender();
-    async function progress() {
-      if (ticket !== duelRequest || (duelAction !== 'md_ask' && !duel?.diagnostics?.busy)) return;
-      if (Date.now() > until) return;
-      try {
-        const status = await req('md_get');
-        if (ticket !== duelRequest || (type === 'md_ask' && !duelAction)) return;
-        if (!status.error) { duel = status; mdRender(); }
-      } catch (_) { return; }
-      setTimeout(progress, 650);
-    }
-    if (type === 'md_ask') setTimeout(progress, 650);
     try {
-      const reply = await req(type, data, type === 'md_ask' ? 35000 : 20000);
+      const reply = await req(type, data, 60000);        // a deck not saved yet is downloaded
       if (ticket !== duelRequest) return;
-      if (reply.error) throw new Error(reply.error);
-      duel = reply;
+      if ('on' in reply) duel = reply;
+      if (reply.error) duelError = reply.error;
     } catch (err) {
       if (ticket !== duelRequest) return;
       duelError = err.message;
       if (type === 'md_get') duel = null;
-      else if (duel) duel.diagnostics = { ...duel.diagnostics, busy: '' };
     } finally {
       if (ticket === duelRequest) {
         duelAction = '';
         mdRender();
-        // Selecting a mode may start a short field read after the settings reply.
-        if (type !== 'md_ask' && duel?.diagnostics?.busy) setTimeout(progress, 650);
       }
     }
   }
 
   $('md-toggle').addEventListener('click', () => mdCommand('md_set', { choice: duel.on ? 'off' : 'on' }));
-  for (const id of ['md-pick', 'md-mode']) {
-    $(id).addEventListener('change', (e) => mdCommand('md_set', { choice: e.target.value }));
-  }
+  $('md-pick').addEventListener('change', (e) => mdCommand('md_set', { choice: e.target.value }));
   $('md-deck').addEventListener('change', (e) => mdCommand('md_set', { deck: e.target.value }));
+  $('md-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('md-search').value.trim();
+    if (text) mdCommand('md_set', { search: text });
+  });
   for (const who of ['lumi', 'lux']) {
     $('md-' + who).addEventListener('click', () => mdCommand('md_ask', { who }));
   }
-  $('md-cancel').addEventListener('click', () => mdCommand('md_cancel'));
-  $('md-refresh').addEventListener('click', () => mdCommand());
+  $('md-guide').addEventListener('click', () => openLink(duel.link));
   $('md-web').addEventListener('click', () => openLink('http://127.0.0.1:5000/#/masterduel'));
   $('duo-seg').addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-mode]');

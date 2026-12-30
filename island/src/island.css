@@ -1308,14 +1308,17 @@ html .island .more-menu .gear::before { content: ""; position: absolute; left: 6
 #app-duel p:empty { display: none; }
 #app-duel .md-actions { display: flex; gap: 8px; margin-top: 8px; }
 #app-duel .md-actions button { flex: 1; }
-#md-toggle[aria-pressed="true"], #md-client[data-connected="true"] { color: var(--teal); }
+#md-toggle[aria-pressed="true"] { color: var(--teal); }
+#md-search { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--line-hi); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
+#app-duel #md-form button { flex: none; }
+.md-matches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.md-matches:empty { display: none; }
 #md-progress { color: var(--dim); }
-#md-error, #md-uncertain { color: var(--amber); }
+#md-error { color: var(--amber); }
 #md-answer { white-space: pre-line; }
-#md-details { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-#md-details summary { cursor: pointer; color: var(--teal); }
 #md-data { color: var(--dim); font-size: 12px; }
-#md-data p { user-select: text; }
+#md-data h4 { margin: 10px 0 0; color: var(--text); }
+#md-data p, #md-answer { user-select: text; }
 
 /* pages: sections on one surface, a hairline between them */
 html .island.open #app-home { padding: 6px 18px 16px; }

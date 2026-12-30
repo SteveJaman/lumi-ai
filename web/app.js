@@ -298,7 +298,7 @@ const NAV = [
   { id: 'memory',       label: 'Memory',       icon: 'memory',    hostOnly: true },
   { id: 'code',         label: 'Code',         icon: 'code',      hostOnly: true, desc: 'Claude, Codex and Lumi’s own agents, with your changes and a terminal beside them.' },
   { id: 'games',        label: 'Activities',   icon: 'gamepad',   group: 'Activities' },
-  { id: 'masterduel',   label: 'Master Duel',  icon: 'gamepad',   hostOnly: true, desc: 'Replay and practice review for Yu-Gi-Oh! Master Duel.' },
+  { id: 'masterduel',   label: 'Master Duel',  icon: 'gamepad',   hostOnly: true, desc: 'Community combos and counters for Yu-Gi-Oh! Master Duel.' },
   { id: 'steam',        label: 'Steam',        icon: 'steam',     hostOnly: true, app: 'steam' },
   { id: 'watch',        label: 'Watch',        icon: 'watch',     hostOnly: true },
   { id: 'youtube',      label: 'YouTube',      icon: 'youtube',   hostOnly: true, app: 'videos' },

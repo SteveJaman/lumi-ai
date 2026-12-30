@@ -148,23 +148,21 @@
       <section id="app-duel" class="app" aria-label="Master Duel · Future Sight">
         <div class="card">
           <div class="brain-row">
-            <span>Future Sight<small>Master Duel · Replay and practice only</small></span>
+            <span>Future Sight<small>Master Duel · Combos and counters</small></span>
             <button id="md-toggle" type="button" class="fbtn" aria-pressed="false" disabled>Enable</button>
           </div>
           <div class="brain-row">
-            <span id="md-client">Checking Steam…</span>
-            <select id="md-mode" aria-label="Analysis mode" disabled>
-              <option value="on">Standby</option><option value="replay">Replay</option><option value="practice">Practice</option>
-            </select>
-          </div>
-          <div class="brain-row">
             <span>Deck</span>
-            <select id="md-deck" aria-label="Deck" disabled></select>
+            <select id="md-deck" aria-label="Saved decks" disabled></select>
           </div>
+          <form id="md-form" class="brain-row" autocomplete="off">
+            <input id="md-search" maxlength="80" placeholder="Deck type" aria-label="Deck type" spellcheck="false" disabled>
+            <button id="md-find" type="submit" class="fbtn" disabled>Search</button>
+          </form>
+          <div id="md-matches" class="md-actions"></div>
           <div class="md-actions">
             <button id="md-lumi" class="fbtn" type="button" disabled>Ask Lumi</button>
             <button id="md-lux" class="fbtn" type="button" disabled>Ask Lux</button>
-            <button id="md-cancel" class="fbtn" type="button" hidden>Cancel</button>
           </div>
           <p id="md-progress" role="status"></p>
           <p id="md-error" role="alert" hidden></p>
@@ -172,15 +170,11 @@
         <div class="card" id="md-results" hidden>
           <div class="label" id="md-summary"></div>
           <p id="md-answer"></p>
-          <p id="md-uncertain" hidden></p>
-          <details id="md-details">
-            <summary>Field and analysis details</summary>
-            <div id="md-data"></div>
-          </details>
+          <div id="md-data"></div>
         </div>
         <div class="md-actions">
-          <button id="md-refresh" type="button" class="fbtn">Refresh</button>
-          <button id="md-web" type="button" class="fbtn">Open web app ↗</button>
+          <button id="md-guide" type="button" class="fbtn" disabled>Open guide ↗</button>
+          <button id="md-web" type="button" class="fbtn">Open full page ↗</button>
         </div>
       </section>
 
@@ -424,8 +418,8 @@
             <input id="shadow-on" type="checkbox" class="brain-switch" disabled></label>
           <label class="brain-row"><span>Streamer Mode<small id="stream-sub">Read stream chat. Set channels on the web Stage page</small></span>
             <input id="stream-on" type="checkbox" class="brain-switch" disabled></label>
-          <label class="brain-row"><span>Master Duel<small id="md-sub">Replays and practice only</small></span>
-            <select id="md-pick" disabled><option value="off">Off</option><option value="on">On</option><option value="replay">Replay</option><option value="practice">Practice</option></select></label>
+          <label class="brain-row"><span>Master Duel<small id="md-sub">Combos and counters</small></span>
+            <select id="md-pick" disabled><option value="off">Off</option><option value="on">On</option></select></label>
           <div class="brain-row">
             <span>Theme<small><label class="brain-sync"><input id="theme-sync" type="checkbox"> Sync with Desktop</label></small></span>
             <select id="theme-pick" aria-label="Theme"></select>
