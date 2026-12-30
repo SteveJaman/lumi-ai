@@ -1,0 +1,35 @@
+# Performance report
+
+29 Dec 2026, this PC (Windows 11, Intel family 6 model 165, Python 3.11.15), CPU only.
+`python scripts/future_sight_bench.py --json out.json` (about 70 s, `--runs` 30). **Synthetic data:**
+drawn 1280x720 pictures, made-up card names, boards built from the rule data. No game, screen capture,
+model or graphics card. Other work on the PC was not controlled.
+
+| Metric | Measured (P95) | Target | Result |
+|---|---|---|---|
+| RAM added, including the OCR process | 166 to 168 MB | 250 MB | met |
+| Workers when off (threads and processes) | 0 | 0 | met |
+| Cached lookup, built-in cards | 1.5 ms | 10 ms | met |
+| Cached lookup, 13,000-card database | 55 to 57 ms | 10 ms | **missed** |
+| Recognition per changed region | 21 ms | 200 ms | met |
+| First look after starting (starts OCR, reads all) | 421 to 423 ms | 200 ms | **missed**, once per start |
+| State update (20 zones and rebuild) | 1.2 ms | 50 ms | met |
+| Replan | 1708 to 1711 ms | 500 ms | **missed** |
+| Hard deadline, slowest of all | 1.71 s | 2 s | met in these samples |
+| Frame rate loss | not measured | | unmeasured |
+
+## Detail
+
+- RAM: import 7 MB, watching 44 MB, peak during one search 66 to 69 MB, OCR PowerShell process 99 MB.
+  The baseline is Python with Lumi's own settings modules; Pillow and pywin32 are counted as new.
+- Workers: 0 before switching on and after off; 1 thread while watching; it stops in about 3 ms.
+- Replan: median 1.70 s; 18 of 30 positions run into the 1.7 s deadline. With a 0.5 s deadline the P95 is
+  498 ms and the best score is unchanged in 20 to 21 of 30, so meeting the target costs quality.
+- A whole uncached answer (lines and the negated retry): median 1.2 s, P95 1.6 s. The turn waits for it.
+- The 13,000-card cost is reloading and checking the database on every question.
+- The helper looks once a second and reads a region only after it held still for one look, so a change
+  takes about 1 to 2 s to be seen, whatever the recognition time.
+- One earlier measurement on the same day (a test window): capture 17 ms
+  ([VISUAL_RECOGNITION.md](VISUAL_RECOGNITION.md)). This benchmark does not capture.
+
+Speed says nothing about correctness: see [VALIDATION_REPORT.md](VALIDATION_REPORT.md).

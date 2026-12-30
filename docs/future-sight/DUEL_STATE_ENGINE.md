@@ -1,0 +1,30 @@
+# Duel state engine
+
+`state.py`, `rules.py` and `perception/reconcile.py`.
+
+## State
+
+`GameState`: cards (id or unknown, zone, player, slot, position, confidence, flags), LP, turn, phase,
+normal summon used, once-per-turn keys, restrictions, Special Summon record, chain, waiting triggers, an
+event log. Cards are immutable, so branching copies are cheap. `key()` identifies equal positions.
+
+Confidence is "seen", "inferred" or "unknown". An unknown card is never given an identity.
+
+## Changes
+
+- `rules.legal_actions`, `perform`, `resolve_chain` for your plays; `interrupt` for a reported response.
+  Inputs are not changed; a new state is returned.
+- `Reconciler.apply` for screen observations: adds only what was recognised, removes a card only on
+  evidence (empty or another card), marks a zone that changed into something unrecognised. While any zone
+  is marked, no line is worked out.
+
+## What the running helper knows
+
+| Source | Gives | Does not give |
+|---|---|---|
+| Screen | LP, phase, field zones whose art was taught | Hand, deck, Graveyard, banished, Extra Monster Zones, turn owner |
+| You | Deck list, hand | Anything on the field or in the Graveyard: there is no way to enter it |
+
+`master_duel_app` builds each question's state from the screen part, your hand, and the rest of your deck.
+It does not track once-per-turn, Normal Summon use or restrictions of plays you already made, and
+**nothing in the app teaches zone art** ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
