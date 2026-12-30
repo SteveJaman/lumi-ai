@@ -584,12 +584,13 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   /* ---- tabs ---- */
   function setTab(name, remember = true) {
     if (name === S.tab) return;
-    scroll[S.tab] = body.scrollTop;
+    const scroller = () => page.classList.contains('is-narrow') ? page : body;
+    scroll[S.tab] = scroller().scrollTop;
     S.tab = name;
     closeDrawer(false);
     drawTabs();
     drawPanel();
-    body.scrollTop = scroll[name] || 0;
+    scroller().scrollTop = scroll[name] || 0;
     if (remember) post({ selection: { tab: name } }, 'tab:' + name, true);
   }
   function drawLibraryShown() {
@@ -1217,7 +1218,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
           || 'Listed without a rating or label.'),
         entry.backfire ? box('div', 'fs-caution', note('Players say this can backfire.')) : null,
         ...listed.slice(0, 3).map(s => note('“' + s.explanation + '”'))) : null,
-      c.references.length ? box('div', '', el('h4', '', 'Named in'), ...c.references.slice(0, 12).map(r =>
+      c.references.length ? box('div', 'fs-refs', el('h4', '', 'Named in'), ...c.references.slice(0, 12).map(r =>
         button(r.deck + ' · ' + (r.title || where[r.where] || r.where), () => jumpTo(r), 'fs-linkbtn'))) : null,
       source ? link(source, 'Card source: ' + (c.source || 'database') + ' ↗', 'fs-source') : null,
     ].filter(Boolean));

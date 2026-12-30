@@ -59,7 +59,9 @@ html[data-theme="dark"] .fs-root { --fs-lux: #e0567f; }
 .fs-option-group { font-weight: 600; }
 
 /* ---- shell ---- */
-.fs-app { max-width: 1680px; margin: 0 auto; overflow-wrap: anywhere; }
+/* A wider column than other pages: the list, the walkthrough and the card sit side by side. */
+html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .fs-root) { --lumi-col: 1480px; --page-side: max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)); }
+.fs-app { width: 100%; max-width: 1680px; margin: 0 auto; overflow-wrap: anywhere; }
 .fs-app, .fs-workspace, .fs-stack, .fs-tabpanel, .fs-main, .fs-side, .fs-library, .fs-libbody, .fs-combos {
   display: flex; flex-direction: column; gap: var(--s-4); min-width: 0;
 }
@@ -119,7 +121,9 @@ html[data-theme="dark"] .fs-root { --fs-lux: #e0567f; }
 .is-mid .fs-layout.no-library { grid-template-columns: minmax(0, 1fr); }
 .is-mid .fs-side { grid-column: 1 / -1; }
 .is-wide .fs-layout.is-focus { grid-template-columns: minmax(0, 1fr); }
-.is-wide .fs-layout.is-focus :is(.fs-library, .fs-side), .fs-layout.is-focus .fs-library { display: none; }
+.fs-layout.is-focus .fs-library, .is-wide .fs-layout.is-focus .fs-side:not(:has(.fs-cardpanel.is-open)) { display: none; }
+/* A card opened in full view still has somewhere to show. */
+.is-wide .fs-layout.is-focus:has(.fs-cardpanel.is-open) { grid-template-columns: minmax(0, 1fr) minmax(270px, 340px); }
 .is-mid .fs-layout.is-focus { grid-template-columns: minmax(0, 1fr); }
 .fs-root .fs-libtoggle { display: none !important; }
 /* On a wide page the list and the card stay in view beside a long walkthrough, each with its own scrolling. */
@@ -233,12 +237,19 @@ img.fs-big { height: auto; aspect-ratio: 421 / 614; }
 .is-mid .fs-side:not(:has(.fs-ask:not([hidden]))) { display: contents; }
 
 /* ---- phone ---- */
+/* The header scrolls away with the page: pinned, it takes half a phone's screen. */
+.fs-root.is-narrow { overflow-y: auto; }
+.fs-root.is-narrow > * { flex: none; }
+.fs-root.is-narrow > .fs-page { overflow: visible; }
 .is-narrow :is(.btn, summary, select, input[type="text"]) { min-height: 44px; }
 .is-narrow .fs-check { min-height: 44px; }
 .is-narrow .fs-panel { padding: var(--s-3); }
 .is-narrow .fs-banner { padding: var(--s-3); }
 .is-narrow .fs-banner-art { inset: 0 0 0 30%; opacity: .55; }
 .is-narrow .fs-deck { font-size: var(--fs-2xl); }
+/* One sideways row of variants, so the banner doesn't fill a phone's screen. */
+.is-narrow .fs-banner .fs-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+.is-narrow .fs-banner .fs-chips > * { flex: 0 0 auto; white-space: nowrap; }
 .is-narrow .fs-titles { flex-basis: 100%; }
 .is-narrow .fs-search { flex-basis: 100%; max-width: none; }
 .is-narrow .fs-branchrow { margin-left: var(--s-3); }
@@ -250,3 +261,4 @@ img.fs-big { height: auto; aspect-ratio: 421 / 614; }
 @media (prefers-reduced-motion: reduce) {
   .fs-bone { animation: none; }
 }
+.fs-refs { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
