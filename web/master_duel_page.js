@@ -205,7 +205,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const readLog = button('Read duel log', () => ({ read_log: true }));
   const logList = el('div');
   const logGroup = details('Duel log', el('p', 'fs-note',
-    'Open the duel log in the game, then read it here. Only the lines in view are read; card pictures and icons are not.'),
+    'Open the duel log in the game, then read it here. Only the lines in view are read; card pictures and icons are not. '
+    + 'Summons, used effects and locks read from your own lines are taken into the next analysis.'),
   row(readLog), logList);
   const field = card('Observed field', stats, fieldNote, board, seen, logGroup,
     details('Teach recognition', el('p', 'fs-note',
@@ -256,6 +257,14 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   const deckPanel = card('Deck and hand', label('Saved decks', saved), deckNote, editor,
     handNote, hand, row(noteHand, reset), pileGroup, deckNotice);
 
+  const metaBox = box('Meta snapshot', 3,
+    '{"source": "where it is from", "as_of": "2026-12-30", "decks": [{"name": "deck", "cards": ["card name"]}]}');
+  const metaImport = button('Import meta', () => ({ meta_import: metaBox.value }));
+  const metaNote = el('div'), theirDeck = el('div'), metaNotice = statusText();
+  const metaPanel = card('Meta and opponent', metaNote, theirDeck,
+    details('Import deck lists', el('p', 'fs-note',
+      'Paste lists you are allowed to use. Nothing is downloaded. Guesses are never probabilities.'), metaBox, metaImport),
+    metaNotice);
   const lookup = input('text', 'Card lookup', 'Exact card name');
   lookup.maxLength = 120;
   const lookupButton = button('Look up card', () => ({ lookup: lookup.value.trim() }));
@@ -269,7 +278,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       el('p', 'fs-note', 'Tested at 1920 × 1080 on one field. The reader can identify taught zones, life points, turn and phase. The Extra Monster Zones have not been tried in the game. The duel log is read only on request, and only the lines in view. It does not read face-down cards, or the Graveyard and banished lists. Enter your hand manually.')));
   const left = el('div', 'fs-column'), right = el('div', 'fs-column');
   left.append(field, deckPanel);
-  right.append(analysis, data);
+  right.append(analysis, metaPanel, data);
   grid.append(session, left, right);
 
   function logLine(e) {
@@ -290,7 +299,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     cancel.hidden = !(d?.busy || ['read', 'analyse', 'cancel'].includes(pending));
     cancel.disabled = pending === 'cancel';
     for (const b of ask) b.disabled = busy || !active;
-    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh,
+    for (const b of [saved, deckName, deck, importDeck, hand, noteHand, reset, lookup, refresh, metaBox, metaImport,
       ...piles.flatMap(p => [p.list, p.send])]) b.disabled = !state?.on || busy;
     for (const p of piles) p.add.disabled = !active || busy || !d?.inspected;
     lookupButton.disabled = !state?.on || busy || !lookup.value.trim();
@@ -346,6 +355,18 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
       p.note.textContent = st[p.key].length ? p.title + ' · ' + st[p.key].join(', ') : 'Nothing noted in ' + p.title + '.';
     }
 
+    const m = st.meta, their = st.opponent;
+    lines(metaNote, !st.on ? ['Enable Future Sight to use a meta snapshot.'] : !m?.loaded ? ['No meta snapshot imported.'] : [
+      'Snapshot from ' + m.source + ' · ' + m.as_of + ' · ' + m.age_days + ' days old',
+      'Decks · ' + m.variants.join(', '),
+      st.own_deck?.hypotheses[0] && 'Your deck looks like ' + st.own_deck.hypotheses[0].name,
+    ]);
+    lines(theirDeck, !st.on ? [] : !their?.confirmed.length ? ['Nothing of the opponent’s deck has been seen.'] : [
+      'Seen · ' + their.confirmed.join(', '),
+      ...their.hypotheses.map(h => 'Guess (' + h.strength + ') · ' + h.name + ' · from ' + h.evidence.join(', ')
+        + (h.possible_hand_traps.length ? ' · may run, unseen: ' + h.possible_hand_traps.join(', ') : '')),
+    ]);
+
     lines(logList, st.log.length ? st.log.map(logLine) : ['No duel log read.']);
 
     lines(knowledge, db.cards == null ? ['Enable Future Sight to load card data and the Master Duel banlist.'] : [
@@ -391,8 +412,8 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
     pending = action;
     const notice = ['teach', 'unteach'].includes(action) ? fieldNotice
       : ['deck', 'select_deck', 'hand', 'gy', 'banished', 'note_panel', 'reset'].includes(action) ? deckNotice
-        : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : msg;
-    for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice]) n.textContent = '';
+        : ['lookup', 'refresh'].includes(action) ? knowledgeNotice : action === 'meta_import' ? metaNotice : msg;
+    for (const n of [msg, fieldNotice, deckNotice, knowledgeNotice, metaNotice]) n.textContent = '';
     notice.textContent = action === 'read' ? 'Reading the field…' : action === 'analyse' ? 'Checking combo routes…' : 'Working…';
     if (action === 'lookup' || action === 'refresh') cardInfo.replaceChildren();
     if (action === 'analyse') result.replaceChildren(el('p', 'fs-note', msg.textContent));
