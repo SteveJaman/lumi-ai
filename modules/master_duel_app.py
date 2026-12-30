@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from modules import company, optional_apps
-from modules.master_duel import formats, knowledge, rules, solver
+from modules.master_duel import events, formats, knowledge, rules, solver
 from modules.master_duel.archetypes import maliss
 from modules.master_duel.perception import regions, capture
 from modules.master_duel.perception.recognize import EMPTY, THEIRS
@@ -62,6 +62,8 @@ class _Session:
         self.hand: List[str] = []
         self.piles: Dict[str, List[str]] = {p: [] for p in PILES}
         self.log: List[dict] = []               # the duel log as last read, on request
+        self.events: List[dict] = []            # every duel log read so far, merged
+        self.gap = False                        # two reads shared nothing: lines may be missing
         self.thread: Optional[threading.Thread] = None
         self.stop = threading.Event()
         self.watcher = None
@@ -242,7 +244,7 @@ def _save_decks(name, decks):
 
 def _clear_noted():
     """Forget what you told it (your hand, Graveyard and banished cards) and the duel log. Call under _lock."""
-    _now.hand, _now.log = [], []
+    _now.hand, _now.log, _now.events, _now.gap = [], [], [], False
     _now.piles = {p: [] for p in PILES}
 
 
@@ -418,7 +420,7 @@ def read_board(*, scheduled=False):
 
 
 def read_log() -> str:
-    """Read the duel log you have open in the game. It only reports the log: the board is not changed."""
+    """Read the duel log you have open in the game. Its used summons, effects and locks count in the analysis."""
     with _lock:
         if not _now.mode or not enabled():
             raise ValueError("Choose replay or practice first.")
@@ -437,6 +439,8 @@ def read_log() -> str:
         if token.is_set():
             raise ValueError("Read cancelled.")
         _now.log = entries or []
+        _now.events, gap = events.merge(_now.events, events.parse(_now.log))
+        _now.gap = _now.gap or gap
     if entries is None:
         raise ValueError("The duel log could not be read: no game picture, or Windows OCR is unavailable.")
     if not entries:
@@ -625,7 +629,7 @@ def _board() -> GameState:
         state.add(cid, "deck")
     for cid in (extra - out_of_deck).elements():
         state.add(cid, "extra")
-    return state
+    return events.apply(_database()[0], state, _now.events, _now.gap)[0]
 
 
 def _after(cards: dict, state: GameState, line, cancelled=None) -> tuple:
@@ -661,7 +665,8 @@ def analyse() -> Dict[str, Any]:
         board = _now.board
         noted = any(_now.piles.values())
         cached_key, cached_value = _now.cache
-    uncertain = []
+        from_log = events.apply(cards, state, _now.events, _now.gap)[1]
+    uncertain = list(from_log)
     if seen_at and not board:
         uncertain.append("the previous observation is retained, but the field is no longer visible")
     if not seen_at:

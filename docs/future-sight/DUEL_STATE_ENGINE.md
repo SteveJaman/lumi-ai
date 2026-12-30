@@ -25,7 +25,10 @@ Confidence is "seen", "inferred" or "unknown". An unknown card is never given an
 | Screen | LP, phase, turn owner, field zones (Extra Monster Zones included) whose art was taught | Hand, deck, Graveyard and banished lists |
 | You | Deck list, hand, your Graveyard and banished cards | Plays already made |
 
-The duel log can be read and shown on request; the state is not built from it.
+The duel log, read on request, is turned into events (`events.py`). Your Normal Summon, Special Summons, used
+once-per-turn effects and locks from this turn are applied before the search; lines that can't be applied and
+incomplete reads are listed as missing information. A line doesn't say which effect was used, so all of that
+card's once-per-turn effects count as used. Chains, costs, negations and card movement are not rebuilt from it.
 
 `master_duel_app` builds each question's state from the screen part, the cards you gave, and the rest of your deck.
 It does not track once-per-turn, Normal Summon use or restrictions of plays you already made, and
