@@ -7,7 +7,6 @@ data/master_duel/fingerprints.json.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -23,6 +22,7 @@ NAME_MARGIN = 0.04          # and its lead over the next card
 BITS_MAX = 24               # of 256 hash bits that may differ
 COLOUR_MAX = 16             # mean difference per colour value, 0-255
 BITS_MARGIN = 16            # another card this much further away is too close to call
+EMPTY_COLOUR_MAX = 10       # an empty zone is told by its colours: the field shimmers, so its bits never hold
 EMPTY = ""                  # the fingerprint label of a zone with no card in it
 
 PHASE_TEXT = {"draw": ("dp", "drawphase"), "standby": ("sp", "standbyphase"),
@@ -35,23 +35,29 @@ def normalise(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum())
 
 
-def change_hash(image) -> bytes:
-    """Equal for two crops that look the same; used to skip work, not to identify anything."""
+def thumb(image) -> bytes:
+    """A small grey copy, to tell whether a region changed; not to identify anything."""
     from PIL import Image
 
-    small = image.convert("L").resize((64, 32), Image.Resampling.BOX)
-    return hashlib.blake2b(small.point([v >> 3 for v in range(256)]).tobytes(), digest_size=16).digest()
+    return image.convert("L").resize((64, 32), Image.Resampling.BOX).tobytes()
+
+
+def apart(one: bytes, other: bytes) -> float:
+    """Mean difference of two thumbs, 0-255."""
+    return sum(abs(a - b) for a, b in zip(one, other)) / len(one)
 
 
 def read_lp(text: str):
     """Life points, only when the whole text is a number."""
     text = re.sub(r"[\s,.]", "", text)
-    text = re.sub(r"^LP", "", text, flags=re.IGNORECASE).replace("O", "0").replace("o", "0")
+    # In the game's digits OCR takes 0 for O and 8 for B.
+    text = re.sub(r"^LP", "", text, flags=re.IGNORECASE).translate(str.maketrans("OoB", "008"))
     return int(text) if re.fullmatch(r"[0-9]{1,5}", text) else None
 
 
 def read_phase(text: str):
-    return _PHASES.get(normalise(text))
+    # The game's 1 is often read as l or i.
+    return _PHASES.get(re.sub(r"^(m|main|mainphase)[li]$", r"\g<1>1", normalise(text)))
 
 
 def _grams(text: str) -> set:
@@ -125,9 +131,10 @@ class Fingerprints:
         bits, colour = fingerprint(image)
         near = []
         for label, other, other_colour in self.views.get(view, ()):
-            distance = bin(bits ^ other).count("1")
-            if (distance <= BITS_MAX + BITS_MARGIN and
-                    sum(abs(a - b) for a, b in zip(colour, other_colour)) <= COLOUR_MAX * len(colour)):
+            shade = apart(colour, other_colour)
+            distance = round(shade) if label == EMPTY else bin(bits ^ other).count("1")
+            if distance <= BITS_MAX + BITS_MARGIN and shade <= (
+                    EMPTY_COLOUR_MAX if label == EMPTY else COLOUR_MAX):
                 near.append((distance, label))
         return sorted(near)
 

@@ -1,8 +1,9 @@
 """
 Where to look, as fractions (x, y, width, height) of the game's 16:9 picture, so any resolution works.
 
-THE DEFAULTS ARE ESTIMATES that were never checked against the real game. Put measured values in
-data/master_duel/regions.json ({"name": [x, y, w, h]}) to replace them one by one.
+The defaults were measured on the Steam client at 1920x1080 on one duel field (29 December 2026). Other
+fields and resolutions are unchecked. Measured values in data/master_duel/regions.json
+({"name": [x, y, w, h]}) replace them one by one.
 
 Zone regions are named "zone:player:slot", player 0 being the user. The Extra Monster Zones are left
 out: their position doesn't say whose card it is.
@@ -16,15 +17,26 @@ from pathlib import Path
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data" / "master_duel" / "regions.json"
 ASPECT = 16 / 9
 
+
+def _measured(x, y, w, h) -> tuple:
+    """Pixels in a 1280x720 picture, as fractions."""
+    return x / 1280, y / 720, w / 1280, h / 720
+
+
+# The far side of the field is drawn in perspective, so each zone has its own centre: (row y, slot x's).
+_ZONES = {("monster", 0): (450, (405, 522, 634, 750, 870)), ("spell", 0): (567, (404, 520, 634, 751, 875)),
+          ("monster", 1): (223, (855, 748, 640, 532, 420)), ("spell", 1): (130, (852, 747, 639, 534, 427))}
+_ZONE_SIZE = {0: (66, 84), 1: (58, 64)}
+
 DEFAULTS = {
-    "detail_name": (0.015, 0.120, 0.215, 0.045),
-    "detail_art": (0.030, 0.185, 0.090, 0.210),
-    "lp:0": (0.085, 0.900, 0.090, 0.055),
-    "lp:1": (0.825, 0.045, 0.090, 0.055),
-    "phase": (0.775, 0.455, 0.070, 0.060),
-    **{f"{zone}:{player}:{slot}": (0.325 + 0.0725 * (slot if player == 0 else 4 - slot), y, 0.060, 0.105)
-       for zone, rows in (("monster", (0.545, 0.300)), ("spell", (0.680, 0.165)))
-       for player, y in enumerate(rows) for slot in range(5)},
+    "detail_name": _measured(24, 101, 214, 27),
+    "detail_art": _measured(37, 175, 85, 85),
+    "lp:0": _measured(146, 667, 110, 38),
+    "lp:1": _measured(1064, 41, 110, 38),
+    "phase": _measured(950, 316, 80, 22),
+    **{f"{zone}:{player}:{slot}": _measured(x - w // 2, y - h // 2, w, h)
+       for (zone, player), (y, centres) in _ZONES.items() for w, h in (_ZONE_SIZE[player],)
+       for slot, x in enumerate(centres)},
 }
 
 

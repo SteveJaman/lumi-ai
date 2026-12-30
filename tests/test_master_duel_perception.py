@@ -57,11 +57,11 @@ class FakeOcr:
 
     def show(self, screen, name, text, seed):
         paste(screen.frame, name, art(seed, (120, 40)))
-        self.texts[recognize.change_hash(regions.crop(screen.frame, regions.DEFAULTS[name]))] = text
+        self.texts[recognize.thumb(regions.crop(screen.frame, regions.DEFAULTS[name]))] = text
 
     def read(self, image):
         self.reads += 1
-        return None if self.broken else self.texts.get(recognize.change_hash(image), "")
+        return None if self.broken else self.texts.get(recognize.thumb(image), "")
 
     def close(self):
         self.closed = True
@@ -118,7 +118,40 @@ def test_lp_and_phase_take_whole_readings_only():
     assert [recognize.read_lp(t) for t in ("", "80O0 x", "Turn 3", "1234567")] == [None] * 4
     assert recognize.read_phase("Main Phase 1") == "main1"
     assert recognize.read_phase("BP") == "battle"
+    assert recognize.read_lp("BOOO") == 8000                        # what OCR makes of the game's digits
+    assert [recognize.read_phase(t) for t in ("Mainl", "Maini)", "Main 2")] == ["main1", "main1", "main2"]
     assert recognize.read_phase("Main") is None
+
+
+def drift(image, amount):
+    """The game's field shimmers behind everything."""
+    return image.point(lambda v: min(255, v + amount))
+
+
+def test_a_shimmering_field_still_reads_and_still_shows_a_change():
+    screen, reader = Screen(), FakeOcr()
+    screen.frame.paste(art(40, screen.frame.size))
+    w = watcher(screen, reader)
+    base = screen.frame.copy()
+    settle(w)
+    assert w.teach("monster:0:2")
+    for amount in (3, 0, 4, 1):
+        screen.frame = drift(base, amount)
+        seen = w.step()
+        assert "monster:0:2" not in seen.untaught
+        assert seen.zones.get("monster:0:2", ("",))[0] == ""
+    paste(screen.frame, "monster:0:2", art(41))
+    w.step()
+    assert w.step().zones == {"monster:0:2": None}                  # a card is not an empty zone
+
+
+def test_a_number_that_never_reads_is_not_read_for_ever():
+    screen, reader = Screen(), FakeOcr()
+    paste(screen.frame, "lp:0", words("??"))
+    w = watcher(screen, reader)
+    for _ in range(12):
+        w.step()
+    assert reader.reads <= 10
 
 
 # ── fingerprints ──
@@ -152,10 +185,11 @@ def test_only_changed_and_still_regions_are_read():
     screen, reader = Screen(), FakeOcr()
     reader.show(screen, "lp:0", "8000", 10)
     reader.show(screen, "phase", "M1", 11)
+    reader.show(screen, "lp:1", "8000", 13)
     w = watcher(screen, reader)
     assert w.step().lp == {}                                        # first look: not yet still
     seen = w.step()
-    assert seen.lp == {0: 8000} and seen.phase == "main1"
+    assert seen.lp == {0: 8000, 1: 8000} and seen.phase == "main1"
     reads = reader.reads
     assert w.step().ms == {} and reader.reads == reads
     reader.show(screen, "lp:0", "5100", 12)

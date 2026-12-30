@@ -94,7 +94,7 @@ export async function renderMasterDuelPage(main, { api, setTeardown, changed }) 
       `Your hand as you gave it: ${st.hand.join(', ') || 'none'}.`,
       ...conf.cards.map((x) => `${x.yours ? 'Yours' : 'Opponent'}, ${x.zone}: ${x.card} (${x.confidence})`),
       conf.uncertain.length ? `Changed and not recognised: ${conf.uncertain.join(', ')}.` : 'No zone is marked uncertain.',
-      'Screen positions were never checked against the real game, and field zones are not recognised until taught.',
+      'Screen positions were checked at 1920x1080 on one duel field only. Cards on the field are not recognised until taught.',
     ]);
   }
 

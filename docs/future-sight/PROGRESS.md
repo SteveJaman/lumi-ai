@@ -18,11 +18,14 @@
 ## Status
 - [x] Phase 0 rules and sources
 - [x] Maliss research, knowledge DB + banlist (unverified), rules/state, solver, characters/web/Island
-- [x] Benchmark (`scripts/future_sight_bench.py`) and documents; start at README.md. 92 tests pass.
+- [x] Benchmark (`scripts/future_sight_bench.py`) and documents; start at README.md.
   Targets missed: replan P95 1.7 s (500 ms), lookup with 13,000 cards 55 ms (10 ms), first look 420 ms (200 ms).
 - [x] Untaught zones no longer block lines; they count as unseen.
 - [ ] No teaching step for zone art, so the board is not read (KNOWN_LIMITATIONS.md).
-- [ ] Anything on the real game; frame rate unmeasured. Full Lumi suite not run here.
+- [x] First look at the real game (one Solo duel, 1920x1080): LP and phase read after fixing the screen boxes
+  and change check (VALIDATION_REPORT.md). Full Lumi suite: 6231 passed, 5 skipped, 0 failed, 6 known
+  errors (no Minecraft token file in this worktree).
+- [ ] Other resolutions, fields, phases and replays; frame rate; the Island menu on screen.
 - Master Duel is installed on E: (Steam app 1449850).
 - [x] Engine: Set cards, Traps, banishment triggers, mandatory trigger order; Maliss data, White Rabbit
 - [x] Screen recognition (synthetic images only) and Opus legality review (5a4b59e)

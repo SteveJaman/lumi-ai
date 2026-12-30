@@ -18,6 +18,11 @@ model or graphics card. Other work on the PC was not controlled.
 | Hard deadline, slowest of all | 1.71 s | 2 s | met in these samples |
 | Frame rate loss | not measured | | unmeasured |
 
+Second run the same evening, after the screen-reading fix and with Master Duel open: RAM 207 MB, cached
+lookup 2.3 ms, 13,000 cards 66 ms (**missed**), changed region 33 ms, first look 502 ms (**missed**), state
+update 1.5 ms, replan 1735 ms (**missed**), slowest answer 1.77 s. The game was using the processor, so the
+two runs do not show whether the fix itself made anything slower.
+
 ## Detail
 
 - RAM: import 7 MB, watching 44 MB, peak during one search 66 to 69 MB, OCR PowerShell process 99 MB.

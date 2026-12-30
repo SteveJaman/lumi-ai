@@ -1,8 +1,8 @@
 # Future Sight: visual recognition
 
 `modules/master_duel/perception/` turns pictures of the Master Duel window into observed values. Off
-by default, run only by the Master Duel helper (`modules/master_duel_app.py`), and **never checked
-against the real game**.
+by default, run only by the Master Duel helper (`modules/master_duel_app.py`), checked against
+the real game **once**, on one duel field at 1920x1080.
 
 ## What it does and never does
 
@@ -32,7 +32,7 @@ process or fingerprint file.
 | `capture.py` | Find the window, take its picture |
 | `regions.py` | Regions as fractions of the centred 16:9 picture |
 | `ocr.py` | `read(image)` and `close()`; the Windows built-in OCR in one long-lived PowerShell worker |
-| `recognize.py` | Change hash, LP and phase text, card name matching, art fingerprints |
+| `recognize.py` | Tolerant change check, LP and phase text, card name matching, art fingerprints |
 | `watcher.py` | Read only regions that changed and then held still for one more look |
 | `reconcile.py` | Put observations into a `GameState` |
 
@@ -79,11 +79,10 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
 
 ## Not verified, and limits
 
-- Region defaults are guesses. Measure them on the real game and put them in
+- Region defaults were measured at 1920x1080 on one duel field. If they are off elsewhere, put your own in
   `data/master_duel/regions.json` (`{"name": [x, y, w, h]}`). There is no calibration screen.
-- Whether `PrintWindow` gets a picture from the game (exclusive fullscreen may give none), its window
-  title and class, its real fonts (OCR was tried on a plain font only), a single-digit "0" LP, and
-  ultrawide layouts.
+- `PrintWindow`, the window title and class, and the game's fonts worked in that one duel. Not tried:
+  exclusive fullscreen (it may give no picture), a single-digit "0" LP, and ultrawide layouts.
 - Animated or foil art never holds still, so it is not read. Animations over a taught zone make it uncertain.
 - Not read: hand, deck, graveyard, banished, Extra Monster Zones, attack or defence position
   (a rotated card needs its own teaching), turn owner, chain prompts.

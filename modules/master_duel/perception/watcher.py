@@ -15,6 +15,12 @@ from . import recognize, regions as layout
 from .capture import WindowCapture
 from .ocr import WindowsOcr
 
+# How far a region may drift (recognize.apart) and still count as the same picture. The field behind the
+# life points and zones is animated: 0.3 was measured there and up to 7.1 in an empty zone, while a card
+# changes a zone by 60 or more.
+TEXT_DRIFT = 1.0
+ZONE_DRIFT = 8.0
+TRIES = 3                   # reads of one unchanged picture that gives no number
 LEARN_MIN = 0.95            # how sure the name must be before its art is remembered
 
 
@@ -35,8 +41,9 @@ class Watcher:
         self.enabled = False
         self._cards = cards
         self._capture, self._ocr, self._prints, self._regions = capture, ocr, prints, regions
-        self._seen: dict = {}       # region -> hash in the previous frame
-        self._done: dict = {}       # region -> hash last read
+        self._seen: dict = {}       # region -> thumb in the previous frame
+        self._done: dict = {}       # region -> thumb last read
+        self._tries: dict = {}      # region -> reads in a row that gave no number
         self._crops: dict = {}      # region -> the settled crop of the latest frame, memory only
         self._names = None
         if enabled:
@@ -56,7 +63,7 @@ class Watcher:
         self.enabled = False
         if self._ocr is not None:
             self._ocr.close()
-        self._seen, self._done, self._crops = {}, {}, {}
+        self._seen, self._done, self._tries, self._crops = {}, {}, {}, {}
 
     def step(self) -> Optional[Observation]:
         if not self.enabled:
@@ -69,14 +76,16 @@ class Watcher:
         self._crops = {}
         for name, box in self._regions.items():
             crop = layout.crop(frame, box)
-            digest = recognize.change_hash(crop)
-            if self._seen.get(name) != digest:      # still moving: wait for it to hold
-                self._seen[name] = digest
-                continue
-            self._crops[name] = crop
+            now, before = recognize.thumb(crop), self._seen.get(name)
+            self._seen[name] = now
+            # The phase button never holds still, and only an exact phase name is believed anyway.
+            if before is not None and (name == "phase" or self._same(name, now, before)):
+                self._crops[name] = crop
         # Read after every still crop is in hand: the name may need the art beside it.
         for name, crop in self._crops.items():
-            if self._done.get(name) == self._seen[name]:
+            done = self._done.get(name)
+            if done is not None and (self._seen[name] == done if name == "phase"
+                                     else self._same(name, self._seen[name], done)):
                 continue
             start = time.perf_counter()
             if self._read(name, crop, found):
@@ -85,11 +94,16 @@ class Watcher:
         self._learn_inspected(found)
         return found
 
+    @staticmethod
+    def _same(name: str, one: bytes, other: bytes) -> bool:
+        return recognize.apart(one, other) <= (ZONE_DRIFT if name.startswith(("monster", "spell"))
+                                               else TEXT_DRIFT)
+
     def _read(self, name: str, crop, found: Observation) -> bool:
-        """False when the region could not be read at all, so it is tried again."""
+        """False when the region could not be read, so it is tried again."""
         if name == "detail_art":
             return True             # only used for learning, and as a fallback for the name
-        if ":" in name and not name.startswith("lp:"):
+        if name.startswith(("monster", "spell")):
             found.zones[name] = self._prints.match(name, crop)
             if not self._prints.views.get(name):
                 found.untaught.add(name)
@@ -106,8 +120,13 @@ class Watcher:
             found.phase = recognize.read_phase(text)
         else:
             value = recognize.read_lp(text)
-            if value is not None:
+            if value is None:       # a number half drawn or misread: look again, but not for ever
+                self._tries[name] = self._tries.get(name, 0) + 1
+                if self._tries[name] < TRIES:
+                    return False
+            else:
                 found.lp[int(name.split(":")[1])] = value
+            self._tries.pop(name, None)
         return text is not None
 
     def _learn_inspected(self, found: Observation) -> None:

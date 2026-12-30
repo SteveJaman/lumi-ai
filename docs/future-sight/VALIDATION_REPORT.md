@@ -27,8 +27,25 @@ text; they do not tell how it does with the game's font.
 With a drawn window and no zone art taught, no zone is marked uncertain, a line is worked out and the
 answer says the board was not read. A taught zone that then shows something unrecognised still stops lines.
 
+## On the real game (29 Dec 2026)
+
+One Solo duel against the computer, Turn 1, Main Phase 1, 1920x1080. Lumi only looked: no click or key
+went to the game.
+
+- The first try read nothing: the estimated screen boxes were wrong, and the game's constant shimmer
+  defeated the exact change check. Boxes were measured and the check made tolerant.
+- After that: window found, LP 8000 and 8000, phase Main 1, about 2 s after switching on. A hovered
+  card's name was read.
+- 20 zones taught as empty (in memory, by the test) all matched, with no wrong result in 18 more looks.
+- Off by default; replay or practice must be chosen first; "live" and "ranked" refused; silent in ordinary
+  chat; Lumi's notes held lines and recovery, Lux's held risks; off stopped the worker.
+- "What line should I play?" and a ranked question were not recognised at first; both are now, with tests.
+- The web page ran against the game in a throwaway server: switch, modes, deck, hand, off, 390 px width.
+  A list with an unknown card is saved but fails validation and names the card.
+- Cost: 3.6% of one core while watching. The game's own CPU use did not change in short samples.
+
 ## Not validated
 
-Anything on the real game: capture, window title, screen positions, fonts, card rules, the replayed line,
-the banlist, the answers Lumi and Lux actually word from the notes, the web page and Island in use, and
-frame rate.
+Other resolutions, duel fields and phases, replays, card rules, a line played out in the game, the
+banlist, the answers Lumi and Lux actually word from the notes (no model was run), the Island on screen,
+and frame rate.

@@ -86,6 +86,8 @@ def test_live_is_never_a_mode_and_live_questions_are_refused():
     M.set_mode("practice")
     text = note("I'm in a ranked duel, what's my line?")
     assert "disabled" in text and "Line 1" not in text
+    text = note("what line in this ranked duel?")
+    assert "disabled" in text and "Line 1" not in text
 
 
 def test_unstated_mode_gives_no_advice():
@@ -97,6 +99,9 @@ def test_silent_unless_the_host_asks():
     ready()
     assert note("how was your day?") == ""
     assert note("my hand hurts") == ""
+    assert note("what line do I stand in?") == ""
+    assert note("I lost a ranked duel yesterday") == ""
+    assert note("what line should I play?")
     assert note("what's my line?", guest=True) == ""
     assert note("what's my line?", source="stream") == ""
     assert M.turn_note("what's my line?", [{"role": "user", "content": "x"}]) == ""

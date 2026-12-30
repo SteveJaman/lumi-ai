@@ -3,15 +3,15 @@
 ## Built
 
 Rules and sources check, card database, dated banlists and validation, state and rules engine, search,
-Maliss data, window reading (synthetic pictures only), the Lumi/Lux notes, web page and Island menu, a
+Maliss data, window reading (tried in one real Solo duel), the Lumi/Lux notes, web page and Island menu, a
 benchmark, these documents.
 
 ## Left, in order
 
-None of it is started; the order is a proposal.
+Only the first look in step 2 is done; the order is a proposal.
 
 1. Add a teaching step for zone art, so the board can be read.
-2. With permission, check capture, regions, fonts and zone art on the real game in solo or replay mode.
+2. Check other resolutions, duel fields, phases and replays (one Solo duel at 1920x1080 is done).
 3. Let you report a response, a play made and the Graveyard; then replan from there.
 4. Accept a reading of LP or phase only when it repeats or is plausible.
 5. Keep the card database loaded between questions (the 13,000-card lookup target).
