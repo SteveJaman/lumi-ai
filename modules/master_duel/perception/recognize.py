@@ -8,11 +8,13 @@ data/master_duel/fingerprints.json.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
+from operator import mul
 from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data" / "master_duel" / "fingerprints.json"
@@ -27,6 +29,16 @@ EMPTY_SHAPE_MAX = 14    # an empty zone under a tint: measured up to 12, a card 
 TINT_MAX = 70           # the glow moved a zone by up to 66 grey levels
 EMPTY = ""                  # the fingerprint label of a zone with no card in it
 THEIRS = "@theirs"          # ends the label of the opponent's card in an Extra Monster Zone
+ART = "art"                 # the view that holds card art, matched in every zone
+ART_GRID = 8                # art is kept as this many colours a side
+ART_FLAT = 8                # colour spread under which a window is not art
+ART_PAD = 0.3               # a zone is searched with this share of its width added on each side
+ART_SIZES = (0.60, 0.68, 0.77, 0.86, 0.96)  # art side as a share of the zone's width
+ART_SHIFT = (-0.18, -0.09, 0.0, 0.09, 0.18)     # where its middle may be, in zone widths off the middle
+ART_TRIED = 6               # cards looked at closely after the rough pass
+ART_MIN = 0.78              # likeness (correlation, at most 1) a card needs
+ART_MARGIN = 0.08           # and its lead over the next card
+ART_SAME = 0.97             # this alike is a lesson already held
 
 PHASE_TEXT = {"draw": ("dp", "drawphase"), "standby": ("sp", "standbyphase"),
               "main1": ("m1", "main1", "mainphase1"), "battle": ("bp", "battlephase"),
@@ -149,12 +161,53 @@ def is_flat(image) -> bool:
     return ImageStat.Stat(image.convert("L")).stddev[0] < 6
 
 
+def _vector(image, grid: int, box=None):
+    """The picture's colour grid with each colour's mean taken out and unit length, so a tint or a change of
+    brightness makes no difference. None when it is nearly one shade."""
+    from PIL import Image
+
+    data = image.resize((grid, grid), Image.Resampling.BOX, box=box).tobytes()
+    values = []
+    for channel in range(3):
+        part = data[channel::3]
+        mean = sum(part) / len(part)
+        values.extend(v - mean for v in part)
+    length = math.sqrt(sum(v * v for v in values))
+    return None if length < ART_FLAT * math.sqrt(len(values)) else [v / length for v in values]
+
+
+def _turned(data: bytes, turn: int) -> bytes:
+    """The stored ART_GRID colour grid turned counterclockwise by turn * 90 degrees."""
+    from PIL import Image
+
+    image = Image.frombytes("RGB", (ART_GRID, ART_GRID), data)
+    return image.rotate(90 * turn).tobytes()
+
+
+def _score(one, other) -> float:
+    return sum(map(mul, one, other))
+
+
+def is_card_back(image) -> bool:
+    """A face-down card: a dark middle in orange-brown swirls. Never learned as any card's art."""
+    from PIL import Image
+
+    pixels = list(image.convert("RGB").resize((8, 8), Image.Resampling.BOX).getdata())
+    middle = [pixels[y * 8 + x] for y in (3, 4) for x in (3, 4)]
+    brown = sum(r > g > b and r - b > 30 for r, g, b in pixels)
+    return sum(map(sum, middle)) / 12 < 70 and brown > 0.6 * len(pixels)
+
+
 class Fingerprints:
-    """view -> labelled fingerprints. A view is one place on screen, so like is compared with like."""
+    """view -> labelled fingerprints. A view is one place on screen, so like is compared with like.
+
+    The view ART is different: a card's artwork, looked for at any place, size and quarter turn in any
+    zone. Its "bits" say whether the art is known to be upright (1, from the detail panel) or not (0)."""
 
     def __init__(self, path=DEFAULT_PATH):
         self.path = None if path is None else Path(path)
         self.views: dict = {}
+        self._art = None            # (rows, their vectors), worked out when first needed
         if self.path and self.path.is_file():
             data = json.loads(self.path.read_text(encoding="utf-8"))
             self.views = {view: [(label, int(bits, 16), bytes.fromhex(colour))
@@ -200,11 +253,116 @@ class Fingerprints:
         self.save()
         return True
 
+    def _library(self) -> list:
+        """(label, upright, turn, rough vector, close vector) of all art in each quarter turn."""
+        rows = self.views.get(ART, [])
+        if self._art is None or self._art[0] != len(rows):
+            from PIL import Image
+
+            out = []
+            for label, upright, data in rows:
+                for turn in range(4):
+                    image = Image.frombytes("RGB", (ART_GRID, ART_GRID), _turned(data, turn))
+                    rough, close = _vector(image, ART_GRID // 2), _vector(image, ART_GRID)
+                    if rough and close:
+                        out.append((label, upright, turn, rough, close))
+            self._art = len(rows), out
+        return self._art[1]
+
+    def match_art(self, image, preferred=frozenset(), owner: bool = False):
+        """(card_id, score) of the one learned art found in a picture of a zone with ART_PAD around it,
+        or None. A preferred card (your deck) needs less lead over other cards. owner: whose card it is
+        matters (an Extra Monster Zone), so only upright art the right way up or upside down counts."""
+        library = self._library()
+        if not library:
+            return None
+        image = image.convert("RGB")
+        unit = image.width / (1 + 2 * ART_PAD)
+        middle = image.width / 2, image.height / 2
+
+        def window(size, dx, dy):
+            x, y, half = middle[0] + dx * unit, middle[1] + dy * unit, size * unit / 2
+            box = (x - half, y - half, x + half, y + half)
+            inside = box[0] >= 0 and box[1] >= 0 and box[2] <= image.width and box[3] <= image.height
+            return box if inside else None
+
+        rough: dict = {}        # label -> (score, row, size, dx, dy)
+        for size in ART_SIZES:
+            for dx in ART_SHIFT:
+                for dy in ART_SHIFT:
+                    box = window(size, dx, dy)
+                    seen = box and _vector(image, ART_GRID // 2, box)
+                    if not seen:
+                        continue
+                    for row in library:
+                        score = _score(seen, row[3])
+                        if score > rough.get(row[0], (-2,))[0]:
+                            rough[row[0]] = score, row, size, dx, dy
+        scored = []
+        for _, row, size, dx, dy in sorted(rough.values(), key=lambda r: r[0], reverse=True)[:ART_TRIED]:
+            label = row[0]
+            turns = [r for r in library if r[0] == label]
+            best = (-2.0, row, size, dx, dy)
+            for step in (0.045, 0.022, 0.011):
+                _, _, size, dx, dy = best
+                for bigger in (1 - step, 1, 1 + step):
+                    for x in (dx - step, dx, dx + step):
+                        for y in (dy - step, dy, dy + step):
+                            box = window(size * bigger, x, y)
+                            seen = box and _vector(image, ART_GRID, box)
+                            if not seen:
+                                continue
+                            for turned in turns:
+                                score = _score(seen, turned[4])
+                                if score > best[0]:
+                                    best = score, turned, size * bigger, x, y
+            scored.append((best[0], label, best[1]))
+        if not scored:
+            return None
+        score, label, row = max(scored, key=lambda s: s[0])
+        if score < ART_MIN:
+            return None
+        for other_score, other, _ in scored:
+            margin = ART_MARGIN / 2 if label in preferred and other not in preferred else ART_MARGIN
+            if other != label and score - other_score < margin:
+                return None
+        if owner:
+            _, upright, turn, _, _ = row
+            if not upright or turn % 2:
+                return None
+            label += THEIRS if turn == 2 else ""
+        return label, score
+
+    def learn_art(self, image, label: str, upright: bool = True) -> bool:
+        """Remember a card's art. False when it is blank, a card back or too like another card's."""
+        label = label.removesuffix(THEIRS)
+        if label == EMPTY or is_flat(image) or is_card_back(image):
+            return False
+        small = image.convert("RGB")
+        seen = _vector(small, ART_GRID)
+        if seen is None:
+            return False
+        held = [(_score(seen, row[4]), row[0], row[1]) for row in self._library()]
+        if any(other != label and score >= ART_MIN for score, other, _ in held):
+            return False
+        if any(other == label and score >= ART_SAME and known >= upright for score, other, known in held):
+            return True
+        from PIL import Image
+
+        data = small.resize((ART_GRID, ART_GRID), Image.Resampling.BOX).tobytes()
+        self.views.setdefault(ART, []).append((label, int(upright), data))
+        self.save()
+        return True
+
     def forget(self, view: str = None) -> None:
         if view is None:
             self.views = {}
         else:
-            self.views.pop(view, None)
+            # What was learned from this zone goes too, or it would be recognised again at once.
+            taught = {row[0].removesuffix(THEIRS) for row in self.views.pop(view, ())}
+            if ART in self.views:
+                self.views[ART] = [r for r in self.views[ART] if r[1] or r[0] not in taught]
+        self._art = None
         self.save()
 
     def save(self) -> None:

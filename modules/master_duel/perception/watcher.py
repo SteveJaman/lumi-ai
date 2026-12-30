@@ -62,6 +62,9 @@ class Watcher:
         self._retry: dict = {}      # life total given up on -> looks left before another try
         self._moved = 0             # looks in a row on which the card name had changed
         self._crops: dict = {}      # region -> the settled crop of the latest frame, memory only
+        self._frame = None          # the latest frame, memory only
+        self._unknown: set = set()  # zones last read as nothing known, read again when art is learned
+        self.deck: frozenset = frozenset()  # your deck's card ids, preferred for your own zones
         self._turn: tuple = (None, None)    # whose turn: in the previous frame, and last settled
         self._lit = [0.0] * len(GAPS)       # the brightest each gap has been
         self._names = None
@@ -84,7 +87,7 @@ class Watcher:
         if self._ocr is not None:
             self._ocr.close()
         self._seen, self._done, self._tries, self._crops = {}, {}, {}, {}
-        self._retry = {}
+        self._retry, self._frame, self._unknown = {}, None, set()
         self._turn = (None, None)
         self._lit = [0.0] * len(GAPS)
 
@@ -105,7 +108,7 @@ class Watcher:
                 self._done.pop("phase", None)       # the same phase of another turn is news
             found.turn = settled = turn
         self._turn = (turn, settled)
-        self._crops = {}
+        self._crops, self._frame = {}, frame
         for name in list(self._retry):
             self._retry[name] -= 1
             if not self._retry[name]:   # a total that hasn't moved is otherwise never read again
@@ -128,8 +131,9 @@ class Watcher:
             # one card, is believed anyway.
             if same or name == "phase":
                 self._crops[name] = crop
-        # Read after every still crop is in hand: the name may need the art beside it.
-        for name, crop in self._crops.items():
+        # Read after every still crop is in hand: the name may need the art beside it. Zones come last,
+        # so art learned from the detail panel is used on them at once.
+        for name, crop in sorted(self._crops.items(), key=lambda item: item[0].startswith(ZONE_KINDS)):
             if self.cancelled and self.cancelled():
                 return None
             done = self._done.get(name)
@@ -142,7 +146,6 @@ class Watcher:
                 found.ms[name] = (time.perf_counter() - start) * 1000
         if self.cancelled and self.cancelled():
             return None
-        self._learn_inspected(found)
         return found
 
     def read_log(self) -> Optional[list]:
@@ -169,7 +172,14 @@ class Watcher:
         if name == "detail_art":
             return True             # only used for learning, and as a fallback for the name
         if name.startswith(ZONE_KINDS):
-            found.zones[name] = self._prints.match(name, crop)
+            match = self._prints.match(name, crop)
+            if match is None and not recognize.is_flat(crop):
+                match = self._prints.match_art(self._around(name), self.deck if ":0:" in name else frozenset(),
+                                               owner=name.startswith("emz"))
+            found.zones[name] = match
+            self._unknown.discard(name)
+            if match is None:
+                self._unknown.add(name)
             if not self._prints.views.get(name):
                 found.untaught.add(name)
             return True
@@ -181,6 +191,11 @@ class Watcher:
             if match is None and "detail_art" in self._crops:
                 match = self._prints.match("detail_art", self._crops["detail_art"])
             found.inspected = match
+            # Only as a pair from one frame: a name just read, beside art that is still.
+            art = self._crops.get("detail_art")
+            if art is not None and match and match[1] >= LEARN_MIN:
+                self._prints.learn("detail_art", art, match[0])
+                self._learn_art(art, match[0])
         elif text is None:
             return False
         else:
@@ -210,12 +225,19 @@ class Watcher:
             self._tries[name], self._retry[name] = TRIES - 1, LP_RETRY
         return True
 
-    def _learn_inspected(self, found: Observation) -> None:
-        # Only as a pair from one frame: a name just read, beside art that is still.
-        art = self._crops.get("detail_art")
-        if ("detail_name" in found.ms and art is not None and found.inspected
-                and found.inspected[1] >= LEARN_MIN):
-            self._prints.learn("detail_art", art, found.inspected[0])
+    def _around(self, name: str):
+        """A zone with room round it, where its card's art is looked for."""
+        x, y, w, h = self._regions[name]
+        pad = recognize.ART_PAD * w
+        return layout.crop(self._frame, (x - pad, y - pad * layout.ASPECT, w * (1 + 2 * recognize.ART_PAD),
+                                         h + 2 * pad * layout.ASPECT))
+
+    def _learn_art(self, art, card_id: str, upright: bool = True) -> None:
+        before = len(self._prints.views.get(recognize.ART, ()))
+        self._prints.learn_art(art, card_id, upright)
+        if len(self._prints.views.get(recognize.ART, ())) != before:
+            for name in self._unknown:      # what was unknown may be this card
+                self._done.pop(name, None)
 
     def again(self) -> None:
         """Read everything once more, changed or not."""
@@ -240,4 +262,11 @@ class Watcher:
         learned = self._prints.learn(region, crop, card_id)
         if learned:
             self._done.pop(region, None)
+            if card_id != recognize.EMPTY:
+                # The middle of the card, inside its art however the card is turned.
+                around = self._around(region)
+                unit = around.width / (1 + 2 * recognize.ART_PAD)
+                x, y, half = around.width / 2 + 0.05 * unit, around.height / 2 - 0.07 * unit, 0.39 * unit
+                self._learn_art(around.crop((round(x - half), round(y - half),
+                                             round(x + half), round(y + half))), card_id, upright=False)
         return learned

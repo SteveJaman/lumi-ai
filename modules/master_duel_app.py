@@ -377,6 +377,8 @@ def read_board(*, scheduled=False):
             watcher.cancelled = token.is_set
             if hasattr(watcher, "_ocr") and hasattr(watcher._ocr, "cancelled"):
                 watcher._ocr.cancelled = token.is_set
+            current = deck()
+            watcher.deck = frozenset(current["main"] + current["extra"])
             if _now.again:
                 watcher.again()
                 _now.again = False

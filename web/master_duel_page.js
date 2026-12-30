@@ -209,7 +209,7 @@ export function renderMasterDuelPage(main, { api, setTeardown, changed }) {
   row(readLog), logList);
   const field = card('Observed field', stats, fieldNote, board, seen, logGroup,
     details('Teach recognition', el('p', 'fs-note',
-      'Read an unobstructed field first. Teach each zone separately, including different positions. Only teach an empty field when all zones are empty. Lessons stay on this PC.'),
+      'Click a card in the game so its details show, then read the screen: its art is then known in every zone. If a zone is still not recognised, teach it here. Only teach an empty field when all zones are empty. Lessons stay on this PC.'),
     picked, shown, names, label('Their card (Extra Monster Zone)', theirs), row(...teaching), fieldNotice));
 
   const risks = input('checkbox', 'Include strategic warnings');

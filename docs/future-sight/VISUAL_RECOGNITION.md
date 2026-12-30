@@ -49,7 +49,8 @@ process or fingerprint file.
   and then nothing is read, taught or removed (`Observation(board=False)`).
 - Turn owner (`recognize.turn_of`): the colour of the phase button, blue yours and red theirs, the same in
   two looks running. A line asked for in the opponent's turn says it is for your own Main Phase.
-- Art: at most 24 of 256 hash bits and a close colour grid, with no other card nearly as close.
+- A zone's own lesson: at most 24 of 256 hash bits and a close colour grid, with no other card nearly as
+  close. Card art in any zone: see below.
 - State: recognised cards are "seen". Nothing unrecognised or face-down is ever added. A card leaves
   a zone only when the zone is recognised as empty or as another card. A zone that changed into
   something unrecognised keeps its card as "inferred" and is listed in `Reconciler.uncertain`;
@@ -60,17 +61,25 @@ process or fingerprint file.
 
 ## Learning art
 
-Fingerprints are numbers only, in `data/master_duel/fingerprints.json` (gitignored), per screen place:
+Fingerprints are numbers only, in `data/master_duel/fingerprints.json` (gitignored).
 
-- Detail panel: learned by itself when the name matches at 0.95 or better beside still art. It then
-  names the inspected card when the name can't be read.
-- Field zones: only from you, on the page's Field card: `watcher.teach(zone, card_id)`, and `watcher.teach(zone)` for "this is what
-  empty looks like". Until taught, a zone is never recognised. Detail art is not used for zones: the
-  field draws cards differently.
-- One card needs several looks taught: glowing, sideways in Defense, and a Set card, which keeps turning
-  dark and light. Don't teach a zone while a menu or prompt covers it.
+**Card art, learned once, used in every zone** (the `art` rows: an 8x8 colour grid per lesson):
 
-`Fingerprints().forget()` erases them.
+- By itself from the detail panel: click a card so its details show, then read the screen. It is learned
+  when the name matches at 0.95 or better beside still art, and zones that were unknown are read again.
+- From a zone you teach: the middle of the card is added too, so the other zones know it.
+- A zone is searched with 30% of its width added on each side, at five art sizes, 25 places and four
+  quarter turns, so Defense position, the opponent's side and small cards need no lesson of their own.
+  Brightness and even tints are taken out before comparing.
+- A card needs a likeness of 0.78 and a lead of 0.08 over the next card (0.04 over a card that is not in
+  your deck, for your own zones). Otherwise it stays unknown. In an Extra Monster Zone only art from the
+  detail panel tells the owner (upright yours, upside down theirs); sideways or zone-taught art is unknown.
+- Art is refused when blank, like a card back, or too like another card's.
+
+**Per zone**, as before and looked at first: `watcher.teach(zone, card_id)` for a look art can't cover (a
+Set card), and `watcher.teach(zone)` for "this is what empty looks like". Don't teach a zone while a menu
+or prompt covers it. "Forget zone" also forgets the art that zone's lessons added;
+`Fingerprints().forget()` erases everything.
 
 ## Measured (29 Dec 2026, this PC, synthetic pictures)
 
@@ -85,7 +94,33 @@ Fingerprints are numbers only, in `data/master_duel/fingerprints.json` (gitignor
 
 So a look where nothing changed costs about 20 ms, and a changed region adds under 15 ms.
 
+## Measured: art across zones (30 Dec 2026)
+
+One saved 1920x1080 game picture with five different card arts. Each real card picture was pasted, resized
+and turned, on real zones of that picture; other known cards in the "60 others" runs were random colour
+patterns, which are easier to tell apart than real art.
+
+| Case | Right | Unknown | Wrong |
+|---|---|---|---|
+| Art from large pictures, small cards (5 or 65 known) | 100 of 100 | 0 | 0 |
+| Art from small log pictures, large cards | 58 of 80 | 22 | 0 |
+| The shown card not among the known ones | - | 180 of 180 | 0 |
+| No known card there (empty zones and other scenery, 205 known) | - | 123 of 123 | 0 |
+
+The unknowns are mostly hand cards cut off by the screen edge and by the next card. The best wrong likeness
+seen was 0.70. A look costs about 50 ms per unrecognised zone with 5 cards known and 130 ms with 65, so a
+first read of a full field with a deck learned can take about 3 s.
+
 ## Not verified, and limits
+
+- Art matching has not been run live. No saved picture shows the detail panel, a Defense position card or
+  an opponent's face-up card: turned cards were made by turning pictures.
+- A custom card sleeve is not recognised as a card back. Teaching a Set card with one in a zone adds the
+  sleeve as that card's art; "Forget zone" removes it.
+- Without an "empty" lesson a card that leaves a zone stays listed as changed ("Teach empty field" at the
+  start of a duel covers every zone).
+- Two cards with near-identical art (alternate versions of different names) stay unknown.
+- The hand is not a region, so hand cards are not read.
 
 - Region defaults were measured at 1920x1080 on one duel field. If they are off elsewhere, put your own in
   `data/master_duel/regions.json` (`{"name": [x, y, w, h]}`). There is no calibration screen.
@@ -98,8 +133,8 @@ So a look where nothing changed costs about 20 ms, and a changed region adds und
 - The duel log (`duel_log.py`), only on request: the panel is read line by line with places. "Turn N" and
   "... Phase" lines, then each heading (card name or "Draw") with the action words beside its picture. Blue
   blocks are yours, red the opponent's. No open log is assumed without a turn, phase, "Draw" or known card.
-- Not read: hand, deck, the Graveyard and banished lists, attack or defence position
-  (a rotated card needs its own teaching), chain prompts.
+- Not read: hand, deck, the Graveyard and banished lists, attack or defence position (a turned card is
+  named, but its position is not recorded), chain prompts.
 - An empty zone the game lights up (a column highlight, a legal choice) shows as not recognised.
 - A card placed by the reconciler is not removed from the hand or deck entries already in the state.
 - English names and phase labels only.
