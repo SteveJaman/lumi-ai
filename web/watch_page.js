@@ -14,7 +14,7 @@ const CSS = `
 .wt-bar button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .wt-bar button[aria-pressed="true"] { background:#fff; color:#07090d; border-color:#fff; }
 .wt-none { flex:1; min-height:0; display:grid; place-items:center; padding:24px; text-align:center; color:rgba(255,255,255,.72); font-size:15px; line-height:1.5; }
-.wt .subs { min-height:150px; padding-bottom:22px; }
+.wt .subs { flex:none; height:calc(var(--subs-size, 26px) * 7 + 30px); padding-bottom:22px; }
 `;
 let open = null;
 

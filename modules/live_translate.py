@@ -237,6 +237,10 @@ class Speakers:
         gone = self.get(voice)
         self.all = [s for s in self.all if s is not gone]
 
+    def clear(self) -> None:
+        """Every voice goes and numbering starts over; how many are talking stays."""
+        self.all, self.count, self.last = [], 0, None
+
     def _closest(self, v: np.ndarray) -> List[tuple]:
         return sorted(((float(np.dot(v, s.total)) / (float(np.linalg.norm(s.total)) or 1.0), s) for s in self.all), key=lambda x: -x[0])
 
@@ -476,6 +480,13 @@ class Translator:
     def remove_voice(self, voice: Any) -> None:
         self.speakers.remove(voice)
         self._moved(int(voice), 0)
+
+    def clear_voices(self) -> None:
+        had = [s.n for s in self.speakers.all]
+        self.speakers.clear()
+        for n in had:
+            self._moved(n, 0)
+        self._tell()
 
     def _moved(self, was: int, now: int) -> None:
         for row in list(self.lines):
@@ -1068,7 +1079,8 @@ def register(router, server) -> None:
               "fix_line": lambda: tr.fix_line(body.get("line"), body.get("voice")),
               "merge": lambda: tr.merge_voices(body.get("voice"), body.get("into")),
               "remove_voice": lambda: tr.remove_voice(body.get("voice")),
-              "people": lambda: tr.set_people(body.get("people"))}.get(action)
+              "people": lambda: tr.set_people(body.get("people")),
+              "clear_voices": tr.clear_voices}.get(action)
         if do is None:
             return _json_error(400, "Unknown action.")
         try:

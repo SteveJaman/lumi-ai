@@ -262,6 +262,12 @@ console.log(JSON.stringify({ run, team, news }));
     assert "unread" not in read("web", "home_summary.js").lower()
 
 
+def test_theater_is_the_picture_and_a_live_chat_only():
+    pages = read("web", "watch_browse.js")
+    assert "body.mp-theater .wb-info:not(:has(.wb-ask))" in pages and "body.mp-theater .wb-side > .hs-tabs" in pages
+    assert "solo = theater && !live" in pages and "at = !(theater && live) &&" in pages
+
+
 def test_brief_endpoint_is_read_only_and_host_only():
     import re
     sio = read("modules", "socketIO.py")

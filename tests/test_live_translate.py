@@ -593,3 +593,36 @@ def test_you_can_say_how_many_are_talking():
     for bad in (13, -1, "x"):
         with pytest.raises(ValueError):
             tr.set_people(bad)
+
+
+def test_clear_all_removes_every_voice_and_numbers_start_over():
+    sent = []
+    tr = lt.Translator(None, lambda e, p: sent.append((e, p)))
+    tr.set_people(4)
+    for voice in np.eye(3, dtype=np.float32):
+        tr.speakers.hear(voice, 3.0)
+    row = tr.new_row("ja", "x", 2)
+    tr.clear_voices()
+    assert tr.speakers.names() == {} and row["voice"] == 0 and tr.speakers.limit == 4
+    assert [p["voice"] for e, p in sent if e == "translate_line"][-1] == 0
+    assert tr.speakers.hear(np.array([1.0, 0.0, 0.0], np.float32), 3.0)[0].n == 1
+
+
+def test_a_subtitle_line_stays_until_it_could_be_read():
+    """Two on the strip; a third waits for the oldest, and a growing draft keeps its place."""
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node isn't installed")
+    with open(os.path.join(os.path.dirname(__file__), "..", "web", "subtitles.js"), encoding="utf-8") as f:
+        src = f.read()
+    js = src + """
+const v = { rows: [], last: 0 }, L = (id, done = true) => ({ id, out: 'a line of words', text: 'x', done });
+const a = hold(v, [L(1), L(2, false)], 0), b = hold(v, [L(1), L(2), L(3, false)], 500);
+const c = hold(v, [L(1), L(2), L(3)], 500 + b.wake), d = hold(v, [L(1), L(3)], 20000), e = hold(v, [], 20001);
+const late = hold({ rows: [], last: 0 }, [1, 2, 3, 4, 5, 6].map((i) => L(i)), 0);
+console.log(JSON.stringify([a.ids, b.ids, b.wake, c.ids, d.ids, e.ids, late.ids]));
+"""
+    out = json.loads(subprocess.run(["node", "--input-type=module", "-"], input=js, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert out == [[1, 2], [1, 2], 2000, [2, 3], [3], [], [4, 5]]

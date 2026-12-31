@@ -39,6 +39,8 @@ body.mp-theater :is(.sidebar, .section-strip, .topbar) { display:none !important
 body.mp-theater .wb :is(.wb-top, .wb-bar, .page-scroll) { display:none !important; }
 body.mp-theater .wb-stage { flex:1 1 auto; min-height:0; grid-template-rows:minmax(0, 1fr) auto; padding:10px 12px; } body.mp-theater .wb-stage .wb-slot { height:100%; min-height:0; }
 body.mp-theater #main-content > .page.wb { display:flex; flex-direction:column; min-height:0; position:fixed; inset:0; z-index:60; background:var(--bg); } body.mp-theater .mp { z-index:91; }
+/* As on Twitch: no title or like bar and no tabs beside the chat. A permission you asked for still shows. */
+body.mp-theater .wb-info:not(:has(.wb-ask)), body.mp-theater .wb-info:has(.wb-ask) > :not(.wb-ask), body.mp-theater .wb-side > .hs-tabs { display:none !important; }
 .wb-info { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding-top:10px; min-width:0; }
 .wb-info > div { flex:1 1 260px; min-width:0; }
 .wb-info strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:650; color:var(--text); }
@@ -1022,17 +1024,19 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (!now) { shown = null; chatOf = infoOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
     if (facts.of !== keyOf(now)) { Object.assign(facts, { of: keyOf(now), d: {}, error: '', ask: false, open: false }); setTimeout(readFacts); }
     const live = isLive(now), notes = now.kind === 'yt' && !live, chat = live || notes;      // its chat, or its comments
-    stage.classList.toggle('wide', wide);
     stage.style.setProperty('--wb-extra', `${player.extra()}px`);
     if (!same(shown, now)) player.slot(slot, scroll);
     shown = now;
-    const what = chat && sideTab === 'chat' ? (notes ? 'comments' : 'chat') : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
-    player.side({ what, open: !wide, toggle: fold });
+    // theater: a live video has its chat beside it, anything else has the picture alone
+    const theater = player.where() === 'theater', solo = theater && !live, hidden = wide || solo;
+    stage.classList.toggle('wide', hidden);
+    const what = chat && (sideTab === 'chat' || theater) ? (notes ? 'comments' : 'chat') : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
+    player.side(solo ? null : { what, open: !wide, toggle: fold });
     const queue = mineOf('queue');
     drawInfo(now, queue);
     tw?.draw();
     // the side: the site's own chat or the comments, who else is live, what's next
-    const choices = [...(chat ? [['chat', notes ? 'Comments' : 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
+    const choices = [...(chat ? [['chat', notes ? 'Comments' : 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = !(theater && live) && choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
     sideHead.replaceChildren(...choices.map(([id, label]) => { const b = btn(label, '', () => { sideTab = id; saveSide(); drawStage(); }); b.setAttribute('aria-pressed', String(id === at)); return b; }));
     sideHead.setAttribute('role', 'group');
     sideHead.setAttribute('aria-label', 'Beside the player');
@@ -1041,7 +1045,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     sideWith.hidden = at !== 'together';
     if (at === 'together' && !withOff) withOff = mountTogether(sideWith);
     if (!chat) { chatOf = ''; sideChat.replaceChildren(); }
-    else if (at === 'chat' && !wide && chatOf !== `${live}:${keyOf(now)}`) {
+    else if (at === 'chat' && !hidden && chatOf !== `${live}:${keyOf(now)}`) {
       if (notes && facts.d.comments === undefined) sideChat.replaceChildren(el('p', 'hs-sub', facts.error || 'Reading the comments…'));
       else if (notes && !facts.d.comments) sideChat.replaceChildren(el('p', 'hs-sub', 'Comments need one more permission from YouTube.'), btn('Allow likes and comments', 'btn btn-sm', () => { facts.ask = true; drawStage(); }));
       else {
