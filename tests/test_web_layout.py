@@ -154,12 +154,13 @@ def test_home_has_no_button_to_swap_its_art():
     assert "seasonal.on(() => shell.setHomeArt(" in app          # Home still follows the season by itself
 
 
-def test_every_page_but_home_has_a_way_back_to_it():
+def test_every_page_but_home_has_a_back_button():
     app, chat = read("web", "app.js"), read("web", "chats.js")
     strip = app[app.index("function mountSectionStrip("):app.index("const MOVED = {")]
-    assert "if (state.view === 'dashboard') return;" in strip and "strip.append(homeButton());" in strip
-    assert "$('#chat-head').prepend(homeButton());" in app and "head.querySelector('.back-home')" in chat
-    assert "navigate('dashboard')" in app[app.index("function homeButton("):app.index("function mountSectionStrip(")]
+    assert "if (state.view === 'dashboard') return;" in strip and "strip.append(backButton());" in strip
+    assert "$('#chat-head').prepend(backButton());" in app and "head.querySelector('.back-home')" in chat
+    assert "navigate(_trail.at(-1) || 'dashboard')" in app[app.index("function backButton("):app.index("function mountSectionStrip(")]
+    assert "const STRIP_HIDDEN = ['games', 'masterduel'," in app          # no Activities / Master Duel tabs
 
 
 def test_the_character_pages_are_one_and_old_links_still_open_their_tab():

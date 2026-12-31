@@ -449,7 +449,7 @@ export function createChats(deps) {
       t.disabled = !local();
       names.append(t);
     }
-    const kids = [head.querySelector('.back-home'), all, names].filter(Boolean);     // back to Home is web/app.js's
+    const kids = [head.querySelector('.back-home'), all, names].filter(Boolean);     // Back is web/app.js's
     if (c && c.kind === 'group') {
       const who = button('cx-members', null, () => editMembers(c));
       who.append(...c.members.map((m) => seasonal.face(face(m), m.id)), el('span', '', String(c.members.length)));

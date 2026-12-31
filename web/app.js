@@ -335,7 +335,7 @@ const PRIMARY_OWNS = {
 const PRIMARY_LABELS = { dashboard: 'Home', chat: 'Chat', workspace: 'Workspace', games: 'Activities', stage: 'Studio', settings: 'Settings' };
 // The strip names a destination's own page by what it holds, not by the destination again.
 const STRIP_LABELS = { workspace: 'Overview', stage: 'Overview', settings: 'General' };
-const STRIP_HIDDEN = ['hotkeys', 'instant', 'projects', 'steam', 'watch', 'youtube', 'twitch', 'holodex'];   // projects open from the sidebar's own list
+const STRIP_HIDDEN = ['games', 'masterduel', 'hotkeys', 'instant', 'projects', 'steam', 'watch', 'youtube', 'twitch', 'holodex'];   // projects open from the sidebar's own list
 // A secondary page the open sidebar already reaches: one of its destinations is visible here.
 let _lastPrimary = 'chat';
 
@@ -365,16 +365,24 @@ function keepStripFirst(main) {
   main.addEventListener('page-header', place);   // Projects swaps its header without a new page (web/chats.js)
   _stripObserver.observe(main, { childList: true });
 }
-/* Back to Home, first at the top of every other page (the chat has it in its own header). */
-function homeButton() {
+/* The pages you came through, for Back. Kept here rather than in the browser's history, which
+ * can lead out of the app. After a reload there is nothing to go back to, so Back opens Home. */
+const _trail = [];
+function remember(from, to) {
+  if (from === to) return;
+  if (_trail.at(-1) === to) _trail.pop();            // going back, by this button or the browser's
+  else if (from) _trail.push(from);
+}
+/* Back, first at the top of every page but Home (the chat has it in its own header). */
+function backButton() {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'back-home';
-  b.title = 'Back to Home';
-  b.setAttribute('aria-label', 'Back to Home');
+  b.title = 'Go back';
+  b.setAttribute('aria-label', 'Go back');
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-  b.append(Object.assign(document.createElement('span'), { textContent: 'Home' }));
-  b.addEventListener('click', () => navigate('dashboard'));
+  b.append(Object.assign(document.createElement('span'), { textContent: 'Back' }));
+  b.addEventListener('click', () => navigate(_trail.at(-1) || 'dashboard'));
   return b;
 }
 function mountSectionStrip(main) {
@@ -389,7 +397,7 @@ function mountSectionStrip(main) {
   const strip = document.createElement('nav');
   strip.className = 'section-strip';
   strip.setAttribute('aria-label', `${PRIMARY_LABELS[prim] || prim} sections`);
-  strip.append(homeButton());
+  strip.append(backButton());
   for (const n of shown.length > 1 ? shown : []) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -508,6 +516,7 @@ function viewFromHash(deep = true) {
 function navigate(view, replace = false) {
   view = movedPage(view);
   if (!visibleNav().some(n => n.id === view)) view = 'dashboard';
+  remember(state.view, view);
   state.view = view;
   state.viaSettings = '';
   setNavDrawer(false);
@@ -1877,7 +1886,7 @@ async function renderChatView(main) {
     state.history = visibleHistory(res.history);
   } catch {}
   renderChat();
-  $('#chat-head').prepend(homeButton());
+  $('#chat-head').prepend(backButton());
   chats.mountHead($('#chat-head'), $('#chat-run'));
 
   startChatPolling();
