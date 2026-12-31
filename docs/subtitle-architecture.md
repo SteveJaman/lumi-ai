@@ -50,6 +50,21 @@ phrase (`live_translate.Speakers`). Without that file, or if it won't load, subt
 - Voice prints stay in memory. They are never written, sent or put in a transcript, and go when the subtitles stop.
 - Same 0.55 and new 0.45 were set on one hololive collab (50 phrases) and one solo chat stream; change 0.3 only on made-up prints. On real streams one voice and two voices often score alike, so labels can be wrong: the collab gave four main voices offline and only two in a live run, and nobody checked line by line who spoke.
 
+### Better speaker labels (optional)
+
+**Better speaker labels** (off by default) has NVIDIA's Nemotron 3 streaming diarization name who spoke each line, up to eight
+voices. It is installed by hand, so the switch shows only where it is: `LUMI_TRACKER_DIR` (default `C:/lumi-venvs`) holds
+`diar/` (a Python environment with torch for CUDA and a `transformers` that has this model) and `models/diar/` (the model files,
+licence [OpenMDW-1.1](https://openmdw.ai/license/1-1/)). Nothing is downloaded by Lumi.
+
+- It runs as a child process (`modules/subtitle_tracker_worker.py`), offline, fed the same sound through a pipe; nothing is written.
+- Lines appear as fast as before, unnamed; the name follows when the tracker has been through that stretch (about a second).
+- CAM++ still cuts phrases and chooses each voice's language. After a restart of the tracker, its prints give a voice its old name.
+- It takes about 0.4 GB of graphics memory (measured once on an RTX 2080 Ti; ready in 9 s, names 0.6 to 1.2 s after the sound).
+- In a game, with under 1 GB of graphics memory free, or if it fails, crashes or can't keep up, the labels are CAM++'s as
+  before; the lines on screen are renumbered to match. 3 minutes without speech: the process ends until someone talks.
+- A failure is printed once and not retried until the subtitles restart or you switch it off and on.
+
 ## Modes
 
 | Mode | What you see |
@@ -78,7 +93,7 @@ own model; otherwise the line stays as it was. During games it is unloaded. The 
   growing queue.
 - 3 minutes without speech: the speech model leaves memory. 20 minutes: they stop, and say so. The video ends: they stop.
 - One translator in Ollama of its own (`lumi-subtitles`, `num_gpu 0`), so Lumi's talk model is never pushed off the card.
-- No extra Python process.
+- No extra Python process, except the optional speaker tracker above.
 
 ## What the words can't do
 

@@ -9,6 +9,8 @@ Live subtitles for what plays on this PC (web/subtitles.js), all local and on th
               German (modules/subtitle_models.py). Only the one in use is loaded; both write a line while it is being said.
     voices    in a collab each voice is numbered and keeps its own language (Speakers); a phrase is cut where the voice changes.
               Voice prints stay in memory, never saved or sent, and go when the subtitles stop.
+    tracker   optional and off by default: a second process names who spoke each line, a moment after the line; the voice
+              prints go on choosing languages, and take over the labels in games, without room on the card or if it fails.
     translate Hy-MT3 in Ollama, off the graphics card, with the last lines as context.
 
 Modes: auto (lines only while a language you don't understand is spoken; until then only the language check runs), always,
@@ -55,7 +57,8 @@ CONTEXT_LINES, CONTEXT_GAP_S = 6, 20       # full: the older half goes, so the r
 STATE = os.path.join("data", "tasks", "subtitles.json")
 KEEP_DIR = os.path.join("data", "tasks", "subtitles")
 MODES = ("auto", "always", "original", "translated", "bilingual", "off")
-DEFAULTS = {"mode": "off", "understand": ["en"], "to": "en", "spoken": "auto", "source": "", "own_voice": False, "keep": False, "card": False, "sharp": False}
+DEFAULTS = {"mode": "off", "understand": ["en"], "to": "en", "spoken": "auto", "source": "", "own_voice": False, "keep": False, "card": False, "sharp": False, "tracker": False}
+LABEL_WAIT_S, LABEL_GIVE_UP_S = 3.0, 60.0       # then half a phrase names its speaker; then the line stays unnamed
 # What speech models write over music and silence.
 _GHOSTS = re.compile(r"^(ご視聴ありがとうございました|チャンネル登録.*|最後までご視聴.*|字幕.*|おやすみなさい)[。.!！]*$")
 _GHOSTS_EN = re.compile(r"^(thanks? (you )?(so much |very much )?for watching.*|please (like and )?subscribe.*|subtitles by.*|you|bye\.?( bye)?|thank you)\W*$", re.I)
@@ -83,7 +86,7 @@ def _clean(d: Any) -> Dict[str, Any]:
         out["spoken"] = d["spoken"]
     if re.fullmatch(r"[\w .()+-]{1,60}\.exe", str(d.get("source") or "")):
         out["source"] = d["source"]
-    for k in ("own_voice", "keep", "card", "sharp"):
+    for k in ("own_voice", "keep", "card", "sharp", "tracker"):
         out[k] = d.get(k) is True
     return out
 
@@ -186,6 +189,7 @@ class Speaker:
         self.lang: Optional[Language] = None          # their own, once they've been heard
         self.own = False                              # False: still the language of whoever spoke before
         self.checks: Optional[Checks] = None
+        self.slots: set = set()                       # which of the tracker's voices are this one
 
 
 class Speakers:
@@ -231,6 +235,7 @@ class Speakers:
         if a is b:
             raise ValueError("Those are the same speaker.")
         b.total, b.name = b.total + a.total, b.name or a.name
+        b.slots |= a.slots
         self.remove(a.n)
 
     def remove(self, voice: Any) -> None:
@@ -242,7 +247,24 @@ class Speakers:
         self.all, self.count, self.last = [], 0, None
 
     def _closest(self, v: np.ndarray) -> List[tuple]:
-        return sorted(((float(np.dot(v, s.total)) / (float(np.linalg.norm(s.total)) or 1.0), s) for s in self.all), key=lambda x: -x[0])
+        return sorted(((float(np.dot(v, s.total)) / (float(np.linalg.norm(s.total)) or 1.0), s) for s in self.all if s.total.shape == v.shape),
+                      key=lambda x: -x[0])                   # a voice the tracker met with no print yet has nothing to compare
+
+    def tracked(self, slot: int, print_: Optional[tuple]) -> Optional[Speaker]:
+        """The voice in this place of the tracker's. A place not met yet is the voice its print surely is (the tracker was
+        started again), else a new one; None when there is no room for one."""
+        who = next((s for s in self.all if slot in s.slots), None)
+        if who is None:
+            v = None if print_ is None else print_[0] / (float(np.linalg.norm(print_[0])) or 1.0)
+            who = None if v is None else self.match(v)
+            if who is None or who.slots:
+                if len(self.all) >= (self.limit or self.MOST):
+                    return None
+                who = self.add(np.zeros(1, np.float32) if v is None else np.zeros_like(v))
+            who.slots.add(slot)
+        if print_ is not None and print_[1]:
+            who.total = who.total + print_[0]
+        return who
 
     def match(self, v: np.ndarray) -> Optional[Speaker]:
         """The voice this surely is, learning nothing from it."""
@@ -379,7 +401,13 @@ class Translator:
         self.state, self.error = "off", ""      # off | loading | on | error
         self.pace, self.note = "full", ""       # full | light | behind; note: waiting | other
         self.lang = Language()
-        self.speakers = Speakers()              # this session's voices
+        self.speakers = Speakers()              # this session's voices, as the page shows them
+        self.ears = self.speakers               # the same by voice print; another list only while the tracker names the lines
+        self._tracked = Speakers()              # the tracker's
+        self.tracker: Any = None
+        self.no_tracker = 0.0                   # not before this time: it failed, or the card had no room
+        self.waiting: Dict[int, tuple] = {}             # line id -> (start, end, since, print): the tracker hasn't named it yet
+        self._by_print: Dict[int, tuple] = {}           # line id -> (voice, print) as the voice prints had it
         self._no_voices = False
         self.lines: deque = deque(maxlen=40)
         self._prints: Dict[int, tuple] = {}             # line id -> the voice print of its phrase, for your corrections
@@ -422,6 +450,8 @@ class Translator:
         elif self.state == "on" and any(old[k] != self.set[k] for k in ("source", "own_voice")):
             self.stop()
             self.start()
+        if old["tracker"] != self.set["tracker"]:
+            self.no_tracker = 0.0                               # switched on again: another try
         if old["spoken"] != self.set["spoken"]:
             fixed = self.set["spoken"]
             self.lang = Language(fixed) if fixed != "auto" else Language()      # a named language counts at once
@@ -469,6 +499,7 @@ class Translator:
             raise ValueError("That line can no longer be changed.")
         who = self.speakers.relabel(print_, row["voice"], to)
         self._prints[row["id"]] = (print_[0], True)
+        self.waiting.pop(row["id"], None)                       # your word beats the tracker's
         row.update(voice=who.n, unsure=False)
         self.emit("translate_line", dict(row))
         self._tell()
@@ -483,7 +514,10 @@ class Translator:
 
     def clear_voices(self) -> None:
         had = [s.n for s in self.speakers.all]
-        self.speakers.clear()
+        for voices in (self.speakers, self.ears, self._tracked):
+            voices.clear()
+        self.waiting.clear()
+        self._by_print.clear()
         for n in had:
             self._moved(n, 0)
         self._tell()
@@ -503,8 +537,33 @@ class Translator:
             raise ValueError("Pick a number of people.")
         if not 0 <= n <= Speakers.MOST:
             raise ValueError(f"Pick between 1 and {Speakers.MOST} people, or auto detect.")
-        self.speakers.limit = n
+        self.speakers.limit = self.ears.limit = n
         self._tell()
+
+    def follow(self, tracker: bool) -> None:
+        """Whose labels the page shows: the tracker's, or the voice prints' (which go on choosing languages either way)."""
+        if tracker == (self.speakers is not self.ears):
+            return
+        shown = self._tracked if tracker else self.ears
+        shown.limit, self.speakers = self.speakers.limit, shown
+        self.waiting.clear()
+        self._prints.clear()
+        for row in list(self.lines):                            # the two lists number people differently
+            voice, print_ = (0, None) if tracker else self._by_print.get(row["id"], (0, None))
+            if str(voice) not in shown.names():
+                voice = 0
+            if print_ is not None:
+                self._prints[row["id"]] = print_
+            if row["voice"] != voice:
+                row["voice"] = voice
+                self.emit("translate_line", {"id": row["id"], "voice": voice})
+        self._tell()
+
+    def drop_tracker(self) -> None:
+        had, self.tracker = self.tracker, None
+        self.waiting.clear()
+        if had is not None:
+            had.close()
 
     def voices(self):
         """The voice model, or None: then nobody is told apart and everything else is as before."""
@@ -578,6 +637,7 @@ class Translator:
                 t.start()
             self._heard_at = time.time()
             self.speakers, self._no_voices = Speakers(), False
+            self.ears, self._tracked, self.no_tracker = self.speakers, Speakers(), 0.0
             self._set("on")
             hearing = Hearing(self, Segmenter(vad), said)
             while not stop.is_set():
@@ -599,8 +659,11 @@ class Translator:
             self._set("error", str(e)[:240] if isinstance(e, models.NotSetUp) else f"{type(e).__name__}: {e}"[:240])
         finally:
             models.rest_words()
+            self.drop_tracker()
             had, self.speakers = self.speakers.all, Speakers()      # the voice prints and names go with the session
+            self.ears, self._tracked = self.speakers, Speakers()
             self._prints.clear()
+            self._by_print.clear()
             if had:
                 self._tell()
             self._keep = threading.Timer(KEPT_S, self._rest)
@@ -754,6 +817,8 @@ class Hearing:
         self.looked, self.asking = 0.0, None
         self.speaker: Optional[Speaker] = None          # whose language and checks are in use
         self.said_by = (0, False)                       # the finished phrase: voice number, unsure
+        self.samples, self.base, self.span = 0, 0, (0, 0)    # sound so far, where the tracker began, where the phrase was
+        self.looked_at_card = 0.0
         self.next()
 
     def next(self) -> None:
@@ -767,7 +832,7 @@ class Hearing:
         if tr.set["spoken"] != "auto":
             return
         if who.lang is None:                            # just met: the first voice owns what was found so far
-            first = len(tr.speakers.all) == 1
+            first = len(tr.ears.all) == 1
             who.lang, who.own = (tr.lang, True) if first else (Language(tr.lang.now), False)
             who.checks = self.checks if first else Checks()
         if self.speaker is who and tr.lang is who.lang:
@@ -782,17 +847,17 @@ class Hearing:
 
     def _who(self, clip: np.ndarray) -> None:
         self.said_by = (0, False)
-        self.tr.speakers.last = None                   # a phrase too short to print can't teach anyone
+        self.tr.ears.last = None                       # a phrase too short to print can't teach anyone
         m = self.tr.voices()
         v = m.of(clip) if m else None
         if v is None:
             return
-        tr, seconds, had = self.tr, len(clip) / RATE, len(self.tr.speakers.all)
-        who, unsure = tr.speakers.hear(v, seconds)
+        tr, seconds, had = self.tr, len(clip) / RATE, len(self.tr.ears.all)
+        who, unsure = tr.ears.hear(v, seconds)
         if who is None:
             return
         self.said_by = (who.n, unsure)
-        if len(tr.speakers.all) != had:
+        if len(tr.ears.all) != had:
             tr._tell()
         if unsure:
             return
@@ -836,10 +901,10 @@ class Hearing:
                 self.streaming, self.fed = False, 0
             self._phrase(at, clip, sure)
             return True
-        v = m.of(audio[-int(LOOK_BACK_S * RATE):]) if len(tr.speakers.all) > 1 else None
-        who = tr.speakers.match(v) if v is not None else None
+        v = m.of(audio[-int(LOOK_BACK_S * RATE):]) if len(tr.ears.all) > 1 else None
+        who = tr.ears.match(v) if v is not None else None
         if who:
-            self.guess = who.n
+            self.guess = who.n if tr.speakers is tr.ears else 0
             self._switch(who)
         return False
 
@@ -911,26 +976,100 @@ class Hearing:
             tr._mark(note="")
         return "light" if lang in models.LIGHT else "wide"
 
+    # ── the tracker ──
+    def _track(self, chunk: np.ndarray) -> None:
+        """Start it, feed it, or let it go. In a game, without room on the card or once it has failed, the labels are the
+        voice prints' again."""
+        tr, now = self.tr, time.time()
+        self.samples += len(chunk)
+        want = tr.set["tracker"] and not playing(tr.signals) and now >= tr.no_tracker and models.has_tracker()
+        if want and tr.tracker is not None:
+            if tr.tracker.failed:
+                print(f"[subtitles] speaker tracker off: {tr.tracker.failed}")
+                tr.no_tracker, want = float("inf"), False
+            elif now - self.looked_at_card >= 5:
+                from modules import resource_governor
+                self.looked_at_card, free = now, resource_governor.vram_free_gb()
+                if free is not None and free < models.TRACKER_KEEP_GB:
+                    tr.no_tracker, want = now + 300, False
+        if not want:
+            tr.drop_tracker()
+            tr.follow(False)
+            return
+        if tr.tracker is None:
+            if now - tr._heard_at > REST_S and self.seg.open() is None:     # nobody is talking: it waits, like the other models
+                return
+            try:
+                from modules import resource_governor
+                free = resource_governor.vram_free_gb()
+                if free is not None and free < models.TRACKER_GB:
+                    raise MemoryError(f"{free:.1f} GB free on the graphics card")
+                tr.tracker = models.Tracker()
+            except Exception as e:
+                print(f"[subtitles] speaker tracker not used: {type(e).__name__}: {str(e)[:120]}")
+                tr.no_tracker = now + 300
+                tr.follow(False)
+                return
+            self.base, self.looked_at_card = self.samples - len(chunk) - len(self.seg.buf), now
+            tr.tracker.feed(self.seg.buf)
+            for who in tr._tracked.all:                              # a new run numbers its voices anew
+                who.slots.clear()
+            tr.follow(True)
+        tr.tracker.feed(chunk)
+
+    def _label(self) -> None:
+        """Name the lines the tracker has got to."""
+        tr = self.tr
+        if tr.tracker is None:
+            return
+        for line, (start, end, since, print_) in list(tr.waiting.items()):
+            late = time.time() - since
+            slot = tr.tracker.who(start, end, late > LABEL_WAIT_S)
+            if slot is None and late <= LABEL_GIVE_UP_S:
+                continue
+            tr.waiting.pop(line, None)
+            row = next((r for r in list(tr.lines) if r["id"] == line), None)
+            if row is None or slot is None or slot < 0:
+                continue
+            had = len(tr.speakers.all)
+            who = tr.speakers.tracked(slot, print_)
+            if who is None:
+                continue
+            tr._prints[line] = print_ or (np.zeros_like(who.total), False)
+            row["voice"] = who.n
+            tr.emit("translate_line", {"id": line, "voice": who.n})       # only the name: a translation may be arriving
+            if len(tr.speakers.all) != had:
+                tr._tell()
+
     # ── sound ──
     def quiet(self) -> None:
-        if time.time() - self.tr._heard_at > REST_S and self.tr._models:
-            self.tr._rest()
+        self._label()
+        if time.time() - self.tr._heard_at > REST_S:
+            if self.tr.tracker is not None and self.seg.open() is None:     # not while somebody has just begun again
+                self.tr.drop_tracker()
+            if self.tr._models:
+                self.tr._rest()
 
     def feed(self, at: float, chunk: np.ndarray) -> None:
         tr = self.tr
         if tr.pace != "behind" or not self.said.qsize():
             tr._mark(pace="light" if playing(tr.signals) else "full")
         self._answered()
+        self._track(chunk)
         done = self.seg.feed(chunk)
         for clip, sure in done:
             self._phrase(at, clip, sure)
         if not done:
             self._grow(at)
             self.quiet()
+        else:
+            self._label()
 
     def _phrase(self, at: float, clip: np.ndarray, sure: float) -> None:
         tr = self.tr
         tr._heard_at = time.time()
+        end = self.samples - len(self.seg.buf) - self.base          # the segmenter still holds what came after it
+        self.span = (max(0, end - len(clip)), max(0, end))
         self._who(clip)
         if not self.said_by[1]:                          # two voices at once prove nothing about a language
             self.checks.add(clip)
@@ -1020,11 +1159,18 @@ class Hearing:
             row = tr.new_row(lang, text)
         text = tr.sharper(clip, lang, text)
         voice, doubt = self.said_by
+        print_ = tr.ears.last
+        tr._by_print[row["id"]] = (voice, print_)
+        if tr.speakers is not tr.ears:                  # the tracker names it, a moment from now
+            voice, doubt = 0, False
+            tr.waiting[row["id"]] = (*self.span, time.time(), print_)
+            tr._prints[row["id"]] = print_ or (np.zeros(1, np.float32), False)
+        elif print_ is not None:
+            tr._prints[row["id"]] = print_
         row.update(voice=voice, text=text, lang=lang, unsure=doubt or sure < 0.7 or event not in ("speech", ""))
-        if tr.speakers.last is not None:
-            tr._prints[row["id"]] = tr.speakers.last
-            for old in [k for k in tr._prints if k <= row["id"] - (tr.lines.maxlen or 40)]:
-                del tr._prints[old]
+        for kept_for in (tr._prints, tr._by_print):
+            for old in [k for k in kept_for if k <= row["id"] - (tr.lines.maxlen or 40)]:
+                del kept_for[old]
         ended = at - PAUSE_S
         if tr.wants(lang):
             tr.emit("translate_line", dict(row))

@@ -6,6 +6,8 @@ The speech and translation models behind live subtitles (modules/live_translate.
     which    Whisper base, 145 MB, shared with voice input: tells which language it is, once in a while.
     words    Hy-MT3 1.8B, 1.3 GB, in Ollama, off the graphics card: translates.
     voices   CAM++, 28 MB: a voice print per phrase, to tell speakers apart. Without it subtitles work, unlabelled.
+    tracker  optional, installed by hand (LUMI_TRACKER_DIR): Nemotron 3 diarization on the graphics card, in its own process,
+             for steadier speaker labels.
 
 Nothing is fetched until you press Set up. Every file is pinned to one revision and checked against its SHA-256.
 docs/subtitle-model-comparison.md says what else was measured and why it lost.
@@ -13,8 +15,12 @@ docs/subtitle-model-comparison.md says what else was measured and why it lost.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import queue
+import subprocess
 import threading
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
@@ -102,7 +108,7 @@ def missing(words: bool = True) -> int:
 
 
 def status() -> Dict[str, Any]:
-    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "voices": has("voices"), "words": has_words(), "sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
+    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "voices": has("voices"), "words": has_words(), "sharp": has_sharp(), "tracker": has_tracker(), "missing": missing(), "setup": dict(_job)}
 
 
 def _fetch(folder: str, name: str, base: str, size: int, sha: str, more: Callable[[int], None]) -> None:
@@ -285,6 +291,102 @@ class Sharp:
     def hear(self, audio: np.ndarray, lang: str) -> str:
         segs = list(self._w.transcribe(audio, language=lang, beam_size=2, condition_on_previous_text=False)[0])
         return "" if min((s.no_speech_prob for s in segs), default=1.0) > 0.8 else " ".join(s.text.strip() for s in segs).strip()
+
+
+TRACKER_GB, TRACKER_KEEP_GB = 1.0, 0.3     # free graphics memory needed to start it (it takes about 0.4 GB), and to leave it there
+TRACKER_WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "subtitle_tracker_worker.py")
+
+
+def _tracker_files() -> tuple:
+    """(its own Python, its model folder) under LUMI_TRACKER_DIR."""
+    home = os.environ.get("LUMI_TRACKER_DIR", "").strip() or "C:/lumi-venvs"
+    python = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+    return os.path.join(home, "diar", *python), os.path.join(home, "models", "diar")
+
+
+def has_tracker() -> bool:
+    python, model = _tracker_files()
+    return os.path.isfile(python) and all(os.path.isfile(os.path.join(model, n)) for n in ("config.json", "model.safetensors"))
+
+
+class Tracker:
+    """Who speaks in each 10 ms, up to eight voices, from a child process. `feed` never waits; `who` answers once the sound
+    has been through; `failed` says why it can't go on."""
+    LOAD_S, BEHIND_S, KEPT = 120, 30, 60 * 100           # to answer the first time, to fall behind, and frames remembered
+
+    def __init__(self, command: Optional[List[str]] = None):
+        python, model = _tracker_files()
+        self.ready, self.failed, self.gb = False, "", 0.0
+        self._closed, self._answered, self._waiting, self._began = False, False, 0, time.monotonic()
+        self._in: "queue.Queue" = queue.Queue()
+        self._active, self._first = np.zeros((0, 8), dtype=bool), 0
+        self._lock = threading.Lock()
+        self._p = subprocess.Popen(command or [python, "-I", TRACKER_WORKER, model], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, env={**os.environ, "HF_HUB_OFFLINE": "1"},
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        threading.Thread(target=self._run, name="subtitle-tracker", daemon=True).start()
+
+    def feed(self, audio: np.ndarray) -> None:
+        if self.failed or self._closed or not len(audio):
+            return
+        with self._lock:
+            self._waiting += len(audio)
+            late = self._waiting > self.BEHIND_S * RATE if self._answered else time.monotonic() - self._began > self.LOAD_S
+        if late:
+            self.failed = "it can't keep up" if self._answered else "it didn't start"
+            self._p.kill()                                    # that also ends a read that would wait for ever
+        else:
+            self._in.put(np.array(audio, dtype=np.float32))
+
+    def who(self, start: int, end: int, part: bool = False) -> Optional[int]:
+        """The voice (0 to 7) heard most between two samples, -1 for nobody, None while it hasn't got there. `part`: half of
+        the stretch is enough."""
+        a, b = start // 160, max(start // 160 + 1, end // 160)
+        with self._lock:
+            have = self._first + len(self._active)
+            if have < b and not (part and have - a >= (b - a) / 2):
+                return None
+            said = self._active[max(0, a - self._first):max(0, b - self._first)]
+            if not len(said):
+                return -1
+            share = said.mean(axis=0)
+        return int(np.argmax(share)) if share.max() >= 0.2 else -1
+
+    def _run(self) -> None:
+        try:
+            self.ready = bool(json.loads(self._p.stdout.readline())["ready"])
+            while True:
+                parts = [self._in.get()]
+                while not self._in.empty():
+                    parts.append(self._in.get())
+                if any(x is None for x in parts):
+                    return
+                audio = np.concatenate(parts)
+                self._p.stdin.write((json.dumps({"n": len(audio)}) + "\n").encode() + audio.tobytes())
+                self._p.stdin.flush()
+                got = json.loads(self._p.stdout.readline())
+                p = np.asarray(got["p"], dtype=np.float32).reshape(-1, 8) > 0.5
+                with self._lock:
+                    self._active = np.concatenate([self._active, p])
+                    drop = max(0, len(self._active) - self.KEPT)
+                    self._active, self._first = self._active[drop:], self._first + drop
+                    self._waiting -= len(audio)
+                    self._answered, self.gb = True, got.get("gb", 0.0)
+        except Exception as e:
+            if not self._closed and not self.failed:
+                self.failed = f"it stopped ({type(e).__name__})"
+        finally:
+            self._p.kill()
+
+    def close(self) -> None:
+        """The process goes, and with it the graphics memory."""
+        self._closed = True
+        self._p.kill()
+        self._in.put(None)
+        try:
+            self._p.wait(5)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 class Which:
