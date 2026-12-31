@@ -34,6 +34,10 @@ const CSS = `
 .mp.mini { box-sizing:content-box; right:64px; bottom:16px; width:var(--mp-w); height:calc(var(--mp-h) + 48px + var(--mp-subs)); border:1px solid rgba(255,255,255,.22); box-shadow:0 10px 34px rgba(0,0,0,.45); }
 .mp:not(.mini) .mp-name, .mp:not(.mini) .mp-back { display:none; } .mp.mini :is(.mp-play, .mp-mute, .mp-vol, .mp-lang, .mp-gap, .mp-seek, .mp-time, .mp-live, .mp-chat, .mp-save, .mp-out, .mp-theater, .mp-cinema, .mp-mini, .mp-full) { display:none; }
 .mp.mini .subs { --subs-size:calc(var(--subs-base) * .8) !important; padding:6px 10px; }
+/* The corner is small: the newest line only, and under it a bar with the title, subtitles, back and stop. */
+.mp.mini .subs .subs-line:not(.subs-now) { display:none; } .mp.mini .subs .subs-main { -webkit-line-clamp:2; }
+.mp.mini .mp-bar { overflow:hidden; border-top:1px solid rgba(255,255,255,.14); } .mp.mini .mp-site { display:none; }
+.mp.mini .mp-name { grid-template-columns:minmax(0, 1fr); }
 .mp.cinema, .mp:fullscreen { z-index:1200; } .mp:fullscreen { inset:0 !important; width:auto !important; height:auto !important; border-radius:0; }
 .mp:is(.cinema, .theater, :fullscreen) .subs { --subs-size:calc(var(--subs-base) * 1.3) !important; }
 .mp:fullscreen :is(.mp-chat, .mp-mini, .mp-theater, .mp-cinema) { display:none; } .mp.cinema .mp-chat { display:none; }
@@ -84,8 +88,25 @@ function source(item, at) {
 const VIEW = 'lumi-watch-view', VIEWS = ['standard', 'theater', 'cinema'];
 let api = null, navigate = () => {}, box, dim, text, ui = {}, frame = null, slot = null, scroller = null, away = false, watcher = null, now = null, state = {}, view = 'standard', mini = false, volume = 100, over = false, back = null, beat = 0, hello = 0, others = null;
 try { const v = localStorage.getItem(VIEW); if (VIEWS.includes(v)) view = v; } catch { /* the usual size */ }
+/* Volume and mute on YouTube's player, kept by this browser. Twitch keeps its own inside its frame, which Lumi can't read. */
+const SOUND = 'lumi-watch-sound';
+let saved = null;
+try { const s = JSON.parse(localStorage.getItem(SOUND)); if (s?.v >= 0 && s.v <= 100) saved = s; } catch { /* YouTube's own */ }
+if (saved) volume = saved.v;
+function keepSound() {
+  saved = { v: volume, m: !!state.muted };
+  if (state.reported) state.given ||= Date.now();      // the player that is here has them: go on listening to it
+  try { localStorage.setItem(SOUND, JSON.stringify(saved)); } catch { /* fine */ }
+}
+/* A new player is told them once, when it is ready. Until it has had time to answer, what it says is its old setting. */
+function giveSound() {
+  if (!saved || state.given) return;
+  state.given = Date.now() + 1500;
+  say('setVolume', [saved.v]);
+  say(saved.m ? 'mute' : 'unMute');
+}
 const listeners = new Set();
-const tell = () => { for (const fn of [...listeners]) fn(); };
+const tell =() => { for (const fn of [...listeners]) fn(); };
 
 /* ── your lists ── one copy for every page; a failed change says why and leaves them as they were */
 const NONE = { topics: [], cats: [], pins: [], mutes: [], queue: [], saved: [], seen: [], groups: {}, history: false };
@@ -125,7 +146,7 @@ function follow() {
   away = r.height > 0 && !(phone() && siteOf(now) === 'twitch') && seen < (was ? 0.4 : 0.2);
   if (was !== away) { place(); drawBar(); } else if (where() === 'standard') place();
 }
-const MORE = { theater: 1.3, cinema: 1.3, full: 1.3, mini: 0.8 };
+const MORE = { theater: 1.3, cinema: 1.3, full: 1.3, mini: 0.5 };       // the corner shows one line, not two
 function place() {
   if (!now) { document.body.classList.remove('mp-theater', 'mp-cinema'); return; }
   const at = where(), has = subs.shows(), extra = has ? subs.tall(MORE[at] || 1) : 0, look = subs.look();
@@ -221,13 +242,19 @@ function onMessage(e) {
   clearInterval(hello);
   if (d.event === 'onError') { state.error = GONE[d.info] || 'The owner doesn’t allow this video outside YouTube.'; tell(); return; }
   const i = d.info;
+  if (d.event === 'onReady' || i?.playerState === 1) giveSound();
   if (!i || typeof i !== 'object') return;
   if (Number.isFinite(i.currentTime)) state.pos = i.currentTime;
   const p = i.progressState;                                  // how far back it goes, live too
   if (p && Number.isFinite(p.seekableEnd)) Object.assign(state, { from: p.seekableStart || 0, to: p.seekableEnd, seek: p.allowSeeking !== false, head: !!p.isAtLiveHead });
   if (i.duration > 0 && !now.live) now.secs = Math.round(i.duration);
-  if (Number.isFinite(i.volume)) volume = i.volume;
-  if (typeof i.muted === 'boolean') state.muted = i.muted;
+  if (!saved || (state.given && Date.now() >= state.given)) {
+    const v = Number.isFinite(i.volume) ? i.volume : volume, m = typeof i.muted === 'boolean' ? i.muted : state.muted;
+    const changed = state.reported && (v !== volume || !!m !== !!state.muted);        // the first report is only where it starts
+    state.reported ||= Number.isFinite(i.volume) || typeof i.muted === 'boolean';
+    volume = v; state.muted = m;
+    if (changed) keepSound();                          // changed with YouTube's own controls, in the picture
+  }
   if (Number.isFinite(i.playerState)) state.play = i.playerState;
   drawBar();
   if (i.playerState === 0 && !state.ended) { state.ended = true; note(); if (!next()) tell(); }
@@ -353,8 +380,8 @@ export const player = {
   /** YouTube's own speeds; a new video starts at the usual one. */
   speed(v) { if (now?.kind !== 'yt') return; say('setPlaybackRate', [v]); state.speed = v; },
   pace: () => state.speed || 1,
-  mute() { if (now?.kind !== 'yt') return; say(state.muted ? 'unMute' : 'mute'); state.muted = !state.muted; drawBar(); },
-  volume(v) { volume = v; if (state.muted && v) { say('unMute'); state.muted = false; } say('setVolume', [v]); drawBar(); },
+  mute() { if (now?.kind !== 'yt') return; say(state.muted ? 'unMute' : 'mute'); state.muted = !state.muted; keepSound(); drawBar(); },
+  volume(v) { volume = v; if (state.muted && v) { say('unMute'); state.muted = false; } say('setVolume', [v]); keepSound(); drawBar(); },
   position: () => state.pos || 0,
   seek(v) { if (!canSeek()) return; state.pos = Math.max(state.from, Math.min(state.to, v)); say('seekTo', [state.pos, true]); drawBar(); },
   /** What played last ran to its end. */
@@ -373,7 +400,7 @@ export const player = {
     if (same(now, item) && !state.error && !state.ended) { now.page = item.page || now.page; if (item.subs) subs.set(true); tell(); return; }
     note();
     now = { ...item };
-    state = { pos: at, chat: state.chat };
+    state = { pos: at, chat: state.chat, muted: saved?.m };
     mini = false;
     if (frame) frame.remove();
     frame = document.createElement('iframe');

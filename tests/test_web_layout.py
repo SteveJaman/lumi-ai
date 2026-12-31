@@ -404,6 +404,45 @@ def test_the_five_sizes_move_the_box_and_never_the_frame():
     assert "textarea" in keys and "dialog[open]" in keys and "e.ctrlKey" in keys
 
 
+def test_the_players_volume_and_mute_come_back_after_a_refresh():
+    """Set both, load the page again, and YouTube's new player is told them; its own starting values don't replace them."""
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node isn't installed")
+    src = read("web", "media_player.js").replace("import { subs } from './subtitles.js';",
+                                                 "const subs = new Proxy({}, { get: (_, k) => (k === 'tall' ? () => 0 : k === 'look' ? () => ({ size: 'm' }) : () => '') });")
+    js = """
+const store = {}, told = [], win = { postMessage: (m) => told.push(JSON.parse(m)) };       // every player frame answers as `win`
+const fake = () => new Proxy({ style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, remove() {} }, contentWindow: win },
+  { get: (t, k) => (k in t ? t[k] : (t[k] = k === 'querySelector' ? () => fake() : () => {})) });
+let hear;
+Object.assign(globalThis, { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, location: { hostname: 'x', origin: 'http://x' }, innerWidth: 1200, innerHeight: 800,
+  document: { createElement: fake, importNode: fake, head: fake(), body: fake(), addEventListener() {} }, addEventListener: (e, f) => { if (e === 'message') hear = f; },
+  DOMParser: class { parseFromString() { return { documentElement: {} }; } }, ResizeObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
+  setInterval: () => 0, clearInterval() {} });
+const load = async (n) => (await import('data:text/javascript,' + encodeURIComponent(SRC + '//' + n))).player;
+const open = (p) => { told.length = 0; p.open({ kind: 'yt', id: 'abcdefghijk' }); };
+const from = (d) => hear({ origin: 'https://www.youtube-nocookie.com', source: win, data: JSON.stringify(d) });
+let p = await load(1);
+open(p); from({ event: 'onReady' }); p.volume(35); p.mute();
+p = await load(2);
+open(p); from({ event: 'initialDelivery', info: { volume: 100, muted: false } }); from({ event: 'onReady' }); from({ event: 'infoDelivery', info: { volume: 100, muted: false } });
+const sent = told.filter((m) => ['setVolume', 'mute', 'unMute'].includes(m.func)).map((m) => [m.func, ...m.args]);
+console.log(JSON.stringify([sent, JSON.parse(store['lumi-watch-sound'] || 'null')]));
+process.exit(0);
+""".replace("SRC", json.dumps(src))
+    r =subprocess.run(["node", "--input-type=module", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [[["setVolume", 35], ["mute"]], {"v": 35, "m": True}]
+
+
+def test_the_mini_player_keeps_one_subtitle_line_and_a_plain_bar():
+    player = read("web", "media_player.js")
+    assert ".mp.mini .subs .subs-line:not(.subs-now)" in player and ".mp.mini .mp-site" in player and "mini: 0.5" in player
+
+
 def test_the_islands_assistants_come_from_one_list():
     page, code = read("island", "src", "index.html"), read("island", "src", "island.js")
     assert "<span>Assistants</span>" in page and "<span>Claude</span>" not in page and "cl-t-" not in page
