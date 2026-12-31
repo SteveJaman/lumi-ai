@@ -460,11 +460,18 @@ def test_voices_are_numbered_and_an_unclear_one_is_not_learned_from():
     before = s.all[0].total.copy()
     who, unsure = s.hear((a + b) / np.sqrt(2), 3)                        # two at once
     assert unsure and who in s.all and len(s.all) == 2 and s.match((a + b) / np.sqrt(2)) is None
-    assert s.hear(np.array([.4, 0, .9165]), 3)[1] and np.array_equal(before, s.all[0].total)      # half like one
+    assert s.hear(np.array([.5, 0, .866]), 3)[1] and np.array_equal(before, s.all[0].total)      # half like one
     crowd = lt.Speakers()
     for voice in np.eye(10):
         crowd.hear(voice, 3)
     assert len(crowd.all) == lt.Speakers.MOST
+
+
+def test_streamers_as_alike_as_real_ones_are_still_two_people():
+    # Prints of two members of one collab were often 0.35 to 0.45 alike (stream sound, shared music).
+    s, a = lt.Speakers(), np.array([1.0, 0, 0])
+    b = np.array([0.4, np.sqrt(1 - 0.4 ** 2), 0])
+    assert s.hear(a, 3.0)[0].n == 1 and s.hear(b, 3.0)[0].n == 2
 
 
 def test_each_speaker_keeps_a_language_and_it_switches_at_once(tr):

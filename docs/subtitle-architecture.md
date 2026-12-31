@@ -48,7 +48,7 @@ phrase (`live_translate.Speakers`). Without that file, or if it won't load, subt
 - Two voices at once are not separated. A print that lies between voices marks the line unsure, teaches nothing and
   switches no language.
 - Voice prints stay in memory. They are never written, sent or put in a transcript, and go when the subtitles stop.
-- The thresholds (same 0.5, new 0.35, change 0.3) have been tried only with made-up prints, not with recorded voices.
+- Same 0.55 and new 0.45 were set on one hololive collab (50 phrases) and one solo chat stream; change 0.3 only on made-up prints. On real streams one voice and two voices often score alike, so labels can be wrong: the collab gave four main voices offline and only two in a live run, and nobody checked line by line who spoke.
 
 ## Modes
 

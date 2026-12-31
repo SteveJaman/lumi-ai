@@ -190,7 +190,7 @@ class Speaker:
 
 class Speakers:
     """Who is talking, by voice print (unit vectors). Numbered as they are first heard; in memory only."""
-    SAME, NEW, NEAR = 0.5, 0.35, 0.1            # surely them, surely somebody else, two voices too close to choose
+    SAME, NEW, NEAR = 0.55, 0.45, 0.1            # surely them, surely somebody else, two voices too close to choose
     MEET_S, MOST = 1.5, 6                       # speech needed to number a new voice; no more voices than this
 
     def __init__(self):
