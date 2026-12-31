@@ -12,7 +12,7 @@ const CSS = `
 .subs .subs-now { font-size:var(--subs-size, 18px); font-weight:600; color:#fff; }
 .subs .subs-who { font-weight:700; font-style:normal; }
 .sset-row input[type=text] { min-width:0; width:210px; min-height:36px; padding:0 10px; border:1px solid var(--border, #333); border-radius:9px; background:var(--bg-elev, #14171d); color:var(--text, #fff); font:inherit; font-size:13.5px; }
-.subs .subs-wait { color:#aab1bf;font-weight:500; } .subs .subs-unsure { font-style:italic; color:#d8c9a0; } .subs .subs-bad { color:#ffb1b1; }
+.subs .subs-wait { color:#aab1bf; font-weight:500; } .subs .subs-unsure { font-style:italic; color:#d8c9a0; } .subs .subs-bad { color:#ffb1b1; }
 .subs[data-dark=soft], .subs[data-dark=light] { text-shadow:0 0 3px #000, 0 1px 2px #000; }
 .sset { position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(400px, calc(100vw - 16px)); max-height:min(640px, calc(100vh - 16px)); overflow-y:auto; padding:16px; border:1px solid var(--border, #333); border-radius:14px; background:var(--bg-elev, #14171d); color:var(--text, #fff); box-shadow:0 14px 40px rgba(0,0,0,.4); font-size:14px; }
 .sset h2 { margin:0; font-size:16px; font-weight:650; } .sset h3 { margin:0 0 8px; font-size:13.5px; font-weight:650; }
@@ -43,7 +43,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 let api = null, socket = () => null, wired = null, on = false, busy = 0, note = '', turn = Promise.resolve(), asked = null, panel = null;
-let st = { state: 'off', error: '', pace: 'full', note: '', lang: '', voices: {} },lines = [], settings = null, names = {}, setup = null, programs = [], keptDays = 0;
+let st = { state: 'off', error: '', pace: 'full', note: '', lang: '', voices: {} }, lines = [], settings = null, names = {}, setup = null, programs = [], keptDays = 0;
 let look = { size: 'm', dark: 'solid', place: 'below' };
 try { look = { ...look, ...JSON.parse(read(LOOK) || '{}') }; } catch { /* the usual look */ }
 const listeners = new Set();

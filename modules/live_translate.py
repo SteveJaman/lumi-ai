@@ -47,6 +47,7 @@ IDLE_STOP_S = 20 * 60
 REST_S = 180                    # nobody spoke this long: the speech model leaves memory until someone does
 CLUE_S, LOOK_GAP_S, WIDE_LOOK_S = 2.5, 4.0, 6.0           # a phrase that sounds like another language: how long it must be, and how often to ask
 TURN_S, TURN_STEP_S, TURN_SIDE_S = 1.5, 0.5, 0.8      # a change of voice: how much is compared, how often, the least on a side
+LOOK_BACK_S = 4.0                               # no print is taken of more than this while a phrase grows: its cost stays flat
 TURN = 0.3                      # voice prints less alike than this are two people
 KEPT_S = 60                     # after a stop the models stay this long, for a quick restart
 MAX_WAITING = 3                 # further behind than this, the oldest line stays untranslated
@@ -255,7 +256,7 @@ class Segmenter:
         return clip, float(said.mean()) if len(said) else 0.0
 
     def feed(self, audio: np.ndarray) -> List[tuple]:
-        self.buf =np.concatenate([self.buf, audio.astype(np.float32)])
+        self.buf = np.concatenate([self.buf, audio.astype(np.float32)])
         n, had = len(self.buf) // WIN, len(self.p)
         if n > had:
             before = min(had, self.BEFORE)
@@ -374,7 +375,8 @@ class Translator:
             self.stop()
             self.start()
         if old["spoken"] != self.set["spoken"]:
-            self.lang = Language()
+            fixed = self.set["spoken"]
+            self.lang = Language(fixed) if fixed != "auto" else Language()      # a named language counts at once
 
     def start(self) -> None:
         if self.set["mode"] == "off":
@@ -559,7 +561,7 @@ class Translator:
     # ── lines ──
     def new_row(self, lang: str, text: str, voice: int = 0) -> dict:
         self._n += 1
-        row = {"id": self._n, "voice": voice, "lang": lang, "text": text,"out": "", "to": "", "done": False, "ms": None, "unsure": False}
+        row = {"id": self._n, "voice": voice, "lang": lang, "text": text, "out": "", "to": "", "done": False, "ms": None, "unsure": False}
         self.lines.append(row)
         self.emit("translate_line", dict(row))
         return row
@@ -720,7 +722,7 @@ class Hearing:
         def alike(a, b) -> float:
             x, y = m.of(a), m.of(b)
             return 1.0 if x is None or y is None else float(np.dot(x, y))
-        if alike(audio[:-wide], audio[-wide:]) >= TURN:
+        if alike(audio[-wide - int(LOOK_BACK_S * RATE):-wide], audio[-wide:]) >= TURN:
             return 0
         at = range(max(side, len(audio) - 2 * wide), len(audio) - side + 1, step)
         return min(at, key=lambda t: alike(audio[max(0, t - wide):t], audio[t:t + wide])) // WIN * WIN
@@ -741,7 +743,7 @@ class Hearing:
                 self.streaming, self.fed = False, 0
             self._phrase(at, clip, sure)
             return True
-        v = m.of(audio) if len(tr.speakers.all) > 1 else None
+        v = m.of(audio[-int(LOOK_BACK_S * RATE):]) if len(tr.speakers.all) > 1 else None
         who = tr.speakers.match(v) if v is not None else None
         if who:
             self.guess = who.n

@@ -102,7 +102,7 @@ def missing(words: bool = True) -> int:
 
 
 def status() -> Dict[str, Any]:
-    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "voices": has("voices"), "words": has_words(),"sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
+    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "voices": has("voices"), "words": has_words(), "sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
 
 
 def _fetch(folder: str, name: str, base: str, size: int, sha: str, more: Callable[[int], None]) -> None:
@@ -258,7 +258,7 @@ class Voices:
         return v / size if size > 0 else None
 
 
-SHARP, SHARP_GB ="mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.7
+SHARP, SHARP_GB = "mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.7
 
 
 def has_sharp() -> bool:

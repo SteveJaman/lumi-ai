@@ -533,3 +533,10 @@ def test_no_room_on_the_card_costs_no_line(tr, monkeypatch):
     tr.set["sharp"] = True
     clip = np.zeros(lt.RATE, dtype=np.float32)
     assert [tr.sharper(clip, "ja", "きょう") for _ in range(3)] == ["きょう"] * 3 and tries == [1]
+
+
+def test_naming_the_spoken_language_while_on_takes_effect_at_once(tr):
+    tr.change({"spoken": "ja"})
+    assert tr.lang.now == "ja"
+    tr.change({"spoken": "auto"})
+    assert tr.lang.now == ""
