@@ -40,11 +40,10 @@ never reloads it.
 |---|---|---|
 | Standard | | On its platform's page, with chat, who else is live and what's next beside it. Drag the edge, or use the arrow keys, to resize that side |
 | Theater | T | The picture as large as the window allows, the chat beside it, nothing else |
-| Cinema | D | The picture alone, everything else dimmed |
 | Mini | I | In the corner, on any page |
 | Full screen | F | The whole screen. This one keeps the subtitles; the sites' own full-screen button shows only their player |
 
-Standard, theater and cinema are remembered. Escape leaves theater and cinema. More keys: **C** subtitles, **H** chat, and for YouTube **K** or play/pause in
+Standard and theater are remembered. Escape leaves theater. More keys: **C** subtitles, **H** chat, and for YouTube **K** or play/pause in
 the bar, **M** mute, **J** and **L** ten seconds back and forward. They work only while you aren't typing.
 
 What the sites decide: the picture quality is set in their own gear menu; Twitch's play and volume buttons are inside its picture; Twitch's player may not
@@ -68,7 +67,11 @@ be smaller than 400 by 300, so on a phone it stops when you leave its page; some
 - **Dislike count**: YouTube shows it only to a video's owner. The number here is the estimate of
   [Return YouTube Dislike](https://returnyoutubedislike.com), the service behind the browser extension. It is sent the video's id, nothing about you
   and none of your votes. `LUMI_YT_DISLIKES=0` turns it off.
-- **Chat and comments** (YouTube): a live stream has YouTube's own chat beside it; a finished video its comments, Top or Newest. Comments need the same
+- **Chat and comments** (YouTube): a live stream has YouTube's own chat beside it, opened on **Live chat** (every message; the chat's own menu has Top
+  chat). A past stream that kept its chat also has a **Replay** tab, its chat replay following the video, next to its comments. For both, Lumi reads the video's public page
+  once to ask the frame for them; YouTube's replay frame has stayed empty in testing, so **Chat replay in Firefox** opens the video there too. A Twitch
+  past broadcast's chat replay is only on Twitch's own page, and the same button opens it.
+  A finished video has its comments, Top or Newest. Comments need the same
   permission, or your own `YOUTUBE_API_KEY`.
 - **Moving through a video**: the line above the buttons, also back through a live stream as far as YouTube keeps it; **Live** goes back to now.
   Twitch doesn't let another page move a live stream; past broadcasts have Twitch's own bar in the picture.

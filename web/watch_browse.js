@@ -19,19 +19,18 @@ html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .wb) { --
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
 .wb-top .page-title { line-height:1.2; }
 /* The site tabs are in the middle on all four pages; the search ends the row. Back sits under the header, clear of its words. */
-.wb .wb-top + .section-strip { margin-top:18px; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .page.wb > .page-header.wb-top + .section-strip { margin-top:0; margin-bottom:12px; }
 .wb-top > .hs-tabs { grid-column:2; flex-wrap:nowrap; } .wb-top > :is(.wb-find, .push) { grid-column:3; justify-self:end; } .wb-top > .wb-find { width:100%; }
 /* Cards read like YouTube's: its typeface, a medium 16 px title on two lines, the channel, then the details. */
 .wb { --font-sans:Roboto, Arial, sans-serif; }
 .wb .hs-item .hs-name { font-size:16px; font-weight:500; line-height:22px; } .wb .hs-item .hs-sub { font-size:14px; line-height:20px; } .wb .hs-lane .hs-name { -webkit-line-clamp:2; }
 .wb .hs-item .hs-sub > span { display:block; } .wb .hs-item .hs-sub > i { display:none; } .wb :is(.wb-part, .wb-line, .hs-rail-head) h2 { font-size:20px; font-weight:700; line-height:28px; }
 @media (max-width:1300px) { .wb .page-sub { display:none; } }
-.wb-where { min-height:40px; padding:0 8px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:13.5px; }
 .wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; } .wb-find input { height:40px; } #app-shell .wb-find .btn { min-height:40px; }
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
 .wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 12px var(--wb-side, 340px); gap:0 4px; padding:0 var(--page-side) 12px; }
 .wb-stage[hidden], .wb-find[hidden], .wb-bar[hidden], .wb .hs-tabs[hidden] { display:none !important; } .wb-stage.wide { grid-template-columns:minmax(0, 1fr); }
-.wb-slot { width:100%; height:calc(clamp(300px, 46vh, 620px) + var(--wb-extra, 48px)); border-radius:12px; background:#07090d; }
+.wb-slot { width:100%; height:calc(clamp(300px, min(46vh, 100vh - 480px), 620px) + var(--wb-extra, 48px)); border-radius:12px; background:#07090d; }
 .wb-stage.wide .wb-slot { height:calc(clamp(300px, 54vh, 760px) + var(--wb-extra, 48px)); }
 .wb-grip { grid-column:2; grid-row:1; align-self:stretch; display:grid; place-items:center; border:0; border-radius:6px; cursor:col-resize; touch-action:none; } .wb-grip::before { content:''; width:4px; height:44px; border-radius:4px; background:var(--border); }
 .wb-grip:hover::before, .wb-grip:focus-visible::before { background:var(--accent); } .wb-grip:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; } .wb-stage.wide .wb-grip { display:none; } .wb.dragging iframe, body.wb-drag .mp iframe { pointer-events:none; }
@@ -53,6 +52,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { bac
 .wb-said { display:grid; grid-template-columns:32px minmax(0, 1fr); gap:2px 10px; padding:10px 4px; font-size:14px; line-height:1.45; } .wb-said .wb-face { grid-row:1 / 4; width:32px; height:32px; font-size:13px; }
 .wb-said b { font-size:13px; font-weight:600; color:var(--text); } .wb-said b span, .wb-said small { font-size:12.5px; font-weight:400; color:var(--text-dim); } .wb-said p { margin:0; color:var(--text); white-space:pre-line; overflow-wrap:anywhere; }
 .wb-side { grid-column:3; grid-row:1; display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0; } .wb-stage.wide .wb-side { display:none; }
+.wb-side > .hs-tabs { flex:none; flex-wrap:nowrap; gap:2px; overflow-x:auto; scrollbar-width:none; } .wb-side > .hs-tabs button { flex:1 0 auto; padding:0 7px; font-size:13px; white-space:nowrap; }
 .wb-side .wb-in { flex:1 1 0; min-height:0; overflow-y:auto; scrollbar-width:thin; } .wb-side .wb-in[hidden] { display:none; }
 .wb-chat { display:block; width:100%; height:100%; border:0; border-radius:10px; background:#18181b; }
 .wb-live { display:grid; grid-template-columns:84px minmax(0, 1fr); align-items:center; gap:10px; width:100%; padding:6px; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
@@ -115,7 +115,7 @@ const TABS = {
 };
 const TITLE = { watch: 'For you', youtube: 'YouTube', twitch: 'Twitch', holodex: 'Holodex' };
 const ABOUT = { watch: 'The best of everything you follow, from every platform.', youtube: 'Find something new, or see what your channels made.', twitch: 'Who is live, what they play, and what you missed.', holodex: 'VTubers you follow, live and coming up.' };
-const FIND = { watch: 'Search or paste a link', youtube: 'Search YouTube or paste a link', twitch: 'Search Twitch or paste a link', holodex: 'Filter, or paste a link' };
+const FIND = { watch: 'Search YouTube or paste a link', youtube: 'Search YouTube or paste a link', twitch: 'Search Twitch or paste a link', holodex: 'Filter, or paste a link' };
 /* A link typed into the search bar is added, not searched for. */
 const LINK = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be|holodex\.net|clips\.twitch\.tv|twitch\.tv)\/\S+$/i;
 /* YouTube's own sections (their numbers are the API's); '' is made from your subscriptions. */
@@ -169,24 +169,18 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   q.maxLength = 100;
   q.placeholder = FIND[site] || '';
   q.setAttribute('aria-label', FIND[site]);
-  // For you belongs to no one platform, so you choose where its search goes.
-  const where = el('select', 'wb-where');
-  where.setAttribute('aria-label', 'Search on');
-  for (const s of ['youtube', 'twitch']) where.append(new Option(TITLE[s], s));
-  where.value = stored('lumi-watch-search', '') === 'twitch' ? 'twitch' : 'youtube';
-  where.addEventListener('change', () => store('lumi-watch-search', where.value));
   const isLink = () => LINK.test(q.value.trim());
   q.addEventListener('input', () => { go.textContent = isLink() ? 'Add link' : 'Search'; if (holoSite) { m.find = isLink() ? '' : q.value; draw(); } });
   if (holoSite) q.value = m.find;
   go.type = 'submit';
   form.setAttribute('role', 'search');
-  form.append(...(mixed ? [where] : []), q, ...(holoSite ? [] : [go]));      // Holodex filters as you type
+  form.append(q, ...(holoSite ? [] : [go]));      // Holodex filters as you type
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = q.value.trim();
     if (!text) return;
     if (isLink()) askLink(text);
-    else if (mixed) { memory[where.value].stack.push({ view: 'search', q: text, at: 0 }); navigate(where.value); }
+    else if (mixed) { memory.youtube.stack.push({ view: 'search', q: text, at: 0 }); navigate('youtube'); }      // For you searches YouTube
     else if (!holoSite) push({ view: 'search', q: text });
   });
   head.append(titles, sites, form);
@@ -216,7 +210,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   grip.addEventListener('keydown', (e) => { const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (step) { e.preventDefault(); sideW = width(side.offsetWidth + step); store('lumi-watch-side-w', String(sideW)); } });
 
   const bar = el('div', 'wb-bar'), scroll = main, cards = el('div', 'page-scroll'), body = el('div', 'wb-body');
-  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = 0; said = ''; draw(true); });
+  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = stay(); said = ''; draw(true); });
   const panel = channelPanel({ api, navigate, sites: holoSite || mixed ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
   const manage = btn('Sign-in and channels', 'btn btn-sm', () => {
     const show = !panel.isOpen();
@@ -245,6 +239,12 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
+  // Another tab or chip keeps your place: the old height is held while the new list loads, so the page can't jump up.
+  function stay() {
+    const y = scroll.scrollTop, from = body.getBoundingClientRect().top - scroll.getBoundingClientRect().top + y;
+    body.style.minHeight = `${Math.max(0, y + scroll.clientHeight - from)}px`;
+    return y;
+  }
   function push(entry) {
     const on = top();
     if (on) on.at = scroll.scrollTop; else m.at = scroll.scrollTop;
@@ -450,7 +450,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   function discoverYouTube() {
     const mine = lists.get().topics, tools = el('div', 'wb-tools'), line = el('div', 'wb-line');
     if (m.topic.startsWith('t:') && !mine.includes(m.topic.slice(2))) m.topic = '';
-    const chips = tabBar('Topic', [...SECTIONS, ...mine.map((t) => [`t:${t}`, t])], (id) => { m.at = 0; m.topic = id; turn += 1; draw(true); });
+    const chips = tabBar('Topic', [...SECTIONS, ...mine.map((t) => [`t:${t}`, t])], (id) => { m.at = stay(); m.topic = id; turn += 1; draw(true); });
     chips.mark(m.topic);
     chips.dataset.strip = 'topic';
     const own = m.topic.startsWith('t:') ? m.topic.slice(2) : '';
@@ -585,7 +585,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     return asked(all, { what: 'categories' }, (d) => {
       const list = [...pins, ...d.categories.filter((c) => !pins.some((p) => p.id === c.id))].slice(0, 24), at = list.find((c) => c.id === m.cat) || list[0];
       if (!at) return [say('Twitch has no categories to show right now.')];
-      const tools = el('div', 'wb-tools'), line = el('div', 'wb-line'), chips = tabBar('Category', list.map((c) => [c.id, c.name]), (id) => { m.at = 0; m.cat = id; turn += 1; draw(true); });
+      const tools = el('div', 'wb-tools'), line = el('div', 'wb-line'), chips = tabBar('Category', list.map((c) => [c.id, c.name]), (id) => { m.at = stay(); m.cat = id; turn += 1; draw(true); });
       chips.mark(at.id);
       chips.dataset.strip = 'cat';
       line.append(langPick(), pick('From', PERIODS, m.when || 'week', (v) => { m.when = v; }), surprise());
@@ -680,7 +680,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (!holo) return [failed ? el('span') : grid(Array.from({ length: 8 }, ghostCard))];
     if (!holo.key) return [noKey()];
     const now = holo.now || {}, org = holoGroup(), names = [...new Set([...(holo.shown || []), ...(org ? [org] : [])])], text = m.find.trim().toLowerCase();
-    const chips = tabBar('Whose streams', [['', 'Favorites'], ...names.map((n) => [n, n])], (id) => { store('lumi-holo-group', id); m.at = 0; turn += 1; draw(true); });
+    const chips = tabBar('Whose streams', [['', 'Favorites'], ...names.map((n) => [n, n])], (id) => { store('lumi-holo-group', id); m.at = stay(); turn += 1; draw(true); });
     chips.mark(org);
     chips.dataset.strip = 'orgs';
     const tools = el('div', 'wb-tools');
@@ -696,7 +696,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   }
   /** Pick one of your groups: for Talents and Clips. */
   function groupChips(names, at) {
-    const chips = tabBar('Group', names.map((n) => [n, n]), (id) => { store('lumi-holo-agency', id); m.at = 0; turn += 1; draw(true); });
+    const chips = tabBar('Group', names.map((n) => [n, n]), (id) => { store('lumi-holo-agency', id); m.at = stay(); turn += 1; draw(true); });
     chips.mark(at);
     chips.dataset.strip = 'agency';
     return sideways(chips, 'groups');
@@ -869,7 +869,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     category(o) {
       const kind = o.kind ||= 'live', where = lang() ? { lang: lang() } : {}, pinned = lists.get().cats.some((c) => c.id === o.id), line = el('div', 'wb-line'), tools = el('div', 'wb-line');
       line.append(el('h2', '', o.name), btn(pinned ? 'Unpin' : 'Pin category', 'btn btn-sm', () => mark('cat', { id: o.id, name: o.name, img: o.img || `https://static-cdn.jtvnw.net/ttv-boxart/${o.id}-285x380.jpg`, on: !pinned })));
-      const kinds = tabBar('In this category', [['live', 'Live'], ['clips', 'Clips'], ['past', 'Past broadcasts']], (id) => { o.kind = id; o.at = 0; turn += 1; draw(true); });
+      const kinds = tabBar('In this category', [['live', 'Live'], ['clips', 'Clips'], ['past', 'Past broadcasts']], (id) => { o.kind = id; o.at = stay(); turn += 1; draw(true); });
       kinds.mark(kind);
       tools.append(kinds, langPick(), ...(kind === 'live' ? [] : [pick('From', PERIODS, o.when || 'week', (v) => { o.when = v; })]), surprise());
       const query = kind === 'live' ? { what: 'category', id: o.id, ...where } : { what: kind, id: o.id, when: o.when || 'week', ...where };
@@ -1046,6 +1046,8 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     acts.push(copy);
     if (['yt', 'tw'].includes(now.kind)) { const c = btn(yt ? 'Clip on YouTube' : 'Clip', 'btn btn-sm', () => clip(c)); c.title = yt ? 'YouTube makes clips only on its own page: this opens it here' : 'The last 90 seconds; you trim and publish it on Twitch'; if (yt || d.can_act !== undefined) acts.push(c); }
     if (live) acts.push(btn('Open chat in Firefox', 'btn btn-sm', () => openOutside(yt ? `https://www.youtube.com/live_chat?is_popout=1&v=${now.id}` : `https://www.twitch.tv/popout/${now.id}/chat?popout=`)));
+    // a past stream's replay, on its own site: Twitch gives it to no other page, and YouTube's frame doesn't always fill
+    if (now.kind === 'vod' || (ytChat.of === keyOf(now) && ytChat.d?.replay)) acts.push(btn('Chat replay in Firefox', 'btn btn-sm', () => openOutside(linkOf(now))));
     if (queue.length) acts.push(btn('Next', 'btn btn-sm', () => player.next()));
     if (facts.ask && yt && !d.can_rate) acts.push(askLikes());
     if (facts.ask && now.kind === 'tw' && !d.can_act) acts.push(askTwitch());
@@ -1085,6 +1087,26 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
       ...(talk.next ? [btn('More comments', 'btn btn-sm', (e) => { e.currentTarget.disabled = true; readTalk(true); })] : []), btn('Write one on YouTube', 'btn btn-sm', () => openOutside(linkOf(shown))));
     sideChat.scrollTop = y;
   }
+  /* YouTube's chat frame: opened on "Live chat", and for a past stream as its replay, told where the video is. */
+  let ytChat = { of: '', d: null };
+  function readChat(now) {
+    const of = keyOf(now);
+    ytChat = { of, d: null };
+    const done = (d) => { if (!gone && ytChat.of === of) { ytChat.d = d; drawStage(); } };
+    api(`/api/watch/look?${new URLSearchParams({ site: 'youtube', what: 'chat', id: now.id })}`).then(done, () => done({}));
+  }
+  function youtubeChat(now, dark, host) {
+    const token = ytChat.d?.token, rep = !!token && ytChat.d.replay;
+    const url = token ? `live_chat${rep ? '_replay' : ''}?continuation=${encodeURIComponent(token)}` : `live_chat?v=${now.id}`;
+    const f = frameOf(`https://www.youtube.com/${url}&embed_domain=${host}${dark ? '&dark_theme=1' : ''}`, now);
+    sideChat.replaceChildren(f);
+    if (rep) {
+      const clock = setInterval(() => {
+        if (gone || !f.isConnected) clearInterval(clock);
+        else f.contentWindow?.postMessage({ 'yt-player-video-progress': player.position() }, 'https://www.youtube.com');
+      }, 500);
+    }
+  }
   function drawStage() {
     const playing = player.now(), now = playing && !mixed && platformOf(playing) === site ? playing : null;      // another platform's plays in the corner
     stage.hidden = !now || player.corner();
@@ -1092,36 +1114,40 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     if (!now) { shown = null; chatOf = infoOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
     if (facts.of !== keyOf(now)) { Object.assign(facts, { of: keyOf(now), d: {}, error: '', ask: false, open: false }); setTimeout(readFacts); }
     const live = isLive(now), notes = now.kind === 'yt' && !live, chat = live || notes;      // its chat, or its comments
+    if (now.kind === 'yt' && ytChat.of !== keyOf(now)) readChat(now);
+    const rep = notes && ytChat.of === keyOf(now) && !!ytChat.d?.replay;      // a past stream: its chat again, beside its comments
     stage.style.setProperty('--wb-extra', `${player.extra()}px`);
     if (!same(shown, now)) player.slot(slot, scroll);
     shown = now;
     // theater: a live video has its chat beside it, anything else has the picture alone
-    const theater = player.where() === 'theater', solo = theater && !live, hidden = wide || solo;
+    const theater = player.where() === 'theater', solo = theater && !live && !rep, hidden = wide || solo;
     stage.classList.toggle('wide', hidden);
-    const what = chat && (sideTab === 'chat' || theater) ? (notes ? 'comments' : 'chat') : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
+    const what = chat && (['chat', 'notes'].includes(sideTab) || theater) ? (notes && !rep ? 'comments' : 'chat') : 'list', fold = () => { wide = !wide; if (!wide && sideTab === 'none') sideTab = 'chat'; saveSide(); drawStage(); player.place(); };
     player.side(solo ? null : { what, open: !wide, toggle: fold });
     const queue = mineOf('queue');
     drawInfo(now, queue);
     tw?.draw();
     // the side: the site's own chat or the comments, who else is live, what's next
-    const choices = [...(chat ? [['chat', notes ? 'Comments' : 'Chat']] : []), ['live', 'Live now'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = !(theater && live) && choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
+    const choices = [...(rep ? [['chat', 'Replay'], ['notes', 'Comments']] : chat ? [['chat', notes ? 'Comments' : 'Chat']] : []), ['live', 'Live'], ['next', 'Up next'], ...(togetherReady() ? [['together', 'Together']] : [])], at = !(theater && (live || rep)) && choices.some(([id]) => id === sideTab) ? sideTab : choices[0][0];
     sideHead.replaceChildren(...choices.map(([id, label]) => { const b = btn(label, '', () => { sideTab = id; saveSide(); drawStage(); }); b.setAttribute('aria-pressed', String(id === at)); return b; }));
     sideHead.setAttribute('role', 'group');
     sideHead.setAttribute('aria-label', 'Beside the player');
-    sideChat.hidden = at !== 'chat';
-    sideList.hidden = at === 'chat' || at === 'together';
+    const talking = at === 'chat' || at === 'notes', comments = notes && (!rep || at === 'notes');
+    sideChat.hidden = !talking;
+    sideList.hidden = talking || at === 'together';
     sideWith.hidden = at !== 'together';
     if (at === 'together' && !withOff) withOff = mountTogether(sideWith);
     if (!chat) { chatOf = ''; sideChat.replaceChildren(); }
-    else if (at === 'chat' && !hidden && chatOf !== `${live}:${keyOf(now)}`) {
-      if (notes && facts.d.comments === undefined) sideChat.replaceChildren(el('p', 'hs-sub', facts.error || 'Reading the comments…'));
-      else if (notes && !facts.d.comments) sideChat.replaceChildren(el('p', 'hs-sub', 'Comments need one more permission from YouTube.'), btn('Allow likes and comments', 'btn btn-sm', () => { facts.ask = true; drawStage(); }));
+    else if (talking && !hidden && chatOf !== `${live}:${comments}:${keyOf(now)}`) {
+      if (!comments && now.kind === 'yt' && !ytChat.d) { talk.of = ''; chatOf = ''; sideChat.replaceChildren(el('p', 'hs-sub', 'Opening the chat…')); }
+      else if (comments && facts.d.comments === undefined) sideChat.replaceChildren(el('p', 'hs-sub', facts.error || 'Reading the comments…'));
+      else if (comments && !facts.d.comments) sideChat.replaceChildren(el('p', 'hs-sub', 'Comments need one more permission from YouTube.'), btn('Allow likes and comments', 'btn btn-sm', () => { facts.ask = true; drawStage(); }));
       else {
-        chatOf = `${live}:${keyOf(now)}`;
-        if (notes) { Object.assign(talk, { of: keyOf(now), rows: null, next: '', error: '' }); drawTalk(); readTalk(); } else {
+        chatOf = `${live}:${comments}:${keyOf(now)}`;
+        if (comments) { Object.assign(talk, { of: keyOf(now), rows: null, next: '', error: '' }); drawTalk(); readTalk(); } else {
           const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark') || document.documentElement.dataset.mode === 'dark', host = encodeURIComponent(location.hostname);
           talk.of = '';
-          if (now.kind === 'tw') twitchChat(now, dark, host); else { tw?.stop(); tw = null; sideChat.replaceChildren(frameOf(`https://www.youtube.com/live_chat?v=${now.id}&embed_domain=${host}${dark ? '&dark_theme=1' : ''}`, now)); }
+          if (now.kind === 'tw') twitchChat(now, dark, host); else { tw?.stop(); tw = null; youtubeChat(now, dark, host); }
         }
       }
     }

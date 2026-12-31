@@ -14,6 +14,7 @@ holds only what played in Lumi. Titles are shown as text and never reach the cha
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import random
@@ -23,7 +24,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from typing import Any, Callable, Dict, List
 
 from modules import follows, home_channels
@@ -38,6 +39,8 @@ TOPICS, CATS = 30, 60
 MARKS, QUEUE, SAVED, SEEN = 500, 100, 300, 60
 _KIND = {"yt": re.compile(r"[0-9A-Za-z_-]{11}"), "tw": re.compile(r"[a-z0-9_]{1,25}"),
          "vod": re.compile(r"\d{5,15}"), "clip": re.compile(r"[0-9A-Za-z_-]{5,120}")}
+_TOKEN = re.compile(r"[0-9A-Za-z_=-]{20,4000}")
+_TOP = re.compile(rb"((?:\x72|\x82\x01)\x0c\x08)\x04")      # where the token says "Top chat"
 _CHANNEL = re.compile(r"youtube:UC[0-9A-Za-z_-]{22}|twitch:[a-z0-9_]{1,25}")
 _LIST = re.compile(r"[0-9A-Za-z_-]{12,64}")
 _NEXT = re.compile(r"[0-9A-Za-z_=-]{1,400}")
@@ -522,6 +525,8 @@ def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: b
     q, page = " ".join(q.split())[:100], page if _NEXT.fullmatch(page or "") else ""
     if account is None:
         raise home_channels.ChannelError("Unknown site.")
+    if site == "youtube" and what == "chat" and _KIND["yt"].fullmatch(i):      # a public page: no sign-in needed
+        return _cached(("chat", i), lambda: _yt_chat(i))
     name = "YouTube" if site == "youtube" else "Twitch"
     if not account.connected() and what != "channel":
         raise ProviderError(f"Sign in to {name} to browse it here. Lumi can only read.")
@@ -552,6 +557,31 @@ def look(site: str, what: str, q: str = "", i: str = "", page: str = "", live: b
     else:
         raise home_channels.ChannelError("Nothing to look for.")
     return _cached((site, what, q.lower(), i, page, live, tuple(f.items()), account.connected()), make, keep)
+
+
+def _yt_chat(i: str) -> Dict[str, Any]:
+    """YouTube's chat frame for this video, on "Live chat" (every message) instead of its usual "Top chat", and whether it is a past
+    stream's replay. Both come from the token on the video's public page. {} when there is no chat."""
+    status, text = home_channels._fetch(f"https://www.youtube.com/watch?v={i}")
+    at = text.find('"liveChatRenderer":') if status == 200 else -1
+    if at < 0:
+        return {}
+    try:
+        chat = json.JSONDecoder().raw_decode(text, at + len('"liveChatRenderer":'))[0]
+        token = unquote(str(chat["continuations"][0]["reloadContinuationData"]["continuation"]))
+    except (ValueError, KeyError, IndexError, TypeError):
+        return {}
+    return {"token": _every_message(token), "replay": chat.get("isReplay") is True} if _TOKEN.fullmatch(token) else {}
+
+
+def _every_message(token: str) -> str:
+    """The token names which chat to show in one byte (4: Top chat, 1: Live chat). A token made another way is left as it is."""
+    try:
+        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+    except ValueError:
+        return token
+    new, found = _TOP.subn(lambda m: m.group(1) + b"\x01", raw)
+    return base64.urlsafe_b64encode(new).decode() if found == 1 else token
 
 
 # ═══════════════ what plays now ═══════════════

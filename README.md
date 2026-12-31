@@ -37,12 +37,16 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
-## Coming next (not released yet)
+## New in 1.12.3
 
+- **A tidier place to watch.** Paste a link into the search bar, keep your place when you switch tabs, and past YouTube streams get a
+  Replay tab (it can stay empty for now; the Firefox button still opens the replay).
 - **Speaker labels in live subtitles.** In a collab, each voice gets its own colour, a label you can rename and its own language.
-  It is still rough: two voices are often taken for one. It is on the `main` branch and not in a release yet.
+  It is still rough: two voices are often taken for one.
 
-## New in 1.12.2
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.3)
+
+## 1.12.2
 
 - **Future Sight** is now visual: card pictures, a step by step combo walkthrough and a counter library.
 
@@ -103,7 +107,7 @@ and gets real work done, all on your own PC, with your own models.
 - **Subtitles in eight languages.** English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of
   them on your own PC. They show up when a language you don't understand is spoken.
 - **A proper place to watch.** For you, YouTube, Twitch and Holodex each have their own page, search and lists.
-- **Five player sizes.** Standard, theater, cinema, mini and full screen, without restarting the video.
+- **Four player sizes.** Standard, theater, mini and full screen, without restarting the video.
 - **Watch together.** Lumi, Lux or both can watch with you and talk about it. Off until you turn it on.
 
 [Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.6)

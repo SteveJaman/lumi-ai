@@ -1,4 +1,5 @@
 """The YouTube and Twitch pages (modules/watch.py): your lists, browsing and who may ask. No network, no account."""
+import base64
 import json
 import time
 
@@ -307,3 +308,17 @@ def test_quick_add_reads_a_pasted_link(monkeypatch):
     for bad in ("", "https://example.com/watch?v=dQw4w9WgXcQ", "file:///etc/passwd", "https://youtube.com/@name", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ"):
         with pytest.raises(home_channels.ChannelError):
             watch.quick(bad)
+
+
+def test_youtube_chat_opens_on_live_chat_and_knows_a_replay(monkeypatch):
+    def token(kind):
+        return base64.urlsafe_b64encode(b"\x1a\x10a-video-and-chan\x72\x0c\x08" + bytes([kind]) + b"\x18\x00 \x02(\x000\x008").decode()
+
+    chat = {"isReplay": True, "continuations": [{"reloadContinuationData": {"continuation": token(4).replace("=", "%3D")}}]}
+    page = 'var x = {"liveChatRenderer":' + json.dumps(chat) + "};"
+    monkeypatch.setattr(H, "_fetch", lambda url, follow=True: (200, page))
+    assert W._yt_chat("abcdefghijk") == {"token": token(1), "replay": True}
+    assert W._every_message("z" * 40) == "z" * 40      # not the shape we know: left alone
+    for other in ("<html></html>", '"liveChatRenderer":{"continuations":[]}', '"liveChatRenderer":{broken'):
+        monkeypatch.setattr(H, "_fetch", lambda url, follow=True, t=other: (200, t))
+        assert W._yt_chat("abcdefghijk") == {}

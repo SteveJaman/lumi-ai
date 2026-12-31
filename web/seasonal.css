@@ -187,14 +187,14 @@ html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page
 @media (min-width: 761px) {
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.wb-top[data-scene] > :not(:first-child) { padding: 6px 8px; border-radius: 12px; background: var(--bg-elev-solid, var(--bg)); }
 }
-/* nothing beside a video: not while it plays on the page, in Theater, in Cinema or full screen */
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] {
+/* a video playing on the page keeps the header as it is; Theater leaves it out */
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body.mp-theater #app-shell .page-header.wb-top[data-scene] {
   min-height: 0 !important; padding: 28px var(--page-side) 8px !important; background: none !important; -webkit-mask-image: none; mask-image: none;
 }
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene]::before { display: none; }
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] .page-title { color: var(--text) !important; }
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] :is(.page-sub, .page-subtitle) { color: var(--text-dim) !important; }
-html[data-season][data-lumi-theme][data-ds][data-surface="web"] body:is(.mp-theater, .mp-cinema, :has(.mp iframe)) #app-shell .page-header.wb-top[data-scene] > * { padding: 0; background: none; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body.mp-theater #app-shell .page-header.wb-top[data-scene]::before { display: none; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body.mp-theater #app-shell .page-header.wb-top[data-scene] .page-title { color: var(--text) !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body.mp-theater #app-shell .page-header.wb-top[data-scene] :is(.page-sub, .page-subtitle) { color: var(--text-dim) !important; }
+html[data-season][data-lumi-theme][data-ds][data-surface="web"] body.mp-theater #app-shell .page-header.wb-top[data-scene] > * { padding: 0; background: none; }
 
 /* The existing shell and all its destinations inherit the seasonal palette. */
 html[data-season="new-year"][data-surface="web"] #app-shell {
@@ -266,7 +266,7 @@ html[data-season="new-year"] .dashboard-page :is(.is-feeds, .is-steam) .home-til
 }
 /* her scenes keep their night; in light mode the page's own ivory meets them at the edge */
 html[data-season="new-year"][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page > .page-header.has-banner:not([data-art]) { background-blend-mode: normal !important; }
-html[data-season="new-year"]:is(:has(:fullscreen), :has(body.mp-cinema), :has(body.mp-theater)) .year-toast { display: none !important; }
+html[data-season="new-year"]:is(:has(:fullscreen), :has(body.mp-theater)) .year-toast { display: none !important; }
 .year-toast {
   pointer-events: none;
   position: fixed;

@@ -265,7 +265,7 @@ console.log(JSON.stringify({ run, team, news }));
 def test_theater_is_the_picture_and_a_live_chat_only():
     pages = read("web", "watch_browse.js")
     assert "body.mp-theater .wb-info:not(:has(.wb-ask))" in pages and "body.mp-theater .wb-side > .hs-tabs" in pages
-    assert "solo = theater && !live" in pages and "at = !(theater && live) &&" in pages
+    assert "solo = theater && !live && !rep" in pages and "at = !(theater && (live || rep)) &&" in pages
 
 
 def test_brief_endpoint_is_read_only_and_host_only():
@@ -385,7 +385,7 @@ def test_only_for_you_mixes_the_platforms():
     here = pages[pages.index("  const liveHere = ()"):].splitlines()[0]
     assert "mixed ? liveRows(" in here and "siteRows(feed)[site]" in here
     assert "platformOf(playing) === site ? playing : null" in pages           # another platform's video plays in the corner
-    assert "mixed ? [where] : []" in pages        # For you asks which platform to search
+    assert "wb-where" not in pages and "navigate('youtube')" in pages      # no picker: For you searches YouTube
     assert "platformOf(x) === site" in pages
     tabs = pages[pages.index("const TABS = {"):pages.index("const TITLE")]
     for site, names in {"youtube": ("Home", "Subscriptions", "Videos", "Live", "Playlists", "History", "Watch later"), "twitch": ("Following", "Live channels", "Browse", "Categories", "Clips", "Past broadcasts"),
@@ -466,7 +466,9 @@ def test_twitch_chat_is_drawn_as_text_with_checked_pictures():
     assert "innerHTML" not in chat and "insertAdjacentHTML" not in chat and "justinfan" in chat      # read without an account
     assert "PASS " not in chat and "oauth" not in chat.lower()
     assert all(h in chat for h in ("cdn.7tv.app", "cdn.betterttv.net", "cdn.frankerfacez.com"))
-    assert "live_chat?v=${now.id}&embed_domain=" in pages and "Return YouTube Dislike" in pages
+    assert "live_chat?v=${now.id}" in pages and "live_chat${rep ? '_replay' : ''}?continuation=" in pages and "Return YouTube Dislike" in pages
+    assert "what: 'chat', id: now.id" in pages          # the server reads id; "i" found nothing
+    assert 'm.at = stay()' in pages and 'm.at = 0; said' not in pages      # a tab keeps your place
     assert "canSeek() ? SEEK : 0" in player and "max-content minmax(0, 1fr)" in player
 
 

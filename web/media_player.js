@@ -4,9 +4,9 @@
  * only another place for the same box, so changing it never reloads what plays:
  *   standard  exactly over the slot of its platform's page        theater  the same slot, with the rest of the page put away
  *             (it scrolls with the page, and goes on in the corner once it is out of sight)
- *   cinema    in the middle of the window, everything else dimmed  mini     in the corner, on any page
+ *   mini      in the corner, on any page
  *   full      the whole screen, by Lumi's button; the sites' own full-screen button shows their player alone, without subtitles
- * Standard, theater and cinema are remembered. Opening something replaces what was playing, here and in Lumi's other tabs.
+ * Standard and theater are remembered. Opening something replaces what was playing, here and in Lumi's other tabs.
  * The box is the picture, the subtitles (web/subtitles.js) above or below it, never on top (the sites forbid that), and one
  * control bar. YouTube takes play, volume and seeking through its player messages; Twitch and the picture quality have only
  * their own controls, inside the picture. No script of theirs runs in the page. */
@@ -15,7 +15,7 @@ import { subs } from './subtitles.js';
 
 const CSS = `
 .mp { position:fixed; z-index:90; display:flex; flex-direction:column; overflow:hidden; background:#07090d; color:#fff; border-radius:12px; }
-.mp[hidden], .mp-dim[hidden] { display:none; }
+.mp[hidden] { display:none; }
 .mp iframe { display:block; order:2; flex:1; width:100%; min-height:0; border:0; }
 .mp .subs { order:3; flex:none; height:var(--mp-subs); } .mp.above .subs { order:1; } .mp .subs[hidden] { display:none; }
 .mp-bar { order:5; flex:none; display:flex; align-items:center; gap:2px; height:48px; box-sizing:border-box; padding:0 6px; }
@@ -32,26 +32,24 @@ const CSS = `
 .mp-time { flex:none; padding:0 6px; font-size:13px; font-variant-numeric:tabular-nums; } .mp-time:empty { display:none; }
 .mp-bar .mp-live svg { width:10px; height:10px; } .mp-bar .mp-live[aria-pressed=true] { background:none; color:#fff; } .mp-bar .mp-live[aria-pressed=true] svg { color:#ff4e45; }
 .mp.mini { box-sizing:content-box; right:64px; bottom:16px; width:var(--mp-w); height:calc(var(--mp-h) + 48px + var(--mp-subs)); border:1px solid rgba(255,255,255,.22); box-shadow:0 10px 34px rgba(0,0,0,.45); }
-.mp:not(.mini) .mp-name, .mp:not(.mini) .mp-back { display:none; } .mp.mini :is(.mp-play, .mp-mute, .mp-vol, .mp-lang, .mp-gap, .mp-seek, .mp-time, .mp-live, .mp-chat, .mp-save, .mp-out, .mp-theater, .mp-cinema, .mp-mini, .mp-full) { display:none; }
+.mp:not(.mini) .mp-name, .mp:not(.mini) .mp-back { display:none; } .mp.mini :is(.mp-play, .mp-mute, .mp-vol, .mp-lang, .mp-gap, .mp-seek, .mp-time, .mp-live, .mp-chat, .mp-save, .mp-out, .mp-theater, .mp-mini, .mp-full) { display:none; }
 .mp.mini .subs { --subs-size:calc(var(--subs-base) * .8) !important; padding:6px 10px; }
 /* The corner is small: the newest line only, and under it a bar with the title, subtitles, back and stop. */
 .mp.mini .subs .subs-line:not(.subs-now) { display:none; } .mp.mini .subs .subs-main { -webkit-line-clamp:2; }
 .mp.mini .mp-bar { overflow:hidden; border-top:1px solid rgba(255,255,255,.14); } .mp.mini .mp-site { display:none; }
 .mp.mini .mp-name { grid-template-columns:minmax(0, 1fr); }
-.mp.cinema, .mp:fullscreen { z-index:1200; } .mp:fullscreen { inset:0 !important; width:auto !important; height:auto !important; border-radius:0; }
-.mp:is(.cinema, .theater, :fullscreen) .subs { --subs-size:calc(var(--subs-base) * 1.3) !important; }
-.mp:fullscreen :is(.mp-chat, .mp-mini, .mp-theater, .mp-cinema) { display:none; } .mp.cinema .mp-chat { display:none; }
-.mp-dim { position:fixed; inset:0; z-index:1199; background:rgba(3,4,7,.9); }
+.mp:fullscreen { z-index:1200; } .mp:fullscreen { inset:0 !important; width:auto !important; height:auto !important; border-radius:0; }
+.mp:is(.theater, :fullscreen) .subs { --subs-size:calc(var(--subs-base) * 1.3) !important; }
+.mp:fullscreen :is(.mp-chat, .mp-mini, .mp-theater) { display:none; }
 body.view-chat .mp.mini { bottom:calc(var(--chat-foot, 84px) + 10px); }
 body.mp-mini #main-content :is(.page-scroll, .dashboard-page) { padding-bottom:calc(var(--mp-tall) + 28px) !important; }
 body.mp-mini .dashboard-page .page-scroll { padding-bottom:24px !important; }
 body.mp-mini .lumi-toasts { bottom:calc(var(--mp-tall) + 28px); }
-body.nav-open .mp { visibility:hidden; } body:is(.mp-theater, .mp-cinema) .notices-toggle { display:none !important; }
-@media (prefers-reduced-motion:no-preference) { .mp-dim:not([hidden]) { animation:mp-dim .22s ease-out; } @keyframes mp-dim { from { opacity:0; } } }
+body.nav-open .mp { visibility:hidden; } body.mp-theater .notices-toggle { display:none !important; }
 @media (max-width:1100px) { .mp-vol, .mp-lang span { display:none !important; } }
 @media (max-width:760px) {
   .mp { border-radius:0; } .mp.mini { right:8px; left:8px; bottom:8px; width:auto; border-radius:12px; }
-  .mp-bar button { min-width:44px; height:44px; padding:0 8px; } .mp-bar { overflow-x:auto; scrollbar-width:none; } .mp-theater, .mp-cinema { display:none !important; }
+  .mp-bar button { min-width:44px; height:44px; padding:0 8px; } .mp-bar { overflow-x:auto; scrollbar-width:none; } .mp-theater { display:none !important; }
   html[data-ds] body.mp-mini .notices-toggle, body.mp-mini:not(.view-chat) .notices { bottom:calc(var(--mp-tall) + 16px); }
 }
 `;
@@ -61,7 +59,7 @@ const ICON = {
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/>', muted: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>',
   subs: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h5M15 11h2M7 15h2M12 15h5"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   chat: '<path d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z"/>', save: '<path d="M7 4.5h10v15l-5-4-5 4z"/>', out: '<path d="M13 5h6v6M19 5l-8.5 8.5M17 14v5H5V7h5"/>',
-  theater: '<rect x="2.5" y="6" width="19" height="12" rx="2"/>', cinema: '<rect x="6.5" y="8" width="11" height="8" rx="1.5"/><path d="M3 4.5h.01M12 4h.01M21 4.5h.01M3 19.5h.01M12 20h.01M21 19.5h.01"/>',
+  theater: '<rect x="2.5" y="6" width="19" height="12" rx="2"/>',
   mini: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1"/>', full: '<path d="M4 9V4.5h5M15 4.5h5V9M20 15v4.5h-5M9 19.5H4V15"/>',
   small: '<path d="M9 4.5V9H4M20 9h-5V4.5M15 19.5V15h5M4 15h5v4.5"/>', back: '<path d="M5 12h14M12 5l-7 7 7 7"/>', stop: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
 };
@@ -85,9 +83,9 @@ function source(item, at) {
   return `https://player.twitch.tv/?${item.kind === 'vod' ? `video=v${item.id}` : `channel=${item.id}`}&autoplay=true&${parent}`;
 }
 
-const VIEW = 'lumi-watch-view', VIEWS = ['standard', 'theater', 'cinema'];
-let api = null, navigate = () => {}, box, dim, text, ui = {}, frame = null, slot = null, scroller = null, away = false, watcher = null, now = null, state = {}, view = 'standard', mini = false, volume = 100, over = false, back = null, beat = 0, hello = 0, others = null;
-try { const v = localStorage.getItem(VIEW); if (VIEWS.includes(v)) view = v; } catch { /* the usual size */ }
+const VIEW = 'lumi-watch-view', VIEWS = ['standard', 'theater'];
+let api = null, navigate = () => {}, box, text, ui = {}, frame = null, slot = null, scroller = null, away = false, watcher = null, now = null, state = {}, view = 'standard', mini = false, volume = 100, over = false, beat = 0, hello = 0, others = null;
+try { const v = localStorage.getItem(VIEW); if (VIEWS.includes(v)) view = v; else if (v === 'cinema') view = 'theater'; } catch { /* the usual size */ }
 /* Volume and mute on YouTube's player, kept by this browser. Twitch keeps its own inside its frame, which Lumi can't read. */
 const SOUND = 'lumi-watch-sound';
 let saved = null;
@@ -136,7 +134,7 @@ export const BAR = 48;
 const SEEK = 18;                                           // the line above the buttons, where a video can be moved
 const bars = (at) => BAR + (at !== 'mini' && canSeek() ? SEEK : 0);
 const full = () => !!document.fullscreenElement && document.fullscreenElement === box;
-/** Where it is now: standard, theater, cinema, mini or full. Scrolled out of sight on its page, it goes on in the corner. */
+/** Where it is now: standard, theater, mini or full. Scrolled out of sight on its page, it goes on in the corner. */
 const size = () => (phone() ? 'standard' : view);
 const where = () => (full() ? 'full' : mini || !slot?.isConnected || (away && size() === 'standard') ? 'mini' : size());
 /* The page scrolls: the box goes with its slot. A phone is too narrow for Twitch's small player, so there it only scrolls away. */
@@ -146,16 +144,14 @@ function follow() {
   away = r.height > 0 && !(phone() && siteOf(now) === 'twitch') && seen < (was ? 0.4 : 0.2);
   if (was !== away) { place(); drawBar(); } else if (where() === 'standard') place();
 }
-const MORE = { theater: 1.3, cinema: 1.3, full: 1.3, mini: 0.5 };       // the corner shows one line, not two
+const MORE = { theater: 1.3, full: 1.3, mini: 0.5 };       // the corner shows one line, not two
 function place() {
-  if (!now) { document.body.classList.remove('mp-theater', 'mp-cinema'); return; }
+  if (!now) { document.body.classList.remove('mp-theater'); return; }
   const at = where(), has = subs.shows(), extra = has ? subs.tall(MORE[at] || 1) : 0, look = subs.look();
-  for (const c of ['mini', 'theater', 'cinema']) box.classList.toggle(c, at === c);
+  for (const c of ['mini', 'theater']) box.classList.toggle(c, at === c);
   box.classList.toggle('above', look.place === 'above');
   document.body.classList.toggle('mp-mini', at === 'mini');
   document.body.classList.toggle('mp-theater', at === 'theater');
-  document.body.classList.toggle('mp-cinema', at === 'cinema');
-  dim.hidden = at !== 'cinema';
   text.hidden = !has;
   box.style.setProperty('--mp-subs', `${extra}px`);
   const size = { s: 15, m: 18, l: 24, xl: 32 }[look.size];
@@ -163,10 +159,7 @@ function place() {
   box.style.setProperty('--subs-size', `${size}px`);
   box.style.clipPath = '';
   const to = (l, t, w, h) => Object.assign(box.style, { left: l, top: t, width: w, height: h });
-  if (at === 'cinema') {
-    const h = Math.min(innerHeight * 0.96 - bars(at) - extra, innerWidth * 0.94 * 9 / 16), w = h * 16 / 9, all = h + bars(at) + extra;
-    to(`${Math.round((innerWidth - w) / 2)}px`, `${Math.round((innerHeight - all) / 2)}px`, `${Math.round(w)}px`, `${Math.round(all)}px`);
-  } else if (at === 'mini') {
+  if (at === 'mini') {
     const [w, h] = small();
     to('', '', '', '');
     box.style.setProperty('--mp-w', `${w}px`);
@@ -200,7 +193,7 @@ function drawBar() {
   const chat = state.chat; ui.chat.hidden = !chat; if (chat) { press('chat', chat.open); b('chat', chat.open ? `Hide ${chat.what}` : `Show ${chat.what}`, 'H'); }
   press('save', saved); b('save', saved ? 'Remove from saved' : now.live || now.kind === 'tw' ? 'Save' : 'Watch later');
   b('out', `Open on ${NAME[siteOf(now)]}`);
-  for (const [n, label, key] of [['theater', 'Theater', 'T'], ['cinema', 'Cinema', 'D']]) { press(n, at === n); b(n, label, key); }
+  press('theater', at === 'theater'); b('theater', 'Theater', 'T');
   b('mini', 'Mini player', 'I');
   icon(ui.full, at === 'full' ? 'small' : 'full'); b('full', at === 'full' ? 'Leave full screen' : 'Full screen', 'F');
   ui.name.querySelector('span:last-child').textContent = now.title || now.id;
@@ -273,10 +266,10 @@ function onKey(e) {
   if (!now || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   const at = where(), t = e.target;
   if (t.closest?.('input:not([type=range]), textarea, select, [contenteditable=true], [role=menu], [popover], dialog') || document.querySelector('dialog[open], [popover]:popover-open')) return;
-  if (e.key === 'Escape') { if (at === 'cinema') player.view('cinema'); else if (at === 'theater') player.view('theater'); return; }
+  if (e.key === 'Escape') { if (at === 'theater') player.view('theater'); return; }
   if (at === 'mini' && !box.contains(t)) return;                // on another page the letters are that page's
   const yt = now.kind === 'yt', step = { j: -10, l: 10 }[e.key.toLowerCase()];
-  const fn = { k: yt && player.toggle, m: yt && player.mute, c: () => player.subtitles(!subs.isOn()), t: () => player.view('theater'), d: () => player.view('cinema'), i: () => player.mini(at !== 'mini'), f: () => player.full(), h: state.chat && state.chat.toggle,
+  const fn = { k: yt && player.toggle, m: yt && player.mute, c: () => player.subtitles(!subs.isOn()), t: () => player.view('theater'), i: () => player.mini(at !== 'mini'), f: () => player.full(), h: state.chat && state.chat.toggle,
     ...(yt && step && canSeek() ? { [e.key.toLowerCase()]: () => player.seek((state.pos || 0) + step) } : {}) }[e.key.toLowerCase()];
   if (fn) { e.preventDefault(); fn(); }
 }
@@ -316,15 +309,11 @@ function make() {
     button('subs', 'subs', () => player.subtitles(!subs.isOn())), button('lang', 'gear', () => subs.settings(ui.lang), true), gap, time, button('live', 'live', () => player.seek(state.to), true),
     button('chat', 'chat', () => state.chat?.toggle()), button('save', 'save', () => setKept('save', now, !kept('saved', now)).catch(() => {})),
     button('out', 'out', () => openOutside(linkOf(now))),
-    button('theater', 'theater', () => player.view('theater')), button('cinema', 'cinema', () => player.view('cinema')),
+    button('theater', 'theater', () => player.view('theater')),
     button('mini', 'mini', () => player.mini(true)), button('full', 'full', () => player.full()),
     button('back', 'mini', () => player.mini(false)), button('stop', 'stop', () => player.stop()));
   ui.name.prepend(site);
   ui.name.querySelector('svg').remove();
-  dim = document.createElement('div');
-  dim.className = 'mp-dim';
-  dim.hidden = true;
-  dim.addEventListener('click', () => player.view('cinema'));
   text = document.createElement('div');
   text.className = 'subs';
   text.setAttribute('aria-live', 'polite');
@@ -332,7 +321,7 @@ function make() {
   subs.on(drawSubs);
   addEventListener('keydown', onKey);
   document.addEventListener('fullscreenchange', () => { place(); drawBar(); tell(); });
-  document.body.append(dim, box);
+  document.body.append(box);
   subs.wanted = () => !!now;
   watcher = new ResizeObserver(place);
   addEventListener('resize', () => { place(); follow(); });
@@ -355,9 +344,7 @@ export const player = {
     away = false;
     view = from === v ? 'standard' : v;
     try { localStorage.setItem(VIEW, view); } catch { /* fine */ }
-    if (view === 'cinema') back = document.activeElement;
     place(); drawBar(); tell();
-    if (view === 'cinema') ui.cinema.focus(); else if (from === 'cinema' && back?.isConnected) back.focus();
   },
   where: () => (now ? where() : ''),
   /** You put it in the corner yourself, so its own page leaves no room for it. */
@@ -437,14 +424,13 @@ export const player = {
     note();
     if (full()) document.exitFullscreen();
     mini = false;
-    dim.hidden = true;
     clearInterval(beat);
     clearInterval(hello);
     frame.remove();
     frame = null;
     now = null;
     box.hidden = true;
-    document.body.classList.remove('mp-mini', 'mp-theater', 'mp-cinema');
+    document.body.classList.remove('mp-mini', 'mp-theater');
     if (!keepSubs) { subs.clear(); subs.set(false); }
     tell();
   },

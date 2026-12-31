@@ -29,7 +29,7 @@ is missing or doesn't load gives that page its usual header back.
 | Studio; Characters and all its tabs, Voices | `studio`; `characters` |
 | Connections, Instant control | `connections`, `instant-control` |
 | For you, YouTube, Twitch, Holodex | `watch` |
-| While something plays, Theater, Cinema, full screen | none |
+| While something plays, Theater, full screen | none |
 | Home | `home-duo`, `home-lumi` or `home-lux`, by who is in the chat. If one is missing: `sparklers.webp` for Duo, `figures/lumi` or `lux` over a sky |
 
 The banners are midnight scenes in light mode too. On a computer the words stand on a dark shade at the left, in light text, and
