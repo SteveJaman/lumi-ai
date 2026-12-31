@@ -606,7 +606,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const cats = lists.get().cats, tw = { what: 'foryou', ...(cats.length ? { id: cats.slice(-6).map((c) => c.id).join(',') } : {}) }, out = [];
     if (seen.length) out.push(part('Continue watching', grid(seen.map((s) => seenCard(s)))));
     if (pool) out.push(part('Videos picked for you', pool.ready() || pool.bad ? (picks.length ? grid(picks.map((r) => card(r, [], true))) : say(pool.bad ? 'YouTube didn’t answer.' : 'Follow a few channels on the YouTube page and this fills up.')) : grid(Array.from({ length: rowsOf(6) }, ghostCard)),
-      btn('Show others', 'btn btn-sm', async () => { try { await pool.next(); } catch (e) { said = e.message; } turn += 1; draw(); })));
+      btn('Refresh', 'btn btn-sm', async () => { try { await pool.next(); } catch (e) { said = e.message; } turn += 1; draw(); })));
     if (feed && feed.accounts.twitch.connected) {
       out.push(part('Live on Twitch, in what you follow'));
       out.push(...asked(slotOf(JSON.stringify(tw)), () => api(`/api/watch/look?${new URLSearchParams({ site: 'twitch', ...tw })}`), (d) => {
@@ -1096,8 +1096,9 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     api(`/api/watch/look?${new URLSearchParams({ site: 'youtube', what: 'chat', id: now.id })}`).then(done, () => done({}));
   }
   function youtubeChat(now, dark, host) {
-    const token = ytChat.d?.token, rep = !!token && ytChat.d.replay;
-    const url = token ? `live_chat${rep ? '_replay' : ''}?continuation=${encodeURIComponent(token)}` : `live_chat?v=${now.id}`;
+    // live chat only by video id: YouTube answers its frame with "Something went wrong" when a live one is given a token
+    const rep = !!ytChat.d?.replay && !!ytChat.d.token;
+    const url = rep ? `live_chat_replay?continuation=${encodeURIComponent(ytChat.d.token)}` : `live_chat?v=${now.id}`;
     const f = frameOf(`https://www.youtube.com/${url}&embed_domain=${host}${dark ? '&dark_theme=1' : ''}`, now);
     sideChat.replaceChildren(f);
     if (rep) {

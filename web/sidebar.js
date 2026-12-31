@@ -23,16 +23,17 @@ const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.
 /* Which group an app is drawn in. A page named nowhere here still shows, under More, so a new one
  * can't go missing. Home opens from the Lumi logo; Settings has its own row (its pages open from there). */
 const GROUPS = [
-  ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games', 'masterduel']],
+  ['Everyday', ['chat', 'workspace', 'tasks', 'code', 'pc', 'memory', 'browser', 'games']],
   ['Watch', ['watch', 'youtube', 'twitch', 'holodex']],
   ['Lumi and Lux', ['personas', 'stage', 'stream', 'pipeline']],
 ];
 const ELSEWHERE = ['dashboard', 'steam', 'projects', 'settings', 'models', 'integrations', 'hotkeys', 'instant'];
+const INSIDE = ['masterduel'];   // opens from its card on Activities, not listed in Apps
 
 function groups() {
   const all = places.all();
   const out = GROUPS.map(([name, ids]) => [name, ids.map(places.get).filter(Boolean)]);
-  const named = new Set([...ELSEWHERE, ...GROUPS.flatMap(([, ids]) => ids)]);
+  const named = new Set([...ELSEWHERE, ...INSIDE, ...GROUPS.flatMap(([, ids]) => ids)]);
   out.push(['Quick tools', all.filter((p) => p.kind !== 'page')]);
   out.push(['More', all.filter((p) => p.kind === 'page' && !named.has(p.id))]);
   return out.filter(([, list]) => list.length);

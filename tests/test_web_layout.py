@@ -64,9 +64,11 @@ def test_every_page_is_reachable_from_apps_or_settings():
     side, app = read("web", "sidebar.js"), read("web", "app.js")
     ids = lambda text: set(re.findall(r"'([a-z]+)'", text))
     grouped = ids(side[side.index("const GROUPS = ["):side.index("const ELSEWHERE")])
-    elsewhere = ids(side[side.index("const ELSEWHERE"):side.index("function groups()")])
+    elsewhere = ids(side[side.index("const ELSEWHERE"):side.index("const INSIDE")])
+    inside = ids(side[side.index("const INSIDE"):side.index("function groups()")])
     nav = set(_nav_ids(app))
-    assert grouped | elsewhere == nav and not grouped & elsewhere
+    assert grouped | elsewhere | inside == nav and not grouped & elsewhere and not inside & (grouped | elsewhere)
+    assert inside == {"masterduel"}                  # opens from its card on Activities
     assert "p.kind === 'page' && !named.has(p.id)" in side
     owns = app[app.index("const PRIMARY_OWNS = {"):]
     settings = ids(owns[owns.index("settings:"):owns.index("};")])
@@ -466,7 +468,7 @@ def test_twitch_chat_is_drawn_as_text_with_checked_pictures():
     assert "innerHTML" not in chat and "insertAdjacentHTML" not in chat and "justinfan" in chat      # read without an account
     assert "PASS " not in chat and "oauth" not in chat.lower()
     assert all(h in chat for h in ("cdn.7tv.app", "cdn.betterttv.net", "cdn.frankerfacez.com"))
-    assert "live_chat?v=${now.id}" in pages and "live_chat${rep ? '_replay' : ''}?continuation=" in pages and "Return YouTube Dislike" in pages
+    assert "live_chat?v=${now.id}" in pages and "live_chat_replay?continuation=" in pages and "Return YouTube Dislike" in pages
     assert "what: 'chat', id: now.id" in pages          # the server reads id; "i" found nothing
     assert 'm.at = stay()' in pages and 'm.at = 0; said' not in pages      # a tab keeps your place
     assert "canSeek() ? SEEK : 0" in player and "max-content minmax(0, 1fr)" in player
