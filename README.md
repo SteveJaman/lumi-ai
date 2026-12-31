@@ -65,90 +65,12 @@ and gets real work done, all on your own PC, with your own models.
 
 [Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.0)
 
-## New in 1.11.0
+## 1.11.0
 
 - **Answers sooner when you talk,** and keeps her facts about you up to date.
 - **Recovers by herself** when her microphone, avatar or Discord voice fails.
 
 [Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.11.0)
-
-## New in 1.10.8
-
-- **Search in Settings.** Type a setting's name or an everyday word for it, and Lumi opens the right page and marks the setting.
-
-<p align="center"><img src="site/art/app/settings-search-1200.webp" alt="Settings with the word game in the search box and eight results, each with the page it is on" width="100%"><br><sub>Search in Settings</sub></p>
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.8)
-
-## New in 1.10.7
-
-- **Every theme has a new look,** in light and dark, on one shared layout. Each has its own art of Lumi, Lux and the two of them.
-- **YouTube with everything around it.** Live chat, comments, likes, speed, and a line to move through the video.
-- **Twitch chat with your emotes.** 7TV, BetterTTV and FrankerFaceZ, plus writing in the chat and clips.
-- **A brighter Lumi theme.** The night sky shows through behind every page.
-
-<p align="center"><img src="site/art/app/theme-grid-1200.webp" alt="All eleven themes on Home, each cut in half to show light on the left and dark on the right" width="100%"><br><sub>All eleven themes, light and dark</sub></p>
-
-<table>
-<tr>
-<td width="50%"><img src="site/art/app/home-rooftop-1200.webp" alt="Home in the Lumi theme: Lumi and Lux on a rooftop above cards for agents, chats and the day"><br><sub>Home in the Lumi theme</sub></td>
-<td width="50%"><img src="site/art/app/theme-picker-1200.webp" alt="Settings, Appearance: a grid of themes, each with a picture"><br><sub>Pick a theme in Settings, Appearance</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="site/art/app/youtube-video-1200.webp" alt="A video on the YouTube page with comments beside it and Like, Dislike and Speed below"><br><sub>YouTube with comments and likes (sample data)</sub></td>
-<td width="50%"><img src="site/art/app/twitch-emotes-1200.webp" alt="A stream on the Twitch page with the chat beside it and the emote list open"><br><sub>Twitch chat with emotes (sample data)</sub></td>
-</tr>
-</table>
-
-[Patch notes with all pictures](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.7)
-
-## New in 1.10.6
-
-- **Subtitles in eight languages.** English, Japanese, Vietnamese, Chinese, Korean, Spanish, French and German, translated into any of
-  them on your own PC. They show up when a language you don't understand is spoken.
-- **A proper place to watch.** For you, YouTube, Twitch and Holodex each have their own page, search and lists.
-- **Four player sizes.** Standard, theater, mini and full screen, without restarting the video.
-- **Watch together.** Lumi, Lux or both can watch with you and talk about it. Off until you turn it on.
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.6)
-
-## New in 1.10.5
-
-- **Safe with friends.** People on Discord can talk to Lumi and Lux without getting at your memories, chats, files or PC. Six privacy
-  holes are closed.
-- **They pay attention.** They look at whoever is talking, comfort the right person, and still know what you said hours ago.
-- **Subtitles while you watch.** Live English subtitles under any YouTube, Twitch or Holodex video, on or off with one button.
-- **Duets.** Songs can have a second voice or a harmony, with every part saved for FL Studio.
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.5)
-
-## New in 1.10.4
-
-- **They play to win.** In ten games a game brain picks their moves while they do the talking, and their seat says so. You can still let
-  them think for themselves.
-- **They can see your drawings.** In Wonky Lines they used to guess blind. They also know 264 things to draw.
-- **A calmer Game Room** that fills the window, and no more long waits when the graphics card is full.
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.10.4)
-
-## New in 1.10.3
-
-- **The Game Room.** Twelve games to play with Lumi and Lux, against them, or to watch: chess, trivia, liar's dice, a mystery to
-  solve, a drawing game and more.
-- **A mind of their own.** They remember what they think, plan and joke about, and pick it up the next day. You can read, change and delete all of it.
-- **They talk more like people.** Shorter lines, quick reactions, half sentences.
-- **Longer memory in a chat.** They still know what you said an hour ago.
-
-<table>
-<tr>
-<td width="50%"><img src="site/art/app/gameroom-1200.webp" alt="The Game Room with Lumi and Lux above a grid of games"><br><sub>The Game Room, under Activities</sub></td>
-<td width="50%"><img src="site/art/app/trivia-1200.webp" alt="The end of a trivia match: Lumi first with 2740 points, Lux second with 2680"><br><sub>A real match: Lumi beat Lux by 60 points</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="site/art/app/mystery-1200.webp" alt="A solved case in Mystery Detective with the reasoning step by step"><br><sub>Mystery Detective: one answer, and how it follows</sub></td>
-<td width="50%"><img src="site/art/app/own-1200.webp" alt="A list of opinions, plans and jokes Lumi and Lux keep about themselves, each with Edit and Delete"><br><sub>What they keep about themselves (sample data)</sub></td>
-</tr>
-</table>
 
 [Patch notes for every version](https://stevejaman.github.io/lumi-ai/patch-notes/)
 
