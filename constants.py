@@ -89,7 +89,7 @@ TIMEZONE = "America/New_York"
 # =======================================================
 # Lumi Version
 # =======================================================
-LUMI_VERSION = "1.12.3"
+LUMI_VERSION = "1.12.4"
 
 # =======================================================
 # MODEL CONFIGURATION (Phase 5 — multi-model orchestration)
