@@ -1,5 +1,7 @@
 # YouTube, Twitch and Holodex
 
+**Paste a link** into the search bar (For you, YouTube, Twitch, Holodex) to a video, stream, VOD or clip and press Enter, then Watch now, Watch later or Play next. A start time in the link (`?t=90`, `1m30s`) is used by Watch now only. A YouTube title and channel come from YouTube's public oEmbed, with no sign-in.
+
 **Watch** on Home shows who is live and the newest videos from the people you follow, on this PC only. Pick one and it plays on
 the YouTube, Twitch or Holodex page (also in Apps) in the site's own player. Lumi reads your lists; she can't subscribe or follow. A like, a clip or a Twitch chat message happens only when you press the button, after you allowed it once ([below](#under-the-player)).
 

@@ -291,3 +291,19 @@ def test_what_you_send_is_checked_first(monkeypatch):
             W.act("say", bad)
     with pytest.raises(H.ChannelError):
         W.act("rate", {"id": "a" * 11, "rating": "love"})
+
+
+def test_quick_add_reads_a_pasted_link(monkeypatch):
+    from modules import home_channels, watch
+    monkeypatch.setattr(home_channels, "_fetch", lambda url, follow=True: (200, '{"title": "A video", "author_name": "A channel"}'))
+    got = watch.quick("https://youtu.be/dQw4w9WgXcQ?t=1m30s")
+    assert (got["item"]["kind"], got["item"]["id"], got["item"]["title"], got["item"]["who"], got["at"]) == ("yt", "dQw4w9WgXcQ", "A video", "A channel", 90)
+    assert watch.quick("youtube.com/shorts/dQw4w9WgXcQ")["item"]["id"] == "dQw4w9WgXcQ"
+    assert watch.quick("https://holodex.net/watch/dQw4w9WgXcQ")["item"]["page"] == "holodex"
+    for link, kind, i in (("https://www.twitch.tv/SomeOne", "tw", "someone"), ("https://twitch.tv/videos/123456789", "vod", "123456789"),
+                          ("https://clips.twitch.tv/FunnyClipName-abc", "clip", "FunnyClipName-abc")):
+        item = watch.quick(link)["item"]
+        assert (item["kind"], item["id"]) == (kind, i)
+    for bad in ("", "https://example.com/watch?v=dQw4w9WgXcQ", "file:///etc/passwd", "https://youtube.com/@name", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ"):
+        with pytest.raises(home_channels.ChannelError):
+            watch.quick(bad)

@@ -200,7 +200,7 @@ function drawBar() {
   const chat = state.chat; ui.chat.hidden = !chat; if (chat) { press('chat', chat.open); b('chat', chat.open ? `Hide ${chat.what}` : `Show ${chat.what}`, 'H'); }
   press('save', saved); b('save', saved ? 'Remove from saved' : now.live || now.kind === 'tw' ? 'Save' : 'Watch later');
   b('out', `Open on ${NAME[siteOf(now)]}`);
-  for (const [n, label, key] of [['theater', 'Theater', 'T'], ['cinema', 'Cinema', 'D']]) { press(n, at === n); b(n, at === n ? 'Standard size' : label, key); }
+  for (const [n, label, key] of [['theater', 'Theater', 'T'], ['cinema', 'Cinema', 'D']]) { press(n, at === n); b(n, label, key); }
   b('mini', 'Mini player', 'I');
   icon(ui.full, at === 'full' ? 'small' : 'full'); b('full', at === 'full' ? 'Leave full screen' : 'Full screen', 'F');
   ui.name.querySelector('span:last-child').textContent = now.title || now.id;

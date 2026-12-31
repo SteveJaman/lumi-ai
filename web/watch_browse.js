@@ -10,7 +10,6 @@ import { subs } from './subtitles.js';
 import { mountTwitchChat } from './twitch_chat.js';
 import { kept, linkOf, lists, openOutside, platformOf, player, same, setKept, siteOf, watch } from './media_player.js';
 import { appOn } from './optional_apps.js';
-import { openWatch } from './watch_page.js';
 
 const CSS = `
 /* The whole page scrolls as one, like the sites' own: title, sections, player and cards. */
@@ -19,13 +18,15 @@ const CSS = `
 html[data-lumi-theme][data-ds][data-surface="web"] #main-content:has(> .wb) { --lumi-col:1480px; --page-side:max(var(--lumi-gutter), calc((100% - var(--lumi-col)) / 2)); }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .wb .wb-top { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:10px 28px; padding-top:18px !important; padding-bottom:10px !important; }
 .wb-top .page-title { line-height:1.2; }
-/* The site tabs are in the middle on all four pages; the search, or For you's subtitles, ends the row. */
+/* The site tabs are in the middle on all four pages; the search ends the row. Back sits under the header, clear of its words. */
+.wb .wb-top + .section-strip { margin-top:18px; }
 .wb-top > .hs-tabs { grid-column:2; flex-wrap:nowrap; } .wb-top > :is(.wb-find, .push) { grid-column:3; justify-self:end; } .wb-top > .wb-find { width:100%; }
 /* Cards read like YouTube's: its typeface, a medium 16 px title on two lines, the channel, then the details. */
 .wb { --font-sans:Roboto, Arial, sans-serif; }
 .wb .hs-item .hs-name { font-size:16px; font-weight:500; line-height:22px; } .wb .hs-item .hs-sub { font-size:14px; line-height:20px; } .wb .hs-lane .hs-name { -webkit-line-clamp:2; }
 .wb .hs-item .hs-sub > span { display:block; } .wb .hs-item .hs-sub > i { display:none; } .wb :is(.wb-part, .wb-line, .hs-rail-head) h2 { font-size:20px; font-weight:700; line-height:28px; }
 @media (max-width:1300px) { .wb .page-sub { display:none; } }
+.wb-where { min-height:40px; padding:0 8px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:13.5px; }
 .wb-find { display:flex; gap:8px; flex:1 1 260px; max-width:440px; margin-left:auto; } .wb-find input { height:40px; } #app-shell .wb-find .btn { min-height:40px; }
 .wb-find input, .wb-field { flex:1; min-width:0; min-height:40px; box-sizing:border-box; padding:8px 12px; border:1px solid var(--border); border-radius:var(--shape-input, 10px); background:var(--bg-elev); color:var(--text); font:inherit; font-size:14px; }
 .wb-stage { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 12px var(--wb-side, 340px); gap:0 4px; padding:0 var(--page-side) 12px; }
@@ -114,7 +115,9 @@ const TABS = {
 };
 const TITLE = { watch: 'For you', youtube: 'YouTube', twitch: 'Twitch', holodex: 'Holodex' };
 const ABOUT = { watch: 'The best of everything you follow, from every platform.', youtube: 'Find something new, or see what your channels made.', twitch: 'Who is live, what they play, and what you missed.', holodex: 'VTubers you follow, live and coming up.' };
-const FIND = { youtube: 'Search YouTube', twitch: 'Search Twitch', holodex: 'Filter by title, name or topic' };
+const FIND = { watch: 'Search or paste a link', youtube: 'Search YouTube or paste a link', twitch: 'Search Twitch or paste a link', holodex: 'Filter, or paste a link' };
+/* A link typed into the search bar is added, not searched for. */
+const LINK = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be|holodex\.net|clips\.twitch\.tv|twitch\.tv)\/\S+$/i;
 /* YouTube's own sections (their numbers are the API's); '' is made from your subscriptions. */
 const SECTIONS = [['', 'Suggested'], ['0', 'Popular'], ['10', 'Music'], ['20', 'Gaming'], ['28', 'Science & tech'], ['27', 'Learning'], ['1', 'Film'], ['23', 'Comedy'], ['24', 'Entertainment'], ['26', 'How-to'], ['17', 'Sports'], ['25', 'News'], ['19', 'Travel'], ['15', 'Animals'], ['2', 'Cars']];
 const LANGS = ['en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'zh', 'th', 'vi', 'id', 'tr', 'pl', 'ar'];
@@ -165,13 +168,27 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   q.type = 'search';
   q.maxLength = 100;
   q.placeholder = FIND[site] || '';
-  form.hidden = mixed;                                      // a search belongs to one platform
-  q.setAttribute('aria-label', holoSite ? FIND[site] : `Search ${name}`);
-  if (holoSite) { q.value = m.find; q.addEventListener('input', () => { m.find = q.value; draw(); }); }
+  q.setAttribute('aria-label', FIND[site]);
+  // For you belongs to no one platform, so you choose where its search goes.
+  const where = el('select', 'wb-where');
+  where.setAttribute('aria-label', 'Search on');
+  for (const s of ['youtube', 'twitch']) where.append(new Option(TITLE[s], s));
+  where.value = stored('lumi-watch-search', '') === 'twitch' ? 'twitch' : 'youtube';
+  where.addEventListener('change', () => store('lumi-watch-search', where.value));
+  const isLink = () => LINK.test(q.value.trim());
+  q.addEventListener('input', () => { go.textContent = isLink() ? 'Add link' : 'Search'; if (holoSite) { m.find = isLink() ? '' : q.value; draw(); } });
+  if (holoSite) q.value = m.find;
   go.type = 'submit';
   form.setAttribute('role', 'search');
-  form.append(q, ...(holoSite ? [] : [go]));                 // Holodex filters as you type
-  form.addEventListener('submit', (e) => { e.preventDefault(); const text = q.value.trim(); if (text && !holoSite) push({ view: 'search', q: text }); });
+  form.append(...(mixed ? [where] : []), q, ...(holoSite ? [] : [go]));      // Holodex filters as you type
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = q.value.trim();
+    if (!text) return;
+    if (isLink()) askLink(text);
+    else if (mixed) { memory[where.value].stack.push({ view: 'search', q: text, at: 0 }); navigate(where.value); }
+    else if (!holoSite) push({ view: 'search', q: text });
+  });
   head.append(titles, sites, form);
 
   // ── the player's place ──
@@ -209,9 +226,9 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   });
   manage.setAttribute('aria-expanded', 'false');
   const acts = el('div', 'push'), again = btn('Refresh', 'btn btn-sm', () => refresh());
-  if (mixed) acts.append(btn('Subtitles for any sound', 'btn btn-sm', () => openWatch({ api, socket }))); else acts.append(holoSite ? again : manage);
+  if (!mixed) acts.append(holoSite ? again : manage);      // subtitles are switched on the player, where something plays
   tabs.hidden = mixed;
-  if (mixed) { head.append(acts); bar.hidden = true; } else bar.append(tabs, acts);
+  if (mixed) bar.hidden = true; else bar.append(tabs, acts);
   const rail = liveRail();
   const notes = el('div', 'hs-notes');
   notes.setAttribute('role', 'status');
@@ -393,6 +410,42 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     d.addEventListener('close', () => d.remove());
     page.append(d);
     d.showModal();
+  }
+  /** Quick add: paste a link, see what it is, then watch or keep it. */
+  function askLink(link) {
+    const d = el('dialog', 'wb-group'), f = el('form'), label = el('label', '', 'A YouTube, Twitch or Holodex link'), i = el('input', 'wb-field');
+    const out = el('p', 'hs-sub'), acts = el('div', 'wb-line'), find = el('button', 'btn btn-primary', 'Find');
+    i.placeholder = 'https://youtu.be/…';
+    find.type = 'submit';
+    out.setAttribute('role', 'status');
+    const idle = () => acts.replaceChildren(find, btn('Close', 'btn', () => d.close()));
+    i.addEventListener('input', () => { out.textContent = ''; idle(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = i.value.trim();
+      if (!url) { i.focus(); return; }
+      find.disabled = true;
+      out.textContent = 'Looking…';
+      try {
+        const { item, at } = await api('/api/watch', { method: 'POST', csrf: true, body: { do: 'resolve', url } });
+        if (i.value.trim() !== url) return;
+        out.textContent = [item.title, item.kind === 'tw' ? 'Twitch channel' : item.who, at ? `starts at ${clockTime(at)}` : '', item.embed ? '' : 'plays only on YouTube'].filter(Boolean).join(' · ');
+        const keepIt = (what, list, text, done) => btn(kept(list, item) ? done : text, 'btn', async (ev) => {
+          try { await setKept(what, item, true); ev.target.textContent = done; draw(); } catch (x) { out.textContent = x.message; }
+        });
+        acts.replaceChildren(btn(item.embed ? 'Watch now' : 'Open on YouTube', 'btn btn-primary', () => { d.close(); watch(item, at); }),
+          keepIt('save', 'saved', 'Watch later', 'Saved'), keepIt('queue', 'queue', 'Play next', 'In up next'), btn('Close', 'btn', () => d.close()));
+      } catch (x) { out.textContent = x.message; } finally { find.disabled = false; }
+    });
+    idle();
+    label.append(i);
+    f.append(label, out, acts);
+    d.append(f);
+    d.addEventListener('close', () => d.remove());
+    page.append(d);
+    d.showModal();
+    i.value = link;
+    f.requestSubmit();
   }
   function discoverYouTube() {
     const mine = lists.get().topics, tools = el('div', 'wb-tools'), line = el('div', 'wb-line');

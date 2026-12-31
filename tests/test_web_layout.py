@@ -385,7 +385,8 @@ def test_only_for_you_mixes_the_platforms():
     here = pages[pages.index("  const liveHere = ()"):].splitlines()[0]
     assert "mixed ? liveRows(" in here and "siteRows(feed)[site]" in here
     assert "platformOf(playing) === site ? playing : null" in pages           # another platform's video plays in the corner
-    assert "form.hidden = mixed" in pages and "platformOf(x) === site" in pages
+    assert "mixed ? [where] : []" in pages        # For you asks which platform to search
+    assert "platformOf(x) === site" in pages
     tabs = pages[pages.index("const TABS = {"):pages.index("const TITLE")]
     for site, names in {"youtube": ("Home", "Subscriptions", "Videos", "Live", "Playlists", "History", "Watch later"), "twitch": ("Following", "Live channels", "Browse", "Categories", "Clips", "Past broadcasts"),
                         "holodex": ("Live", "Upcoming", "Agencies", "Talents", "Clips", "Favorites")}.items():

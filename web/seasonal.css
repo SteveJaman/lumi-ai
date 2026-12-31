@@ -176,6 +176,12 @@ html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dash
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] .page-title { color: var(--text) !important; }
   html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner[data-scene] :is(.page-sub, .page-subtitle) { max-width: none; color: var(--text-dim) !important; }
 }
+/* Memory: its buttons sit under the words on the dark side, not over the picture */
+@media (min-width: 761px) {
+  html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.has-banner:has(#memory-own) {
+    flex-direction: column !important; align-items: flex-start !important; justify-content: center !important; gap: 14px;
+  }
+}
 /* Watch: the sisters are in the gallery on the right, above the tabs and the search */
 html[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .page-header.wb-top[data-scene] { --scene-x: 100%; --scene-y: 90%; align-items: flex-end !important; }
 @media (min-width: 761px) {

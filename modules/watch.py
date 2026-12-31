@@ -23,6 +23,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, quote, urlsplit
 from typing import Any, Callable, Dict, List
 
 from modules import follows, home_channels
@@ -73,6 +74,56 @@ def _item(d: Any) -> Dict[str, Any]:
 def platform(item: Dict[str, Any]) -> str:
     """The Watch page an item belongs to."""
     return item.get("page") or ("youtube" if item["kind"] == "yt" else "twitch")
+
+
+def _seconds(t: str) -> int:
+    """A link's start time: 90, 90s or 1h2m3s."""
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?", t or "")
+    return _num(sum(int(v or 0) * s for v, s in zip(m.groups(), (3600, 60, 1)))) if m else 0
+
+
+def quick(link: str) -> Dict[str, Any]:
+    """A pasted video, stream, VOD or clip link as something Lumi can play or keep, with its start time."""
+    link = str(link or "").strip()[:500]
+    u = urlsplit(link if "//" in link else f"https://{link}")
+    host = (u.hostname or "").lower()
+    for prefix in ("www.", "m.", "music."):
+        host = host.removeprefix(prefix)
+    path, q = [p for p in u.path.split("/") if p], parse_qs(u.query)
+    kind, i, page = "", "", ""
+    if u.scheme in ("http", "https"):
+        if host == "youtu.be" and path:
+            kind, i = "yt", path[0]
+        elif host == "youtube.com":
+            if path == ["watch"]:
+                kind, i = "yt", (q.get("v") or [""])[0]
+            elif len(path) == 2 and path[0] in ("shorts", "live", "embed"):
+                kind, i = "yt", path[1]
+        elif host == "holodex.net" and len(path) == 2 and path[0] == "watch":
+            kind, i, page = "yt", path[1], "holodex"
+        elif host == "clips.twitch.tv" and path:
+            kind, i = "clip", path[0]
+        elif host == "twitch.tv" and path:
+            if len(path) == 2 and path[0] == "videos":
+                kind, i = "vod", path[1]
+            elif len(path) == 3 and path[1] == "clip":
+                kind, i = "clip", path[2]
+            elif len(path) == 1:
+                kind, i = "tw", path[0].lower()
+    if kind not in _KIND or not _KIND[kind].fullmatch(i):
+        raise home_channels.ChannelError("Paste a YouTube, Twitch or Holodex link to one video, stream or clip.")
+    item = {"kind": kind, "id": i, "title": i, "who": i if kind == "tw" else "", "page": page}
+    if kind == "yt":          # the title and channel, from YouTube's public oEmbed (no key, no sign-in)
+        status, text = home_channels._fetch("https://www.youtube.com/oembed?format=json&url=" + quote(f"https://www.youtube.com/watch?v={i}", safe=""))
+        if status == 404:
+            raise home_channels.ChannelError("YouTube doesn't have that video.")
+        try:
+            got = json.loads(text) if status == 200 else {}
+        except ValueError:
+            got = {}
+        item.update(title=got.get("title") or i, who=got.get("author_name") or "", embed=status not in (401, 403))
+    at = (q.get("t") or q.get("start") or [""])[0]
+    return {"item": _item(item), "at": _seconds(at), "url": link}
 
 
 def _whole() -> Dict[str, Any]:
@@ -685,6 +736,13 @@ def register(router, server) -> None:
         if body.get("do") == "open":                        # in your own Firefox (modules/firefox_links.py)
             from modules import firefox_links
             return web.json_response({"opened": await asyncio.to_thread(firefox_links.open_url, body.get("url"))})
+        if body.get("do") == "resolve":                     # Quick add: what a pasted link is
+            try:
+                return web.json_response(await asyncio.to_thread(quick, body.get("url")))
+            except home_channels.ChannelError as e:
+                return _json_error(400, str(e))
+            except OSError:
+                return _json_error(409, "The site didn't answer. Try again in a moment.")
         if body.get("do") in ("rate", "clip", "say"):
             try:
                 return web.json_response(await asyncio.to_thread(act, body["do"], body))
