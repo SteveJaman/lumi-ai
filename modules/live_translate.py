@@ -191,10 +191,51 @@ class Speaker:
 class Speakers:
     """Who is talking, by voice print (unit vectors). Numbered as they are first heard; in memory only."""
     SAME, NEW, NEAR = 0.55, 0.45, 0.1            # surely them, surely somebody else, two voices too close to choose
-    MEET_S, MOST = 1.5, 6                       # speech needed to number a new voice; no more voices than this
+    MEET_S, MOST = 1.5, 12                      # speech needed to number a new voice; no more voices than this
 
     def __init__(self):
         self.all: List[Speaker] = []
+        self.count = 0                                # numbers are never handed out twice
+        self.limit = 0                                # how many you said are talking; 0: as many as are heard
+        self.last = None                              # the newest phrase heard: (weighted print, was it learned from)
+
+    def add(self, total: np.ndarray) -> Speaker:
+        if len(self.all) >= self.MOST:
+            raise ValueError(f"Lumi keeps at most {self.MOST} voices apart. Merge or remove one first.")
+        if self.limit:
+            self.limit = max(self.limit, len(self.all) + 1)       # one you add yourself counts too
+        self.count += 1
+        self.all.append(Speaker(self.count, total))
+        return self.all[-1]
+
+    def get(self, voice: Any) -> Speaker:
+        who = next((s for s in list(self.all) if str(s.n) == str(voice)), None)
+        if who is None:
+            raise ValueError("That speaker is gone. Names last while the subtitles run.")
+        return who
+
+    def relabel(self, print_: tuple, was: Any, to: Any) -> Speaker:
+        """You say a phrase was somebody else: its print leaves the one and teaches the other. "new" is a voice of its own."""
+        vec, learned = print_
+        old = next((s for s in self.all if s.n == was), None)
+        who = self.add(np.zeros_like(vec)) if str(to) == "new" else self.get(to)
+        if who is old:
+            return who
+        if old is not None and learned:
+            old.total = old.total - vec
+        who.total = who.total + vec
+        return who
+
+    def merge(self, voice: Any, into: Any) -> None:
+        a, b = self.get(voice), self.get(into)
+        if a is b:
+            raise ValueError("Those are the same speaker.")
+        b.total, b.name = b.total + a.total, b.name or a.name
+        self.remove(a.n)
+
+    def remove(self, voice: Any) -> None:
+        gone = self.get(voice)
+        self.all = [s for s in self.all if s is not gone]
 
     def _closest(self, v: np.ndarray) -> List[tuple]:
         return sorted(((float(np.dot(v, s.total)) / (float(np.linalg.norm(s.total)) or 1.0), s) for s in self.all), key=lambda x: -x[0])
@@ -211,12 +252,14 @@ class Speakers:
         near = self._closest(v)
         best = near[0][0] if near else -1.0
         sure = self.match(v)
+        self.last = (v * min(seconds, 5.0), False)
         if sure:
+            self.last = (self.last[0], True)
             sure.total = sure.total + v * min(seconds, 5.0)
             return sure, False
-        if best < self.NEW and seconds >= self.MEET_S and len(self.all) < self.MOST:
-            self.all.append(Speaker(len(self.all) + 1, v * min(seconds, 5.0)))
-            return self.all[-1], False
+        if best < self.NEW and seconds >= self.MEET_S and len(self.all) < (self.limit or self.MOST):
+            self.last = (self.last[0], True)
+            return self.add(self.last[0]), False
         if not near or seconds < self.MEET_S:
             return None, False
         return near[0][1], True
@@ -335,6 +378,7 @@ class Translator:
         self.speakers = Speakers()              # this session's voices
         self._no_voices = False
         self.lines: deque = deque(maxlen=40)
+        self._prints: Dict[int, tuple] = {}             # line id -> the voice print of its phrase, for your corrections
         self.set = settings()
         self.listeners: List[Callable[[dict], None]] = []        # finished lines, for something you switched on (Watch Together)
         self._n = 0
@@ -350,7 +394,7 @@ class Translator:
         return {"enabled": enabled(), **self._now(), "lines": list(self.lines), "settings": self.set, "languages": models.LANGUAGES, "kept": len(kept())}
 
     def _now(self) -> Dict[str, Any]:
-        return {"state": self.state, "error": self.error, "pace": self.pace, "note": self.note, "lang": self.lang.now, "voices": self.speakers.names()}
+        return {"state": self.state, "error": self.error, "pace": self.pace, "note": self.note, "lang": self.lang.now, "voices": self.speakers.names(), "people": self.speakers.limit}
 
     def _tell(self) -> None:
         self.emit("translate_state", self._now())
@@ -409,10 +453,46 @@ class Translator:
 
     def rename(self, voice: Any, name: Any) -> None:
         """A name for a voice, for this session only; empty goes back to its number."""
-        who = next((s for s in list(self.speakers.all) if str(s.n) == str(voice)), None)
-        if who is None:
-            raise ValueError("That speaker is gone. Names last while the subtitles run.")
+        who = self.speakers.get(voice)
         who.name = "".join(c for c in str(name or "") if c.isprintable()).strip()[:24]
+        self._tell()
+
+    def fix_line(self, line: Any, to: Any) -> None:
+        """One tap: this line was said by somebody else."""
+        row = next((r for r in list(self.lines) if str(r["id"]) == str(line)), None)
+        print_ = self._prints.get(row["id"]) if row else None
+        if print_ is None:
+            raise ValueError("That line can no longer be changed.")
+        who = self.speakers.relabel(print_, row["voice"], to)
+        self._prints[row["id"]] = (print_[0], True)
+        row.update(voice=who.n, unsure=False)
+        self.emit("translate_line", dict(row))
+        self._tell()
+
+    def merge_voices(self, voice: Any, into: Any) -> None:
+        self.speakers.merge(voice, into)
+        self._moved(int(voice), int(into))
+
+    def remove_voice(self, voice: Any) -> None:
+        self.speakers.remove(voice)
+        self._moved(int(voice), 0)
+
+    def _moved(self, was: int, now: int) -> None:
+        for row in list(self.lines):
+            if row["voice"] == was:
+                row["voice"] = now
+                self.emit("translate_line", dict(row))
+        self._tell()
+
+    def set_people(self, n: Any) -> None:
+        """How many are talking, when you know: no new voice is made past it. 0 goes back to detecting it."""
+        try:
+            n = int(n or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Pick a number of people.")
+        if not 0 <= n <= Speakers.MOST:
+            raise ValueError(f"Pick between 1 and {Speakers.MOST} people, or auto detect.")
+        self.speakers.limit = n
         self._tell()
 
     def voices(self):
@@ -509,6 +589,7 @@ class Translator:
         finally:
             models.rest_words()
             had, self.speakers = self.speakers.all, Speakers()      # the voice prints and names go with the session
+            self._prints.clear()
             if had:
                 self._tell()
             self._keep = threading.Timer(KEPT_S, self._rest)
@@ -690,6 +771,7 @@ class Hearing:
 
     def _who(self, clip: np.ndarray) -> None:
         self.said_by = (0, False)
+        self.tr.speakers.last = None                   # a phrase too short to print can't teach anyone
         m = self.tr.voices()
         v = m.of(clip) if m else None
         if v is None:
@@ -928,6 +1010,10 @@ class Hearing:
         text = tr.sharper(clip, lang, text)
         voice, doubt = self.said_by
         row.update(voice=voice, text=text, lang=lang, unsure=doubt or sure < 0.7 or event not in ("speech", ""))
+        if tr.speakers.last is not None:
+            tr._prints[row["id"]] = tr.speakers.last
+            for old in [k for k in tr._prints if k <= row["id"] - (tr.lines.maxlen or 40)]:
+                del tr._prints[old]
         ended = at - PAUSE_S
         if tr.wants(lang):
             tr.emit("translate_line", dict(row))
@@ -978,7 +1064,11 @@ def register(router, server) -> None:
         told = lambda: tr.emit("translate_setup", dict(models._job))
         do = {"start": tr.start, "stop": tr.stop, "settings": lambda: tr.change(body.get("settings") if isinstance(body.get("settings"), dict) else {}),
               "setup": lambda: models.set_up(told), "forget": forget_kept,
-              "rename": lambda: tr.rename(body.get("voice"), body.get("name"))}.get(action)
+              "rename": lambda: tr.rename(body.get("voice"), body.get("name")),
+              "fix_line": lambda: tr.fix_line(body.get("line"), body.get("voice")),
+              "merge": lambda: tr.merge_voices(body.get("voice"), body.get("into")),
+              "remove_voice": lambda: tr.remove_voice(body.get("voice")),
+              "people": lambda: tr.set_people(body.get("people"))}.get(action)
         if do is None:
             return _json_error(400, "Unknown action.")
         try:

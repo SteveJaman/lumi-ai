@@ -38,7 +38,7 @@ A line has one `id` for its life. The page updates that line's own element, so n
 CAM++ (`3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`, 28 MB, on the processor) makes a voice print of each
 phrase (`live_translate.Speakers`). Without that file, or if it won't load, subtitles work as they did before, unlabelled.
 
-- Voices are numbered as they are first heard (at least 1.5 s of speech, at most six). Labels show once there are two: a
+- Voices are numbered as they are first heard (at least 1.5 s of speech, at most twelve, or the number you set under People talking; your corrections in the settings can merge or remove a voice, or move one of the last lines to another or a new one). Labels show once there are two: a
   colour and "Speaker 1", or a name you give in the settings. Names last until the subtitles stop.
 - Each voice keeps its own language and its own language checks, so a change of speaker changes language at once. A new
   voice starts in the previous one's language until it has been asked about (1.8 s, 70% certainty). A fixed

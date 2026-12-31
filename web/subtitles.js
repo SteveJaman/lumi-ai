@@ -37,7 +37,7 @@ const MODES = [
   ['off', 'Off', 'Nothing is listened to.'],
 ];
 const SIZES = { s: 15, m: 18, l: 24, xl: 32 }, DARK = { solid: 1, soft: 0.75, light: 0.5 };
-const LOOK = 'lumi-subs-look', VOICES = ['#8ecbff', '#ffc27a', '#9fe8a0', '#f5a8d8', '#d7c2ff', '#ffe678'];   // one colour a speaker
+const LOOK = 'lumi-subs-look', VOICES = ['#8ecbff', '#ffc27a', '#9fe8a0', '#f5a8d8', '#d7c2ff', '#ffe678', '#7fe3d8', '#ff9d9d', '#c5d86d', '#b3bdff', '#f2c6a0', '#d9d9d9'];   // one colour a speaker
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } };
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -52,7 +52,7 @@ const post = (body) => api('/api/translate', { method: 'POST', csrf: true, body 
 const langName = (code) => names[code] || (() => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch { return code; } })();
 
 function take(d) {
-  st = { ...st, ...Object.fromEntries(['state', 'error', 'pace', 'note', 'lang', 'voices'].filter((k) => k in d).map((k) => [k, d[k]])) };
+  st = { ...st, ...Object.fromEntries(['state', 'error', 'pace', 'note', 'lang', 'voices', 'people'].filter((k) => k in d).map((k) => [k, d[k]])) };
   if (d.settings) settings = d.settings;
   if (d.languages) names = d.languages;
   if (d.setup) setup = d.setup;
@@ -239,10 +239,35 @@ export const subs = {
           i.type = 'text'; i.maxLength = 24; i.value = st.voices[n]; i.placeholder = 'Name'; i.dataset.k = `voice-${n}`;
           l.style.color = VOICES[(n - 1) % VOICES.length];
           i.addEventListener('change', async () => { bad = ''; try { take(await post({ action: 'rename', voice: Number(n), name: i.value })); } catch (e) { bad = e.message; } tell(); });
-          l.append(i);
+          const m = el('select');
+          m.dataset.k = `merge-${n}`; m.setAttribute('aria-label', `Merge or remove speaker ${n}`);
+          m.append(new Option('Keep', ''), ...voices.filter((x) => x !== n).map((x) => new Option(`Same as ${voiceName(x)}`, x)), new Option('Remove', 'remove'));
+          m.addEventListener('change', () => act(m.value === 'remove' ? { action: 'remove_voice', voice: Number(n) } : { action: 'merge', voice: Number(n), into: Number(m.value) }));
+          l.append(i, m);
           return l;
         };
-        if (voices.length > 1) out.push(part('Speakers', ...voices.map(speaker), el('p', '', 'Names last until the subtitles stop. Nothing about a voice is saved.')));
+        const act = async (body) => { bad = ''; try { take(await post(body)); } catch (e) { bad = e.message; } tell(); };
+        const said = (line) => {
+          const l = el('label', 'sset-row', line.text.length > 40 ? `${line.text.slice(0, 40)}…` : line.text), m = el('select');
+          m.dataset.k = `line-${line.id}`;
+          m.append(...(line.voice ? [] : [new Option('Nobody', '')]), ...voices.map((x) => new Option(voiceName(x), x)), new Option('Someone new', 'new'));
+          m.value = line.voice ? String(line.voice) : '';
+          m.addEventListener('change', () => act({ action: 'fix_line', line: line.id, voice: m.value }));
+          l.append(m);
+          return l;
+        };
+        if (voices.length || st.state === 'on') {
+          const recent = lines.filter((x) => x.done).slice(-4), add = el('button', '', 'Add speaker');
+          add.type = 'button'; add.disabled = !recent.length; add.dataset.k = 'add-voice';
+          add.title = 'The last line was somebody new';
+          add.addEventListener('click', () => act({ action: 'fix_line', line: recent[recent.length - 1].id, voice: 'new' }));
+          out.push(part('Speakers',
+            ...pick('People talking', [['0', 'Auto detect'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), String(i + 1)])], String(st.people || 0), (v) => act({ action: 'people', people: Number(v) })),
+            el('p', '', `Voices heard so far: ${voices.length}.`),
+            ...voices.map(speaker), add,
+            ...(recent.length ? [el('p', '', 'Wrong name on a line? Pick who said it:'), ...recent.map(said)] : []),
+            el('p', '', 'Add speaker means the last line was somebody new. Names last until the subtitles stop. Nothing about a voice is saved.')));
+        }
         out.push(part('', modes),
           part('Languages', ...pick('Translate into', all, s.to, (v) => change({ to: v })), ...pick('Spoken language', [['auto', 'Detect it'], ...all], s.spoken, (v) => change({ spoken: v }))),
           part('You understand', know),

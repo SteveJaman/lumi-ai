@@ -462,7 +462,7 @@ def test_voices_are_numbered_and_an_unclear_one_is_not_learned_from():
     assert unsure and who in s.all and len(s.all) == 2 and s.match((a + b) / np.sqrt(2)) is None
     assert s.hear(np.array([.5, 0, .866]), 3)[1] and np.array_equal(before, s.all[0].total)      # half like one
     crowd = lt.Speakers()
-    for voice in np.eye(10):
+    for voice in np.eye(14):
         crowd.hear(voice, 3)
     assert len(crowd.all) == lt.Speakers.MOST
 
@@ -547,3 +547,49 @@ def test_naming_the_spoken_language_while_on_takes_effect_at_once(tr):
     assert tr.lang.now == "ja"
     tr.change({"spoken": "auto"})
     assert tr.lang.now == ""
+
+
+def test_you_can_correct_who_said_what():
+    s = lt.Speakers()
+    a, b = np.array([1.0, 0.0, 0.0], np.float32), np.array([0.0, 1.0, 0.0], np.float32)
+    one, _ = s.hear(a, 3.0)
+    wrong, _ = s.hear(np.array([0.8, 0.6, 0.0], np.float32), 3.0)      # a second person taken for the first
+    assert wrong is one
+    new = s.relabel(s.last, one.n, "new")
+    assert new.n == 2 and np.allclose(one.total, a * 3.0)             # their print is no longer theirs
+    assert s.hear(b, 3.0)[0] is new
+    s.merge(2, 1)
+    assert [x.n for x in s.all] == [1]
+    assert s.hear(np.array([0.0, 0.0, 1.0], np.float32), 3.0)[0].n == 3   # a number is not handed out twice
+    s.remove(3)
+    with pytest.raises(ValueError):
+        s.get(3)
+
+
+def test_fixing_a_line_moves_it_and_forgetting_it_is_refused():
+    sent = []
+    tr = lt.Translator(None, lambda e, p: sent.append((e, p)))
+    v = np.array([1.0, 0.0], np.float32)
+    tr.speakers.hear(v, 2.0)
+    row = tr.new_row("ja", "x", 1)
+    tr._prints[row["id"]] = tr.speakers.last
+    tr.fix_line(row["id"], "new")
+    assert row["voice"] == 2 and sorted(tr.speakers.names()) == ["1", "2"]
+    tr.remove_voice(2)
+    assert row["voice"] == 0
+    with pytest.raises(ValueError):
+        tr.fix_line(999, 1)
+
+
+def test_you_can_say_how_many_are_talking():
+    tr = lt.Translator(None, lambda e, p: None)
+    tr.set_people("1")
+    first = tr.speakers.hear(np.array([1.0, 0.0, 0.0], np.float32), 3.0)[0]
+    assert tr.speakers.hear(np.array([0.0, 1.0, 0.0], np.float32), 3.0) == (first, True)    # no second voice
+    tr.speakers.add(np.zeros(3, np.float32))                                                # unless you add one
+    assert tr.speakers.limit == 2 and len(tr.speakers.all) == 2
+    tr.set_people(0)
+    assert tr.speakers.hear(np.array([0.0, 0.0, 1.0], np.float32), 3.0)[0].n == 3
+    for bad in (13, -1, "x"):
+        with pytest.raises(ValueError):
+            tr.set_people(bad)
