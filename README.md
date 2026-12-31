@@ -37,7 +37,14 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
-## New in 1.12.3
+## New in 1.12.4
+
+- **Better speaker labels** (optional, installed by hand): a second model names up to eight voices in collab subtitles,
+  about a second after each line.
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.4)
+
+## 1.12.3
 
 - **A tidier place to watch.** Paste a link into the search bar, keep your place when you switch tabs, and past YouTube streams get a
   Replay tab (it can stay empty for now; the Firefox button still opens the replay).
@@ -64,15 +71,6 @@ and gets real work done, all on your own PC, with your own models.
 - **A New Year look** for the app, the Island and the desktop pet.
 
 [Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.0)
-
-## 1.11.0
-
-- **Answers sooner when you talk,** and keeps her facts about you up to date.
-- **Recovers by herself** when her microphone, avatar or Discord voice fails.
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.11.0)
-
-[Patch notes for every version](https://stevejaman.github.io/lumi-ai/patch-notes/)
 
 ## What she is
 
