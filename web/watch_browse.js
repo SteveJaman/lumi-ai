@@ -127,6 +127,21 @@ const PERIODS = [['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['month', 'L
 const own = (site) => { const t = stored(`lumi-watch-tab-${site}`, ''); return TABS[site].some(([id]) => id === t) ? t : TABS[site][0][0]; };
 const fresh = (site) => ({ tab: own(site), topic: '', got: {}, wide: {}, stack: [], group: '', at: 0, find: '', all: false });
 const memory = { watch: fresh('watch'), youtube: fresh('youtube'), twitch: fresh('twitch'), holodex: fresh('holodex') };
+
+/* Where you were on each site (channel, search, topic, group) is kept over a refresh, for this tab only. Never what a site answered. */
+const PLACE = 'lumi-watch-place', plain = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'error' && ['string', 'number', 'boolean'].includes(typeof v)));
+try {
+  const was = JSON.parse(sessionStorage.getItem(PLACE)) || {};
+  for (const [site, m] of Object.entries(memory)) {
+    const { stack, ...rest } = was[site] || {};
+    Object.assign(m, plain(rest), Array.isArray(stack) ? { stack: stack.map(plain) } : {});
+    m.tab = own(site);
+  }
+} catch { /* the start of each page */ }
+function keepPlace() {
+  try { sessionStorage.setItem(PLACE, JSON.stringify(Object.fromEntries(Object.entries(memory).map(([site, m]) => [site, { ...plain(m), stack: m.stack.map(plain) }])))); } catch { /* fine */ }
+}
+addEventListener('pagehide', keepPlace);
 let holo = null, setup = null;                            // Holodex: who is live, and your channels and groups
 let feed = null, sideTab = 'live', wide = false;          // the last answer and the player's side, kept between visits
 try { sideTab = localStorage.getItem('lumi-watch-side') || 'chat'; wide = sideTab === 'none'; } catch { /* fine */ }
