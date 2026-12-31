@@ -474,3 +474,17 @@ def test_ksu_gmail_fallback_requires_google_and_a_label(tmp_path):
         h.set_ksu_gmail('bad"label')
     h.set_ksu_gmail("KSU Mail")
     assert h.status()["ksu"]["mode"] == "gmail" and h.status()["ksu"]["label"] == "KSU Mail"
+
+
+def test_no_network_for_the_google_refresh_is_a_provider_error(tmp_path, monkeypatch):
+    """google-auth raises its own TransportError, which is not a requests error."""
+    from google.auth.exceptions import TransportError
+    from google.oauth2.credentials import Credentials
+
+    def offline(self, request):
+        raise TransportError("WinError 10055")
+    monkeypatch.setattr(Credentials, "refresh", offline)
+    account = wh.GoogleAccount(str(tmp_path))
+    monkeypatch.setattr(account, "_info", lambda: {"refresh_token": "r", "client_id": "c", "client_secret": "s"})
+    with pytest.raises(ProviderError, match="Couldn't reach Google"):
+        account.credentials()

@@ -191,6 +191,7 @@ def test_stdio_handshake_both_eras_then_list_and_call(fake_script, mode, era, ve
         s = mc.make_server(stdio_cfg(fake_script, mode))
         try:
             await s.connect(10)
+            proc = s.proc
             assert (s.era, s.version) == (era, version)
             assert [t["name"] for t in s.tools] == ["read_file", "write_file", "list_items"]
             out = mc.format_result(await s.call_tool("read_file", {"path": "a.txt"}, 5))
@@ -201,6 +202,7 @@ def test_stdio_handshake_both_eras_then_list_and_call(fake_script, mode, era, ve
         finally:
             await s.close()
         assert s.proc is None
+        assert proc._transport.is_closing()     # nothing left to close after the loop is gone
     run(go())
 
 

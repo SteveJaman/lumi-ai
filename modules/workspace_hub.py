@@ -300,7 +300,7 @@ class GoogleAccount:
             self._creds = creds
 
     def credentials(self):
-        from google.auth.exceptions import RefreshError
+        from google.auth.exceptions import RefreshError, TransportError
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         with self._lock:
@@ -314,7 +314,7 @@ class GoogleAccount:
                 except RefreshError as e:
                     self.last_error = "Google sign-in expired. Reconnect it in Integrations."
                     raise NotConnected(self.last_error) from e
-                except requests.RequestException as e:
+                except (TransportError, requests.RequestException) as e:   # google-auth wraps the network error
                     raise ProviderError("Couldn't reach Google to refresh the sign-in.") from e
                 self._write(creds, info.get("email"), info.get("granted") or [])
             self._creds = creds

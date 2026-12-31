@@ -641,6 +641,9 @@ class StdioServer(MCPServer):
                 await asyncio.wait_for(proc.wait(), CLOSE_GRACE_S)
             except asyncio.TimeoutError:
                 await _kill_tree(proc)
+        transport = getattr(proc, "_transport", None)
+        if transport is not None:
+            transport.close()                    # now, or it complains once the loop is gone
         for t in self._tasks:
             t.cancel()
         self._tasks = []
