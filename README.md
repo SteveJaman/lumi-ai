@@ -37,6 +37,11 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
+## Coming next (not released yet)
+
+- **Speaker labels in live subtitles.** In a collab, each voice gets its own colour, a label you can rename and its own language.
+  It is still rough: two voices are often taken for one. It is on the `main` branch and not in a release yet.
+
 ## New in 1.12.2
 
 - **Future Sight** is now visual: card pictures, a step by step combo walkthrough and a counter library.
