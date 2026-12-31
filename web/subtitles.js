@@ -10,7 +10,9 @@ const CSS = `
 .subs { display:flex; flex-direction:column; justify-content:flex-end; gap:4px; box-sizing:border-box; padding:6px 16px 8px; text-align:center; color:#fff; background:rgba(7,9,13,var(--subs-dark, 1)); overflow:hidden; }
 .subs p { margin:0; font-size:calc(var(--subs-size, 18px) * .78); line-height:1.32; color:#c9ced8; overflow-wrap:anywhere; text-wrap:balance; }
 .subs .subs-now { font-size:var(--subs-size, 18px); font-weight:600; color:#fff; }
-.subs .subs-wait { color:#aab1bf; font-weight:500; } .subs .subs-unsure { font-style:italic; color:#d8c9a0; } .subs .subs-bad { color:#ffb1b1; }
+.subs .subs-who { font-weight:700; font-style:normal; }
+.sset-row input[type=text] { min-width:0; width:210px; min-height:36px; padding:0 10px; border:1px solid var(--border, #333); border-radius:9px; background:var(--bg-elev, #14171d); color:var(--text, #fff); font:inherit; font-size:13.5px; }
+.subs .subs-wait { color:#aab1bf;font-weight:500; } .subs .subs-unsure { font-style:italic; color:#d8c9a0; } .subs .subs-bad { color:#ffb1b1; }
 .subs[data-dark=soft], .subs[data-dark=light] { text-shadow:0 0 3px #000, 0 1px 2px #000; }
 .sset { position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(400px, calc(100vw - 16px)); max-height:min(640px, calc(100vh - 16px)); overflow-y:auto; padding:16px; border:1px solid var(--border, #333); border-radius:14px; background:var(--bg-elev, #14171d); color:var(--text, #fff); box-shadow:0 14px 40px rgba(0,0,0,.4); font-size:14px; }
 .sset h2 { margin:0; font-size:16px; font-weight:650; } .sset h3 { margin:0 0 8px; font-size:13.5px; font-weight:650; }
@@ -35,13 +37,13 @@ const MODES = [
   ['off', 'Off', 'Nothing is listened to.'],
 ];
 const SIZES = { s: 15, m: 18, l: 24, xl: 32 }, DARK = { solid: 1, soft: 0.75, light: 0.5 };
-const LOOK = 'lumi-subs-look';
+const LOOK = 'lumi-subs-look', VOICES = ['#8ecbff', '#ffc27a', '#9fe8a0', '#f5a8d8', '#d7c2ff', '#ffe678'];   // one colour a speaker
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } };
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 let api = null, socket = () => null, wired = null, on = false, busy = 0, note = '', turn = Promise.resolve(), asked = null, panel = null;
-let st = { state: 'off', error: '', pace: 'full', note: '', lang: '' }, lines = [], settings = null, names = {}, setup = null, programs = [], keptDays = 0;
+let st = { state: 'off', error: '', pace: 'full', note: '', lang: '', voices: {} },lines = [], settings = null, names = {}, setup = null, programs = [], keptDays = 0;
 let look = { size: 'm', dark: 'solid', place: 'below' };
 try { look = { ...look, ...JSON.parse(read(LOOK) || '{}') }; } catch { /* the usual look */ }
 const listeners = new Set();
@@ -50,7 +52,7 @@ const post = (body) => api('/api/translate', { method: 'POST', csrf: true, body 
 const langName = (code) => names[code] || (() => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch { return code; } })();
 
 function take(d) {
-  st = { ...st, ...Object.fromEntries(['state', 'error', 'pace', 'note', 'lang'].filter((k) => k in d).map((k) => [k, d[k]])) };
+  st = { ...st, ...Object.fromEntries(['state', 'error', 'pace', 'note', 'lang', 'voices'].filter((k) => k in d).map((k) => [k, d[k]])) };
   if (d.settings) settings = d.settings;
   if (d.languages) names = d.languages;
   if (d.setup) setup = d.setup;
@@ -85,6 +87,9 @@ function load(more = false) {
   return asked;
 }
 
+const voiceName = (n) => st.voices[n] || `Speaker ${n}`;
+/** Whose line it is, once there is more than one voice to tell apart. */
+const whose = (l) => (l.voice && Object.keys(st.voices).length > 1 ? l.voice : 0);
 /** What to write for one line in this mode: [main, under it]. */
 function words(l) {
   const mode = settings?.mode || 'bilingual';
@@ -151,11 +156,19 @@ export const subs = {
     host.dataset.dark = look.dark;
     host.style.setProperty('--subs-dark', DARK[look.dark]);
     const last = lines.slice(-2), out = [], had = host._subs ||= new Map();
-    const p = (key, text, cls) => { const n = had.get(key) || el('p'); if (n.textContent !== text) n.textContent = text; if (n.className !== cls) n.className = cls; had.set(key, n); out.push(n); };
+    const p = (key, text, cls, who = 0) => {
+      const n = had.get(key) || el('p'), name = who ? `${voiceName(who)}: ` : '', sig = `${who}\n${name}${text}`;
+      if (n._sig !== sig) {
+        n._sig = sig;
+        if (who) { const b = el('span', 'subs-who', name); b.style.color = VOICES[(who - 1) % VOICES.length]; n.replaceChildren(b, text); } else n.textContent = text;
+      }
+      if (n.className !== cls) n.className = cls;
+      had.set(key, n); out.push(n);
+    };
     last.forEach((l, i) => {
-      const now = i === last.length - 1, [main, under] = words(l), odd = l.unsure ? ' subs-unsure' : '';
-      if (main) p(`${l.id}a`, l.unsure ? `${main} (?)` : main, (now ? 'subs-now' : '') + odd);
-      if (under && (now || !main)) p(`${l.id}b`, under, main ? '' : 'subs-wait');
+      const now = i === last.length - 1, [main, under] = words(l), odd = l.unsure ? ' subs-unsure' : '', who = whose(l);
+      if (main) p(`${l.id}a`, l.unsure ? `${main} (?)` : main, (now ? 'subs-now' : '') + odd, who);
+      if (under && (now || !main)) p(`${l.id}b`, under, main ? '' : 'subs-wait', main ? 0 : who);
     });
     if (note) p('note', note, 'subs-bad');
     else if (on && st.state === 'loading') p('note', 'Loading the speech models…', '');
@@ -170,7 +183,7 @@ export const subs = {
     box.setAttribute('popover', 'auto');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Subtitle settings');
-    let bad = '';
+    let bad = '', listed = 0;
     const change = async (d) => {
       bad = '';
       try { take(await post({ action: 'settings', settings: d })); } catch (e) { bad = e.message; }
@@ -196,12 +209,14 @@ export const subs = {
     const part = (title, ...more) => { const s = el('section'); if (title) s.append(el('h3', '', title)); s.append(...more); return s; };
     const setLook = (d) => { look = { ...look, ...d }; write(LOOK, JSON.stringify(look)); tell(); fill(); };
     function getting() {
-      const j = setup.setup, gb = (n) => `${(n / 1e9).toFixed(1)} GB`;
+      const j = setup.setup, gb = (n) => (n < 1e8 ? `${Math.ceil(n / 1e6)} MB` : `${(n / 1e9).toFixed(1)} GB`);
+      const extra = setup.speech && setup.wide && setup.words && !setup.voices;      // only the voice model: subtitles work already
       if (j.state === 'running') { const bar = el('progress'); bar.max = Math.max(1, j.total); bar.value = j.done; bar.setAttribute('aria-label', 'Downloading'); return part('Setting up', bar, el('p', '', `${gb(j.done)} of ${gb(j.total)}. You can keep using Lumi.`)); }
-      const out = [el('p', '', `Lumi needs ${gb(setup.missing)} of speech and translation models, once. They run on this PC’s processor; nothing you watch leaves it.`)];
+      const out = [el('p', '', extra ? `To label who is speaking in a collab, Lumi needs a ${gb(setup.missing)} voice model, once. Voice prints stay in this PC’s memory and are never saved or sent.`
+        : `Lumi needs ${gb(setup.missing)} of speech and translation models, once. They run on this PC’s processor; nothing you watch leaves it.`)];
       if (j.state === 'error') out.push(el('p', 'sset-err', j.error));
       const b = button(`Download ${gb(setup.missing)}`, async () => { b.disabled = true; try { take(await post({ action: 'setup' })); bad = ''; } catch (e) { bad = e.message; } fill(); }, 'first');
-      return part('Set up subtitles', ...out, b);
+      return part(extra ? 'Tell speakers apart' : 'Set up subtitles', ...out, b);
     }
     function fill() {
       if (!panel) return;
@@ -217,6 +232,17 @@ export const subs = {
         modes.append(...MODES.map(([id, name, about]) => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'subs-mode'; i.checked = s.mode === id; i.dataset.k = id; i.addEventListener('change', () => change({ mode: id })); l.append(i, el('span', '', name), el('small', '', about)); return l; }));
         const know = el('div', 'sset-know');
         know.append(...all.map(([id, name]) => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = s.understand.includes(id); i.dataset.k = `know-${id}`; i.addEventListener('change', () => change({ understand: all.map(([x]) => x).filter((x) => (x === id ? i.checked : s.understand.includes(x))) })); l.append(i, name); return l; }));
+        const voices = Object.keys(st.voices);
+        listed = voices.length;
+        const speaker = (n) => {
+          const l = el('label', 'sset-row', `Speaker ${n}`), i = el('input');
+          i.type = 'text'; i.maxLength = 24; i.value = st.voices[n]; i.placeholder = 'Name'; i.dataset.k = `voice-${n}`;
+          l.style.color = VOICES[(n - 1) % VOICES.length];
+          i.addEventListener('change', async () => { bad = ''; try { take(await post({ action: 'rename', voice: Number(n), name: i.value })); } catch (e) { bad = e.message; } tell(); });
+          l.append(i);
+          return l;
+        };
+        if (voices.length > 1) out.push(part('Speakers', ...voices.map(speaker), el('p', '', 'Names last until the subtitles stop. Nothing about a voice is saved.')));
         out.push(part('', modes),
           part('Languages', ...pick('Translate into', all, s.to, (v) => change({ to: v })), ...pick('Spoken language', [['auto', 'Detect it'], ...all], s.spoken, (v) => change({ spoken: v }))),
           part('You understand', know),
@@ -234,7 +260,10 @@ export const subs = {
       box.scrollTop = y;
       if (at) [...box.querySelectorAll('[data-k]')].find((n) => n.dataset.k === at)?.focus({ preventScroll: true });
     }
-    const off = subs.on(() => { if (setup?.setup.state === 'running' || !settings) fill(); });
+    const off = subs.on(() => {          // a new voice joins the list, but not while you're typing a name
+      const joined = Object.keys(st.voices).length !== listed && !document.activeElement?.dataset.k?.startsWith('voice-');
+      if (setup?.setup.state === 'running' || !settings || joined) fill();
+    });
     box.addEventListener('toggle', (e) => { if (e.newState === 'closed') { off(); box.remove(); panel = null; anchor.setAttribute('aria-expanded', 'false'); anchor.focus({ preventScroll: true }); } });
     (document.fullscreenElement || anchor.closest('[role=dialog]') || document.body).append(box);
     fill();

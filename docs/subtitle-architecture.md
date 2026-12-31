@@ -12,11 +12,12 @@ this PC's sound, without Lumi's own process     modules/app_audio.py       Windo
   -> louder than silence?                        live_translate.Segmenter   costs nothing while it is quiet
   -> speech? (Silero VAD)                        in steps, so nothing is heard twice; music and noise stop here
   -> which language? (Whisper base)              at 2 s of speech, then ever less often; or at once when a phrase sounds odd
+  -> who? (CAM++)                                a voice print per phrase; cut where the voice changes
   -> words                                       one of two models, never both working on the same phrase
        SenseVoice      English Japanese Chinese Korean      hears the growing phrase again and again
        Nemotron 3.5    Vietnamese Spanish French German     a streaming model: every piece of sound once
   -> translation (Hy-MT3 1.8B in Ollama)          the earlier lines stay in its cache, so only the new one is read
-  -> the page                                    translate_line {id, lang, text, out, done, unsure}
+  -> the page                                    translate_line {id, voice, lang, text, out, done, unsure}
 ```
 
 A line has one `id` for its life. The page updates that line's own element, so nothing flickers and nothing appears twice.
@@ -31,6 +32,23 @@ A line has one `id` for its life. The page updates that line's own element, so n
 - The Vietnamese/Spanish/French/German model writes whatever it hears in the language it was told and gives nothing away.
   While it works, the language is asked about every six seconds or so.
 - A language that isn't in the list is named ("This sounds like Italian, which Lumi can't subtitle yet"), never guessed at.
+
+## Collabs: who is speaking
+
+CAM++ (`3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`, 28 MB, on the processor) makes a voice print of each
+phrase (`live_translate.Speakers`). Without that file, or if it won't load, subtitles work as they did before, unlabelled.
+
+- Voices are numbered as they are first heard (at least 1.5 s of speech, at most six). Labels show once there are two: a
+  colour and "Speaker 1", or a name you give in the settings. Names last until the subtitles stop.
+- Each voice keeps its own language and its own language checks, so a change of speaker changes language at once. A new
+  voice starts in the previous one's language until it has been asked about (1.8 s, 70% certainty). A fixed
+  **Spoken language** applies to everyone.
+- Without a pause: from 3 s into a phrase, its last 1.5 s are compared with what came before every half second. When they
+  are two people, the phrase is cut where the two sides differ most. A known voice also gets its language while it talks.
+- Two voices at once are not separated. A print that lies between voices marks the line unsure, teaches nothing and
+  switches no language.
+- Voice prints stay in memory. They are never written, sent or put in a transcript, and go when the subtitles stop.
+- The thresholds (same 0.5, new 0.35, change 0.3) have been tried only with made-up prints, not with recorded voices.
 
 ## Modes
 
@@ -85,7 +103,7 @@ They hear and don't see the video, and are told not to claim otherwise.
 
 ## Setting up
 
-**Set up subtitles** in the settings downloads up to 2.4 GB once, after you press Download: the speech models to
+**Set up subtitles** in the settings downloads up to 2.4 GB once, after you press Download: the speech and voice models to
 `~/.cache/lumi-subtitles` (fixed versions, checked against their SHA-256) and the translator into Ollama.
 
 `LUMI_TRANSLATE=0` and `LUMI_WATCH_TOGETHER=0` turn the parts off. `LUMI_SUBTITLE_MODELS` moves the folder,

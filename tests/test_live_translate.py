@@ -51,6 +51,7 @@ def tr(monkeypatch, tmp_path):
     monkeypatch.setattr(lt, "STATE", str(tmp_path / "subtitles.json"))
     monkeypatch.setattr(lt, "KEEP_DIR", str(tmp_path / "kept"))
     monkeypatch.setattr(lt, "playing", lambda s=None: False)
+    monkeypatch.setattr(lt.models, "HOME", str(tmp_path / "models"))      # no voice model unless a test gives one
     t = lt.Translator(emit=lambda e, p: t.sent.append((e, p)))
     t.sent = []
     t.set = lt._clean({"mode": "bilingual"})
@@ -409,6 +410,117 @@ def test_the_graphics_card_only_when_you_allow_it_and_never_in_a_game(tr, monkey
     assert tr.sharper(clip, "ja", "きょう") == "今日はいい天気ですね" and made == [1]
     monkeypatch.setattr(lt, "playing", lambda s=None: True)
     assert tr.sharper(clip, "ja", "きょう") == "きょう" and "sharp" not in tr._models
+
+
+# A made-up voice is a loudness here: A .9, B .8; both at once .72 (all above what counts as sure speech).
+A, B, BOTH = .9, .8, .72
+
+
+class _Voices:
+    def of(self, audio):
+        a = np.abs(audio)
+        a = a[a > .5]
+        if len(a) < lt.RATE // 2:
+            return None
+        both = np.mean(np.abs(a - BOTH) < .03)
+        v = np.array([np.mean(np.abs(a - A) < .03) + both, np.mean(np.abs(a - B) < .03) + both])
+        return v / np.linalg.norm(v)
+
+
+def _by_voice(audio):
+    a = np.abs(audio)
+    return "ko" if np.sum(np.abs(a - B) < .03) > np.sum(np.abs(a - A) < .03) else "ja"
+
+
+def _collab(tr, voices=True):
+    asked = []
+
+    class Light:
+        def hear(self, audio):
+            lang = _by_voice(audio)
+            return {"ja": "今日はいい天気", "ko": "오늘 날씨 좋다"}[lang], lang, "speech"
+
+    class Which:
+        def tell(self, audio):
+            return _by_voice(audio), 0.0 if asked else .99                # a test can make it know nothing more
+    if voices:
+        tr.voices = lambda: _Voices()
+    h, said = _hearing(tr, Light(), Which())
+    return h, said, asked
+
+
+def _turns(*levels, gap=1.0):
+    return np.concatenate([x for level in levels for x in (_tone(3, level), _tone(gap, 0))])
+
+
+def test_voices_are_numbered_and_an_unclear_one_is_not_learned_from():
+    s, a, b = lt.Speakers(), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
+    assert s.hear(a, 1.0) == (None, False) and not s.all                  # too short to number a voice
+    assert s.hear(a, 3)[0].n == 1 and s.hear(b, 3)[0].n == 2 and s.hear(a, .8) == (s.all[0], False)
+    before = s.all[0].total.copy()
+    who, unsure = s.hear((a + b) / np.sqrt(2), 3)                        # two at once
+    assert unsure and who in s.all and len(s.all) == 2 and s.match((a + b) / np.sqrt(2)) is None
+    assert s.hear(np.array([.4, 0, .9165]), 3)[1] and np.array_equal(before, s.all[0].total)      # half like one
+    crowd = lt.Speakers()
+    for voice in np.eye(10):
+        crowd.hear(voice, 3)
+    assert len(crowd.all) == lt.Speakers.MOST
+
+
+def test_each_speaker_keeps_a_language_and_it_switches_at_once(tr):
+    h, said, asked = _collab(tr)
+    _play(h, _turns(A, B))
+    assert tr.lang.now == "ko" and [s.lang.now for s in tr.speakers.all] == ["ja", "ko"]
+    asked.append("from here the language check is never sure")
+    _play(h, _turns(A))
+    assert tr.lang.now == "ja"                                           # known again: nothing to find out
+    _play(h, _turns(B))
+    assert [(r["voice"], r["lang"]) for r in tr.lines] == [(1, "ja"), (2, "ko"), (1, "ja"), (2, "ko")]
+    assert said.qsize() == 4 and not any(r["unsure"] for r in tr.lines)
+    assert [p["voices"] for e, p in tr.sent if e == "translate_state"][-1] == {"1": "", "2": ""}
+
+
+def test_a_phrase_is_cut_where_the_voice_changes_without_a_pause(tr):
+    h, said, _ = _collab(tr)
+    _play(h, np.concatenate([_tone(3, A), _tone(3, B), _tone(1, 0)]))
+    assert [(r["voice"], r["lang"]) for r in tr.lines] == [(1, "ja"), (2, "ko")] and said.qsize() == 2
+
+
+def test_two_at_once_is_marked_unsure(tr):
+    h, _, _ = _collab(tr)
+    _play(h, _turns(A, B))
+    _play(h, _turns(BOTH))
+    assert tr.lines[-1]["unsure"] and tr.lines[-1]["voice"] in (1, 2) and len(tr.speakers.all) == 2
+
+
+def test_without_the_voice_model_subtitles_work_as_before(tr):
+    assert tr.voices() is None and not lt.models.has("voices")
+    with pytest.raises(lt.models.NotSetUp):
+        lt.models.Voices()
+    h, said, _ = _collab(tr, voices=False)
+    _play(h, np.concatenate([_tone(3, A), _tone(3, B), _tone(1, 0)]))
+    assert said.qsize() == 1 and [r["voice"] for r in tr.lines] == [0] and not tr.speakers.all
+
+
+def test_a_voice_model_that_will_not_load_costs_no_line(tr, monkeypatch):
+    monkeypatch.setattr(lt.models, "has", lambda folder: True)
+    h, said, _ = _collab(tr, voices=False)
+    _play(h, _turns(A))                                                   # _model has no "voices" here: it raises
+    assert said.qsize() == 1 and tr.lines[-1]["voice"] == 0 and tr._no_voices
+
+
+def test_a_name_lasts_for_the_session_and_nothing_of_a_voice_is_saved(tr):
+    h, _, _ = _collab(tr)
+    tr.set = lt._clean({"mode": "bilingual", "keep": True})
+    _play(h, _turns(A, B))
+    tr.rename("2", "  Mika the very long made-up name\n")
+    assert tr.snapshot()["voices"] == {"1": "", "2": "Mika the very long made-"}
+    with pytest.raises(ValueError):
+        tr.rename(9, "x")
+    lt.save_settings({"mode": "auto"})
+    saved = "".join(open(os.path.join(d, f), encoding="utf-8").read() for d, _, files in os.walk(os.path.dirname(lt.STATE)) for f in files)
+    assert "Mika" not in saved and "total" not in saved
+    assert all(set(p) <= {"id", "voice", "lang", "text", "out", "to", "done", "ms", "unsure"} for e, p in tr.sent if e == "translate_line")
 
 
 def test_no_room_on_the_card_costs_no_line(tr, monkeypatch):

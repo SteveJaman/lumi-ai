@@ -7,6 +7,8 @@ Live subtitles for what plays on this PC (web/subtitles.js), all local and on th
               language needs several seconds of its own (Language), so one foreign word changes nothing.
     hear      a quick model for English, Japanese, Mandarin and Korean, a streaming one for Vietnamese, Spanish, French and
               German (modules/subtitle_models.py). Only the one in use is loaded; both write a line while it is being said.
+    voices    in a collab each voice is numbered and keeps its own language (Speakers); a phrase is cut where the voice changes.
+              Voice prints stay in memory, never saved or sent, and go when the subtitles stop.
     translate Hy-MT3 in Ollama, off the graphics card, with the last lines as context.
 
 Modes: auto (lines only while a language you don't understand is spoken; until then only the language check runs), always,
@@ -44,6 +46,8 @@ GROW_S = 0.6                    # a line is heard again after this much more spe
 IDLE_STOP_S = 20 * 60
 REST_S = 180                    # nobody spoke this long: the speech model leaves memory until someone does
 CLUE_S, LOOK_GAP_S, WIDE_LOOK_S = 2.5, 4.0, 6.0           # a phrase that sounds like another language: how long it must be, and how often to ask
+TURN_S, TURN_STEP_S, TURN_SIDE_S = 1.5, 0.5, 0.8      # a change of voice: how much is compared, how often, the least on a side
+TURN = 0.3                      # voice prints less alike than this are two people
 KEPT_S = 60                     # after a stop the models stay this long, for a quick restart
 MAX_WAITING = 3                 # further behind than this, the oldest line stays untranslated
 CONTEXT_LINES, CONTEXT_GAP_S = 6, 20       # full: the older half goes, so the rest stays what Ollama has already read
@@ -175,6 +179,51 @@ class Checks:
         self.need = min(self.need, self.SOON)
 
 
+class Speaker:
+    def __init__(self, n: int, total: np.ndarray):
+        self.n, self.total, self.name = n, total, ""
+        self.lang: Optional[Language] = None          # their own, once they've been heard
+        self.own = False                              # False: still the language of whoever spoke before
+        self.checks: Optional[Checks] = None
+
+
+class Speakers:
+    """Who is talking, by voice print (unit vectors). Numbered as they are first heard; in memory only."""
+    SAME, NEW, NEAR = 0.5, 0.35, 0.1            # surely them, surely somebody else, two voices too close to choose
+    MEET_S, MOST = 1.5, 6                       # speech needed to number a new voice; no more voices than this
+
+    def __init__(self):
+        self.all: List[Speaker] = []
+
+    def _closest(self, v: np.ndarray) -> List[tuple]:
+        return sorted(((float(np.dot(v, s.total)) / (float(np.linalg.norm(s.total)) or 1.0), s) for s in self.all), key=lambda x: -x[0])
+
+    def match(self, v: np.ndarray) -> Optional[Speaker]:
+        """The voice this surely is, learning nothing from it."""
+        near = self._closest(v)
+        if not near or near[0][0] < self.SAME or (len(near) > 1 and near[1][0] >= self.NEW and near[0][0] - near[1][0] < self.NEAR):
+            return None
+        return near[0][1]
+
+    def hear(self, v: np.ndarray, seconds: float) -> tuple:
+        """(speaker or None, unsure). Unsure, such as two people at once, is not learned from."""
+        near = self._closest(v)
+        best = near[0][0] if near else -1.0
+        sure = self.match(v)
+        if sure:
+            sure.total = sure.total + v * min(seconds, 5.0)
+            return sure, False
+        if best < self.NEW and seconds >= self.MEET_S and len(self.all) < self.MOST:
+            self.all.append(Speaker(len(self.all) + 1, v * min(seconds, 5.0)))
+            return self.all[-1], False
+        if not near or seconds < self.MEET_S:
+            return None, False
+        return near[0][1], True
+
+    def names(self) -> Dict[str, str]:
+        return {str(s.n): s.name for s in list(self.all)}
+
+
 class Segmenter:
     """Feed 16 kHz mono float32; returns finished phrases as (audio, how sure it was speech). `probs(audio)` gives one speech
     probability per WIN samples. `open()` is the phrase being said right now."""
@@ -196,8 +245,17 @@ class Segmenter:
             return None
         return self.buf[max(0, int(loud[0] - LEAD_S * RATE / WIN)) * WIN:len(self.p) * WIN]
 
+    def cut(self, samples: int) -> tuple:
+        """End the open phrase after `samples` of it, as (audio, how sure); the rest stays open."""
+        loud = np.flatnonzero(self.p >= SPEECH)
+        start = max(0, int(loud[0] - LEAD_S * RATE / WIN))
+        end = start + samples // WIN
+        clip, said = self.buf[start * WIN:end * WIN], self.p[start:end][self.p[start:end] >= SPEECH]
+        self._drop(end)
+        return clip, float(said.mean()) if len(said) else 0.0
+
     def feed(self, audio: np.ndarray) -> List[tuple]:
-        self.buf = np.concatenate([self.buf, audio.astype(np.float32)])
+        self.buf =np.concatenate([self.buf, audio.astype(np.float32)])
         n, had = len(self.buf) // WIN, len(self.p)
         if n > had:
             before = min(had, self.BEFORE)
@@ -273,6 +331,8 @@ class Translator:
         self.state, self.error = "off", ""      # off | loading | on | error
         self.pace, self.note = "full", ""       # full | light | behind; note: waiting | other
         self.lang = Language()
+        self.speakers = Speakers()              # this session's voices
+        self._no_voices = False
         self.lines: deque = deque(maxlen=40)
         self.set = settings()
         self.listeners: List[Callable[[dict], None]] = []        # finished lines, for something you switched on (Watch Together)
@@ -289,7 +349,7 @@ class Translator:
         return {"enabled": enabled(), **self._now(), "lines": list(self.lines), "settings": self.set, "languages": models.LANGUAGES, "kept": len(kept())}
 
     def _now(self) -> Dict[str, Any]:
-        return {"state": self.state, "error": self.error, "pace": self.pace, "note": self.note, "lang": self.lang.now}
+        return {"state": self.state, "error": self.error, "pace": self.pace, "note": self.note, "lang": self.lang.now, "voices": self.speakers.names()}
 
     def _tell(self) -> None:
         self.emit("translate_state", self._now())
@@ -345,9 +405,28 @@ class Translator:
         if self.state in ("loading", "on"):
             self._set("off")
 
+    def rename(self, voice: Any, name: Any) -> None:
+        """A name for a voice, for this session only; empty goes back to its number."""
+        who = next((s for s in list(self.speakers.all) if str(s.n) == str(voice)), None)
+        if who is None:
+            raise ValueError("That speaker is gone. Names last while the subtitles run.")
+        who.name = "".join(c for c in str(name or "") if c.isprintable()).strip()[:24]
+        self._tell()
+
+    def voices(self):
+        """The voice model, or None: then nobody is told apart and everything else is as before."""
+        if self._no_voices or not models.has("voices"):
+            return None
+        try:
+            return self._model("voices")
+        except Exception as e:
+            print(f"[subtitles] voices not told apart: {type(e).__name__}: {str(e)[:120]}")
+            self._no_voices = True
+            return None
+
     # ── the models in use ──
     def _model(self, name: str):
-        """light, wide or which: loaded when first needed. Light and wide are never both in memory."""
+        """light, wide, which or voices: loaded when first needed. Light and wide are never both in memory."""
         low = playing(self.signals)
         have = self._models.get(name)
         if have and have[1] == low:
@@ -355,7 +434,7 @@ class Translator:
         self._models.pop(name, None)
         if name in ("light", "wide"):
             self._models.pop("wide" if name == "light" else "light", None)
-        make = {"light": models.Light, "wide": models.Wide, "which": models.Which}[name]
+        make = {"light": models.Light, "wide": models.Wide, "which": models.Which, "voices": models.Voices}[name]
         got = make(threads=(1 if name != "wide" else 2) if low else (2 if name != "wide" else 3))
         self._models[name] = (got, low)
         return got
@@ -405,6 +484,7 @@ class Translator:
                 self._threads.append(t)
                 t.start()
             self._heard_at = time.time()
+            self.speakers, self._no_voices = Speakers(), False
             self._set("on")
             hearing = Hearing(self, Segmenter(vad), said)
             while not stop.is_set():
@@ -426,6 +506,9 @@ class Translator:
             self._set("error", str(e)[:240] if isinstance(e, models.NotSetUp) else f"{type(e).__name__}: {e}"[:240])
         finally:
             models.rest_words()
+            had, self.speakers = self.speakers.all, Speakers()      # the voice prints and names go with the session
+            if had:
+                self._tell()
             self._keep = threading.Timer(KEPT_S, self._rest)
             self._keep.daemon = True
             self._keep.start()
@@ -474,9 +557,9 @@ class Translator:
         return bool(getattr(self.signals, "AI_speaking", False))
 
     # ── lines ──
-    def new_row(self, lang: str, text: str) -> dict:
+    def new_row(self, lang: str, text: str, voice: int = 0) -> dict:
         self._n += 1
-        row = {"id": self._n, "lang": lang, "text": text, "out": "", "to": "", "done": False, "ms": None, "unsure": False}
+        row = {"id": self._n, "voice": voice, "lang": lang, "text": text,"out": "", "to": "", "done": False, "ms": None, "unsure": False}
         self.lines.append(row)
         self.emit("translate_line", dict(row))
         return row
@@ -575,10 +658,95 @@ class Hearing:
         self.tr, self.seg, self.said = tr, seg, said
         self.checks = Checks()
         self.looked, self.asking = 0.0, None
+        self.speaker: Optional[Speaker] = None          # whose language and checks are in use
+        self.said_by = (0, False)                       # the finished phrase: voice number, unsure
         self.next()
 
     def next(self) -> None:
         self.row, self.fed, self.at, self.cost, self.streaming = None, 0, 0, 0.0, False
+        self.guess, self.compared = 0, 0                # the growing phrase: voice number, how much of it was compared
+
+    # ── who ──
+    def _switch(self, who: Speaker) -> None:
+        """Their language and their checks, at once. (With a fixed spoken language there is nothing to switch.)"""
+        tr = self.tr
+        if tr.set["spoken"] != "auto":
+            return
+        if who.lang is None:                            # just met: the first voice owns what was found so far
+            first = len(tr.speakers.all) == 1
+            who.lang, who.own = (tr.lang, True) if first else (Language(tr.lang.now), False)
+            who.checks = self.checks if first else Checks()
+        if self.speaker is who and tr.lang is who.lang:
+            return
+        if self.speaker:
+            self.speaker.checks = self.checks
+        old = tr.lang.now
+        self.speaker, tr.lang, self.checks, self.asking = who, who.lang, who.checks, None
+        if old != who.lang.now:
+            self.streaming, self.fed = False, 0         # the streaming model was told the other language
+            tr._tell()
+
+    def _who(self, clip: np.ndarray) -> None:
+        self.said_by = (0, False)
+        m = self.tr.voices()
+        v = m.of(clip) if m else None
+        if v is None:
+            return
+        tr, seconds, had = self.tr, len(clip) / RATE, len(self.tr.speakers.all)
+        who, unsure = tr.speakers.hear(v, seconds)
+        if who is None:
+            return
+        self.said_by = (who.n, unsure)
+        if len(tr.speakers.all) != had:
+            tr._tell()
+        if unsure:
+            return
+        self._switch(who)
+        if tr.set["spoken"] == "auto" and not who.own and tr.lang.now and seconds >= Language.FIRST_S:
+            lang, sure = tr._model("which").tell(clip[:8 * RATE])
+            if sure >= Language.SURE:
+                who.own = True
+                if lang != who.lang.now:
+                    who.lang.now = lang
+                    self.streaming, self.fed = False, 0
+                    tr._tell()
+
+    def _turn(self, m, audio: np.ndarray) -> int:
+        """Where in the open phrase another voice took over, in samples; 0 when it didn't."""
+        wide, side, step = int(TURN_S * RATE), int(TURN_SIDE_S * RATE), int(0.2 * RATE)
+        if len(audio) < 2 * wide:
+            return 0
+
+        def alike(a, b) -> float:
+            x, y = m.of(a), m.of(b)
+            return 1.0 if x is None or y is None else float(np.dot(x, y))
+        if alike(audio[:-wide], audio[-wide:]) >= TURN:
+            return 0
+        at = range(max(side, len(audio) - 2 * wide), len(audio) - side + 1, step)
+        return min(at, key=lambda t: alike(audio[max(0, t - wide):t], audio[t:t + wide])) // WIN * WIN
+
+    def _voice(self, at: float, audio: np.ndarray) -> bool:
+        """While a phrase grows: cut it where the voice changes (True), or switch to a voice already known."""
+        tr = self.tr
+        if len(audio) - self.compared < TURN_STEP_S * RATE * (1 if tr.pace == "full" else 2) or len(audio) < TURN_S * RATE:
+            return False
+        m = tr.voices()
+        if not m:
+            return False
+        self.compared = len(audio)
+        turn = self._turn(m, audio)
+        if turn:
+            clip, sure = self.seg.cut(turn)
+            if self.fed > len(clip):                    # the streaming model already heard some of the next voice
+                self.streaming, self.fed = False, 0
+            self._phrase(at, clip, sure)
+            return True
+        v = m.of(audio) if len(tr.speakers.all) > 1 else None
+        who = tr.speakers.match(v) if v is not None else None
+        if who:
+            self.guess = who.n
+            self._switch(who)
+        return False
 
     # ── which language ──
     def _check(self) -> None:
@@ -660,19 +828,25 @@ class Hearing:
         self._answered()
         done = self.seg.feed(chunk)
         for clip, sure in done:
-            tr._heard_at = time.time()
-            self.checks.add(clip)
-            if not tr.lang.now:                              # nothing can be written before the first answer
-                self._check()
-            self._finish(at, clip, sure)
-            self._check()
+            self._phrase(at, clip, sure)
         if not done:
             self._grow(at)
             self.quiet()
 
+    def _phrase(self, at: float, clip: np.ndarray, sure: float) -> None:
+        tr = self.tr
+        tr._heard_at = time.time()
+        self._who(clip)
+        if not self.said_by[1]:                          # two voices at once prove nothing about a language
+            self.checks.add(clip)
+        if not tr.lang.now:                              # nothing can be written before the first answer
+            self._check()
+        self._finish(at, clip, sure)
+        self._check()
+
     def _grow(self, at: float) -> None:
         audio, tr = self.seg.open(), self.tr
-        if audio is None:
+        if audio is None or self._voice(at, audio):
             return
         if not tr.lang.now and len(audio) >= Checks.FIRST * RATE and self.checks.need <= Checks.FIRST:   # the very first words
             self.checks.add(audio)
@@ -700,7 +874,7 @@ class Hearing:
         if is_ghost(text, lang) or (self.row and self.row["text"] == text):
             return
         if self.row is None:
-            self.row = tr.new_row(lang, text)
+            self.row = tr.new_row(lang, text, self.guess)
             tr.took.append(("first", int((time.time() - at + len(audio) / RATE - LEAD_S) * 1000)))
         else:
             self.row.update(text=text, lang=lang)
@@ -750,7 +924,8 @@ class Hearing:
         if row is None:
             row = tr.new_row(lang, text)
         text = tr.sharper(clip, lang, text)
-        row.update(text=text, lang=lang, unsure=sure < 0.7 or event not in ("speech", ""))
+        voice, doubt = self.said_by
+        row.update(voice=voice, text=text, lang=lang, unsure=doubt or sure < 0.7 or event not in ("speech", ""))
         ended = at - PAUSE_S
         if tr.wants(lang):
             tr.emit("translate_line", dict(row))
@@ -800,7 +975,8 @@ def register(router, server) -> None:
         action = body.get("action")
         told = lambda: tr.emit("translate_setup", dict(models._job))
         do = {"start": tr.start, "stop": tr.stop, "settings": lambda: tr.change(body.get("settings") if isinstance(body.get("settings"), dict) else {}),
-              "setup": lambda: models.set_up(told), "forget": forget_kept}.get(action)
+              "setup": lambda: models.set_up(told), "forget": forget_kept,
+              "rename": lambda: tr.rename(body.get("voice"), body.get("name"))}.get(action)
         if do is None:
             return _json_error(400, "Unknown action.")
         try:

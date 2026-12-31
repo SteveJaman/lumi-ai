@@ -5,6 +5,7 @@ The speech and translation models behind live subtitles (modules/live_translate.
     wide     Nemotron 3.5 streaming, 682 MB: Vietnamese, Spanish, French, German. Loaded only while one is spoken.
     which    Whisper base, 145 MB, shared with voice input: tells which language it is, once in a while.
     words    Hy-MT3 1.8B, 1.3 GB, in Ollama, off the graphics card: translates.
+    voices   CAM++, 28 MB: a voice print per phrase, to tell speakers apart. Without it subtitles work, unlabelled.
 
 Nothing is fetched until you press Set up. Every file is pinned to one revision and checked against its SHA-256.
 docs/subtitle-model-comparison.md says what else was measured and why it lost.
@@ -24,6 +25,8 @@ HF = "https://huggingface.co"
 OLLAMA = "http://127.0.0.1:11434"
 _SENSE = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07"
 _NEMO = "csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/ab43d895f5985b1bbab8b6eac8607fcdc05343f3"
+_VOICES = "csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98"
+_CAMPP = "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
 # folder, file, where from, bytes, sha256
 FILES = [
     ("light", "model.int8.onnx", _SENSE, 239233841, "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"),
@@ -32,6 +35,7 @@ FILES = [
     ("wide", "decoder.int8.onnx", _NEMO, 14978075, "19f9c98fc6d0a2c33a65a43b36fdb2e914c26c0aa9764be3aebc502a1e982fb0"),
     ("wide", "joiner.int8.onnx", _NEMO, 9504438, "4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce"),
     ("wide", "tokens.txt", _NEMO, 131440, "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a"),
+    ("voices", _CAMPP, _VOICES, 28281165, "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"),
 ]
 WORDS, WORDS_FROM = "lumi-subtitles", "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M"
 # Ollama's own guess at this model's chat format is broken (it answers nonsense), so it is written out here.
@@ -98,7 +102,7 @@ def missing(words: bool = True) -> int:
 
 
 def status() -> Dict[str, Any]:
-    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "words": has_words(), "sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
+    return {"library": has_library(), "speech": has("light"), "wide": has("wide"), "voices": has("voices"), "words": has_words(),"sharp": has_sharp(), "missing": missing(), "setup": dict(_job)}
 
 
 def _fetch(folder: str, name: str, base: str, size: int, sha: str, more: Callable[[int], None]) -> None:
@@ -233,7 +237,28 @@ class Wide:
         return re.sub(r"<[^>]{2,8}>", "", self._r.get_result(self._s)).strip()
 
 
-SHARP, SHARP_GB = "mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.7
+class Voices:
+    """A voice print: `of(audio)` -> a unit vector, close for the same voice, or None when there is too little to go on."""
+
+    def __init__(self, threads: int = 1):
+        if not has("voices"):
+            raise NotSetUp("The voice model isn't here yet.")
+        import sherpa_onnx
+        self._x = sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(
+            model=_path("voices", _CAMPP), num_threads=threads, provider="cpu"))
+
+    def of(self, audio: np.ndarray) -> Optional[np.ndarray]:
+        s = self._x.create_stream()
+        s.accept_waveform(RATE, audio)
+        s.input_finished()
+        if not self._x.is_ready(s):
+            return None
+        v = np.asarray(self._x.compute(s), dtype=np.float32)
+        size = float(np.linalg.norm(v))
+        return v / size if size > 0 else None
+
+
+SHARP, SHARP_GB ="mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.7
 
 
 def has_sharp() -> bool:
