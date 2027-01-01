@@ -111,6 +111,7 @@ html, body { pointer-events: none; }
 .app.on { display: flex; animation: app-in .22s cubic-bezier(.16, 1, .3, 1) backwards; }
 @keyframes app-in { from { opacity: 0; transform: translateY(6px); } }
 #app-home { overflow-y: auto; }
+#app-home > * { flex: none; }                       /* scroll, never squash a section */
 
 /* Now: time, day and weather */
 .now { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; border-color: color-mix(in srgb, var(--pink) 30%, var(--line)); }
@@ -499,15 +500,15 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 .lumi-pl-in-hist time { color: #5c6c96; font: 10px ui-monospace, Consolas, monospace; margin-right: 6px; }
 .lumi-pl-in-hist b { color: #e7eeff; font-weight: 600; margin-right: 4px; }
 
-/* ── Hub: launcher grid, quick note, today's checklist ───────────
+/* ── Home: "Open in Lumi", quick note, checklist, shortcuts ──────
    Glass tiles tinted from the theme's own palette (--teal, --ice, --pink,
-   --violet, --amber), so every theme restyles the Hub with no extra rules. */
+   --violet, --amber), so every theme restyles them with no extra rules. */
 .island.open.tall { height: 640px; }
-#app-hub { overflow-y: auto; gap: 12px; padding-top: 14px; }
+.open-lumi { display: flex; flex-wrap: wrap; gap: 6px; }
+.open-lumi .fbtn { flex: 1 0 auto; }
 
-.hub-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.hub-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-top: 8px; }
 .hub-hello { font: 700 20px/1.1 var(--display); letter-spacing: 0.03em; background: linear-gradient(90deg, var(--text), var(--ice)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hub-sub { margin-top: 4px; color: var(--dim); font: 11px var(--mono); letter-spacing: 0.04em; }
 .hub-link { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--dim); cursor: pointer; font: 700 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
 .hub-link:hover, .hub-link[aria-pressed="true"] { color: var(--teal); border-color: var(--teal); }
 
@@ -560,7 +561,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 }
 @keyframes hub-wiggle { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
 
-.hub-add { margin: 0; }
+.hub-add { margin: 12px 0 0; }
 .hub-add[hidden] { display: none; }
 .hub-add-row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
 .hub-add input, .hub-check-add input {
@@ -594,7 +595,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 .hub-note-send:hover { filter: brightness(1.1); }
 .hub-note-send:active { transform: scale(0.94); }
 .hub-note-send:disabled { opacity: 0.4; cursor: default; }
-.hub-note-hint { margin: -6px 0 0 14px; color: var(--mute); font-size: 11px; }
+.hub-note-hint { margin: 6px 0 0 14px; color: var(--mute); font-size: 11px; }
 .hub-note-hint b { color: var(--dim); font: 600 11px var(--mono); }
 
 .hub-checks { margin: 0; border-radius: 14px; }
@@ -778,7 +779,6 @@ html:root .name {
 html:root .status { font: 500 12px/1.3 var(--ui); letter-spacing: 0; }
 
 /* Icon-only tabs: the selected one is a filled pill; names stay in the tooltips. */
-html:root .open .tab[aria-selected="true"] span { display: none; }
 html:root .tab { width: 31px; padding: 0; justify-content: center; border-radius: 10px; }
 html:root .tab[aria-selected="true"] {
   color: var(--ink);
@@ -1077,13 +1077,10 @@ html:root:root {
   & .count { color: var(--teal); }
   & .note { margin: var(--sp-1) var(--sp-1) 0; }
 
-  /* Home: the hour and what's next lead; switches and settings go last. */
+  /* Home: sections show in the page's own order (index.html). */
   & #app-home { gap: 0; }
-  & #app-home .now { order: -3; background: transparent; padding: var(--sp-2) var(--sp-1) var(--sp-3); }
-  & #app-home .next { order: -2; background: linear-gradient(100deg, color-mix(in srgb, var(--teal) 9%, transparent), var(--tone-1) 70%); }
-  & #app-home .brief-card { order: -1; }
-  & #app-home .brain-card { order: 1; }
-  & #app-home #home-note { order: 2; }
+  & #app-home .now { background: transparent; padding: var(--sp-2) var(--sp-1) var(--sp-3); }
+  & #app-home .next { background: linear-gradient(100deg, color-mix(in srgb, var(--teal) 9%, transparent), var(--tone-1) 70%); }
   & .clock { font: 300 44px/1 var(--display); letter-spacing: -0.02em; text-shadow: 0 0 28px color-mix(in srgb, var(--teal) 22%, transparent); font-variant-numeric: tabular-nums; }
   & .clock .ap { margin-left: 6px; font: 500 14px/1 var(--ui); letter-spacing: 0; color: var(--teal); }
   & .date { margin-top: var(--sp-2); font: 400 13px var(--ui); color: var(--dim); }
@@ -1353,12 +1350,8 @@ html .island .more-menu .gear::before { content: ""; position: absolute; left: 6
 /* pages: sections on one surface, a hairline between them */
 html .island.open #app-home { padding: 6px 18px 16px; }
 html .island.open #app-home > .card { margin: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-html .island.open #app-home > .now { order: -5; border-top: 0; }
-html .island.open #app-home > .next { order: -4; }
-html .island.open #app-home > #today-card { order: -3; }
-html .island.open #app-home > .feed { order: -6; margin: 6px 0; }
-html .island.open #app-home > .brief-card { order: -1; }
-html .island.open #app-home > .brain-hint { order: 9; }
+html .island.open #app-home > .now { border-top: 0; }
+html .island.open #app-home > .feed { margin: 6px 0; }
 html .island.open #app-home .clock { font: 500 38px/1 var(--display); letter-spacing: -.01em; }
 html .island.open #app-home :is(.next-title) { font-size: 16px; font-weight: 600; }
 /* no brief yet: one line, not a box */

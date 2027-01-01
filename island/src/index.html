@@ -25,11 +25,11 @@
         <span id="focus-chip" class="focus-chip" hidden></span>
       </div>
       <nav class="tabs" role="tablist" aria-label="Lumi apps">
-        <button class="tab" data-app="chat" role="tab" aria-label="Chat" title="Chat" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span>
-        </button>
         <button class="tab" data-app="home" role="tab" aria-label="Home" title="Home" aria-selected="true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span>
+        </button>
+        <button class="tab" data-app="chat" role="tab" aria-label="Chat" title="Chat" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span>
         </button>
         <button class="tab" data-app="tasks" role="tab" aria-label="Tasks" title="Background tasks" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9l2 2 4-4M8 15h8"/></svg><span>Tasks</span>
@@ -52,9 +52,6 @@
     <!-- More: the pages you open now and then, and Settings -->
     <div id="more-menu" class="more-menu" hidden>
       <div role="tablist" aria-label="More pages" aria-orientation="vertical">
-        <button class="tab" data-app="hub" role="tab" aria-label="Hub" title="Hub" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Hub</span>
-        </button>
         <button class="tab" data-app="duel" role="tab" aria-label="Master Duel" title="Master Duel · Future Sight" aria-selected="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 7l4 5-4 5-4-5z"/></svg><span>Duel</span>
         </button>
@@ -78,6 +75,85 @@
       <!-- Home -->
       <section id="app-home" class="app" aria-label="Home">
         <div id="feed" class="feed" hidden><div class="feed-text"></div><div class="feed-bar"><i></i></div></div>
+        <div class="hub-head"><div id="hub-hello" class="hub-hello">Hello</div></div>
+        <div class="card now">
+          <div class="now-time">
+            <div class="clock"><span id="clock-t">--:--</span><span id="clock-ap" class="ap"></span></div>
+            <div id="date" class="date"></div>
+          </div>
+          <div class="wx">
+            <div id="wx-icon" class="wx-icon" aria-hidden="true"></div>
+            <div class="wx-main">
+              <div id="wx-temp" class="wx-temp">--</div>
+              <div id="wx-text" class="wx-text"></div>
+            </div>
+          </div>
+          <div id="wx-sub" class="wx-sub"></div>
+        </div>
+        <!-- Lumi's web app, opened in your browser (only on her PC) -->
+        <div class="card">
+          <div class="label">Open in Lumi</div>
+          <div class="open-lumi">
+            <button class="fbtn" type="button" data-web="chat">Chat</button>
+            <button class="fbtn" type="button" data-web="dashboard">Home</button>
+            <button class="fbtn" type="button" data-web="workspace">Calendar</button>
+            <button class="fbtn" type="button" data-web="tasks">Tasks</button>
+            <button class="fbtn" type="button" data-web="integrations">Connections</button>
+          </div>
+        </div>
+        <div class="card next">
+          <div class="label">Next up</div>
+          <div id="next-title" class="next-title">Nothing scheduled</div>
+          <div id="next-sub" class="sub"></div>
+        </div>
+
+        <!-- Quick note, today's events and checklist, then your shortcuts -->
+        <div class="card">
+          <div class="label">Quick note</div>
+          <form id="hub-note" class="hub-note" autocomplete="off">
+            <span id="hub-note-kind" class="hub-kind" data-kind="idea">Idea</span>
+            <input id="hub-note-input" maxlength="1000" placeholder="An idea, homework, or a grocery item…" aria-label="Quick note for Lumi" spellcheck="true">
+            <button id="hub-note-send" class="hub-note-send" type="submit" aria-label="Save to Lumi's memory">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          <p class="hub-note-hint">Enter saves it to Lumi's memory. Start with <b>hw:</b>, <b>buy:</b> or <b>idea:</b> to pick the list.</p>
+        </div>
+        <div class="card" id="today-card">
+          <div class="label">Today</div>
+          <ul id="today" class="today"></ul>
+        </div>
+        <div class="card hub-checks">
+          <div class="hub-checks-head">
+            <span class="label">Checklist</span>
+            <span id="hub-progress" class="hub-progress" aria-live="polite">0/0</span>
+          </div>
+          <div class="hub-meter" aria-hidden="true"><i id="hub-meter"></i></div>
+          <ul id="hub-list" class="hub-list" aria-label="Daily checklist"></ul>
+          <form id="hub-check-add" class="hub-check-add" autocomplete="off">
+            <input id="hub-check-input" maxlength="80" placeholder="Add to today's list…" aria-label="New checklist item">
+          </form>
+        </div>
+        <div class="card">
+          <div class="hub-checks-head">
+            <span class="label">Shortcuts</span>
+            <button id="hub-edit" class="hub-link" type="button" aria-pressed="false">Edit</button>
+          </div>
+          <ul id="hub-grid" class="hub-grid" aria-label="Shortcuts"></ul>
+          <form id="hub-add" class="hub-add" autocomplete="off" hidden>
+            <div class="label">New shortcut</div>
+            <div class="hub-add-row">
+              <input id="hub-add-title" maxlength="40" placeholder="Name" aria-label="Shortcut name" spellcheck="false">
+              <input id="hub-add-url" maxlength="2048" placeholder="https://…" aria-label="Shortcut link" spellcheck="false" inputmode="url">
+            </div>
+            <div id="hub-add-msg" class="hub-msg" role="status"></div>
+            <div class="hub-add-actions">
+              <button id="hub-add-cancel" class="fbtn" type="button">Cancel</button>
+              <button id="hub-add-save" class="fbtn hub-primary" type="submit">Add</button>
+            </div>
+          </form>
+        </div>
+
         <!-- The daily brief (modules/daily_brief.py): morning, evening, welcome back -->
         <div class="card brief-card" id="brief-card">
           <div class="brief-head">
@@ -113,29 +189,6 @@
           </div>
           <div id="focus-today" class="sub">0 blocks today.</div>
           <p id="focus-result" class="focus-result" role="status" hidden></p>
-        </div>
-        <div class="card now">
-          <div class="now-time">
-            <div class="clock"><span id="clock-t">--:--</span><span id="clock-ap" class="ap"></span></div>
-            <div id="date" class="date"></div>
-          </div>
-          <div class="wx">
-            <div id="wx-icon" class="wx-icon" aria-hidden="true"></div>
-            <div class="wx-main">
-              <div id="wx-temp" class="wx-temp">--</div>
-              <div id="wx-text" class="wx-text"></div>
-            </div>
-          </div>
-          <div id="wx-sub" class="wx-sub"></div>
-        </div>
-        <div class="card next">
-          <div class="label">Next up</div>
-          <div id="next-title" class="next-title">Nothing scheduled</div>
-          <div id="next-sub" class="sub"></div>
-        </div>
-        <div class="card" id="today-card">
-          <div class="label">Today</div>
-          <ul id="today" class="today"></ul>
         </div>
         <div class="card">
           <div class="label">Unread <span id="unread-count" class="count"></span></div>
@@ -197,53 +250,6 @@
         <div class="md-actions">
           <button id="md-guide" type="button" class="fbtn" disabled>Original source ↗</button>
           <button id="md-web" type="button" class="fbtn">Open full page ↗</button>
-        </div>
-      </section>
-
-      <!-- Hub: shortcuts that open in your browser, a quick-note box, today's checklist -->
-      <section id="app-hub" class="app hub" aria-label="Hub">
-        <div class="hub-head">
-          <div>
-            <div id="hub-hello" class="hub-hello">Hello</div>
-            <div id="hub-sub" class="hub-sub"></div>
-          </div>
-          <button id="hub-edit" class="hub-link" type="button" aria-pressed="false">Edit</button>
-        </div>
-
-        <ul id="hub-grid" class="hub-grid" aria-label="Shortcuts"></ul>
-
-        <form id="hub-add" class="hub-add card" autocomplete="off" hidden>
-          <div class="label">New shortcut</div>
-          <div class="hub-add-row">
-            <input id="hub-add-title" maxlength="40" placeholder="Name" aria-label="Shortcut name" spellcheck="false">
-            <input id="hub-add-url" maxlength="2048" placeholder="https://…" aria-label="Shortcut link" spellcheck="false" inputmode="url">
-          </div>
-          <div id="hub-add-msg" class="hub-msg" role="status"></div>
-          <div class="hub-add-actions">
-            <button id="hub-add-cancel" class="fbtn" type="button">Cancel</button>
-            <button id="hub-add-save" class="fbtn hub-primary" type="submit">Add</button>
-          </div>
-        </form>
-
-        <form id="hub-note" class="hub-note" autocomplete="off">
-          <span id="hub-note-kind" class="hub-kind" data-kind="idea">Idea</span>
-          <input id="hub-note-input" maxlength="1000" placeholder="An idea, homework, or a grocery item…" aria-label="Quick note for Lumi" spellcheck="true">
-          <button id="hub-note-send" class="hub-note-send" type="submit" aria-label="Save to Lumi's memory">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
-        </form>
-        <p class="hub-note-hint">Enter saves it to Lumi's memory. Start with <b>hw:</b>, <b>buy:</b> or <b>idea:</b> to pick the list.</p>
-
-        <div class="card hub-checks">
-          <div class="hub-checks-head">
-            <span class="label">Today</span>
-            <span id="hub-progress" class="hub-progress" aria-live="polite">0/0</span>
-          </div>
-          <div class="hub-meter" aria-hidden="true"><i id="hub-meter"></i></div>
-          <ul id="hub-list" class="hub-list" aria-label="Daily checklist"></ul>
-          <form id="hub-check-add" class="hub-check-add" autocomplete="off">
-            <input id="hub-check-input" maxlength="80" placeholder="Add to today's list…" aria-label="New checklist item">
-          </form>
         </div>
       </section>
 

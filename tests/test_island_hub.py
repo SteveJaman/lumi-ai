@@ -1,6 +1,6 @@
 """Lumi Island Hub: the shortcuts store (modules/shortcuts_manager.py), its
 /api/shortcuts routes, the island bridge's shortcut and quick_note messages,
-and the island files wiring the Hub tab and the Rust URL opener together."""
+and the island files wiring Home and the Rust URL opener together."""
 
 import asyncio
 import json
@@ -211,9 +211,9 @@ def read(*parts):
 def test_island_has_four_tabs_more_and_the_same_chats_as_the_web_app():
     html, js = read("island", "src", "index.html"), read("island", "src", "island.js")
     nav = html[html.index('<nav class="tabs"'):html.index("</nav>")]
-    assert [t for t in ("chat", "home", "tasks", "media") if f'data-app="{t}"' in nav] == ["chat", "home", "tasks", "media"]
+    assert re.findall(r'data-app="(\w+)"', nav) == ["home", "chat", "tasks", "media"]      # Home is leftmost
     more = html[html.index('id="more-menu"'):html.index('<main class="apps">')]
-    for t in ("hub", "calendar", "pipeline", "claude"):
+    for t in ("duel", "calendar", "pipeline", "claude"):
         assert f'data-app="{t}"' in more and f'data-app="{t}"' not in nav
     assert 'id="gear"' in more                                          # Settings, with her switches in it
     settings = html[html.index('id="settings"'):]
@@ -223,12 +223,24 @@ def test_island_has_four_tabs_more_and_the_same_chats_as_the_web_app():
     assert "channel_switch" not in js
 
 
-def test_island_wires_the_hub_and_the_url_opener():
+def test_island_wires_home_and_the_url_opener():
     html = read("island", "src", "index.html")
     js = read("island", "src", "island.js")
     rs = read("island", "src-tauri", "src", "main.rs")
-    for tab in ("home", "hub", "chat", "calendar", "pipeline"):
+    for tab in ("home", "chat", "calendar", "pipeline"):
         assert f'data-app="{tab}"' in html and f'id="app-{tab}"' in html
+    assert 'data-app="hub"' not in html and 'id="app-hub"' not in html      # the Hub lives in Home
+    home = html[html.index('id="app-home"'):html.index('id="app-duel"')]
+    for ident in ("hub-grid", "hub-add", "hub-edit", "hub-note", "hub-list", "hub-check-add"):
+        assert f'id="{ident}"' in home
+    assert re.findall(r'data-web="(\w+)"', home) == ["chat", "dashboard", "workspace", "tasks", "integrations"]
+    web = read("web", "app.js")
+    for page in re.findall(r'data-web="(\w+)"', home):
+        assert f"id: '{page}'" in web                                      # a page the web app has
+    assert "openLink(`http://127.0.0.1:5000/#/${b.dataset.web}`)" in js
+    # A picked page keeps its name in the More menu: nothing hides a selected tab's label.
+    css = read("island", "src", "island.css")
+    assert not re.search(r'\.tab\[aria-selected="true"\] span \{ display: none', css)
     assert "invoke('open_external_url', { url })" in js
     for msg in ("get_shortcuts", "shortcut_add", "shortcut_delete", "quick_note", "shortcuts_update"):
         assert f"'{msg}'" in js

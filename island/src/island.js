@@ -16,7 +16,7 @@
   const SIZES = { hidden: [200, 8], peek: [330, 58], open: [480, 590], approval: [440, 310],
                   capture: [440, 96], flash: [330, 46],     // Quick Capture bar; a notice line
                   karaoke: [440, 104] };                    // lyrics while she sings (modules/karaoke.py)
-  const HUB_OPEN_H = 640;          // the Hub grows the open island a little (Rust fit allows up to 700)
+  const HOME_OPEN_H = 640;         // Home grows the open island a little (Rust fit allows up to 700)
   // The window keeps one width (the widest state) and only its height changes.
   // Tauri resizes and then re-centres a window in two separate steps; with the
   // width changing too, the island (centred in the window) jumped sideways for a
@@ -75,7 +75,7 @@
 
   // ── State ──────────────────────────────────────────────────────
   let state = 'hidden';            // hidden | peek | open | approval
-  let app = 'home';                // home | hub | media | chat | calendar | pipeline
+  let app = 'home';                // home | media | chat | calendar | pipeline
   let hovering = false;
   let beforeApproval = 'hidden';
   let leaveTimer = null, blurTimer = null;
@@ -105,8 +105,8 @@
 
   const effStatus = () => (conn !== 'online' ? conn : (gaming && lumiState === 'idle' ? 'gaming' : lumiState));
 
-  const heightOf = (st, a = app) => (st === 'open' && a === 'hub' ? HUB_OPEN_H : SIZES[st][1]);
-  const islandClass = (st) => `island ${st}${app === 'hub' ? ' tall' : ''}${island.classList.contains('danger') ? ' danger' : ''}`;
+  const heightOf = (st, a = app) => (st === 'open' && a === 'home' ? HOME_OPEN_H : SIZES[st][1]);
+  const islandClass = (st) => `island ${st}${app === 'home' ? ' tall' : ''}${island.classList.contains('danger') ? ' danger' : ''}`;
 
   // Voice presence: the desktop pet reacts to voice_state (pet.js "pet-voice"). While a
   // session is live and the island is minimized she is shown even if Floating Lumi is
@@ -561,7 +561,7 @@
     const before = heightOf(state);
     app = name;
     const after = heightOf(state);
-    if (after !== before) {                       // the Hub is a little taller than the other apps
+    if (after !== before) {                       // Home is a little taller than the other apps
       if (after > before) fit(WIN_W, after);
       else setTimeout(() => { if (heightOf(state) === after) fit(WIN_W, after); }, MORPH_MS);
     }
@@ -574,11 +574,10 @@
     $('more').classList.toggle('on', !!extra);
     document.querySelectorAll('.app').forEach((s) => s.classList.toggle('on', s.id === `app-${name}`));
     syncClock();
-    if (name === 'home') loadHome();
+    if (name === 'home') { loadHome(); renderHub(); loadShortcuts(); }
     if (name === 'chat') { scrollMsgs(true); if (state === 'open') focusComposer(); }
     if (name === 'calendar') loadCalendar();
     if (name === 'pipeline') renderPipeline();
-    if (name === 'hub') { renderHub(); loadShortcuts(); }
     if (name === 'media') mediaOpen(); else mediaClose();
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }
     if (name === 'tasks') tasksOpen(); else tasksClose();
@@ -2894,7 +2893,7 @@
   pruneFocusDays();
   renderFocus();
 
-  // ── Hub: shortcuts, quick notes, today's checklist ─────────────
+  // ── Home: shortcuts, quick notes, today's checklist ────────────
   // Shortcuts live on Lumi's PC (modules/shortcuts_manager.py, data/shortcuts.json)
   // and are cached here so the grid still works while Lumi is offline. A tile
   // opens in the default browser through Rust (open_external_url), never in the
@@ -3149,11 +3148,14 @@
   }
   function renderHub() {
     $('hub-hello').textContent = greeting();
-    $('hub-sub').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     renderGrid();
     renderChecks();
   }
 
+  // "Open in Lumi": the web app's main pages, on her PC only (like Master Duel's full page).
+  document.querySelectorAll('[data-web]').forEach((b) => b.addEventListener('click', () => (remote
+    ? notice('Lumi’s web app only opens on her PC', 'warn')
+    : openLink(`http://127.0.0.1:5000/#/${b.dataset.web}`))));
   $('hub-edit').addEventListener('click', () => setEditing(!hubEditing));
   $('hub-add').addEventListener('submit', (e) => { e.preventDefault(); saveShortcut(); });
   $('hub-add-cancel').addEventListener('click', closeAddForm);
