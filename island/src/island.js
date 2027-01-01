@@ -895,7 +895,10 @@
     todayList.replaceChildren();
     $('today-card').hidden = !(s && s.connected && s.connected.google);
     if (home.today) {
-      const left = home.today.filter((e) => evBounds(e)[1] > new Date() || e.all_day);
+      // the event already shown as "Next up" isn't listed a second time
+      const up = s && s.connected && s.connected.google ? s.next_event : null;
+      const isUp = (e) => up && e.title === up.title && Date.parse(e.start) === Date.parse(up.start);
+      const left = home.today.filter((e) => (evBounds(e)[1] > new Date() || e.all_day) && !isUp(e));
       if (!left.length) todayList.append(li('empty', 'Nothing else today.'));
       for (const e of left.slice(0, 5)) {
         const [st, en] = evBounds(e);
