@@ -926,7 +926,7 @@
       $('next-title').textContent = 'Nothing scheduled';
       $('next-sub').textContent = 'Your calendar is clear.';
     }
-    $('unread-count').textContent = s.unread_count ? String(s.unread_count) : '';
+    $('unread-count').textContent = String(s.unread_count || 0);     // the list is folded: say how many
     if (!s.unread.length) ul.append(li('empty', 'Inbox zero.'));
     for (const m of s.unread.slice(0, MAX_UNREAD_SHOWN)) {
       const item = document.createElement('li');
@@ -1304,6 +1304,7 @@
     const read = !!(b && b.dismissed);
     card.classList.toggle('read', read);
     card.classList.toggle('fresh', !!fresh);
+    card.classList.toggle('none', !b);                   // nothing to read: only its times form can show it
     $('brief-dismiss').hidden = !b || read;
     $('brief-now').textContent = read ? 'Show it again' : 'Brief me now';
   }
@@ -2908,6 +2909,8 @@
   const NOTE_LABEL = { idea: 'Idea', homework: 'Homework', grocery: 'Grocery' };
   const TILE_TINTS = ['--teal', '--ice', '--pink', '--violet', '--amber'];
   let hubEditing = false;
+  const CHECKS_SHOWN = 3;
+  let checksAll = false;
 
   const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -3107,12 +3110,16 @@
     const items = checkItems(), done = doneSet();
     const ul = $('hub-list');
     ul.textContent = '';
-    for (const it of items) {
+    $('hub-more').hidden = items.length <= CHECKS_SHOWN;
+    $('hub-more').textContent = checksAll ? 'Show less' : `View all (${items.length})`;
+    $('hub-more').setAttribute('aria-expanded', String(checksAll));
+    for (const it of checksAll ? items : items.slice(0, CHECKS_SHOWN)) {
       const li = document.createElement('li');
       li.className = `hub-check${done.has(it.id) ? ' done' : ''}`;
       const label = document.createElement('label');
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: done.has(it.id) });
       box.addEventListener('change', () => toggleCheck(it.id, box.checked));
+      label.title = it.text;                          // the card is half width
       label.append(box, span('hub-check-text', it.text));
       const del = Object.assign(document.createElement('button'), { type: 'button', className: 'hub-check-del', textContent: '×' });
       del.setAttribute('aria-label', `Remove "${it.text}" from the list`);
@@ -3139,6 +3146,7 @@
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!t) return;
     writeJson(CHECK_ITEMS_KEY, [...checkItems(), { id: `c${Date.now().toString(36)}`, text: t }]);
+    checksAll = true;                                 // show what was just added
     renderChecks();
   }
 
@@ -3156,6 +3164,13 @@
   document.querySelectorAll('[data-web]').forEach((b) => b.addEventListener('click', () => (remote
     ? notice('Lumi’s web app only opens on her PC', 'warn')
     : openLink(`http://127.0.0.1:5000/#/${b.dataset.web}`))));
+  $('next-cal').addEventListener('click', () => openApp('calendar'));
+  $('hub-more').addEventListener('click', () => { checksAll = !checksAll; renderChecks(); });
+  // Shortcuts and Unread start folded and stay how you left them.
+  document.querySelectorAll('#app-home details.fold').forEach((d) => {
+    d.open = store.get(`lumi-island-${d.id}`, '') === '1';
+    d.addEventListener('toggle', () => store.set(`lumi-island-${d.id}`, d.open ? '1' : ''));
+  });
   $('hub-edit').addEventListener('click', () => setEditing(!hubEditing));
   $('hub-add').addEventListener('submit', (e) => { e.preventDefault(); saveShortcut(); });
   $('hub-add-cancel').addEventListener('click', closeAddForm);

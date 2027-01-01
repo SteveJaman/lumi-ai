@@ -507,7 +507,46 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--teal); o
 .open-lumi { display: flex; flex-wrap: wrap; gap: 6px; }
 .open-lumi .fbtn { flex: 1 0 auto; }
 
-.hub-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-top: 8px; }
+.hub-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+
+/* Flat sections 12px apart; only the Today pair is boxed. */
+html .island.open #app-home { gap: 12px; padding: 10px 18px 16px; }
+html .island.open #app-home > .card { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .island.open #app-home > .feed, html .island.open #app-home > .note { margin: 0; }
+html .island.open #app-home > .note { font-size: 11px; }
+html .island.open #app-home .label { margin: 0 0 6px; }
+html .island.open #app-home .open-lumi .fbtn { height: 28px; padding: 0 8px; }
+.note-box .hub-note-hint { display: none; }
+.note-box:focus-within .hub-note-hint { display: block; }
+html .island.open #app-home > .today-head { margin-bottom: -6px; }
+.today-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+html .island.open #app-home .today-pair > .card { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--isl-card-edge); border-radius: var(--isl-card-r); background: var(--isl-card); }
+html .island.open #app-home .today-pair .hub-checks-head { align-items: center; justify-content: space-between; margin-bottom: 6px; }
+html .island.open #app-home .today-pair .hub-checks-head .label { margin: 0; }
+.today-pair .next-title, .today-pair .sub { overflow-wrap: anywhere; }
+.today-pair #today { max-height: 118px; margin-top: 8px; overflow-y: auto; }
+.today-pair #today li { display: block; }
+html .island.open .today-pair .today time { display: block; width: auto; min-width: 0; }
+.today-pair .hub-check label { gap: 8px; }
+.today-pair .hub-check-del { width: 18px; }
+.today-pair #hub-more { margin: 4px 0 0; }
+.today-pair #hub-more[hidden] { display: none; }
+
+.focus-head, .focus-line { display: flex; align-items: center; gap: 8px; }
+.focus-head .sub { flex: 1; }
+html .island.open #app-home .focus-head .label { margin: 0; }
+.focus-line { flex-wrap: wrap; justify-content: space-between; margin-top: 6px; }
+
+.fold > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "▸"; color: var(--mute); }
+.fold[open] > summary::after { content: "▾"; }
+html .island.open #app-home .fold > summary .label { margin: 0; }
+.fold > summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.fold > #hub-edit { display: block; margin: 0 0 8px auto; }
+.fold > .unread { margin-top: 6px; }
+.brief-card.none:has(#brief-set[hidden]) { display: none; }
+html .island.open .brief-card.none :is(#brief-title, #brief-intro, #brief-body) { display: none; }
 .hub-hello { font: 700 20px/1.1 var(--display); letter-spacing: 0.03em; background: linear-gradient(90deg, var(--text), var(--ice)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hub-link { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--dim); cursor: pointer; font: 700 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
 .hub-link:hover, .hub-link[aria-pressed="true"] { color: var(--teal); border-color: var(--teal); }
@@ -918,12 +957,12 @@ html.shadow {
 @media (prefers-reduced-motion: reduce) { .kara-now span { transition: none; } }
 
 /* Peek (hover) is 330 wide: the face, her status and every tab didn't fit, so the status
-   vanished and the icons ran together. Peek keeps three quick tabs (Home, Media, Chat) plus
+   vanished and the icons ran together. Peek keeps three quick tabs (Home, Chat, Calendar) plus
    the app you last had open, and that one is a quiet teal icon with a dot instead of a
    filled pill. Open shows every tab as before. */
 html .island.peek .hdr { gap: 8px; }
 html .island.peek .tabs { gap: 4px; }
-html .island.peek .tab:not([data-app="home"]):not([data-app="media"]):not([data-app="chat"]):not([aria-selected="true"]) { display: none; }
+html .island.peek .tab:not([data-app="home"]):not([data-app="chat"]):not([data-app="calendar"]):not([aria-selected="true"]) { display: none; }
 html .island.peek .tab[aria-selected="true"] {
   color: var(--teal); background: transparent; border-color: transparent; box-shadow: none; position: relative;
 }
@@ -1078,8 +1117,7 @@ html:root:root {
   & .note { margin: var(--sp-1) var(--sp-1) 0; }
 
   /* Home: sections show in the page's own order (index.html). */
-  & #app-home { gap: 0; }
-  & #app-home .now { background: transparent; padding: var(--sp-2) var(--sp-1) var(--sp-3); }
+  & #app-home .now { background: transparent; padding: 0; }
   & #app-home .next { background: linear-gradient(100deg, color-mix(in srgb, var(--teal) 9%, transparent), var(--tone-1) 70%); }
   & .clock { font: 300 44px/1 var(--display); letter-spacing: -0.02em; text-shadow: 0 0 28px color-mix(in srgb, var(--teal) 22%, transparent); font-variant-numeric: tabular-nums; }
   & .clock .ap { margin-left: 6px; font: 500 14px/1 var(--ui); letter-spacing: 0; color: var(--teal); }
@@ -1283,7 +1321,7 @@ html .island.open .hdr .who { padding-left: 4px; }
 html .island.open .hdr .name { font-size: 14px; }
 html .island.open .hdr .status { font-size: 11px; }
 html:root .island.open .hdr .tabs { gap: 0; padding: 0; border: 0; background: transparent; }
-html .island.open .hdr .tabs .tab { width: auto; min-width: 0; height: 32px; padding: 0 9px; border: 0; border-radius: var(--isl-tab-r); background: transparent; box-shadow: none; color: var(--dim); }
+html .island.open .hdr .tabs .tab { width: auto; min-width: 0; height: 32px; padding: 0 6px; border: 0; border-radius: var(--isl-tab-r); background: transparent; box-shadow: none; color: var(--dim); }
 html .island.open .hdr .tabs .tab svg { display: none; }
 html .island.open .hdr .tabs .tab span, html .island .more-btn span { display: inline; font: 500 13px/1 var(--ui); letter-spacing: 0; text-transform: none; }
 html .island .more-btn { height: 32px; padding: 0 5px 0 9px; border-radius: var(--isl-tab-r); }
@@ -1348,23 +1386,10 @@ html .island .more-menu .gear::before { content: ""; position: absolute; left: 6
 #md-card button { display: block; clear: both; margin-top: 8px; }
 
 /* pages: sections on one surface, a hairline between them */
-html .island.open #app-home { padding: 6px 18px 16px; }
-html .island.open #app-home > .card { margin: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-html .island.open #app-home > .now { border-top: 0; }
-html .island.open #app-home > .feed { margin: 6px 0; }
 html .island.open #app-home .clock { font: 500 38px/1 var(--display); letter-spacing: -.01em; }
 html .island.open #app-home :is(.next-title) { font-size: 16px; font-weight: 600; }
-/* no brief yet: one line, not a box */
-html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty):has(#brief-set[hidden]) { display: flex; align-items: center; justify-content: space-between; }
-html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty) .brief-head { gap: 12px; }
-html .island.open .brief-card:has(#brief-intro:empty):has(#brief-body:empty):has(#brief-set[hidden]) .brief-foot { margin: 0; }
 html .island.open .brief-link { padding: 0; font: 500 12px var(--ui); }
-html .island.open .brief-card .label { margin: 0; }
-html .island.open .focus-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
-html .island.open .focus-card .label { margin: 0; }
-html .island.open .focus-card :is(.focus-row) { grid-column: 2; grid-row: 1 / span 2; }
 html .island.open .focus-card .sub { margin: 0; }
-html .island.open .focus-card .focus-result { grid-column: 1 / -1; }
 
 /* chat */
 html .island.open #app-chat { padding: 8px 14px 14px; }

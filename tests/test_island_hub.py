@@ -211,9 +211,9 @@ def read(*parts):
 def test_island_has_four_tabs_more_and_the_same_chats_as_the_web_app():
     html, js = read("island", "src", "index.html"), read("island", "src", "island.js")
     nav = html[html.index('<nav class="tabs"'):html.index("</nav>")]
-    assert re.findall(r'data-app="(\w+)"', nav) == ["home", "chat", "tasks", "media"]      # Home is leftmost
+    assert re.findall(r'data-app="(\w+)"', nav) == ["home", "chat", "tasks", "calendar"]   # Home is leftmost
     more = html[html.index('id="more-menu"'):html.index('<main class="apps">')]
-    for t in ("duel", "calendar", "pipeline", "claude"):
+    for t in ("media", "duel", "pipeline", "claude"):
         assert f'data-app="{t}"' in more and f'data-app="{t}"' not in nav
     assert 'id="gear"' in more                                          # Settings, with her switches in it
     settings = html[html.index('id="settings"'):]
@@ -238,6 +238,12 @@ def test_island_wires_home_and_the_url_opener():
     for page in re.findall(r'data-web="(\w+)"', home):
         assert f"id: '{page}'" in web                                      # a page the web app has
     assert "openLink(`http://127.0.0.1:5000/#/${b.dataset.web}`)" in js
+    # Home's order, and what is folded away is still there.
+    marks = ('id="hub-hello"', 'data-web="chat"', 'id="hub-note"', 'class="today-pair"', 'id="focus-card"',
+             'id="brief-card"', 'id="sc-fold"', 'id="unread-fold"', 'id="home-note"')
+    assert [home.index(m) for m in marks] == sorted(home.index(m) for m in marks)
+    for ident in ("next-cal", "today", "hub-more", "brief-now", "brief-gear", "brief-set", "unread"):
+        assert f'id="{ident}"' in home
     # A picked page keeps its name in the More menu: nothing hides a selected tab's label.
     css = read("island", "src", "island.css")
     assert not re.search(r'\.tab\[aria-selected="true"\] span \{ display: none', css)
