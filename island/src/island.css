@@ -540,6 +540,8 @@ html .island.open .today-pair .today time { display: block; width: auto; min-wid
 .today-pair .hub-check-del { width: 18px; }
 .today-pair #hub-more { margin: 4px 0 0; }
 .today-pair #hub-more[hidden] { display: none; }
+.today-pair #hub-reconnect { display: block; margin: 4px 0 0; }
+.today-pair #hub-reconnect[hidden] { display: none; }
 
 .focus-head, .focus-line { display: flex; align-items: center; gap: 8px; }
 .focus-head .sub { flex: 1; }

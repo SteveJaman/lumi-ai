@@ -3557,7 +3557,8 @@ html[data-no-intro][data-theme-ready] body.lumi-booting #app-shell { visibility:
 
 /* inbox */
 .ws-inbox-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
-.ws-chips { display: flex; gap: var(--s-2); }
+.ws-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ws .ws-chips .filter-chip { text-transform: none; }   /* account chips are email addresses */
 .ws-chips .filter-chip, .ws-seg .filter-chip { padding: 4px 14px; font-size: var(--fs-sm); }
 .ws-errors:empty { display: none; }
 .ws-errors { margin-bottom: var(--s-3); }
@@ -3597,6 +3598,7 @@ html[data-no-intro][data-theme-ready] body.lumi-booting #app-shell { visibility:
   letter-spacing: 0.03em;
   color: var(--text-dim);
 }
+.ws-row .ws-badge { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* a long address leaves the sender room */
 .ws-badge-gmail { color: var(--accent-hi); border-color: var(--accent); background: var(--accent-bg); }
 .ws-badge-ksu { color: var(--accent-2-hi); border-color: var(--accent-2); background: var(--accent-2-bg); }
 

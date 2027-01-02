@@ -46,7 +46,10 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-tile-h { fon
 /* one line of something: a chat, a notification, an event */
 .home-row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 9px 0; border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; }
 .home-row + .home-row { border-top: 1px solid var(--border); }
-button.home-row { cursor: pointer; }
+button.home-row, label.home-row { cursor: pointer; }
+.home-checks:empty { display: none; }
+.home-checks input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.home-checks input:checked + .home-text .home-say { text-decoration: line-through; color: var(--text-dim); }
 button.home-row:hover :is(strong, .home-say) { text-decoration: underline; text-underline-offset: 3px; }
 .home-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; flex: 1; min-width: 0; }
 .home-row :is(strong, .home-say, .home-sub):not(.full) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

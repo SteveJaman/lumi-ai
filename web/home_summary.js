@@ -419,7 +419,52 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   };
   const five = button('5 min', 'btn btn-sm', () => begin(5, five)), more25 = button('25 min', 'btn btn-sm', () => begin(25, more25));
   set.append(el('span', 'home-sub', 'Start a timer'), five, more25, button('Other', 'btn btn-sm', () => openMore('[data-home=timers]', 'input')));
-  today.body.append(days, clocks, set, said);
+  // Today's Google events and tasks from every account, tickable here and in the Island.
+  const checks = el('div', 'home-list home-checks'), paintChecks = painter(checks, signal), ticked = el('p', 'home-sub');
+  let list = { items: [], reconnect: [] }, asked = 0;
+  ticked.setAttribute('role', 'status');
+  today.body.append(days, checks, ticked, clocks, set, said);
+  async function loadChecks(refresh) {
+    if (!canSee('workspace')) return;
+    const mine = ++asked;
+    try {
+      const r = await api(`/api/workspace/checklist${refresh ? '?refresh=1' : ''}`);
+      if (mine === asked) { list = r; drawChecks(); }                                 // an older answer never unticks a newer tick
+    } catch (_) { /* keep what it showed */ }
+  }
+  function drawChecks() {
+    paintChecks([list.items, list.reconnect], () => [
+      ...list.items.map((i) => {
+        const row = el('label', 'home-row'), box = el('input'), text = el('span', 'home-text');
+        box.type = 'checkbox';
+        box.checked = i.done;
+        box.dataset.k = i.key;
+        box.addEventListener('change', () => tick(i, box));
+        text.append(el('span', 'home-say', i.title),
+          el('span', 'home-sub', i.kind === 'task' ? 'Task' : i.all_day ? 'All day' : clock(Date.parse(i.start) / 1000)));
+        text.firstChild.title = i.title;
+        row.append(box, text);
+        return row;
+      }),
+      ...list.reconnect.map((a) => button(`Reconnect to show tasks (${a.label})`, 'home-link', () => navigate('integrations'), `re-${a.id}`)),
+    ]);
+  }
+  async function tick(item, box) {
+    const done = box.checked;
+    item.done = done;                                 // shown at once, put back if the write fails
+    const mine = ++asked;
+    drawChecks();
+    try {
+      const r = await post('/api/workspace/checklist', { key: item.key, done });
+      ticked.textContent = '';
+      if (mine === asked) { list = r; drawChecks(); }
+    } catch (e) {
+      item.done = box.checked = !done;
+      drawChecks();
+      ticked.textContent = `Couldn't save that: ${e.message}`;
+    }
+  }
+  on(sock, 'checklist_changed', () => loadChecks());
   function agenda() {
     const out = [], ev = snap && snap.next_event, now = Date.now() / 1000;
     if (ev) out.push({ time: ev.start, title: ev.title || ev.text, now: ev.start <= now, join: /^https:\/\//i.test(ev.join || '') ? ev.join : '', note: ev.start <= now && ev.left != null ? `${ev.left} min left` : '' });

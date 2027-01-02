@@ -3,8 +3,10 @@ No network: calendars and task lists are fakes, and the Tasks client is a record
 
 import asyncio
 import json
+import re
 import types
 from datetime import date
+from pathlib import Path
 
 import pytest
 from aiohttp import web
@@ -178,3 +180,12 @@ def test_island_ticks_on_this_pc_only(hub):
     assert [p.get("code") for p in sent] == [None, "remote", "remote", None]
     assert all("items" not in p for p in sent[1:3]) and hub._tasks["gmail"].done
     assert {"type": "checklist_changed"} in pushed and "Buy milk" not in json.dumps(pushed)
+
+
+def test_web_home_defines_every_loader_it_starts():
+    """Home once called a checklist loader nobody wrote, which stopped the whole page from loading."""
+    js = (Path(__file__).parent.parent / "web" / "home_summary.js").read_text(encoding="utf-8")
+    called = set(re.findall(r"(?<![.\w])(load[A-Z]\w*)\b", js))
+    defined = set(re.findall(r"function (load[A-Z]\w*)\(", js))
+    assert "loadChecks" in called and called <= defined, called - defined
+    assert "/api/workspace/checklist" in js and "'checklist_changed'" in js
