@@ -124,12 +124,12 @@ def register(router, server) -> None:
             return page("Something's missing", "That link doesn't carry a sign-in code.", 400)
         loop = asyncio.get_running_loop()
         try:
-            extra = state in hub()._adder._pending
             info = await loop.run_in_executor(None, hub().finish_google, state, code)
         except ProviderError as e:
             return page("Couldn't connect Google", str(e), 400)
-        need = [k for k, label in (("calendar.events", "Calendar"), ("gmail.modify", "Gmail"), ("gmail.send", "sending mail"))
-                if not (extra and label == "Calendar") and not any(g.endswith(k) for g in info["granted"])]
+        need = [label for k, label in (("calendar.events", "Calendar"), ("gmail.modify", "Gmail"),
+                                       ("gmail.send", "sending mail"), ("auth/tasks", "Tasks"))
+                if not any(g.endswith(k) for g in info["granted"])]
         note = (" Some permissions were left unticked (" + ", ".join(need) + "), so those features won't work."
                 if need else "")
         return page("Google connected", f"Signed in as {info.get('email') or 'your account'}. "
@@ -181,6 +181,21 @@ def register(router, server) -> None:
             str(b.get("title") or ""), str(b.get("start") or ""), str(b.get("end") or "") or None,
             bool(b.get("all_day")), str(b.get("location") or "")[:200], str(b.get("description") or "")[:2000],
             None, str(b.get("timezone") or "")[:60] or None))
+
+    # ── Checklist ──────────────────────────────────────────────────
+
+    async def checklist(request):
+        err, _ = await gate(request)
+        return err or await run(hub().checklist, flag(request, "refresh"))
+
+    async def checklist_set(request):
+        err, b = await gate(request, True)
+        if err:
+            return err
+        key, done = b.get("key"), b.get("done")
+        if not isinstance(key, str) or not isinstance(done, bool):
+            return _json_error(400, "Send a 'key' and 'done' true or false.")
+        return await run(hub().set_check, key, done)
 
     # ── Mail ───────────────────────────────────────────────────────
 
@@ -254,6 +269,8 @@ def register(router, server) -> None:
     post("/api/workspace/ksu/disconnect", ksu_disconnect)
     add("/api/workspace/calendar", calendar)
     post("/api/workspace/calendar/events", calendar_create)
+    add("/api/workspace/checklist", checklist)
+    post("/api/workspace/checklist", checklist_set)
     add("/api/workspace/mail", mail_list)
     add("/api/workspace/mail/{provider}/{mid}", mail_get)
     post("/api/workspace/mail/{provider}/{mid}/read", mail_read)

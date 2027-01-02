@@ -23,8 +23,8 @@ One-time setup, about ten minutes.
 
 1. Open the [Google Cloud Console](https://console.cloud.google.com/) and
    create a project (any name).
-2. **APIs & Services → Library**: enable the **Gmail API** and the
-   **Google Calendar API**.
+2. **APIs & Services → Library**: enable the **Gmail API**, the
+   **Google Calendar API** and the **Google Tasks API**.
 3. **APIs & Services → OAuth consent screen**: choose **External**, fill in
    the app name and your email, and add your own Google address under
    **Test users**.
@@ -49,14 +49,24 @@ to start a Google sign-in through a tunnel or another hostname.
 client's JSON.
 
 Permissions Lumi asks for: Calendar events, Gmail read and label changes
-(read, mark read/unread, archive), Gmail send, and your email address. It
-never asks to permanently delete mail.
+(read, mark read/unread, archive), Gmail send, Google Tasks, and your email
+address. It never asks to permanently delete mail.
+
+### Checklist
+
+The checklist on Home (web app and Island) shows today's events and your Google
+Tasks from every connected account. Ticking a task completes it in Google Tasks.
+Google has no "done" for an event, so that tick is kept on this PC only
+(`data/tasks/calendar_checks.json`); the event is never changed. Changes made in
+Google show within about a minute while a checklist is open. The **Google Tasks
+API** must be enabled in your Cloud project, and an account connected earlier
+needs **Reconnect to show tasks** once.
 
 ### More than one Gmail account
 
 Settings, then Connections, then the Google card: **Add another Gmail account**
-opens Google's sign-in page, where you pick the other account. Added accounts
-ask for mail permissions only and each has its own token file
+opens Google's sign-in page, where you pick the other account. Each added
+account has its own token file
 (`data/credentials/google_token_2.json` and so on); the first account stays in
 `google_token.json`. The Inbox tab and the Island's Mail page show them merged,
 with a filter per account. **Remove** beside an account revokes and deletes only
@@ -172,7 +182,7 @@ email.
 
 | You see | Cause | Fix |
 |---|---|---|
-| "Enable the Gmail API and the Google Calendar API…" | An API isn't enabled in your Cloud project | Step 2 above |
+| "Enable the Gmail API, the Google Calendar API and the Google Tasks API…" | An API isn't enabled in your Cloud project | Step 2 above |
 | "Google sign-in expired" after about a week | App left in Testing | Publish the app (step 4), then reconnect |
 | `redirect_uri_mismatch` | Desktop client rejected the redirect | Use a Web application client (see above) |
 | "Some permissions weren't granted" | A box was unticked on Google's screen | Disconnect, connect again, tick everything |

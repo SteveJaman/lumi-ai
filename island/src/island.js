@@ -136,6 +136,7 @@
     syncClock();
     voiceSync();
     if (next === 'open' && app === 'chat') focusComposer();
+    if (next === 'open' && app === 'home') loadChecklist(true);
     if (next === 'open' && app === 'duel') mdCommand();
   }
 
@@ -436,6 +437,7 @@
         onFocusOnline();
         flushCaptures();
         loadShortcuts();
+        loadChecklist(true);
         flushNotes();
         island.dataset.gaming = String(gaming);
         if (app === 'media') mediaOpen();
@@ -533,7 +535,8 @@
         cal.cache.clear();                       // calendar may have changed
         if (state === 'open' && app === 'calendar') loadCalendar(true);
         break;
-      case 'mail_changed': if (state === 'open' && app === 'mail') mail.load(); break;
+      case 'checklist_changed': loadChecklist(); break;
+      case 'mail_changed':if (state === 'open' && app === 'mail') mail.load(); break;
       case 'prefs': applyPrefs(msg.prefs); break;
       case 'chat_message': addMessage(msg.message); break;
       case 'chat_edit': editMessage(msg.message); break;
@@ -579,7 +582,7 @@
     $('more').classList.toggle('on', !!extra);
     document.querySelectorAll('.app').forEach((s) => s.classList.toggle('on', s.id === `app-${name}`));
     syncClock();
-    if (name === 'home') { loadHome(); renderHub(); loadShortcuts(); }
+    if (name === 'home') { loadHome(); renderHub(); loadShortcuts(); loadChecklist(true); }
     if (name === 'chat') { scrollMsgs(true); if (state === 'open') focusComposer(); }
     if (name === 'calendar') loadCalendar();
     if (name === 'mail') mail.load();
@@ -3115,8 +3118,40 @@
       }
     } catch (_) {}
   }
+  // Today's Google events and tasks come from Lumi (modules/workspace_hub.py checklist) and go above the
+  // island's own items. Titles stay in memory here, never in localStorage.
+  let google = { items: [], reconnect: [] };
+  function showGoogle(r) {
+    if (r.error) { if (r.code === 'not_connected' || r.code === 'remote') google = { items: [], reconnect: [] }; }
+    else google = { items: r.items || [], reconnect: r.reconnect || [] };
+    renderChecks();
+  }
+  async function loadChecklist(refresh) {
+    if (!online()) return;
+    try { showGoogle(await req('get_checklist', { refresh: !!refresh }, 30000)); } catch (_) { /* keep what it showed */ }
+  }
+  async function toggleGoogle(item, on) {
+    item.done = on;                                   // shown at once, put back if the write fails
+    renderChecks();
+    try {
+      const r = await req('set_check', { key: item.key, done: on }, 30000);
+      if (r.error) throw new Error(r.error);
+      showGoogle(r);
+    } catch (e) {
+      item.done = !on;
+      renderChecks();
+      notice(`Couldn't save that: ${(e && e.message) || e}`, 'error');
+    }
+  }
+  const checkTime = (i) => (i.kind === 'event' && !i.all_day
+    ? `${new Date(i.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ` : '');
+  $('hub-reconnect').addEventListener('click', () => openLink('http://127.0.0.1:5000/#/home'));  // sign-in is a web page
+
   function renderChecks() {
-    const items = checkItems(), done = doneSet();
+    const ticked = doneSet();
+    const items = [...google.items.map((i) => ({ id: i.key, text: checkTime(i) + i.title, google: i })), ...checkItems()];
+    const done = new Set(items.filter((it) => (it.google ? it.google.done : ticked.has(it.id))).map((it) => it.id));
+    $('hub-reconnect').hidden = !google.reconnect.length;
     const ul = $('hub-list');
     ul.textContent = '';
     $('hub-more').hidden = items.length <= CHECKS_SHOWN;
@@ -3127,13 +3162,14 @@
       li.className = `hub-check${done.has(it.id) ? ' done' : ''}`;
       const label = document.createElement('label');
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: done.has(it.id) });
-      box.addEventListener('change', () => toggleCheck(it.id, box.checked));
+      box.addEventListener('change', () => (it.google ? toggleGoogle(it.google, box.checked) : toggleCheck(it.id, box.checked)));
       label.title = it.text;                          // the card is half width
       label.append(box, span('hub-check-text', it.text));
       const del = Object.assign(document.createElement('button'), { type: 'button', className: 'hub-check-del', textContent: '×' });
       del.setAttribute('aria-label', `Remove "${it.text}" from the list`);
       del.addEventListener('click', () => removeCheck(it.id));
-      li.append(label, del);
+      li.append(label);
+      if (!it.google) li.append(del);                  // Google's items are removed at Google
       ul.append(li);
     }
     const n = items.filter((it) => done.has(it.id)).length;

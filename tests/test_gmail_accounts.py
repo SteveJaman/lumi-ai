@@ -104,8 +104,8 @@ def test_each_added_account_gets_its_own_token_file(hub, tmp_path, monkeypatch):
     assert len(list(cred.iterdir())) == 3 and (cred / "google_token.json").read_text() == first
 
 
-def test_added_accounts_ask_for_mail_permissions_only(hub):
-    assert hub._adder.scopes == MAIL_SCOPES and "select_account" in hub._adder.prompt
+def test_added_accounts_ask_for_the_same_permissions_and_let_you_pick_the_account(hub):
+    assert hub._adder.scopes == GOOGLE_SCOPES and "select_account" in hub._adder.prompt
 
 
 def test_removing_one_account_leaves_the_others(hub, tmp_path, monkeypatch):

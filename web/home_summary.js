@@ -522,7 +522,8 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   hub.append(wait.box, grid, ...row2, more);
   const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
   drawAll();
-  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief();
+  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief(); loadChecks(true);
+  every(60000, loadChecks);
   every(15000, loadDuet);
   every(60000, loadTalks);
   every(30000, () => { drawAll(); drawChats(); });                                     // "3 min ago"

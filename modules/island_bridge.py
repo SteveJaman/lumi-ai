@@ -8,6 +8,9 @@ that is echoed back:
     get_weather {refresh}          -> weather {weather} | {error, code}
     get_calendar {start, end}      -> calendar {events, at} | {error, code}
     get_chat {limit}               -> chat {messages: [{n, role, content, sticker?}]}
+    get_checklist {refresh}        -> checklist {items, reconnect, errors} | {error, code}
+    set_check {key, done}          -> checklist {...} | {error, code}   (same rules as mail, below;
+                                      the {type: "checklist_changed"} push carries no titles)
     get_mail {filter, refresh}     -> mail {messages, unread_count, accounts, errors}
     get_mail_message {provider, mid} -> mail_message {message}
     mark_mail_read {provider, mid} -> mail_read {ok}
@@ -286,7 +289,8 @@ def install(signals, server=None, info=None) -> None:
         base = {"type": kind, "id": data.get("id")}
         h = hub()
         if ws in remote_peers():
-            return await send(ws, {**base, "error": "Mail is only shown on the PC that runs Lumi.", "code": "remote"})
+            return await send(ws, {**base, "error": "Mail and your Google list are only shown on the PC that runs Lumi.",
+                                   "code": "remote"})
         if h is None:
             return await send(ws, {**base, "error": "Workspace isn't available.", "code": "unavailable"})
         try:
@@ -542,6 +546,15 @@ def install(signals, server=None, info=None) -> None:
     reg("get_home", home)
     reg("get_weather", weather)
     reg("get_calendar", calendar)
+    async def checklist_get(ws, data):
+        await mail_call(ws, data, "checklist", lambda h: h.checklist(bool(data.get("refresh"))))
+
+    async def checklist_set(ws, data):
+        await mail_call(ws, data, "checklist",
+                        lambda h: h.set_check(str(data.get("key") or ""), data.get("done") is True))
+
+    reg("get_checklist", checklist_get)
+    reg("set_check", checklist_set)
     reg("get_mail", mail_list)
     reg("get_mail_message", mail_message)
     reg("mark_mail_read", mail_read)
@@ -604,4 +617,5 @@ def install(signals, server=None, info=None) -> None:
                 mine = getattr(server or getattr(hitl_server, "_server", None), "_clients", ())
                 return not gaming_mode.is_enabled() and any(c not in remote_peers() for c in list(mine))
             h.add_mail_listener(lambda: push({"type": "mail_changed"}))    # a ping: no mail in it
+            h.add_check_listener(lambda: push({"type": "checklist_changed"}))
             h.add_viewer(island_open)

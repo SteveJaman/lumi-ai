@@ -57,6 +57,9 @@ CRED_DIR = os.path.join(DATA_ROOT, "credentials")
 WS_DIR = os.path.join(DATA_ROOT, "workspace")
 CACHE_PATH = os.path.join(WS_DIR, "cache.json")
 
+CHECKS_PATH = os.path.join(DATA_ROOT, "tasks", "calendar_checks.json")   # ticks on events, kept here only
+
+CHECK_TTL = 60          # the checklist's events and tasks
 EVENTS_TTL = 300        # seconds before cached events count as stale
 MAIL_TTL = 120
 EVENT_WINDOW_DAYS = 30  # what the cache holds; callers can ask for fewer
@@ -73,8 +76,10 @@ GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/gmail.modify",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/tasks",
 ]
 _SCOPE_KEYS = {
+    "tasks": "https://www.googleapis.com/auth/tasks",
     "calendar": "https://www.googleapis.com/auth/calendar.events",
     "gmail": "https://www.googleapis.com/auth/gmail.modify",
     "send": "https://www.googleapis.com/auth/gmail.send",
@@ -355,8 +360,8 @@ class GoogleAccount:
         if status == 401:
             return NotConnected("Google sign-in expired. Reconnect it in Integrations.")
         if reason in ("accessNotConfigured", "SERVICE_DISABLED") or "has not been used" in str(e):
-            return ProviderError("Enable the Gmail API and the Google Calendar API in your Google "
-                                 "Cloud project (APIs & Services → Library), then try again.")
+            return ProviderError("Enable the Gmail API, the Google Calendar API and the Google Tasks API in your "
+                                 "Google Cloud project (APIs & Services → Library), then try again.")
         if status == 403:
             return ProviderError(f"Google refused the request ({reason or 'forbidden'}). "
                                  "Check that every permission was ticked when you connected.")
@@ -384,9 +389,9 @@ class GoogleAccount:
 
 
 class MailAccount(GoogleAccount):
-    """A further Gmail account beside the first: mail permissions only, in a token file of its own."""
+    """A further Google account beside the first (mail, and its events and tasks for the checklist), in a
+    token file of its own."""
 
-    scopes = [s for s in GOOGLE_SCOPES if "calendar" not in s]
     merge_scopes = False
     prompt = "consent select_account"
 
@@ -983,6 +988,40 @@ class GoogleCalendar:
         return norm_event(res)
 
 
+class GoogleTasks:
+    def __init__(self, account: GoogleAccount) -> None:
+        self.account = account
+
+    def connected(self) -> bool:
+        return self.account.connected() and self.account.has("tasks")
+
+    def needs_reconnect(self) -> bool:
+        """Signed in before Tasks was asked for (or the box was left unticked)."""
+        return self.account.connected() and not self.account.has("tasks")
+
+    def list_tasks(self) -> List[dict]:
+        """Every open task, and the ones ticked off today."""
+        svc = self.account.service("tasks", "v1")
+        lists = self.account.run(lambda: svc.tasklists().list(maxResults=20).execute()).get("items", [])
+        midnight = datetime.combine(date.today(), dtime.min).astimezone().isoformat()
+        out: Dict[str, dict] = {}
+        for tl in lists:
+            for query in ({"showCompleted": False},
+                          {"showCompleted": True, "showHidden": True, "completedMin": midnight}):
+                res = self.account.run(lambda: svc.tasks().list(tasklist=tl["id"], maxResults=100, **query).execute())
+                for t in res.get("items", []):
+                    done = t.get("status") == "completed"
+                    if t.get("deleted") or not (t.get("title") or "").strip() or done != query["showCompleted"]:
+                        continue
+                    out[t["id"]] = {"list": tl["id"], "id": t["id"], "title": one_line(t["title"], 200), "done": done}
+        return list(out.values())
+
+    def set_done(self, list_id: str, task_id: str, done: bool) -> None:
+        svc = self.account.service("tasks", "v1")
+        body = {"status": "completed"} if done else {"status": "needsAction", "completed": None}
+        self.account.run(lambda: svc.tasks().patch(tasklist=list_id, task=task_id, body=body).execute())
+
+
 def _overlaps(ev: dict, lo: datetime, hi: datetime) -> bool:
     """Does the event overlap [lo, hi)? (All-day ends are exclusive dates.)"""
     start = _parse_dt(ev.get("start") or "")
@@ -1107,8 +1146,13 @@ def _addr_list(value: Any) -> List[str]:
 class WorkspaceHub:
     def __init__(self, signals=None, *, google: Optional[GoogleAccount] = None,
                  microsoft: Optional[MicrosoftAccount] = None, cred_dir: str = CRED_DIR,
-                 cache_path: str = CACHE_PATH) -> None:
+                 cache_path: str = CACHE_PATH, checks_path: str = CHECKS_PATH) -> None:
         self.signals = signals
+        self._checks_path = checks_path
+        self._check_lock = threading.RLock()               # one fetch or tick at a time
+        self._check_listeners: List[Callable[[], None]] = []
+        self._calendars: Dict[str, Any] = {}               # further accounts; tests may inject
+        self._tasks: Dict[str, Any] = {}
         self.google = google or GoogleAccount(cred_dir)
         self.microsoft = microsoft or MicrosoftAccount(cred_dir)
         self.calendar = GoogleCalendar(self.google)
@@ -1175,7 +1219,7 @@ class WorkspaceHub:
                 os.remove(self._ksu_path)
             except OSError:
                 pass
-        self._drop_cache("events", "mail:gmail", "mail:ksu")
+        self._drop_cache("events", "mail:gmail", "mail:ksu", "checklist")
         self._log("Google disconnected")
 
     # -- further Gmail accounts ----------------------------------------
@@ -1224,7 +1268,7 @@ class WorkspaceHub:
                 for pid, acc in self._extras().items():
                     if same(acc.email(), info.get("email")):       # now the first account: keep one copy
                         self._forget(pid, acc)
-                self._drop_cache("mail:gmail")
+                self._drop_cache("mail:gmail", "checklist")
                 return info
             new = self._adder.token_path
             try:
@@ -1245,7 +1289,7 @@ class WorkspaceHub:
                     os.remove(new)
             with self._lock:
                 self._extra.pop(f"gmail{slot}", None)
-            self._drop_cache(f"mail:gmail{slot}")
+            self._drop_cache(f"mail:gmail{slot}", "checklist")
             self._log("Gmail account added")
             return info
 
@@ -1257,7 +1301,7 @@ class WorkspaceHub:
             pass
         with self._lock:
             self._extra.pop(pid, None)
-        self._drop_cache(f"mail:{pid}")
+        self._drop_cache(f"mail:{pid}", "checklist")
 
     def remove_account(self, pid: str) -> None:
         acc = self._extras().get(pid)
@@ -1280,19 +1324,141 @@ class WorkspaceHub:
                 pass
 
     def add_viewer(self, fn: Callable[[], bool]) -> None:
-        """fn() says whether someone is looking. Inboxes refresh in the background only while one is."""
+        """fn() says whether someone is looking. Inboxes and the checklist refresh only while one is."""
         self._viewers.append(fn)
         if self._poller is None:
             self._poller = threading.Thread(target=self._poll, name="mail-refresh", daemon=True)
             self._poller.start()
 
     def _poll(self) -> None:
-        while not self._poll_stop.wait(MAIL_TTL):
+        tick = 0
+        while not self._poll_stop.wait(CHECK_TTL):
+            tick += 1
             try:
                 if any(fn() for fn in list(self._viewers)):
-                    self.refresh_mail()
+                    if tick % (MAIL_TTL // CHECK_TTL) == 0:
+                        self.refresh_mail()
+                    self._load_checklist()
             except Exception:
                 pass
+
+    # -- checklist: today's events and the Google tasks ----------------
+    def add_check_listener(self, fn: Callable[[], None]) -> None:
+        """fn() runs when the checklist changes (any thread). It carries no titles."""
+        self._check_listeners.append(fn)
+
+    def _checks_changed(self) -> None:
+        for fn in list(self._check_listeners):
+            try:
+                fn()
+            except Exception:
+                pass
+
+    def _google_ids(self) -> List[str]:
+        more = set(self._extras()) | set(self._calendars) | set(self._tasks)
+        return ["gmail", *sorted(more - {"gmail"}, key=lambda k: (len(k), k))]
+
+    def _calendar_for(self, pid: str):
+        if pid in self._calendars:
+            return self._calendars[pid]
+        if pid == "gmail":
+            return self.calendar
+        acc = self._extras().get(pid)
+        return GoogleCalendar(acc) if acc else None
+
+    def _tasks_for(self, pid: str):
+        if pid in self._tasks:
+            return self._tasks[pid]
+        acc = self.google if pid == "gmail" else self._extras().get(pid)
+        return GoogleTasks(acc) if acc else None
+
+    def _fetch_checklist(self) -> Dict[str, Any]:
+        today = date.today()
+        old = ((self._cache.get("checklist") or {}).get("data") or {})
+        old = old if old.get("day") == today.isoformat() else {}
+        items: List[dict] = []
+        reconnect, errors = [], []
+        for pid in self._google_ids():
+            cal, tasks = self._calendar_for(pid), self._tasks_for(pid)
+            for kind, source in (("event", cal), ("task", tasks)):
+                if source is None or not source.connected():
+                    continue
+                try:
+                    if kind == "event":
+                        items += [{"key": f"event:{pid}:{e['id']}", "kind": kind, "account": pid, "title": e["title"],
+                                   "start": e["start"], "all_day": e["all_day"]}
+                                  for e in source.list_range(today, today + timedelta(days=1))]
+                    else:
+                        items += [{"key": f"task:{pid}:{t['list']}:{t['id']}", "kind": kind, "account": pid, **t}
+                                  for t in source.list_tasks()]
+                except ProviderError as e:             # keep what this account said last time
+                    errors.append(str(e))
+                    items += [i for i in old.get("items", []) if i["account"] == pid and i["kind"] == kind]
+            if tasks is not None and tasks.needs_reconnect():
+                reconnect.append({"id": pid, "label": self.mail_email(pid) or "Google"})
+        return {"day": today.isoformat(), "items": items, "reconnect": reconnect, "errors": sorted(set(errors))}
+
+    def _load_checklist(self) -> Dict[str, Any]:
+        with self._check_lock:
+            drops = self._drops
+            data = self._fetch_checklist()
+            if drops == self._drops:
+                self._store("checklist", data)
+            return data
+
+    def _ticked(self) -> Dict[str, List[str]]:
+        return _read_json(self._checks_path) or {}
+
+    def checklist(self, refresh: bool = False) -> Dict[str, Any]:
+        """Today's events and the tasks, from every Google account, for the web app and the Island."""
+        entry = self._cache.get("checklist")
+        if refresh or entry is None or entry["data"].get("day") != date.today().isoformat():
+            data = self._load_checklist()
+        else:
+            data = entry["data"]
+            with self._lock:
+                stale = time.time() - entry["at"] > CHECK_TTL and "checklist" not in self._refreshing
+                if stale:
+                    self._refreshing.add("checklist")
+            if stale:
+                def job():
+                    try:
+                        self._load_checklist()
+                    finally:
+                        with self._lock:
+                            self._refreshing.discard("checklist")
+                self._executor().submit(job)
+        ticked = set(self._ticked().get(data["day"], []))
+        items = [{"key": i["key"], "kind": i["kind"], "account": i["account"], "title": i["title"],
+                  "start": i.get("start", ""), "all_day": bool(i.get("all_day")),
+                  "done": i["key"] in ticked if i["kind"] == "event" else i["done"]} for i in data["items"]]
+        return {"items": items, "reconnect": data["reconnect"], "errors": data["errors"]}
+
+    def set_check(self, key: str, done: bool) -> Dict[str, Any]:
+        """Tick or untick one item. A task is written to Google Tasks; an event's tick stays on this PC
+        (the event itself is never touched). Raises, and changes nothing, when the write fails."""
+        with self._check_lock:
+            entry = self._cache.get("checklist")
+            data = entry["data"] if entry and entry["data"].get("day") == date.today().isoformat() \
+                else self._load_checklist()
+            item = next((i for i in data["items"] if i["key"] == key), None)
+            if item is None:
+                raise ValueError("That item isn't on today's list any more. Refresh it.")
+            if item["kind"] == "task":
+                tasks = self._tasks_for(item["account"])
+                if tasks is None or not tasks.connected():
+                    raise NotConnected("Reconnect Google to show tasks.")
+                tasks.set_done(item["list"], item["id"], done)
+                self._store("checklist", {**data, "items": [{**i, "done": done} if i["key"] == key else i
+                                                            for i in data["items"]]})
+            else:
+                saved = self._ticked()
+                day = set(saved.get(data["day"], []))
+                day = day | {key} if done else day - {key}
+                saved[data["day"]] = sorted(day)
+                _atomic_write(self._checks_path, json.dumps({d: saved[d] for d in sorted(saved)[-7:]}), private=True)
+                self._checks_changed()
+        return self.checklist()
 
     def refresh_mail(self) -> None:
         for pid in self.mail_ids():
@@ -1393,6 +1559,8 @@ class WorkspaceHub:
         self._notify()
         if key.startswith("mail:") and (old is None or old["data"] != data):
             self._mail_changed()
+        if key == "checklist" and (old is None or old["data"] != data):
+            self._checks_changed()
 
     def _drop_cache(self, *keys: str) -> None:
         with self._lock:
@@ -1403,6 +1571,8 @@ class WorkspaceHub:
         self._notify()
         if any(k.startswith("mail:") for k in keys):
             self._mail_changed()
+        if "checklist" in keys:
+            self._checks_changed()
 
     def _cached(self, key: str, ttl: float, fetch: Callable[[], Any], refresh: bool) -> Dict[str, Any]:
         """Serve the cache at once. Fetch synchronously only when there is

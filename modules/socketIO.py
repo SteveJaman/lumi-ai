@@ -742,6 +742,7 @@ class SocketIOServer:
             return
         self._mail_hub = hub
         hub.add_mail_listener(lambda: self._emit_room_threadsafe("host", "mail_changed", {}))
+        hub.add_check_listener(lambda: self._emit_room_threadsafe("host", "checklist_changed", {}))
         from modules import gaming_mode
         hub.add_viewer(lambda: bool(self._host_sids) and not gaming_mode.is_enabled())
 
