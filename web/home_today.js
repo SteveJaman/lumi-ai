@@ -7,7 +7,7 @@ const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 export function mountToday({ api, sock, on, navigate, canSee, card, link, button, el, painter, signal }) {
   const time = el('time', 'hn-time'), hm = el('span'), ap = el('span', 'hn-ap'), date = el('span', 'hn-date'), sky = el('div', 'hn-sky');
   const now = el('section', 'home-tile is-now'), head = el('div', 'hn-head'), hello = el('p', 'hn-hello'), face = el('img', 'hn-face'), left = el('div', 'hn-clock'), foot = el('p', 'hn-foot');
-  face.src = '/web/art/face-lumi.webp'; face.alt = '';
+  face.src = '/web/art/chibi-duo.webp'; face.alt = '';
   head.append(face, hello);
   time.append(hm, ap);
   left.append(time, date);

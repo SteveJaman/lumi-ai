@@ -326,6 +326,42 @@ def build_app_icons() -> None:
         icon.save(os.path.join(folder, "icon.icns"))
 
 
+def build_card_chibis() -> None:
+    """The chibi faces on Home's greeting card (web/art/chibi-*.webp): Lumi, Lux, or both."""
+    import numpy as np
+    from scipy import ndimage
+
+    def head(*parts: str) -> Image.Image:
+        """The sticker without its separate marks (only the largest shape is kept)."""
+        px = np.array(Image.open(os.path.join(BRAND, *parts)).convert("RGBA"))
+        labels, _ = ndimage.label(px[..., 3] > 16)
+        sizes = np.bincount(labels.ravel())
+        sizes[0] = 0
+        px[..., 3] = np.where(ndimage.binary_dilation(labels == sizes.argmax(), iterations=2), px[..., 3], 0)
+        out = Image.fromarray(px)
+        return out.crop(out.getchannel("A").point(lambda v: 255 if v > 16 else 0).getbbox())
+
+    def square(art: Image.Image, name: str) -> None:
+        side = round(max(art.size) * 1.08)
+        out = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        out.alpha_composite(art, ((side - art.width) // 2, (side - art.height) // 2))
+        out.resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, "web", "art", f"chibi-{name}.webp"), "WEBP", quality=92)
+
+    lumi = head("Lumi_Separated_Art_Assets", "Chibi_Stickers", "Lumi_Sheet1_03_Chibi_Laughing.png")
+    lux = head("Lux_Separated_Art_Assets", "chibi stickers", "Lux_Chibi_03_Excited.png")
+    # Heads only (the top of each sticker), so the face reads inside a small circle.
+    lumi, lux = (im.crop((0, 0, im.width, round(im.height * 0.82))) for im in (lumi, lux))
+    square(lumi, "lumi")
+    square(lux, "lux")
+    h = 600
+    lumi, lux = (im.resize((round(im.width * h / im.height), h), Image.LANCZOS) for im in (lumi, lux))
+    x, dy = round(lumi.width * 0.5), 300
+    both = Image.new("RGBA", (x + lux.width, h + dy), (0, 0, 0, 0))
+    both.alpha_composite(lux, (x, 0))
+    both.alpha_composite(lumi, (0, dy))
+    square(both.crop(both.getbbox()), "duo")
+
+
 def build_gallery() -> None:
     """Small pictures for the website's emote and sticker gallery: site/art/pack/<id>.webp."""
     out = os.path.join(ROOT, "site", "art", "pack")
@@ -392,6 +428,7 @@ def main() -> None:
             build_app_icons()
             build_readme_picture()
             build_gallery()
+            build_card_chibis()
     bad = check()
     for line in bad:
         print("PROBLEM:", line)

@@ -51,16 +51,17 @@ button.home-row, label.home-row { cursor: pointer; }
 .home-mail strong { font-weight: 500; }
 .home-mail.unread strong, .home-mail.unread .home-sub { font-weight: 700; color: var(--text); }
 .is-mail .hs-tabs:empty { display: none; }
-/* The time card: a night-blue panel in both themes, laid over the foot of the banner art. */
+/* The time card: tinted with the theme's own colours, laid over the foot of the banner art. */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now {
-  --hn-ink: #FFF9F4; --hn-dim: #B9C5D4; --hn-teal: #50D6C8;
+  --hn-ink: var(--text); --hn-dim: var(--text-dim); --hn-teal: color-mix(in srgb, var(--accent) 75%, var(--text));
+  --hn-card: var(--bg-elev-solid, var(--bg-elev));
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face hello sky" "face clock sky" "bar bar bar";
   align-items: center; gap: 2px 16px !important; padding: 20px 28px !important; position: relative; z-index: 1;
-  background: linear-gradient(135deg, #102033, #152A47) !important; color: var(--hn-ink) !important;
-  border: 1px solid #ffffff1f !important; border-radius: 20px !important; box-shadow: 0 10px 30px #18243a33 !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--hn-card)), var(--hn-card) 58%, color-mix(in srgb, var(--accent) 5%, var(--hn-card))) !important; color: var(--hn-ink) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)) !important; border-radius: var(--shape-card, 20px) !important; box-shadow: var(--card-shadow) !important;
 }
 .is-now .hn-head { display: contents; }
-.hn-face { grid-area: face; align-self: start; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--hn-teal); }
+.hn-face { grid-area: face; align-self: start; width: 104px; height: 104px; margin: -6px 0; object-fit: contain; filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--accent) 35%, transparent)); }
 .hn-hello { grid-area: hello; margin: 0; font-size: 20px; font-weight: 600; color: var(--hn-teal); }
 .hn-clock { grid-area: clock; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; }
 .hn-time { font-size: 56px; font-weight: 750; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -73,14 +74,14 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .h
 .hn-icon { font-size: 38px; line-height: 1; }
 .hn-temp { font-size: 38px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hn-words { font-size: 13.5px; color: var(--hn-dim); }
-.hn-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #ffffff1a; }
+.hn-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
 .hn-foot { margin: 0; font-size: 13px; color: var(--hn-dim); }
 .hn-foot:empty { display: none; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 0 auto; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dash-tools { position: static; display: flex; margin: 0; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn { min-height: 40px; margin: 0; padding: 0 16px; font-size: 14px; background: #ffffff14 !important; color: var(--hn-ink) !important; border: 1px solid #ffffff33 !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn:hover { background: #ffffff26 !important; }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn.dashboard-chat { background: #F5C766 !important; color: #14213A !important; border-color: transparent !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn { min-height: 40px; margin: 0; padding: 0 16px; font-size: 14px; background: color-mix(in srgb, var(--text) 7%, transparent) !important; color: var(--hn-ink) !important; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn:hover { background: color-mix(in srgb, var(--text) 14%, transparent) !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn.dashboard-chat { background: var(--accent) !important; color: var(--on-accent, var(--bg)) !important; border-color: transparent !important; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn:focus-visible { outline: 2px solid var(--hn-teal) !important; outline-offset: 2px; }
 @container home (min-width: 861px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner, html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art] { min-height: clamp(210px, 28vh, 250px) !important; padding-bottom: 56px !important; }
@@ -89,7 +90,7 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .h
 }
 @container home (max-width: 520px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face hello hello" "clock clock sky" "bar bar bar"; gap: 12px 10px !important; padding: 16px !important; }
-  .hn-face { align-self: center; width: 40px; height: 40px; }
+  .hn-face { align-self: center; width: 64px; height: 64px; margin: 0; }
   .hn-time { font-size: 48px; }
   .hn-clock { display: grid; }
   .hn-sky { flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }

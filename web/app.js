@@ -1784,6 +1784,9 @@ function greetWho(st) {
   const mode = st.chat_mode;
   const name = _castNames[mode] || (mode === 'shadow' ? 'Lux' : 'Lumi');
   sub.textContent = mode === 'duo' ? 'Lumi and Lux are here.' : `${name} is here.`;
+  const face = document.querySelector('.dashboard-page .hn-face');
+  const art = `/web/art/chibi-${mode === 'duo' ? 'duo' : mode === 'shadow' ? 'lux' : 'lumi'}.webp`;
+  if (face && face.getAttribute('src') !== art) face.src = art;
 }
 function mountChatExtras(main) {
   const page = main.querySelector('.page');
