@@ -186,6 +186,6 @@ def test_web_home_defines_every_loader_it_starts():
     """Home once called a checklist loader nobody wrote, which stopped the whole page from loading."""
     js = (Path(__file__).parent.parent / "web" / "home_summary.js").read_text(encoding="utf-8")
     called = set(re.findall(r"(?<![.\w])(load[A-Z]\w*)\b", js))
-    defined = set(re.findall(r"function (load[A-Z]\w*)\(", js))
+    defined = set(re.findall(r"(?:function |const )(load[A-Z]\w*)\b", js))
     assert "loadChecks" in called and called <= defined, called - defined
     assert "/api/workspace/checklist" in js and "'checklist_changed'" in js

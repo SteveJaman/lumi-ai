@@ -242,6 +242,29 @@ def register(router, server) -> None:
         github_ci.poke()
         return web.json_response({"ok": True, "message": msg})
 
+    async def sources_get(request):
+        if not logged(request) or not server._is_local(request):
+            return _json_error(401, "Host only.")
+        from modules import notification_mirror
+        import lumi_platform
+        ok = lumi_platform.feature_available("notification_mirror")
+        return web.json_response({"sources": notification_mirror.sources(), "all": notification_mirror.mirrors_all(),
+                                  "unavailable": "" if ok else lumi_platform.unavailable_reason("notification_mirror")})
+
+    async def sources_set(request):
+        body, err = await body_of(request)
+        if err:
+            return err
+        if not server._is_local(request):
+            return _json_error(401, "Host only.")
+        from modules import notification_mirror, activity_feed
+        try:
+            state = notification_mirror.set_source(str(body.get("source") or ""), body.get("on") is True)
+        except ValueError as e:
+            return _json_error(400, str(e))
+        activity_feed.touch()
+        return web.json_response({"sources": state})
+
     async def connections(request):
         if not logged(request) or not server._is_local(request):
             return _json_error(401, "Host only.")
@@ -262,7 +285,7 @@ def register(router, server) -> None:
                     yield s
         return web.json_response({
             "claude_hooks": hooked, "github": bool(github_ci.token()), "github_repos": github_ci.repos(),
-            "notifications": notification_mirror.enabled(), "clipboard": file_shelf.clipboard_enabled(),
+            "notifications": notification_mirror.mirrors_all(), "clipboard": file_shelf.clipboard_enabled(),
             "calendar_links": len(calendar_awareness.feed_urls()),
             "extension_token": event_server.extension_token(),
             # what this device can't do yet, and the extras start-up left out (lumi_platform)
@@ -354,6 +377,8 @@ def register(router, server) -> None:
     router.add_post("/api/claude/reply", claude_reply)
     router.add_post("/api/ci", ci_action)
     router.add_get("/api/connections", connections)
+    router.add_get("/api/notifications/sources", sources_get)
+    router.add_post("/api/notifications/sources", sources_set)
 
     router.add_get("/api/calendar/feeds", feeds_list)
     router.add_post("/api/calendar/feeds", feeds_add)

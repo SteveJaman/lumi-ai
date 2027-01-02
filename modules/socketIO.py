@@ -904,6 +904,8 @@ class SocketIOServer:
         coding.register(r, self)                # /api/coding* (host-only Code page: changes, review, terminal, jobs)
         desk_sync.register(r, self)             # /api/sync/* (host-only: live Claude and Codex conversations)
         codex_chat.register(r, self)            # /api/codex_chat* (host-only Codex page, your ChatGPT plan)
+        from modules import account_status
+        account_status.register(r, self)        # /api/accounts/cli (host only: Claude and ChatGPT sign-ins)
         from modules import cove_routes
         cove_routes.register(r, self)           # calendar, sports, timers, shelf, files, CI, Claude reply (host-only)
         from modules import island_remote

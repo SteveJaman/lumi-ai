@@ -6363,7 +6363,7 @@ async function renderIntegrations(main) {
           <div class="int-section-head">
             <div>
               <h2 class="int-section-title" id="int-accounts">Accounts</h2>
-              <p class="int-section-sub">Calendar, mail and music. Sign-ins stay on this PC, in data/credentials.</p>
+              <p class="int-section-sub">Your sign-ins, with a reconnect for anything that dropped. Nothing here asks for a password.</p>
             </div>
           </div>
           <div id="accounts-holder"><div class="integration-empty">Loading…</div></div>

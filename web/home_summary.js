@@ -102,8 +102,8 @@ export function notifications(snap, feeds) {
       same: feed ? `live|${src}|${n.title.replace(/ is live( on \w+)?$/, '').toLowerCase()}` : `${src}|${n.title}|${n.body || ''}` });
   }
   for (const n of (snap && snap.os_notifications) || []) {
-    const discord = /discord/i.test(n.app || '');
-    out.push({ id: '', src: discord ? 'discord' : `win:${n.app}`, name: discord ? 'Discord' : n.app || 'Windows', feed: false, title: n.title || '',
+    const from = n.src || (/discord/i.test(n.app || '') ? 'discord' : '');
+    out.push({ id: '', src: from || `win:${n.app}`, name: { discord: 'Discord', x: 'X' }[from] || n.app || 'Windows', feed: false, title: n.title || '',
       body: n.body || '', time: n.time, kind: 'info', same: `win|${n.app}|${n.title}|${n.body}` });
   }
   const since = Date.now() / 1000 - 86400;                                               // what your channels put out today
@@ -349,7 +349,6 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   const news = card('Notifications', 'is-news'), paintNews = painter(news.body, signal);
   let sheet = null;
   news.head.append(link('See all', () => showAll()));
-  const mirror = () => (!snap ? '' : snap.os_notifications == null ? 'off' : 'on');
   function where(n) {
     if (n.video) return () => watch(ytRow(n.video));
     if (n.stream) return () => watch(twRow(n.stream));
@@ -371,15 +370,60 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     row.append(mark, text, el('time', 'home-time', ago(n.time)));
     return row;
   }
-  const mirrorLine = () => el('p', 'home-sub', !connected ? 'Not connected to Lumi: nothing new arrives until she’s back.'
-    : mirror() === 'on' ? 'Discord and other Windows apps: on, as long as Windows shows their notifications.'
-    : 'Discord and other Windows apps: off. To show them here, set LUMI_MIRROR_NOTIFICATIONS=1 in .env and restart Lumi. They stay on this PC, in memory only.');
+  let chosen = null, choosing = false;                                        // null: a phone, or not heard yet
+  const loadSources = async () => {
+    try { chosen = await api('/api/notifications/sources'); } catch (_) { return; }
+    drawNews();
+  };
+  async function choose(source, turnOn) {
+    if (choosing) return;
+    choosing = true;
+    try { chosen.sources = (await post('/api/notifications/sources', { source, on: turnOn })).sources; } catch (_) { /* the switch stays as it was */ }
+    choosing = false;
+    drawNews();
+  }
+  const SOURCE_TABS = [['twitch', 'Twitch'], ['youtube', 'YouTube'], ['holodex', 'Holodex'], ['discord', 'Discord'], ['x', 'X']];
+  const SOCIAL = ['discord', 'x'];                                            // on and off here is the Windows reader itself
+  const MUTES = [[5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [300, '5 hours'], [480, '8 hours']];
+  const QUIET_KEY = 'lumi.notifications.quiet';                               // source -> 0 (off) or when its mute ends
+  let quiet = {};
+  try { quiet = JSON.parse(localStorage.getItem(QUIET_KEY)) || {}; } catch (_) { /* no storage: everything on */ }
+  const silenced = (src) => quiet[src] === 0 || quiet[src] > Date.now();
+  function hush(src, until) {
+    if (until == null) delete quiet[src]; else quiet[src] = until;
+    try { localStorage.setItem(QUIET_KEY, JSON.stringify(quiet)); } catch (_) { /* kept until the page closes */ }
+    drawNews();
+  }
+  every(15000, () => { if (Object.values(quiet).some((until) => until)) drawNews(); });
+  function sourceControls(only, name) {
+    const lost = connected ? null : el('p', 'home-sub', 'Not connected to Lumi: nothing new arrives until she’s back.');
+    if (!only) return [lost];
+    const social = SOCIAL.includes(only);
+    if (social && chosen && chosen.unavailable) return [lost, el('p', 'home-sub', chosen.unavailable)];
+    const row = el('div', 'hs-tabs home-switches'), muted = quiet[only] > Date.now();
+    const is = social ? !!(chosen && (chosen.sources[only] || chosen.all)) : quiet[only] !== 0;
+    const b = button(`${name}: ${is ? 'on' : 'off'}`, '', () => (social ? choose(only, !is) : hush(only, is ? 0 : null)), `s${only}`);
+    b.setAttribute('aria-pressed', String(is));
+    b.disabled = social && (!chosen || !!chosen.all);
+    row.append(b);
+    if (is && muted) {
+      const until = new Date(quiet[only]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      row.append(el('span', 'home-sub', `Muted until ${until}`), button('Unmute', '', () => hush(only, null), `u${only}`));
+    } else if (is) {
+      const pick = el('select', 'home-mute');
+      pick.setAttribute('aria-label', `Mute ${name} for a while`);
+      pick.dataset.k = `m${only}`;
+      pick.append(new Option('Mute for…', ''), ...MUTES.map(([minutes, label]) => new Option(label, minutes)));
+      pick.addEventListener('change', () => { if (pick.value) hush(only, Date.now() + Number(pick.value) * 60000); });
+      row.append(pick);
+    }
+    return [lost, row, social ? el('p', 'home-sub', 'Uses Windows notifications from the Discord app or your browser. No sign-in; kept in memory.') : null];
+  }
   function drawNews() {
-    const list = notifications(snap, feeds);
-    paintNews([list.slice(0, 3), mirror(), connected, Math.floor(Date.now() / 60000)], () => [
+    const list = notifications(snap, feeds).filter((n) => !silenced(n.src));
+    paintNews([list.slice(0, 3), JSON.stringify(quiet), Math.floor(Date.now() / 60000)], () => [
       ...list.slice(0, 3).map((n) => noteRow(n)),
       list.length ? null : el('p', 'home-calm', snap ? 'You’re all caught up.' : 'Waiting for the activity feed…'),
-      mirror() === 'off' ? button('Discord and Windows alerts are off', 'home-link', () => showAll(), 'mirror') : null,
     ]);
     if (sheet) sheet.draw();
   }
@@ -390,21 +434,23 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     const paintBar = painter(bar, signal), paintBox = painter(box, signal), paintState = painter(state, signal);
     let only = '';
     modal.card.classList.add('home-sheet');
-    modal.card.append(bar, box, state);
+    modal.card.append(bar, state, box);
     const draw = () => {
-      const list = notifications(snap, feeds), from = [...new Map(list.map((n) => [n.src, n.name]))];
+      const list = notifications(snap, feeds), from = [...new Map([...list.map((n) => [n.src, n.name]), ...SOURCE_TABS])];
       if (only && !from.some(([id]) => id === only)) only = '';
-      paintBar([from, only], () => (from.length < 2 ? [] : [['', 'All'], ...from].map(([id, name]) => {
+      paintBar([from, only, from.map(([id]) => silenced(id))], () => [['', 'All'], ...from].map(([id, name]) => {
         const b = button(name, '', () => { only = id; draw(); }, `f${id}`);
+        if (id && silenced(id)) b.dataset.quiet = '';
         b.setAttribute('aria-pressed', String(id === only));
         return b;
-      })));
-      const shown = list.filter((n) => !only || n.src === only);
+      }));
+      const shown = list.filter((n) => (only ? n.src === only : !silenced(n.src)));   // its own tab still shows what a muted one sent
       paintBox([shown, Math.floor(Date.now() / 60000)], () => (shown.length ? shown.map((n) => noteRow(n, true)) : [el('p', 'home-calm', 'Nothing yet.')]));
-      paintState([mirror(), connected], () => [mirrorLine()]);
+      paintState([only, JSON.stringify(quiet), silenced(only), chosen && JSON.stringify(chosen), connected], () => sourceControls(only, new Map(from).get(only)));
     };
     sheet = { modal, draw };
     draw();
+    loadSources();
   }
 
   // ── Today ──
@@ -567,7 +613,7 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
   hub.append(wait.box, grid, ...row2, more);
   const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
   drawAll();
-  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief(); loadChecks(true);
+  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief(); loadSources(); loadChecks(true);
   every(60000, loadChecks);
   every(15000, loadDuet);
   every(60000, loadTalks);

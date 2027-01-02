@@ -342,6 +342,11 @@ read-only `github_ci_status` tool. Lumi checks every 60 s.
 
 ### Windows notifications (opt-in)
 
+**Discord and X:** open **Notifications** on Home (**See all**) and switch on **Discord** or
+**X (Twitter)**. Lumi then shows new notifications from the Discord app, or from discord.com and
+x.com in your browser (allow notifications there and keep the browser running). Only the two you
+switch on are kept. Nothing signs in to either service, and no message is sent or answered.
+
 With `LUMI_MIRROR_NOTIFICATIONS=1`, toasts from other apps (Discord, Outlook…) also appear under
 **Notifications**. Lumi reads a copy of Windows' notification database every 10 s. It keeps the
 last 20 in memory only, and starts with what arrives after Lumi starts.

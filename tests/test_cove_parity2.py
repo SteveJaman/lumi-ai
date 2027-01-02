@@ -75,9 +75,49 @@ def test_notification_mirror_reads_new_toasts(tmp_path, monkeypatch):
     assert notification_mirror.app_name("Mozilla.FirefoxToast-30804AB") == "Firefox"
 
 
-def test_notification_mirror_off_by_default(monkeypatch):
+def test_notification_mirror_off_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("LUMI_MIRROR_NOTIFICATIONS", raising=False)
+    monkeypatch.setattr(notification_mirror, "SETTINGS", str(tmp_path / "sources.json"))
     assert notification_mirror.snapshot_extra() is None
+
+
+def test_notification_mirror_discord_and_x_only(tmp_path, monkeypatch):
+    monkeypatch.delenv("LUMI_MIRROR_NOTIFICATIONS", raising=False)
+    monkeypatch.setattr(notification_mirror, "SETTINGS", str(tmp_path / "sources.json"))
+    monkeypatch.setattr(notification_mirror, "install", lambda: None)
+    notification_mirror.reset_for_tests()
+
+    def toast(title, site=""):
+        via = f"<text placement='attribution'>{site}</text>" if site else ""
+        return f"<toast><visual><binding><text>{title}</text><text>hi</text>{via}</binding></visual></toast>".encode()
+
+    ft = 133000000000000000
+    notification_mirror.set_source("x", True)
+    _toast_db(str(tmp_path), [(1, 1, "toast", ft, toast("old"))])
+    assert notification_mirror.poll(str(tmp_path)) == 0          # the backlog is never read
+    firefox = "Mozilla.FirefoxToast-30804AB"
+    assert notification_mirror.source_of(firefox, "via x.com") == "x"
+    assert notification_mirror.source_of(firefox, "discord.com") == "discord"
+    assert notification_mirror.source_of(firefox, "via notx.com") == ""
+    assert notification_mirror.source_of(firefox, "via claude.ai") == ""
+    assert notification_mirror.source_of("com.squirrel.Discord.Discord", "") == "discord"
+    parsed = notification_mirror.parse_payload(toast("Ana", "via x.com"))
+    assert (parsed["body"], parsed["site"]) == ("hi", "via x.com")
+
+    rows = [{"ft": n, "app": "Firefox", "src": src, "title": src, "body": "", "time": 1.0}
+            for n, src in enumerate(("x", "discord", ""), start=1)]
+    monkeypatch.setattr(notification_mirror, "read_new", lambda since, folder=None: rows)
+    notification_mirror._cursor["mtime"] = None
+    notification_mirror.poll(str(tmp_path))
+    assert [i["src"] for i in notification_mirror.snapshot_extra()] == ["x"]
+    notification_mirror.set_source("discord", True)
+    notification_mirror.set_source("x", False)
+    assert notification_mirror.snapshot_extra() == []           # switching a source off drops what it had
+    notification_mirror.set_source("discord", False)
+    assert notification_mirror.snapshot_extra() is None
+    with pytest.raises(ValueError):
+        notification_mirror.set_source("mail", True)
+    notification_mirror.reset_for_tests()
 
 
 # ── file shelf ──

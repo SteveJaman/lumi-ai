@@ -9,6 +9,7 @@
    as HTML: mail and event titles are written by strangers.
    ============================================================ */
 
+import { buildAccountCards, reconnectStrip } from './account_cards.js';
 import * as display from './display.js';
 import * as spotify from './spotify.js';
 
@@ -491,10 +492,12 @@ function drawReader(reader, m, full) {
 export async function renderAccounts(panel) {
   stop();
   const holder = el('div', 'integration-grid ws-conn');
-  panel.replaceChildren(holder, el('p', 'int-note',
+  const strip = reconnectStrip(holder);
+  panel.replaceChildren(strip.el, holder, el('p', 'int-note',
     '“Ask Lumi” and Lumi’s email tools send message text to your chat model; '
     + 'if that model is a cloud provider, the text leaves this PC.'));
   await refreshConnections(holder);
+  strip.draw();
 }
 
 async function refreshConnections(holder) {
@@ -507,7 +510,9 @@ async function refreshConnections(holder) {
   // Hidden unless switched on, or already set up from before it was hidden.
   const cards = [googleCard(holder, st), spotify.buildCard()];
   if (showKsu() || st.ksu.mode) cards.push(ksuCard(holder, st));
-  holder.replaceChildren(...cards);
+  // The other accounts' cards load by themselves; keep them when Google's or KSU's is redrawn.
+  if (!holder.accounts) holder.accounts = buildAccountCards(C);
+  holder.replaceChildren(...cards, ...holder.accounts);
 }
 
 function card(title, emoji, state, stateLabel, desc) {

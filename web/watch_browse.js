@@ -4,10 +4,11 @@
  * Data: /api/home/channels (who is live, newest videos), /api/watch (modules/watch.py), /api/holodex. Each page comes back as
  * you left it: section, filter, where you were in the list. Text from the sites is written with textContent. */
 
-import { btn, channelPanel, clock, el, forYou, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, when, ytRow, clockTime } from './home_shelves.js';
+import { btn, channelPanel, clock, el, forYou, ghostCard, holoRows, liveRail, liveRows, mediaCard, needCss, picture, say, sideways, SITE, siteRows, tabBar, twRow, wantedTab, when, ytRow, clockTime } from './home_shelves.js';
 import { mountTogether, togetherReady } from './watch_together.js';
 import { subs } from './subtitles.js';
 import { mountTwitchChat } from './twitch_chat.js';
+import { endlessFeed, feedKey } from './watch_feed.js';
 import { kept, linkOf, lists, openOutside, platformOf, player, same, setKept, siteOf, watch } from './media_player.js';
 import { appOn } from './optional_apps.js';
 
@@ -64,7 +65,7 @@ html[data-lumi-theme][data-ds] #app-shell .wb-info .btn[aria-pressed=true] { bac
 :is(.wb-bar, .wb-top) .push { display:flex; gap:8px; margin-left:auto; }
 .wb .page-scroll { display:block; overflow:visible; }
 html[data-lumi-theme][data-ds] #app-shell .wb .page-scroll { padding-top:8px !important; }
-.wb-body > .wb-body:empty { display:none; }
+.wb-body > .wb-body:empty, .wb-body[hidden], .wb-part[hidden] { display:none; }
 .wb-body { display:grid; grid-template-columns:minmax(0, 1fr); gap:22px; }
 .wb-part { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; min-width:0; } .wb-part > h2, .wb-line h2 { margin:0; font-size:17px; font-weight:650; color:var(--text); }
 .wb-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
@@ -156,7 +157,8 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   needCss();
   if (!document.getElementById('wb-style')) { const s = el('style'); s.id = 'wb-style'; s.textContent = CSS; document.head.append(s); }
   store('lumi-watch-site', site);
-  const mixed = site === 'watch', name = TITLE[site], m = memory[site], t = clock();
+  const mixed = site === 'watch', name = TITLE[site], m = memory[site], t = clock(), want = wantedTab();
+  if (want && TABS[site].some(([id]) => id === want)) { m.tab = want; m.stack = []; m.at = 0; }
   let gone = false, failed = '', drawn = '', said = '', turn = 0, onView = [];      // onView: what Surprise me picks from
   const page = el('div', 'page wb'), head = el('div', 'page-header wb-top'), titles = el('div');
   titles.append(el('h1', 'page-title', name), el('div', 'page-sub', ABOUT[site]));
@@ -210,7 +212,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   grip.addEventListener('keydown', (e) => { const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (step) { e.preventDefault(); sideW = width(side.offsetWidth + step); store('lumi-watch-side-w', String(sideW)); } });
 
   const bar = el('div', 'wb-bar'), scroll = main, cards = el('div', 'page-scroll'), body = el('div', 'wb-body');
-  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = stay(); said = ''; draw(true); });
+  const tabs = tabBar(`${name} sections`, TABS[site], (id) => { m.tab = id; store(`lumi-watch-tab-${site}`, id); m.stack = []; m.at = stay(); said = ''; browsing = true; draw(true); });
   const panel = channelPanel({ api, navigate, sites: holoSite || mixed ? [] : [site], onOpen: () => { manage.setAttribute('aria-expanded', 'true'); scroll.scrollTop = 0; }, onTake: () => load() });
   const manage = btn('Sign-in and channels', 'btn btn-sm', () => {
     const show = !panel.isOpen();
@@ -228,6 +230,16 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   notes.setAttribute('role', 'status');
   body.append(panel.box, notes, rail.box, el('div', 'wb-body'));
   const view = body.lastChild;
+  // Under an open video: a feed that grows as you scroll, in the section's place until you pick a section.
+  const feedBox = el('section', 'wb-part'), feedGrid = el('div', 'hs-media'), feedEnd = el('div');
+  feedBox.append(el('h2', '', 'More to watch'), feedGrid, feedEnd);
+  feedBox.hidden = true;
+  feedEnd.setAttribute('role', 'status');
+  feedEnd.style.minHeight = '1px';
+  body.append(feedBox);
+  let browsing = m.stack.length > 0, endless = null, feedOf = '', loaded;
+  const ready = new Promise((done) => { loaded = done; });
+  const near = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) endless?.more(); }, { root: main, rootMargin: '0px 0px 600px' });
   cards.append(body);
   page.append(head, stage, bar, cards);
   main.replaceChildren(...main.querySelectorAll(':scope > .section-strip'), page);
@@ -235,7 +247,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
   const look = (o) => api(`/api/watch/look?${new URLSearchParams({ site, ...o })}`);
   const tell = (text) => { said = text; draw(); };
   async function mark(what, bodyOf) { try { await lists.change(what, bodyOf); said = ''; draw(); } catch (e) { tell(e.message); } }
-  const start = (r, at = 0, withSubs = false) => { said = ''; if (mixed) { watch({ ...r, subs: withSubs }, at); return; } player.open({ ...row2item(r), page: site, subs: withSubs }, at); scroll.scrollTop = 0; };      // up to the player
+  const start = (r, at = 0, withSubs = false) => { said = ''; if (mixed) { watch({ ...r, subs: withSubs }, at); return; } browsing = false; player.open({ ...row2item(r), page: site, subs: withSubs }, at); body.style.minHeight = ''; scroll.scrollTop = 0; draw(); };      // up to the player
 
   // ── moving around: a channel, a playlist, a category or a search over a section ──
   const top = () => m.stack[m.stack.length - 1] || null;
@@ -249,6 +261,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const on = top();
     if (on) on.at = scroll.scrollTop; else m.at = scroll.scrollTop;
     m.stack.push({ ...entry, at: 0 });
+    browsing = true;
     draw(true);
   }
   function back() { m.stack.pop(); draw(true); }
@@ -897,17 +910,95 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
       { onPlay: () => push({ view: 'playlist', id: p.id, name: p.title }), site: false })));
   }
 
+  // ── more to watch, under what's open ──
+  /** What your sign-in picks first (new from your channels and the ones they recommend; Twitch: your categories), then who
+   *  you follow that is live, your channels' older uploads and this channel. Signed out, popular. Never a YouTube search. */
+  function feedSources(now) {
+    const id = now.cid?.split(':')[1], where = lang() ? { lang: lang() } : {};
+    const fits = (r) => platformOf(r) === site && heard(r) && !r.soon && (r.live || !r.secs || r.secs > 60);
+    const from = (ask) => async (page) => { const d = await ask(page); return { rows: d.rows.filter(fits), next: d.next }; };
+    const channel = from(async (page) => {
+      if (holoSite) {
+        const d = await holoLook({ what: 'talent', id, lang: lang() || 'en' })();
+        return { rows: [...d.past, ...d.clips].map((v) => recordedHolo(v)) };
+      }
+      const d = await look({ what: 'channel', id, ...(page ? { page } : {}) });
+      if (site === 'youtube') return { rows: d.videos.map(ytRow), next: d.next };
+      const past = (kind) => (v) => recorded(kind, v, d.channel.name, id);
+      return { rows: [...(d.stream ? [twRow(d.stream)] : []), ...d.past.map(past('vod')), ...d.clips.map(past('clip'))] };
+    });
+    const live = from(async () => { await ready; return { rows: liveHere() }; });
+    const signedIn = () => !!following()?.connected;
+    const mix = (lists) => { const out = []; for (let n = 0; lists.some((l) => n < l.length); n++) for (const l of lists) if (n < l.length) out.push(l[n]); return out; };
+    const picked = from(async () => {
+      await ready;
+      if (!signedIn()) return { rows: [] };
+      if (site === 'twitch') {
+        const cats = lists.get().cats.slice(-6).map((c) => c.id).join(',');
+        const d = await look({ what: 'foryou', ...(cats ? { id: cats } : {}), ...where });
+        return { rows: mix((d.groups || []).map((g) => g.streams.map(twRow))) };
+      }
+      const near = await look({ what: 'suggested' }).catch(() => ({ videos: [] }));      // your channels' own stay if this fails
+      return { rows: mix([siteRows(feed)[site].filter((r) => !r.live), near.videos.map(ytRow)]) };
+    });
+    // Further down: your channels' newer uploads, a few channels at a time, in the order you watch them.
+    const yours = from(async (page) => {
+      await ready;
+      if (site !== 'youtube') return { rows: [] };
+      const all = [...new Set([...(following()?.following || []), ...(feed?.[site]?.channels || [])].map((c) => c.id))]
+        .filter((c) => c !== id && heard({ cid: `youtube:${c}` }));
+      const at = Number(page) || 0, got = await Promise.allSettled(all.slice(at, at + 4).map((c) => look({ what: 'channel', id: c })));
+      if (got.length && got.every((g) => g.status === 'rejected')) throw got[0].reason;
+      return { rows: mix(got.map((g) => (g.value ? g.value.videos.slice(0, 4).map(ytRow) : []))), next: at + 4 < all.length ? String(at + 4) : '' };
+    });
+    const popular = from(async (page) => {
+      await ready;
+      if (signedIn()) return { rows: [] };
+      const query = site === 'youtube' ? { what: 'popular', region: land(), ...where } : { what: 'streams', ...where };
+      const d = await look({ ...query, ...(page ? { page } : {}) });
+      return { rows: site === 'youtube' ? d.videos.map(ytRow) : d.streams.map(twRow), next: d.next };
+    });
+    return [...(holoSite ? [] : [picked]), live, ...(holoSite ? [] : [yours]), ...(id ? [channel] : []), ...(holoSite ? [] : [popular])];
+  }
+  function newFeed(now) {
+    endless?.stop();
+    feedOf = feedKey(now);
+    stay();                                                   // what plays next by itself must not pull the page up
+    feedGrid.replaceChildren();
+    feedEnd.replaceChildren();
+    const mine = endlessFeed({
+      sources: feedSources(now), skip: [feedOf],
+      onRows: (rows) => feedGrid.append(...rows.map((r) => card(r, [], false, 0, true))),      // added below: nothing above moves
+      onState: (s) => {
+        feedEnd.replaceChildren(...(s.error ? [say(s.error, 'err', btn('Try again', 'btn btn-sm', () => mine.retry()))]
+          : s.busy ? [say('Loading more…')] : s.done ? [say(feedGrid.childElementCount ? 'That’s everything for now.' : 'Nothing more to show right now.')] : []));
+        if (!s.busy && !s.done && !s.error) { near.unobserve(feedEnd); near.observe(feedEnd); }      // still in view: asks again
+      },
+    });
+    endless = mine;
+    near.observe(feedEnd);
+  }
+  const watchingNow = () => !!shown && !stage.hidden && !browsing;
+  function layout() {
+    const on = watchingNow();
+    view.hidden = on;
+    feedBox.hidden = !on;
+    if (on && feedOf !== feedKey(shown)) newFeed(shown);
+  }
+
   /* moved: another section or view, so its own place in the list; otherwise yours stays. */
   function draw(moved = false) {
     if (gone) return;
+    layout();
+    const open = watchingNow();
     // For you shows everyone who is live; a platform's page only its own, and not on the tab that is that list already.
-    const going = top() || !['you', 'channels', 'discover'].includes(m.tab) ? [] : liveHere();
+    const going = open || top() || !['you', 'channels', 'discover'].includes(m.tab) ? [] : liveHere();
     rail.draw(going, (r) => card(r, [], mixed, 0, true), lists.get());
     const o = top(), l = lists.get(), busy = o || m[m.tab];
-    const key = JSON.stringify([turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, (holoSite || m.tab === 'channels') && [m.find, m.all], m.cat, m.when, holo, feed && (mixed ? feed : [feed[site], feed.accounts[site]]), failed, said, l]);
+    const key = JSON.stringify([open, turn, m.tab, m.stack.length, o && [o.view, o.id, o.q, o.live, o.error], busy && !!busy.data, busy?.data?.videos?.length, m.group, (holoSite || m.tab === 'channels') && [m.find, m.all], m.cat, m.when, holo, feed && (mixed ? feed : [feed[site], feed.accounts[site]]), failed, said, l]);
     if (key === drawn && !moved) return;
     drawn = key;
-    tabs.mark(o ? '' : m.tab);
+    tabs.mark(o || open ? '' : m.tab);
     const on = view.contains(document.activeElement) ? document.activeElement.dataset.k : '', caret = document.activeElement.selectionStart, y = scroll.scrollTop;
     const strips = Object.fromEntries([...view.querySelectorAll('[data-strip]')].map((x) => [x.dataset.strip, x.scrollLeft]));
     onView = [];
@@ -1112,7 +1203,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     const playing = player.now(), now = playing && !mixed && platformOf(playing) === site ? playing : null;      // another platform's plays in the corner
     stage.hidden = !now || player.corner();
     if (!now || now.kind !== 'tw' || keyOf(now) !== facts.of) { tw?.stop(); tw = null; }
-    if (!now) { shown = null; chatOf = infoOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); return; }
+    if (!now) { shown = null; chatOf = infoOf = ''; sideChat.replaceChildren(); player.side(null); player.slot(null); layout(); return; }
     if (facts.of !== keyOf(now)) { Object.assign(facts, { of: keyOf(now), d: {}, error: '', ask: false, open: false }); setTimeout(readFacts); }
     const live = isLive(now), notes = now.kind === 'yt' && !live, chat = live || notes;      // its chat, or its comments
     if (now.kind === 'yt' && ytChat.of !== keyOf(now)) readChat(now);
@@ -1120,6 +1211,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     stage.style.setProperty('--wb-extra', `${player.extra()}px`);
     if (!same(shown, now)) player.slot(slot, scroll);
     shown = now;
+    layout();
     // theater: a live video has its chat beside it, anything else has the picture alone
     const theater = player.where() === 'theater', solo = theater && !live && !rep, hidden = wide || solo;
     stage.classList.toggle('wide', hidden);
@@ -1176,6 +1268,7 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
       appOn('holodex') ? api('/api/holodex?now=1').then((d) => { holo = d; if (setup) setup = { ...setup, ...d, all_groups: setup.all_groups }; }).catch(holoSite ? wrong : () => {}) : null,
       holoSite ? readGroup().catch(wrong) : null,
     ]);
+    loaded();
     if (gone) return;
     draw();
     if (player.now()) drawStage();
@@ -1187,6 +1280,8 @@ export function renderWatchBrowse(main, { site, api, navigate, socket, setTeardo
     gone = true;
     scroll.scrollTop = 0;                                   // the next page starts at its top
     off();
+    endless?.stop();
+    near.disconnect();
     if (withOff) withOff();
     tw?.stop();
     panel.stop();

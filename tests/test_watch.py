@@ -1,7 +1,9 @@
 """The YouTube and Twitch pages (modules/watch.py): your lists, browsing and who may ask. No network, no account."""
 import base64
 import json
+import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
@@ -163,6 +165,30 @@ def test_popular_skips_shorts_and_a_section_without_a_chart_is_searched(monkeypa
     assert W.look("youtube", "popular", i="27")["videos"] and len(W._searches) == 1
     with pytest.raises(H.ChannelError):
         W.look("youtube", "popular", i="99")
+
+
+def test_scrolling_popular_asks_the_next_page_and_never_searches(monkeypatch):
+    cid = "UC" + "a" * 22
+
+    class Yt(Account):
+        def get(self, what, **p):
+            self.asked.append((what, p))
+            if p.get("chart"):
+                i = "w" if p.get("pageToken") == "P2" else "v"
+                return {"items": [{"id": i * 11}], **({} if i == "w" else {"nextPageToken": "P2"})}
+            return {"items": [_video(i[0], cid) for i in p["id"].split(",")]}
+    monkeypatch.setattr(follows, "youtube", Yt())
+    monkeypatch.setattr(W, "_yt_search", lambda *a: pytest.fail("the feed must not search"))
+    first = W.look("youtube", "popular", page="")                     # 2 charts pages are read to fill the first answer
+    assert [v["id"][0] for v in first["videos"]] == ["v", "w"] and first["next"] == ""
+    assert [v["id"][0] for v in W.look("youtube", "popular", page="P2")["videos"]] == ["w"]
+    assert not W._searches
+
+
+def test_the_feed_under_a_video_keeps_loading_without_repeats():
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run(["node", str(root / "tests" / "watch_feed.test.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
 
 
 def test_only_known_filters_reach_the_site(monkeypatch):

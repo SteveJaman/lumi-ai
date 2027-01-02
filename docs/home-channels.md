@@ -125,7 +125,8 @@ these are Lumi's own alerts.
 
 ## Without signing in
 
-**Channels** also takes a channel link or name. Those come from public pages. They have no alerts.
+**Channels** also takes a channel link or name. Those come from public pages. They have no alerts. With **Holodex**
+picked on Home, **Channels** opens the Holodex page's **Favorites**, where its channels are set up.
 
 Code: `modules/follows.py` (accounts and alerts), `modules/home_channels.py` (channels you add, `/api/home/channels`),
 `modules/watch.py` (browsing and your lists, `/api/watch`), `web/home_shelves.js`, `web/watch_browse.js`,

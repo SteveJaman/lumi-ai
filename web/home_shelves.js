@@ -542,13 +542,17 @@ export function forYou(api, count = 3) {
   };
 }
 
+/* The Watch page's section Home asked for; read once, by watch_browse.js. */
+let wanted = '';
+export const wantedTab = () => { const t = wanted; wanted = ''; return t; };
+
 /* ── Watch ── `onData` gets each answer of /api/home/channels (Home's notifications name the new ones). */
 export function mountFeeds(card, { api, navigate, socket, onData }) {
   needCss();
   const SITES = appOn('videos') ? ['youtube', 'twitch'] : [], holo = appOn('holodex'), t = clock();
   const TABS = [['all', 'All'], ...SITES.map((s) => [s, SITE[s].name]), ...(holo ? [['holodex', 'Holodex']] : [])];
   let [tab, saveTab] = choice('lumi-home-watch', TABS.map(([id]) => id), 'all');
-  let more = false, gone = false, last = null, failed = '', holodex, drawn = '';
+  let more = false, gone = false, last = null, failed = '', holodex, drawn = '', opened = false;   // opened: you want the channels panel
   const tabs = tabBar('Filter what to watch', TABS, (id) => { saveTab(id); filter(id); });
   const rail = liveRail(() => 3), later = el('div', 'hs-later'), laterName = el('h2'), media = el('div', 'hs-media'), notes = el('div', 'hs-notes'), foot = el('div', 'hs-foot');
   notes.setAttribute('role', 'status');
@@ -567,11 +571,14 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
   later.append(laterName, again);
   later.hidden = true;
   const mine = () => (tab === 'all' ? SITES : SITES.filter((s) => s === tab));
-  const panel = channelPanel({ api, navigate, sites: SITES, onOpen: () => manage.setAttribute('aria-expanded', 'true'), onTake: (d) => (d ? take(d) : load()) });
+  const panel = channelPanel({ api, navigate, sites: SITES, onOpen: () => { opened = true; manage.setAttribute('aria-expanded', 'true'); }, onTake: (d) => (d ? take(d) : load()) });
+  // Holodex's channels are set up on its own page: the button stays, so the tabs don't move under the pointer.
+  const away = () => tab === 'holodex' || !SITES.length;
   const manage = btn('Channels', 'home-link', () => {
-    const show = !panel.isOpen();
-    panel.show(show ? mine() : []);
-    manage.setAttribute('aria-expanded', String(show));
+    if (away()) { wanted = 'favorites'; navigate('holodex'); return; }
+    opened = !panel.isOpen();
+    panel.show(opened ? mine() : []);
+    manage.setAttribute('aria-expanded', String(opened));
   });
   const browse = btn('Browse', 'home-link', () => {
     navigate(tab === 'all' ? 'watch' : tab);
@@ -583,10 +590,9 @@ export function mountFeeds(card, { api, navigate, socket, onData }) {
     tab = id;
     more = false;
     tabs.mark(id);
-    const open = panel.isOpen();
-    panel.show(open ? mine() : []);
-    manage.hidden = id === 'holodex' || !SITES.length;
-    manage.setAttribute('aria-expanded', String(open));
+    panel.show(opened ? mine() : []);
+    manage.hidden = !SITES.length && !holo;
+    if (away()) manage.removeAttribute('aria-expanded'); else manage.setAttribute('aria-expanded', String(opened));
     browse.setAttribute('aria-label', id === 'all' ? 'Browse everything to watch' : `Browse ${SITE[id].name}`);
     draw();
   }

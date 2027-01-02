@@ -1003,6 +1003,7 @@ class DiscordClient(Module):
                      f"{self.bot.user} is online and ready")
             
             self.signals.discord_ready = True
+            self.signals.discord_state, self.signals.discord_detail = "ready", ""
 
             # Who "you" are, so PC + Discord mode can tell when you're in her voice channel.
             owner = os.getenv("DISCORD_OWNER_ID", "").strip()
@@ -1282,6 +1283,7 @@ class DiscordClient(Module):
         if not token:
             self._start_failed("no DISCORD_BOT_TOKEN in .env, so she can't join Discord.")
             return
+        self.signals.discord_configured = True      # what /api/status and Connections show
         try:
             await self.bot.start(token)
         except discord.LoginFailure:
@@ -1300,6 +1302,7 @@ class DiscordClient(Module):
 
     def _start_failed(self, msg):
         print(f"\033[91mDISCORD: {msg}\033[0m")
+        self.signals.discord_state, self.signals.discord_detail = "error", msg
         try:
             hub_emit(self.signals, "discord", msg, level="error")
         except Exception:
