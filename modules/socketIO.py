@@ -651,6 +651,8 @@ class SocketIOServer:
 
         self.user_db = UserDB()
         self._socket_sessions = {}                     # open connection -> its sign-in (_close_signed_out)
+        self._host_sids = set()                        # tabs open on this PC (the "host" room)
+        self._mail_hub = None                          # the hub already wired by _watch_mail
         self.sio = socketio.AsyncServer(
             async_mode="aiohttp",
             cors_allowed_origins=_origin_allowed,
@@ -731,6 +733,17 @@ class SocketIOServer:
         chat_cards.register(lambda card: self._emit_room_threadsafe("cards", "chat_card", {"card": card}))
         if chat_cards.enabled():
             hitl_server.add_approver(lambda payload: None, lambda: len(self._card_sids))
+
+    def _watch_mail(self):
+        """Tell this PC's tabs when an inbox changed (an empty ping, never mail), and keep the
+        inboxes fresh while one is open. Wired on first use: the hub is made after this server."""
+        hub = getattr(self.signals, "workspace_hub", None)
+        if hub is None or hub is self._mail_hub or not hasattr(hub, "add_viewer"):
+            return
+        self._mail_hub = hub
+        hub.add_mail_listener(lambda: self._emit_room_threadsafe("host", "mail_changed", {}))
+        from modules import gaming_mode
+        hub.add_viewer(lambda: bool(self._host_sids) and not gaming_mode.is_enabled())
 
     def _emit_all_threadsafe(self, event, payload):
         """theme_update, hybrid_mode_update, knowledge_ingest_* to every tab."""
@@ -4043,6 +4056,8 @@ class SocketIOServer:
                 r = sio.enter_room(sid, "host")
                 if asyncio.iscoroutine(r):
                     await r
+                self._host_sids.add(sid)
+                self._watch_mail()
 
             await sio.emit("history", [_slim_message(m) for m in list(signals.history)
                                        if _chat_visible(m)][-100:], to=sid)
@@ -4183,6 +4198,7 @@ class SocketIOServer:
         @sio.event
         def disconnect(sid):
             self._socket_sessions.pop(sid, None)
+            self._host_sids.discard(sid)
             self._tts_clients.discard(sid)
             if sid in self._card_sids:
                 self._card_sids.discard(sid)

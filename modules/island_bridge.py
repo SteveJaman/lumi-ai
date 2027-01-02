@@ -8,6 +8,11 @@ that is echoed back:
     get_weather {refresh}          -> weather {weather} | {error, code}
     get_calendar {start, end}      -> calendar {events, at} | {error, code}
     get_chat {limit}               -> chat {messages: [{n, role, content, sticker?}]}
+    get_mail {filter, refresh}     -> mail {messages, unread_count, accounts, errors}
+    get_mail_message {provider, mid} -> mail_message {message}
+    mark_mail_read {provider, mid} -> mail_read {ok}
+                                      Inbox: this PC's island only (a paired device gets code "remote");
+                                      the {type: "mail_changed"} push carries no mail
     chat_send {text}               -> chat_ack {ok} | error
     quick_capture {kind, text|url} -> quick_capture {ok, kind, name} | {ok: false, error}
                                       kind "text": a long-term memory (memory.API.create_memory,
@@ -272,6 +277,42 @@ def install(signals, server=None, info=None) -> None:
             return await send(ws, {**base, "events": [], "error": str(e), "code": "provider"})
         await send(ws, {**base, "events": res["events"], "at": res["at"]})
 
+    # ── Mail ──────────────────────────────────────────────────────
+    # Only the island on this PC: mail never goes to a paired device.
+    def remote_peers():
+        return getattr(server or getattr(hitl_server, "_server", None), "_remote_clients", ())
+
+    async def mail_call(ws, data, kind, fn):
+        base = {"type": kind, "id": data.get("id")}
+        h = hub()
+        if ws in remote_peers():
+            return await send(ws, {**base, "error": "Mail is only shown on the PC that runs Lumi.", "code": "remote"})
+        if h is None:
+            return await send(ws, {**base, "error": "Workspace isn't available.", "code": "unavailable"})
+        try:
+            res = await asyncio.get_running_loop().run_in_executor(None, fn, h)
+        except NotConnected as e:
+            return await send(ws, {**base, "error": str(e), "code": "not_connected"})
+        except ValueError as e:
+            return await send(ws, {**base, "error": str(e), "code": "bad_request"})
+        except ProviderError as e:
+            return await send(ws, {**base, "error": str(e), "code": "provider"})
+        await send(ws, {**base, **res})
+
+    async def mail_list(ws, data):
+        await mail_call(ws, data, "mail", lambda h: h.get_mail(str(data.get("filter") or "all"),
+                                                               bool(data.get("refresh"))))
+
+    async def mail_message(ws, data):
+        await mail_call(ws, data, "mail_message",
+                        lambda h: {"message": h.get_message(str(data.get("provider") or ""), str(data.get("mid") or ""))})
+
+    async def mail_read(ws, data):
+        def mark(h):
+            h.set_read(str(data.get("provider") or ""), str(data.get("mid") or ""), True)
+            return {}
+        await mail_call(ws, data, "mail_read", mark)
+
     async def chat(ws, data):
         try:
             limit = max(1, min(int(data.get("limit") or DEFAULT_CHAT_LIMIT), 200))
@@ -501,6 +542,9 @@ def install(signals, server=None, info=None) -> None:
     reg("get_home", home)
     reg("get_weather", weather)
     reg("get_calendar", calendar)
+    reg("get_mail", mail_list)
+    reg("get_mail_message", mail_message)
+    reg("mark_mail_read", mail_read)
     reg("get_chat", chat)
     reg("chat_history", chat_history)
     reg("chat_send", chat_send)
@@ -554,3 +598,10 @@ def install(signals, server=None, info=None) -> None:
     h = hub()
     if h is not None:
         h.add_listener(lambda snap: push({"type": "snapshot", "snapshot": snap}))
+        if hasattr(h, "add_viewer"):
+            def island_open():
+                from modules import gaming_mode
+                mine = getattr(server or getattr(hitl_server, "_server", None), "_clients", ())
+                return not gaming_mode.is_enabled() and any(c not in remote_peers() for c in list(mine))
+            h.add_mail_listener(lambda: push({"type": "mail_changed"}))    # a ping: no mail in it
+            h.add_viewer(island_open)

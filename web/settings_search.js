@@ -87,7 +87,7 @@ export const INDEX = [
   ['Volume of voices, songs and apps', 'chat', 'sound mixer louder quieter audio', { at: '#mixer-open' }],
   ['Memory', 'memory', 'forget remember delete facts diary'],
 
-  ['Accounts', 'integrations', 'google calendar gmail mail spotify sign in connect'],
+  ['Accounts', 'integrations', 'google calendar gmail mail add account accounts spotify sign in connect'],
   ['Apps & services', 'integrations', 'discord vtube studio obs voice browser ollama'],
   ['Optional apps', 'integrations', 'turn off hide pages'],
   ['Steam', 'integrations', 'games hide turn off', app],

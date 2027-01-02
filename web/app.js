@@ -184,7 +184,7 @@ window.addEventListener('unhandledrejection', (e) => {
 display.init({ api });
 islandRemote.init({ api });
 workspace.init({
-  $, state, api, navigate,
+  $, state, api, navigate, socket: () => lumiUi.socket(),
 });
 
 /* --------------------------------------------------------------

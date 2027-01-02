@@ -46,8 +46,8 @@ TOOL_SCHEMAS = [
         "parameters": {"type": "object", "properties": {
             "thread_id": {"type": "string", "description": "The email id from triage_inbox or list_emails."},
             "intent": {"type": "string", "description": "What the reply should do, in a few words."},
-            "account": {"type": "string", "enum": ["gmail", "ksu"],
-                        "description": "Which mailbox the thread is in. Optional; looked up when left out."},
+            "account": {"type": "string", "description": "Mailbox id (gmail, gmail2, ..., ksu) of the thread. "
+                                                         "Optional; looked up when left out."},
         }, "required": ["thread_id", "intent"]}}},
     {"type": "function", "function": {
         "name": "find_free_time",
@@ -196,8 +196,12 @@ _DRAFT_SYSTEM = (
 )
 
 
+def _mail_ids(hub) -> List[str]:
+    return hub.mail_ids() if hasattr(hub, "mail_ids") else ["gmail", "ksu"]
+
+
 def _find_account(hub, thread_id: str) -> str:
-    for pid in ("gmail", "ksu"):
+    for pid in _mail_ids(hub):
         entry = (hub._cache.get(f"mail:{pid}") or {}).get("data", [])
         if any(m.get("id") == thread_id for m in entry):
             return pid
@@ -208,7 +212,9 @@ def _own_address(hub, account: str) -> str:
     try:
         if account == "gmail":
             return (hub.google.email() or "").lower()
-        return (hub.microsoft.account() or "").lower()
+        if account == "ksu":
+            return (hub.microsoft.account() or "").lower()
+        return (hub.mail_email(account) or "").lower()
     except Exception:
         return ""
 
@@ -218,7 +224,7 @@ async def auto_draft_reply(ctx: ToolContext, thread_id: str, intent: str, accoun
     thread_id, intent = thread_id.strip(), " ".join(intent.split())
     if not thread_id or not intent:
         return "Error: auto_draft_reply needs a thread_id and an intent."
-    account = account if account in ("gmail", "ksu") else _find_account(hub, thread_id)
+    account = account if account in _mail_ids(hub) else _find_account(hub, thread_id)
     msg = await asyncio.to_thread(hub.get_message, account, thread_id)
 
     me = _own_address(hub, account)

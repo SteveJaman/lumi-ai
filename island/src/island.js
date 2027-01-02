@@ -367,6 +367,9 @@
       ws.send(JSON.stringify({ type, id, ...data }));
     });
   }
+  const mail = window.IslandMail({ $, req });
+  $('open-mail').addEventListener('click', () => openApp('mail'));
+
   function failAll(err) {
     for (const [, p] of pending) { clearTimeout(p.t); p.reject(err); }
     pending.clear();
@@ -429,6 +432,7 @@
         mdCommand();
         req('office_get').then((r) => { rooms = r.rooms || []; if (office) office.set(rooms); }).catch(() => {});
         if (app === 'calendar') loadCalendar();
+        if (app === 'mail') mail.load();
         onFocusOnline();
         flushCaptures();
         loadShortcuts();
@@ -529,6 +533,7 @@
         cal.cache.clear();                       // calendar may have changed
         if (state === 'open' && app === 'calendar') loadCalendar(true);
         break;
+      case 'mail_changed': if (state === 'open' && app === 'mail') mail.load(); break;
       case 'prefs': applyPrefs(msg.prefs); break;
       case 'chat_message': addMessage(msg.message); break;
       case 'chat_edit': editMessage(msg.message); break;
@@ -577,6 +582,7 @@
     if (name === 'home') { loadHome(); renderHub(); loadShortcuts(); }
     if (name === 'chat') { scrollMsgs(true); if (state === 'open') focusComposer(); }
     if (name === 'calendar') loadCalendar();
+    if (name === 'mail') mail.load();
     if (name === 'pipeline') renderPipeline();
     if (name === 'media') mediaOpen(); else mediaClose();
     if (name === 'claude' && state === 'open') { $('cl-input').focus(); claudeStatus(); }

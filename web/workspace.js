@@ -12,7 +12,7 @@
 import * as display from './display.js';
 import * as spotify from './spotify.js';
 
-let C = null;       // { $, state, api, navigate }
+let C = null;       // { $, state, api, navigate, socket }
 export function init(ctx) { C = ctx; }
 
 /** KSU mail is switched off in the UI (KSU blocks students from registering the
@@ -49,6 +49,7 @@ function poll(root, fn, ms, maxMs) {
 }
 /** Called by app.js when the user leaves the view. */
 export function stop() {
+  C?.socket?.()?.off('mail_changed', onMailChanged);
   for (const t of _timers) { clearTimeout(t); clearInterval(t); }
   _timers = new Set();
   _seq = { agenda: 0, inbox: 0, reader: 0 };
@@ -148,7 +149,7 @@ function showTab(tab) {
   if (!body) return;
   body.replaceChildren();
   if (tab === 'agenda') { buildAgendaShell(body); loadAgenda(false); }
-  else { buildInboxShell(body); loadInbox(false); }
+  else { buildInboxShell(body); loadInbox(false); C.socket?.()?.on('mail_changed', onMailChanged); }
 }
 
 /* ---------------- Agenda ---------------- */
@@ -301,23 +302,36 @@ function eventRow(ev, start) {
 
 let _messages = [];
 let _selected = null;       // { provider, id }
+let _accounts = [];         // [{ id, label, unread }] from /api/workspace/mail
+
+const onMailChanged = () => { loadInbox(false); };
+function badgeText(pid) {
+  if (pid === 'ksu') return 'KSU';
+  const many = _accounts.filter(a => a.id !== 'ksu').length > 1;
+  return (many && _accounts.find(a => a.id === pid)?.label.split('@')[0]) || 'Gmail';
+}
+
+function drawChips() {
+  const chips = C.$('#ws-chips');
+  if (!chips) return;
+  const shown = _accounts.filter(a => a.id !== 'ksu' || showKsu());
+  const all = { id: 'all', label: 'All', unread: shown.reduce((n, a) => n + a.unread, 0) };
+  chips.replaceChildren(...[all, ...shown].map(({ id, label, unread }) => {
+    const c = button(unread ? `${label} (${unread})` : label, 'filter-chip' + (id === _filter ? ' active' : ''), () => {
+      _filter = id;
+      drawChips();
+      loadInbox(false);
+    });
+    c.dataset.filter = id;
+    return c;
+  }));
+}
 
 function buildInboxShell(body) {
   const bar = el('div', 'ws-inbox-bar');
   const chips = el('div', 'ws-chips');
   chips.id = 'ws-chips';
   if (_filter === 'ksu' && !showKsu()) _filter = 'all';
-  for (const [id, label] of [['all', 'All'], ['gmail', 'Gmail'], ...(showKsu() ? [['ksu', 'KSU']] : [])]) {
-    const c = el('button', 'filter-chip' + (id === _filter ? ' active' : ''), label);
-    c.type = 'button';
-    c.dataset.filter = id;
-    c.addEventListener('click', () => {
-      _filter = id;
-      chips.querySelectorAll('.filter-chip').forEach(x => x.classList.toggle('active', x.dataset.filter === id));
-      loadInbox(false);
-    });
-    chips.append(c);
-  }
   const meta = el('div', 'ws-meta');
   meta.id = 'ws-inbox-meta';
   bar.append(chips, meta);
@@ -332,6 +346,7 @@ function buildInboxShell(body) {
   reader.append(el('div', 'ws-empty', 'Select a message to read it.'));
   grid.append(list, reader);
   body.append(bar, errors, grid);
+  drawChips();
 }
 
 async function loadInbox(force, attempt = 0) {
@@ -346,14 +361,17 @@ async function loadInbox(force, attempt = 0) {
     res = await C.api(`/api/workspace/mail?filter=${_filter}${force ? '&refresh=1' : ''}`);
   } catch (e) {
     if (mine !== _seq.inbox) return;
+    if (e.status === 400 && _filter !== 'all') { _filter = 'all'; return loadInbox(false); }   // that account was removed
     meta.textContent = '';
     errors.replaceChildren();
     return notice(list, e.message, { connections: e.status === 409, retry: e.status === 409 ? null : () => loadInbox(true) });
   }
   if (mine !== _seq.inbox) return;
   _messages = res.messages;
+  _accounts = res.accounts || [];
+  drawChips();
   errors.replaceChildren(...Object.entries(res.errors || {}).map(([p, m]) =>
-    el('div', 'integration-message ws-error', `${p === 'ksu' ? 'KSU' : 'Gmail'}: ${m}`)));
+    el('div', 'integration-message ws-error', `${badgeText(p)}: ${m}`)));
   drawList();
   meta.textContent = res.refreshing ? 'Updating…' : `Updated ${ago(res.at)}`;
   if (res.refreshing && attempt < MAX_SOON_TRIES) later(() => loadInbox(false, attempt + 1), SEARCH_SOON_MS);
@@ -371,7 +389,7 @@ function drawList() {
     row.dataset.id = m.id;
     const top = el('div', 'ws-row-top');
     top.append(el('span', 'ws-dot'), el('span', 'ws-from', m.from_name),
-               el('span', `ws-badge ws-badge-${m.provider}`, m.provider === 'ksu' ? 'KSU' : 'Gmail'),
+               el('span', `ws-badge ws-badge-${m.provider === 'ksu' ? 'ksu' : 'gmail'}`, badgeText(m.provider)),
                el('span', 'ws-date', mailDate(m.ts)));
     row.append(top, el('div', 'ws-subject', m.subject), el('div', 'ws-snippet', m.snippet));
     row.addEventListener('click', () => openMessage(m));
@@ -400,7 +418,7 @@ function drawReader(reader, m, full) {
   reader.replaceChildren();
   const head = el('div', 'ws-reader-head');
   head.append(el('h2', 'ws-reader-subject', full.subject),
-              el('div', 'ws-reader-meta', `${full.from} · ${full.provider === 'ksu' ? 'KSU' : 'Gmail'}`));
+              el('div', 'ws-reader-meta', `${full.from} · ${badgeText(full.provider)}`));
   const status = el('div', 'ws-reader-status');
   status.setAttribute('role', 'status');
 
@@ -565,6 +583,36 @@ function googleCard(holder, st) {
       connect.disabled = false;
     });
     actions.append(connect);
+  }
+  const extra = g.extra || [];
+  for (const a of extra) {
+    const line = msgLine(`Also connected: ${a.email || a.id}. `, false);
+    if (a.error) line.append(el('span', 'ws-error', a.error + ' '));
+    line.append(button('Remove', 'btn btn-sm btn-danger', async () => {
+      if (!confirm(`Remove ${a.email || a.id}? Lumi will lose access to that inbox until you add it again.`)) return;
+      try { await C.api(`/api/workspace/google/accounts/${a.id}/remove`, { method: 'POST', body: {}, csrf: true }); }
+      catch (e) { status.textContent = e.message; return; }
+      again();
+    }));
+    c.append(line);
+  }
+  if (g.client_configured && (g.connected || extra.length)) {
+    const add = button('Add another Gmail account', 'btn btn-sm', async () => {
+      add.disabled = true; status.classList.remove('bad'); status.textContent = 'Opening Google…';
+      let res;
+      try { res = await C.api('/api/workspace/google/accounts', { method: 'POST', body: {}, csrf: true }); }
+      catch (e) { status.textContent = e.message; status.classList.add('bad'); add.disabled = false; return; }
+      if (!res.auth_url.startsWith('https://accounts.google.com/')) { status.textContent = 'Unexpected sign-in address; not opening it.'; return; }
+      window.open(res.auth_url, '_blank');
+      status.textContent = 'Pick the other account on the Google tab. This page updates by itself.';
+      poll(holder, async () => {
+        const s = await C.api('/api/workspace/status');
+        if (JSON.stringify(s.google.extra) !== JSON.stringify(g.extra)) { again(); return true; }
+        return false;
+      }, 2000, 180000);
+      add.disabled = false;
+    });
+    actions.append(add);
   }
   c.append(actions, status);
   return c;

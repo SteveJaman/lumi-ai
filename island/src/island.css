@@ -142,6 +142,15 @@ html, body { pointer-events: none; }
 .unread .from { flex: none; max-width: 120px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unread .subj { flex: 1; min-width: 0; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unread .empty { color: var(--mute); }
+.mail-list, .mail-open { flex: 1; min-height: 0; overflow-y: auto; }
+.mail-open[hidden], .mail-list[hidden] { display: none; }
+.mail-row { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 0; border: 0; background: transparent; color: var(--dim); text-align: left; cursor: pointer; font: inherit; }
+.mail-row.unread, .mail-row.unread .subj { color: inherit; font-weight: 600; }
+.mail-row:not(.unread) .from { font-weight: 400; }
+.mail-subject { font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+.mail-msg { border-top: 1px solid var(--line); padding: 8px 0; }
+.mail-from { color: var(--mute); overflow-wrap: anywhere; }
+.mail-text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .note { margin: 4px 2px 0; color: var(--mute); font-size: 12px; line-height: 1.5; }
 
 /* ── Chat ────────────────────────────────────────────────────── */

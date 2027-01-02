@@ -85,7 +85,7 @@ def register(router, server) -> None:
             return _json_error(400, "Paste the contents of the OAuth client JSON file.")
         return await run(lambda: {"type": hub().google.save_client(raw)})
 
-    async def google_connect(request):
+    async def sign_in(request, begin):
         err, _ = await gate(request, True)
         if err:
             return err
@@ -93,7 +93,17 @@ def register(router, server) -> None:
         if host not in _LOOPBACK:
             return _json_error(403, "Connect Google from the PC that runs Lumi, at 127.0.0.1:5000.")
         redirect = f"http://{request.host}/api/workspace/google/callback"
-        return await run(lambda: {"auth_url": hub().google.begin(redirect), "redirect_uri": redirect})
+        return await run(lambda: {"auth_url": begin(redirect), "redirect_uri": redirect})
+
+    async def google_connect(request):
+        return await sign_in(request, lambda r: hub().google.begin(r))
+
+    async def account_add(request):
+        return await sign_in(request, lambda r: hub().begin_add_account(r))
+
+    async def account_remove(request):
+        err, _ = await gate(request, True)
+        return err or await run(lambda: (hub().remove_account(request.match_info["account"]), hub().status())[1])
 
     async def google_callback(request):
         """Google sends the browser back here with ?code=&state=."""
@@ -114,11 +124,12 @@ def register(router, server) -> None:
             return page("Something's missing", "That link doesn't carry a sign-in code.", 400)
         loop = asyncio.get_running_loop()
         try:
-            info = await loop.run_in_executor(None, hub().google.finish, state, code)
+            extra = state in hub()._adder._pending
+            info = await loop.run_in_executor(None, hub().finish_google, state, code)
         except ProviderError as e:
             return page("Couldn't connect Google", str(e), 400)
         need = [k for k, label in (("calendar.events", "Calendar"), ("gmail.modify", "Gmail"), ("gmail.send", "sending mail"))
-                if not any(g.endswith(k) for g in info["granted"])]
+                if not (extra and label == "Calendar") and not any(g.endswith(k) for g in info["granted"])]
         note = (" Some permissions were left unticked (" + ", ".join(need) + "), so those features won't work."
                 if need else "")
         return page("Google connected", f"Signed in as {info.get('email') or 'your account'}. "
@@ -236,6 +247,8 @@ def register(router, server) -> None:
     post("/api/workspace/google/connect", google_connect)
     add("/api/workspace/google/callback", google_callback)
     post("/api/workspace/google/disconnect", google_disconnect)
+    post("/api/workspace/google/accounts", account_add)
+    post("/api/workspace/google/accounts/{account}/remove", account_remove)
     post("/api/workspace/ksu/connect", ksu_connect)
     add("/api/workspace/ksu/device", ksu_device)
     post("/api/workspace/ksu/disconnect", ksu_disconnect)

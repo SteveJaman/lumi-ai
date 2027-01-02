@@ -57,7 +57,8 @@ class YouTubeAccount(GoogleAccount):
     def disconnect(self) -> None:
         """Google cancels everything an app was given at once, so with Calendar and Gmail connected the YouTube
         sign-in is only deleted here."""
-        if os.path.exists(self.main_token):
+        folder = os.path.dirname(self.main_token)          # further Gmail accounts count too
+        if os.path.isdir(folder) and any(re.fullmatch(r"google_token(_\d+)?\.json", n) for n in os.listdir(folder)):
             with self._lock:
                 self._creds, self.last_error = None, None
                 if os.path.exists(self.token_path):

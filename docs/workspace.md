@@ -52,6 +52,16 @@ Permissions Lumi asks for: Calendar events, Gmail read and label changes
 (read, mark read/unread, archive), Gmail send, and your email address. It
 never asks to permanently delete mail.
 
+### More than one Gmail account
+
+Settings, then Connections, then the Google card: **Add another Gmail account**
+opens Google's sign-in page, where you pick the other account. Added accounts
+ask for mail permissions only and each has its own token file
+(`data/credentials/google_token_2.json` and so on); the first account stays in
+`google_token.json`. The Inbox tab and the Island's Mail page show them merged,
+with a filter per account. **Remove** beside an account revokes and deletes only
+that one.
+
 ## Connect KSU mail
 
 > **Hidden by default.** KSU doesn't let students register apps in Microsoft

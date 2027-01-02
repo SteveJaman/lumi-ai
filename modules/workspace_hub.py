@@ -197,6 +197,7 @@ class GoogleAccount:
 
     scopes = GOOGLE_SCOPES
     merge_scopes = True             # ask Google to keep what was granted before (off for YouTube, modules/follows.py)
+    prompt = "consent"
 
     def __init__(self, cred_dir: str = CRED_DIR) -> None:
         self.client_path = os.path.join(cred_dir, "google_client.json")
@@ -253,7 +254,7 @@ class GoogleAccount:
             raise NotConnected("Add your Google OAuth client first (see Integrations).")
         flow = Flow.from_client_config(cfg, scopes=scopes or self.scopes, redirect_uri=redirect_uri,
                                        autogenerate_code_verifier=True)
-        url, state = flow.authorization_url(access_type="offline", prompt="consent",
+        url, state = flow.authorization_url(access_type="offline", prompt=self.prompt,
                                             include_granted_scopes="true" if self.merge_scopes else "false")
         with self._lock:
             cutoff = time.time() - 600
@@ -380,6 +381,18 @@ class GoogleAccount:
                 os.remove(self.token_path)
             except OSError:
                 pass
+
+
+class MailAccount(GoogleAccount):
+    """A further Gmail account beside the first: mail permissions only, in a token file of its own."""
+
+    scopes = [s for s in GOOGLE_SCOPES if "calendar" not in s]
+    merge_scopes = False
+    prompt = "consent select_account"
+
+    def __init__(self, cred_dir: str, slot: str) -> None:
+        super().__init__(cred_dir)
+        self.token_path = os.path.join(cred_dir, f"google_token_{slot}.json")
 
 
 # ───────────────────────────── Microsoft account ───────────────────────
@@ -1037,7 +1050,7 @@ def _tool(name: str, description: str, props: Dict[str, Any], required: List[str
         "parameters": {"type": "object", "properties": props, "required": required}}}
 
 
-_ACCOUNT = {"type": "string", "enum": ["gmail", "ksu"], "description": "Which mailbox."}
+_ACCOUNT = {"type": "string", "description": "Which mailbox: gmail, ksu, or a further account as list_emails names it (gmail2)."}
 
 TOOL_SCHEMAS = [
     _tool("list_events", "List the user's upcoming Google Calendar events.",
@@ -1052,7 +1065,7 @@ TOOL_SCHEMAS = [
     _tool("delete_event", "Delete a calendar event by id (from list_events). Asks the user first.",
           {"event_id": {"type": "string"}}, ["event_id"]),
     _tool("list_emails", "List recent inbox messages (newest first).",
-          {"account": {"type": "string", "enum": ["all", "gmail", "ksu"]},
+          {"account": {"type": "string", "description": "all (every connected account, the default) or one account id."},
            "unread_only": {"type": "boolean"}, "limit": {"type": "integer", "description": "1-15, default 10."}}, []),
     _tool("read_email", "Read one email thread by id (from list_emails).",
           {"account": _ACCOUNT, "id": {"type": "string"}}, ["account", "id"]),
@@ -1108,6 +1121,15 @@ class WorkspaceHub:
         self._last_snapshot: Optional[str] = None
         self._sends: deque = deque()
         self._providers: Dict[str, MailProvider] = {}      # tests may inject
+        self._cred_dir = cred_dir
+        self._extra: Dict[str, MailAccount] = {}           # further Gmail accounts, by id
+        self._adder = MailAccount(cred_dir, "new")         # holds a sign-in until we know whose it is
+        self._adding = threading.Lock()
+        self._mail_listeners: List[Callable[[], None]] = []
+        self._viewers: List[Callable[[], bool]] = []
+        self._poll_stop = threading.Event()
+        self._poller: Optional[threading.Thread] = None
+        self._drops = 0                                    # bumps so a late fetch can't restore a removed account
         self._ranges: Dict[str, dict] = {}                 # month/year views; memory only
         self._cache: Dict[str, dict] = (_read_json(cache_path) or {})
         if signals is not None:
@@ -1156,10 +1178,143 @@ class WorkspaceHub:
         self._drop_cache("events", "mail:gmail", "mail:ksu")
         self._log("Google disconnected")
 
+    # -- further Gmail accounts ----------------------------------------
+    def _extras(self) -> Dict[str, MailAccount]:
+        try:
+            names = os.listdir(self._cred_dir)
+        except OSError:
+            names = []
+        slots = sorted(int(m.group(1)) for m in (re.fullmatch(r"google_token_(\d+)\.json", n) for n in names) if m)
+        with self._lock:
+            self._extra = {f"gmail{n}": self._extra.get(f"gmail{n}") or MailAccount(self._cred_dir, str(n))
+                           for n in slots}
+            return dict(self._extra)
+
+    def mail_ids(self) -> List[str]:
+        """Every mailbox id there can be: the first Gmail, further ones, then KSU."""
+        more = set(self._extras()) | {k for k in self._providers if k.startswith("gmail") and k != "gmail"}
+        return ["gmail", *sorted(more, key=lambda k: (len(k), k)), "ksu"]
+
+    def mail_email(self, pid: str) -> Optional[str]:
+        acc = self.google if pid == "gmail" else self._extras().get(pid)
+        return acc.email() if acc else None
+
+    def accounts(self) -> List[Dict[str, Any]]:
+        """The connected mailboxes with their unread counts, for the web app and the Island."""
+        out = []
+        for pid in self.mail_ids():
+            if self._provider(pid) is None:
+                continue
+            data = (self._cache.get(f"mail:{pid}") or {}).get("data", [])
+            out.append({"id": pid, "label": "KSU" if pid == "ksu" else self.mail_email(pid) or "Gmail",
+                        "unread": sum(1 for m in data if m.get("unread"))})
+        return out
+
+    def begin_add_account(self, redirect_uri: str) -> str:
+        return self._adder.begin(redirect_uri)
+
+    def finish_google(self, state: str, code: str) -> Dict[str, Any]:
+        """Finish whichever Google sign-in `state` belongs to: the first account, or a further one."""
+        def same(a: Optional[str], b: Optional[str]) -> bool:
+            return bool(a and b and a.lower() == b.lower())
+
+        with self._adding:
+            if state not in self._adder._pending:
+                info = self.google.finish(state, code)
+                for pid, acc in self._extras().items():
+                    if same(acc.email(), info.get("email")):       # now the first account: keep one copy
+                        self._forget(pid, acc)
+                self._drop_cache("mail:gmail")
+                return info
+            new = self._adder.token_path
+            try:
+                info = self._adder.finish(state, code)
+                email = info.get("email")
+                # Never revoke here: Google would cancel this account's other sign-ins with it.
+                if not email or _SCOPE_KEYS["gmail"] not in info["granted"]:
+                    raise ProviderError("That sign-in didn't allow Gmail. Try again and leave the boxes ticked.")
+                if self.google.connected() and same(self.google.email(), email):
+                    raise ProviderError("That account is already connected.")
+                extras = self._extras()
+                pid = next((p for p, a in extras.items() if same(a.email(), email)), None)
+                slot = int(pid[5:]) if pid else next(n for n in range(2, 100) if f"gmail{n}" not in extras)
+                os.replace(new, os.path.join(self._cred_dir, f"google_token_{slot}.json"))
+            finally:
+                self._adder._creds = None
+                if os.path.exists(new):
+                    os.remove(new)
+            with self._lock:
+                self._extra.pop(f"gmail{slot}", None)
+            self._drop_cache(f"mail:gmail{slot}")
+            self._log("Gmail account added")
+            return info
+
+    def _forget(self, pid: str, acc: MailAccount) -> None:
+        """Delete a further account's token here without revoking it at Google."""
+        try:
+            os.remove(acc.token_path)
+        except OSError:
+            pass
+        with self._lock:
+            self._extra.pop(pid, None)
+        self._drop_cache(f"mail:{pid}")
+
+    def remove_account(self, pid: str) -> None:
+        acc = self._extras().get(pid)
+        if acc is None:
+            raise ValueError("Unknown account.")
+        acc.disconnect()
+        self._forget(pid, acc)
+        self._log("Gmail account removed")
+
+    # -- background refresh --------------------------------------------
+    def add_mail_listener(self, fn: Callable[[], None]) -> None:
+        """fn() runs when any cached inbox changes (any thread). It carries no mail."""
+        self._mail_listeners.append(fn)
+
+    def _mail_changed(self) -> None:
+        for fn in list(self._mail_listeners):
+            try:
+                fn()
+            except Exception:
+                pass
+
+    def add_viewer(self, fn: Callable[[], bool]) -> None:
+        """fn() says whether someone is looking. Inboxes refresh in the background only while one is."""
+        self._viewers.append(fn)
+        if self._poller is None:
+            self._poller = threading.Thread(target=self._poll, name="mail-refresh", daemon=True)
+            self._poller.start()
+
+    def _poll(self) -> None:
+        while not self._poll_stop.wait(MAIL_TTL):
+            try:
+                if any(fn() for fn in list(self._viewers)):
+                    self.refresh_mail()
+            except Exception:
+                pass
+
+    def refresh_mail(self) -> None:
+        for pid in self.mail_ids():
+            drops = self._drops
+            p = self._provider(pid)
+            if p is None:
+                continue
+            try:
+                data = p.list_recent(MAIL_LIMIT)
+            except ProviderError:
+                continue                     # the next explicit load reports it
+            if drops == self._drops:
+                self._store(f"mail:{pid}", data)
+
     # -- providers -----------------------------------------------------
     def _provider(self, pid: str) -> Optional[MailProvider]:
         if pid in self._providers:
             return self._providers[pid]
+        if pid.startswith("gmail") and pid != "gmail":
+            acc = self._extras().get(pid)
+            p = GmailProvider(acc, pid) if acc else None
+            return p if p and p.connected() else None
         ksu = self._ksu()
         if pid == "gmail":
             p = GmailProvider(self.google, "gmail",
@@ -1176,8 +1331,8 @@ class WorkspaceHub:
         return None
 
     def _require(self, pid: str) -> MailProvider:
-        if pid not in ("gmail", "ksu"):
-            raise ValueError("Unknown account. Use 'gmail' or 'ksu'.")
+        if pid not in self.mail_ids():
+            raise ValueError(f"Unknown account. Use one of: {', '.join(self.mail_ids())}.")
         p = self._provider(pid)
         if p is None:
             raise NotConnected(f"{'KSU mail' if pid == 'ksu' else 'Gmail'} isn't connected. "
@@ -1185,8 +1340,7 @@ class WorkspaceHub:
         return p
 
     def any_connected(self) -> bool:
-        return (self.calendar.connected() or self._provider("gmail") is not None
-                or self._provider("ksu") is not None)
+        return self.calendar.connected() or any(self._provider(p) is not None for p in self.mail_ids())
 
     # -- status (never includes secrets) -------------------------------
     def status(self) -> Dict[str, Any]:
@@ -1200,6 +1354,8 @@ class WorkspaceHub:
                 "email": self.google.email() if google_ok else None,
                 "services": {k: google_ok and self.google.has(k) for k in ("calendar", "gmail", "send")},
                 "error": self.google.last_error,
+                "extra": [{"id": pid, "email": acc.email(), "error": acc.last_error}
+                          for pid, acc in self._extras().items()],
             },
             "ksu": {
                 "mode": ksu["mode"],
@@ -1231,16 +1387,22 @@ class WorkspaceHub:
 
     def _store(self, key: str, data: Any) -> None:
         with self._lock:
+            old = self._cache.get(key)
             self._cache[key] = {"at": time.time(), "data": data}
             self._persist()
         self._notify()
+        if key.startswith("mail:") and (old is None or old["data"] != data):
+            self._mail_changed()
 
     def _drop_cache(self, *keys: str) -> None:
         with self._lock:
+            self._drops += 1
             for k in keys:
                 self._cache.pop(k, None)
             self._persist()
         self._notify()
+        if any(k.startswith("mail:") for k in keys):
+            self._mail_changed()
 
     def _cached(self, key: str, ttl: float, fetch: Callable[[], Any], refresh: bool) -> Dict[str, Any]:
         """Serve the cache at once. Fetch synchronously only when there is
@@ -1261,9 +1423,11 @@ class WorkspaceHub:
                     self._refreshing.add(key)
                     refreshing = True
 
-                    def job():
+                    def job(drops=self._drops):
                         try:
-                            self._store(key, fetch())
+                            data = fetch()
+                            if drops == self._drops:
+                                self._store(key, data)
                         except ProviderError:
                             pass                     # the next explicit load reports it
                         finally:
@@ -1390,9 +1554,10 @@ class WorkspaceHub:
 
     # -- mail -----------------------------------------------------------
     def get_mail(self, filter: str = "all", refresh: bool = False, limit: int = MAIL_LIMIT) -> Dict[str, Any]:
-        wanted = ["gmail", "ksu"] if filter == "all" else [filter]
-        if any(w not in ("gmail", "ksu") for w in wanted):
-            raise ValueError("filter must be all, gmail or ksu")
+        known = self.mail_ids()
+        wanted = known if filter == "all" else [filter]
+        if any(w not in known for w in wanted):
+            raise ValueError(f"filter must be all, {', '.join(known)}")
         items: List[dict] = []
         errors: Dict[str, str] = {}
         at: Optional[float] = None
@@ -1418,7 +1583,7 @@ class WorkspaceHub:
             raise ProviderError(next(iter(errors.values())))
         items.sort(key=lambda m: m["ts"], reverse=True)
         return {"messages": items[:max(1, min(limit, 100))], "errors": errors, "at": at,
-                "stale": stale, "refreshing": refreshing}
+                "stale": stale, "refreshing": refreshing, "accounts": self.accounts()}
 
     def get_message(self, provider: str, mid: str) -> dict:
         return self._require(provider).get_message(mid)
@@ -1444,6 +1609,7 @@ class WorkspaceHub:
                         m["unread"] = bool(unread)
             self._persist()
         self._notify()
+        self._mail_changed()
 
     def send_email(self, account: str, to: Any, subject: str, body: str, cc: Any = None,
                    reply_to_id: Optional[str] = None) -> None:
@@ -1506,7 +1672,8 @@ class WorkspaceHub:
                    "in_min": int((start - now).total_seconds() // 60)}
             break
         unread: List[dict] = []
-        for pid in ("gmail", "ksu"):
+        mail_ids = self.mail_ids()
+        for pid in mail_ids:
             unread += [m for m in (self._cache.get(f"mail:{pid}") or {}).get("data", []) if m.get("unread")]
         unread.sort(key=lambda m: m["ts"], reverse=True)
         return {
@@ -1515,7 +1682,8 @@ class WorkspaceHub:
             "unread_count": len(unread),
             "unread": [{"from": m["from_name"][:24], "subject": m["subject"][:60],
                         "provider": m["provider"], "ts": int(m["ts"])} for m in unread[:3]],
-            "connected": {"google": self.google.connected(), "ksu": self._provider("ksu") is not None},
+            "connected": {"google": self.google.connected() or any(a.connected() for a in self._extras().values()),
+                          "ksu": self._provider("ksu") is not None},
         }
 
     def add_listener(self, fn: Callable[[dict], None]) -> None:
@@ -1543,7 +1711,10 @@ class WorkspaceHub:
         """What the approval prompt should show for an outbound tool."""
         args = args or {}
         if name == "send_email":
-            return {"action": "Send email", "account": args.get("account") or "gmail",
+            account = str(args.get("account") or "gmail")
+            if account not in ("gmail", "ksu") and self.mail_email(account):
+                account = f"{account} ({self.mail_email(account)})"       # say which address it leaves from
+            return {"action": "Send email", "account": account,
                     "to": args.get("to"), "cc": args.get("cc") or None,
                     "subject": one_line(args.get("subject"), 200),
                     "body": clean_text(args.get("body"), 1500)}
@@ -1591,7 +1762,7 @@ class WorkspaceHub:
         if name == "list_emails":
             account = a.get("account") or "all"
             limit = max(1, min(int(a.get("limit") or 10), 15))
-            msgs = self.get_mail(account if account in ("gmail", "ksu") else "all")["messages"]
+            msgs = self.get_mail(account if account in self.mail_ids() else "all")["messages"]
             if a.get("unread_only"):
                 msgs = [m for m in msgs if m["unread"]]
             if not msgs:
@@ -1618,5 +1789,6 @@ class WorkspaceHub:
 
     def shutdown(self) -> None:
         self.microsoft._cancel.set()
+        self._poll_stop.set()
         if self._pool is not None:
             self._pool.shutdown(wait=False, cancel_futures=True)
