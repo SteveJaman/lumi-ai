@@ -91,7 +91,10 @@
       </div>
 
       <!-- Spotify player (web/sp-player.js): shown only while Spotify is connected -->
-      <div class="spd" id="sp-dock" role="region" aria-label="Spotify player" hidden></div>
+      <details class="sp-drawer" id="sp-drawer" hidden>
+        <summary>Player</summary>
+        <div class="spd" id="sp-dock" role="region" aria-label="Spotify player" hidden></div>
+      </details>
 
       <div class="user-chip">
         <!-- Top row: you (opens your profile), and sign out on the right. -->

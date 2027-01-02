@@ -34,7 +34,7 @@ def test_matching():
 
 
 def test_every_entry_is_still_on_its_page(index):
-    files = [p for p in (ROOT / "web").rglob("*.js") if p.name != "settings_search.js"]
+    files = [p for p in (ROOT / "web").rglob("*.js") if p.is_file() and p.name != "settings_search.js"]
     text = "\n".join(p.read_text(encoding="utf-8") for p in files) + read("index.html")
     text = text.replace("&amp;", "&") + "\n".join(m["label"] for m in hotkey_config.ACTIONS.values()) + "\n".join(a.label for a in optional_apps.APPS)
     for e in index:

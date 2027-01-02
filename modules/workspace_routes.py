@@ -173,6 +173,13 @@ def register(router, server) -> None:
             return _json_error(400, "days must be a number.")
         return await run(hub().get_events, days, flag(request, "refresh"))
 
+    async def calendar_range(request):
+        err, _ = await gate(request)
+        if err:
+            return err
+        return await run(hub().get_events_range, request.query.get("start", ""),
+                         request.query.get("end", ""), flag(request, "refresh"))
+
     async def calendar_create(request):
         err, b = await gate(request, True)
         if err:
@@ -268,6 +275,7 @@ def register(router, server) -> None:
     add("/api/workspace/ksu/device", ksu_device)
     post("/api/workspace/ksu/disconnect", ksu_disconnect)
     add("/api/workspace/calendar", calendar)
+    add("/api/workspace/calendar/range", calendar_range)
     post("/api/workspace/calendar/events", calendar_create)
     add("/api/workspace/checklist", checklist)
     post("/api/workspace/checklist", checklist_set)

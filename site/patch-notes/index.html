@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patch notes: Project Lumi</title>
-<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.12.4.">
+<meta name="description" content="New features, changes and bug fixes in every version of Lumi. Newest: 1.12.5.">
 <link rel="canonical" href="https://stevejaman.github.io/lumi-ai/patch-notes/">
 <meta name="theme-color" content="#12151c">
 <meta property="og:title" content="Project Lumi patch notes">
@@ -43,15 +43,16 @@
   <h1>Patch notes</h1>
 
   <details class="toc" id="toc" open>
-    <summary>Jump to: <span id="toc-now">1.12.4</span></summary>
+    <summary>Jump to: <span id="toc-now">1.12.5</span></summary>
     <nav aria-label="Versions">
       <ul>
+<li><a class="ver" href="#v1.12.5">1.12.5<span>Jan 1</span></a><ul><li><a href="#v1.12.5-home">Home</a></li><li><a href="#v1.12.5-mail-and-accounts">Mail and accounts</a></li><li><a href="#v1.12.5-island">Island</a></li><li><a href="#v1.12.5-watch">Watch</a></li><li><a href="#v1.12.5-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.4">1.12.4<span>Dec 31</span></a><ul><li><a href="#v1.12.4-live-subtitles">Live subtitles</a></li><li><a href="#v1.12.4-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.3">1.12.3<span>Dec 31</span></a><ul><li><a href="#v1.12.3-watch">Watch</a></li><li><a href="#v1.12.3-live-subtitles">Live subtitles</a></li><li><a href="#v1.12.3-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.2">1.12.2<span>Dec 30</span></a><ul><li><a href="#v1.12.2-future-sight">Future Sight</a></li><li><a href="#v1.12.2-known-issues">Known issues</a></li></ul></li>
 <li><a class="ver" href="#v1.12.1">1.12.1<span>Dec 30</span></a><ul><li><a href="#v1.12.1-future-sight">Future Sight</a></li><li><a href="#v1.12.1-removed">Removed</a></li><li><a href="#v1.12.1-known-issues">Known issues</a></li></ul></li>
-<li><a class="ver" href="#v1.12.0">1.12.0<span>Dec 30</span></a><ul><li><a href="#v1.12.0-future-sight">Future Sight</a></li><li><a href="#v1.12.0-new-year">New Year</a></li></ul></li>
 <li><details class="older"><summary>Older versions</summary><ul>
+<li><a class="ver" href="#v1.12.0">1.12.0<span>Dec 30</span></a><ul><li><a href="#v1.12.0-future-sight">Future Sight</a></li><li><a href="#v1.12.0-new-year">New Year</a></li></ul></li>
 <li><a class="ver" href="#v1.11.0">1.11.0<span>Dec 29</span></a><ul><li><a href="#v1.11.0-voice">Voice</a></li><li><a href="#v1.11.0-memory">Memory</a></li><li><a href="#v1.11.0-talking">Talking</a></li><li><a href="#v1.11.0-when-something-goes-wrong">When something goes wrong</a></li><li><a href="#v1.11.0-privacy">Privacy</a></li></ul></li>
 <li><a class="ver" href="#v1.10.8">1.10.8<span>Dec 28</span></a><ul><li><a href="#v1.10.8-settings">Settings</a></li></ul></li>
 <li><a class="ver" href="#v1.10.7">1.10.7<span>Dec 28</span></a><ul><li><a href="#v1.10.7-themes">Themes</a></li><li><a href="#v1.10.7-lumi-and-lux">Lumi and Lux</a></li><li><a href="#v1.10.7-youtube">YouTube</a></li><li><a href="#v1.10.7-twitch">Twitch</a></li><li><a href="#v1.10.7-pages">Pages</a></li><li><a href="#v1.10.7-bug-fixes">Bug fixes</a></li><li><a href="#v1.10.7-known-issues">Known issues</a></li></ul></li>
@@ -81,10 +82,48 @@
   </details>
 
   <div class="notes-list" id="notes">
+<article class="entry" id="v1.12.5">
+<h2>Lumi 1.12.5</h2>
+<p class="date"><time datetime="2027-01-01">January 1, 2027</time></p>
+<p>Home is now a hub for your day, with Gmail, a checklist you can tick and a cleaner Island.</p>
+<h3 id="v1.12.5-home">Home</h3>
+<ul>
+  <li><strong>A new top.</strong> Your name over the banner, then one card with the time, the date, the weather and your buttons.</li>
+  <li><strong>Your day in one place.</strong> A month view sits with today's plans, beside your work, recent chats and news.</li>
+  <li><strong>Gmail on Home.</strong> The inbox is there, and Gmail, Watch and Steam each start short and open with <strong>Show all</strong>.</li>
+  <li><strong>A checklist you can tick.</strong> Today's Google Calendar events and Google Tasks, in the web app and the Island. A ticked task is completed in Google Tasks.</li>
+  <li><strong>Discord and X notifications.</strong> Switch each one on under <strong>Notifications</strong>, turn kinds off or mute them for a while.</li>
+</ul>
+<img src="../art/app/home-hub-1200.webp" srcset="../art/app/home-hub-720.webp 720w, ../art/app/home-hub-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), 780px" width="1200" height="360" loading="lazy" decoding="async" alt="The new top of Home">
+<h3 id="v1.12.5-mail-and-accounts">Mail and accounts</h3>
+<ul>
+  <li><strong>Several Gmail accounts.</strong> Add another one and the web app and the Island show the inboxes together, with a filter for each.</li>
+  <li><strong>Connections shows your sign-ins.</strong> Google, Claude, ChatGPT, YouTube, Twitch and the rest, with a quick reconnect for any that dropped.</li>
+</ul>
+<h3 id="v1.12.5-island">Island</h3>
+<ul>
+  <li><strong>Home comes first.</strong> The Hub is now part of Home, with a row of links into the web app.</li>
+  <li><strong>Calendar and Media moved.</strong> Calendar is in the header and Media is under More.</li>
+</ul>
+<h3 id="v1.12.5-watch">Watch</h3>
+<ul>
+  <li><strong>More to watch.</strong> Videos keep loading under the one you are watching, starting with your own sign-in's picks.</li>
+  <li><strong>YouTube live chat opens again</strong> instead of showing "Something went wrong".</li>
+  <li><strong>Holodex keeps its Channels tab.</strong></li>
+  <li>Master Duel is listed only under Activities.</li>
+</ul>
+<h3 id="v1.12.5-known-issues">Known issues</h3>
+<ul>
+  <li>Google Tasks needs the Google Tasks API turned on in your Google Cloud project, and an account you connected earlier needs <strong>Reconnect to show tasks</strong> once.</li>
+  <li>The Replay tab can still stay empty. Use <strong>Chat replay in Firefox</strong> under the video.</li>
+</ul>
+</article>
 <article class="entry" id="v1.12.4">
 <h2>Lumi 1.12.4</h2>
 <p class="date"><time datetime="2026-12-31">December 31, 2026</time></p>
 <p>An optional second opinion on who is speaking in collab subtitles.</p>
+<details class="rest">
+<summary>All changes in 1.12.4</summary>
 <h3 id="v1.12.4-live-subtitles">Live subtitles</h3>
 <ul>
   <li><strong>Better speaker labels.</strong> NVIDIA's Nemotron 3 diarization model can name up to eight voices, about a second after each line appears. It is off until you turn it on.</li>
@@ -96,6 +135,7 @@
   <li>The model is installed by hand: the switch only shows once it is there, and Lumi downloads nothing. The steps are in <code>docs/subtitle-architecture.md</code>.</li>
   <li>Labels can still be wrong, and the words in the subtitles are no more accurate than before.</li>
 </ul>
+</details>
 </article>
 <article class="entry" id="v1.12.3">
 <h2>Lumi 1.12.3</h2>

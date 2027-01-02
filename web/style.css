@@ -4411,6 +4411,11 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
    ============================================================ */
 /* ---------- player (web/sp-player.js): in the sidebar, above you, while Spotify is connected ---------- */
 .spd[hidden], .spx[hidden], .spd [hidden], .spx [hidden] { display: none !important; }
+.sp-drawer[hidden] { display: none; }
+.sp-drawer > summary { display: flex; align-items: center; min-height: 32px; padding: 0 4px; color: var(--text-dim); font-size: 12.5px; font-weight: 600; cursor: pointer; list-style: none; }
+.sp-drawer > summary::-webkit-details-marker { display: none; }
+.sp-drawer > summary::after { content: ""; width: 6px; height: 6px; margin: 0 6px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-135deg); }
+.sp-drawer[open] > summary::after { transform: rotate(45deg); }
 .spd {
   --sp: #1db954;
   position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px;
@@ -4593,6 +4598,7 @@ html[data-surface] .settings-wrap .settings-group__card .settings-toggle { gap: 
 }
 @media (max-width: 760px) {
   .sidebar-footer .spd { display: none; }          /* no room in the top bar */
+  .sidebar-footer .sp-drawer { display: none; }
   .spx { left: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: 40% minmax(0, 1fr) auto; }
   .spx-bar { grid-row: 3; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
   .spx-bar-right { flex-direction: row; }

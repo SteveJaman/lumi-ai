@@ -305,6 +305,15 @@ let _messages = [];
 let _selected = null;       // { provider, id }
 let _accounts = [];         // [{ id, label, unread }] from /api/workspace/mail
 
+let _open = null;           // { provider, id }: a message Home asked to open
+
+/** Show the Inbox tab next time the page opens, with this account and message. */
+export function openInbox(filter = 'all', message = null) {
+  _tab = 'inbox';
+  _filter = filter;
+  _open = message && { provider: message.provider, id: message.id };
+}
+
 const onMailChanged = () => { loadInbox(false); };
 function badgeText(pid) {
   if (pid === 'ksu') return 'KSU';
@@ -374,6 +383,9 @@ async function loadInbox(force, attempt = 0) {
   errors.replaceChildren(...Object.entries(res.errors || {}).map(([p, m]) =>
     el('div', 'integration-message ws-error', `${badgeText(p)}: ${m}`)));
   drawList();
+  const wanted = _open && _messages.find((m) => m.provider === _open.provider && m.id === _open.id);
+  if (wanted) openMessage(wanted);
+  _open = null;
   meta.textContent = res.refreshing ? 'Updating…' : `Updated ${ago(res.at)}`;
   if (res.refreshing && attempt < MAX_SOON_TRIES) later(() => loadInbox(false, attempt + 1), SEARCH_SOON_MS);
 }

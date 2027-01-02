@@ -37,7 +37,17 @@ and gets real work done, all on your own PC, with your own models.
 > On macOS or Linux: `curl -fsSL https://stevejaman.github.io/lumi-ai/install.sh | bash`.
 > Or grab `LumiSetup.exe` from the [latest release](https://github.com/SteveJaman/lumi-ai/releases/latest).
 
-## New in 1.12.4
+## New in 1.12.5
+
+- **Home is a hub for your day:** time and weather, calendar, Gmail (several accounts) and a checklist you can tick.
+- **Island Home** now holds the Hub, and **Connections** shows your sign-ins with a quick reconnect.
+- **Watch:** more videos load under the one you are watching, and YouTube live chat opens again.
+
+![The new top of Home](site/art/app/home-hub-1200.webp)
+
+[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.5)
+
+## 1.12.4
 
 - **Better speaker labels** (optional, installed by hand): a second model names up to eight voices in collab subtitles,
   about a second after each line.
@@ -64,13 +74,6 @@ and gets real work done, all on your own PC, with your own models.
 - **Future Sight** now looks up community Yu-Gi-Oh! combos and counters when you ask. It no longer reads your screen.
 
 [Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.1)
-
-## 1.12.0
-
-- **Future Sight** (off until you turn it on): reads your Yu-Gi-Oh! Master Duel screen in practice duels and replays and suggests lines. You play every move.
-- **A New Year look** for the app, the Island and the desktop pet.
-
-[Patch notes](https://stevejaman.github.io/lumi-ai/patch-notes/#v1.12.0)
 
 ## What she is
 

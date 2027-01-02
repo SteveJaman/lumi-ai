@@ -14,6 +14,8 @@ import { openTaskAt } from './tasks_page.js';
 import { appOn } from './optional_apps.js';
 import { openConversationAt } from './sync_page.js';
 import * as seasonal from './seasonal_manager.js';
+import { mountMail } from './home_mail.js';
+import { mountToday } from './home_today.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -600,20 +602,49 @@ export function mount(root, { api, socket, navigate, canSee, isLocal, chats, ope
     row2.push(c.box);
     stopSteam = mountSteam(c, { api, navigate });
   }
+  let openWatch = null;
   function feedTo(site) {
     if (!feed) return;
+    if (openWatch) openWatch(true);
     feed.filter(site);
     hub.querySelector('.is-feeds').scrollIntoView({ block: 'center' });
   }
 
-  const main = el('div', 'home-col'), aside = el('div', 'home-col');
-  main.append(work.box, talk.box);
-  aside.append(news.box, today.box);
-  grid.append(main, aside);
-  hub.append(wait.box, grid, ...row2, more);
+  /** A wide row that starts as a short preview and opens in place; the choice is remembered. */
+  function fold(box, id) {
+    const key = `lumi.home.open.${id}`;
+    const show = (open, keep) => {
+      box.classList.toggle('is-shut', !open);
+      b.textContent = open ? 'Show less' : 'Show all';
+      b.setAttribute('aria-expanded', String(open));
+      if (keep) { try { localStorage.setItem(key, open ? '1' : '0'); } catch (_) { /* fine */ } }
+    };
+    const b = button('', 'btn btn-sm home-fold', () => show(box.classList.contains('is-shut'), true), `fold-${id}`);
+    box.querySelector('.home-head').append(b);
+    let open = false;
+    try { open = localStorage.getItem(key) === '1'; } catch (_) { /* no storage: short */ }
+    show(open);
+    return show;
+  }
+
+  const gmail = mountMail({ api, sock, on, navigate, canSee, card, link, button, el, painter, signal, ago });
+
+  const hubTop = mountToday({ api, sock, on, navigate, canSee, card, link, button, el, painter, signal });
+  const lead = el('div', 'home-col'), pair = el('div', 'home-pair');
+  if (canSee('workspace')) today.body.prepend(hubTop.month);
+  pair.append(talk.box, news.box);
+  lead.append(work.box, pair);
+  grid.append(lead, today.box);
+  const wide = [...(canSee('workspace') ? [gmail.box] : []), ...row2];
+  if (canSee('workspace')) fold(gmail.box, 'gmail');
+  for (const box of row2) { const show = fold(box, box.classList.contains('is-feeds') ? 'watch' : 'steam'); if (box.classList.contains('is-feeds')) openWatch = show; }
+  hub.append(hubTop.now, wait.box, grid, ...wide, more);
   const drawAll = () => { drawWait(); drawWork(); drawNews(); drawDay(); };
   drawAll();
-  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief(); loadSources(); loadChecks(true);
+  loadDuet(); loadTalks(); loadChats(); loadCalendar(); loadBrief(); loadSources(); loadChecks(true); gmail.load(); hubTop.start();
+  every(1000, hubTop.tick);
+  every(600000, hubTop.refresh);
+  every(60000, gmail.load);
   every(60000, loadChecks);
   every(15000, loadDuet);
   every(60000, loadTalks);

@@ -138,6 +138,11 @@ function build() {
   const full = document.getElementById('sp-full');
   if (!dock || !full) return;
   D.dock = dock; D.full = full;
+  D.drawer = document.getElementById('sp-drawer');
+  if (D.drawer) {
+    try { D.drawer.open = localStorage.getItem('lumi.player.open') === '1'; } catch (_) { /* closed */ }
+    D.drawer.addEventListener('toggle', () => { try { localStorage.setItem('lumi.player.open', D.drawer.open ? '1' : '0'); } catch (_) { /* fine */ } });
+  }
 
   D.art = artBox('spd-art', '');
   D.title = el('div', 'spd-title');
@@ -332,6 +337,7 @@ function fill(range) {
 function paint() {
   if (!D.dock) return;
   D.dock.hidden = !show;
+  if (D.drawer) D.drawer.hidden = !show;
   if (!show) { setOpen(false); return; }
   const has = !!(now && now.source);
   const can = (now && now.can) || {};

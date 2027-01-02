@@ -3110,11 +3110,8 @@ async function renderDashboard(main) {
   $('#dash-task').hidden = !canSee('tasks');
   $('#dash-office').hidden = !canSee('pipeline');
   {
-    // The greeting in the hero: time of day and your name; "Home" stays the page's name in the nav.
-    const h = new Date().getHours();
-    const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    const who = state.user?.display_name || state.user?.username || '';
-    $('#dash-greeting').textContent = who ? `${part}, ${who}` : part;
+    // Your name in the hero; the time-of-day greeting is on the clock card below (home_today.js).
+    $('#dash-greeting').textContent = state.user?.display_name || state.user?.username || 'Home';
     greetWho(state.status);
   }
   $('#dash-refresh').addEventListener('click', () => renderDashboard(main));

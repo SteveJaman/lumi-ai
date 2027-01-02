@@ -313,5 +313,15 @@ def register(router, server) -> None:
                 out["weather_error"] = str(e)
         return web.json_response(out)
 
+    async def get_weather(request):
+        if not server._current_user(request):
+            return _json_error(401, "Not logged in.")
+        try:
+            data = await asyncio.get_running_loop().run_in_executor(None, instance().get_weather)
+        except (NotConfigured, HomeInfoError) as e:
+            return web.json_response({"weather": None, "error": str(e)})
+        return web.json_response({"weather": data})
+
+    router.add_get("/api/weather", get_weather)
     router.add_get("/api/settings/display", get_display)
     router.add_put("/api/settings/display", put_display)

@@ -7,9 +7,9 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page {
 }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
   position: relative; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px;
-  min-height: clamp(164px, 21vh, 200px) !important; padding: 16px var(--page-side) 18px !important; background-position: 60% 17% !important;
+  min-height: clamp(140px, 17vh, 170px) !important; padding: 16px var(--page-side) 18px !important; background-position: 60% 17% !important;
 }
-html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { min-height: clamp(180px, 25vh, 240px) !important; }          /* room for whole faces */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="duo"], [data-art="lumi"], [data-art="shadow"]) { min-height: clamp(168px, 22vh, 208px) !important; }          /* room for whole faces */
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner .page-title {
   max-width: 15em; font-size: clamp(25px, 2.6vw, 38px) !important; overflow-wrap: anywhere;
 }
@@ -25,10 +25,11 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .p
 
 /* ── the cards ── */
 .home-hub { color: var(--text); }
-.home-hub, .home-more-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.home-hub, .home-more-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.home-pair { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; }
 /* two columns, each as tall as what it holds: a quiet card doesn't stretch to its neighbour */
-.home-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; } .home-col > :last-child { flex: 1; }
+.home-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; } .home-col > :last-child { flex: 1; }
 .home-tile { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .home-tile[hidden] { display: none; }
 html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-tile { padding: 18px 22px 20px !important; }
@@ -47,6 +48,66 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-tile-h { fon
 .home-row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 9px 0; border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; }
 .home-row + .home-row { border-top: 1px solid var(--border); }
 button.home-row, label.home-row { cursor: pointer; }
+.home-mail strong { font-weight: 500; }
+.home-mail.unread strong, .home-mail.unread .home-sub { font-weight: 700; color: var(--text); }
+.is-mail .hs-tabs:empty { display: none; }
+/* The time card: a night-blue panel in both themes, laid over the foot of the banner art. */
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now {
+  --hn-ink: #FFF9F4; --hn-dim: #B9C5D4; --hn-teal: #50D6C8;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face hello sky" "face clock sky" "bar bar bar";
+  align-items: center; gap: 2px 16px !important; padding: 20px 28px !important; position: relative; z-index: 1;
+  background: linear-gradient(135deg, #102033, #152A47) !important; color: var(--hn-ink) !important;
+  border: 1px solid #ffffff1f !important; border-radius: 20px !important; box-shadow: 0 10px 30px #18243a33 !important;
+}
+.is-now .hn-head { display: contents; }
+.hn-face { grid-area: face; align-self: start; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--hn-teal); }
+.hn-hello { grid-area: hello; margin: 0; font-size: 20px; font-weight: 600; color: var(--hn-teal); }
+.hn-clock { grid-area: clock; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; }
+.hn-time { font-size: 56px; font-weight: 750; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hn-ap { margin-left: 8px; font-size: 16px; font-weight: 700; color: var(--hn-teal); }
+.hn-ap:empty { display: none; }
+.hn-date { font-size: 15px; color: var(--hn-dim); }
+.hn-sky { grid-area: sky; display: flex; align-items: center; justify-content: flex-end; gap: 14px; min-width: 0; }
+.hn-sky .home-text { display: grid; }
+.hn-sky .home-calm { margin: 0; color: var(--hn-dim); }
+.hn-icon { font-size: 38px; line-height: 1; }
+.hn-temp { font-size: 38px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hn-words { font-size: 13.5px; color: var(--hn-dim); }
+.hn-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #ffffff1a; }
+.hn-foot { margin: 0; font-size: 13px; color: var(--hn-dim); }
+.hn-foot:empty { display: none; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dash-tools { position: static; display: flex; margin: 0; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn { min-height: 40px; margin: 0; padding: 0 16px; font-size: 14px; background: #ffffff14 !important; color: var(--hn-ink) !important; border: 1px solid #ffffff33 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn:hover { background: #ffffff26 !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn.dashboard-chat { background: #F5C766 !important; color: #14213A !important; border-color: transparent !important; }
+html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn:focus-visible { outline: 2px solid var(--hn-teal) !important; outline-offset: 2px; }
+@container home (min-width: 861px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner, html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner[data-art] { min-height: clamp(210px, 28vh, 250px) !important; padding-bottom: 56px !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-scroll { padding-top: 0 !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now { margin-top: -44px; }
+}
+@container home (max-width: 520px) {
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face hello hello" "clock clock sky" "bar bar bar"; gap: 12px 10px !important; padding: 16px !important; }
+  .hn-face { align-self: center; width: 40px; height: 40px; }
+  .hn-time { font-size: 48px; }
+  .hn-clock { display: grid; }
+  .hn-sky { flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+  .hn-icon { font-size: 28px; }
+  .hn-temp { font-size: 30px; }
+  .hn-bar { margin-top: 0; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin: 0; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dash-tools { display: grid; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now .dashboard-actions .btn { min-height: 44px !important; width: 100%; }
+}
+.hn-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hn-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.hn-dow { font-size: 12px; color: var(--text); opacity: .65; padding: 2px 0; }
+.hn-day { position: relative; min-height: 34px; padding: 0; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.hn-day.is-out { opacity: .4; }
+.hn-day.is-today { font-weight: 800; border-color: var(--accent); }
+.hn-day[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.hn-day.has-events::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
 .home-checks:empty { display: none; }
 .home-checks input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .home-checks input:checked + .home-text .home-say { text-decoration: line-through; color: var(--text-dim); }
@@ -94,7 +155,7 @@ button.home-step { cursor: pointer; min-height: 24px; } button.home-step:hover {
 .home-tag { padding: 0 7px; border-radius: 6px; background: color-mix(in srgb, var(--text) 11%, transparent); font-size: 11.5px; font-weight: 600; }
 .home-row:is([data-kind=error], [data-kind=attention]) .home-say { font-weight: 650; }
 .home-sheet { display: flex; flex-direction: column; gap: 8px; }
-.home-sheet > * { flex: none; } .home-sheet .home-all { flex: 1 1 0; min-height: 0; align-content: start; overflow-y: auto; }
+.home-sheet > * { flex: none; } .home-sheet .home-all { flex: 1 1 0; min-height: 0; align-content: start; grid-auto-rows: max-content; overflow-y: auto; scrollbar-gutter: stable; padding-right: 12px; }
 /* One height for every tab, so the categories stay where they are while you switch. */
 .home-sheet { height: min(640px, 85vh); height: min(640px, 85dvh); }
 .home-sheet .hs-tabs:empty { display: none; } .home-sheet .home-switches button { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent) !important; }
@@ -136,8 +197,19 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
 .home-more-in { padding-top: 10px; }
 .home-more-in :focus:not(:focus-visible) { outline: none; }
 
-@media (max-width: 1000px) { .home-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
-@media (max-width: 860px) { .home-grid { grid-template-columns: minmax(0, 1fr); } .home-grid, .home-col, .home-hub { gap: 14px; } .home-col > :last-child { flex: none; } }
+@media (max-width: 1240px) { .home-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .home-pair { grid-template-columns: minmax(0, 1fr); } }
+/* one column: agent progress, Today, recent chats, notifications */
+@media (max-width: 860px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); } .home-grid, .home-hub { gap: 14px; }
+  .home-grid > .home-col, .home-pair { display: contents; }
+  .home-grid .home-tile.is-work { order: -2; } .home-grid .home-tile.is-today { order: -1; }
+}
+/* the wide rows while short: a few mails side by side, one line of videos or games */
+.home-tile.is-shut.is-mail .home-list { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 24px; }
+.home-tile.is-shut.is-mail .home-list > .home-mail:nth-child(n+4) { display: none; }
+.home-tile.is-shut :is(.hs-media, .hs-games) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 236px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; scrollbar-width: thin; }
+.home-tile.is-shut :is(.hs-notes, .hs-foot, .hs-rail:not([hidden]) ~ .hs-later, .hs-rail:not([hidden]) ~ .hs-media) { display: none; }
+@media (max-width: 760px) { .home-tile.is-shut :is(.hs-media, .hs-games) { grid-auto-columns: min(82%, 300px); } }
 /* Narrow: the art first, the greeting under it on the page itself, so no words cover a face. */
 @container home (max-width: 860px) {
   html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner {
@@ -169,3 +241,14 @@ html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .home-hub .cast-ca
 /* Connections: what is not connected */
 .acct-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
 .acct-strip-title { font-weight: 600; }
+
+.hn-cal { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.hn-cal .home-list:empty, .hn-cal > .home-sub:empty { display: none; }
+/* A middle-sized window keeps the art beside the name, so the banner stays short. */
+@container home (min-width: 521px) and (max-width: 860px) {
+  html:root[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="season-page"], [data-art="season-duo"], [data-art="season-solo"]) { justify-content: flex-end; min-height: 230px !important; padding: 0 var(--page-side) 58px !important; background-size: cover !important; background-position: center 22% !important; }
+  html:root[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="season-page"], [data-art="season-duo"], [data-art="season-solo"])::before { background: linear-gradient(90deg, #0b1230e6, #0b123000 48%) !important; }
+  html:root[data-season][data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-header.has-banner:is([data-art="season-page"], [data-art="season-duo"], [data-art="season-solo"]) :is(.page-title, .page-sub) { color: #fff !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .page-scroll { padding-top: 0 !important; }
+  html[data-lumi-theme][data-ds][data-surface="web"] #app-shell .dashboard-page .home-tile.is-now { margin-top: -44px; }
+}
